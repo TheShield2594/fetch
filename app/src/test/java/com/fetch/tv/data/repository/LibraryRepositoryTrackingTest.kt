@@ -32,6 +32,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -293,6 +294,7 @@ class LibraryRepositoryTrackingTest {
         }
         val localStore = mockk<LocalListsDataStore> {
             every { lists } returns localLists
+            every { listsByProfile } returns localLists.map { 1 to it }
             coEvery { getLists(any()) } answers { localLists.value }
             coEvery { update(any(), any()) } answers {
                 localLists.value = secondArg<(List<LocalList>) -> List<LocalList>>()(localLists.value)

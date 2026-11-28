@@ -43,6 +43,20 @@ class MdbListLibraryService(
     val listOptions = allSnapshots.map { it?.listOptions().orEmpty() }.distinctUntilChanged()
 
     val items = projection.map { it.entries }.onStart { refreshAsync() }.distinctUntilChanged()
+
+    /**
+     * [items] with the profile each list is for (#905). A snapshot of another profile's scope
+     * is never shown, so the active profile's list is empty until its own snapshot is in.
+     */
+    val itemsByProfile = combine(sync.state, auth.state, activeProfileId) { state, authorization, profileId ->
+        profileId to state.snapshot?.library?.takeIf {
+            authorization.isAuthenticated && state.scope == authorization.scope && state.scope.profileId == profileId
+        }
+    }
+        .distinctUntilChanged()
+        .map { (profileId, library) -> profileId to MdbListLibraryProjection(library?.visible() ?: MdbListLibrarySnapshot()).entries }
+        .onStart { refreshAsync() }
+        .distinctUntilChanged()
     val tabs = snapshots.map { it?.visibleTabs().orEmpty() }.onStart { refreshAsync() }.distinctUntilChanged()
     val isRefreshing = combine(loadState, auth.state, activeProfileId) { state, authorization, profileId ->
         state.refreshing && state.scope == authorization.scope && authorization.isAuthenticated && state.scope.profileId == profileId

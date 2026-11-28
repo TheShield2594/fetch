@@ -32,6 +32,10 @@ class SimklLibraryService @Inject constructor(
         projection.library.items
     }.onStart { syncRepository.refresh(TrackingRefreshIntent.AUTOMATIC) }
         .distinctUntilChanged()
+    override val itemsByProfile = syncRepository.projectionByProfile
+        .map { (profileId, projection) -> profileId to projection.library.items }
+        .onStart { syncRepository.refresh(TrackingRefreshIntent.AUTOMATIC) }
+        .distinctUntilChanged()
     override val tabs = isAuthenticated.map { authenticated ->
         if (authenticated) {
             syncRepository.projection.value.library.tabs

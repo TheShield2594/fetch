@@ -3,6 +3,7 @@ package com.fetch.tv.domain.repository
 import com.fetch.tv.domain.model.LibraryEntry
 import com.fetch.tv.domain.model.LibraryEntryInput
 import com.fetch.tv.domain.model.LibraryListTab
+import com.fetch.tv.domain.model.LibrarySnapshot
 import com.fetch.tv.domain.model.LibrarySourceMode
 import com.fetch.tv.domain.model.ListMembershipChanges
 import com.fetch.tv.domain.model.ListMembershipSnapshot
@@ -15,6 +16,11 @@ interface LibraryRepository {
     val sourceMode: Flow<LibrarySourceMode>
     val isSyncing: Flow<Boolean>
     val libraryItems: Flow<List<LibraryEntry>>
+    /**
+     * [libraryItems] with the profile each list belongs to. A list is emitted only once every
+     * per-profile source behind it has loaded the active profile, so it never mixes two profiles.
+     */
+    val librarySnapshots: Flow<LibrarySnapshot>
     val listTabs: Flow<List<LibraryListTab>>
     val membershipListTabs: Flow<List<LibraryListTab>>
 

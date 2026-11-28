@@ -29,6 +29,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -61,6 +63,8 @@ class TraktLibraryService @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val snapshotState = MutableStateFlow(Snapshot())
+    /** The profile [snapshotState] was reset for; null while a switch is resetting it. */
+    private val snapshotProfileId = MutableStateFlow<Int?>(null)
     private val refreshingState = MutableStateFlow(false)
     private val refreshMutex = Mutex()
     private var lastRefreshMs: Long = 0L
@@ -71,8 +75,8 @@ class TraktLibraryService @Inject constructor(
     init {
         scope.launch {
             profileManager.activeProfileId
-                .collectLatest {
-                    resetProfileScopedState()
+                .collectLatest { profileId ->
+                    resetProfileScopedState(profileId)
                     refresh(force = true)
                 }
         }
@@ -88,6 +92,16 @@ class TraktLibraryService @Inject constructor(
     fun observeAllItems(): Flow<List<LibraryEntry>> {
         return snapshotState
             .map { it.allEntries }
+            .distinctUntilChanged()
+            .onStart { ensureFresh() }
+    }
+
+    /** [observeAllItems] with the profile each list was loaded for; nothing while a switch resets. */
+    fun observeAllItemsByProfile(): Flow<Pair<Int, List<LibraryEntry>>> {
+        return combine(snapshotState, snapshotProfileId) { snapshot, profileId ->
+            profileId?.let { it to snapshot.allEntries }
+        }
+            .filterNotNull()
             .distinctUntilChanged()
             .onStart { ensureFresh() }
     }
@@ -303,11 +317,14 @@ class TraktLibraryService @Inject constructor(
     }
 
 
-    private suspend fun resetProfileScopedState() {
+    private suspend fun resetProfileScopedState(profileId: Int) {
+        // Unowned first: until the reset below, the snapshot is still the previous profile's.
+        snapshotProfileId.value = null
         refreshMutex.withLock {
             snapshotState.value = Snapshot()
             refreshingState.value = false
             lastRefreshMs = 0L
+            snapshotProfileId.value = profileId
         }
     }
     suspend fun ensureFresh() {

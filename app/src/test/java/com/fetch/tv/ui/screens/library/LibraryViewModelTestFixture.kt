@@ -23,6 +23,7 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 // [scope] defaults to the Lists tab: the fixture's provider list is a personal list.
 internal class LibraryViewModelTestFixture(
@@ -49,12 +50,16 @@ internal class LibraryViewModelTestFixture(
         description = "Existing provider description", privacy = LibraryListPrivacy.PRIVATE)
     val tabs = MutableStateFlow(listOf(tab))
     val items = MutableStateFlow(emptyList<LibraryEntry>())
+    /** The profile the lists in [items] are for; null follows the active one. */
+    var itemsProfile: Int? = null
+    private val snapshots = items.map { com.fetch.tv.domain.model.LibrarySnapshot(itemsProfile ?: profile.value, it) }
     val persistedSort = MutableStateFlow<String?>(null)
     val bestMatches = MutableStateFlow<Map<String, CachedBestMatch>>(emptyMap())
     val repository = mockk<LibraryRepository>(relaxed = true) {
         every { sourceMode } returns source
         every { isSyncing } returns flowOf(false)
         every { libraryItems } returns items
+        every { librarySnapshots } returns snapshots
         every { listTabs } returns tabs
     }
     private val manager = mockk<TrackingListManager> {

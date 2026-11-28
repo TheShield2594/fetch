@@ -10,7 +10,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -35,7 +38,11 @@ class SimklSyncRepository @Inject constructor(
     private val refreshGate = SimklRefreshGate()
     private val _state = MutableStateFlow(SimklSyncState())
     private val _projection = MutableStateFlow(SimklSnapshotProjection.Empty)
-    private var loadedProfileId: Int? = null
+    /** The profile [_projection] was loaded for; null while a switch is loading the next one. */
+    private val loadedProfile = MutableStateFlow<Int?>(null)
+    private var loadedProfileId: Int?
+        get() = loadedProfile.value
+        set(value) { loadedProfile.value = value }
     private var profileGeneration = 0L
 
     /**
@@ -47,6 +54,11 @@ class SimklSyncRepository @Inject constructor(
 
     val state: StateFlow<SimklSyncState> = _state.asStateFlow()
     internal val projection: StateFlow<SimklSnapshotProjection> = _projection.asStateFlow()
+
+    /** [projection] with the profile it was loaded for (#905); nothing while a switch loads the next. */
+    internal val projectionByProfile: Flow<Pair<Int, SimklSnapshotProjection>> =
+        combine(_projection, loadedProfile) { projection, profileId -> profileId?.let { it to projection } }
+            .filterNotNull()
 
     init {
         scope.launch {
@@ -185,9 +197,10 @@ class SimklSyncRepository @Inject constructor(
         val projection = buildProjection(snapshot)
         synchronized(publishLock) {
             if (profileId == profileManager.activeProfileId.value) {
-                loadedProfileId = profileId
                 _projection.value = projection
                 _state.value = SimklSyncState(snapshot = snapshot, hasLoaded = true)
+                // Last: the projection is this profile's by the time it is said to be.
+                loadedProfileId = profileId
             }
         }
     }

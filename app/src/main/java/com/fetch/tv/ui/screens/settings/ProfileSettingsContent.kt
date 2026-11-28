@@ -33,6 +33,7 @@ import com.fetch.tv.ui.components.ProfileAvatarCircle
 @Composable
 internal fun ProfileSettingsContent(
     onManageProfiles: () -> Unit,
+    onOpenStats: () -> Unit,
     initialFocusRequester: FocusRequester? = null,
     viewModel: ProfileSettingsViewModel = hiltViewModel()
 ) {
@@ -43,6 +44,9 @@ internal fun ProfileSettingsContent(
     val parentPinSet by viewModel.parentPinSet.collectAsStateWithLifecycle()
     val parentalGate = com.fetch.tv.ui.screens.profile.LocalParentalGate.current
     val mainProfileName = profiles.firstOrNull { it.isPrimary }?.name.orEmpty()
+    // Every profile opens this page for its own stats; only the main profile manages profiles.
+    val isPrimaryProfile by viewModel.isPrimaryProfileActive.collectAsStateWithLifecycle()
+    val initialFocusModifier = if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -50,77 +54,90 @@ internal fun ProfileSettingsContent(
     ) {
         SettingsDetailHeader(
             title = stringResource(R.string.profile_title),
-            subtitle = stringResource(R.string.profile_subtitle)
+            subtitle = stringResource(if (isPrimaryProfile) R.string.profile_subtitle else R.string.profile_subtitle_secondary)
         )
-        SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
-            // Shown, not focused: every change to a profile happens in Manage Profiles.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusSafeHorizontalScroll(),
-                horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.lg)
-            ) {
-                profiles.forEach { profile ->
-                    Column(
-                        modifier = Modifier.width(88.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
-                    ) {
-                        ProfileAvatarCircle(
-                            name = profile.name,
-                            colorHex = profile.avatarColorHex,
-                            size = 56.dp,
-                            avatarImageUrl = avatarImageUrls[profile.id]
-                        )
-                        Text(
-                            text = profile.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FetchTheme.colors.TextSecondary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+        if (!isPrimaryProfile) {
+            SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
+                SettingsActionRow(
+                    title = stringResource(R.string.stats_title),
+                    subtitle = stringResource(R.string.profile_stats_row_subtitle),
+                    onClick = onOpenStats,
+                    modifier = initialFocusModifier
+                )
             }
-            SettingsActionRow(
-                title = stringResource(R.string.profile_manage_button),
-                subtitle = stringResource(R.string.profile_manage_row_subtitle),
-                onClick = onManageProfiles,
-                modifier = if (initialFocusRequester != null) {
-                    Modifier.focusRequester(initialFocusRequester)
-                } else {
-                    Modifier
-                }
-            )
-        }
-        SettingsGroupCard(
-            modifier = Modifier.fillMaxWidth(),
-            title = stringResource(R.string.profile_section_startup)
-        ) {
-            SettingsToggleRow(
-                title = stringResource(R.string.profile_remember_last_profile),
-                subtitle = stringResource(R.string.profile_remember_last_profile_subtitle),
-                checked = rememberLastProfileEnabled,
-                onToggle = { viewModel.setRememberLastProfileEnabled(!rememberLastProfileEnabled) }
-            )
-            SettingsToggleRow(
-                title = stringResource(R.string.parental_lock_profiles_title),
-                subtitle = stringResource(
-                    if (parentPinSet) R.string.parental_lock_profiles_subtitle else R.string.parental_lock_profiles_needs_pin,
-                    mainProfileName
-                ),
-                checked = lockUnrestrictedProfiles && parentPinSet,
-                enabled = parentPinSet,
-                onToggle = {
-                    if (lockUnrestrictedProfiles) {
-                        // Unlocking is the parent's call.
-                        parentalGate.runParentGuarded { viewModel.setLockUnrestrictedProfiles(false) }
-                    } else {
-                        viewModel.setLockUnrestrictedProfiles(true)
+        } else {
+            SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
+                // Shown, not focused: every change to a profile happens in Manage Profiles.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusSafeHorizontalScroll(),
+                    horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.lg)
+                ) {
+                    profiles.forEach { profile ->
+                        Column(
+                            modifier = Modifier.width(88.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
+                        ) {
+                            ProfileAvatarCircle(
+                                name = profile.name,
+                                colorHex = profile.avatarColorHex,
+                                size = 56.dp,
+                                avatarImageUrl = avatarImageUrls[profile.id]
+                            )
+                            Text(
+                                text = profile.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FetchTheme.colors.TextSecondary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-            )
+                SettingsActionRow(
+                    title = stringResource(R.string.profile_manage_button),
+                    subtitle = stringResource(R.string.profile_manage_row_subtitle),
+                    onClick = onManageProfiles,
+                    modifier = initialFocusModifier
+                )
+                // Stats lives here rather than in the Library header, which had run out of room.
+                SettingsActionRow(
+                    title = stringResource(R.string.stats_title),
+                    subtitle = stringResource(R.string.profile_stats_row_subtitle),
+                    onClick = onOpenStats
+                )
+            }
+            SettingsGroupCard(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.profile_section_startup)
+            ) {
+                SettingsToggleRow(
+                    title = stringResource(R.string.profile_remember_last_profile),
+                    subtitle = stringResource(R.string.profile_remember_last_profile_subtitle),
+                    checked = rememberLastProfileEnabled,
+                    onToggle = { viewModel.setRememberLastProfileEnabled(!rememberLastProfileEnabled) }
+                )
+                SettingsToggleRow(
+                    title = stringResource(R.string.parental_lock_profiles_title),
+                    subtitle = stringResource(
+                        if (parentPinSet) R.string.parental_lock_profiles_subtitle else R.string.parental_lock_profiles_needs_pin,
+                        mainProfileName
+                    ),
+                    checked = lockUnrestrictedProfiles && parentPinSet,
+                    enabled = parentPinSet,
+                    onToggle = {
+                        if (lockUnrestrictedProfiles) {
+                            // Unlocking is the parent's call.
+                            parentalGate.runParentGuarded { viewModel.setLockUnrestrictedProfiles(false) }
+                        } else {
+                            viewModel.setLockUnrestrictedProfiles(true)
+                        }
+                    }
+                )
+            }
         }
     }
 }

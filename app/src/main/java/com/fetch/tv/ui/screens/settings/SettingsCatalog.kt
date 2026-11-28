@@ -76,8 +76,9 @@ internal fun visibleSettingsCategories(
     }
     when (category) {
         SettingsCategory.PLAYBACK -> isEssentialMode
-        SettingsCategory.ACCOUNT,
-        SettingsCategory.PROFILES -> isPrimaryProfile
+        SettingsCategory.ACCOUNT -> isPrimaryProfile
+        // Every profile has the page for its own stats; the profile tools on it are the main profile's.
+        SettingsCategory.PROFILES -> true
         SettingsCategory.YOUTUBE -> isYouTubeAvailable && !isEssentialMode
         SettingsCategory.ANIME_SKIP -> !isEssentialMode
         // Folders and filter rows are Advanced mode's tools, as they were in the addon manager.

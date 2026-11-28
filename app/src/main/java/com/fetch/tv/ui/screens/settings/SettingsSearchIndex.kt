@@ -182,6 +182,7 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
     SettingsCategory.PROFILES to listOf(
         R.string.profile_title,
         R.string.profile_manage_button,
+        R.string.stats_title,
         R.string.profile_section_startup,
         R.string.profile_remember_last_profile,
         R.string.parental_lock_profiles_title

@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">Nội dung bạn xem xong, và nội dung được dịch vụ theo dõi đánh dấu là đã xem, sẽ hiển thị ở đây theo tháng.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Trang khác</string>
     <plurals name="library_title_count">
         <item quantity="other">%1$d tựa</item>
     </plurals>

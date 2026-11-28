@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">To, čo dopozeráte, a to, čo vaša služba sledovania označí ako pozreté, sa tu zobrazí podľa mesiacov.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Ďalšie stránky</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d titul</item>
         <item quantity="few">%1$d tituly</item>

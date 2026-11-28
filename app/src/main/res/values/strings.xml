@@ -1334,6 +1334,8 @@
 
     <string name="profile_title">Profiles</string>
     <string name="profile_subtitle">Manage user profiles for this account</string>
+    <string name="profile_subtitle_secondary">This profile\'s watch statistics</string>
+    <string name="profile_stats_row_subtitle">Totals, streaks, badges, top genres and your year in review</string>
     <string name="profile_manage_button">Manage profiles</string>
     <string name="profile_manage_row_subtitle">Add, edit or delete profiles, set PINs and limits, and see viewing activity</string>
     <string name="profile_section_startup">At Start-up</string>

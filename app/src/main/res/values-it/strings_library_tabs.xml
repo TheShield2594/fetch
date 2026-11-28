@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">Ciò che finisci di guardare, e ciò che il tuo servizio di tracciamento segna come guardato, compare qui mese per mese.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Altre pagine</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d titolo</item>
         <item quantity="many">%1$d di titoli</item>

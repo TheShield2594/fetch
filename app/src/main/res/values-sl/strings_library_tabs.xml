@@ -25,7 +25,6 @@
     <string name="library_watched_filter_ready">Pripravljeno za predvajanje</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Druge strani</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d naslov</item>
         <item quantity="two">%1$d naslova</item>

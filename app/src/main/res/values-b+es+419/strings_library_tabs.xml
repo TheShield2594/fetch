@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">Lo que terminas, y lo que tu servicio de seguimiento marca como visto, aparece aquí agrupado por mes.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Otras páginas</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d título</item>
         <item quantity="many">%1$d de títulos</item>

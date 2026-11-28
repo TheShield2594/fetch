@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">Wat je afkijkt, en wat je trackingservice als bekeken markeert, verschijnt hier per maand.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Andere pagina’s</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d titel</item>
         <item quantity="other">%1$d titels</item>

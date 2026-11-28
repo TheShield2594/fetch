@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">你看完的内容，以及追踪服务标记为已观看的内容，会按月显示在这里。</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">其他页面</string>
     <plurals name="library_title_count">
         <item quantity="other">%1$d 部</item>
     </plurals>

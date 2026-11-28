@@ -43,7 +43,7 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `secondary profile does not see account or profiles`() {
+    fun `secondary profile does not see account but keeps profiles for its stats`() {
         val categories = visibleSettingsCategories(
             isPrimaryProfile = false,
             isEssentialMode = false,
@@ -51,8 +51,10 @@ class SettingsCatalogTest {
         )
 
         assertFalse(SettingsCategory.ACCOUNT in categories)
-        assertFalse(SettingsCategory.PROFILES in categories)
-        assertEquals(listOf(SettingsCategory.SEARCH, SettingsCategory.PLAYBACK_PLAYER), categories.take(2))
+        assertEquals(
+            listOf(SettingsCategory.SEARCH, SettingsCategory.PROFILES, SettingsCategory.PLAYBACK_PLAYER),
+            categories.take(3)
+        )
     }
 
     @Test
@@ -133,13 +135,14 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `secondary profile rail starts with the playback heading after search`() {
+    fun `secondary profile rail starts with the profiles heading after search`() {
         val categories = visibleSettingsCategories(
             isPrimaryProfile = false,
             isEssentialMode = true,
             isDebugBuild = false
         )
         assertFalse(categories.startsNewGroup(0))
+        assertTrue(categories.startsNewGroup(categories.indexOf(SettingsCategory.PROFILES)))
         assertTrue(categories.startsNewGroup(categories.indexOf(SettingsCategory.PLAYBACK)))
         assertTrue(categories.startsNewGroup(categories.indexOf(SettingsCategory.TRACKING)))
     }

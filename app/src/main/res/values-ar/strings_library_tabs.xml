@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">ما تُنهي مشاهدته، وما تحدده خدمة التتبع كمُشاهَد، يظهر هنا مرتباً حسب الشهر.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">صفحات أخرى</string>
     <plurals name="library_title_count">
         <item quantity="zero">لا عناوين</item>
         <item quantity="one">عنوان واحد</item>

@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">আপনি যা শেষ করেন, এবং আপনার ট্র্যাকিং সার্ভিস যা দেখা হয়েছে বলে চিহ্নিত করে, তা মাস অনুযায়ী এখানে দেখা যায়।</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">অন্যান্য পৃষ্ঠা</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$dটি টাইটেল</item>
         <item quantity="other">%1$dটি টাইটেল</item>

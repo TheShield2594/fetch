@@ -128,3 +128,9 @@ data class LibraryEntryInput(
     val genres: List<String> = emptyList(),
     val addonBaseUrl: String? = null
 )
+
+/** A profile's whole library at one moment: never part one profile's and part another's. */
+data class LibrarySnapshot(
+    val profileId: Int,
+    val items: List<LibraryEntry>
+)

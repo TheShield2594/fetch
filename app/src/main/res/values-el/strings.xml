@@ -2611,6 +2611,10 @@
     <string name="youtube_watch_later">Για αργότερα</string>
     <string name="youtube_liked_videos">Βίντεο που μου αρέσουν</string>
     <string name="youtube_menu_play">Αναπαραγωγή</string>
+    <string name="youtube_options_audio">Ήχος</string>
+    <string name="youtube_menu_play_next">Αναπαραγωγή στη συνέχεια</string>
+    <string name="youtube_menu_add_to_queue">Προσθήκη στην ουρά</string>
+    <string name="youtube_menu_remove_from_queue">Αφαίρεση από την ουρά</string>
     <string name="youtube_menu_go_to_channel">Μετάβαση στο κανάλι</string>
     <string name="youtube_menu_go_to_named_channel">Μετάβαση στο %1$s</string>
     <string name="youtube_menu_subscribe_to">Εγγραφή στο κανάλι %1$s</string>
@@ -2641,6 +2645,9 @@
     <string name="youtube_notice_unsubscribed_plain">Η εγγραφή καταργήθηκε</string>
     <string name="youtube_notice_removed_from_history">Καταργήθηκε από το ιστορικό παρακολούθησης</string>
     <string name="youtube_notice_not_interested">Εντάξει. Θα βλέπετε λιγότερα βίντεο σαν αυτό.</string>
+    <string name="youtube_notice_queued">Προστέθηκε στην ουρά</string>
+    <string name="youtube_notice_queued_next">Θα παιχτεί στη συνέχεια</string>
+    <string name="youtube_notice_unqueued">Αφαιρέθηκε από την ουρά</string>
     <string name="youtube_actions_hint">Πατήστε πάνω για να κάνετε like, αποθήκευση, συνδρομή ή μετάβαση στο κανάλι</string>
     <string name="youtube_action_like">Μου αρέσει</string>
     <string name="youtube_action_dislike">Δεν μου αρέσει</string>

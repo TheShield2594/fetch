@@ -10,7 +10,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -35,7 +38,25 @@ class SimklSyncRepository @Inject constructor(
     private val refreshGate = SimklRefreshGate()
     private val _state = MutableStateFlow(SimklSyncState())
     private val _projection = MutableStateFlow(SimklSnapshotProjection.Empty)
-    private var loadedProfileId: Int? = null
+    /**
+     * [_projection] and the profile it was loaded for, as one value (#905): a reader never sees
+     * one profile's projection under another's id. The profile is null while a switch loads.
+     */
+    private val ownedProjection = MutableStateFlow<Pair<Int?, SimklSnapshotProjection>>(null to SimklSnapshotProjection.Empty)
+    private val loadedProfileId: Int?
+        get() = ownedProjection.value.first
+
+    /**
+     * [profileId] as the owner of a projection built from its saved snapshot, when it is the
+     * profile loaded; otherwise nobody's, and the pending load of the active profile replaces it.
+     */
+    private fun ownerIfLoaded(profileId: Int): Int? = profileId.takeIf { loadedProfileId == it }
+
+    /** Shows [projection] as [owner]'s: the two are published together, in one value. */
+    private fun publishProjection(projection: SimklSnapshotProjection, owner: Int?) {
+        _projection.value = projection
+        ownedProjection.value = owner to projection
+    }
     private var profileGeneration = 0L
 
     /**
@@ -48,15 +69,18 @@ class SimklSyncRepository @Inject constructor(
     val state: StateFlow<SimklSyncState> = _state.asStateFlow()
     internal val projection: StateFlow<SimklSnapshotProjection> = _projection.asStateFlow()
 
+    /** [projection] with the profile it was loaded for (#905); nothing while a switch loads the next. */
+    internal val projectionByProfile: Flow<Pair<Int, SimklSnapshotProjection>> =
+        ownedProjection.map { (profileId, projection) -> profileId?.let { it to projection } }.filterNotNull()
+
     init {
         scope.launch {
             profileManager.activeProfileId.collect { profileId ->
                 if (loadedProfileId != profileId) {
                     synchronized(publishLock) {
                         profileGeneration += 1L
-                        loadedProfileId = null
                         _state.value = SimklSyncState()
-                        _projection.value = SimklSnapshotProjection.Empty
+                        publishProjection(SimklSnapshotProjection.Empty, owner = null)
                     }
                     loadProfile(profileId)
                 }
@@ -102,8 +126,7 @@ class SimklSyncRepository @Inject constructor(
         storage.remove(profileId)
         synchronized(publishLock) {
             if (profileId == profileManager.activeProfileId.value) {
-                loadedProfileId = profileId
-                _projection.value = SimklSnapshotProjection.Empty
+                publishProjection(SimklSnapshotProjection.Empty, owner = profileId)
                 _state.value = SimklSyncState(hasLoaded = true)
             }
         }
@@ -185,8 +208,7 @@ class SimklSyncRepository @Inject constructor(
         val projection = buildProjection(snapshot)
         synchronized(publishLock) {
             if (profileId == profileManager.activeProfileId.value) {
-                loadedProfileId = profileId
-                _projection.value = projection
+                publishProjection(projection, owner = profileId)
                 _state.value = SimklSyncState(snapshot = snapshot, hasLoaded = true)
             }
         }
@@ -237,7 +259,7 @@ class SimklSyncRepository @Inject constructor(
         storage.save(profileId, encodeSnapshot(merged))
         synchronized(publishLock) {
             if (isCurrent(profileId, generation)) {
-                if (projection != null) _projection.value = projection
+                if (projection != null) publishProjection(projection, owner = ownerIfLoaded(profileId))
                 _state.value = SimklSyncState(snapshot = merged, hasLoaded = true)
             }
         }
@@ -277,7 +299,7 @@ class SimklSyncRepository @Inject constructor(
                 isCurrent(profileId, generation)
             }
             if (!stillCurrent) return
-            _projection.value = projection
+            publishProjection(projection, owner = ownerIfLoaded(profileId))
             _state.value = _state.value.copy(snapshot = snapshot)
         }
     }
@@ -295,7 +317,7 @@ class SimklSyncRepository @Inject constructor(
                     if (!isCurrent(profileId, generation) || current.snapshot !== _state.value.snapshot) {
                         return@withLock
                     }
-                    _projection.value = projection
+                    publishProjection(projection, owner = ownerIfLoaded(profileId))
                     _state.value = current.copy(projectionVersion = current.projectionVersion + 1L)
                 }
             }

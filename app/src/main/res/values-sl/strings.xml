@@ -1987,6 +1987,9 @@
     <string name="youtube_watch_later">Ogled pozneje</string>
     <string name="youtube_liked_videos">Videoposnetki z všečkom</string>
     <string name="youtube_menu_play">Predvajaj</string>
+    <string name="youtube_menu_play_next">Predvajaj naslednje</string>
+    <string name="youtube_menu_add_to_queue">Dodaj v čakalno vrsto</string>
+    <string name="youtube_menu_remove_from_queue">Odstrani iz čakalne vrste</string>
     <string name="youtube_menu_go_to_channel">Pojdi na kanal</string>
     <string name="youtube_menu_go_to_named_channel">Pojdi na %1$s</string>
     <string name="youtube_menu_subscribe_to">Naroči se na %1$s</string>
@@ -2017,6 +2020,9 @@
     <string name="youtube_notice_unsubscribed_plain">Naročnina je preklicana</string>
     <string name="youtube_notice_removed_from_history">Odstranjeno iz zgodovine ogledov</string>
     <string name="youtube_notice_not_interested">Razumemo. Videli boste manj takih videoposnetkov.</string>
+    <string name="youtube_notice_queued">Dodano v čakalno vrsto</string>
+    <string name="youtube_notice_queued_next">Predvajano bo naslednje</string>
+    <string name="youtube_notice_unqueued">Odstranjeno iz čakalne vrste</string>
     <string name="youtube_actions_hint">Pritisnite navzgor, da všečkate, shranite, se naročite ali odprete kanal</string>
     <string name="youtube_action_like">Všeč mi je</string>
     <string name="youtube_action_dislike">Ni mi všeč</string>
@@ -2175,6 +2181,7 @@
     <string name="playback_parental_guide_sub">Ob začetku predvajanja prikaže opozorila o vsebini. Za iskanje pošlje IMDb ID vsakega naslova na api.tiffara.com.</string>
     <string name="custom_theme_low_contrast">Besedilo bi bilo na teh barvah težko berljivo. Za shranjevanje izberite barve s podobnejšo svetlostjo.</string>
     <string name="youtube_options_quality">Kakovost</string>
+    <string name="youtube_options_audio">Zvok</string>
     <string name="youtube_quality_auto">Samodejno (do %1$dp)</string>
     <string name="youtube_quality_auto_playing">Samodejno (%1$dp)</string>
     <string name="youtube_quality_failed">Ta kakovost za ta videoposnetek ni na voljo</string>

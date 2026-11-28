@@ -37,9 +37,15 @@ class LocalListsDataStore @Inject constructor(
 
     private fun store(profileId: Int) = factory.get(profileId, FEATURE)
 
-    val lists: Flow<List<LocalList>> = profileManager.activeProfileId.flatMapLatest { profileId ->
-        store(profileId).data.map { preferences -> preferences.decodeLists() }
+    /**
+     * The active profile's lists, each emission tagged with the profile it was read for, so a
+     * reader joining them with another per-profile source can tell when both have switched (#905).
+     */
+    val listsByProfile: Flow<Pair<Int, List<LocalList>>> = profileManager.activeProfileId.flatMapLatest { profileId ->
+        store(profileId).data.map { preferences -> profileId to preferences.decodeLists() }
     }.distinctUntilChanged()
+
+    val lists: Flow<List<LocalList>> = listsByProfile.map { (_, lists) -> lists }.distinctUntilChanged()
 
     /** One profile's lists, whichever profile is active; a kids profile reads the parent's this way. */
     fun listsFor(profileId: Int): Flow<List<LocalList>> =

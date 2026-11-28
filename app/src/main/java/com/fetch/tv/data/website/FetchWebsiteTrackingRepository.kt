@@ -78,6 +78,17 @@ class FetchWebsiteTrackingRepository @Inject constructor(
         .map(::FetchWebsiteLibraryProjection)
         .stateIn(scope, SharingStarted.Eagerly, FetchWebsiteLibraryProjection.Empty)
 
+    /**
+     * [library] with the TV profile slot it was read for (#905). With no snapshot for the active
+     * profile yet (see [snapshot]), that profile's library is empty.
+     */
+    internal val libraryByProfile: Flow<Pair<Int, FetchWebsiteLibraryProjection>> =
+        // Joined with the active profile: [snapshot] stays null, and silent, from one profile
+        // without a snapshot to the next, and the empty library must still change hands.
+        combine(snapshot, profileManager.activeProfileId) { read, slot ->
+            (read?.slot ?: slot) to FetchWebsiteLibraryProjection(read)
+        }
+
     val isRefreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
     fun currentSnapshot(): FetchWebsiteTrackingSnapshot? = snapshot.value

@@ -2234,6 +2234,10 @@
     <string name="youtube_watch_later">Гледане по-късно</string>
     <string name="youtube_liked_videos">Харесани видеа</string>
     <string name="youtube_menu_play">Пусни</string>
+    <string name="youtube_options_audio">Аудио</string>
+    <string name="youtube_menu_play_next">Пусни следващо</string>
+    <string name="youtube_menu_add_to_queue">Добавяне към опашката</string>
+    <string name="youtube_menu_remove_from_queue">Премахване от опашката</string>
     <string name="youtube_menu_go_to_channel">Към канала</string>
     <string name="youtube_menu_go_to_named_channel">Към %1$s</string>
     <string name="youtube_menu_subscribe_to">Абониране за %1$s</string>
@@ -2264,6 +2268,9 @@
     <string name="youtube_notice_unsubscribed_plain">Абонаментът е прекратен</string>
     <string name="youtube_notice_removed_from_history">Премахнато от историята на гледане</string>
     <string name="youtube_notice_not_interested">Разбрахме. Ще виждаш по-малко видеоклипове като този.</string>
+    <string name="youtube_notice_queued">Добавено към опашката</string>
+    <string name="youtube_notice_queued_next">Ще се пусне следващо</string>
+    <string name="youtube_notice_unqueued">Премахнато от опашката</string>
     <string name="youtube_actions_hint">Натисни нагоре, за да харесаш, да запазиш, да се абонираш или да отидеш към канала</string>
     <string name="youtube_action_like">Харесвам</string>
     <string name="youtube_action_dislike">Не харесвам</string>

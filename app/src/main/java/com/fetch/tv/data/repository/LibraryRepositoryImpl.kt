@@ -27,6 +27,7 @@ import com.fetch.tv.domain.repository.MetaRepository
 import com.fetch.tv.domain.model.LibraryEntry
 import com.fetch.tv.domain.model.LibraryEntryInput
 import com.fetch.tv.domain.model.LibraryListTab
+import com.fetch.tv.domain.model.LibrarySnapshot
 import com.fetch.tv.domain.model.LibrarySourceMode
 import com.fetch.tv.domain.model.ListMembershipChanges
 import com.fetch.tv.domain.model.ListMembershipSnapshot
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -85,20 +87,30 @@ class LibraryRepositoryImpl @Inject constructor(
         }
         .distinctUntilChanged()
 
-    override val libraryItems: Flow<List<LibraryEntry>> = sourceMode
+    override val librarySnapshots: Flow<LibrarySnapshot> = sourceMode
         .flatMapLatest { mode ->
             val provider = mode.providerId?.let(trackingProviders::provider)
+            val active = { profileManager.activeProfileId.value }
             if (provider != null) {
                 // The profile's lists on this TV are shown beside the provider's (audit C3).
-                combine(provider.items, localLists.lists) { providerItems, lists ->
+                profileSnapshots(
+                    provider.itemsByProfile
+                        ?: combine(provider.items, profileManager.activeProfileId) { items, profileId -> profileId to items },
+                    localLists.listsByProfile,
+                    active
+                ) { providerItems, lists ->
                     withLocalListEntries(providerItems, lists)
                 }
             } else {
-                combine(libraryPreferences.libraryItems, localLists.lists) { saved, lists ->
+                profileSnapshots(libraryPreferences.libraryItemsByProfile, localLists.listsByProfile, active) { saved, lists ->
                     localLibraryEntries(saved, lists)
                 }
             }
         }
+        .distinctUntilChanged()
+
+    override val libraryItems: Flow<List<LibraryEntry>> = librarySnapshots
+        .map { snapshot -> snapshot.items }
         .distinctUntilChanged()
 
     /** The local library's tabs: its saved titles, then each local list. None until a list exists. */
@@ -464,3 +476,19 @@ private fun SavedLibraryItem.toLocalLibraryEntry(listKey: String): LibraryEntry 
     listedAt = addedAt,
     rawPosterUrl = poster
 )
+
+/**
+ * Joins two per-profile sources into the library of one profile (#905). The sources switch
+ * profile independently, so while one still holds the previous profile's data nothing is
+ * emitted: a list goes out only when both were read for [activeProfileId].
+ */
+internal fun <A, B> profileSnapshots(
+    first: Flow<Pair<Int, A>>,
+    second: Flow<Pair<Int, B>>,
+    activeProfileId: () -> Int,
+    merge: (A, B) -> List<LibraryEntry>
+): Flow<LibrarySnapshot> = combine(first, second) { a, b -> a to b }
+    .mapNotNull { (a, b) ->
+        val profileId = a.first
+        if (profileId == b.first && profileId == activeProfileId()) LibrarySnapshot(profileId, merge(a.second, b.second)) else null
+    }

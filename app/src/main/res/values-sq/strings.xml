@@ -2259,6 +2259,10 @@
     <string name="youtube_watch_later">Shiko më vonë</string>
     <string name="youtube_liked_videos">Videot e pëlqyera</string>
     <string name="youtube_menu_play">Luaj</string>
+    <string name="youtube_options_audio">Audio</string>
+    <string name="youtube_menu_play_next">Luaj më pas</string>
+    <string name="youtube_menu_add_to_queue">Shto në radhë</string>
+    <string name="youtube_menu_remove_from_queue">Hiq nga radha</string>
     <string name="youtube_menu_go_to_channel">Shko te kanali</string>
     <string name="youtube_menu_go_to_named_channel">Shko te %1$s</string>
     <string name="youtube_menu_subscribe_to">Abonohu te %1$s</string>
@@ -2289,6 +2293,9 @@
     <string name="youtube_notice_unsubscribed_plain">U ç\'abonove</string>
     <string name="youtube_notice_removed_from_history">U hoq nga historiku i shikimeve</string>
     <string name="youtube_notice_not_interested">Në rregull. Do të shohësh më pak video si kjo.</string>
+    <string name="youtube_notice_queued">U shtua në radhë</string>
+    <string name="youtube_notice_queued_next">Do të luhet më pas</string>
+    <string name="youtube_notice_unqueued">U hoq nga radha</string>
     <string name="youtube_actions_hint">Shtyp lart për të pëlqyer, ruajtur, abonuar ose shkuar te kanali</string>
     <string name="youtube_action_like">Pëlqe</string>
     <string name="youtube_action_dislike">Mos e pëlqe</string>

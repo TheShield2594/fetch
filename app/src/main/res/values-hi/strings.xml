@@ -1057,6 +1057,10 @@
     <string name="youtube_watch_later">बाद में देखें</string>
     <string name="youtube_liked_videos">पसंद किए गए वीडियो</string>
     <string name="youtube_menu_play">चलाएँ</string>
+    <string name="youtube_options_audio">ऑडियो</string>
+    <string name="youtube_menu_play_next">इसके बाद चलाएं</string>
+    <string name="youtube_menu_add_to_queue">कतार में जोड़ें</string>
+    <string name="youtube_menu_remove_from_queue">कतार से हटाएं</string>
     <string name="youtube_menu_go_to_channel">चैनल पर जाएँ</string>
     <string name="youtube_menu_go_to_named_channel">%1$s पर जाएँ</string>
     <string name="youtube_menu_subscribe_to">%1$s को सब्सक्राइब करें</string>
@@ -1087,6 +1091,9 @@
     <string name="youtube_notice_unsubscribed_plain">सदस्यता छोड़ी गई</string>
     <string name="youtube_notice_removed_from_history">देखे गए वीडियो के इतिहास से हटाया गया</string>
     <string name="youtube_notice_not_interested">ठीक है। आपको ऐसे वीडियो कम दिखेंगे।</string>
+    <string name="youtube_notice_queued">कतार में जोड़ा गया</string>
+    <string name="youtube_notice_queued_next">इसके बाद चलेगा</string>
+    <string name="youtube_notice_unqueued">कतार से हटाया गया</string>
     <string name="youtube_actions_hint">पसंद करने, सेव करने, सब्सक्राइब करने या चैनल पर जाने के लिए ऊपर दबाएँ</string>
     <string name="youtube_action_like">पसंद करें</string>
     <string name="youtube_action_dislike">नापसंद करें</string>

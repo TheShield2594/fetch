@@ -2465,6 +2465,10 @@
     <string name="youtube_watch_later">Смотреть позже</string>
     <string name="youtube_liked_videos">Понравившиеся</string>
     <string name="youtube_menu_play">Воспроизвести</string>
+    <string name="youtube_options_audio">Аудио</string>
+    <string name="youtube_menu_play_next">Воспроизвести следующим</string>
+    <string name="youtube_menu_add_to_queue">Добавить в очередь</string>
+    <string name="youtube_menu_remove_from_queue">Удалить из очереди</string>
     <string name="youtube_menu_go_to_channel">Перейти на канал</string>
     <string name="youtube_menu_go_to_named_channel">Перейти на канал %1$s</string>
     <string name="youtube_menu_subscribe_to">Подписаться на %1$s</string>
@@ -2495,6 +2499,9 @@
     <string name="youtube_notice_unsubscribed_plain">Вы отписались</string>
     <string name="youtube_notice_removed_from_history">Удалено из истории просмотра</string>
     <string name="youtube_notice_not_interested">Понятно. Мы будем реже показывать похожие видео.</string>
+    <string name="youtube_notice_queued">Добавлено в очередь</string>
+    <string name="youtube_notice_queued_next">Будет воспроизведено следующим</string>
+    <string name="youtube_notice_unqueued">Удалено из очереди</string>
     <string name="youtube_actions_hint">Нажмите вверх, чтобы поставить лайк, сохранить, подписаться или перейти на канал</string>
     <string name="youtube_action_like">Нравится</string>
     <string name="youtube_action_dislike">Не нравится</string>

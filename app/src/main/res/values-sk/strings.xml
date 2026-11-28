@@ -2720,6 +2720,10 @@
     <string name="youtube_watch_later">Pozrieť neskôr</string>
     <string name="youtube_liked_videos">Páči sa mi videá</string>
     <string name="youtube_menu_play">Prehrať</string>
+    <string name="youtube_options_audio">Zvuk</string>
+    <string name="youtube_menu_play_next">Prehrať ako ďalšie</string>
+    <string name="youtube_menu_add_to_queue">Pridať do poradia</string>
+    <string name="youtube_menu_remove_from_queue">Odstrániť z poradia</string>
     <string name="youtube_menu_go_to_channel">Prejsť na kanál</string>
     <string name="youtube_menu_go_to_named_channel">Prejsť na %1$s</string>
     <string name="youtube_menu_subscribe_to">Odoberať kanál %1$s</string>
@@ -2750,6 +2754,9 @@
     <string name="youtube_notice_unsubscribed_plain">Odber bol zrušený</string>
     <string name="youtube_notice_removed_from_history">Odstránené z histórie pozerania</string>
     <string name="youtube_notice_not_interested">Rozumieme. Budete vidieť menej podobných videí.</string>
+    <string name="youtube_notice_queued">Pridané do poradia</string>
+    <string name="youtube_notice_queued_next">Prehrá sa ako ďalšie</string>
+    <string name="youtube_notice_unqueued">Odstránené z poradia</string>
     <string name="youtube_actions_hint">Stlačením nahor dáte páči sa mi, uložíte, odoberiete alebo prejdete na kanál</string>
     <string name="youtube_action_like">Páči sa mi</string>
     <string name="youtube_action_dislike">Nepáči sa mi</string>

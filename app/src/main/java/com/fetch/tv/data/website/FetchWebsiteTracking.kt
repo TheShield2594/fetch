@@ -324,6 +324,9 @@ class FetchWebsiteTrackingLibraryProvider @Inject constructor(
     override val isAuthenticated: Flow<Boolean> = repository.isAuthenticated
     override val isRefreshing: Flow<Boolean> = repository.isRefreshing
     override val items = projection.map { it.entries }.distinctUntilChanged()
+    override val itemsByProfile = with(repository) { repository.libraryByProfile.polledWhileCollected() }
+        .map { (profileId, library) -> profileId to library.entries }
+        .distinctUntilChanged()
     override val tabs = projection.map { it.tabs }.distinctUntilChanged()
 
     override fun recognizesListKey(key: String): Boolean = fetchWebsiteListId(key) != null

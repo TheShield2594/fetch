@@ -2702,6 +2702,10 @@
     <string name="youtube_watch_later">לצפייה מאוחרת</string>
     <string name="youtube_liked_videos">סרטונים שאהבתי</string>
     <string name="youtube_menu_play">הפעלה</string>
+    <string name="youtube_options_audio">אודיו</string>
+    <string name="youtube_menu_play_next">הפעלה הבאה בתור</string>
+    <string name="youtube_menu_add_to_queue">הוספה לתור</string>
+    <string name="youtube_menu_remove_from_queue">הסרה מהתור</string>
     <string name="youtube_menu_go_to_channel">מעבר לערוץ</string>
     <string name="youtube_menu_go_to_named_channel">מעבר אל %1$s</string>
     <string name="youtube_menu_subscribe_to">הרשמה לערוץ %1$s</string>
@@ -2732,6 +2736,9 @@
     <string name="youtube_notice_unsubscribed_plain">ההרשמה בוטלה</string>
     <string name="youtube_notice_removed_from_history">הוסר מהיסטוריית הצפייה</string>
     <string name="youtube_notice_not_interested">הבנו. יוצגו לך פחות סרטונים כאלה.</string>
+    <string name="youtube_notice_queued">נוסף לתור</string>
+    <string name="youtube_notice_queued_next">יופעל הבא בתור</string>
+    <string name="youtube_notice_unqueued">הוסר מהתור</string>
     <string name="youtube_actions_hint">לחצו למעלה כדי לסמן אהבתי, לשמור, להירשם או לעבור לערוץ</string>
     <string name="youtube_action_like">אהבתי</string>
     <string name="youtube_action_dislike">לא אהבתי</string>

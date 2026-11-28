@@ -2778,6 +2778,10 @@
     <string name="youtube_watch_later">Do obejrzenia później</string>
     <string name="youtube_liked_videos">Polubione filmy</string>
     <string name="youtube_menu_play">Odtwórz</string>
+    <string name="youtube_options_audio">Dźwięk</string>
+    <string name="youtube_menu_play_next">Odtwórz jako następny</string>
+    <string name="youtube_menu_add_to_queue">Dodaj do kolejki</string>
+    <string name="youtube_menu_remove_from_queue">Usuń z kolejki</string>
     <string name="youtube_menu_go_to_channel">Przejdź do kanału</string>
     <string name="youtube_menu_go_to_named_channel">Przejdź do kanału %1$s</string>
     <string name="youtube_menu_subscribe_to">Subskrybuj kanał %1$s</string>
@@ -2808,6 +2812,9 @@
     <string name="youtube_notice_unsubscribed_plain">Anulowano subskrypcję</string>
     <string name="youtube_notice_removed_from_history">Usunięto z historii oglądania</string>
     <string name="youtube_notice_not_interested">OK. Będziesz widzieć mniej takich filmów.</string>
+    <string name="youtube_notice_queued">Dodano do kolejki</string>
+    <string name="youtube_notice_queued_next">Zostanie odtworzony jako następny</string>
+    <string name="youtube_notice_unqueued">Usunięto z kolejki</string>
     <string name="youtube_actions_hint">Naciśnij w górę, aby polubić, zapisać, zasubskrybować lub przejść do kanału</string>
     <string name="youtube_action_like">Lubię to</string>
     <string name="youtube_action_dislike">Nie lubię tego</string>

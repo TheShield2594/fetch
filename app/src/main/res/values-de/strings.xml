@@ -2075,6 +2075,9 @@
     <string name="youtube_watch_later">Später ansehen</string>
     <string name="youtube_liked_videos">Videos mit „Gefällt mir“</string>
     <string name="youtube_menu_play">Abspielen</string>
+    <string name="youtube_menu_play_next">Als Nächstes abspielen</string>
+    <string name="youtube_menu_add_to_queue">Zur Warteschlange hinzufügen</string>
+    <string name="youtube_menu_remove_from_queue">Aus Warteschlange entfernen</string>
     <string name="youtube_menu_go_to_channel">Zum Kanal</string>
     <string name="youtube_menu_go_to_named_channel">Zu %1$s</string>
     <string name="youtube_menu_subscribe_to">%1$s abonnieren</string>
@@ -2105,6 +2108,9 @@
     <string name="youtube_notice_unsubscribed_plain">Abo beendet</string>
     <string name="youtube_notice_removed_from_history">Aus dem Wiedergabeverlauf entfernt</string>
     <string name="youtube_notice_not_interested">Alles klar. Du siehst jetzt weniger Videos wie dieses.</string>
+    <string name="youtube_notice_queued">Zur Warteschlange hinzugefügt</string>
+    <string name="youtube_notice_queued_next">Wird als Nächstes abgespielt</string>
+    <string name="youtube_notice_unqueued">Aus Warteschlange entfernt</string>
     <string name="youtube_actions_hint">Drücke nach oben, um zu liken, zu speichern, zu abonnieren oder zum Kanal zu wechseln</string>
     <string name="youtube_action_like">Gefällt mir</string>
     <string name="youtube_action_dislike">Gefällt mir nicht</string>
@@ -2258,6 +2264,7 @@
     <string name="kids_hours_minutes">%1$d Std. %2$d Min.</string>
     <string name="custom_theme_low_contrast">Text wäre auf diesen Farben schwer lesbar. Wähle Farben mit ähnlicherer Helligkeit, um zu speichern.</string>
     <string name="youtube_options_quality">Qualität</string>
+    <string name="youtube_options_audio">Audio</string>
     <string name="youtube_quality_auto">Automatisch (bis %1$dp)</string>
     <string name="youtube_quality_auto_playing">Automatisch (%1$dp)</string>
     <string name="youtube_quality_failed">Diese Qualität gibt es für dieses Video nicht</string>

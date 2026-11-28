@@ -440,6 +440,8 @@ class LibraryViewModel @Inject constructor(
 
     // Declared before init: the profile collector started there restores filters at once.
     private var restoredFiltersAwaitingItems: RestoredFilters? = null
+    /** The profile whose library is in the UI state, once a list has arrived. */
+    private var shownItemsProfileId: Int? = null
     /** A restore is reading the stored filters; picks made meanwhile are saved field by field. */
     private var restoreInFlight = false
 
@@ -629,7 +631,6 @@ class LibraryViewModel @Inject constructor(
             ?: LibraryWatchedFilter.ALL
         val genre = stored.genre?.takeIf { it.isNotBlank() }
         val year = stored.year?.takeIf { it.isNotBlank() }
-        val itemsAtRestore = _uiState.value.allItems
         _uiState.update { current ->
             current.copy(
                 selectedWatchedFilter = if (com.fetch.tv.data.local.StoredLibraryFilterField.SHOW in touched) current.selectedWatchedFilter else watched,
@@ -637,67 +638,42 @@ class LibraryViewModel @Inject constructor(
                 selectedYear = if (com.fetch.tv.data.local.StoredLibraryFilterField.YEAR in touched) current.selectedYear else year
             ).withVisibleItems()
         }
-        // On a profile switch the list on screen can still be the previous profile's, which
-        // may lack the genre or year; they go back on once this profile's titles arrive.
-        // An empty list keeps them unchecked, so they wait for a real list as well.
-        val state = _uiState.value
-        val unchecked = state.allItems.isEmpty()
-        val genreWaits = com.fetch.tv.data.local.StoredLibraryFilterField.GENRE !in touched && genre != null && (unchecked || state.selectedGenre != genre)
-        val yearWaits = com.fetch.tv.data.local.StoredLibraryFilterField.YEAR !in touched && year != null && (unchecked || state.selectedYear != year)
-        restoredFiltersAwaitingItems = if (genreWaits || yearWaits) {
-            RestoredFilters(genre.takeIf { genreWaits }, year.takeIf { yearWaits }, itemsAtRestore, RESTORED_FILTER_LIST_UPDATES)
+        // On a profile switch the list on screen can still be the previous profile's, which may
+        // lack the genre or year (validation then drops them). They are put back, and validated,
+        // on this profile's own list: every list says whose it is (#905).
+        val genreWaits = com.fetch.tv.data.local.StoredLibraryFilterField.GENRE !in touched && genre != null
+        val yearWaits = com.fetch.tv.data.local.StoredLibraryFilterField.YEAR !in touched && year != null
+        restoredFiltersAwaitingItems = if ((genreWaits || yearWaits) && shownItemsProfileId != profileId) {
+            RestoredFilters(profileId, genre.takeIf { genreWaits }, year.takeIf { yearWaits })
         } else {
             null
         }
     }
 
     private class RestoredFilters(
-        /** Null for a filter that survived validation and needs nothing put back. */
+        val profileId: Int,
+        /** Null for a filter that needs nothing put back. */
         val genre: String?,
-        val year: String?,
-        val itemsAtRestore: List<LibraryEntry>,
-        /** List updates left before a filter the list never had is given up. */
-        val updatesLeft: Int
+        val year: String?
     )
 
     /**
-     * Puts a restored genre and year back once a list that has them arrives. The library list
-     * joins saved titles and local lists as each loads, so the first list after a profile switch
-     * can still hold the previous profile's titles: each filter stays pending until it holds, a
-     * pick of that filter, or the next restore.
+     * Puts a restored genre and year back on the first list of the profile they were stored
+     * for, where the usual validation keeps or drops them. Lists of another profile are passed
+     * over; a pick, or the next restore, ends the wait.
      */
-    private fun applyRestoredFiltersAwaitingItems(items: List<LibraryEntry>) {
+    private fun applyRestoredFiltersAwaitingItems(itemsProfileId: Int) {
         val pending = restoredFiltersAwaitingItems ?: return
-        if (items === pending.itemsAtRestore) return
+        if (itemsProfileId != pending.profileId) return
+        restoredFiltersAwaitingItems = null
         // Any pick ends the wait, so a filter never springs back after the user moved on.
-        val genre = pending.genre?.takeIf { touchedSinceRestore.isEmpty() }
-        val year = pending.year?.takeIf { touchedSinceRestore.isEmpty() }
-        if (genre == null && year == null) {
-            restoredFiltersAwaitingItems = null
-            return
-        }
+        if (touchedSinceRestore.isNotEmpty() || profileManager.activeProfileId.value != pending.profileId) return
         _uiState.update { current ->
             current.copy(
-                selectedGenre = genre ?: current.selectedGenre,
-                selectedYear = year ?: current.selectedYear
+                selectedGenre = pending.genre ?: current.selectedGenre,
+                selectedYear = pending.year ?: current.selectedYear
             ).withVisibleItems()
         }
-        val state = _uiState.value
-        val unchecked = state.allItems.isEmpty()
-        val genreStillPending = genre != null && (unchecked || state.selectedGenre != genre)
-        val yearStillPending = year != null && (unchecked || state.selectedYear != year)
-        val updatesLeft = if (unchecked) pending.updatesLeft else pending.updatesLeft - 1
-        restoredFiltersAwaitingItems = if ((genreStillPending || yearStillPending) && updatesLeft > 0) {
-            RestoredFilters(genre.takeIf { genreStillPending }, year.takeIf { yearStillPending }, items, updatesLeft)
-        } else {
-            null
-        }
-    }
-
-
-    private companion object {
-        /** How many list updates a restored genre or year waits for its profile's titles. */
-        const val RESTORED_FILTER_LIST_UPDATES = 5
     }
 
     private fun LibraryWatchedFilter.isRemembered(): Boolean =
@@ -959,7 +935,7 @@ class LibraryViewModel @Inject constructor(
             combine(
                 libraryRepository.sourceMode,
                 libraryRepository.isSyncing,
-                libraryRepository.libraryItems,
+                libraryRepository.librarySnapshots,
                 libraryRepository.listTabs,
                 libraryViewPreferences.sortOption,
                 selectedProviderAuthenticated,
@@ -968,8 +944,7 @@ class LibraryViewModel @Inject constructor(
             ) { args ->
                 val sourceMode = args[0] as LibrarySourceMode
                 val isSyncing = args[1] as Boolean
-                @Suppress("UNCHECKED_CAST")
-                val items = args[2] as List<LibraryEntry>
+                val snapshot = args[2] as com.fetch.tv.domain.model.LibrarySnapshot
                 @Suppress("UNCHECKED_CAST")
                 val listTabs = args[3] as List<LibraryListTab>
                 val persistedSortKey = args[4] as String?
@@ -979,7 +954,8 @@ class LibraryViewModel @Inject constructor(
                 DataBundle(
                     sourceMode = sourceMode,
                     isSyncing = isSyncing,
-                    items = items,
+                    items = snapshot.items,
+                    itemsProfileId = snapshot.profileId,
                     listTabs = listTabs,
                     persistedSortKey = persistedSortKey,
                     isTrackingAuthenticated = isTrackingAuthenticated,
@@ -1052,7 +1028,8 @@ class LibraryViewModel @Inject constructor(
                     )
                     updated.withVisibleItems()
                 }
-                applyRestoredFiltersAwaitingItems(items)
+                shownItemsProfileId = bundle.itemsProfileId
+                applyRestoredFiltersAwaitingItems(bundle.itemsProfileId)
             }
         }
     }
@@ -1109,7 +1086,9 @@ class LibraryViewModel @Inject constructor(
         val persistedSortKey: String?,
         val isTrackingAuthenticated: Boolean,
         val persistedListKey: String? = null,
-        val persistedTypeKey: String? = null
+        val persistedTypeKey: String? = null,
+        /** The profile [items] belong to; last, so the positional destructuring above holds. */
+        val itemsProfileId: Int = 0
     )
 
     private fun reorderSelectedList(moveUp: Boolean) {

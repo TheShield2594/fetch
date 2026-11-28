@@ -15,6 +15,7 @@ import com.fetch.tv.data.youtube.YouTubeBranding
 import com.fetch.tv.data.youtube.YouTubeChapter
 import com.fetch.tv.data.youtube.YouTubeInnerTube
 import com.fetch.tv.data.youtube.YouTubePlayRequests
+import com.fetch.tv.data.youtube.YouTubeQueueStore
 import com.fetch.tv.data.youtube.YouTubePlaylistContext
 import com.fetch.tv.data.youtube.YouTubeStoryboard
 import com.fetch.tv.data.youtube.YouTubeVoteCounts
@@ -23,6 +24,7 @@ import com.fetch.tv.data.youtube.YouTubeCaptionCue
 import com.fetch.tv.data.youtube.YouTubeCaptionService
 import com.fetch.tv.data.youtube.YouTubeCaptionTrack
 import com.fetch.tv.data.youtube.pickDefaultCaptionTrack
+import com.fetch.tv.data.trailer.YouTubeAudioTrack
 import com.fetch.tv.core.di.YouTubeSectionExtractor
 import com.fetch.tv.data.trailer.InAppYouTubeExtractor
 import com.fetch.tv.data.youtube.SponsorBlockService
@@ -93,8 +95,10 @@ data class YouTubePlaybackState(
     /** The selected track gave no captions from any of its links. */
     val captionsFailed: Boolean = false,
     val captionStyle: SubtitleStyleSettings = SubtitleStyleSettings(),
-    /** YouTube's pick to play next; the end card counts down to it when autoplay is on. */
-    val upNext: YouTubeVideo? = null,
+    /** YouTube's pick to play next: the playlist's next video, or its suggestion. */
+    val suggestedNext: YouTubeVideo? = null,
+    /** The first video the user queued ("Play next", "Add to queue"); it plays before YouTube's pick. */
+    val queuedNext: YouTubeVideo? = null,
     val related: List<YouTubeVideo> = emptyList(),
     val autoplay: Boolean = YouTubeSettingsDataStore.DEFAULT_AUTOPLAY_ENABLED,
     /** Videos autoplay has started in a row, this one included, since one was picked by hand. */
@@ -131,8 +135,12 @@ data class YouTubePlaybackState(
     val defaultQuality: Int = YouTubeSettingsDataStore.DEFAULT_MAX_VIDEO_HEIGHT,
     /** Where to carry on after a quality change, exactly; the stream restarts there. */
     val continueFromMs: Long? = null,
-    /** A quality change is fetching its stream. */
+    /** A quality or audio track change is fetching its stream. */
     val qualityLoading: Boolean = false,
+    /** The video's audio tracks (the original and each dub), when it has more than one. */
+    val audioTracks: List<YouTubeAudioTrack> = emptyList(),
+    /** The track playing, when [audioTracks] isn't empty. */
+    val audioTrackId: String? = null,
     /** The quality class of the stream playing ("1080" for 1080p), when known. */
     val playingHeight: Int? = null,
     /** The qualities this video offers on this device, tallest first; empty when unknown. */
@@ -142,7 +150,21 @@ data class YouTubePlaybackState(
     val detailsLoading: Boolean = false,
     val detailsFailed: Boolean = false,
     val commentsLoadingMore: Boolean = false
-)
+) {
+    /** What plays next; the end card counts down to it when autoplay is on. */
+    val upNext: YouTubeVideo?
+        get() = queuedNext ?: suggestedNext
+}
+
+/**
+ * [queue] with [video] added: first for "Play next", last for "Add to queue". A video already
+ * queued moves rather than being queued twice.
+ */
+internal fun youTubeQueueWith(queue: List<YouTubeVideo>, video: YouTubeVideo, playNext: Boolean): List<YouTubeVideo> {
+    val others = queue.filterNot { it.videoId == video.videoId }
+    return if (playNext) listOf(video) + others else others + video
+}
+
 
 /**
  * A video's long-press menu, and what it learns about the video once open: the channel's
@@ -190,6 +212,9 @@ sealed interface YouTubeNotice {
     data object NotInterested : YouTubeNotice
     data class Subscribed(val channel: String?) : YouTubeNotice
     data class Unsubscribed(val channel: String?) : YouTubeNotice
+    /** The video was queued: to play straight after this one ([playNext]) or after the rest of the queue. */
+    data class Queued(val playNext: Boolean) : YouTubeNotice
+    data object Unqueued : YouTubeNotice
     data object Failed : YouTubeNotice
     /** No stream came back at the quality picked; the video carries on as it was. */
     data object QualityFailed : YouTubeNotice
@@ -210,6 +235,8 @@ data class YouTubeUiState(
     /** Pages opened from the feeds, the one showing last. */
     val browse: List<YouTubeBrowsePage> = emptyList(),
     val menu: YouTubeVideoMenuState? = null,
+    /** Videos to play after the current one, in order, before YouTube's own pick. Kept by [YouTubeQueueStore] until the app closes. */
+    val queue: List<YouTubeVideo> = emptyList(),
     val notice: YouTubeNotice? = null,
     /** What YouTube suggests for the query being typed on the Search tab. */
     val searchSuggestions: List<String> = emptyList(),
@@ -249,6 +276,7 @@ class YouTubeViewModel @Inject constructor(
     private val deArrow: DeArrowService,
     private val returnDislike: ReturnYouTubeDislikeService,
     private val playRequests: YouTubePlayRequests,
+    private val queueStore: YouTubeQueueStore,
     authDataStore: YouTubeAuthDataStore
 ) : ViewModel() {
     // Videos the end card's countdown started in a row; a video picked by hand resets it.
@@ -283,7 +311,7 @@ class YouTubeViewModel @Inject constructor(
         const val MAX_HIDDEN_PAGES = 3
     }
 
-    private val _uiState = MutableStateFlow(YouTubeUiState())
+    private val _uiState = MutableStateFlow(YouTubeUiState(queue = queueStore.get()))
     val uiState: StateFlow<YouTubeUiState> = _uiState.asStateFlow()
 
     private val loadJobs = mutableMapOf<FeedKey, Job>()
@@ -576,7 +604,13 @@ class YouTubeViewModel @Inject constructor(
         _uiState.update { state ->
             // Playing the same video again (Retry) is a new attempt: it resumes from the saved place.
             val attempt = state.playback?.takeIf { it.video.videoId == video.videoId }?.attempt?.plus(1) ?: 0
-            state.copy(playback = YouTubePlaybackState(video, attempt = attempt, autoplayStreak = autoplayStreak))
+            // A queued video that is played, by hand or in its turn, leaves the queue.
+            val queue = state.queue.filterNot { it.videoId == video.videoId }
+            queueStore.set(queue)
+            state.copy(
+                queue = queue,
+                playback = YouTubePlaybackState(video, attempt = attempt, autoplayStreak = autoplayStreak, queuedNext = queue.firstOrNull())
+            )
         }
         playbackJob = viewModelScope.launch {
             val modes = setting(YouTubeSettingsDataStore.DEFAULT_SPONSOR_BLOCK_MODES) { settings.sponsorBlockModes.first() }
@@ -627,7 +661,9 @@ class YouTubeViewModel @Inject constructor(
                         audioUrl = source.audioUrl,
                         isLoading = false,
                         playingHeight = source.videoHeight,
-                        availableQualities = source.videoQualities
+                        availableQualities = source.videoQualities,
+                        audioTracks = source.audioTracks,
+                        audioTrackId = source.audioTrackId
                     )
                 }
             }
@@ -654,7 +690,7 @@ class YouTubeViewModel @Inject constructor(
             }
             updatePlayback(video) {
                 it.copy(
-                    upNext = next?.next,
+                    suggestedNext = next?.next,
                     related = next?.related.orEmpty(),
                     autoplay = autoplayEnabled,
                     stillWatchingAfter = stillWatchingAfter,
@@ -756,13 +792,16 @@ class YouTubeViewModel @Inject constructor(
         qualityJob = viewModelScope.launch {
             val cap = height ?: playback.defaultQuality
             val source = try {
-                extractor.extractPlaybackSource(video.watchUrl, maxVideoHeight = cap)
+                // A picked dub carries over to the new quality.
+                extractor.extractPlaybackSource(video.watchUrl, maxVideoHeight = cap, audioTrackId = playback.audioTrackId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 null
             }
-            if (source == null || source.videoUrl.isBlank()) {
+            // A quality that only comes with another audio track is not the one asked for.
+            val lostAudioTrack = playback.audioTrackId != null && source?.audioTrackId != playback.audioTrackId
+            if (source == null || source.videoUrl.isBlank() || lostAudioTrack) {
                 updatePlayback(video) { it.copy(qualityLoading = false) }
                 notify(YouTubeNotice.QualityFailed)
                 return@launch
@@ -774,7 +813,60 @@ class YouTubeViewModel @Inject constructor(
                     quality = height,
                     playingHeight = source.videoHeight,
                     availableQualities = source.videoQualities.ifEmpty { it.availableQualities },
+                    audioTracks = source.audioTracks,
+                    audioTrackId = source.audioTrackId,
                     // Where playback is as the new stream arrives; it kept playing meanwhile.
+                    continueFromMs = lastPositionMs,
+                    qualityLoading = false
+                )
+            }
+        }
+    }
+
+    /**
+     * Plays the video's audio in another of its languages (a dub, or back to the original) from
+     * where it is. The stream is found again with that track; if it doesn't come back with it,
+     * the current one keeps playing.
+     */
+    fun setAudioTrack(trackId: String) {
+        val playback = _uiState.value.playback ?: return
+        if (playback.videoUrl.isNullOrBlank()) return
+        val video = playback.video
+        if (playback.audioTrackId == trackId) {
+            // Back to the playing track while another was loading: that switch is called off.
+            if (playback.qualityLoading) {
+                qualityJob?.cancel()
+                updatePlayback(video) { it.copy(qualityLoading = false) }
+            }
+            return
+        }
+        qualityJob?.cancel()
+        updatePlayback(video) { it.copy(qualityLoading = true) }
+        qualityJob = viewModelScope.launch {
+            val source = try {
+                extractor.extractPlaybackSource(
+                    video.watchUrl,
+                    maxVideoHeight = playback.quality ?: playback.defaultQuality,
+                    audioTrackId = trackId
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (source == null || source.videoUrl.isBlank() || source.audioTrackId != trackId) {
+                updatePlayback(video) { it.copy(qualityLoading = false) }
+                notify(YouTubeNotice.Failed)
+                return@launch
+            }
+            updatePlayback(video) {
+                it.copy(
+                    videoUrl = source.videoUrl,
+                    audioUrl = source.audioUrl,
+                    playingHeight = source.videoHeight,
+                    availableQualities = source.videoQualities.ifEmpty { it.availableQualities },
+                    audioTracks = source.audioTracks,
+                    audioTrackId = source.audioTrackId,
                     continueFromMs = lastPositionMs,
                     qualityLoading = false
                 )
@@ -909,6 +1001,31 @@ class YouTubeViewModel @Inject constructor(
             val loaded = actions.await()
             updateMenu(video) { it.copy(actions = loaded) }
         }
+    }
+
+    /** Queues the menu's video: to play straight after the current one, or after the rest of the queue. */
+    fun queueMenuVideo(playNext: Boolean) {
+        val video = _uiState.value.menu?.video ?: return
+        closeMenu()
+        setQueue(youTubeQueueWith(_uiState.value.queue, video, playNext))
+        notify(YouTubeNotice.Queued(playNext))
+    }
+
+    fun unqueueMenuVideo() {
+        val video = _uiState.value.menu?.video ?: return
+        closeMenu()
+        setQueue(_uiState.value.queue.filterNot { it.videoId == video.videoId })
+        notify(YouTubeNotice.Unqueued)
+    }
+
+    /** Replaces the queue; the video playing shows its new head as Up Next. */
+    private fun setQueue(queue: List<YouTubeVideo>) {
+        _uiState.update { state ->
+            val playing = state.playback?.video?.videoId
+            val upcoming = queue.filterNot { it.videoId == playing }
+            state.copy(queue = upcoming, playback = state.playback?.copy(queuedNext = upcoming.firstOrNull()))
+        }
+        queueStore.set(_uiState.value.queue)
     }
 
     fun closeMenu() {
@@ -1315,7 +1432,7 @@ class YouTubeViewModel @Inject constructor(
         if (branding.isEmpty()) return
         updatePlayback(video) { playback ->
             playback.copy(
-                upNext = playback.upNext?.withBranding(branding[playback.upNext.videoId]),
+                suggestedNext = playback.suggestedNext?.withBranding(branding[playback.suggestedNext.videoId]),
                 related = playback.related.map { it.withBranding(branding[it.videoId]) }
             )
         }

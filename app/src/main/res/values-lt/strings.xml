@@ -1061,6 +1061,10 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="youtube_watch_later">Žiūrėti vėliau</string>
     <string name="youtube_liked_videos">Patikę vaizdo įrašai</string>
     <string name="youtube_menu_play">Leisti</string>
+    <string name="youtube_options_audio">Garsas</string>
+    <string name="youtube_menu_play_next">Leisti kitą</string>
+    <string name="youtube_menu_add_to_queue">Pridėti į eilę</string>
+    <string name="youtube_menu_remove_from_queue">Pašalinti iš eilės</string>
     <string name="youtube_menu_go_to_channel">Eiti į kanalą</string>
     <string name="youtube_menu_go_to_named_channel">Eiti į %1$s</string>
     <string name="youtube_menu_subscribe_to">Prenumeruoti %1$s</string>
@@ -1091,6 +1095,9 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="youtube_notice_unsubscribed_plain">Prenumerata atšaukta</string>
     <string name="youtube_notice_removed_from_history">Pašalinta iš žiūrėjimo istorijos</string>
     <string name="youtube_notice_not_interested">Supratome. Matysite mažiau panašių vaizdo įrašų.</string>
+    <string name="youtube_notice_queued">Pridėta į eilę</string>
+    <string name="youtube_notice_queued_next">Bus leidžiama kita</string>
+    <string name="youtube_notice_unqueued">Pašalinta iš eilės</string>
     <string name="youtube_actions_hint">Paspauskite aukštyn, kad pažymėtumėte patiktuką, išsaugotumėte, užsiprenumeruotumėte arba pereitumėte į kanalą</string>
     <string name="youtube_action_like">Patinka</string>
     <string name="youtube_action_dislike">Nepatinka</string>

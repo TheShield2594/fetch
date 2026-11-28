@@ -102,6 +102,9 @@ class LibraryPreferences @Inject constructor(
      * The saved items, decoded off the main thread and shared by every observer (the Library,
      * each open detail page's "in library" state, Home), so a change is decoded once.
      */
+    /** The saved items tagged with the profile they were decoded for (#905). */
+    val libraryItemsByProfile: Flow<Pair<Int, List<SavedLibraryItem>>> = sharedLibraryItems
+
     val libraryItems: Flow<List<SavedLibraryItem>> = sharedLibraryItems
         .filter { (profileId, _) -> profileId == profileManager.activeProfileId.value }
         .map { (_, items) -> items }

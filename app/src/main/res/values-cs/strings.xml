@@ -2283,6 +2283,10 @@
     <string name="youtube_watch_later">Podívat se později</string>
     <string name="youtube_liked_videos">Oblíbená videa</string>
     <string name="youtube_menu_play">Přehrát</string>
+    <string name="youtube_options_audio">Zvuk</string>
+    <string name="youtube_menu_play_next">Přehrát jako další</string>
+    <string name="youtube_menu_add_to_queue">Přidat do fronty</string>
+    <string name="youtube_menu_remove_from_queue">Odebrat z fronty</string>
     <string name="youtube_menu_go_to_channel">Přejít na kanál</string>
     <string name="youtube_menu_go_to_named_channel">Přejít na %1$s</string>
     <string name="youtube_menu_subscribe_to">Odebírat kanál %1$s</string>
@@ -2313,6 +2317,9 @@
     <string name="youtube_notice_unsubscribed_plain">Odběr byl zrušen</string>
     <string name="youtube_notice_removed_from_history">Odstraněno z historie sledování</string>
     <string name="youtube_notice_not_interested">Rozumíme. Budete vidět méně podobných videí.</string>
+    <string name="youtube_notice_queued">Přidáno do fronty</string>
+    <string name="youtube_notice_queued_next">Přehraje se jako další</string>
+    <string name="youtube_notice_unqueued">Odebráno z fronty</string>
     <string name="youtube_actions_hint">Stisknutím nahoru dáte líbí se, uložíte, začnete odebírat nebo přejdete na kanál</string>
     <string name="youtube_action_like">Líbí se mi</string>
     <string name="youtube_action_dislike">Nelíbí se mi</string>

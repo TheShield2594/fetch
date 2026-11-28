@@ -29,11 +29,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -56,11 +58,22 @@ class TraktLibraryService @Inject constructor(
         val entriesByList: Map<String, List<LibraryEntry>> = emptyMap(),
         val allEntries: List<LibraryEntry> = emptyList(),
         val membershipByContent: Map<String, Set<String>> = emptyMap(),
-        val updatedAtMs: Long = 0L
+        val updatedAtMs: Long = 0L,
+        /** The profile this was loaded for (#905); null before the first profile is known. */
+        val profileId: Int? = null
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val snapshotState = MutableStateFlow(Snapshot())
+
+    /**
+     * Shows [next], which was built from a snapshot of [owner]'s. The entries and their profile
+     * are one value, so no reader sees one profile's entries under another's id; a write that
+     * outlived a profile switch is dropped.
+     */
+    private fun publish(next: Snapshot, owner: Int?) {
+        snapshotState.update { current -> if (current.profileId == owner) next.copy(profileId = owner) else current }
+    }
     private val refreshingState = MutableStateFlow(false)
     private val refreshMutex = Mutex()
     private var lastRefreshMs: Long = 0L
@@ -71,8 +84,8 @@ class TraktLibraryService @Inject constructor(
     init {
         scope.launch {
             profileManager.activeProfileId
-                .collectLatest {
-                    resetProfileScopedState()
+                .collectLatest { profileId ->
+                    resetProfileScopedState(profileId)
                     refresh(force = true)
                 }
         }
@@ -88,6 +101,15 @@ class TraktLibraryService @Inject constructor(
     fun observeAllItems(): Flow<List<LibraryEntry>> {
         return snapshotState
             .map { it.allEntries }
+            .distinctUntilChanged()
+            .onStart { ensureFresh() }
+    }
+
+    /** [observeAllItems] with the profile each list was loaded for. */
+    fun observeAllItemsByProfile(): Flow<Pair<Int, List<LibraryEntry>>> {
+        return snapshotState
+            .map { snapshot -> snapshot.profileId?.let { it to snapshot.allEntries } }
+            .filterNotNull()
             .distinctUntilChanged()
             .onStart { ensureFresh() }
     }
@@ -197,7 +219,7 @@ class TraktLibraryService @Inject constructor(
         } else {
             current.entriesByList + (createdTab.key to emptyList())
         }
-        snapshotState.value = rebuildSnapshot(updatedTabs, updatedEntries)
+        publish(rebuildSnapshot(updatedTabs, updatedEntries), current.profileId)
     }
 
     suspend fun updatePersonalList(
@@ -303,9 +325,9 @@ class TraktLibraryService @Inject constructor(
     }
 
 
-    private suspend fun resetProfileScopedState() {
+    private suspend fun resetProfileScopedState(profileId: Int) {
         refreshMutex.withLock {
-            snapshotState.value = Snapshot()
+            snapshotState.value = Snapshot(profileId = profileId)
             refreshingState.value = false
             lastRefreshMs = 0L
         }
@@ -326,7 +348,7 @@ class TraktLibraryService @Inject constructor(
                 val previous = snapshotState.value
                 val refreshed = runSuspendCatching { fetchSnapshot() }.getOrNull()
                 val snapshotToUse = refreshed ?: previous
-                snapshotState.value = snapshotToUse
+                publish(snapshotToUse, previous.profileId)
                 lastRefreshMs = now
                 refreshed != null
             } finally {
@@ -341,11 +363,11 @@ class TraktLibraryService @Inject constructor(
     ) {
         val before = snapshotState.value
         val optimisticSnapshot = optimistic(before)
-        snapshotState.value = optimisticSnapshot
+        publish(optimisticSnapshot, before.profileId)
         try {
             mutation()
         } catch (error: Throwable) {
-            snapshotState.value = before
+            publish(before, before.profileId)
             throw error
         }
     }

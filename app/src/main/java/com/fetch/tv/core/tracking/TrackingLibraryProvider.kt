@@ -16,6 +16,13 @@ interface TrackingLibraryProvider {
     val isAuthenticated: Flow<Boolean>
     val isRefreshing: Flow<Boolean>
     val items: Flow<List<LibraryEntry>>
+    /**
+     * [items] with the profile each list was loaded for (#905). A provider switches profile on
+     * its own, after the app does, so for a moment [items] still holds the previous profile's
+     * titles; here that list keeps the previous profile's id, or is empty under the new one.
+     * Null when the provider can't say, and its lists are taken as the active profile's.
+     */
+    val itemsByProfile: Flow<Pair<Int, List<LibraryEntry>>>? get() = null
     val tabs: Flow<List<LibraryListTab>>
 
     fun recognizesListKey(key: String): Boolean

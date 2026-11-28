@@ -2513,6 +2513,10 @@
     <string name="youtube_watch_later">Gledaj kasnije</string>
     <string name="youtube_liked_videos">Video snimci koji su mi se svideli</string>
     <string name="youtube_menu_play">Reprodukuj</string>
+    <string name="youtube_options_audio">Zvuk</string>
+    <string name="youtube_menu_play_next">Pusti sledeće</string>
+    <string name="youtube_menu_add_to_queue">Dodaj u red</string>
+    <string name="youtube_menu_remove_from_queue">Ukloni iz reda</string>
     <string name="youtube_menu_go_to_channel">Idi na kanal</string>
     <string name="youtube_menu_go_to_named_channel">Idi na %1$s</string>
     <string name="youtube_menu_subscribe_to">Pretplatite se na %1$s</string>
@@ -2543,6 +2547,9 @@
     <string name="youtube_notice_unsubscribed_plain">Pretplata je otkazana</string>
     <string name="youtube_notice_removed_from_history">Uklonjeno iz istorije gledanja</string>
     <string name="youtube_notice_not_interested">Razumemo. Videćete manje ovakvih videa.</string>
+    <string name="youtube_notice_queued">Dodato u red</string>
+    <string name="youtube_notice_queued_next">Pušta se sledeće</string>
+    <string name="youtube_notice_unqueued">Uklonjeno iz reda</string>
     <string name="youtube_actions_hint">Pritisnite gore da lajkujete, sačuvate, pretplatite se ili idete na kanal</string>
     <string name="youtube_action_like">Sviđa mi se</string>
     <string name="youtube_action_dislike">Ne sviđa mi se</string>

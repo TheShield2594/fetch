@@ -2440,6 +2440,10 @@
     <string name="youtube_watch_later">পরে দেখুন</string>
     <string name="youtube_liked_videos">পছন্দের ভিডিও</string>
     <string name="youtube_menu_play">চালান</string>
+    <string name="youtube_options_audio">অডিও</string>
+    <string name="youtube_menu_play_next">এরপর চালান</string>
+    <string name="youtube_menu_add_to_queue">সারিতে যোগ করুন</string>
+    <string name="youtube_menu_remove_from_queue">সারি থেকে সরান</string>
     <string name="youtube_menu_go_to_channel">চ্যানেলে যান</string>
     <string name="youtube_menu_go_to_named_channel">%1$s-এ যান</string>
     <string name="youtube_menu_subscribe_to">%1$s সাবস্ক্রাইব করুন</string>
@@ -2470,6 +2474,9 @@
     <string name="youtube_notice_unsubscribed_plain">আনসাবস্ক্রাইব করা হয়েছে</string>
     <string name="youtube_notice_removed_from_history">দেখার হিস্ট্রি থেকে সরানো হয়েছে</string>
     <string name="youtube_notice_not_interested">বুঝেছি। এমন ভিডিও আপনাকে কম দেখানো হবে।</string>
+    <string name="youtube_notice_queued">সারিতে যোগ করা হয়েছে</string>
+    <string name="youtube_notice_queued_next">এরপর চলবে</string>
+    <string name="youtube_notice_unqueued">সারি থেকে সরানো হয়েছে</string>
     <string name="youtube_actions_hint">লাইক, সেভ, সাবস্ক্রাইব বা চ্যানেলে যেতে উপরে চাপুন</string>
     <string name="youtube_action_like">লাইক</string>
     <string name="youtube_action_dislike">ডিসলাইক</string>

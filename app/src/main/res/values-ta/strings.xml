@@ -2070,6 +2070,9 @@
     <string name="youtube_watch_later">பின்னர் பார்க்க</string>
     <string name="youtube_liked_videos">விரும்பிய வீடியோக்கள்</string>
     <string name="youtube_menu_play">இயக்கு</string>
+    <string name="youtube_menu_play_next">அடுத்து இயக்கு</string>
+    <string name="youtube_menu_add_to_queue">வரிசையில் சேர்</string>
+    <string name="youtube_menu_remove_from_queue">வரிசையிலிருந்து அகற்று</string>
     <string name="youtube_menu_go_to_channel">சேனலுக்குச் செல்</string>
     <string name="youtube_menu_go_to_named_channel">%1$s சேனலுக்குச் செல்</string>
     <string name="youtube_menu_subscribe_to">%1$s-க்குச் சந்தா செலுத்து</string>
@@ -2100,6 +2103,9 @@
     <string name="youtube_notice_unsubscribed_plain">சந்தா நீக்கப்பட்டது</string>
     <string name="youtube_notice_removed_from_history">பார்த்த வரலாற்றிலிருந்து அகற்றப்பட்டது</string>
     <string name="youtube_notice_not_interested">சரி. இதுபோன்ற வீடியோக்கள் குறைவாகக் காட்டப்படும்.</string>
+    <string name="youtube_notice_queued">வரிசையில் சேர்க்கப்பட்டது</string>
+    <string name="youtube_notice_queued_next">அடுத்து இயங்கும்</string>
+    <string name="youtube_notice_unqueued">வரிசையிலிருந்து அகற்றப்பட்டது</string>
     <string name="youtube_actions_hint">விரும்ப, சேமிக்க, சந்தா செலுத்த அல்லது சேனலுக்குச் செல்ல மேலே அழுத்தவும்</string>
     <string name="youtube_action_like">விரும்பு</string>
     <string name="youtube_action_dislike">விரும்பவில்லை</string>
@@ -2260,6 +2266,7 @@
     <string name="kids_hours_minutes">%1$d மணி %2$d நிமி</string>
     <string name="custom_theme_low_contrast">இந்த நிறங்களில் உரையைப் படிப்பது கடினமாக இருக்கும். சேமிக்க, ஒத்த பிரகாசம் கொண்ட நிறங்களைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="youtube_options_quality">தரம்</string>
+    <string name="youtube_options_audio">ஆடியோ</string>
     <string name="youtube_quality_auto">தானியங்கு (%1$dp வரை)</string>
     <string name="youtube_quality_auto_playing">தானியங்கு (%1$dp)</string>
     <string name="youtube_quality_failed">இந்த வீடியோவுக்கு அந்தத் தரம் கிடைக்கவில்லை</string>

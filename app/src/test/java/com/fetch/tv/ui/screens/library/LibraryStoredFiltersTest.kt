@@ -85,25 +85,82 @@ class LibraryStoredFiltersTest {
     }
 
     @Test
-    fun `a restored genre waits through a list without it and comes back when one has it`() = runTest {
-        val f = LibraryViewModelTestFixture(storedFilters = StoredLibraryFilters(genre = "Western"))
+    fun `a restored genre is checked against its own profile's list, not the previous profile's`() = runTest {
+        val f = LibraryViewModelTestFixture()
         fun entry(id: String, genres: List<String>) = com.fetch.tv.domain.model.LibraryEntry(
             id = id, type = "movie", name = id, poster = null, background = null, logo = null,
             description = null, releaseInfo = null, imdbRating = null, genres = genres,
             addonBaseUrl = null, listKeys = setOf(f.tab.key)
         )
-        // The previous profile's titles are on screen when the restore lands.
-        f.items.value = listOf(entry("old", listOf("Drama")))
+        // Profile 1's library, with Westerns, is on screen.
+        f.items.value = listOf(entry("a1", listOf("Western")), entry("a2", listOf("Drama")))
+        runCurrent()
+
+        // Profile 2 remembers Western. Its restore lands while profile 1's titles still show.
+        f.itemsProfile = 1
+        f.storedState = StoredLibraryFilters(genre = "Western")
+        f.profile.value = 2
+        runCurrent()
+
+        // Another of profile 1's lists, without Westerns: validation drops the genre for now.
+        f.items.value = listOf(entry("a2", listOf("Drama")))
         runCurrent()
         assertNull(f.viewModel.uiState.value.selectedGenre)
 
-        // Half of the new profile's library: still no Western.
-        f.items.value = listOf(entry("old", listOf("Drama")), entry("mixed", listOf("Comedy")))
-        runCurrent()
-        assertNull(f.viewModel.uiState.value.selectedGenre)
-
-        f.items.value = listOf(entry("new", listOf("Western")))
+        // Profile 2's own library has Westerns: the genre is back.
+        f.itemsProfile = 2
+        f.items.value = listOf(entry("b1", listOf("Western")), entry("b2", listOf("Comedy")))
         runCurrent()
         assertEquals("Western", f.viewModel.uiState.value.selectedGenre)
+    }
+
+    @Test
+    fun `a restored genre its own profile's list lacks is dropped and stays dropped`() = runTest {
+        val f = LibraryViewModelTestFixture()
+        fun entry(id: String, genres: List<String>) = com.fetch.tv.domain.model.LibraryEntry(
+            id = id, type = "movie", name = id, poster = null, background = null, logo = null,
+            description = null, releaseInfo = null, imdbRating = null, genres = genres,
+            addonBaseUrl = null, listKeys = setOf(f.tab.key)
+        )
+        f.itemsProfile = 1
+        f.items.value = listOf(entry("a1", listOf("Western")))
+        runCurrent()
+        f.storedState = StoredLibraryFilters(genre = "Western")
+        f.profile.value = 2
+        runCurrent()
+
+        f.itemsProfile = 2
+        f.items.value = listOf(entry("b1", listOf("Comedy")))
+        runCurrent()
+        assertNull(f.viewModel.uiState.value.selectedGenre)
+
+        // A later list with Westerns doesn't bring back a filter the profile's library never had.
+        f.items.value = listOf(entry("b1", listOf("Comedy")), entry("b2", listOf("Western")))
+        runCurrent()
+        assertNull(f.viewModel.uiState.value.selectedGenre)
+    }
+
+    @Test
+    fun `a genre picked while the restored one waits is kept`() = runTest {
+        val f = LibraryViewModelTestFixture()
+        fun entry(id: String, genres: List<String>) = com.fetch.tv.domain.model.LibraryEntry(
+            id = id, type = "movie", name = id, poster = null, background = null, logo = null,
+            description = null, releaseInfo = null, imdbRating = null, genres = genres,
+            addonBaseUrl = null, listKeys = setOf(f.tab.key)
+        )
+        f.itemsProfile = 1
+        f.items.value = listOf(entry("a1", listOf("Drama")))
+        runCurrent()
+        f.storedState = StoredLibraryFilters(genre = "Western")
+        f.profile.value = 2
+        runCurrent()
+
+        f.viewModel.onSelectGenre("Drama")
+        runCurrent()
+        f.itemsProfile = 2
+        f.items.value = listOf(entry("b1", listOf("Western")), entry("b2", listOf("Drama")))
+        runCurrent()
+
+        assertEquals("Drama", f.viewModel.uiState.value.selectedGenre)
     }
 }

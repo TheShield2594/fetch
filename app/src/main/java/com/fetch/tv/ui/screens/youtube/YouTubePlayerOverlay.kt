@@ -114,6 +114,8 @@ fun YouTubePlayerOverlay(
     /** The player stopped on an error; the overlay then offers Retry. */
     onPlaybackError: () -> Unit = {},
     onSetQuality: (Int?) -> Unit = {},
+    /** Another of the video's audio languages, by track id. */
+    onSetAudioTrack: (String) -> Unit = {},
     onLoadDetails: () -> Unit = {},
     onLoadMoreComments: () -> Unit = {},
     /** Up Next, started by the end card's countdown rather than picked. */
@@ -131,7 +133,8 @@ fun YouTubePlayerOverlay(
     // Per attempt, not per video: Retry's fresh stream resumes from the saved place again.
     var resumed by remember(video.videoId, playback.attempt) { mutableStateOf(false) }
     // A quality change restarts the stream: it carries on where it was, once, per new link.
-    var continued by remember(playback.videoUrl) { mutableStateOf(false) }
+    // An audio track change can keep the video link and swap only the audio one.
+    var continued by remember(playback.videoUrl, playback.audioUrl) { mutableStateOf(false) }
     var skipped by remember(video.videoId) { mutableStateOf(emptySet<YouTubeSkipSegment>()) }
     var skipNoticeToken by remember(video.videoId) { mutableIntStateOf(0) }
     var skipNoticeVisible by remember(video.videoId) { mutableStateOf(false) }
@@ -164,6 +167,8 @@ fun YouTubePlayerOverlay(
     // The quality a pick is fetching, for the spinner on its row; the menu stays open meanwhile.
     var pendingQuality by remember(video.videoId) { mutableStateOf<Int?>(null) }
     var qualityPickInFlight by remember(video.videoId) { mutableStateOf(false) }
+    // The audio track a pick is fetching; it shares the quality pick's spinner and close.
+    var pendingAudioTrack by remember(video.videoId) { mutableStateOf<String?>(null) }
     val canControl = !playback.videoUrl.isNullOrBlank() && !playback.isLoading && !playback.failed
     // Without the watch page (it failed, or hasn't loaded), the menu still offers Save and the tile's channel.
     val menuActions = playback.actions
@@ -209,7 +214,8 @@ fun YouTubePlayerOverlay(
         if (playback.qualityLoading || !qualityPickInFlight) return@LaunchedEffect
         qualityPickInFlight = false
         pendingQuality = null
-        if (optionsPage == PlaybackOptionsPage.QUALITY) closeMenus()
+        pendingAudioTrack = null
+        if (optionsPage == PlaybackOptionsPage.QUALITY || optionsPage == PlaybackOptionsPage.AUDIO) closeMenus()
     }
     LaunchedEffect(skipNoticeToken) {
         if (skipNoticeToken == 0) return@LaunchedEffect
@@ -286,9 +292,10 @@ fun YouTubePlayerOverlay(
                         KeyEvent.KEYCODE_MEDIA_NEXT -> {
                             if (!canControl) return@onPreviewKeyEvent false
                             val next = nextChapterStart(playback.chapters, positionMs)
+                            val upNext = playback.upNext
                             when {
                                 next != null -> { seekTo(next); controlsVisible = true }
-                                playback.upNext != null -> onPlayNext(playback.upNext)
+                                upNext != null -> onPlayNext(upNext)
                                 else -> return@onPreviewKeyEvent false
                             }
                             true
@@ -611,6 +618,7 @@ fun YouTubePlayerOverlay(
                     },
                     speed = playbackSpeed,
                     qualityLabel = playingQualityLabel(playback.quality, playback.playingHeight, playback.defaultQuality),
+                    audioLabel = playback.audioTracks.firstOrNull { it.id == playback.audioTrackId }?.name,
                     currentChapter = chapterAt(playback.chapters, positionMs)?.title,
                     hasChapters = playback.chapters.isNotEmpty(),
                     onOpen = { page ->
@@ -632,6 +640,22 @@ fun YouTubePlayerOverlay(
                             pendingQuality = quality
                             qualityPickInFlight = true
                             onSetQuality(quality)
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
+                PlaybackOptionsPage.AUDIO -> AudioTrackMenu(
+                    tracks = playback.audioTracks,
+                    playing = playback.audioTrackId,
+                    loading = playback.qualityLoading,
+                    pending = pendingAudioTrack,
+                    onSelect = { track ->
+                        if (track.id == playback.audioTrackId && !playback.qualityLoading) {
+                            closeMenus()
+                        } else {
+                            pendingAudioTrack = track.id
+                            qualityPickInFlight = true
+                            onSetAudioTrack(track.id)
                         }
                     },
                     modifier = Modifier.align(Alignment.CenterEnd)

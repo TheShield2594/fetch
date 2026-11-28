@@ -330,9 +330,13 @@ fun LibraryScreen(
         }
     }
 
+    // Only a sort picked here moves focus, once: not a later filter, tab, removal or sync that
+    // changes the first title, and not the version the view model already had on arrival.
+    var handledSortVersion by remember { mutableStateOf(uiState.sortSelectionVersion) }
     LaunchedEffect(uiState.sortSelectionVersion, firstVisiblePosterKey) {
-        if (uiState.sortSelectionVersion <= 0L) return@LaunchedEffect
+        if (uiState.sortSelectionVersion <= handledSortVersion) return@LaunchedEffect
         val targetKey = firstVisiblePosterKey ?: return@LaunchedEffect
+        handledSortVersion = uiState.sortSelectionVersion
         runCatching { gridState.scrollToItem(0) }
         // A new sort starts on its first title, by the browse screens' one restore step (#850).
         posterFocusRequesters[targetKey]?.let { requester ->
@@ -957,11 +961,11 @@ internal fun LibraryCompactButton(
             .semantics { contentDescription = label }
     ) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        androidx.compose.animation.AnimatedVisibility(visible = focused || showLabel) {
-            Row {
-                Spacer(modifier = Modifier.width(FetchTheme.spacing.sm))
-                Text(label, maxLines = 1)
-            }
+        // The name appears in one frame, not by growing the button: these sit in rows that scroll
+        // to the focused button, and a width animating under that scroll made the row jitter.
+        if (focused || showLabel) {
+            Spacer(modifier = Modifier.width(FetchTheme.spacing.sm))
+            Text(label, maxLines = 1)
         }
     }
 }
@@ -1226,9 +1230,10 @@ private fun LibraryActionsRow(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         if (showManageLists) {
+            // Stays enabled through a sync, as Sync does, so focus on it isn't dropped when one
+            // starts; a press while busy does nothing.
             FetchButton(
-                onClick = onManageLists,
-                enabled = !pending && !isSyncing
+                onClick = { if (!pending && !isSyncing) onManageLists() }
             ) {
                 Text(stringResource(R.string.library_manage_lists))
             }

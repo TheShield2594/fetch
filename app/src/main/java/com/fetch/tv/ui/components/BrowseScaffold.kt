@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -150,11 +151,18 @@ fun BrowseScaffold(
                 AnimatedVisibility(visible = !collapsed, enter = foldEnter, exit = foldExit) {
                     Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
                         if (hero != null) {
+                            // Held at the tallest title seen in this layout, the title sitting at
+                            // its foot: a logo, a headline or a shorter synopsis would otherwise
+                            // change the band's height as focus moved along a row, bobbing the
+                            // filters and the grid up and down under it.
+                            val heroMinHeight = with(density) { heroHeightPx.toDp() }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = FetchTheme.spacing.sm)
                                     .onSizeChanged { if (!collapsed && it.height > heroHeightPx) heroHeightPx = it.height }
+                                    .heightIn(min = heroMinHeight),
+                                contentAlignment = Alignment.BottomStart
                             ) {
                                 hero()
                             }

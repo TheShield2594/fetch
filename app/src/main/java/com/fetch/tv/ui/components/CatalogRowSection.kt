@@ -509,7 +509,8 @@ fun CatalogRowSection(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = seeAllLabel ?: stringResource(R.string.action_see_all),
+                                    // The label below says it; naming the arrow too made TalkBack read it twice.
+                                    contentDescription = null,
                                     modifier = Modifier.size(FetchTheme.spacing.xxl),
                                     tint = FetchTheme.colors.TextSecondary
                                 )

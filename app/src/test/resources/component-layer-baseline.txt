@@ -15,7 +15,7 @@ detail|BUTTON|3
 detail|CARD|6
 filterrows|BUTTON|2
 player|BUTTON|7
-player|CARD|24
+player|CARD|22
 profile|BUTTON|33
 settings|BUTTON|29
 settings|CARD|29

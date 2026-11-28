@@ -2,10 +2,8 @@ package com.fetch.tv.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,10 +87,14 @@ fun BrowseScaffold(
     // its animation never shrinks the fitted cards' viewport.
     var openHeaderHeightPx by remember(layoutKey) { mutableIntStateOf(0) }
     var heroHeightPx by remember(layoutKey, hero != null) { mutableIntStateOf(0) }
-    // No fold animation on a low-RAM device either, as for the grid's motion (#853).
+    // The fold changes the header's height in one frame, never as an animation: the grid scrolls
+    // to the newly focused row at the same moment, and a header growing or shrinking under it made
+    // that scroll chase a moving target, so the cards jittered and the band slid over them. Opening,
+    // the band fades in at its full height; folding, it goes at once. No fade on a low-RAM device
+    // either, as for the grid's motion (#853).
     val fullMotion = FetchTheme.fullMotion && !FetchTheme.lowRamDevice
-    val foldEnter = if (fullMotion) expandVertically(FetchMotion.enterTween()) + fadeIn(FetchMotion.enterTween()) else fadeIn(snapSpec())
-    val foldExit = if (fullMotion) shrinkVertically(FetchMotion.exitTween()) + fadeOut(FetchMotion.exitTween()) else fadeOut(snapSpec())
+    val foldEnter = if (fullMotion) fadeIn(FetchMotion.enterTween()) else fadeIn(snapSpec())
+    val foldExit = fadeOut(snapSpec())
     Column(
         modifier = modifier
             .fillMaxSize()

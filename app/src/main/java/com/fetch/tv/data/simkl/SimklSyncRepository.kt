@@ -122,8 +122,10 @@ class SimklSyncRepository @Inject constructor(
         storage.remove(profileId)
         synchronized(publishLock) {
             if (profileId == profileManager.activeProfileId.value) {
-                loadedProfileId = profileId
+                // Emptied before it is said to be this profile's: until the switch collector has
+                // run, the projection can still be the previous profile's.
                 publishProjection(SimklSnapshotProjection.Empty)
+                loadedProfileId = profileId
                 _state.value = SimklSyncState(hasLoaded = true)
             }
         }

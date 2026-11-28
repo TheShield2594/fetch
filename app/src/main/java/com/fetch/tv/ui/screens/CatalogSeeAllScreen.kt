@@ -282,6 +282,17 @@ fun CatalogSeeAllScreen(
             }
         }
     )
+    // A new genre, sort, year, rating or Hide watched starts the grid at its top, as on Discover.
+    // Without it the grid kept its place on the old first title wherever the new order put it, so
+    // the header folded and the chip that focus goes back to was out of view.
+    val filterKey = Triple(filterState.genre, filterState.filters, filterState.hideWatched)
+    var previousFilterKey by remember { mutableStateOf(filterKey) }
+    LaunchedEffect(filterKey) {
+        if (filterKey != previousFilterKey) {
+            previousFilterKey = filterKey
+            com.fetch.tv.core.util.runSuspendCatching { gridState.scrollToItem(0) }
+        }
+    }
     val collapsed = com.fetch.tv.ui.components.rememberBrowseHeaderCollapsed(gridState)
     val shownCount = catalogRow?.items?.size?.takeIf { it > 0 }
     val addonLine = if (uiState.catalogAddonNameEnabled) {

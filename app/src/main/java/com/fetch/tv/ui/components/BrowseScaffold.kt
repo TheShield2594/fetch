@@ -16,8 +16,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -124,11 +128,16 @@ fun BrowseScaffold(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (title != null) {
+                    // Capped, so a long See all catalog name ends in "…" rather than taking the row's
+                    // width from the tabs, the actions and the clock. Not weighted: that would split
+                    // the free width with the tab row and squeeze the tabs again.
                     Text(
                         text = title,
                         style = FetchTheme.textStyles.sectionTitle,
                         color = FetchTheme.colors.TextPrimary,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = BrowseTitleMaxWidth)
                     )
                 }
                 Row(
@@ -186,12 +195,40 @@ fun BrowseScaffold(
                 .fillMaxWidth()
                 .padding(top = FetchTheme.spacing.xs)
         ) {
-            content(viewport)
+            val baseSpec = LocalBringIntoViewSpec.current
+            val gridSpec = remember(baseSpec) { browseGridBringIntoViewSpec(baseSpec) }
+            CompositionLocalProvider(LocalBringIntoViewSpec provides gridSpec) {
+                content(viewport)
+            }
         }
     }
 }
 
+/** The longest a browse title runs before it ends in "…", about a third of a TV screen. */
+private val BrowseTitleMaxWidth = 320.dp
+
 private fun <T> snapSpec() = androidx.compose.animation.core.snap<T>()
+
+/**
+ * Focus scrolling under the browse header: a title already fully in view stays where it is, and
+ * only one that is partly or wholly out of view is scrolled to the app's usual place. The app-wide
+ * rule centres every focused title at 42% of the viewport, which under a header that folds when
+ * the grid scrolls made a loop: a first-row card below that line scrolled the grid, the header
+ * folded, the taller grid moved the line, the grid scrolled back and the header opened again.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun browseGridBringIntoViewSpec(base: BringIntoViewSpec): BringIntoViewSpec = object : BringIntoViewSpec {
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float>
+        get() = base.scrollAnimationSpec
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        if (containerSize > 0f && offset >= 0f && offset + size <= containerSize) {
+            0f
+        } else {
+            base.calculateScrollDistance(offset, size, containerSize)
+        }
+}
 
 /** The band's art behind the header, fading out as the header folds (#852). */
 @Composable

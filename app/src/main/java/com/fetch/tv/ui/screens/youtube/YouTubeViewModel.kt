@@ -15,6 +15,7 @@ import com.fetch.tv.data.youtube.YouTubeBranding
 import com.fetch.tv.data.youtube.YouTubeChapter
 import com.fetch.tv.data.youtube.YouTubeInnerTube
 import com.fetch.tv.data.youtube.YouTubePlayRequests
+import com.fetch.tv.data.youtube.YouTubeQueueStore
 import com.fetch.tv.data.youtube.YouTubePlaylistContext
 import com.fetch.tv.data.youtube.YouTubeStoryboard
 import com.fetch.tv.data.youtube.YouTubeVoteCounts
@@ -234,7 +235,7 @@ data class YouTubeUiState(
     /** Pages opened from the feeds, the one showing last. */
     val browse: List<YouTubeBrowsePage> = emptyList(),
     val menu: YouTubeVideoMenuState? = null,
-    /** Videos to play after the current one, in order, before YouTube's own pick. Kept until the app closes. */
+    /** Videos to play after the current one, in order, before YouTube's own pick. Kept by [YouTubeQueueStore] until the app closes. */
     val queue: List<YouTubeVideo> = emptyList(),
     val notice: YouTubeNotice? = null,
     /** What YouTube suggests for the query being typed on the Search tab. */
@@ -275,6 +276,7 @@ class YouTubeViewModel @Inject constructor(
     private val deArrow: DeArrowService,
     private val returnDislike: ReturnYouTubeDislikeService,
     private val playRequests: YouTubePlayRequests,
+    private val queueStore: YouTubeQueueStore,
     authDataStore: YouTubeAuthDataStore
 ) : ViewModel() {
     // Videos the end card's countdown started in a row; a video picked by hand resets it.
@@ -309,7 +311,7 @@ class YouTubeViewModel @Inject constructor(
         const val MAX_HIDDEN_PAGES = 3
     }
 
-    private val _uiState = MutableStateFlow(YouTubeUiState())
+    private val _uiState = MutableStateFlow(YouTubeUiState(queue = queueStore.get()))
     val uiState: StateFlow<YouTubeUiState> = _uiState.asStateFlow()
 
     private val loadJobs = mutableMapOf<FeedKey, Job>()
@@ -604,6 +606,7 @@ class YouTubeViewModel @Inject constructor(
             val attempt = state.playback?.takeIf { it.video.videoId == video.videoId }?.attempt?.plus(1) ?: 0
             // A queued video that is played, by hand or in its turn, leaves the queue.
             val queue = state.queue.filterNot { it.videoId == video.videoId }
+            queueStore.set(queue)
             state.copy(
                 queue = queue,
                 playback = YouTubePlaybackState(video, attempt = attempt, autoplayStreak = autoplayStreak, queuedNext = queue.firstOrNull())
@@ -796,7 +799,9 @@ class YouTubeViewModel @Inject constructor(
             } catch (e: Exception) {
                 null
             }
-            if (source == null || source.videoUrl.isBlank()) {
+            // A quality that only comes with another audio track is not the one asked for.
+            val lostAudioTrack = playback.audioTrackId != null && source?.audioTrackId != playback.audioTrackId
+            if (source == null || source.videoUrl.isBlank() || lostAudioTrack) {
                 updatePlayback(video) { it.copy(qualityLoading = false) }
                 notify(YouTubeNotice.QualityFailed)
                 return@launch
@@ -825,8 +830,16 @@ class YouTubeViewModel @Inject constructor(
      */
     fun setAudioTrack(trackId: String) {
         val playback = _uiState.value.playback ?: return
-        if (playback.audioTrackId == trackId || playback.videoUrl.isNullOrBlank()) return
+        if (playback.videoUrl.isNullOrBlank()) return
         val video = playback.video
+        if (playback.audioTrackId == trackId) {
+            // Back to the playing track while another was loading: that switch is called off.
+            if (playback.qualityLoading) {
+                qualityJob?.cancel()
+                updatePlayback(video) { it.copy(qualityLoading = false) }
+            }
+            return
+        }
         qualityJob?.cancel()
         updatePlayback(video) { it.copy(qualityLoading = true) }
         qualityJob = viewModelScope.launch {
@@ -1012,6 +1025,7 @@ class YouTubeViewModel @Inject constructor(
             val upcoming = queue.filterNot { it.videoId == playing }
             state.copy(queue = upcoming, playback = state.playback?.copy(queuedNext = upcoming.firstOrNull()))
         }
+        queueStore.set(_uiState.value.queue)
     }
 
     fun closeMenu() {

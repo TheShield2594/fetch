@@ -241,8 +241,13 @@ internal fun AudioTrackMenu(
     modifier: Modifier = Modifier
 ) {
     val selectedFocus = remember { FocusRequester() }
+    // A long list of dubs opens on the playing one, so its row exists to take focus.
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = tracks.indexOfFirst { it.id == playing }.coerceAtLeast(0)
+    )
     PlayerMenuPanel(title = stringResource(R.string.youtube_options_audio), modifier = modifier) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.heightIn(max = CAPTION_MENU_MAX_HEIGHT),
             verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xxs)
         ) {

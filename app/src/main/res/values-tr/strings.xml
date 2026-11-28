@@ -2717,6 +2717,10 @@
     <string name="youtube_watch_later">Daha sonra izle</string>
     <string name="youtube_liked_videos">Beğenilen videolar</string>
     <string name="youtube_menu_play">Oynat</string>
+    <string name="youtube_options_audio">Ses</string>
+    <string name="youtube_menu_play_next">Sıradaki olarak oynat</string>
+    <string name="youtube_menu_add_to_queue">Sıraya ekle</string>
+    <string name="youtube_menu_remove_from_queue">Sıradan kaldır</string>
     <string name="youtube_menu_go_to_channel">Kanala git</string>
     <string name="youtube_menu_go_to_named_channel">%1$s kanalına git</string>
     <string name="youtube_menu_subscribe_to">%1$s kanalına abone ol</string>
@@ -2747,6 +2751,9 @@
     <string name="youtube_notice_unsubscribed_plain">Abonelikten çıkıldı</string>
     <string name="youtube_notice_removed_from_history">İzleme geçmişinden kaldırıldı</string>
     <string name="youtube_notice_not_interested">Anlaşıldı. Bunun gibi daha az video göreceksiniz.</string>
+    <string name="youtube_notice_queued">Sıraya eklendi</string>
+    <string name="youtube_notice_queued_next">Sıradaki olarak oynatılacak</string>
+    <string name="youtube_notice_unqueued">Sıradan kaldırıldı</string>
     <string name="youtube_actions_hint">Beğenmek, kaydetmek, abone olmak veya kanala gitmek için yukarı basın</string>
     <string name="youtube_action_like">Beğen</string>
     <string name="youtube_action_dislike">Beğenme</string>

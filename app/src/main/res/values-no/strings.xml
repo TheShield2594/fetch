@@ -1137,6 +1137,10 @@
     <string name="youtube_watch_later">Se senere</string>
     <string name="youtube_liked_videos">Likte videoer</string>
     <string name="youtube_menu_play">Spill av</string>
+    <string name="youtube_options_audio">Lyd</string>
+    <string name="youtube_menu_play_next">Spill av neste</string>
+    <string name="youtube_menu_add_to_queue">Legg til i kø</string>
+    <string name="youtube_menu_remove_from_queue">Fjern fra kø</string>
     <string name="youtube_menu_go_to_channel">Gå til kanal</string>
     <string name="youtube_menu_go_to_named_channel">Gå til %1$s</string>
     <string name="youtube_menu_subscribe_to">Abonner på %1$s</string>
@@ -1167,6 +1171,9 @@
     <string name="youtube_notice_unsubscribed_plain">Abonnementet er avsluttet</string>
     <string name="youtube_notice_removed_from_history">Fjernet fra visningsloggen</string>
     <string name="youtube_notice_not_interested">Skjønner. Du får se færre videoer som denne.</string>
+    <string name="youtube_notice_queued">Lagt til i køen</string>
+    <string name="youtube_notice_queued_next">Spilles av neste</string>
+    <string name="youtube_notice_unqueued">Fjernet fra køen</string>
     <string name="youtube_actions_hint">Trykk opp for å like, lagre, abonnere eller gå til kanalen</string>
     <string name="youtube_action_like">Lik</string>
     <string name="youtube_action_dislike">Mislik</string>

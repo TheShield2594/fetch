@@ -2701,6 +2701,10 @@
     <string name="youtube_watch_later">Guarda più tardi</string>
     <string name="youtube_liked_videos">Video piaciuti</string>
     <string name="youtube_menu_play">Riproduci</string>
+    <string name="youtube_options_audio">Audio</string>
+    <string name="youtube_menu_play_next">Riproduci dopo</string>
+    <string name="youtube_menu_add_to_queue">Aggiungi alla coda</string>
+    <string name="youtube_menu_remove_from_queue">Rimuovi dalla coda</string>
     <string name="youtube_menu_go_to_channel">Vai al canale</string>
     <string name="youtube_menu_go_to_named_channel">Vai a %1$s</string>
     <string name="youtube_menu_subscribe_to">Iscriviti a %1$s</string>
@@ -2731,6 +2735,9 @@
     <string name="youtube_notice_unsubscribed_plain">Iscrizione annullata</string>
     <string name="youtube_notice_removed_from_history">Rimosso dalla cronologia visualizzazioni</string>
     <string name="youtube_notice_not_interested">Ok. Vedrai meno video come questo.</string>
+    <string name="youtube_notice_queued">Aggiunto alla coda</string>
+    <string name="youtube_notice_queued_next">Verrà riprodotto dopo</string>
+    <string name="youtube_notice_unqueued">Rimosso dalla coda</string>
     <string name="youtube_actions_hint">Premi su per mettere Mi piace, salvare, iscriverti o andare al canale</string>
     <string name="youtube_action_like">Mi piace</string>
     <string name="youtube_action_dislike">Non mi piace</string>

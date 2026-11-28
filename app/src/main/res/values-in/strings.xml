@@ -2104,6 +2104,9 @@
     <string name="youtube_watch_later">Tonton nanti</string>
     <string name="youtube_liked_videos">Video yang disukai</string>
     <string name="youtube_menu_play">Putar</string>
+    <string name="youtube_menu_play_next">Putar berikutnya</string>
+    <string name="youtube_menu_add_to_queue">Tambahkan ke antrean</string>
+    <string name="youtube_menu_remove_from_queue">Hapus dari antrean</string>
     <string name="youtube_menu_go_to_channel">Buka channel</string>
     <string name="youtube_menu_go_to_named_channel">Buka %1$s</string>
     <string name="youtube_menu_subscribe_to">Berlangganan ke %1$s</string>
@@ -2134,6 +2137,9 @@
     <string name="youtube_notice_unsubscribed_plain">Berhenti berlangganan</string>
     <string name="youtube_notice_removed_from_history">Dihapus dari histori tontonan</string>
     <string name="youtube_notice_not_interested">Oke. Anda akan lebih jarang melihat video seperti ini.</string>
+    <string name="youtube_notice_queued">Ditambahkan ke antrean</string>
+    <string name="youtube_notice_queued_next">Diputar berikutnya</string>
+    <string name="youtube_notice_unqueued">Dihapus dari antrean</string>
     <string name="youtube_actions_hint">Tekan atas untuk menyukai, menyimpan, berlangganan, atau membuka channel</string>
     <string name="youtube_action_like">Suka</string>
     <string name="youtube_action_dislike">Tidak suka</string>
@@ -2292,6 +2298,7 @@
     <string name="kids_hours_minutes">%1$d j %2$d mnt</string>
     <string name="custom_theme_low_contrast">Teks akan sulit dibaca pada warna-warna ini. Pilih warna dengan kecerahan yang lebih mirip untuk menyimpan.</string>
     <string name="youtube_options_quality">Kualitas</string>
+    <string name="youtube_options_audio">Audio</string>
     <string name="youtube_quality_auto">Otomatis (hingga %1$dp)</string>
     <string name="youtube_quality_auto_playing">Otomatis (%1$dp)</string>
     <string name="youtube_quality_failed">Kualitas itu tidak tersedia untuk video ini</string>

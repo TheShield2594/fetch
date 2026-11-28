@@ -2683,6 +2683,10 @@
     <string name="youtube_watch_later">Xem sau</string>
     <string name="youtube_liked_videos">Video đã thích</string>
     <string name="youtube_menu_play">Phát</string>
+    <string name="youtube_options_audio">Âm thanh</string>
+    <string name="youtube_menu_play_next">Phát tiếp theo</string>
+    <string name="youtube_menu_add_to_queue">Thêm vào hàng đợi</string>
+    <string name="youtube_menu_remove_from_queue">Xóa khỏi hàng đợi</string>
     <string name="youtube_menu_go_to_channel">Đến kênh</string>
     <string name="youtube_menu_go_to_named_channel">Đến %1$s</string>
     <string name="youtube_menu_subscribe_to">Đăng ký %1$s</string>
@@ -2713,6 +2717,9 @@
     <string name="youtube_notice_unsubscribed_plain">Đã hủy đăng ký</string>
     <string name="youtube_notice_removed_from_history">Đã xóa khỏi nhật ký xem</string>
     <string name="youtube_notice_not_interested">Đã hiểu. Bạn sẽ thấy ít video như thế này hơn.</string>
+    <string name="youtube_notice_queued">Đã thêm vào hàng đợi</string>
+    <string name="youtube_notice_queued_next">Sẽ phát tiếp theo</string>
+    <string name="youtube_notice_unqueued">Đã xóa khỏi hàng đợi</string>
     <string name="youtube_actions_hint">Nhấn lên để thích, lưu, đăng ký hoặc đến kênh</string>
     <string name="youtube_action_like">Thích</string>
     <string name="youtube_action_dislike">Không thích</string>

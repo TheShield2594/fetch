@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import com.fetch.tv.data.trailer.YouTubeAudioTrack
 import com.fetch.tv.data.youtube.SponsorBlockCategory
 import com.fetch.tv.data.youtube.SponsorBlockMode
 import com.fetch.tv.data.youtube.YouTubeChapter
@@ -43,7 +44,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /** The pages of the player's Down menu. */
-internal enum class PlaybackOptionsPage { MAIN, CAPTIONS, SPEED, QUALITY, CHAPTERS, DETAILS }
+internal enum class PlaybackOptionsPage { MAIN, CAPTIONS, SPEED, QUALITY, AUDIO, CHAPTERS, DETAILS }
 
 /** A titled panel on the player's right, like the captions and actions menus. */
 @Composable
@@ -80,6 +81,8 @@ internal fun PlaybackOptionsMenu(
     captionLabel: String?,
     speed: Float,
     qualityLabel: String,
+    /** The audio track playing, for a video with dubs; null hides the row. */
+    audioLabel: String?,
     currentChapter: String?,
     hasChapters: Boolean,
     onOpen: (PlaybackOptionsPage) -> Unit,
@@ -109,6 +112,14 @@ internal fun PlaybackOptionsMenu(
             selected = false,
             onClick = { onOpen(PlaybackOptionsPage.QUALITY) }
         )
+        if (audioLabel != null) {
+            CaptionMenuRow(
+                label = stringResource(R.string.youtube_options_audio),
+                value = audioLabel,
+                selected = false,
+                onClick = { onOpen(PlaybackOptionsPage.AUDIO) }
+            )
+        }
         if (hasChapters) {
             CaptionMenuRow(
                 label = stringResource(R.string.youtube_options_chapters),
@@ -210,6 +221,38 @@ internal fun QualityMenu(
                     selected = selected && !loading,
                     loading = loading && option == pending,
                     onClick = { onSelect(option) },
+                    modifier = if (selected) Modifier.focusRequester(selectedFocus) else Modifier
+                )
+            }
+        }
+    }
+    LaunchedEffect(Unit) { selectedFocus.requestFocusAfterFrames() }
+}
+
+/** The video's audio languages: its original and each dub. A pick restarts the stream where it was. */
+@Composable
+internal fun AudioTrackMenu(
+    tracks: List<YouTubeAudioTrack>,
+    playing: String?,
+    loading: Boolean,
+    /** The track being fetched while [loading]; its row shows the spinner. */
+    pending: String?,
+    onSelect: (YouTubeAudioTrack) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val selectedFocus = remember { FocusRequester() }
+    PlayerMenuPanel(title = stringResource(R.string.youtube_options_audio), modifier = modifier) {
+        LazyColumn(
+            modifier = Modifier.heightIn(max = CAPTION_MENU_MAX_HEIGHT),
+            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xxs)
+        ) {
+            itemsIndexed(tracks, key = { _, it -> it.id }) { _, track ->
+                val selected = track.id == playing
+                CaptionMenuRow(
+                    label = track.name,
+                    selected = selected && !loading,
+                    loading = loading && track.id == pending,
+                    onClick = { onSelect(track) },
                     modifier = if (selected) Modifier.focusRequester(selectedFocus) else Modifier
                 )
             }

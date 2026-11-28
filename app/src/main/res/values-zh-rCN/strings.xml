@@ -2572,6 +2572,10 @@
     <string name="youtube_watch_later">稍后观看</string>
     <string name="youtube_liked_videos">赞过的视频</string>
     <string name="youtube_menu_play">播放</string>
+    <string name="youtube_options_audio">音频</string>
+    <string name="youtube_menu_play_next">接下来播放</string>
+    <string name="youtube_menu_add_to_queue">添加到队列</string>
+    <string name="youtube_menu_remove_from_queue">从队列中移除</string>
     <string name="youtube_menu_go_to_channel">前往频道</string>
     <string name="youtube_menu_go_to_named_channel">前往 %1$s</string>
     <string name="youtube_menu_subscribe_to">订阅 %1$s</string>
@@ -2602,6 +2606,9 @@
     <string name="youtube_notice_unsubscribed_plain">已取消订阅</string>
     <string name="youtube_notice_removed_from_history">已从观看记录中移除</string>
     <string name="youtube_notice_not_interested">知道了，今后会减少推荐此类视频。</string>
+    <string name="youtube_notice_queued">已添加到队列</string>
+    <string name="youtube_notice_queued_next">将在接下来播放</string>
+    <string name="youtube_notice_unqueued">已从队列中移除</string>
     <string name="youtube_actions_hint">按上键可点赞、保存、订阅或前往频道</string>
     <string name="youtube_action_like">点赞</string>
     <string name="youtube_action_dislike">点踩</string>

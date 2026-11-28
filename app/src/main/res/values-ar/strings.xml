@@ -2430,6 +2430,10 @@
     <string name="youtube_watch_later">المشاهدة لاحقًا</string>
     <string name="youtube_liked_videos">الفيديوهات المعجب بها</string>
     <string name="youtube_menu_play">تشغيل</string>
+    <string name="youtube_options_audio">الصوت</string>
+    <string name="youtube_menu_play_next">تشغيل تاليًا</string>
+    <string name="youtube_menu_add_to_queue">إضافة إلى قائمة الانتظار</string>
+    <string name="youtube_menu_remove_from_queue">إزالة من قائمة الانتظار</string>
     <string name="youtube_menu_go_to_channel">الانتقال إلى القناة</string>
     <string name="youtube_menu_go_to_named_channel">الانتقال إلى %1$s</string>
     <string name="youtube_menu_subscribe_to">الاشتراك في %1$s</string>
@@ -2460,6 +2464,9 @@
     <string name="youtube_notice_unsubscribed_plain">تم إلغاء الاشتراك</string>
     <string name="youtube_notice_removed_from_history">تمت الإزالة من سجل المشاهدة</string>
     <string name="youtube_notice_not_interested">حسنًا. ستظهر لك فيديوهات أقل من هذا النوع.</string>
+    <string name="youtube_notice_queued">تمت الإضافة إلى قائمة الانتظار</string>
+    <string name="youtube_notice_queued_next">سيُشغَّل تاليًا</string>
+    <string name="youtube_notice_unqueued">تمت الإزالة من قائمة الانتظار</string>
     <string name="youtube_actions_hint">اضغط للأعلى للإعجاب أو الحفظ أو الاشتراك أو الانتقال إلى القناة</string>
     <string name="youtube_action_like">إعجاب</string>
     <string name="youtube_action_dislike">عدم إعجاب</string>

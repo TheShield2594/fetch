@@ -155,11 +155,41 @@ internal data class StreamCandidate(
     // alternate-language dub track, not the video's original/default audio.
     // Always true for video/progressive candidates, so it never affects them.
     val isDefaultAudioTrack: Boolean = true,
+    // Audio of a multi-language upload: the track's id ("fr.3") and its name as YouTube shows
+    // it ("French"). Null for a video with one audio track.
+    val audioTrackId: String? = null,
+    val audioTrackName: String? = null,
     // Adaptive video only: the format's codecs string (e.g. "av01.0.12M.10"), null when unknown,
     // and whether it is HDR (PQ or HLG).
     val codecs: String? = null,
     val isHdr: Boolean = false
 )
+
+/** The audio formats of track [audioTrackId]; every format when none is asked for or none matches. */
+internal fun audioForTrack(audio: List<StreamCandidate>, audioTrackId: String?): List<StreamCandidate> =
+    audioTrackId
+        ?.let { id -> audio.filter { it.audioTrackId == id } }
+        ?.takeIf { it.isNotEmpty() }
+        ?: audio
+
+/**
+ * The tracks a multi-language video offers, the original first and the dubs by name. Empty when
+ * there is nothing to choose between: one track, or formats that don't say which track they are.
+ */
+internal fun audioTrackOptions(audio: List<StreamCandidate>): List<YouTubeAudioTrack> {
+    val tracks = audio
+        .filter { it.audioTrackId != null }
+        .groupBy { it.audioTrackId.orEmpty() }
+        .map { (id, formats) ->
+            YouTubeAudioTrack(
+                id = id,
+                name = formats.firstNotNullOfOrNull { it.audioTrackName } ?: id,
+                isDefault = formats.any { it.isDefaultAudioTrack }
+            )
+        }
+    if (tracks.size < 2) return emptyList()
+    return tracks.sortedWith(compareBy<YouTubeAudioTrack> { !it.isDefault }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+}
 
 /** Quality classes YouTube labels streams with, smallest first. */
 private val QUALITY_CLASSES = intArrayOf(144, 240, 360, 480, 720, 1080, 1440, 2160, 4320)
@@ -423,16 +453,19 @@ class InAppYouTubeExtractor internal constructor(
      */
     suspend fun extractPlaybackSource(
         youtubeUrl: String,
-        maxVideoHeight: Int = Int.MAX_VALUE
+        maxVideoHeight: Int = Int.MAX_VALUE,
+        /** The audio track to play, from [TrailerPlaybackSource.audioTracks]; null plays the original. */
+        audioTrackId: String? = null
     ): TrailerPlaybackSource? =
-        (extractPlaybackSourceResult(youtubeUrl, maxVideoHeight) as? YouTubeExtractionResult.Success)?.source
+        (extractPlaybackSourceResult(youtubeUrl, maxVideoHeight, audioTrackId) as? YouTubeExtractionResult.Success)?.source
 
     /** [extractPlaybackSource], with the reason when nothing can be played. */
     suspend fun extractPlaybackSourceResult(
         youtubeUrl: String,
-        maxVideoHeight: Int = Int.MAX_VALUE
+        maxVideoHeight: Int = Int.MAX_VALUE,
+        audioTrackId: String? = null
     ): YouTubeExtractionResult =
-        extract(youtubeUrl, singleUrl = false, maxVideoHeight = maxVideoHeight)
+        extract(youtubeUrl, singleUrl = false, maxVideoHeight = maxVideoHeight, audioTrackId = audioTrackId)
 
     /**
      * Returns one URL that carries both video and audio, for players that take a single URL
@@ -445,7 +478,8 @@ class InAppYouTubeExtractor internal constructor(
     private suspend fun extract(
         youtubeUrl: String,
         singleUrl: Boolean,
-        maxVideoHeight: Int = Int.MAX_VALUE
+        maxVideoHeight: Int = Int.MAX_VALUE,
+        audioTrackId: String? = null
     ): YouTubeExtractionResult = withContext(Dispatchers.IO) {
         if (youtubeUrl.isBlank()) return@withContext YouTubeExtractionResult.Failure(YouTubeExtractionFailure.UNAVAILABLE)
         if (rateLimitGate.isBlocked()) {
@@ -462,12 +496,12 @@ class InAppYouTubeExtractor internal constructor(
         var failure = YouTubeExtractionFailure.NO_PLAYABLE_STREAM
         try {
             source = try {
-                attemptExtraction(youtubeUrl, forceRefreshConfig = false, singleUrl, maxVideoHeight)
+                attemptExtraction(youtubeUrl, forceRefreshConfig = false, singleUrl, maxVideoHeight, audioTrackId)
             } catch (e: StaleConfigException) {
                 // Only a stale visitor id is fixed by a fresh watch page. Other failures would
                 // fail the same way again, and every extra request counts toward YouTube's limit.
                 Log.d(TAG, "Every client asked to sign in, retrying with a fresh watch config")
-                attemptExtraction(youtubeUrl, forceRefreshConfig = true, singleUrl, maxVideoHeight)
+                attemptExtraction(youtubeUrl, forceRefreshConfig = true, singleUrl, maxVideoHeight, audioTrackId)
             }
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             // A timeout is a failed attempt, not a cancellation of the caller.
@@ -508,16 +542,18 @@ class InAppYouTubeExtractor internal constructor(
         youtubeUrl: String,
         forceRefreshConfig: Boolean,
         singleUrl: Boolean,
-        maxVideoHeight: Int
+        maxVideoHeight: Int,
+        audioTrackId: String?
     ): TrailerPlaybackSource? = withTimeout(EXTRACTOR_TIMEOUT_MS) {
-        extractPlaybackSourceInternal(youtubeUrl, forceRefreshConfig, singleUrl, maxVideoHeight)
+        extractPlaybackSourceInternal(youtubeUrl, forceRefreshConfig, singleUrl, maxVideoHeight, audioTrackId)
     }
 
     private suspend fun extractPlaybackSourceInternal(
         youtubeUrl: String,
         forceRefreshConfig: Boolean,
         singleUrl: Boolean,
-        maxVideoHeight: Int
+        maxVideoHeight: Int,
+        audioTrackId: String?
     ): TrailerPlaybackSource? {
         val videoId = extractVideoId(youtubeUrl) ?: return null
 
@@ -614,14 +650,14 @@ class InAppYouTubeExtractor internal constructor(
         }
 
         // A silent video is only settled for once every client has been asked.
-        pickPlaybackSource(streams, singleUrl, maxVideoHeight, allowVideoOnly = !pendingClients.hasNext())?.let { return it.copy(captionsJson = streams.captionsJson, storyboardSpec = streams.storyboardSpec) }
+        pickPlaybackSource(streams, singleUrl, maxVideoHeight, allowVideoOnly = !pendingClients.hasNext(), audioTrackId = audioTrackId)?.let { return it.copy(captionsJson = streams.captionsJson, storyboardSpec = streams.storyboardSpec) }
         if (!pendingClients.hasNext()) return null
 
         Log.d(TAG, "No playable source from the first clients, asking the rest")
         while (pendingClients.hasNext()) {
             queryNextClient()
         }
-        return pickPlaybackSource(streams, singleUrl, maxVideoHeight, allowVideoOnly = true)?.copy(captionsJson = streams.captionsJson, storyboardSpec = streams.storyboardSpec)
+        return pickPlaybackSource(streams, singleUrl, maxVideoHeight, allowVideoOnly = true, audioTrackId = audioTrackId)?.copy(captionsJson = streams.captionsJson, storyboardSpec = streams.storyboardSpec)
     }
 
     private fun addClientStreams(client: YouTubeClient, streamingData: Map<*, *>, streams: ClientStreams) {
@@ -694,8 +730,8 @@ class InAppYouTubeExtractor internal constructor(
                 // expose each dub as a separate adaptiveFormats entry with an
                 // audioTrack.audioIsDefault flag. Formats with no audioTrack
                 // are the only audio for that video, so treat them as default.
-                val isDefaultAudioTrack = format.mapValue("audioTrack")
-                    ?.booleanValue("audioIsDefault") ?: true
+                val audioTrack = format.mapValue("audioTrack")
+                val isDefaultAudioTrack = audioTrack?.booleanValue("audioIsDefault") ?: true
 
                 streams.adaptiveAudio += StreamCandidate(
                     client = client.key,
@@ -707,7 +743,9 @@ class InAppYouTubeExtractor internal constructor(
                     height = 0,
                     fps = 0,
                     ext = if (mimeType.contains("webm")) "webm" else "m4a",
-                    isDefaultAudioTrack = isDefaultAudioTrack
+                    isDefaultAudioTrack = isDefaultAudioTrack,
+                    audioTrackId = audioTrack?.stringValue("id")?.takeIf { it.isNotBlank() },
+                    audioTrackName = audioTrack?.stringValue("displayName")?.takeIf { it.isNotBlank() }
                 )
             }
         }
@@ -717,7 +755,8 @@ class InAppYouTubeExtractor internal constructor(
         streams: ClientStreams,
         singleUrl: Boolean,
         maxVideoHeight: Int,
-        allowVideoOnly: Boolean
+        allowVideoOnly: Boolean,
+        audioTrackId: String? = null
     ): TrailerPlaybackSource? {
         // Video with no audio, kept only for when no other kind plays (#741).
         var videoOnly: TrailerPlaybackSource? = null
@@ -734,7 +773,13 @@ class InAppYouTubeExtractor internal constructor(
                     if (bestVideo != null) {
                         Log.d(TAG, "Adaptive video: ${bestVideo.width}x${bestVideo.height} itag=${bestVideo.itag} codecs=${bestVideo.codecs} (maxHeight=$maxVideoHeight)")
                     }
-                    val bestAudio = pickBestForClient(streams.adaptiveAudio, PREFERRED_SEPARATE_CLIENT)
+                    // A picked dub plays in place of the original; without one (or when the pick
+                    // is gone) the default track wins the ranking.
+                    val bestAudio = pickBestForClient(
+                        audioForTrack(streams.adaptiveAudio, audioTrackId),
+                        PREFERRED_SEPARATE_CLIENT
+                    )
+                    val audioTracks = audioTrackOptions(streams.adaptiveAudio)
                     val resolvedVideo = bestVideo?.url?.let { resolveReachableUrl(it) }
                     val resolvedAudio = if (resolvedVideo != null) bestAudio?.url?.let { resolveReachableUrl(it) } else null
                     val adaptive = resolvedVideo?.let {
@@ -745,7 +790,9 @@ class InAppYouTubeExtractor internal constructor(
                             videoQualities = playable.map { candidate -> candidate.qualityClass() }
                                 .filter { quality -> quality > 0 }
                                 .distinct()
-                                .sortedDescending()
+                                .sortedDescending(),
+                            audioTracks = audioTracks.takeIf { resolvedAudio != null }.orEmpty(),
+                            audioTrackId = bestAudio?.audioTrackId?.takeIf { resolvedAudio != null && audioTracks.isNotEmpty() }
                         )
                     }
                     // Unreachable audio: try the HLS manifest and progressive file, which carry

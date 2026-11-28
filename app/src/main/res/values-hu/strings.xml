@@ -2661,6 +2661,10 @@
     <string name="youtube_watch_later">Megnézem később</string>
     <string name="youtube_liked_videos">Kedvelt videók</string>
     <string name="youtube_menu_play">Lejátszás</string>
+    <string name="youtube_options_audio">Hang</string>
+    <string name="youtube_menu_play_next">Lejátszás következőként</string>
+    <string name="youtube_menu_add_to_queue">Hozzáadás a sorhoz</string>
+    <string name="youtube_menu_remove_from_queue">Eltávolítás a sorból</string>
     <string name="youtube_menu_go_to_channel">Ugrás a csatornára</string>
     <string name="youtube_menu_go_to_named_channel">Ugrás ide: %1$s</string>
     <string name="youtube_menu_subscribe_to">Feliratkozás: %1$s</string>
@@ -2691,6 +2695,9 @@
     <string name="youtube_notice_unsubscribed_plain">Leiratkoztál</string>
     <string name="youtube_notice_removed_from_history">Eltávolítva a megtekintési előzményekből</string>
     <string name="youtube_notice_not_interested">Értjük. Kevesebb ilyen videót fogsz látni.</string>
+    <string name="youtube_notice_queued">Hozzáadva a sorhoz</string>
+    <string name="youtube_notice_queued_next">Következőként játssza le</string>
+    <string name="youtube_notice_unqueued">Eltávolítva a sorból</string>
     <string name="youtube_actions_hint">Nyomd meg a felfelé gombot a kedveléshez, mentéshez, feliratkozáshoz vagy a csatornára ugráshoz</string>
     <string name="youtube_action_like">Tetszik</string>
     <string name="youtube_action_dislike">Nem tetszik</string>

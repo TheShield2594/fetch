@@ -3258,6 +3258,9 @@
     <string name="youtube_watch_later">Watch later</string>
     <string name="youtube_liked_videos">Liked videos</string>
     <string name="youtube_menu_play">Play</string>
+    <string name="youtube_menu_play_next">Play next</string>
+    <string name="youtube_menu_add_to_queue">Add to queue</string>
+    <string name="youtube_menu_remove_from_queue">Remove from queue</string>
     <string name="youtube_menu_go_to_channel">Go to channel</string>
     <string name="youtube_menu_go_to_named_channel">Go to %1$s</string>
     <string name="youtube_menu_subscribe_to">Subscribe to %1$s</string>
@@ -3288,6 +3291,9 @@
     <string name="youtube_notice_unsubscribed_plain">Unsubscribed</string>
     <string name="youtube_notice_removed_from_history">Removed from watch history</string>
     <string name="youtube_notice_not_interested">Got it. You’ll see fewer videos like this.</string>
+    <string name="youtube_notice_queued">Added to queue</string>
+    <string name="youtube_notice_queued_next">Plays next</string>
+    <string name="youtube_notice_unqueued">Removed from queue</string>
     <string name="youtube_actions_hint">Press up to like, save, subscribe or go to the channel</string>
     <string name="youtube_action_like">Like</string>
     <string name="youtube_action_dislike">Dislike</string>
@@ -3372,6 +3378,7 @@
     <string name="youtube_search_recent">Recent</string>
     <string name="youtube_search_clear_recent">Clear recent searches</string>
     <string name="youtube_options_quality">Quality</string>
+    <string name="youtube_options_audio">Audio</string>
     <string name="youtube_quality_auto">Auto (up to %1$dp)</string>
     <string name="youtube_quality_auto_playing">Auto (%1$dp)</string>
     <string name="youtube_quality_height" translatable="false">%1$dp</string>

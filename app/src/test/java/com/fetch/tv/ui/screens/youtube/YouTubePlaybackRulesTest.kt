@@ -31,6 +31,24 @@ class YouTubePlaybackRulesTest {
     }
 
     @Test
+    fun `Play next goes to the front of the queue, Add to queue to the end, and neither queues a video twice`() {
+        val queue = listOf(video("a"), video("b"))
+
+        assertEquals(listOf("c", "a", "b"), youTubeQueueWith(queue, video("c"), playNext = true).map { it.videoId })
+        assertEquals(listOf("a", "b", "c"), youTubeQueueWith(queue, video("c"), playNext = false).map { it.videoId })
+        assertEquals(listOf("b", "a"), youTubeQueueWith(queue, video("b"), playNext = true).map { it.videoId })
+        assertEquals(listOf("b", "a"), youTubeQueueWith(queue, video("a"), playNext = false).map { it.videoId })
+    }
+
+    @Test
+    fun `a queued video plays before YouTube's own pick`() {
+        val playback = YouTubePlaybackState(video("now"), suggestedNext = video("suggested"))
+
+        assertEquals("suggested", playback.upNext?.videoId)
+        assertEquals("queued", playback.copy(queuedNext = video("queued")).upNext?.videoId)
+    }
+
+    @Test
     fun `holding a seek button speeds it up`() {
         assertEquals(10_000L, seekStepMs(0))
         assertEquals(30_000L, seekStepMs(8))

@@ -933,6 +933,10 @@
     <string name="youtube_watch_later">Vizionează mai târziu</string>
     <string name="youtube_liked_videos">Videoclipuri apreciate</string>
     <string name="youtube_menu_play">Redă</string>
+    <string name="youtube_options_audio">Audio</string>
+    <string name="youtube_menu_play_next">Redă în continuare</string>
+    <string name="youtube_menu_add_to_queue">Adaugă în coadă</string>
+    <string name="youtube_menu_remove_from_queue">Elimină din coadă</string>
     <string name="youtube_menu_go_to_channel">Mergi la canal</string>
     <string name="youtube_menu_go_to_named_channel">Mergi la %1$s</string>
     <string name="youtube_menu_subscribe_to">Abonează-te la %1$s</string>
@@ -963,6 +967,9 @@
     <string name="youtube_notice_unsubscribed_plain">Te-ai dezabonat</string>
     <string name="youtube_notice_removed_from_history">Eliminat din istoricul vizionărilor</string>
     <string name="youtube_notice_not_interested">Am înțeles. Vei vedea mai puține videoclipuri ca acesta.</string>
+    <string name="youtube_notice_queued">Adăugat în coadă</string>
+    <string name="youtube_notice_queued_next">Se va reda în continuare</string>
+    <string name="youtube_notice_unqueued">Eliminat din coadă</string>
     <string name="youtube_actions_hint">Apasă sus pentru a aprecia, a salva, a te abona sau a merge la canal</string>
     <string name="youtube_action_like">Apreciază</string>
     <string name="youtube_action_dislike">Nu apreciez</string>

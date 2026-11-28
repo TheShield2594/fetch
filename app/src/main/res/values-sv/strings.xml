@@ -1546,6 +1546,10 @@
     <string name="youtube_watch_later">Titta senare</string>
     <string name="youtube_liked_videos">Gillade videor</string>
     <string name="youtube_menu_play">Spela upp</string>
+    <string name="youtube_options_audio">Ljud</string>
+    <string name="youtube_menu_play_next">Spela upp härnäst</string>
+    <string name="youtube_menu_add_to_queue">Lägg till i kö</string>
+    <string name="youtube_menu_remove_from_queue">Ta bort från kö</string>
     <string name="youtube_menu_go_to_channel">Gå till kanal</string>
     <string name="youtube_menu_go_to_named_channel">Gå till %1$s</string>
     <string name="youtube_menu_subscribe_to">Prenumerera på %1$s</string>
@@ -1576,6 +1580,9 @@
     <string name="youtube_notice_unsubscribed_plain">Prenumerationen avslutad</string>
     <string name="youtube_notice_removed_from_history">Borttagen från visningshistoriken</string>
     <string name="youtube_notice_not_interested">Uppfattat. Du kommer att se färre videor som den här.</string>
+    <string name="youtube_notice_queued">Tillagd i kön</string>
+    <string name="youtube_notice_queued_next">Spelas upp härnäst</string>
+    <string name="youtube_notice_unqueued">Borttagen från kön</string>
     <string name="youtube_actions_hint">Tryck uppåt för att gilla, spara, prenumerera eller gå till kanalen</string>
     <string name="youtube_action_like">Gilla</string>
     <string name="youtube_action_dislike">Ogilla</string>

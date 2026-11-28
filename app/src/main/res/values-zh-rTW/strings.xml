@@ -2572,6 +2572,10 @@
     <string name="youtube_watch_later">稍後觀看</string>
     <string name="youtube_liked_videos">喜歡的影片</string>
     <string name="youtube_menu_play">播放</string>
+    <string name="youtube_options_audio">音訊</string>
+    <string name="youtube_menu_play_next">接著播放</string>
+    <string name="youtube_menu_add_to_queue">加入佇列</string>
+    <string name="youtube_menu_remove_from_queue">從佇列中移除</string>
     <string name="youtube_menu_go_to_channel">前往頻道</string>
     <string name="youtube_menu_go_to_named_channel">前往 %1$s</string>
     <string name="youtube_menu_subscribe_to">訂閱 %1$s</string>
@@ -2602,6 +2606,9 @@
     <string name="youtube_notice_unsubscribed_plain">已取消訂閱</string>
     <string name="youtube_notice_removed_from_history">已從觀看記錄中移除</string>
     <string name="youtube_notice_not_interested">瞭解，系統會減少顯示這類影片。</string>
+    <string name="youtube_notice_queued">已加入佇列</string>
+    <string name="youtube_notice_queued_next">將接著播放</string>
+    <string name="youtube_notice_unqueued">已從佇列中移除</string>
     <string name="youtube_actions_hint">按上鍵即可按讚、儲存、訂閱或前往頻道</string>
     <string name="youtube_action_like">喜歡</string>
     <string name="youtube_action_dislike">不喜歡</string>

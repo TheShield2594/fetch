@@ -2505,6 +2505,10 @@
     <string name="youtube_watch_later">Later bekijken</string>
     <string name="youtube_liked_videos">Video\'s die ik leuk vind</string>
     <string name="youtube_menu_play">Afspelen</string>
+    <string name="youtube_options_audio">Audio</string>
+    <string name="youtube_menu_play_next">Hierna afspelen</string>
+    <string name="youtube_menu_add_to_queue">Toevoegen aan wachtrij</string>
+    <string name="youtube_menu_remove_from_queue">Verwijderen uit wachtrij</string>
     <string name="youtube_menu_go_to_channel">Naar kanaal</string>
     <string name="youtube_menu_go_to_named_channel">Ga naar %1$s</string>
     <string name="youtube_menu_subscribe_to">Abonneren op %1$s</string>
@@ -2535,6 +2539,9 @@
     <string name="youtube_notice_unsubscribed_plain">Abonnement opgezegd</string>
     <string name="youtube_notice_removed_from_history">Verwijderd uit kijkgeschiedenis</string>
     <string name="youtube_notice_not_interested">Begrepen. Je ziet minder video\'s zoals deze.</string>
+    <string name="youtube_notice_queued">Toegevoegd aan wachtrij</string>
+    <string name="youtube_notice_queued_next">Wordt hierna afgespeeld</string>
+    <string name="youtube_notice_unqueued">Verwijderd uit wachtrij</string>
     <string name="youtube_actions_hint">Druk omhoog om te liken, op te slaan, je te abonneren of naar het kanaal te gaan</string>
     <string name="youtube_action_like">Leuk</string>
     <string name="youtube_action_dislike">Niet leuk</string>

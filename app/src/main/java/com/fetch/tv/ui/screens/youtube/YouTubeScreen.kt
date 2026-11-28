@@ -302,6 +302,10 @@ fun YouTubeScreen(
                     viewModel.closeMenu()
                     viewModel.play(video)
                 },
+                queued = state.queue.any { it.videoId == video.videoId },
+                onPlayNext = { viewModel.queueMenuVideo(playNext = true) },
+                onAddToQueue = { viewModel.queueMenuVideo(playNext = false) },
+                onRemoveFromQueue = viewModel::unqueueMenuVideo,
                 onOpenChannel = { channel ->
                     viewModel.closeMenu()
                     viewModel.openChannel(video, channel)
@@ -355,6 +359,7 @@ fun YouTubeScreen(
             onResumed = viewModel::onResumed,
             onPlaybackError = viewModel::onPlaybackError,
             onSetQuality = viewModel::setQuality,
+            onSetAudioTrack = viewModel::setAudioTrack,
             onLoadDetails = viewModel::loadDetails,
             onLoadMoreComments = viewModel::loadMoreComments
         )
@@ -399,6 +404,10 @@ private fun noticeText(notice: YouTubeNotice): String = when (notice) {
         ?: stringResource(R.string.youtube_action_subscribed)
     is YouTubeNotice.Unsubscribed -> notice.channel?.let { stringResource(R.string.youtube_notice_unsubscribed, it) }
         ?: stringResource(R.string.youtube_notice_unsubscribed_plain)
+    is YouTubeNotice.Queued -> stringResource(
+        if (notice.playNext) R.string.youtube_notice_queued_next else R.string.youtube_notice_queued
+    )
+    YouTubeNotice.Unqueued -> stringResource(R.string.youtube_notice_unqueued)
     YouTubeNotice.Failed -> stringResource(R.string.youtube_action_failed)
     YouTubeNotice.QualityFailed -> stringResource(R.string.youtube_quality_failed)
 }
@@ -858,6 +867,11 @@ private fun YouTubeVideoMenu(
     menu: YouTubeVideoMenuState,
     onDismiss: () -> Unit,
     onPlay: () -> Unit,
+    /** The video is in the queue already: the menu offers to take it out. */
+    queued: Boolean,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onRemoveFromQueue: () -> Unit,
     onOpenChannel: (YouTubeChannelRef?) -> Unit,
     onToggleSubscription: () -> Unit,
     onToggleWatchLater: () -> Unit,
@@ -876,6 +890,13 @@ private fun YouTubeVideoMenu(
             onClick = onPlay,
             modifier = Modifier.focusRequester(playFocusRequester)
         )
+        // The queue: videos to play after the current one, before YouTube's own pick (#787).
+        YouTubeMenuButton(stringResource(R.string.youtube_menu_play_next), onClick = onPlayNext)
+        if (queued) {
+            YouTubeMenuButton(stringResource(R.string.youtube_menu_remove_from_queue), onClick = onRemoveFromQueue)
+        } else {
+            YouTubeMenuButton(stringResource(R.string.youtube_menu_add_to_queue), onClick = onAddToQueue)
+        }
         // A collaboration names each of its channels; a video from one channel just goes to it.
         val named = video.channels.filter { it.name != null }
         if (named.size > 1) {

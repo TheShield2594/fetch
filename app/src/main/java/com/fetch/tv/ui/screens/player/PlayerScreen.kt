@@ -949,6 +949,14 @@ fun PlayerScreen(
                     ) {
                         viewModel.onEvent(PlayerEvent.OnCommitKeySeek)
                     }
+                    // The same for a held D-pad Left/Right preview (#712).
+                    if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP &&
+                        (keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                            keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) &&
+                        viewModel.seekPreview.value.pendingPreviewSeekPosition != null
+                    ) {
+                        viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
+                    }
                     return@onKeyEvent false
                 }
                 // The More row is an inline row, not a modal: it keeps D-pad/Enter for its own
@@ -977,6 +985,11 @@ fun PlayerScreen(
                             if (!uiState.showControls) {
                                 viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
                                 return@onKeyEvent true
+                            }
+                            // The controls came up mid-hold (OK pressed before the release): the
+                            // preview still commits, or the scrubber stays on its target (#712).
+                            if (viewModel.seekPreview.value.pendingPreviewSeekPosition != null) {
+                                viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
                             }
                         }
                     }

@@ -38,7 +38,7 @@ internal fun PlayerRuntimeController.showControlsTemporarily() {
 }
 
 
-/** Hides a preview seek's overlay if its commit never arrives (a lost key-up). */
+/** Hides a preview seek's overlay, and drops the preview, if its commit never arrives (a lost key-up). */
 private const val SEEK_PREVIEW_FALLBACK_HIDE_MS = 5_000L
 
 internal fun PlayerRuntimeController.showSeekOverlayTemporarily() {
@@ -50,12 +50,17 @@ internal fun PlayerRuntimeController.showSeekOverlayTemporarily() {
     }
 }
 
-/** The overlay while a preview seek is pending: it stays up until the seek commits (#407). */
+/**
+ * The overlay while a preview seek is pending: it stays up until the seek commits (#407). If the
+ * commit never comes, the preview is dropped with the overlay: left pending, the timeline would
+ * stay on the target, the next scrub would start from it and post-play would stay blocked (#712).
+ */
 internal fun PlayerRuntimeController.showSeekOverlayUntilCommit() {
     hideSeekOverlayJob?.cancel()
     _uiState.update { it.copy(showSeekOverlay = true) }
     hideSeekOverlayJob = scope.launch {
         delay(SEEK_PREVIEW_FALLBACK_HIDE_MS)
+        pendingPreviewSeekPosition = null
         _uiState.update { it.copy(showSeekOverlay = false) }
     }
 }

@@ -10,4 +10,5 @@
     <string name="live_tv_no_channels">This source has no channels right now.</string>
     <string name="live_tv_on_now">Live now</string>
     <string name="live_tv_recordings">Recordings</string>
+    <string name="live_tv_guide_failed">Couldn’t load the guide.</string>
 </resources>

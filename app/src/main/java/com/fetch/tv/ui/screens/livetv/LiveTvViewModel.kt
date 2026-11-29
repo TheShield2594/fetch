@@ -29,6 +29,8 @@ data class LiveTvUiState(
     val programs: Map<String, List<LiveTvProgram>> = emptyMap(),
     val recordings: List<LiveTvRecording> = emptyList(),
     val error: String? = null,
+    /** The source has a guide, but its programmes couldn't be loaded for this window (#748). */
+    val guideFailed: Boolean = false,
     /** The guide's left edge: the start of the current half hour. */
     val windowStartMs: Long = LiveTvGuideWindow.startFor(System.currentTimeMillis())
 ) {
@@ -100,6 +102,7 @@ class LiveTvViewModel @Inject constructor(
                 channels = emptyList(),
                 programs = emptyMap(),
                 error = null,
+                guideFailed = false,
                 windowStartMs = windowStart
             )
         }
@@ -110,12 +113,62 @@ class LiveTvViewModel @Inject constructor(
             }
             val list = channels.getOrNull() ?: return@launch
             _state.update { it.copy(loadingChannels = false, channels = list) }
-            val programs = runSuspendCatching {
-                repository.programs(source, list, windowStart, windowStart + LiveTvGuideWindow.WIDTH_MS)
-            }.getOrDefault(emptyList())
-            _state.update { state ->
-                state.copy(programs = programs.groupBy { it.channelKey }.mapValues { (_, p) -> p.sortedBy { it.startMs } })
-            }
+            loadPrograms(source, list, windowStart)
+        }
+    }
+
+    /**
+     * Moves the guide on once the half hour it starts on has passed (#748): the window, a
+     * server's channels (their now-playing line) and its programmes are loaded again in place,
+     * without a spinner. The screen calls this on resume and while it is showing.
+     */
+    fun refreshGuideIfStale(nowMs: Long = System.currentTimeMillis()) {
+        val windowStart = LiveTvGuideWindow.startFor(nowMs)
+        if (windowStart == _state.value.windowStartMs) return
+        reloadGuide(windowStart)
+    }
+
+    /** Asks for the guide again after it failed to load (#748). */
+    fun retryGuide() {
+        reloadGuide(LiveTvGuideWindow.startFor(System.currentTimeMillis()))
+    }
+
+    private fun reloadGuide(windowStart: Long) {
+        val state = _state.value
+        val source = state.selectedSource ?: return
+        // A first load still running sets its own window; a failed one has its own Retry.
+        if (loadJob?.isActive == true || state.loadingChannels || state.error != null) return
+        if (source !is LiveTvSource.MediaServer) {
+            // Addon channels have no guide: only the ruler and "now" marker move on.
+            _state.update { it.copy(windowStartMs = windowStart) }
+            return
+        }
+        loadJob = viewModelScope.launch {
+            val channels = runSuspendCatching { repository.channels(source) }.getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+                ?: state.channels
+            _state.update { if (it.selectedKey == source.key) it.copy(channels = channels) else it }
+            loadPrograms(source, channels, windowStart)
+        }
+    }
+
+    private suspend fun loadPrograms(source: LiveTvSource, channels: List<LiveTvChannel>, windowStart: Long) {
+        val programs = runSuspendCatching {
+            repository.programs(source, channels, windowStart, windowStart + LiveTvGuideWindow.WIDTH_MS)
+        }
+        _state.update { state ->
+            if (state.selectedKey != source.key) return@update state
+            programs.fold(
+                onSuccess = { list ->
+                    state.copy(
+                        programs = list.groupBy { it.channelKey }.mapValues { (_, p) -> p.sortedBy { it.startMs } },
+                        guideFailed = false,
+                        windowStartMs = windowStart
+                    )
+                },
+                // What loaded before stays, clipped to the new window; the guide offers Retry.
+                onFailure = { state.copy(guideFailed = true, windowStartMs = windowStart) }
+            )
         }
     }
 

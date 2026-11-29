@@ -9,6 +9,7 @@
     <string name="live_tv_no_channels">Diese Quelle hat gerade keine Kanäle.</string>
     <string name="live_tv_on_now">Jetzt live</string>
     <string name="live_tv_recordings">Aufnahmen</string>
+    <string name="live_tv_guide_failed">Die Programmübersicht konnte nicht geladen werden.</string>
     <string name="player_go_live">Zu Live</string>
     <string name="layout_live_tv">Live-TV</string>
     <string name="layout_live_tv_sub">Live-TV in der Seitenleiste zeigen, mit einer Programmübersicht deiner Live-Kanäle.</string>

@@ -790,8 +790,6 @@
     <string name="trakt_continue_watching_subtitle">「視聴を続ける」に表示するTraktの履歴期間</string>
     <string name="trakt_comments_title">コメント</string>
     <string name="trakt_comments_subtitle">メタデータページにTraktのレビューを表示</string>
-    <string name="trakt_comments_now_shown">メタデータページのTraktレビューが表示されるようになりました</string>
-    <string name="trakt_comments_now_hidden">メタデータページのTraktレビューが非表示になりました</string>
     <string name="trakt_more_like_this_source_title">関連作品ソース</string>
     <string name="trakt_more_like_this_source_subtitle">詳細ページのレコメンドの提供元を選択</string>
     <string name="trakt_more_like_this_source_dialog_title">関連作品ソース</string>
@@ -1307,9 +1305,7 @@
     <string name="trakt_error_rate_limit_reached">Traktのレート制限に達しました</string>
     <string name="trakt_status_enter_activation_code">trakt.tv/activate でコードを入力してください</string>
     <string name="trakt_status_syncing">同期中…</string>
-    <string name="trakt_status_sync_completed">同期完了</string>
     <string name="trakt_status_disconnected">Traktから切断されました</string>
-    <string name="trakt_status_cw_window_updated">視聴継続ウィンドウを更新しました</string>
     <string name="trakt_status_rate_limited_slowing_polling">レート制限中、ポーリング速度を低下させます…</string>
     <string name="trakt_user_fallback">Traktユーザー</string>
     <string name="trakt_error_failed_start">Trakt認証の開始に失敗しました</string>
@@ -1932,7 +1928,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">推定メモリ使用量: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">推定メモリ使用量: %1$s / %2$d MB</string>
     <string name="profile_default_name">プロフィール%1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDBコレクション%1$d</string>

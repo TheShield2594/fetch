@@ -792,8 +792,6 @@
     <string name="trakt_continue_watching_subtitle">Trakt-historik inkluderet i fortsæt med at se</string>
     <string name="trakt_comments_title">Kommentarer</string>
     <string name="trakt_comments_subtitle">Vis Trakt-anmeldelser på metadatasider</string>
-    <string name="trakt_comments_now_shown">Trakt-anmeldelser på metadatasider vises nu</string>
-    <string name="trakt_comments_now_hidden">Trakt-anmeldelser på metadatasider er nu skjult</string>
     <string name="trakt_more_like_this_source_title">Mere som dette-kilde</string>
     <string name="trakt_more_like_this_source_subtitle">Vælg hvorfra anbefalinger hentes på detaljesider</string>
     <string name="trakt_more_like_this_source_dialog_title">Mere som dette-kilde</string>
@@ -1309,9 +1307,7 @@
     <string name="trakt_error_rate_limit_reached">Trakt-hastighedsgrænse nået</string>
     <string name="trakt_status_enter_activation_code">Indtast kode på trakt.tv/activate</string>
     <string name="trakt_status_syncing">Synkroniserer…</string>
-    <string name="trakt_status_sync_completed">Synkronisering fuldført</string>
     <string name="trakt_status_disconnected">Afbrudt fra Trakt</string>
-    <string name="trakt_status_cw_window_updated">Fortsæt-med-at-se-vindue opdateret</string>
     <string name="trakt_status_rate_limited_slowing_polling">Hastighedsbegrænset, nedsætter polling-hastighed…</string>
     <string name="trakt_user_fallback">Trakt-bruger</string>
     <string name="trakt_error_failed_start">Kunne ikke starte Trakt-godkendelse</string>
@@ -1937,7 +1933,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">Estimeret hukommelsesforbrug: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Estimeret hukommelsesforbrug: %1$s / %2$d MB</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB Collection %1$d</string>

@@ -798,8 +798,6 @@
     <string name="trakt_continue_watching_subtitle">تاريخ Trakt المعتمد لمتابعة المشاهدة</string>
     <string name="trakt_comments_title">التعليقات</string>
     <string name="trakt_comments_subtitle">إظهار مراجعات Trakt في صفحات التفاصيل</string>
-    <string name="trakt_comments_now_shown">يتم الآن عرض مراجعات Trakt في صفحات التفاصيل</string>
-    <string name="trakt_comments_now_hidden">تم الآن إخفاء مراجعات Trakt في صفحات التفاصيل</string>
     <string name="trakt_more_like_this_source_title">مصدر \"مقترحات مشابهة\"</string>
     <string name="trakt_more_like_this_source_subtitle">إختر مصدر التوصيات في صفحات التفاصيل</string>
     <string name="trakt_more_like_this_source_dialog_title">مصدر \"مقترحات مشابهة\"</string>
@@ -1328,9 +1326,7 @@
     <string name="trakt_error_rate_limit_reached">تم الوصول لحد الطلبات الأقصى</string>
     <string name="trakt_status_enter_activation_code">أدخل الرمز في: trakt.tv/activate</string>
     <string name="trakt_status_syncing">جاري المزامنة…</string>
-    <string name="trakt_status_sync_completed">تمت المزامنة</string>
     <string name="trakt_status_disconnected">مفصول عن Trakt</string>
-    <string name="trakt_status_cw_window_updated">حُدثت نافذة المتابعة</string>
     <string name="trakt_status_rate_limited_slowing_polling">الطلبات مقيدة، جاري إبطاء الفحص…</string>
     <string name="trakt_user_fallback">مستخدم Trakt</string>
     <string name="trakt_error_failed_start">فشل بدء ربط Trakt</string>
@@ -1983,7 +1979,7 @@
     <string name="playback_cache_vod_size">حجم ذاكرة VOD المؤقتة</string>
     <string name="playback_cache_vod_size_sub">أقصى استخدام للقرص لذاكرة VOD التدريجية المؤقتة (تُزال وفق LRU).</string>
     <string name="playback_cache_vod_sub">حفظ البايتات المنزلة على القرص للبث الحالي. يمدد التنقل الفوري للخلف أبعد من المخزون الخلفي في الذاكرة ويصمد أمام انقطاعات الشبكة القصيرة. ينطبق فقط على البثوث التدريجية (ليس HLS/DASH).</string>
-    <string name="playback_estimated_memory_usage">الاستخدام التقديري للذاكرة: %1$d / %2$d م.ب</string>
+    <string name="playback_estimated_memory_usage">الاستخدام التقديري للذاكرة: %1$s / %2$d م.ب</string>
     <string name="playback_external_forward_subtitles">تمرير الترجمات إلى المشغل الخارجي</string>
     <string name="playback_external_forward_subtitles_sub">جلب الترجمات بلغتك المفضلة من الإضافات وتمريرها إلى المشغل الخارجي.</string>
     <string name="playback_external_send_skip_segments">إرسال طوابع وقت المقدمة والخاتمة</string>
@@ -2037,7 +2033,6 @@
     <string name="simkl_status_connected">متصل بـ Simkl</string>
     <string name="simkl_status_disconnected">انقطع الاتصال بـ Simkl</string>
     <string name="simkl_status_enter_code">أدخل الرمز في Simkl لإتمام الربط</string>
-    <string name="simkl_status_synced">اكتملت مزامنة Simkl</string>
     <string name="simkl_status_syncing">جارٍ مزامنة Simkl\u2026</string>
     <string name="simkl_status_waiting">بانتظار موافقة Simkl\u2026</string>
     <string name="simkl_sync_info_action">كيف تعمل المزامنة</string>

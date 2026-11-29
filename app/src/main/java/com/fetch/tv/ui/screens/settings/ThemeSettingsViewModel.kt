@@ -25,6 +25,7 @@ data class ThemeSettingsUiState(
     val themesLoaded: Boolean = false,
     val selectedTheme: AppTheme = com.fetch.tv.domain.model.DEFAULT_APP_THEME,
     val customThemeColors: CustomThemeColors = CustomThemeColors.solid(CustomThemeColors.Default.second),
+    val hasSavedCustomTheme: Boolean = false,
     val availableThemes: List<AppTheme> = availableAppThemes(),
     val selectedFont: AppFont = AppFont.SCHIBSTED_GROTESK,
     val availableFonts: List<AppFont> = AppFont.entries.toList(),
@@ -65,7 +66,8 @@ class ThemeSettingsViewModel @Inject constructor(
                         state.copy(
                             themesLoaded = true,
                             selectedTheme = selection.theme ?: com.fetch.tv.domain.model.DEFAULT_APP_THEME,
-                            customThemeColors = selection.customColors
+                            customThemeColors = selection.customColors,
+                            hasSavedCustomTheme = selection.hasSavedCustomColors
                         )
                     }
                 }

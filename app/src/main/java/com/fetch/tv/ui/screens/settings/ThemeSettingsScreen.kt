@@ -155,7 +155,10 @@ fun ThemeSettingsContent(
         ) {
             SettingsDetailHeader(
                 title = stringResource(R.string.appearance_title),
-                subtitle = stringResource(R.string.appearance_subtitle)
+                // Essential mode hides the font option, so its header does not mention it (#888).
+                subtitle = stringResource(
+                    if (essentialMode) R.string.appearance_subtitle_essential else R.string.appearance_subtitle
+                )
             )
 
             SettingsGroupCard(
@@ -181,7 +184,15 @@ fun ThemeSettingsContent(
                                 customColors = uiState.customThemeColors,
                                 isSelected = theme == uiState.selectedTheme,
                                 onClick = {
-                                    if (theme == AppTheme.CUSTOM) {
+                                    if (
+                                        theme == AppTheme.CUSTOM &&
+                                        uiState.hasSavedCustomTheme &&
+                                        uiState.selectedTheme != AppTheme.CUSTOM
+                                    ) {
+                                        // A saved custom theme is picked like any other; pressing
+                                        // it again, once selected, opens the editor (#888).
+                                        viewModel.onEvent(ThemeSettingsEvent.SelectTheme(theme))
+                                    } else if (theme == AppTheme.CUSTOM) {
                                         restoreCustomThemeFocus = true
                                         showCustomThemeDialog = true
                                     } else {

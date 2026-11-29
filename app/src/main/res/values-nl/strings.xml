@@ -903,8 +903,6 @@
     <string name="trakt_continue_watching_subtitle">Trakt-geschiedenis die wordt meegenomen voor Verder kijken</string>
     <string name="trakt_comments_title">Reacties</string>
     <string name="trakt_comments_subtitle">Toon Trakt-recensies op metadatapagina\'s</string>
-    <string name="trakt_comments_now_shown">Trakt-recensies op metadatapagina\'s worden nu getoond</string>
-    <string name="trakt_comments_now_hidden">Trakt-recensies op metadatapagina\'s worden nu verborgen</string>
     <string name="trakt_more_like_this_source_title">Bron voor Meer zoals dit</string>
     <string name="trakt_more_like_this_source_subtitle">Kies waar aanbevelingen vandaan komen op de detailpagina en na afloop van het afspelen</string>
     <string name="trakt_more_like_this_source_dialog_title">Bron voor Meer zoals dit</string>
@@ -1506,9 +1504,7 @@
     <string name="trakt_error_rate_limit_reached">Trakt-verzoeklimiet bereikt</string>
     <string name="trakt_status_enter_activation_code">Voer de code in op trakt.tv/activate</string>
     <string name="trakt_status_syncing">Synchroniseren…</string>
-    <string name="trakt_status_sync_completed">Synchronisatie voltooid</string>
     <string name="trakt_status_disconnected">Losgekoppeld van Trakt</string>
-    <string name="trakt_status_cw_window_updated">Venster voor Verder kijken bijgewerkt</string>
     <string name="trakt_status_rate_limited_slowing_polling">Verzoeklimiet bereikt, het ophalen wordt vertraagd…</string>
     <string name="trakt_user_fallback">Trakt-gebruiker</string>
     <string name="trakt_error_failed_start">Kon Trakt-verificatie niet starten</string>
@@ -1971,7 +1967,6 @@
     <string name="simkl_status_connected">Gekoppeld met Simkl</string>
     <string name="simkl_status_disconnected">Losgekoppeld van Simkl</string>
     <string name="simkl_status_syncing">Simkl synchroniseren…</string>
-    <string name="simkl_status_synced">Simkl-synchronisatie voltooid</string>
     <string name="simkl_error_code_expired">De Simkl-code is verlopen. Begin opnieuw.</string>
     <string name="simkl_error_authorization_revoked">De Simkl-autorisatie is ingetrokken. Koppel opnieuw.</string>
     <string name="simkl_error_network">Kan Simkl niet bereiken. Probeer het opnieuw.</string>
@@ -2181,7 +2176,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">Geschat geheugengebruik: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Geschat geheugengebruik: %1$s / %2$d MB</string>
     <string name="profile_default_name">Profiel %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB-collectie %1$d</string>

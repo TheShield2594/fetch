@@ -545,8 +545,6 @@
     <string name="trakt_continue_watching_subtitle">Trakt historija koja se uzima u obzir za nastavi gledati</string>
     <string name="trakt_comments_title">Komentari</string>
     <string name="trakt_comments_subtitle">Prikaži Trakt recenzije na stranicama metapodataka</string>
-    <string name="trakt_comments_now_shown">Trakt recenzije na stranicama metapodataka su sada prikazane</string>
-    <string name="trakt_comments_now_hidden">Trakt recenzije na stranicama metapodataka su sada skrivene</string>
     <string name="trakt_cached_label">U Kešu</string>
     <string name="trakt_stat_movies">Filmovi</string>
     <string name="trakt_stat_shows">Serije</string>

@@ -781,8 +781,6 @@
     <string name="trakt_continue_watching_subtitle">Riwayat Trakt yang dipertimbangkan untuk lanjutkan menonton</string>
     <string name="trakt_comments_title">Komentar</string>
     <string name="trakt_comments_subtitle">Tampilkan ulasan Trakt di halaman metadata</string>
-    <string name="trakt_comments_now_shown">Ulasan Trakt di halaman metadata kini ditampilkan</string>
-    <string name="trakt_comments_now_hidden">Ulasan Trakt di halaman metadata kini disembunyikan</string>
     <string name="trakt_more_like_this_source_title">Sumber Konten Yang Serupa</string>
     <string name="trakt_more_like_this_source_subtitle">Pilih darimana rekomendasi berasal di halaman detail</string>
     <string name="trakt_more_like_this_source_dialog_title">Sumber Konten Yang Serupa</string>
@@ -1296,9 +1294,7 @@
     <string name="trakt_error_rate_limit_reached">Batas rate Trakt tercapai</string>
     <string name="trakt_status_enter_activation_code">Masukkan kode di trakt.tv/activate</string>
     <string name="trakt_status_syncing">Menyinkronkan…</string>
-    <string name="trakt_status_sync_completed">Sinkronisasi selesai</string>
     <string name="trakt_status_disconnected">Terputus dari Trakt</string>
-    <string name="trakt_status_cw_window_updated">Jendela lanjutkan menonton diperbarui</string>
     <string name="trakt_status_rate_limited_slowing_polling">Dibatasi, memperlambat polling…</string>
     <string name="trakt_user_fallback">Pengguna Trakt</string>
     <string name="trakt_error_failed_start">Gagal memulai autentikasi Trakt</string>

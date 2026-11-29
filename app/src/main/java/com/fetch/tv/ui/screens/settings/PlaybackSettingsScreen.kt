@@ -18,7 +18,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,10 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fetch.tv.R
-import com.fetch.tv.data.local.PlayerSettings
 import com.fetch.tv.ui.theme.FetchTheme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * The playback settings. With a [page], that page as the settings rail opens it: each of its
@@ -45,15 +42,16 @@ internal fun PlaybackSettingsContent(
     initialFocusRequester: FocusRequester? = null,
     page: PlaybackPage? = null
 ) {
-    val playerSettings by viewModel.playerSettings.collectAsStateWithLifecycle(initialValue = PlayerSettings())
+    // Null until the store has been read, so the first frame never draws default values (#888).
+    val loadedPlayerSettings by viewModel.playerSettings.collectAsStateWithLifecycle(initialValue = null)
     val transparentLetterbox by viewModel.transparentLetterbox.collectAsStateWithLifecycle(initialValue = false)
     val installedAddonNames by viewModel.installedAddonNames.collectAsStateWithLifecycle(initialValue = emptyList())
-    val coroutineScope = rememberCoroutineScope()
     var openDialog by remember { mutableStateOf<PlaybackDialog?>(null) }
     var memoryUsageTrigger by remember { mutableIntStateOf(0) }
     var showMemoryUsage by remember { mutableStateOf(false) }
-    val onUpdate: PlaybackSettingsUpdate = remember(viewModel, coroutineScope) {
-        { block -> coroutineScope.launch { viewModel.block() } }
+    // Writes run in the ViewModel's scope, so leaving the page mid-write does not cancel them (#888).
+    val onUpdate: PlaybackSettingsUpdate = remember(viewModel) {
+        { block -> viewModel.update(block) }
     }
 
     LaunchedEffect(memoryUsageTrigger) {
@@ -72,6 +70,16 @@ internal fun PlaybackSettingsContent(
             title = stringResource(page?.title ?: R.string.playback_title),
             subtitle = stringResource(page?.description ?: R.string.playback_subtitle)
         )
+
+        val playerSettings = loadedPlayerSettings
+        if (playerSettings == null) {
+            SettingsGroupCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {}
+            return@Column
+        }
 
         // The memory card floats over the bottom of the list instead of sitting below it, so
         // the list keeps its size while the card fades in and out on memory-slider presses.
@@ -155,11 +163,13 @@ internal fun PlaybackSettingsContent(
     }
     }
 
-    PlaybackSettingsDialogs(
-        dialog = openDialog,
-        settings = playerSettings,
-        installedAddonNames = installedAddonNames,
-        onUpdate = onUpdate,
-        onDismiss = { openDialog = null }
-    )
+    loadedPlayerSettings?.let { settings ->
+        PlaybackSettingsDialogs(
+            dialog = openDialog,
+            settings = settings,
+            installedAddonNames = installedAddonNames,
+            onUpdate = onUpdate,
+            onDismiss = { openDialog = null }
+        )
+    }
 }

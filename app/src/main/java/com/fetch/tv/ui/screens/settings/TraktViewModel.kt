@@ -82,28 +82,16 @@ class TraktViewModel @Inject constructor(
         viewModelScope.launch {
             traktSettingsDataStore.setContinueWatchingDaysCap(days)
             traktProgressService.refreshNow()
-            _uiState.update {
-                it.copy(
-                    continueWatchingDaysCap = days,
-                    statusMessage = context.getString(R.string.trakt_status_cw_window_updated)
-                )
-            }
+            // The row shows the new value; a status line here would surface later, stale, in the
+            // account dialog (#888).
+            _uiState.update { it.copy(continueWatchingDaysCap = days) }
         }
     }
 
     fun onShowMetaCommentsChanged(enabled: Boolean) {
         viewModelScope.launch {
             traktSettingsDataStore.setShowMetaComments(enabled)
-            _uiState.update {
-                it.copy(
-                    showMetaComments = enabled,
-                    statusMessage = if (enabled) {
-                        context.getString(R.string.trakt_comments_now_shown)
-                    } else {
-                        context.getString(R.string.trakt_comments_now_hidden)
-                    }
-                )
-            }
+            _uiState.update { it.copy(showMetaComments = enabled) }
         }
     }
 
@@ -185,16 +173,19 @@ class TraktViewModel @Inject constructor(
         viewModelScope.launch {
             pollJob?.cancel()
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            traktAuthService.revokeAndLogout()
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    mode = TraktConnectionMode.DISCONNECTED,
-                    isPolling = false,
-                    isStatsLoading = false,
-                    connectedStats = null,
-                    statusMessage = context.getString(R.string.trakt_status_disconnected)
-                )
+            try {
+                traktAuthService.revokeAndLogout()
+                _uiState.update {
+                    it.copy(
+                        mode = TraktConnectionMode.DISCONNECTED,
+                        isPolling = false,
+                        isStatsLoading = false,
+                        connectedStats = null,
+                        statusMessage = context.getString(R.string.trakt_status_disconnected)
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
@@ -208,16 +199,22 @@ class TraktViewModel @Inject constructor(
                     statusMessage = context.getString(R.string.trakt_status_syncing)
                 )
             }
-            traktProgressService.refreshNow()
-            traktAuthService.fetchUserSettings()
-            val stats = traktProgressService.getCachedStats(forceRefresh = true)
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    isStatsLoading = false,
-                    connectedStats = stats ?: it.connectedStats,
-                    statusMessage = context.getString(R.string.trakt_status_sync_completed)
-                )
+            try {
+                traktProgressService.refreshNow()
+                traktAuthService.fetchUserSettings()
+                val stats = traktProgressService.getCachedStats(forceRefresh = true)
+                _uiState.update {
+                    it.copy(
+                        connectedStats = stats ?: it.connectedStats,
+                        // With the time, so a message left from an earlier sync reads as such (#888).
+                        statusMessage = context.getString(
+                            R.string.trakt_status_sync_completed_at,
+                            formatStatusTime(context)
+                        )
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false, isStatsLoading = false) }
             }
         }
     }
@@ -330,16 +327,18 @@ class TraktViewModel @Inject constructor(
         lastAutoSyncAtMs = System.currentTimeMillis()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, isStatsLoading = true, errorMessage = null, statusMessage = null) }
-            traktProgressService.refreshNow()
-            traktAuthService.fetchUserSettings()
-            val stats = traktProgressService.getCachedStats(forceRefresh = true)
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    isStatsLoading = false,
-                    connectedStats = stats ?: it.connectedStats,
-                    statusMessage = null
-                )
+            try {
+                traktProgressService.refreshNow()
+                traktAuthService.fetchUserSettings()
+                val stats = traktProgressService.getCachedStats(forceRefresh = true)
+                _uiState.update {
+                    it.copy(
+                        connectedStats = stats ?: it.connectedStats,
+                        statusMessage = null
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false, isStatsLoading = false) }
             }
         }
     }
@@ -347,12 +346,11 @@ class TraktViewModel @Inject constructor(
     private fun loadConnectedStats(forceRefresh: Boolean) {
         viewModelScope.launch {
             _uiState.update { it.copy(isStatsLoading = true) }
-            val stats = traktProgressService.getCachedStats(forceRefresh = forceRefresh)
-            _uiState.update { current ->
-                current.copy(
-                    isStatsLoading = false,
-                    connectedStats = stats ?: current.connectedStats
-                )
+            try {
+                val stats = traktProgressService.getCachedStats(forceRefresh = forceRefresh)
+                _uiState.update { current -> current.copy(connectedStats = stats ?: current.connectedStats) }
+            } finally {
+                _uiState.update { it.copy(isStatsLoading = false) }
             }
         }
     }
@@ -489,3 +487,7 @@ class TraktViewModel @Inject constructor(
         }
     }
 }
+
+/** The time of day for a status line, in the device's 12/24-hour format. */
+internal fun formatStatusTime(context: Context, atMillis: Long = System.currentTimeMillis()): String =
+    android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(atMillis))

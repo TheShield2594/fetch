@@ -813,8 +813,6 @@
     <!-- Missing: Trakt comments settings -->
     <string name="trakt_comments_title">Kommentarer</string>
     <string name="trakt_comments_subtitle">Visa Trakt-recensioner på metadatasidor</string>
-    <string name="trakt_comments_now_shown">Trakt-recensioner på metadatasidor visas nu</string>
-    <string name="trakt_comments_now_hidden">Trakt-recensioner på metadatasidor är nu dolda</string>
 
     <!-- Missing: TMDB settings -->
     <string name="tmdb_modern_home_title">Aktivera på Modern hem</string>

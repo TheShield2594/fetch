@@ -479,8 +479,6 @@
     <string name="trakt_continue_watching_subtitle">Trakt-historikk vurdert for fortsett å se</string>
     <string name="trakt_comments_title">Kommentarer</string>
     <string name="trakt_comments_subtitle">Vis Trakt-anmeldelser på metadatasider</string>
-    <string name="trakt_comments_now_shown">Trakt-anmeldelser på metadatasider er nå vist</string>
-    <string name="trakt_comments_now_hidden">Trakt-anmeldelser på metadatasider er nå skjult</string>
     <string name="trakt_cached_label">Buffret</string>
     <string name="trakt_stat_movies">Filmer</string>
     <string name="trakt_stat_shows">Serier</string>

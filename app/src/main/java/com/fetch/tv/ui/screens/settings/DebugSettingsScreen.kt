@@ -152,6 +152,7 @@ fun DebugSettingsContent(
                 DebugGenerateLibraryCard(
                     isLoading = uiState.generateLibraryLoading,
                     result = uiState.generateLibraryResult,
+                    failed = uiState.generateLibraryFailed,
                     onGenerate = { count ->
                         viewModel.onEvent(DebugSettingsEvent.GenerateLibraryItems(count))
                     }
@@ -323,6 +324,7 @@ private fun DebugDialogButton(
 private fun DebugGenerateLibraryCard(
     isLoading: Boolean,
     result: String?,
+    failed: Boolean,
     onGenerate: (count: Int) -> Unit
 ) {
     var countText by remember { mutableStateOf("") }
@@ -355,7 +357,7 @@ private fun DebugGenerateLibraryCard(
             Text(
                 text = result,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (result.startsWith("Failed")) FetchTheme.colors.Error else FetchTheme.colors.Secondary
+                color = if (failed) FetchTheme.colors.Error else FetchTheme.colors.Secondary
             )
         }
 

@@ -244,8 +244,7 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.servers_import_watch_state,
         R.string.servers_refresh_libraries,
         R.string.servers_sign_in_again,
-        R.string.servers_remove,
-        R.string.servers_remove_confirm_title
+        R.string.servers_remove
     ),
     SettingsCategory.TMDB to listOf(
         R.string.tmdb_title,
@@ -377,7 +376,6 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.youtube_dearrow_title,
         R.string.youtube_return_dislike_title,
         R.string.youtube_sign_out_title,
-        R.string.youtube_sign_out_confirm_title,
         R.string.youtube_channel_picker_title
     ),
     SettingsCategory.TRACKING to listOf(
@@ -437,7 +435,6 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.stream_test_card_title,
         R.string.advanced_section_cache,
         R.string.advanced_clear_cw_cache,
-        R.string.advanced_clear_cw_cache_confirm_title,
         R.string.advanced_section_dv_diagnostics,
         R.string.dv7_libdovi_mode_row_title
     ),
@@ -448,7 +445,6 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.about_update_channel_title,
         R.string.about_update_banner_title,
         R.string.about_check_updates,
-        R.string.about_whats_new_in,
         R.string.about_links_title,
         R.string.update_channel_stable,
         R.string.update_channel_beta

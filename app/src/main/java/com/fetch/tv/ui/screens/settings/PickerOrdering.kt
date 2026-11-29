@@ -16,7 +16,11 @@ internal fun pinnedLanguageOrder(
 ): PinnedLanguageOrder {
     val pins = listOfNotNull(
         sortedCodes.firstOrNull { it.equals(selected, ignoreCase = true) },
-        deviceLanguage?.let { device -> sortedCodes.firstOrNull { sameLanguage(it, device) } }
+        // An exact tag (en-AU) wins over the plain language (en), which is only the fallback.
+        deviceLanguage?.let { device ->
+            sortedCodes.firstOrNull { it.equals(device, ignoreCase = true) }
+                ?: sortedCodes.firstOrNull { sameLanguage(it, device) }
+        }
     ).distinct()
     return PinnedLanguageOrder(pins + sortedCodes.filterNot { it in pins }, pins.size)
 }

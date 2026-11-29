@@ -1376,16 +1376,25 @@ open class MainActivity : ComponentActivity() {
 
     private fun injectRemoteKey(keyCode: Int) {
         val now = SystemClock.uptimeMillis()
-        dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
-        dispatchKeyEvent(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, keyCode, 0))
+        dispatchRemoteKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+        dispatchRemoteKeyEvent(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, keyCode, 0))
     }
 
     /** Types [text] into the focused field. Characters the virtual keymap can't produce are skipped. */
     private fun injectRemoteText(text: String) {
         val keyMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
         text.forEach { character ->
-            keyMap.getEvents(charArrayOf(character))?.forEach { dispatchKeyEvent(it) }
+            keyMap.getEvents(charArrayOf(character))?.forEach { dispatchRemoteKeyEvent(it) }
         }
+    }
+
+    /**
+     * Phone-remote input goes to an open dialog's window when there is one: a dialog is a window of
+     * its own, so events sent to the activity never reached a field in it (#901).
+     */
+    private fun dispatchRemoteKeyEvent(event: KeyEvent) {
+        val dialogView = com.fetch.tv.core.remote.RemoteKeyTargets.current()
+        if (dialogView != null) dialogView.rootView.dispatchKeyEvent(event) else dispatchKeyEvent(event)
     }
 
     // Activity.dispatchKeyEvent is public framework API. androidx.core's ComponentActivity

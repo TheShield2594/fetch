@@ -79,8 +79,11 @@ internal fun UpdateChannelSettings(
 
     val availableUpdate = state.update?.takeIf { state.isUpdateAvailable }
     if (availableUpdate != null) {
+        // Left out of settings search: the row exists only while an update is waiting, and its
+        // title names that update's version.
+        val whatsNewTitle = stringResource(R.string.about_whats_new_in, availableUpdate.tag)
         SettingsActionRow(
-            title = stringResource(R.string.about_whats_new_in, availableUpdate.tag),
+            title = whatsNewTitle,
             subtitle = stringResource(R.string.about_whats_new_sub),
             onClick = { showReleaseNotes = true }
         )

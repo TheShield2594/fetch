@@ -201,7 +201,7 @@ internal fun MediaServerSettingsContent(
 
     if (confirmRemove) {
         SettingsConfirmDialog(
-            title = stringResource(R.string.servers_remove_confirm_title),
+            heading = stringResource(R.string.servers_remove_confirm_title),
             message = stringResource(R.string.servers_remove_confirm_message, connection.name),
             confirmText = stringResource(R.string.servers_remove),
             onConfirm = {

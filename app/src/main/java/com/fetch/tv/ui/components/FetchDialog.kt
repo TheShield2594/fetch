@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import com.fetch.tv.core.remote.RemoteKeyTargets
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +82,12 @@ fun FetchDialog(
         properties = DialogProperties(usePlatformDefaultWidth = usePlatformDefaultWidth)
     ) {
         AmbientDialogEffect(onDismiss)
+        // Phone-remote keys and text reach this window while it is open (#901).
+        val dialogView = LocalView.current
+        DisposableEffect(dialogView) {
+            RemoteKeyTargets.push(dialogView)
+            onDispose { RemoteKeyTargets.remove(dialogView) }
+        }
         Box(
             modifier = Modifier
                 .width(width)

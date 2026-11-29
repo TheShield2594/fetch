@@ -573,7 +573,7 @@ fun AdvancedSettingsContent(
                 var confirmClear by remember { mutableStateOf(false) }
                 if (confirmClear) {
                     SettingsConfirmDialog(
-                        title = stringResource(R.string.advanced_clear_cw_cache_confirm_title),
+                        heading = stringResource(R.string.advanced_clear_cw_cache_confirm_title),
                         message = stringResource(R.string.advanced_clear_cw_cache_confirm_message),
                         confirmText = stringResource(R.string.action_clear),
                         onConfirm = {

@@ -30,6 +30,13 @@ class PickerOrderingTest {
     }
 
     @Test
+    fun `an exact device tag wins over its plain language`() {
+        val order = pinnedLanguageOrder(listOf("en", "en-au", "fr"), selected = null, deviceLanguage = "en-AU")
+        assertEquals(listOf("en-au", "en", "fr"), order.codes)
+        assertEquals(1, order.pinned)
+    }
+
+    @Test
     fun `nothing to pin keeps the order`() {
         val order = pinnedLanguageOrder(codes, selected = "device", deviceLanguage = "xx")
         assertEquals(codes, order.codes)

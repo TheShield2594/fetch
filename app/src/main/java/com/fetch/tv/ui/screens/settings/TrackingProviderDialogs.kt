@@ -182,7 +182,7 @@ internal fun AnimeAccountDialog(
         // Disconnecting is confirmed here as it is for Trakt, Simkl and MDBList (#900).
         val name = stringResource(service.nameRes)
         SettingsConfirmDialog(
-            title = stringResource(R.string.settings_confirm_disconnect_title, name),
+            heading = stringResource(R.string.settings_confirm_disconnect_title, name),
             message = stringResource(R.string.settings_confirm_disconnect_message),
             confirmText = stringResource(R.string.trakt_disconnect),
             onConfirm = {

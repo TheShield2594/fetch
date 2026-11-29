@@ -52,7 +52,8 @@ internal fun <T> SettingsSegmentedRow(
                 SettingsChoiceChip(
                     label = option.label,
                     selected = option.value == selected,
-                    onClick = { if (enabled && option.value != selected) onSelected(option.value) }
+                    onClick = { if (enabled && option.value != selected) onSelected(option.value) },
+                    enabled = enabled
                 )
             }
         }

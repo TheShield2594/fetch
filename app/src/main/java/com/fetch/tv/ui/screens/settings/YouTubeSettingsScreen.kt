@@ -82,7 +82,7 @@ fun YouTubeSettingsContent(
 
     if (confirmSignOut) {
         SettingsConfirmDialog(
-            title = stringResource(R.string.youtube_sign_out_confirm_title),
+            heading = stringResource(R.string.youtube_sign_out_confirm_title),
             message = stringResource(R.string.youtube_sign_out_confirm_message),
             confirmText = stringResource(R.string.youtube_sign_out_title),
             onConfirm = {

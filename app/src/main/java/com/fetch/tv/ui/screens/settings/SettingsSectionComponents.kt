@@ -206,7 +206,8 @@ internal fun SettingsRailHeading(text: String, first: Boolean) {
  */
 @Composable
 internal fun SettingsConfirmDialog(
-    title: String,
+    // Not "title": a confirmation is not a row, so settings search does not list it.
+    heading: String,
     message: String?,
     confirmText: String,
     onConfirm: () -> Unit,
@@ -216,7 +217,7 @@ internal fun SettingsConfirmDialog(
     LaunchedEffect(Unit) { cancelFocusRequester.requestFocusAfterFrames() }
     FetchDialog(
         onDismiss = onDismiss,
-        title = title,
+        title = heading,
         subtitle = message,
         suppressFirstKeyUp = false
     ) {
@@ -248,7 +249,7 @@ internal fun SettingsResetButton(
     var confirming by remember { mutableStateOf(false) }
     if (confirming) {
         SettingsConfirmDialog(
-            title = confirmTitle,
+            heading = confirmTitle,
             message = stringResource(R.string.settings_reset_confirm_message),
             confirmText = stringResource(R.string.settings_reset_confirm_action),
             onConfirm = {

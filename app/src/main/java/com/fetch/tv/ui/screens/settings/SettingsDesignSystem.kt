@@ -974,13 +974,16 @@ internal fun SettingsChoiceChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onFocused: () -> Unit = {}
+    onFocused: () -> Unit = {},
+    /** Off: dimmed, announced as disabled, and OK does nothing. */
+    enabled: Boolean = true
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
     Card(
-        onClick = onClick,
+        onClick = { if (enabled) onClick() },
         modifier = modifier
+            .alpha(if (enabled) 1f else SettingsDisabledContentAlpha)
             .onFocusChanged { state ->
                 val nowFocused = state.isFocused
                 if (isFocused != nowFocused) {
@@ -991,6 +994,7 @@ internal fun SettingsChoiceChip(
             .semantics {
                 this.selected = selected
                 role = Role.RadioButton
+                if (!enabled) disabled()
             },
         colors = CardDefaults.colors(
             containerColor = if (selected) FetchTheme.colors.FocusRing.copy(alpha = 0.2f) else FetchTheme.colors.Background,

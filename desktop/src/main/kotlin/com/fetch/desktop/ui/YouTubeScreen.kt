@@ -790,7 +790,7 @@ fun YouTubePlaylistDialog(yt: YouTubeState) {
     AlertDialog(
         onDismissRequest = yt::closePlaylistPicker,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Save to playlist"), color = Color.White) },
+        title = { Text(tr("Save to playlist"), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.widthIn(min = 360.dp)) {
                 Text(picker.video.title, color = FetchPalette.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 8.dp))

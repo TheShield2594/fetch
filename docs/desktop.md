@@ -121,16 +121,17 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   library narrowed by genre, years, watched and minimum rating, in the order you pick (the
   server does the filtering), or from an addon catalog that takes a genre.
 - **See all** on a Home row opens its whole catalog as a grid that loads more as you scroll.
-- **Collections** (Settings › Content & Discovery › Collections), as on TV: Home rows of
+- **Home folders** (Settings › Content & Discovery › Home folders; the TV calls them
+  Collections), as on TV: folder rows on Home, each a row of
   folder tiles (poster, landscape or square; a cover image or emoji; the title shown or hidden),
   pinned ones before the other rows and the rest after the catalog rows. A folder opens a page
-  of its sources in the collection's view mode: a tabbed grid (with an "All" tab that takes
+  of its sources in the folder row's view mode: a tabbed grid (with an "All" tab that takes
   turns between them), rows, or rows under a Home-style hero. Sources are addon catalogs (with a
   genre; read from the addon's address when it isn't installed), TMDB (a list, a movie
   collection, a studio, a network, a person's or a director's credits, or discover with
   genres, dates, rating, votes, language, country, keywords and year; needs a TMDB key), Trakt
   lists (yours, a public one by address, or searched) and your local lists, each loading more
-  as you scroll. Collections are kept per profile in `collections.json` in the TV's format,
+  as you scroll. Folder rows are kept per profile in `collections.json` in the TV's format,
   import and export as the TV's JSON, and sync with the Fetch website while paired (Settings ›
   Account): the website's copy wins, as on TV, and ones made here go up when it has none. The
   folder editor adds the profile's website lists as sources.

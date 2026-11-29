@@ -89,7 +89,7 @@ private fun TitleProfilesDialog(profiles: ProfilesState, title: ParentalTitle, o
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(title.name, color = Color.White) },
+        title = { Text(title.name, color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.width(520.dp)) {
                 Text(

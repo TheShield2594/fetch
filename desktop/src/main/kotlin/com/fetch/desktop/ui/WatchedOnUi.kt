@@ -19,7 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.fetch.tv.core.util.WatchedWhen
 import java.time.Instant
@@ -72,7 +71,7 @@ internal fun WatchedOnDialog(request: WatchedOnRequest, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(request.title, color = Color.White) },
+        title = { Text(request.title, color = FetchPalette.TextPrimary) },
         text = {
             if (!picking) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.width(360.dp)) {

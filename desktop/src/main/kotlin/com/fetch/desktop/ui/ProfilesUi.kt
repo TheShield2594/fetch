@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -150,7 +152,7 @@ fun ParentalNudge(profiles: ProfilesState, restricted: DesktopProfile, onSetPin:
         !main.isLocked -> AlertDialog(
             onDismissRequest = onDismiss,
             containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Protect %1\$s’s limits", restricted.name), color = Color.White) },
+            title = { Text(tr("Protect %1\$s’s limits", restricted.name), color = FetchPalette.TextPrimary) },
             text = {
                 Text(
                     tr("Set a PIN on %1\$s. Without one, anyone can change %2\$s’s limits or switch to another profile.", main.name, restricted.name),
@@ -168,11 +170,13 @@ fun ParentalNudge(profiles: ProfilesState, restricted: DesktopProfile, onSetPin:
         !profiles.file.lockUnrestrictedProfiles && unlocked.isNotEmpty() -> AlertDialog(
             onDismissRequest = onDismiss,
             containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Lock the other profiles too?"), color = Color.White) },
+            title = { Text(tr("Lock the other profiles too?"), color = FetchPalette.TextPrimary) },
             text = {
                 Text(
-                    "${restricted.name} can open ${unlocked.joinToString(", ") { it.name }} and skip every limit, since they have no PIN. " +
-                        "Fetch can ask for ${main.name}’s PIN to open them instead.",
+                    tr(
+                        "%1\$s can open %2\$s and skip every limit, since they have no PIN. Fetch can ask for %3\$s’s PIN to open them instead.",
+                        restricted.name, unlocked.joinToString(", ") { it.name }, main.name
+                    ),
                     color = FetchPalette.TextSecondary
                 )
             },
@@ -241,15 +245,22 @@ fun ProfilesSettingsPage(state: AppState) {
             val isThis = profile.id == state.profile.id
             val canManage = onMain || isThis
             SettingsRow(
-                title = profile.name + if (isThis) " (this profile)" else "",
+                title = if (isThis) tr("%1\$s (this profile)", profile.name) else profile.name,
                 description = listOfNotNull(
                     "Main profile".takeIf { profile.isPrimary },
                     if (profile.usesPrimaryAddons || profile.isPrimary) "Main profile's addons" else "Its own addons",
                     "PIN".takeIf { profile.isLocked },
                     "Limits on".takeIf { profile.limits.isRestricted }
-                ).joinToString(" · ")
+                ).joinToString(" · ") { tr(it) }
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Up to an avatar and seven buttons: they wrap onto a second line rather than
+                // squeezing the name to nothing at the page's 880 dp (#895).
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.widthIn(max = 460.dp)
+                ) {
                     ProfileAvatar(profile, 36.dp)
                     if (canManage) {
                         SecondaryButton("Edit", onClick = { editing = profile })
@@ -260,14 +271,14 @@ fun ProfilesSettingsPage(state: AppState) {
                         } else {
                             SecondaryButton("Change PIN", onClick = {
                                 pin = if (needsOwnPin) {
-                                    PinStep.Unlock(profile, "Enter current PIN to change PIN for ${profile.name}.", null) { pin = PinStep.Create(profile) }
+                                    PinStep.Unlock(profile, tr("Enter current PIN to change PIN for %1\$s.", profile.name), null) { pin = PinStep.Create(profile) }
                                 } else {
                                     PinStep.Create(profile)
                                 }
                             })
                             SecondaryButton("Remove PIN", onClick = {
                                 if (needsOwnPin) {
-                                    pin = PinStep.Unlock(profile, "Enter current PIN to remove lock for ${profile.name}.", null) { profiles.setPin(profile, null) }
+                                    pin = PinStep.Unlock(profile, tr("Enter current PIN to remove lock for %1\$s.", profile.name), null) { profiles.setPin(profile, null) }
                                 } else {
                                     profiles.setPin(profile, null)
                                 }
@@ -301,11 +312,20 @@ fun ProfilesSettingsPage(state: AppState) {
     }
     if (onMain && profiles.profiles.size > 1) {
         SettingsSection("Locks") {
+            val main = profiles.primary
+            // Without a PIN on the main profile the lock has nothing to ask for, so it can't be
+            // turned on: switching it on asks for that PIN first (#895).
             SettingsToggle(
                 "Lock profiles without limits",
-                "While a profile has limits, profiles with no PIN and no limits ask for ${profiles.primary.name}’s PIN to open, so limits can’t be skipped by switching. Needs a PIN on ${profiles.primary.name}.",
-                profiles.file.lockUnrestrictedProfiles
-            ) { profiles.setLockUnrestrictedProfiles(it) }
+                if (main.isLocked) {
+                    tr("While a profile has limits, profiles with no PIN and no limits ask for %1\$s’s PIN to open, so limits can’t be skipped by switching.", main.name)
+                } else {
+                    tr("Set a PIN on %1\$s first: while a profile has limits, profiles with no PIN and no limits then ask for it to open.", main.name)
+                },
+                profiles.file.lockUnrestrictedProfiles && main.isLocked
+            ) { on ->
+                if (on && !main.isLocked) pin = PinStep.Create(main) else profiles.setLockUnrestrictedProfiles(on)
+            }
         }
     }
 
@@ -332,7 +352,7 @@ fun ProfilesSettingsPage(state: AppState) {
         AlertDialog(
             onDismissRequest = { deleting = null },
             containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Delete %1\$s?", profile.name), color = Color.White) },
+            title = { Text(tr("Delete %1\$s?", profile.name), color = FetchPalette.TextPrimary) },
             text = { Text(tr("Its Library, Continue Watching and settings are deleted too."), color = FetchPalette.TextSecondary) },
             confirmButton = {
                 PrimaryButton("Delete", icon = FetchIcons.Delete, onClick = {
@@ -368,19 +388,19 @@ fun PinFlow(profiles: ProfilesState, step: PinStep, onStep: (PinStep?) -> Unit) 
                         onStep(null)
                         step.then()
                     }
-                    is PinGate.Result.Wrong -> error = result.message.takeIf { it.startsWith("Connect") }
-                        ?: "Incorrect PIN for ${step.profile.name}. Try again."
-                    is PinGate.Result.Locked -> error = "Profile is locked. Try again in ${result.seconds}s."
+                    is PinGate.Result.Wrong -> error = result.message.takeIf { it.startsWith("Connect") }?.let { tr(it) }
+                        ?: tr("Incorrect PIN for %1\$s. Try again.", step.profile.name)
+                    is PinGate.Result.Locked -> error = tr("Profile is locked. Try again in %1\$ds.", result.seconds)
                 }
             }
         }
         is PinStep.Create -> PinDialog(
-            "Create a PIN for ${step.profile.name}.",
+            tr("Create a PIN for %1\$s.", step.profile.name),
             tr("4 to 8 digits. It will be required before opening this profile."),
             error,
             onDismiss = { onStep(null) }
         ) { entered ->
-            if (ProfilePinHasher.isValidPin(entered)) onStep(PinStep.Confirm(step.profile, entered)) else error = "Use 4 to 8 digits."
+            if (ProfilePinHasher.isValidPin(entered)) onStep(PinStep.Confirm(step.profile, entered)) else error = tr("Use 4 to 8 digits.")
         }
         is PinStep.Confirm -> PinDialog(tr("Confirm your new PIN."), tr("Re-enter the same digits to finish setup."), error, onDismiss = { onStep(null) }) { entered ->
             if (entered == step.first) {
@@ -402,7 +422,7 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(heading, color = Color.White) },
+        title = { Text(heading, color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (support != null) Text(support, color = FetchPalette.TextSecondary)
@@ -410,7 +430,7 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
                     value = value,
                     onValueChange = { input -> value = input.filter { it.isDigit() }.take(8) },
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 28.sp, letterSpacing = 12.sp),
+                    textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 28.sp, letterSpacing = 12.sp),
                     cursorBrush = SolidColor(FetchPalette.Accent),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -459,9 +479,13 @@ fun LimitsDialog(profile: DesktopProfile, onDismiss: () -> Unit, extra: @Composa
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Limits for %1\$s", profile.name), color = Color.White) },
+        title = { Text(tr("Limits for %1\$s", profile.name), color = FetchPalette.TextPrimary) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.width(560.dp)) {
+            // Scrolls in a short window: the title lists below can make it taller than the screen.
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.width(560.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())
+            ) {
                 SettingsToggle(
                     "Kids profile",
                     "A simpler Home: no hero or recommendations, a few rows of bigger cards, and Switch profile first in the sidebar.",

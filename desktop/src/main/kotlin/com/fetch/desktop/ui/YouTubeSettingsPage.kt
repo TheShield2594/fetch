@@ -61,14 +61,20 @@ fun YouTubeSettingsPage(state: AppState) {
         SettingsSection(null) {
             SettingsRow("Not on this profile", "Profiles with a rating limit, screen time, bedtime or an autoplay cap don't show YouTube, as on the TV.")
         }
+        // Nothing else here applies to this profile: no sign-in, no settings under the notice (#895).
+        return
     }
     SettingsSection("Account") {
         if (yt.signedIn) {
+            val name = yt.accountName ?: tr("your Google account")
             SettingsRow(
                 "YouTube account",
-                "Signed in as ${yt.accountName ?: "your Google account"}" + if (yt.signedOut) ". YouTube stopped accepting the sign-in: sign in again." else ""
+                if (yt.signedOut) tr("Signed in as %1\$s. YouTube stopped accepting the sign-in: sign in again.", name)
+                else tr("Signed in as %1\$s", name)
             ) {
-                SecondaryButton("Switch channel", onClick = yt::loadAccounts)
+                // The channel list folds away again with the same button.
+                if (yt.accounts == null && !yt.accountsFailed) SecondaryButton("Switch channel", onClick = yt::loadAccounts)
+                else SecondaryButton("Done", onClick = yt::hideAccounts)
             }
             yt.accounts?.let { accounts ->
                 val selected = yt.selectedPageId
@@ -76,7 +82,10 @@ fun YouTubeSettingsPage(state: AppState) {
                     SettingsRow(
                         account.name ?: "your Google account",
                         account.handle ?: account.email,
-                        onClick = { yt.selectAccount(account) }
+                        onClick = {
+                            yt.selectAccount(account)
+                            yt.hideAccounts()
+                        }
                     ) {
                         if (account.pageId == selected) Text(tr("Current"), color = FetchPalette.Accent, fontWeight = FontWeight.SemiBold)
                     }
@@ -160,9 +169,11 @@ fun YouTubeSettingsPage(state: AppState) {
         ) { on -> update { it.copy(deArrowEnabled = on) } }
     }
     Text(
-        "Fetch signs in the way YouTube's TV app does. YouTube can change this without notice, and an account sign-in may not be " +
-            "allowed by YouTube's terms. Videos play in mpv through yt-dlp, without ads; captions in your subtitle languages are " +
-            "loaded and can be turned on in the player.",
+        tr(
+            "Fetch signs in the way YouTube's TV app does. YouTube can change this without notice, and an account sign-in may not be " +
+                "allowed by YouTube's terms. Videos play in mpv through yt-dlp, without ads; captions in your subtitle languages are " +
+                "loaded and can be turned on in the player."
+        ),
         color = FetchPalette.TextMuted,
         fontSize = 13.sp,
         modifier = Modifier.padding(horizontal = 4.dp)
@@ -177,7 +188,7 @@ private fun YouTubeSignInDialog(code: YouTubeDeviceCode, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Sign in to YouTube"), color = Color.White) },
+        title = { Text(tr("Sign in to YouTube"), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(tr("On your phone or computer, go to %1\$s, then enter this code:", code.verificationUrl.removePrefix("https://")), color = FetchPalette.TextSecondary)
@@ -196,7 +207,7 @@ private fun YouTubeSignInDialog(code: YouTubeDeviceCode, onCancel: () -> Unit) {
                 }
             }
         },
-        confirmButton = { PrimaryButton("Open ${code.verificationUrl.removePrefix("https://")}", icon = null, onClick = { uri.openUri(code.verificationUrl) }) },
+        confirmButton = { PrimaryButton(tr("Open %1\$s", code.verificationUrl.removePrefix("https://")), icon = null, onClick = { uri.openUri(code.verificationUrl) }) },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryButton("Copy code", onClick = { clipboard.setText(AnnotatedString(code.userCode)) })

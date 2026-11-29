@@ -167,7 +167,7 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { drafts.confirmDiscard = null },
             containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Discard changes?"), color = Color.White) },
+            title = { Text(tr("Discard changes?"), color = FetchPalette.TextPrimary) },
             text = { Text(tr("Your changes here haven't been saved."), color = FetchPalette.TextSecondary) },
             confirmButton = { PrimaryButton("Discard", icon = null, onClick = { drafts.confirmDiscard = null; discard() }) },
             dismissButton = { SecondaryButton("Keep editing", onClick = { drafts.confirmDiscard = null }) }
@@ -187,8 +187,10 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
         PrimaryButton("New folder row", icon = FetchIcons.Add, onClick = { drafts.open(CollectionEditing.newCollection(collections.newId())) })
     }
     Text(
-        "Home folders are rows of folders on Home; each folder opens a page of catalogs, TMDB, Trakt and your lists. " +
-            "Pinned ones lead Home, the rest follow its catalog rows. They sync with your TV through the Fetch website.",
+        tr(
+            "Home folders are rows of folders on Home; each folder opens a page of catalogs, TMDB, Trakt and your lists. " +
+                "Pinned ones lead Home, the rest follow its catalog rows. They sync with your TV through the Fetch website."
+        ),
         color = FetchPalette.TextSecondary
     )
     if (collections.collections.isEmpty()) {
@@ -199,9 +201,9 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
                 SettingsRow(
                     title = c.title.ifBlank { "Untitled folder row" },
                     description = listOfNotNull(
-                        "${c.folders.size} folder${if (c.folders.size == 1) "" else "s"}",
-                        ViewModes.first { it.value == c.viewMode }.label,
-                        "Pinned to the top of Home".takeIf { c.pinToTop }
+                        if (c.folders.size == 1) tr("1 folder") else tr("%1\$d folders", c.folders.size),
+                        tr(ViewModes.first { it.value == c.viewMode }.label),
+                        tr("Pinned to the top of Home").takeIf { c.pinToTop }
                     ).joinToString(" · "),
                     onClick = { drafts.open(c) }
                 ) {
@@ -221,7 +223,7 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { deleting = null },
             containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Delete %1\$s?", c.title.ifBlank { tr("this folder row") }), color = Color.White) },
+            title = { Text(tr("Delete %1\$s?", c.title.ifBlank { tr("this folder row") }), color = FetchPalette.TextPrimary) },
             text = { Text(tr("Its folders go too, here and on your other devices."), color = FetchPalette.TextSecondary) },
             confirmButton = { PrimaryButton("Delete", icon = null, onClick = { collections.delete(c.id); deleting = null }) },
             dismissButton = { SecondaryButton("Keep", onClick = { deleting = null }) }
@@ -237,15 +239,8 @@ private fun SettingsHeader(title: String, onBack: () -> Unit, actions: @Composab
     // are, not at the scroll position the level before it had (#892).
     val top = remember { BringIntoViewRequester() }
     LaunchedEffect(Unit) { runCatching { top.bringIntoView() } }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.bringIntoViewRequester(top).settingsHighlight(settingsRowHighlighted(title))
-    ) {
-        CircleIconButton(FetchIcons.Back, "Back", onClick = onBack, size = 40.dp)
-        Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        actions()
-    }
+    // Settings' one sub-page header (#895), with the title taking the row so the actions sit at its end.
+    SubPageHeader(title, onBack, Modifier.bringIntoViewRequester(top), fillTitle = true, actions = actions)
 }
 
 @Composable
@@ -256,7 +251,7 @@ private fun ImportDialog(state: AppState, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Import Home folders"), color = Color.White) },
+        title = { Text(tr("Import Home folders"), color = FetchPalette.TextPrimary) },
         text = {
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("Paste Home folders JSON, as the TV's Export or the website gives it."), color = FetchPalette.TextSecondary)
@@ -281,7 +276,7 @@ private fun ExportDialog(json: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Export Home folders"), color = Color.White) },
+        title = { Text(tr("Export Home folders"), color = FetchPalette.TextPrimary) },
         text = {
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("The TV's format: import it on a TV, the website or another computer."), color = FetchPalette.TextSecondary)
@@ -349,7 +344,7 @@ private fun CollectionEditor(state: AppState, drafts: CollectionEditorDrafts, on
         AlertDialog(
             onDismissRequest = { deletingFolder = null },
             containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Remove %1\$s?", f.title.ifBlank { "this folder" }), color = Color.White) },
+            title = { Text(tr("Remove %1\$s?", f.title.ifBlank { "this folder" }), color = FetchPalette.TextPrimary) },
             text = { Text(tr("It goes when you save the folder row."), color = FetchPalette.TextSecondary) },
             confirmButton = { PrimaryButton("Remove", icon = null, onClick = { draft = draft.copy(folders = draft.folders.filterNot { it.id == f.id }); deletingFolder = null }) },
             dismissButton = { SecondaryButton("Keep", onClick = { deletingFolder = null }) }
@@ -518,7 +513,7 @@ private fun PickerDialog(title: String, onDismiss: () -> Unit, confirm: @Composa
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(title, color = Color.White) },
+        title = { Text(title, color = FetchPalette.TextPrimary) },
         text = {
             Column(
                 Modifier.width(620.dp).heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
@@ -583,7 +578,7 @@ private fun WebsiteListPickerDialog(state: AppState, folder: CollectionFolder, o
     val website = com.fetch.desktop.website.FetchWebsiteState.shared
     val loaded by androidx.compose.runtime.produceState<Result<List<com.fetch.tv.data.website.WebsiteList>>?>(null) {
         value = runCatching {
-            val profile = website.profileFor(state.profile.id) ?: error("This profile has no profile on the Fetch website yet.")
+            val profile = website.profileFor(state.profile.id) ?: error(tr("This profile has no profile on the Fetch website yet."))
             website.client.lists(profile.id)
         }
     }
@@ -591,7 +586,7 @@ private fun WebsiteListPickerDialog(state: AppState, folder: CollectionFolder, o
         val result = loaded
         when {
             result == null -> Text(tr("Loading…"), color = FetchPalette.TextMuted)
-            result.isFailure -> Text(result.exceptionOrNull()?.message ?: tr("Couldn’t load the website’s lists."), color = FetchPalette.TextMuted)
+            result.isFailure -> Text(result.exceptionOrNull()?.message?.let { tr(it) } ?: tr("Couldn’t load the website’s lists."), color = FetchPalette.Error)
             result.getOrThrow().isEmpty() -> Text(tr("This profile has no lists on the website yet."), color = FetchPalette.TextMuted)
             else -> {
                 FilterDropdown(
@@ -677,7 +672,7 @@ private fun TmdbPickerDialog(state: AppState, onAdd: (List<CollectionSource>, St
             error = null
             val meta = id?.let { runCatching { tmdb.metadata(type, it, language) }.getOrNull() }
             if (id != null && meta == null && type in setOf(TmdbCollectionSourceType.LIST, TmdbCollectionSourceType.COLLECTION)) {
-                error = "TMDB doesn't know that ${if (type == TmdbCollectionSourceType.LIST) "list" else "collection"}."
+                error = if (type == TmdbCollectionSourceType.LIST) tr("TMDB doesn't know that list.") else tr("TMDB doesn't know that collection.")
                 busy = false
                 return@launch
             }
@@ -703,7 +698,7 @@ private fun TmdbPickerDialog(state: AppState, onAdd: (List<CollectionSource>, St
                 if (type == TmdbCollectionSourceType.DISCOVER) add(type, null, null)
                 else {
                     val id = TmdbCollectionSources.parseTmdbId(input)
-                    if (id == null) error = "Enter a TMDB id or address, or pick a search result." else add(type, id, null)
+                    if (id == null) error = tr("Enter a TMDB id or address, or pick a search result.") else add(type, id, null)
                 }
             })
         }
@@ -738,7 +733,7 @@ private fun TmdbPickerDialog(state: AppState, onAdd: (List<CollectionSource>, St
                                 else -> tmdb.searchPeople(query, language)
                             }
                         }.getOrElse { error = it.message; emptyList() }
-                        if (hits.isEmpty() && error == null) error = "Nothing found."
+                        if (hits.isEmpty() && error == null) error = tr("Nothing found.")
                         busy = false
                     }
                     Unit
@@ -874,7 +869,7 @@ private fun TraktPickerDialog(state: AppState, onAdd: (List<CollectionSource>, S
             PrimaryButton("Add", icon = null, enabled = input.isNotBlank() && !busy, onClick = {
                 val path = CollectionEditing.parseTraktList(input)
                 if (path == null) {
-                    error = "Enter a Trakt list id or address."
+                    error = tr("Enter a Trakt list id or address.")
                     return@PrimaryButton
                 }
                 scope.launch {
@@ -884,8 +879,8 @@ private fun TraktPickerDialog(state: AppState, onAdd: (List<CollectionSource>, S
                     busy = false
                     val found = list.getOrNull()
                     when {
-                        list.isFailure -> error = list.exceptionOrNull()?.message ?: "Couldn't reach Trakt."
-                        found == null -> error = "Trakt doesn't know that list (a private list needs Trakt connected in Settings › Tracking)."
+                        list.isFailure -> error = list.exceptionOrNull()?.message ?: tr("Couldn't reach Trakt.")
+                        found == null -> error = tr("Trakt doesn't know that list (a private list needs Trakt connected in Settings › Tracking).")
                         else -> add(found.id, found.name, found.cover)
                     }
                 }
@@ -903,7 +898,7 @@ private fun TraktPickerDialog(state: AppState, onAdd: (List<CollectionSource>, S
                 busy = true
                 error = null
                 hits = runCatching { state.tracking.withTraktPublic { searchLists(it, query) }.orEmpty() }.getOrElse { error = it.message; emptyList() }
-                if (hits.isEmpty() && error == null) error = "No lists found."
+                if (hits.isEmpty() && error == null) error = tr("No lists found.")
                 busy = false
             }
             Unit

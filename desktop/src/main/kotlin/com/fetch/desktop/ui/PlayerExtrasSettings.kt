@@ -33,8 +33,12 @@ import com.fetch.desktop.player.embedded.LibMpv
 import com.fetch.desktop.skip.AnimeSkipClient
 import com.fetch.desktop.skip.SegmentType
 import com.fetch.tv.domain.model.FocusedPosterTrailerPlaybackTarget
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** The Client ID check's one client, rather than a new OkHttpClient per check. */
+private val animeSkipValidator by lazy { AnimeSkipClient(okhttp3.OkHttpClient()) }
 
 private fun AppState.updateExtras(change: (PlayerExtras) -> PlayerExtras) =
     updateSettings { it.copy(player = it.player.copy(extras = change(it.player.extras))) }
@@ -55,6 +59,8 @@ fun AnimeSkipSettings(state: AppState) {
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // One check at a time: a newer Client ID replaces a check still running.
+    var check by remember { mutableStateOf<Job?>(null) }
     SettingsSection("Anime") {
         SettingsRow(
             "AniSkip",
@@ -68,16 +74,19 @@ fun AnimeSkipSettings(state: AppState) {
             SecretTextRow(
                 "Client ID",
                 error ?: if (checking) "Checking with Anime Skip…" else "Required to fetch skip timestamps from anime-skip.com. Create your own at anime-skip.com/account/settings.",
-                e.animeSkipClientId
+                e.animeSkipClientId,
+                isError = error != null
             ) { value ->
                 error = null
+                check?.cancel()
                 if (value.isBlank()) {
+                    checking = false
                     state.updateExtras { it.copy(animeSkipClientId = "") }
                     return@SecretTextRow
                 }
                 checking = true
-                scope.launch {
-                    val ok = AnimeSkipClient(okhttp3.OkHttpClient()).validate(value)
+                check = scope.launch {
+                    val ok = animeSkipValidator.validate(value)
                     checking = false
                     if (ok) state.updateExtras { it.copy(animeSkipClientId = value.trim()) }
                     else error = "Couldn't verify this Client ID. Check it matches the one in your Anime Skip account and that you're online, then try again."
@@ -270,6 +279,6 @@ private fun List<DropdownOption<Int>>.withCurrentInt(current: Int): List<Dropdow
 
 /** A text setting shown masked, saved when Enter is pressed or the field loses focus ([SettingsTextField]). */
 @Composable
-private fun SecretTextRow(title: String, description: String?, value: String, onSave: (String) -> Unit) {
-    SettingsRow(title, description) { SettingsTextField(value, onSave, width = 260.dp, masked = true) }
+private fun SecretTextRow(title: String, description: String?, value: String, isError: Boolean = false, onSave: (String) -> Unit) {
+    SettingsRow(title, description, descriptionIsError = isError) { SettingsTextField(value, onSave, masked = true) }
 }

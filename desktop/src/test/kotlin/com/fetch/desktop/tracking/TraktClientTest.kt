@@ -39,6 +39,20 @@ class TraktClientTest {
     }
 
     @Test
+    fun `an app without a client secret leaves it out`() = runBlocking {
+        val fake = FakeHttp.always(200, """{"access_token":"a2","refresh_token":"r2","expires_in":10,"created_at":5}""")
+        val credentials = testCredentials.copy(traktClientSecret = "", traktRedirectUri = "https://example.test/cb")
+        val client = TraktClient(fake.client, credentials, appVersion = "test")
+        client.pollDeviceToken("dc")
+        client.refresh(testTokens)
+        assertEquals(json("""{"code":"dc","client_id":"trakt-id"}"""), json(fake.sent[0].body))
+        assertEquals(
+            json("""{"refresh_token":"refresh-1","client_id":"trakt-id","redirect_uri":"https://example.test/cb","grant_type":"refresh_token"}"""),
+            json(fake.sent[1].body)
+        )
+    }
+
+    @Test
     fun `refresh sends the refresh grant`() = runBlocking {
         val fake = FakeHttp.always(200, """{"access_token":"a2","refresh_token":"r2","expires_in":10,"created_at":5}""")
         assertEquals(TrackingTokens("a2", "r2", 15), client(fake).refresh(testTokens))

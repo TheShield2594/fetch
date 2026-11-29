@@ -42,7 +42,7 @@ class TraktClient(
         val body = buildJsonObject {
             put("code", deviceCode)
             put("client_id", credentials.traktClientId)
-            put("client_secret", credentials.traktClientSecret)
+            putClientSecret()
         }
         val result = try {
             post(authBase + "oauth/device/token", body, null)
@@ -70,8 +70,8 @@ class TraktClient(
         val body = buildJsonObject {
             put("refresh_token", refreshToken)
             put("client_id", credentials.traktClientId)
-            put("client_secret", credentials.traktClientSecret)
-            put("redirect_uri", REDIRECT_URI)
+            putClientSecret()
+            put("redirect_uri", credentials.traktRedirectUri)
             put("grant_type", "refresh_token")
         }
         val result = post(authBase + "oauth/token", body, null)
@@ -79,12 +79,17 @@ class TraktClient(
         return result.requireOk(SERVICE, "token refresh").decode<TraktTokenDto>().toTokens()
     }
 
+    /** Older Trakt apps have a client secret and must send it; new ones have none, and the field is left out. */
+    private fun kotlinx.serialization.json.JsonObjectBuilder.putClientSecret() {
+        if (credentials.traktClientSecret.isNotBlank()) put("client_secret", credentials.traktClientSecret)
+    }
+
     /** Revokes the access token (POST oauth/revoke). Best effort: failures are ignored. */
     suspend fun revoke(tokens: TrackingTokens) {
         val body = buildJsonObject {
             put("token", tokens.accessToken)
             put("client_id", credentials.traktClientId)
-            put("client_secret", credentials.traktClientSecret)
+            putClientSecret()
         }
         runCatching { post(authBase + "oauth/revoke", body, tokens) }
     }
@@ -314,7 +319,6 @@ class TraktClient(
 
     internal companion object {
         const val SERVICE = "Trakt"
-        const val REDIRECT_URI = "urn:ietf:wg:oauth:2.0:oob"
 
         private fun String.withSlash() = if (endsWith("/")) this else "$this/"
 

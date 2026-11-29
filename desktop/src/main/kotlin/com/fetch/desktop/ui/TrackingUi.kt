@@ -45,7 +45,7 @@ fun TrackingPage(state: AppState, header: Boolean = true) {
                 description = when {
                     account != null -> "Connected" + (account.userName?.let { " as $it" } ?: "")
                     !available -> "This build has no ${service.label} client ID. Builds from source read " +
-                        (if (service == TrackingService.TRAKT) "TRAKT_CLIENT_ID and TRAKT_CLIENT_SECRET" else "SIMKL_CLIENT_ID") +
+                        (if (service == TrackingService.TRAKT) "TRAKT_CLIENT_ID" else "SIMKL_CLIENT_ID") +
                         " from the environment or local.properties."
                     else -> "Not connected"
                 }

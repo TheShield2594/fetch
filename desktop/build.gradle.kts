@@ -48,6 +48,7 @@ val resourceValues = mapOf(
     "version" to appVersionName,
     "traktClientId" to credential("TRAKT_CLIENT_ID"),
     "traktClientSecret" to credential("TRAKT_CLIENT_SECRET"),
+    "traktRedirectUri" to credential("TRAKT_REDIRECT_URI"),
     "simklClientId" to credential("SIMKL_CLIENT_ID"),
     "simklAppName" to credential("SIMKL_APP_NAME", "fetch"),
     "tmdbApiKey" to credential("TMDB_API_KEY"),

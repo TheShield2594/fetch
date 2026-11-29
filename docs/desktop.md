@@ -157,8 +157,9 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Watching (resumed by percentage), watched history and watchlist (a Library source). Add to
   library also adds to the Trakt watchlist and Simkl Plan to Watch; removing only removes from
   Trakt, since Simkl's remove also clears that title's history there. Builds need the TV app's
-  client IDs: `TRAKT_CLIENT_ID`, `TRAKT_CLIENT_SECRET` and `SIMKL_CLIENT_ID` from the environment
-  (the release workflow passes the repository secrets) or the root `local.properties`.
+  client IDs: `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI` and `SIMKL_CLIENT_ID` from the environment
+  (the release workflow passes the repository secrets) or the root `local.properties`. As on TV,
+  `TRAKT_CLIENT_SECRET` is only for older Trakt apps that have one; new apps get none.
 - **Media servers** (Settings › Content & Discovery › Media servers): Jellyfin and Emby with
   address, user name and password; Plex with a code at plex.tv/link, adding every server on the
   account. Your copies of a title or episode (matched by IMDb id) are listed as sources and,

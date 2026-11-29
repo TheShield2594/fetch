@@ -11,9 +11,14 @@ data class TrackingCredentials(
     val traktClientSecret: String,
     val simklClientId: String,
     val simklAppName: String = DEFAULT_SIMKL_APP_NAME,
+    /** The redirect URI registered for the Trakt app; a token refresh must send the same one. */
+    val traktRedirectUri: String = DEFAULT_TRAKT_REDIRECT_URI,
 ) {
-    /** Trakt needs both the client id and secret for the device flow and token refresh. */
-    val traktAvailable: Boolean get() = traktClientId.isNotBlank() && traktClientSecret.isNotBlank()
+    /**
+     * Trakt needs only the client id, as on the TV app: it no longer issues a client secret to
+     * new apps, so [traktClientSecret] is blank for those and sent only by older apps that have one.
+     */
+    val traktAvailable: Boolean get() = traktClientId.isNotBlank()
 
     /** Simkl's PIN flow needs only the client id. */
     val simklAvailable: Boolean get() = simklClientId.isNotBlank()
@@ -21,9 +26,13 @@ data class TrackingCredentials(
     companion object {
         private const val DEFAULT_SIMKL_APP_NAME = "fetch"
 
+        /** What Trakt apps registered before https redirects were required use, and the TV app's default. */
+        const val DEFAULT_TRAKT_REDIRECT_URI = "urn:ietf:wg:oauth:2.0:oob"
+
         /**
          * Reads `/fetch-desktop.properties` from the classpath, falling back to the environment
-         * variables `TRAKT_CLIENT_ID`, `TRAKT_CLIENT_SECRET`, `SIMKL_CLIENT_ID` and `SIMKL_APP_NAME`.
+         * variables `TRAKT_CLIENT_ID`, `TRAKT_CLIENT_SECRET`, `TRAKT_REDIRECT_URI`, `SIMKL_CLIENT_ID` and
+         * `SIMKL_APP_NAME`.
          */
         fun load(): TrackingCredentials {
             val props = Properties()
@@ -42,6 +51,7 @@ data class TrackingCredentials(
                 traktClientSecret = value("traktClientSecret", "TRAKT_CLIENT_SECRET"),
                 simklClientId = value("simklClientId", "SIMKL_CLIENT_ID"),
                 simklAppName = value("simklAppName", "SIMKL_APP_NAME").ifBlank { DEFAULT_SIMKL_APP_NAME },
+                traktRedirectUri = value("traktRedirectUri", "TRAKT_REDIRECT_URI").ifBlank { DEFAULT_TRAKT_REDIRECT_URI },
             )
         }
 

@@ -27,7 +27,6 @@
     <string name="library_watched_filter_ready">Bereit zum Abspielen</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Weitere Seiten</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d Titel</item>
         <item quantity="other">%1$d Titel</item>

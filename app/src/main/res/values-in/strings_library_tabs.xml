@@ -27,7 +27,6 @@
     <string name="library_watched_filter_ready">Siap diputar</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Halaman lain</string>
     <plurals name="library_title_count">
         <item quantity="other">%1$d judul</item>
     </plurals>

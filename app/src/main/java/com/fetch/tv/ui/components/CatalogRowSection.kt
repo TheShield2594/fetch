@@ -82,6 +82,12 @@ fun CatalogRowSection(
     catalogRow: CatalogRow,
     onItemClick: (String, String, String) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * True (the default) snaps the focused card to the row's start edge. False scrolls the row as
+     * the screen's other rows do (the app's rule, focus kept near the middle), for rows that sit
+     * among chip rows that scroll that way, as Discover's shelves do.
+     */
+    pinFocusToStart: Boolean = true,
     onSeeAll: () -> Unit = {},
     showSeeAll: Boolean = catalogRow.hasMore || catalogRow.items.size >= 15,
     seeAllLabel: String? = null,
@@ -347,7 +353,9 @@ fun CatalogRowSection(
             null
         }
 
-        CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides if (pinFocusToStart) horizontalBringIntoViewSpec else defaultBringIntoViewSpec
+        ) {
         LazyRow(
             state = listState,
             modifier = Modifier

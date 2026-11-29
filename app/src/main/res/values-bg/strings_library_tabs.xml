@@ -25,7 +25,6 @@
     <string name="library_watched_filter_ready">Готово за пускане</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Други страници</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d заглавие</item>
         <item quantity="other">%1$d заглавия</item>

@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">Ono što odgledate do kraja i ono što vaša usluga praćenja označi kao odgledano prikazuje se ovde po mesecima.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Ostale stranice</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d naslov</item>
         <item quantity="few">%1$d naslova</item>

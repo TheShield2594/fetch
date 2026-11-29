@@ -171,6 +171,9 @@ private fun FetchFilterChipLabel(title: String, value: String, expanded: Boolean
 /** At most this share of the screen tall; a longer list scrolls inside the panel. */
 private const val FILTER_PANEL_MAX_SCREEN_FRACTION = 0.55f
 
+/** Room under a chip below which its panel opens above it instead, in [FetchTheme.spacing.huge]s: about four choices. */
+private const val FILTER_PANEL_MIN_ROOM_BELOW_HUGES = 3.5f
+
 @Composable
 private fun FetchFilterPanel(
     options: List<FetchFilterOption>,
@@ -184,21 +187,22 @@ private fun FetchFilterPanel(
     val margin = FetchTheme.spacing.screen.vertical
     val gapPx = with(density) { gap.roundToPx() }
     val marginPx = with(density) { margin.roundToPx() }
-    val positionProvider = remember(gapPx, marginPx) { BelowAnchorPositionProvider(gapPx, marginPx) }
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    // No taller than the room on the roomier side of the chip, so it never runs off the screen
-    // or over the chip; the provider then opens it on the side it fits.
-    val roomHeight = anchorBounds?.let { bounds ->
-        with(density) {
-            val above = bounds.top.toDp() - gap - margin
-            val below = screenHeight - bounds.bottom.toDp() - gap - margin
-            maxOf(above, below)
-        }
-    }
+    val roomAbove = anchorBounds?.let { with(density) { it.top.toDp() } - gap - margin }
+    val roomBelow = anchorBounds?.let { with(density) { screenHeight - it.bottom.toDp() } - gap - margin }
+    // Every panel opens below its chip, whatever its length, and a long list scrolls inside it,
+    // so the filters on one row all open the same way. Only a chip with barely any room under it
+    // (a few choices' worth) opens its panel above instead.
+    val openBelow = roomAbove == null || roomBelow == null ||
+        roomBelow >= FetchTheme.spacing.huge * FILTER_PANEL_MIN_ROOM_BELOW_HUGES || roomBelow >= roomAbove
+    val roomHeight = if (openBelow) roomBelow else roomAbove
     val maxHeight = minOf(
         screenHeight * FILTER_PANEL_MAX_SCREEN_FRACTION,
         roomHeight ?: screenHeight
     ).coerceAtLeast(FetchTheme.spacing.huge * 2)
+    val positionProvider = remember(gapPx, marginPx, openBelow) {
+        AnchoredPanelPositionProvider(gapPx, marginPx, openBelow)
+    }
     val selectedIndex = options.indexOfFirst { it.selected }.coerceAtLeast(0)
     val selectedFocusRequester = remember { FocusRequester() }
     val latestDismiss by rememberUpdatedState(onDismiss)
@@ -317,12 +321,14 @@ private fun FetchFilterOptionRow(
 }
 
 /**
- * Puts the panel under its chip, lined up with the chip's start edge and kept on screen, [marginPx]
- * from the top and bottom edges. When there is no room below, it opens above the chip instead.
+ * Puts the panel under its chip ([openBelow]) or above it, lined up with the chip's start edge and
+ * kept on screen, [marginPx] from the top and bottom edges. The side is chosen by the panel from
+ * the room around the chip, not from the list's length, so every filter opens the same way.
  */
-private class BelowAnchorPositionProvider(
+private class AnchoredPanelPositionProvider(
     private val gapPx: Int,
-    private val marginPx: Int
+    private val marginPx: Int,
+    private val openBelow: Boolean
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -336,9 +342,9 @@ private class BelowAnchorPositionProvider(
             anchorBounds.right - popupContentSize.width
         }
         val x = start.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-        val below = anchorBounds.bottom + gapPx
-        val y = if (below + popupContentSize.height <= windowSize.height - marginPx) {
-            below
+        val maxY = (windowSize.height - marginPx - popupContentSize.height).coerceAtLeast(marginPx)
+        val y = if (openBelow) {
+            (anchorBounds.bottom + gapPx).coerceAtMost(maxY)
         } else {
             (anchorBounds.top - gapPx - popupContentSize.height).coerceAtLeast(marginPx)
         }

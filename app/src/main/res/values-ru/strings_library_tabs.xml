@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">Здесь по месяцам появляется то, что вы досмотрели, и то, что ваш сервис отслеживания отметил как просмотренное.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Другие страницы</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d тайтл</item>
         <item quantity="few">%1$d тайтла</item>

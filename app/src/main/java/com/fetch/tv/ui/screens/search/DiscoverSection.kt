@@ -143,6 +143,7 @@ internal fun DiscoverSection(
 
     var openFilter by remember { mutableStateOf<DiscoverFilterKind?>(null) }
     val typeFocusRequester = remember { FocusRequester() }
+    val filterScope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     // The grid leaves composition while new results load, and its own filter-change check starts
     // afresh with it, so the section, which stays, sends a changed type, genre or filter set back
@@ -277,7 +278,10 @@ internal fun DiscoverSection(
         heroItem?.let { com.fetch.tv.ui.components.hero.browseHeroPreview(it, cachedMeta(it.id, it.apiType), heroTypeLabel) }
     }
     val heroTarget = com.fetch.tv.ui.components.hero.rememberBrowseHeroTarget(heroCandidate)
-    val showHero = heroAllowed && heroItem != null && heroTarget != null
+    // While a new type, genre or sort loads, and while later pages are fetched to fill a filtered
+    // grid, the grid is briefly empty: the band keeps the last title instead of vanishing, so the
+    // filter row doesn't jump up by its height and back down.
+    val showHero = heroAllowed && heroTarget != null && (heroItem != null || uiState.discoverLoading || uiState.discoverLoadingMore)
 
     com.fetch.tv.ui.components.BrowseScaffold(
         title = stringResource(R.string.discover_title),
@@ -328,6 +332,9 @@ internal fun DiscoverSection(
                             onClick = {
                                 openFilter = null
                                 onResetFilters()
+                                // The chip goes once nothing is set, taking focus with it: hand
+                                // focus to the selected type instead of leaving none.
+                                filterScope.launch { typeFocusRequester.requestFocusAfterFrames(frames = 1) }
                             }
                         )
                     }

@@ -1258,7 +1258,6 @@ private fun PlaybackNavHost(
                             .savedStateHandle[SETTINGS_OPEN_PAGE_KEY] = com.fetch.tv.ui.screens.settings.SettingsCategory.TRACKING.name
                     }
                 },
-                onNavigateToStats = { navController.navigate(Screen.Stats.route) { launchSingleTop = true } },
                 onNavigateToCalendar = { navController.navigate(Screen.Calendar.route) { launchSingleTop = true } },
                 // OK on In progress resumes as Continue Watching does; Back from playback comes
                 // back here rather than to Home (#856).
@@ -1402,6 +1401,7 @@ private fun PlaybackNavHost(
                         editFolders = { navController.navigate(Screen.Collections.route) }
                     ),
                     onNavigateToManageProfiles = { navController.navigate(Screen.ManageProfiles.route) },
+                    onNavigateToStats = { navController.navigate(Screen.Stats.route) { launchSingleTop = true } },
                     onNavigateToLicensesAttributions = {
                         navController.navigate(Screen.LicensesAttributions.route)
                     },

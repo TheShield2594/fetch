@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">Çfarë përfundon, dhe çfarë shërbimi yt i gjurmimit shënon si të parë, shfaqet këtu sipas muajve.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Faqe të tjera</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d titull</item>
         <item quantity="other">%1$d tituj</item>

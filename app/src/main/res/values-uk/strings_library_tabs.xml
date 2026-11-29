@@ -26,7 +26,6 @@
     <string name="library_watched_filter_ready">Готові до перегляду</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Інші сторінки</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d тайтл</item>
         <item quantity="few">%1$d тайтли</item>

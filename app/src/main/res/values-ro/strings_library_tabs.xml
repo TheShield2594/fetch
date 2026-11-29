@@ -26,7 +26,6 @@
     <string name="library_watched_filter_ready">Gata de redare</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Alte pagini</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d titlu</item>
         <item quantity="few">%1$d titluri</item>

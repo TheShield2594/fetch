@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.focusable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Sync
@@ -111,8 +110,7 @@ fun LibraryScreen(
     onNavigateToSettings: () -> Unit = {},
     // Where "Connect Trakt" / "Connect Simkl" lands: the account page, not the Settings root.
     onNavigateToTrackingSettings: () -> Unit = onNavigateToSettings,
-    // The website's stats page and calendar, which the TV reads from it.
-    onNavigateToStats: () -> Unit = {},
+    // The website's calendar, which the TV reads from it.
     onNavigateToCalendar: () -> Unit = {},
     /** OK on an In progress card: resumes it the way Continue Watching does (#856). */
     onResume: (com.fetch.tv.ui.screens.home.ContinueWatchingItem) -> Unit = { item ->
@@ -332,9 +330,13 @@ fun LibraryScreen(
         }
     }
 
+    // Only a sort picked here moves focus, once: not a later filter, tab, removal or sync that
+    // changes the first title, and not the version the view model already had on arrival.
+    var handledSortVersion by remember { mutableStateOf(uiState.sortSelectionVersion) }
     LaunchedEffect(uiState.sortSelectionVersion, firstVisiblePosterKey) {
-        if (uiState.sortSelectionVersion <= 0L) return@LaunchedEffect
+        if (uiState.sortSelectionVersion <= handledSortVersion) return@LaunchedEffect
         val targetKey = firstVisiblePosterKey ?: return@LaunchedEffect
+        handledSortVersion = uiState.sortSelectionVersion
         runCatching { gridState.scrollToItem(0) }
         // A new sort starts on its first title, by the browse screens' one restore step (#850).
         posterFocusRequesters[targetKey]?.let { requester ->
@@ -415,6 +417,9 @@ fun LibraryScreen(
             null
         },
         tabsDescription = stringResource(R.string.library_tabs_description),
+        // The page's actions ride in the tab row itself, after the tabs, so they scroll with them
+        // instead of taking width from them: a tab is never pushed under the title. Select sits in
+        // the filter row on Watchlist and Lists, and Stats lives under Settings › Profiles.
         tabs = {
             tabs.forEach { option ->
                 com.fetch.tv.ui.components.BrowseTab(
@@ -427,48 +432,29 @@ fun LibraryScreen(
                     }
                 )
             }
-        },
-        headerActions = {
-            // Select, Manage lists and Sync sit at the end of the tab row on every tab, so the
-            // filter row holds only filters (#862). History and In progress have no filter row:
-            // Down from a tab still lands on the grid in one press.
-            if (tab.listScope != null) {
-                LibrarySelectButton(
-                    active = selection.active,
-                    enabled = uiState.visibleItems.isNotEmpty(),
-                    onClick = {
-                        expandedPicker = null
-                        toggleSelectionMode()
-                    }
-                )
-                LibraryActionsRow(
-                    pending = uiState.pendingOperation,
-                    isSyncing = uiState.isSyncing,
-                    // Lists are managed from the Lists tab, not over the watchlist.
-                    showManageLists = tab == LibraryTab.LISTS && uiState.listManagement != null && uiState.isTrackingAuthenticated,
-                    showRefresh = uiState.sourceMode != LibrarySourceMode.LOCAL && uiState.isTrackingAuthenticated,
-                    onManageLists = {
-                        expandedPicker = null
-                        viewModel.onOpenManageLists()
-                    },
-                    onRefresh = viewModel::onRefresh
-                )
-            } else if ((tab == LibraryTab.HISTORY || tab == LibraryTab.IN_PROGRESS) && activityKeys.isNotEmpty()) {
+            // History and In progress have no filter row, so their Select stays up here.
+            if ((tab == LibraryTab.HISTORY || tab == LibraryTab.IN_PROGRESS) && activityKeys.isNotEmpty()) {
                 LibrarySelectButton(
                     active = selection.active,
                     enabled = true,
                     onClick = { toggleSelectionMode() }
                 )
             }
-            LibraryPageButtons(
+            LibraryActionsRow(
+                pending = uiState.pendingOperation,
+                isSyncing = uiState.isSyncing,
+                // Lists are managed from the Lists tab, not over the watchlist.
+                showManageLists = tab == LibraryTab.LISTS && uiState.listManagement != null && uiState.isTrackingAuthenticated,
+                showRefresh = tab.listScope != null && uiState.sourceMode != LibrarySourceMode.LOCAL && uiState.isTrackingAuthenticated,
+                onManageLists = {
+                    expandedPicker = null
+                    viewModel.onOpenManageLists()
+                },
                 onUpcoming = {
                     expandedPicker = null
                     onNavigateToCalendar()
                 },
-                onStats = {
-                    expandedPicker = null
-                    onNavigateToStats()
-                }
+                onRefresh = viewModel::onRefresh
             )
         },
         filters = if (tab.listScope != null) {
@@ -516,6 +502,12 @@ fun LibraryScreen(
                     onSelectWatchedFilter = { filter ->
                         viewModel.onSelectWatchedFilter(filter)
                         expandedPicker = null
+                    },
+                    selectionActive = selection.active,
+                    selectionEnabled = uiState.visibleItems.isNotEmpty(),
+                    onToggleSelection = {
+                        expandedPicker = null
+                        toggleSelectionMode()
                     }
                 )
             }
@@ -943,35 +935,6 @@ private fun libraryTabLabel(tab: LibraryTab): String = when (tab) {
 }
 
 /**
- * Upcoming and Stats at the end of the header (#855): icon buttons apart from the tabs, since
- * they leave the Library. Each shows its name while focused, and always names itself to TalkBack.
- */
-@Composable
-private fun LibraryPageButtons(
-    onUpcoming: () -> Unit,
-    onStats: () -> Unit
-) {
-    val groupDescription = stringResource(R.string.library_pages_description)
-    Row(
-        modifier = Modifier.semantics { contentDescription = groupDescription },
-        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-    ) {
-        LibraryPageButton(Icons.Default.CalendarMonth, stringResource(R.string.library_tab_upcoming), onUpcoming)
-        LibraryPageButton(Icons.Default.BarChart, stringResource(R.string.library_open_stats), onStats)
-    }
-}
-
-@Composable
-private fun LibraryPageButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit
-) {
-    LibraryCompactButton(icon = icon, label = label, onClick = onClick)
-}
-
-/**
  * A header action as an icon that shows its name while focused, so the header's tabs fit beside
  * the actions instead of scrolling under them. [showLabel] keeps the name in view when it carries
  * state ("Syncing…", "Done"). Always names itself to TalkBack.
@@ -998,11 +961,11 @@ internal fun LibraryCompactButton(
             .semantics { contentDescription = label }
     ) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        androidx.compose.animation.AnimatedVisibility(visible = focused || showLabel) {
-            Row {
-                Spacer(modifier = Modifier.width(FetchTheme.spacing.sm))
-                Text(label, maxLines = 1)
-            }
+        // The name appears in one frame, not by growing the button: these sit in rows that scroll
+        // to the focused button, and a width animating under that scroll made the row jitter.
+        if (focused || showLabel) {
+            Spacer(modifier = Modifier.width(FetchTheme.spacing.sm))
+            Text(label, maxLines = 1)
         }
     }
 }
@@ -1043,7 +1006,10 @@ private fun LibrarySelectorsRow(
     onSelectSort: (LibrarySortOption) -> Unit,
     onSelectGenre: (String?) -> Unit,
     onSelectYear: (String?) -> Unit,
-    onSelectWatchedFilter: (LibraryWatchedFilter) -> Unit
+    onSelectWatchedFilter: (LibraryWatchedFilter) -> Unit,
+    selectionActive: Boolean,
+    selectionEnabled: Boolean,
+    onToggleSelection: () -> Unit
 ) {
     val selectedListLabel = listTabs.firstOrNull { it.key == selectedListKey }?.localizedTitle()
         ?: stringResource(R.string.action_select)
@@ -1130,6 +1096,15 @@ private fun LibrarySelectorsRow(
                 LibraryWatchedFilter.entries.firstOrNull { it.key == option.value }
                     ?.let(onSelectWatchedFilter)
             }
+        )
+
+        // Select before More filters, so opening Genre and Year never pushes it off the row. A chip
+        // like the filters beside it, not the header's icon button.
+        LibrarySelectChip(
+            active = selectionActive,
+            enabled = selectionEnabled,
+            onClick = onToggleSelection,
+            modifier = Modifier.focusProperties { up = upFocusRequester }
         )
 
         if (hasMoreFilters) {
@@ -1248,17 +1223,24 @@ private fun LibraryActionsRow(
     showManageLists: Boolean,
     showRefresh: Boolean,
     onManageLists: () -> Unit,
+    onUpcoming: () -> Unit,
     onRefresh: () -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
         if (showManageLists) {
+            // Stays enabled through a sync, as Sync does, so focus on it isn't dropped when one
+            // starts; a press while busy does nothing.
             FetchButton(
-                onClick = onManageLists,
-                enabled = !pending && !isSyncing
+                onClick = { if (!pending && !isSyncing) onManageLists() }
             ) {
                 Text(stringResource(R.string.library_manage_lists))
             }
         }
+        // Upcoming opens the calendar page; Sync stays last.
+        LibraryCompactButton(Icons.Default.CalendarMonth, stringResource(R.string.library_tab_upcoming), onUpcoming)
         if (showRefresh) {
             // Stays enabled while syncing so it keeps focus; the "Syncing…" label is the state cue
             // and a press during a sync does nothing.

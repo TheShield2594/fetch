@@ -233,6 +233,7 @@ internal fun SettingsScreen(
     onNavigateToAddons: () -> Unit = {},
     customiseHomeActions: CustomiseHomeActions = CustomiseHomeActions(),
     onNavigateToManageProfiles: () -> Unit = {},
+    onNavigateToStats: () -> Unit = {},
     onNavigateToLicensesAttributions: () -> Unit = {},
     onNavigateToPhoneHub: () -> Unit = {},
     profileViewModel: ProfileSettingsViewModel = hiltViewModel(),
@@ -749,6 +750,7 @@ internal fun SettingsScreen(
                             }
                         },
                         onNavigateToManageProfiles = onNavigateToManageProfiles,
+                        onNavigateToStats = onNavigateToStats,
                         onNavigateToAddons = onNavigateToAddons,
                         customiseHomeActions = customiseHomeActions,
                         onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
@@ -816,6 +818,7 @@ private fun SettingsPageContent(
     changedSettings: Set<SettingsSearchKey>,
     onOpenSearchResult: (SettingsSearchEntry) -> Unit,
     onNavigateToManageProfiles: () -> Unit,
+    onNavigateToStats: () -> Unit,
     onNavigateToAddons: () -> Unit,
     customiseHomeActions: CustomiseHomeActions,
     onNavigateToLicensesAttributions: () -> Unit,
@@ -836,6 +839,7 @@ private fun SettingsPageContent(
         )
         SettingsCategory.PROFILES -> ProfileSettingsContent(
             onManageProfiles = onNavigateToManageProfiles,
+            onOpenStats = onNavigateToStats,
             initialFocusRequester = pageFocusRequester
         )
         SettingsCategory.PHONE -> com.fetch.tv.ui.screens.phone.PhoneHubSettingsContent(

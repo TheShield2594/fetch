@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">O que você termina, e o que seu serviço de rastreamento marca como assistido, aparece aqui por mês.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Outras páginas</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d título</item>
         <item quantity="many">%1$d de títulos</item>

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -62,6 +63,43 @@ internal fun LibrarySelectButton(
         selected = active,
         showLabel = active
     )
+}
+
+/**
+ * Select as a chip, for the filter row on Watchlist and Lists: the same outline and fill as the
+ * filters beside it, its icon and name always shown, lit and reading "Done" while choosing.
+ */
+@Composable
+internal fun LibrarySelectChip(
+    active: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    com.fetch.tv.ui.components.FetchChipSurface(
+        selected = active,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled || active
+    ) { contentColor ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
+        ) {
+            androidx.tv.material3.Icon(
+                imageVector = if (active) Icons.Default.Done else Icons.Default.Checklist,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(FetchTheme.sizes.icons.sm)
+            )
+            Text(
+                text = stringResource(if (active) R.string.library_selection_done else R.string.library_selection_start),
+                style = MaterialTheme.typography.labelLarge,
+                color = contentColor,
+                maxLines = 1
+            )
+        }
+    }
 }
 
 /**

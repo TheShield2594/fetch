@@ -189,6 +189,8 @@ internal fun LazyGridScope.discoverShelfItems(
                         shelf.row.items.firstOrNull { it.id == id }?.let(onItemClick)
                     },
                     modifier = fullBleed,
+                    // Scrolls as the Genres shelf, the filters and the tabs do, not snapped to the edge.
+                    pinFocusToStart = false,
                     onSeeAll = { shelf.seeAllYearRange?.let(onSelectYearRange) },
                     showSeeAll = shelf.seeAllYearRange != null,
                     posterCardStyle = posterCardStyle,

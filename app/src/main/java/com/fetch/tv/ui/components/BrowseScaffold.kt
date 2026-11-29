@@ -2,10 +2,8 @@ package com.fetch.tv.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,9 +14,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +62,7 @@ import com.fetch.tv.core.util.runSuspendCatching
  * it ([browseFittedCardWidth]) without changing size when the header folds. [layoutKey] (a tab, a
  * filter set) starts that measurement afresh, for a header that is shorter or taller there.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun BrowseScaffold(
     title: String?,
@@ -89,10 +93,14 @@ fun BrowseScaffold(
     // its animation never shrinks the fitted cards' viewport.
     var openHeaderHeightPx by remember(layoutKey) { mutableIntStateOf(0) }
     var heroHeightPx by remember(layoutKey, hero != null) { mutableIntStateOf(0) }
-    // No fold animation on a low-RAM device either, as for the grid's motion (#853).
+    // The fold changes the header's height in one frame, never as an animation: the grid scrolls
+    // to the newly focused row at the same moment, and a header growing or shrinking under it made
+    // that scroll chase a moving target, so the cards jittered and the band slid over them. Opening,
+    // the band fades in at its full height; folding, it goes at once. No fade on a low-RAM device
+    // either, as for the grid's motion (#853).
     val fullMotion = FetchTheme.fullMotion && !FetchTheme.lowRamDevice
-    val foldEnter = if (fullMotion) expandVertically(FetchMotion.enterTween()) + fadeIn(FetchMotion.enterTween()) else fadeIn(snapSpec())
-    val foldExit = if (fullMotion) shrinkVertically(FetchMotion.exitTween()) + fadeOut(FetchMotion.exitTween()) else fadeOut(snapSpec())
+    val foldEnter = if (fullMotion) fadeIn(FetchMotion.enterTween()) else fadeIn(snapSpec())
+    val foldExit = fadeOut(snapSpec())
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -121,11 +129,16 @@ fun BrowseScaffold(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (title != null) {
+                    // Capped, so a long See all catalog name ends in "…" rather than taking the row's
+                    // width from the tabs, the actions and the clock. Not weighted: that would split
+                    // the free width with the tab row and squeeze the tabs again.
                     Text(
                         text = title,
                         style = FetchTheme.textStyles.sectionTitle,
                         color = FetchTheme.colors.TextPrimary,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = FetchTheme.spacing.huge * BROWSE_TITLE_MAX_WIDTH_HUGES)
                     )
                 }
                 Row(
@@ -148,11 +161,18 @@ fun BrowseScaffold(
                 AnimatedVisibility(visible = !collapsed, enter = foldEnter, exit = foldExit) {
                     Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
                         if (hero != null) {
+                            // Held at the tallest title seen in this layout, the title sitting at
+                            // its foot: a logo, a headline or a shorter synopsis would otherwise
+                            // change the band's height as focus moved along a row, bobbing the
+                            // filters and the grid up and down under it.
+                            val heroMinHeight = with(density) { heroHeightPx.toDp() }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = FetchTheme.spacing.sm)
                                     .onSizeChanged { if (!collapsed && it.height > heroHeightPx) heroHeightPx = it.height }
+                                    .heightIn(min = heroMinHeight),
+                                contentAlignment = Alignment.BottomStart
                             ) {
                                 hero()
                             }
@@ -170,18 +190,59 @@ fun BrowseScaffold(
             // size they would have without it.
             else (totalHeightPx - openHeaderHeightPx + heroHeightPx + heroPaddingPx(hero != null)).toDp() - FetchTheme.spacing.xs
         }
+        val gridAreaHeightPx = remember { mutableIntStateOf(0) }
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(top = FetchTheme.spacing.xs)
+                .onSizeChanged { gridAreaHeightPx.intValue = it.height }
         ) {
-            content(viewport)
+            val baseSpec = LocalBringIntoViewSpec.current
+            val gridSpec = remember(baseSpec) { browseGridBringIntoViewSpec(baseSpec) { gridAreaHeightPx.intValue } }
+            CompositionLocalProvider(LocalBringIntoViewSpec provides gridSpec) {
+                content(viewport)
+            }
         }
     }
 }
 
+/** The longest a browse title runs before it ends in "…", in [FetchTheme.spacing.huge]s: about a third of a TV screen. */
+private const val BROWSE_TITLE_MAX_WIDTH_HUGES = 6
+
 private fun <T> snapSpec() = androidx.compose.animation.core.snap<T>()
+
+/**
+ * Focus scrolling under the browse header: a title already fully in view stays where it is, and
+ * only one that is partly or wholly out of view is scrolled to the app's usual place. The app-wide
+ * rule centres every focused title at 42% of the viewport, which under a header that folds when
+ * the grid scrolls made a loop: a first-row card below that line scrolled the grid, the header
+ * folded, the taller grid moved the line, the grid scrolled back and the header opened again.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun browseGridBringIntoViewSpec(
+    base: BringIntoViewSpec,
+    gridAreaHeightPx: () -> Int
+): BringIntoViewSpec = object : BringIntoViewSpec {
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float>
+        get() = base.scrollAnimationSpec
+
+    // Only the grid's own vertical scroll: a container no taller than the grid's area. Rows
+    // inside it (Discover's shelves and Genres) are full screen width, wider than that area is
+    // tall, and keep the app's rule, as the tab and filter rows above do.
+    private fun isGridScroll(containerSize: Float): Boolean {
+        val gridHeight = gridAreaHeightPx()
+        return gridHeight > 0 && containerSize <= gridHeight + 1f
+    }
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        if (isGridScroll(containerSize) && containerSize > 0f && offset >= 0f && offset + size <= containerSize) {
+            0f
+        } else {
+            base.calculateScrollDistance(offset, size, containerSize)
+        }
+}
 
 /** The band's art behind the header, fading out as the header folds (#852). */
 @Composable

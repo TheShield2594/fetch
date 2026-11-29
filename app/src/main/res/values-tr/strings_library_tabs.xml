@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">Bitirdikleriniz ve takip servisinizin izlendi olarak işaretledikleri burada aya göre görünür.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Diğer sayfalar</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d yapım</item>
         <item quantity="other">%1$d yapım</item>

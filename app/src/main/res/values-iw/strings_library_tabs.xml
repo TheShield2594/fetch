@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">מה שסיימת, ומה ששירות המעקב שלך סימן כנצפה, מופיע כאן לפי חודשים.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">דפים נוספים</string>
     <plurals name="library_title_count">
         <item quantity="one">כותר אחד</item>
         <item quantity="two">%1$d כותרים</item>

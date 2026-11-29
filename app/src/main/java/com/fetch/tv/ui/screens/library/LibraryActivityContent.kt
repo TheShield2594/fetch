@@ -114,7 +114,8 @@ internal fun LazyGridScope.libraryHistoryContent(
         }
         else -> months.forEach { month ->
             item(key = "history-month:${month.month}", span = { GridItemSpan(maxLineSpan) }, contentType = "month") {
-                HistoryMonthHeader(month.month)
+                // Moves with the cards after a removal, so a header never sits over a gliding card.
+                HistoryMonthHeader(month.month, browseGridItemMotion())
             }
             items(month.items, key = ::historyFocusKey, contentType = { "card" }) { item ->
                 val detail = activityDetail(item, showProgress = false)
@@ -187,7 +188,7 @@ private fun activityDetail(item: LibraryActivityItem, showProgress: Boolean): St
 }
 
 @Composable
-private fun HistoryMonthHeader(month: YearMonth) {
+private fun HistoryMonthHeader(month: YearMonth, modifier: Modifier = Modifier) {
     val locale = LocalConfiguration.current.locales[0]
     // "LLLL" is the stand-alone month name, which some languages inflect differently from "MMMM".
     val label = remember(month, locale) {
@@ -195,7 +196,7 @@ private fun HistoryMonthHeader(month: YearMonth) {
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(top = FetchTheme.spacing.md)
     ) {

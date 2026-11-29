@@ -24,7 +24,6 @@
     <string name="library_history_empty_subtitle">Itt jelenik meg havonta csoportosítva, amit befejeztél, és amit a követőszolgáltatásod megnézettként jelölt.</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Egyéb oldalak</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d cím</item>
         <item quantity="other">%1$d cím</item>

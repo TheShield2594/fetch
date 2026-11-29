@@ -27,7 +27,6 @@
     <string name="library_watched_filter_ready">Redo att spela upp</string>
 
     <!-- Library and Discover, #852–#857 -->
-    <string name="library_pages_description">Andra sidor</string>
     <plurals name="library_title_count">
         <item quantity="one">%1$d titel</item>
         <item quantity="other">%1$d titlar</item>

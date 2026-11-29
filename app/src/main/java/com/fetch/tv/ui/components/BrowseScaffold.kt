@@ -190,14 +190,16 @@ fun BrowseScaffold(
             // size they would have without it.
             else (totalHeightPx - openHeaderHeightPx + heroHeightPx + heroPaddingPx(hero != null)).toDp() - FetchTheme.spacing.xs
         }
+        val gridAreaHeightPx = remember { mutableIntStateOf(0) }
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(top = FetchTheme.spacing.xs)
+                .onSizeChanged { gridAreaHeightPx.intValue = it.height }
         ) {
             val baseSpec = LocalBringIntoViewSpec.current
-            val gridSpec = remember(baseSpec) { browseGridBringIntoViewSpec(baseSpec) }
+            val gridSpec = remember(baseSpec) { browseGridBringIntoViewSpec(baseSpec) { gridAreaHeightPx.intValue } }
             CompositionLocalProvider(LocalBringIntoViewSpec provides gridSpec) {
                 content(viewport)
             }
@@ -218,13 +220,24 @@ private fun <T> snapSpec() = androidx.compose.animation.core.snap<T>()
  * folded, the taller grid moved the line, the grid scrolled back and the header opened again.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun browseGridBringIntoViewSpec(base: BringIntoViewSpec): BringIntoViewSpec = object : BringIntoViewSpec {
+private fun browseGridBringIntoViewSpec(
+    base: BringIntoViewSpec,
+    gridAreaHeightPx: () -> Int
+): BringIntoViewSpec = object : BringIntoViewSpec {
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float>
         get() = base.scrollAnimationSpec
 
+    // Only the grid's own vertical scroll: a container no taller than the grid's area. Rows
+    // inside it (Discover's shelves and Genres) are full screen width, wider than that area is
+    // tall, and keep the app's rule, as the tab and filter rows above do.
+    private fun isGridScroll(containerSize: Float): Boolean {
+        val gridHeight = gridAreaHeightPx()
+        return gridHeight > 0 && containerSize <= gridHeight + 1f
+    }
+
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-        if (containerSize > 0f && offset >= 0f && offset + size <= containerSize) {
+        if (isGridScroll(containerSize) && containerSize > 0f && offset >= 0f && offset + size <= containerSize) {
             0f
         } else {
             base.calculateScrollDistance(offset, size, containerSize)

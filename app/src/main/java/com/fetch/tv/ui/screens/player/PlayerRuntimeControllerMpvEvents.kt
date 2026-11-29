@@ -117,6 +117,7 @@ internal fun PlayerRuntimeController.registerMpvEventRelay(view: FetchMpvSurface
     mpvEventRelayEpoch += 1
     mpvErrorRecoveryArmed = false
     mpvActivePlaylistEntryId = null
+    mpvPlaybackRestartSeen = false
     mpvLastErrorLogLine = null
     mpvLastFileError = null
     resetMpvStartupWatchdog()
@@ -143,6 +144,7 @@ internal fun PlayerRuntimeController.onMpvEvent(eventId: Int, data: MPVNode) {
     when (eventId) {
         MPV.mpvEvent.MPV_EVENT_START_FILE -> onMpvStartFile(data)
         MPV.mpvEvent.MPV_EVENT_END_FILE -> onMpvEndFile(data)
+        MPV.mpvEvent.MPV_EVENT_PLAYBACK_RESTART -> mpvPlaybackRestartSeen = true
         MPV.mpvEvent.MPV_EVENT_SHUTDOWN -> onMpvCoreShutdown()
         else -> Unit
     }
@@ -151,6 +153,8 @@ internal fun PlayerRuntimeController.onMpvEvent(eventId: Int, data: MPVNode) {
 private fun PlayerRuntimeController.onMpvStartFile(data: MPVNode) {
     mpvActivePlaylistEntryId = data.asMap()?.get("playlist_entry_id")?.asInt()
     mpvIdleActiveTicks = 0
+    // A restart from the file being replaced must not count as this one's first frame.
+    mpvPlaybackRestartSeen = false
 }
 
 private fun PlayerRuntimeController.onMpvEndFile(data: MPVNode) {
@@ -491,13 +495,26 @@ internal fun PlayerRuntimeController.maybeRunMpvMidPlaybackStallWatchdog(
     }
 }
 
+/**
+ * Playback that moved at least this far over [MPV_STABLE_PROGRESS_RESET_DELAY_MS] is stable. On mpv
+ * "playing" is only `pause == false`, which is also true for a stream stuck before its first frame,
+ * so the retry budget is only given back once the position has really moved (#730).
+ */
+internal const val MPV_STABLE_PROGRESS_MIN_ADVANCE_MS = 1_000L
+
+internal fun mpvPlaybackAdvancedSteadily(startPositionMs: Long, currentPositionMs: Long): Boolean =
+    currentPositionMs - startPositionMs >= MPV_STABLE_PROGRESS_MIN_ADVANCE_MS
+
 internal fun PlayerRuntimeController.scheduleMpvStableProgressReset() {
     mpvStableProgressResetJob?.cancel()
+    val startPositionMs = mpvView?.currentPositionMs() ?: return
     mpvStableProgressResetJob = scope.launch {
         delay(MPV_STABLE_PROGRESS_RESET_DELAY_MS)
+        val currentPositionMs = mpvView?.currentPositionMs() ?: return@launch
         if (hasRenderedFirstFrame &&
             isUsingMpvEngine() &&
             isPlaybackCurrentlyPlaying() &&
+            mpvPlaybackAdvancedSteadily(startPositionMs, currentPositionMs) &&
             !mpvErrorRecoveryArmed &&
             _uiState.value.error == null
         ) {

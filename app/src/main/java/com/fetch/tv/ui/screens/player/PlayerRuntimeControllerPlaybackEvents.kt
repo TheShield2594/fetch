@@ -280,8 +280,12 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                         // A player started paused (#706) never plays or moves; at 0:00 a loaded
                         // file (known duration, not waiting on the cache) is ready all the same.
                         val readyWhilePaused = userPausedManually && !view.isPausedForCacheNow()
-                        firstFrameReady = view.isPositionFromRequestedMedia() &&
-                            (pos > 0L || ((playingNow && !cacheBuffering) || readyWhilePaused) && playerDuration > 0L)
+                        firstFrameReady = view.isPositionFromRequestedMedia() && isMpvFirstFrameReady(
+                            playbackRestarted = mpvPlaybackRestartSeen,
+                            playingUnbuffered = playingNow && !cacheBuffering,
+                            readyWhilePaused = readyWhilePaused,
+                            durationMs = playerDuration
+                        )
                         if (firstFrameReady) {
                             hasRenderedFirstFrame = true
                             onCurrentStreamFirstFrame()
@@ -448,6 +452,18 @@ private const val EXO_BACKGROUND_IDLE_TICK_MS = 2_000L
  * keep-open pause at the end of the file, so on its own it is not buffering
  * (TheShield2594/fetch#732): only an unpaused core that is idle before the end is.
  */
+/**
+ * Whether mpv shows the current file's first frame. Not `time-pos > 0`: with `start=+X` mpv reports
+ * the resume point as soon as the file opens, before anything decodes (#730). playback-restart comes
+ * once the first frame is up; a playing core that is not idle (or a paused, loaded one) is there too.
+ */
+internal fun isMpvFirstFrameReady(
+    playbackRestarted: Boolean,
+    playingUnbuffered: Boolean,
+    readyWhilePaused: Boolean,
+    durationMs: Long
+): Boolean = playbackRestarted || ((playingUnbuffered || readyWhilePaused) && durationMs > 0L)
+
 internal fun isMpvBuffering(
     pausedForCache: Boolean,
     coreIdle: Boolean,

@@ -703,6 +703,8 @@ class PlayerRuntimeController(
     internal var mpvMidCacheStallTicks: Int = 0
     internal var mpvMidLastDemuxerCacheSec: Double = 0.0
     internal var mpvActivePlaylistEntryId: Long? = null
+    /** mpv sent playback-restart for the current file: its first frame is up (#730). */
+    internal var mpvPlaybackRestartSeen: Boolean = false
     internal var mpvLastFileError: String? = null
     internal var mpvErrorRecoveryArmed: Boolean = false
     internal var mpvStableProgressResetJob: Job? = null

@@ -43,6 +43,7 @@ import com.fetch.tv.ui.screens.home.ModernHomePresentationInput
 import com.fetch.tv.domain.model.PLACEHOLDER_IMAGE_URL
 import com.fetch.tv.ui.screens.home.buildModernHomePresentation
 import com.fetch.tv.ui.screens.home.homeItemStatusKey
+import com.fetch.tv.ui.screens.home.isTrailerPreviewLookupReusable
 import com.fetch.tv.domain.repository.CatalogRepository
 import com.fetch.tv.core.poster.withCustomPosterUrls
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -165,12 +166,11 @@ class FolderDetailViewModel @Inject constructor(
     val trailerPreviewUrls: StateFlow<Map<String, String>> = _trailerPreviewUrls.asStateFlow()
     private val _trailerPreviewAudioUrls = MutableStateFlow<Map<String, String>>(emptyMap())
     val trailerPreviewAudioUrls: StateFlow<Map<String, String>> = _trailerPreviewAudioUrls.asStateFlow()
-    private val trailerPreviewLoadingIds = mutableSetOf<String>()
     private val trailerPreviewNegativeCache = mutableSetOf<String>()
     private val modernCarouselRowBuildCache = ModernCarouselRowBuildCache()
     private var activeTrailerPreviewItemId: String? = null
-    private var trailerPreviewRequestVersion: Long = 0L
     private var trailerPreviewJob: Job? = null
+    private var trailerPreviewJobItemId: String? = null
 
     /** Items for which enrichment was attempted but produced no enriched data. */
     private val _failedEnrichmentIds = MutableStateFlow<Set<String>>(emptySet())
@@ -1415,8 +1415,8 @@ class FolderDetailViewModel @Inject constructor(
                 val ytFallback = enrichment.trailers.mapNotNull { it.ytId }.firstOrNull()
                 if (ytFallback != null && !_trailerPreviewUrls.value.containsKey(item.id)) {
                     trailerPreviewNegativeCache.remove(item.id)
-                    trailerPreviewLoadingIds.remove(item.id)
-                    if (activeTrailerPreviewItemId == item.id) trailerPreviewRequestVersion++
+                    // A lookup still running for this item is replaced by the retry below.
+                    if (trailerPreviewJobItemId == item.id) trailerPreviewJob?.cancel()
                     val refreshedItem = _uiState.value.tabs
                         .firstNotNullOfOrNull { tab ->
                             tab.catalogRow?.items?.firstOrNull { it.id == item.id }
@@ -1502,69 +1502,63 @@ class FolderDetailViewModel @Inject constructor(
         fallbackYtId: String? = null
     ) {
         if (!AppFeaturePolicy.inAppTrailerPlaybackEnabled) return
-        if (activeTrailerPreviewItemId != itemId) {
-            activeTrailerPreviewItemId = itemId
-            trailerPreviewRequestVersion++
-        }
+        activeTrailerPreviewItemId = itemId
         if (itemId in trailerPreviewNegativeCache) return
         if (_trailerPreviewUrls.value.containsKey(itemId)) return
-        if (!trailerPreviewLoadingIds.add(itemId)) return
 
-        val requestVersion = trailerPreviewRequestVersion
         // Only the focused item's lookup is kept. Scrolling through a row used to start a
-        // full YouTube extraction for every poster it passed, all running at once.
-        trailerPreviewJob?.cancel()
+        // full YouTube extraction for every poster it passed, all running at once. A live
+        // lookup for this same item is reused; a cancelled one (possibly still stuck in a
+        // blocking request) is not, so an A -> B -> A flick still resolves A (#746).
+        val inFlight = trailerPreviewJob
+        if (isTrailerPreviewLookupReusable(inFlight, trailerPreviewJobItemId, itemId)) return
+        inFlight?.cancel()
+        trailerPreviewJobItemId = itemId
         trailerPreviewJob = viewModelScope.launch {
-            try {
-                // Wait for focus to settle before hitting the network, as the home screen does.
-                delay(TRAILER_PREVIEW_DEBOUNCE_MS)
-                if (trailerPreviewRequestVersion != requestVersion) return@launch
+            // Wait for focus to settle before hitting the network, as the home screen does.
+            delay(TRAILER_PREVIEW_DEBOUNCE_MS)
+            if (activeTrailerPreviewItemId != itemId) return@launch
 
-                val tmdbId = runCatching { tmdbService.ensureTmdbId(itemId, apiType) }.getOrNull()
-                val trailerSource = trailerService.getTrailerPlaybackSource(
+            val tmdbId = runCatching { tmdbService.ensureTmdbId(itemId, apiType) }.getOrNull()
+            val trailerSource = trailerService.getTrailerPlaybackSource(
+                title = title,
+                year = extractYear(releaseInfo),
+                tmdbId = tmdbId,
+                type = apiType
+            )
+
+            if (activeTrailerPreviewItemId != itemId) return@launch
+
+            // Prefer the localized YT id provided by the caller (typically TMDB
+            // enrichment trailers in the user locale) when the direct TMDB videos
+            // lookup didn't find anything for this language and we'd otherwise
+            // fall through to TMDB's en-US fallback.
+            val resolvedSource = if (trailerSource?.videoUrl.isNullOrBlank() && !fallbackYtId.isNullOrBlank()) {
+                trailerService.getTrailerPlaybackSourceFromYouTubeUrl(
+                    youtubeUrl = "https://www.youtube.com/watch?v=$fallbackYtId",
                     title = title,
-                    year = extractYear(releaseInfo),
-                    tmdbId = tmdbId,
-                    type = apiType
+                    year = extractYear(releaseInfo)
                 )
+            } else {
+                trailerSource
+            }
 
-                val isLatestFocusedItem =
-                    activeTrailerPreviewItemId == itemId && trailerPreviewRequestVersion == requestVersion
-                if (!isLatestFocusedItem) return@launch
-
-                // Prefer the localized YT id provided by the caller (typically TMDB
-                // enrichment trailers in the user locale) when the direct TMDB videos
-                // lookup didn't find anything for this language and we'd otherwise
-                // fall through to TMDB's en-US fallback.
-                val resolvedSource = if (trailerSource?.videoUrl.isNullOrBlank() && !fallbackYtId.isNullOrBlank()) {
-                    trailerService.getTrailerPlaybackSourceFromYouTubeUrl(
-                        youtubeUrl = "https://www.youtube.com/watch?v=$fallbackYtId",
-                        title = title,
-                        year = extractYear(releaseInfo)
-                    )
-                } else {
-                    trailerSource
+            if (resolvedSource?.videoUrl.isNullOrBlank()) {
+                // While YouTube is rate limiting, a miss isn't remembered, so the
+                // trailer comes back on a later focus once the pause is over.
+                if (!trailerService.isRateLimited()) {
+                    trailerPreviewNegativeCache.add(itemId)
                 }
-
-                if (resolvedSource?.videoUrl.isNullOrBlank()) {
-                    // While YouTube is rate limiting, a miss isn't remembered, so the
-                    // trailer comes back on a later focus once the pause is over.
-                    if (!trailerService.isRateLimited()) {
-                        trailerPreviewNegativeCache.add(itemId)
-                    }
-                    _trailerPreviewUrls.update { it - itemId }
+                _trailerPreviewUrls.update { it - itemId }
+                _trailerPreviewAudioUrls.update { it - itemId }
+            } else {
+                _trailerPreviewUrls.update { it + (itemId to resolvedSource.videoUrl) }
+                val audioUrl = resolvedSource.audioUrl
+                if (audioUrl.isNullOrBlank()) {
                     _trailerPreviewAudioUrls.update { it - itemId }
                 } else {
-                    _trailerPreviewUrls.update { it + (itemId to resolvedSource.videoUrl) }
-                    val audioUrl = resolvedSource.audioUrl
-                    if (audioUrl.isNullOrBlank()) {
-                        _trailerPreviewAudioUrls.update { it - itemId }
-                    } else {
-                        _trailerPreviewAudioUrls.update { it + (itemId to audioUrl) }
-                    }
+                    _trailerPreviewAudioUrls.update { it + (itemId to audioUrl) }
                 }
-            } finally {
-                trailerPreviewLoadingIds.remove(itemId)
             }
         }
     }

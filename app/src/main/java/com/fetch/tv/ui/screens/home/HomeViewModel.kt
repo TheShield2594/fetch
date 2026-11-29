@@ -418,14 +418,14 @@ class HomeViewModel @Inject constructor(
     internal var catalogLoadGeneration: Long = 0L
     internal var catalogsLoadInProgress: Boolean = false
     // Written on Main (focus requests) and on IO (the lookup's completion and enrichment merges),
-    // so both sets must be safe for concurrent access (#810).
-    internal val trailerPreviewLoadingIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    // so it must be safe for concurrent access (#810).
     internal val trailerPreviewNegativeCache: MutableSet<String> = ConcurrentHashMap.newKeySet()
     internal val trailerPreviewUrlsState = mutableStateMapOf<String, String>()
     internal val trailerPreviewAudioUrlsState = mutableStateMapOf<String, String>()
     @Volatile internal var activeTrailerPreviewItemId: String? = null
-    @Volatile internal var trailerPreviewRequestVersion: Long = 0L
-    internal var trailerPreviewJob: Job? = null
+    @Volatile internal var trailerPreviewJob: Job? = null
+    /** The item [trailerPreviewJob] was started for. */
+    @Volatile internal var trailerPreviewJobItemId: String? = null
     internal var currentTmdbSettings: TmdbSettings = TmdbSettings()
     internal var currentMdbListSettings: MDBListSettings = MDBListSettings()
     internal val modernCarouselRowBuildCache = ModernCarouselRowBuildCache()

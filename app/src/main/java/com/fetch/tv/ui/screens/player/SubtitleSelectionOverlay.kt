@@ -753,11 +753,13 @@ private fun SubtitleLanguageRail(
                 if (addonStatus == AddonSubtitleRailStatus.FAILED) holdFocusOnStatus = false
             }
             else -> {
+                // Loaded: the last language row, where the addon languages were added. The hold
+                // is cleared after the request, since clearing it restarts this effect.
+                items.lastOrNull()?.let { last ->
+                    listState.scrollItemIntoView(items.lastIndex)
+                    itemFocusRequesters[last.key]?.requestFocusAfterFrames()
+                }
                 holdFocusOnStatus = false
-                // Loaded: the last language row, where the addon languages were added.
-                val last = items.lastOrNull() ?: return@LaunchedEffect
-                listState.scrollItemIntoView(items.lastIndex)
-                itemFocusRequesters[last.key]?.requestFocusAfterFrames()
             }
         }
     }

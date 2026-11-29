@@ -239,7 +239,8 @@ internal object AutomaticSubtitleSync {
                 for (candidate in candidates) {
                     if (
                         indexedTimelineDeferred.isCompleted ||
-                        activeCount >= MAX_PARALLEL_ALTERNATIVE_DOWNLOADS
+                        activeCount >= MAX_PARALLEL_ALTERNATIVE_DOWNLOADS ||
+                        prefetchedAlternativeLoads.size >= MAX_AUTOSYNC_ALTERNATIVE_CANDIDATES
                     ) {
                         break
                     }

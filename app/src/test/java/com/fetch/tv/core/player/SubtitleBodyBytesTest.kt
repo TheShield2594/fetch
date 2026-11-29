@@ -65,6 +65,15 @@ class SubtitleBodyBytesTest {
     }
 
     @Test
+    fun `skipped zip entries count against the decompression budget`() {
+        val archive = zip(".hidden" to ByteArray(64 * 1024), "Movie.srt" to srt)
+        assertThrows(SubtitleTooLargeException::class.java) {
+            SubtitleBodyBytes.unwrap(archive, maxBytes = 1024)
+        }
+        assertArrayEquals(srt, SubtitleBodyBytes.unwrap(zip(".hidden" to ByteArray(100), "Movie.srt" to srt), maxBytes = 1024))
+    }
+
+    @Test
     fun `only 408, 429 and server errors are retried`() {
         assertEquals(false, SubtitleHttpException(404, "").retryable)
         assertEquals(false, SubtitleHttpException(403, "").retryable)

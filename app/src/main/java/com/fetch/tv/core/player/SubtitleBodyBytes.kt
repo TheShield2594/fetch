@@ -1,6 +1,5 @@
 package com.fetch.tv.core.player
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -12,7 +11,6 @@ import java.io.InputStream
 import java.util.Locale
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
-import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** A subtitle body larger than [SubtitleBodyBytes.MAX_BYTES], raw or once decompressed. */
@@ -71,14 +69,20 @@ object SubtitleBodyBytes {
 
     private fun unzipFirstSubtitle(bytes: ByteArray, maxBytes: Int): ByteArray {
         var fallback: ByteArray? = null
+        // Every entry is inflated through a bounded read, skipped ones included, against one
+        // budget for the whole archive: nextEntry() would otherwise inflate a skipped entry unbounded.
+        var budget = maxBytes
+        fun readEntry(zip: ZipInputStream): ByteArray =
+            readLimited(zip, budget).also { budget -= it.size }
         ZipInputStream(bytes.inputStream()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (entry.isDirectory) continue
                 val name = entry.name.lowercase(Locale.ROOT)
+                val content = readEntry(zip)
                 if (name.startsWith("__macosx/") || name.substringAfterLast('/').startsWith(".")) continue
-                if (SUBTITLE_EXTENSIONS.any { name.endsWith(it) }) return readLimited(zip, maxBytes)
-                if (fallback == null) fallback = readLimited(zip, maxBytes)
+                if (SUBTITLE_EXTENSIONS.any { name.endsWith(it) }) return content
+                if (fallback == null) fallback = content
             }
         }
         return fallback ?: throw IOException("Zip archive holds no subtitle file")
@@ -98,14 +102,15 @@ suspend fun Call.awaitResponse(): Response = suspendCancellableCoroutine { conti
     continuation.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) {
-            if (!continuation.isActive) return
-            continuation.resumeWithException(
-                if (call.isCanceled()) CancellationException("Subtitle request cancelled").also { it.initCause(e) } else e
-            )
+            // A call timeout also cancels the Call, so isCanceled() does not mean the coroutine
+            // was cancelled: keep the IOException so the download can retry. A cancelled
+            // continuation is no longer active and ignores this.
+            if (continuation.isActive) continuation.resumeWithException(e)
         }
 
         override fun onResponse(call: Call, response: Response) {
-            if (continuation.isActive) continuation.resume(response) else response.close()
+            // Closed if the caller is cancelled before it receives the response.
+            continuation.resume(response) { _ -> response.close() }
         }
     })
 }

@@ -109,12 +109,13 @@ object OpenSubtitlesHasher {
     /**
      * Whether a response to `Range: bytes=[offset]-…` holds the bytes from [offset]: a 206 whose
      * Content-Range starts there, or a plain 200 only for offset 0 (the whole file from its start).
+     * A 206 that does not say where its bytes start is not trusted past offset 0.
      */
     internal fun rangeResponseUsable(code: Int, contentRange: String?, offset: Long): Boolean = when (code) {
         206 -> {
             val start = contentRange
                 ?.let { CONTENT_RANGE_START.find(it)?.groupValues?.get(1)?.toLongOrNull() }
-            start == null || start == offset
+            if (start == null) offset == 0L else start == offset
         }
         200 -> offset == 0L
         else -> false

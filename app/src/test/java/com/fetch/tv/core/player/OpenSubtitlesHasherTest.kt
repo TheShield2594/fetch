@@ -16,6 +16,9 @@ class OpenSubtitlesHasherTest {
         // A server that ignores Range answers 200 with the file's start.
         assertFalse(OpenSubtitlesHasher.rangeResponseUsable(200, null, 1000))
         assertFalse(OpenSubtitlesHasher.rangeResponseUsable(404, null, 1000))
+        // A 206 that does not say where its bytes start is not trusted for the tail.
+        assertFalse(OpenSubtitlesHasher.rangeResponseUsable(206, null, 1000))
+        assertFalse(OpenSubtitlesHasher.rangeResponseUsable(206, "garbage", 1000))
     }
 
     @Test

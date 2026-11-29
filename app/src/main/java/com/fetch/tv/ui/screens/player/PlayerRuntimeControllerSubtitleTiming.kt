@@ -9,6 +9,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runInterruptible
 import com.fetch.tv.core.player.SubtitleBodyBytes
 import com.fetch.tv.core.player.SubtitleCharsetDetector
 import com.fetch.tv.core.player.SubtitleHttpException
@@ -432,7 +435,8 @@ private suspend fun PlayerRuntimeController.executeSubtitleDownload(
         explicitHeaders = explicitHeaders
     )
 
-    val response = executeSubtitleRequestCancellable(request)
+    val (call, response) = executeSubtitleRequestCancellable(request)
+    val emptyContent = context.getString(com.fetch.tv.R.string.subtitle_download_empty_content)
     response.use {
         if (!response.isSuccessful) {
             throw SubtitleHttpException(
@@ -440,9 +444,9 @@ private suspend fun PlayerRuntimeController.executeSubtitleDownload(
                 context.getString(com.fetch.tv.R.string.subtitle_download_failed_http, response.code)
             )
         }
-        val emptyContent = context.getString(com.fetch.tv.R.string.subtitle_download_empty_content)
-        val rawBytes = response.body?.let { SubtitleBodyBytes.readLimited(it) }
-            ?: throw SubtitleContentException(emptyContent)
+        val rawBytes = cancellingCallOnCancel(call) {
+            response.body?.let { SubtitleBodyBytes.readLimited(it) }
+        } ?: throw SubtitleContentException(emptyContent)
         // A .srt.gz or a zipped pack served without Content-Encoding (#727).
         val bodyBytes = try {
             SubtitleBodyBytes.unwrap(rawBytes)
@@ -458,17 +462,44 @@ private suspend fun PlayerRuntimeController.executeSubtitleDownload(
     }
 }
 
-/** [executeSubtitleRequest], but cancelled with the calling coroutine (#727). */
+/**
+ * [executeSubtitleRequest], but cancelled with the calling coroutine (#727). Returns the call that
+ * answered, so the body read can cancel it too (see [cancellingCallOnCancel]).
+ */
 private suspend fun executeSubtitleRequestCancellable(
     request: Request,
     validated: OkHttpClient = subtitleHttpClient,
     permissive: OkHttpClient = subtitleUnvalidatedTlsHttpClient
-): okhttp3.Response =
+): Pair<okhttp3.Call, okhttp3.Response> =
     try {
-        validated.newCall(request).awaitResponse()
+        val call = validated.newCall(request)
+        call to call.awaitResponse()
     } catch (e: SSLException) {
-        permissive.newCall(request.withoutCredentialHeaders()).awaitResponse()
+        val call = permissive.newCall(request.withoutCredentialHeaders())
+        call to call.awaitResponse()
     }
+
+/**
+ * Runs the blocking [read] of [call]'s body, cancelling the call if the coroutine is cancelled
+ * meanwhile: once the headers are in, awaitResponse no longer cancels it, and a stalled body
+ * would otherwise hold the connection until the call timeout.
+ */
+private suspend fun <T> cancellingCallOnCancel(call: okhttp3.Call, read: () -> T): T = coroutineScope {
+    val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+    val watcher = launch {
+        try {
+            awaitCancellation()
+        } finally {
+            if (!finished.get()) call.cancel()
+        }
+    }
+    try {
+        runInterruptible(Dispatchers.IO) { read() }
+    } finally {
+        finished.set(true)
+        watcher.cancel()
+    }
+}
 
 private fun Subtitle.autoSyncTrackKey(): String = "$id|$url"
 

@@ -742,7 +742,9 @@ class FetchWebsiteSyncService @Inject constructor(
      * Merges this TV's API keys for the profile in [slot] with the website's
      * ([FetchProviderKeys.merge]), saves the result there when it differs, has [apply] put it on
      * this TV, and remembers it as the base for the next merge. [local] is read again for each
-     * attempt. Does nothing when the profile is locked and not unlocked here, or the website is
+     * attempt, and [apply] is given that reading beside the merged keys, so it can leave alone a
+     * key that was changed here while the save was on its way: the base then says what the
+     * website holds, and the next pass sends the newer one. Does nothing when the profile is locked and not unlocked here, or the website is
      * from before it kept keys.
      *
      * A save that races another device's (a 412) is merged again on the newer keys; a second in a
@@ -752,7 +754,7 @@ class FetchWebsiteSyncService @Inject constructor(
         slot: Int,
         names: Collection<String>,
         local: suspend () -> Map<String, String>,
-        apply: suspend (Map<String, String>) -> Unit
+        apply: suspend (read: Map<String, String>, merged: Map<String, String>) -> Unit
     ) {
         val remote = remoteFor(slot) ?: return
         val token = profileToken(remote.id)
@@ -765,7 +767,8 @@ class FetchWebsiteSyncService @Inject constructor(
                 if (error.code == "profile_verification_required" || error.status == 404 || error.status == 403) return
                 throw error
             }
-            val merged = FetchProviderKeys.merge(local(), current.keys, base, names, current.readable)
+            val read = local()
+            val merged = FetchProviderKeys.merge(read, current.keys, base, names, current.readable)
             if (merged.push) {
                 try {
                     client.putProviderKeys(remote.id, token, merged.remote, current.version)
@@ -774,7 +777,7 @@ class FetchWebsiteSyncService @Inject constructor(
                     return@repeat
                 }
             }
-            apply(merged.local)
+            apply(read, merged.local)
             store.saveProviderKeysBase(remote.id, JsonObject(merged.base.mapValues { JsonPrimitive(it.value) }).toString())
             return
         }

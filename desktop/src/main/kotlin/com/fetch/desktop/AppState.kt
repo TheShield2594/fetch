@@ -897,16 +897,19 @@ class AppState(
         providerKeyMutex.lock()
         try {
             val keys = { com.fetch.desktop.sync.ProviderKeySync.keysOf(settings) }
-            val merged = web.syncProviderKeys(profile.id, keys, providerKeyBase.load(server)) ?: return
-            if (merged.local != keys()) {
+            val scope = { id: String -> com.fetch.desktop.sync.ProviderKeyBaseStore.scope(server, id) }
+            val result = web.syncProviderKeys(profile.id, keys) { id -> providerKeyBase.load(scope(id)) } ?: return
+            // A key typed while the save was on its way keeps its newer value, and goes up next.
+            val after = com.fetch.desktop.sync.ProviderKeySync.afterSync(keys(), result.read, result.merged.local)
+            if (after != keys()) {
                 applyingFromServer = true
                 try {
-                    updateSettings { com.fetch.desktop.sync.ProviderKeySync.applyTo(it, merged.local) }
+                    updateSettings { com.fetch.desktop.sync.ProviderKeySync.applyTo(it, after) }
                 } finally {
                     applyingFromServer = false
                 }
             }
-            providerKeyBase.save(server, merged.base)
+            providerKeyBase.save(scope(result.profileId), result.merged.base)
         } finally {
             providerKeyMutex.unlock()
         }

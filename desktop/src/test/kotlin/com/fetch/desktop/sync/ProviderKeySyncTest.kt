@@ -96,13 +96,29 @@ class ProviderKeySyncTest {
     }
 
     @Test
-    fun `the base is kept per website and holds no key`() {
+    fun `a key changed here while a sync was on its way keeps its newer value`() {
+        val read = mapOf("tmdb_api_key" to "first", "mdblist_api_key" to "old")
+        val merged = mapOf("tmdb_api_key" to "first", "mdblist_api_key" to "from-website", "introdb_api_key" to "idb")
+        val now = mapOf("tmdb_api_key" to "second", "mdblist_api_key" to "old")
+        assertEquals(
+            mapOf("tmdb_api_key" to "second", "mdblist_api_key" to "from-website", "introdb_api_key" to "idb"),
+            ProviderKeySync.afterSync(now, read, merged)
+        )
+        // Cleared here meanwhile: stays cleared.
+        assertEquals(emptyMap<String, String>(), ProviderKeySync.afterSync(emptyMap(), mapOf("tmdb_api_key" to "first"), mapOf("tmdb_api_key" to "first")))
+    }
+
+    @Test
+    fun `the base is kept per website profile and holds no key`() {
         val file = File(Files.createTempDirectory("keys").toFile(), "synced-keys.json")
         val store = ProviderKeyBaseStore(file)
-        assertNull(store.load("http://web.test"))
-        store.save("http://web.test", base("tmdb_api_key" to "super-secret-key"))
-        assertEquals(base("tmdb_api_key" to "super-secret-key"), store.load("http://web.test"))
-        assertNull(store.load("http://other.test"))
+        val scope = ProviderKeyBaseStore.scope("http://web.test", "profile-a")
+        assertNull(store.load(scope))
+        store.save(scope, base("tmdb_api_key" to "super-secret-key"))
+        assertEquals(base("tmdb_api_key" to "super-secret-key"), store.load(scope))
+        // Another website, or another account's profile on the same one, starts over.
+        assertNull(store.load(ProviderKeyBaseStore.scope("http://other.test", "profile-a")))
+        assertNull(store.load(ProviderKeyBaseStore.scope("http://web.test", "profile-b")))
         assertFalse(file.readText().contains("super-secret-key"))
     }
 }

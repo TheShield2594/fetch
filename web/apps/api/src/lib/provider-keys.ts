@@ -31,7 +31,7 @@ export const providerKeysProblem = (value: unknown): string | null => {
   if (entries.length > MAX_PROVIDER_KEYS) return `must hold at most ${MAX_PROVIDER_KEYS} keys`;
   for (const [name, key] of entries) {
     if (!NAME_PATTERN.test(name)) return `has a name that isn't lowercase letters, digits, "_", "." or "-": ${JSON.stringify(name.slice(0, 80))}`;
-    if (typeof key !== "string" || key.length === 0) return `.${name} must be a non-empty string (leave a key out to remove it)`;
+    if (typeof key !== "string" || key.trim().length === 0) return `.${name} must be a non-empty string (leave a key out to remove it)`;
     if (key.length > MAX_PROVIDER_KEY_LENGTH) return `.${name} must be at most ${MAX_PROVIDER_KEY_LENGTH} characters`;
   }
   return null;

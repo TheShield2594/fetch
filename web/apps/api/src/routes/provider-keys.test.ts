@@ -102,6 +102,7 @@ describe("provider keys", () => {
   it.each([
     ["a name with capitals", { TMDB: "k" }],
     ["an empty key", { tmdb_api_key: "" }],
+    ["a key of spaces", { tmdb_api_key: "   " }],
     ["a key that isn't a string", { tmdb_api_key: 5 }],
     ["a key that is too long", { tmdb_api_key: "k".repeat(4097) }],
     ["too many keys", Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`key_${i}`, "k"]))],

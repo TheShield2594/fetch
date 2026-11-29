@@ -108,11 +108,12 @@ class EmbeddedMpvTest {
         assumeTrue("libmpv not installed", LibMpv.available)
         val file = clip(4)
         assumeTrue("ffmpeg not installed", file != null)
-        val extra = listOf("--no-audio", "--no-such-option=1", "--vo=null", "--demuxer-max-bytes=20MiB")
+        // A value mpv took before it started doesn't excuse a second, bad value for the same option.
+        val extra = listOf("--no-audio", "--no-such-option=1", "--vo=null", "--demuxer-max-bytes=20MiB", "--volume=35", "--volume=bad")
         EmbeddedMpv.create(preferGpu = false, startupOptions = extra).use { player ->
             val refused = player.load(file!!.absolutePath, "Test", null, listOf("--ao=null", "--hwdec=no") + extra, emptyMap())
             // The picture still goes to Fetch's window, and the option that would move it is named.
-            assertEquals(setOf("--no-such-option=1", "--vo=null"), refused.toSet())
+            assertEquals(setOf("--no-such-option=1", "--vo=null", "--volume=bad"), refused.toSet())
             withTimeout(15_000) { while (player.frame() == null) { kotlinx.coroutines.delay(50); flushUi() } }
             assertEquals("no", player.property("aid"))
         }

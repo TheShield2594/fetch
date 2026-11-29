@@ -21,7 +21,11 @@ import javax.inject.Singleton
  *
  * The TV has no TMDB key setting of its own, so one a computer saved is left on the website as
  * it is. The IntroDB key is one for the whole TV rather than per profile: it syncs with
- * whichever profile is active, like the other two.
+ * whichever profile the pass is for, like the other two.
+ *
+ * A pass is for one profile from start to finish. It reads and writes that profile's own
+ * settings by its id, never "the active profile's", so switching profiles while it runs can
+ * neither send one profile's keys to another's account nor leave the pass waiting.
  */
 @Singleton
 class ProviderKeySyncService @Inject constructor(
@@ -31,45 +35,47 @@ class ProviderKeySyncService @Inject constructor(
     private val animeSkipSettings: AnimeSkipSettingsDataStore,
     private val skipMarkerSettings: SkipMarkerSettingsDataStore
 ) {
-    private val keys: Flow<ProfileKeys> = combine(
+    /**
+     * Emits when a key changes on this TV (or the profile does), after the ones it starts with.
+     * Only a reason to run a pass: the pass reads the keys itself.
+     */
+    val localChanges: Flow<Unit> = combine(
         profileManager.activeProfileId,
-        mdbListSettings.settings,
+        mdbListSettings.settings.map { it.apiKey },
         animeSkipSettings.clientId,
         skipMarkerSettings.introDbApiKey
-    ) { profileId, mdbList, animeSkipClientId, introDbApiKey ->
-        ProfileKeys(profileId, providerKeysOf(mdbList.apiKey, animeSkipClientId, introDbApiKey))
-    }.distinctUntilChanged()
+    ) { profileId, mdbListApiKey, animeSkipClientId, introDbApiKey ->
+        profileId to providerKeysOf(mdbListApiKey, animeSkipClientId, introDbApiKey)
+    }.distinctUntilChanged().drop(1).map { }
 
-    /** Emits when a key changes on this TV (or the profile does), after the ones it starts with. */
-    val localChanges: Flow<Unit> = keys.drop(1).map { }
-
-    /**
-     * Merges the active profile's keys with the website's and applies the result here. A profile
-     * switched away from in the meantime is left alone: its own pass follows the switch.
-     */
+    /** Merges the active profile's keys with the website's and applies the result to that profile. */
     suspend fun syncActiveProfile() {
         val slot = profileManager.activeProfileId.value
         websiteSync.get().syncProviderKeys(
             slot = slot,
             names = TV_PROVIDER_KEY_NAMES,
-            local = { keys.first { it.profileId == slot }.keys },
-            apply = { merged ->
-                if (profileManager.activeProfileId.value != slot) return@syncProviderKeys
-                val current = keys.first { it.profileId == slot }.keys
+            local = { keysOf(slot) },
+            apply = { read, merged ->
                 TV_PROVIDER_KEY_NAMES.forEach { name ->
-                    val value = merged[name].orEmpty()
-                    if (value == current[name].orEmpty()) return@forEach
+                    val was = read[name].orEmpty()
+                    val now = merged[name].orEmpty()
+                    if (was == now) return@forEach
+                    // Only over the value that was merged: a key typed since stays, and goes up next pass.
                     when (name) {
-                        FetchProviderKeys.MDBLIST -> mdbListSettings.setApiKey(value)
-                        FetchProviderKeys.ANIME_SKIP -> animeSkipSettings.setClientId(value)
-                        FetchProviderKeys.INTRODB -> skipMarkerSettings.setIntroDbApiKey(value)
+                        FetchProviderKeys.MDBLIST -> mdbListSettings.replaceApiKey(slot, was, now)
+                        FetchProviderKeys.ANIME_SKIP -> animeSkipSettings.replaceClientId(slot, was, now)
+                        FetchProviderKeys.INTRODB -> skipMarkerSettings.replaceIntroDbApiKey(was, now)
                     }
                 }
             }
         )
     }
 
-    private data class ProfileKeys(val profileId: Int, val keys: Map<String, String>)
+    private suspend fun keysOf(slot: Int): Map<String, String> = providerKeysOf(
+        mdbListApiKey = mdbListSettings.apiKey(slot),
+        animeSkipClientId = animeSkipSettings.clientId(slot),
+        introDbApiKey = skipMarkerSettings.introDbApiKey.first()
+    )
 }
 
 /** The keys the TV has a setting for. */

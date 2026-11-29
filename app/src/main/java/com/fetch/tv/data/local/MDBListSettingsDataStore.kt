@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.domain.model.MDBListSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -68,6 +69,24 @@ class MDBListSettingsDataStore @Inject constructor(
 
     suspend fun setApiKey(apiKey: String) {
         store(profileManager.currentProfileId()).edit { it[apiKeyKey] = apiKey.trim() }
+    }
+
+    /** [profileId]'s API key, whichever profile is active (key sync names the profile it is for). */
+    suspend fun apiKey(profileId: Int): String = store(profileId).data.first()[apiKeyKey].orEmpty()
+
+    /**
+     * Sets [profileId]'s API key to [apiKey] if it is still [expected], in one edit, so a key typed
+     * while a sync was on its way isn't put back. False when it had changed.
+     */
+    suspend fun replaceApiKey(profileId: Int, expected: String, apiKey: String): Boolean {
+        var replaced = false
+        store(profileId).edit { prefs ->
+            if (prefs[apiKeyKey].orEmpty().trim() == expected.trim()) {
+                prefs[apiKeyKey] = apiKey.trim()
+                replaced = true
+            }
+        }
+        return replaced
     }
 
     suspend fun setShowTrakt(enabled: Boolean) {

@@ -711,8 +711,9 @@ class FetchWebsiteState(
     }
 
     fun cancelPairing() {
+        // The cancelled job stays the recorded one: it then still counts as the owner while it
+        // unwinds, unless a replacement has started, whose code it must not hide ([ownsPairing]).
         pairingJob?.cancel()
-        pairingJob = null
         resetPairing()
     }
 
@@ -889,7 +890,6 @@ class FetchWebsiteState(
         save(file.copy(session = null, signedOutByWebsite = true))
         forgetProfiles()
         pairingJob?.cancel()
-        pairingJob = null
         resetPairing()
     }
 

@@ -56,6 +56,12 @@ class FetchProviderKeysTest {
         assertEquals(emptyMap<String, String>(), blank.local)
         assertFalse(blank.push)
 
+        // A blank key on the website doesn't replace a real one here, and is tidied away.
+        val blankThere = FetchProviderKeys.merge(mapOf("mdblist_api_key" to "m"), mapOf("mdblist_api_key" to "  "), null, tv)
+        assertEquals(mapOf("mdblist_api_key" to "m"), blankThere.local)
+        assertEquals(mapOf("mdblist_api_key" to "m"), blankThere.remote)
+        assertTrue(blankThere.push)
+
         val unreadable = FetchProviderKeys.merge(mapOf("mdblist_api_key" to "m"), emptyMap(), base("mdblist_api_key" to "m"), tv, remoteReadable = false)
         assertEquals(mapOf("mdblist_api_key" to "m"), unreadable.local)
         assertTrue(unreadable.push)

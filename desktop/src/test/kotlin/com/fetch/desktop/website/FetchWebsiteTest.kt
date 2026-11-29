@@ -204,6 +204,35 @@ class FetchWebsiteTest {
     }
 
     @Test
+    fun `a pairing cancelled for a replacement doesn't hide the replacement's code`() = runBlocking {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        var starts = 0
+        val fake = FakeHttp { request ->
+            val path = request.url.encodedPath
+            when {
+                path.endsWith("/health") -> 200 to """{"status":"ok","service":"api"}"""
+                path.endsWith("pair/start") -> {
+                    // The first pairing is still inside its request when it is cancelled and replaced.
+                    if (++starts == 1) gate.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    200 to """{"code":"CODE-000$starts","pollSecret":"s","expiresAt":"2999-01-01T00:00:00Z","intervalSec":1}"""
+                }
+                else -> 404 to "{}"
+            }
+        }
+        val website = FetchWebsiteState(tempStore(), fake.client)
+        website.startPairing("http://web.test:7000")
+        kotlinx.coroutines.withTimeout(5_000) { while (starts == 0) kotlinx.coroutines.delay(20) }
+        website.cancelPairing()
+        website.startPairing("http://web.test:7000")
+        kotlinx.coroutines.withTimeout(5_000) { while (website.pairing !is WebsitePairing.ShowingCode) kotlinx.coroutines.delay(20) }
+        // The cancelled one unwinds now, with the replacement already showing its code.
+        gate.countDown()
+        kotlinx.coroutines.delay(500)
+        assertEquals("CODE-0002", (website.pairing as WebsitePairing.ShowingCode).code)
+        website.cancelPairing()
+    }
+
+    @Test
     fun `leaving the page forgets a failure but keeps what was typed (#893)`() = runBlocking {
         val website = FetchWebsiteState(tempStore(), FakeHttp { 503 to "{}" }.client)
         website.manualEntry = true

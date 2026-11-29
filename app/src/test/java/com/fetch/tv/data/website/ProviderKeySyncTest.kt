@@ -35,7 +35,10 @@ class ProviderKeySyncTest {
     /** Runs a sync of [local] and returns what it applied on the TV, or null when it applied nothing. */
     private fun sync(local: Map<String, String>): Map<String, String>? = runBlocking {
         var applied: Map<String, String>? = null
-        service().syncProviderKeys(1, TV_PROVIDER_KEY_NAMES, local = { local }, apply = { applied = it })
+        service().syncProviderKeys(1, TV_PROVIDER_KEY_NAMES, local = { local }, apply = { read, merged ->
+            assertEquals("apply is told what was merged", local, read)
+            applied = merged
+        })
         applied
     }
 

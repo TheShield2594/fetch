@@ -301,7 +301,7 @@ class EmbeddedMpv private constructor(
             if (name !in optionDefaults) optionDefaults[name] = getString("options/$name")
             setNow += name
             // Taken when mpv started and not changeable since: already in effect, not refused.
-            if (trySet(name, value) < 0 && name !in startupApplied) rejected += written
+            if (trySet(name, value) < 0 && (name to value) !in startupApplied) rejected += written
         }
         options.forEach { option ->
             val (name, value) = parseOption(option)
@@ -347,8 +347,8 @@ class EmbeddedMpv private constructor(
         return (startupRejected + rejected).distinct()
     }
 
-    /** Options given to [create] that mpv took before it started; [load] doesn't count them refused. */
-    private var startupApplied: Set<String> = emptySet()
+    /** Options (name and value) given to [create] that mpv took before it started; [load] doesn't count those refused. */
+    private var startupApplied: Set<Pair<String, String>> = emptySet()
 
     /** Options given to [create] that mpv refused, as written; reported with each [load]'s. */
     private var startupRejected: List<String> = emptyList()
@@ -482,13 +482,14 @@ class EmbeddedMpv private constructor(
         // Installed under the same lock as the cleanup below, so an older follow's cleanup can't drop it.
         synchronized(followLock) { this.onPosition = handler }
         val reachedEnd = try {
-            done.await()
+            // The last sample is handed over before this follow counts as ended ([awaitFollowsEnded]).
+            done.await().also { last?.let(onSample) }
         } finally {
             // Only this follow's own handler: the next file's follow may have put its own in already.
             synchronized(followLock) { if (this.onPosition === handler) this.onPosition = null }
             activeFollows.decrementAndGet()
         }
-        return MpvProgress.Ending(last?.also(onSample), reachedEnd)
+        return MpvProgress.Ending(last, reachedEnd)
     }
 
     /**
@@ -805,14 +806,14 @@ class EmbeddedMpv private constructor(
                 "hwdec" to "auto-copy-safe",
                 "osd-level" to "1"
             ).forEach { (k, v) -> lib.mpv_set_option_string(ctx, k, v) }
-            val applied = mutableSetOf<String>()
+            val applied = mutableSetOf<Pair<String, String>>()
             val refused = mutableListOf<String>()
             startupOptions.forEach { option ->
                 val (name, value) = parseOption(option)
                 when {
                     name in LOAD_ONLY_OPTIONS -> Unit
                     name in RESERVED_OPTIONS -> refused += option
-                    lib.mpv_set_option_string(ctx, name, value) >= 0 -> applied += name
+                    lib.mpv_set_option_string(ctx, name, value) >= 0 -> applied += name to value
                     // Not refused yet: load tries it as a property, and reports it if that fails too.
                     else -> Unit
                 }

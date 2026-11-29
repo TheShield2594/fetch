@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
-import { openProviderKeys } from "./provider-keys.js";
+import { openProviderKeys, sealProviderKeys, sealedProviderKeys } from "./provider-keys.js";
 import {
   SECRET_CONTEXT,
   decryptSecret,
@@ -139,10 +139,23 @@ export const encryptStoredSecrets = async (logger: FastifyBaseLogger): Promise<S
     );
   }
 
-  // A profile's synced API keys are only ever written encrypted too; one this
-  // key can't open reaches no device until a device saves its keys again.
+  // A profile's synced API keys: one this key can't open reaches no device until a device saves its keys again.
   for (const document of await prisma.profileDocument.findMany({ where: { kind: "provider-keys" } })) {
-    if (openProviderKeys(document.document) === null) sweep.unreadable.push("A profile's synced API keys");
+    const keys = openProviderKeys(document.document);
+    if (keys === null) {
+      sweep.unreadable.push("A profile's synced API keys");
+      continue;
+    }
+    // Saved while this server had no encryption key (development): sealed now, like the rest.
+    // The version stays, since nothing a device would merge has changed.
+    const sealed = sealedProviderKeys(document.document);
+    if (sealed !== null && !isEncryptedSecret(sealed)) {
+      await prisma.profileDocument.update({
+        where: { profileId_kind: { profileId: document.profileId, kind: "provider-keys" } },
+        data: { document: sealProviderKeys(keys) },
+      });
+      sweep.encrypted += 1;
+    }
   }
 
   // Two-factor secrets are only ever written encrypted, so there is nothing to

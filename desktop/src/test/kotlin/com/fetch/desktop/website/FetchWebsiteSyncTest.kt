@@ -282,7 +282,7 @@ class FetchWebsiteSyncTest {
     @Test
     fun `a new computer takes the website's API keys and sends nothing`() = runBlocking {
         val fake = keysFake("""{"keys":{"tmdb_api_key":"t","mdblist_api_key":"m","tv_only_key":"x"},"readable":true,"version":2}""")
-        val merged = paired(fake).sync.syncProviderKeys(1, { emptyMap() }, base = null)!!
+        val merged = paired(fake).sync.syncProviderKeys(1, { emptyMap() }) { null }!!.merged
         assertEquals(mapOf("tmdb_api_key" to "t", "mdblist_api_key" to "m"), merged.local)
         assertTrue(fake.sent.none { it.request.method == "PUT" })
     }
@@ -290,7 +290,7 @@ class FetchWebsiteSyncTest {
     @Test
     fun `a key typed here is saved on the website beside the keys only a TV has`() = runBlocking {
         val fake = keysFake("""{"keys":{"tv_only_key":"x"},"readable":true,"version":2}""")
-        val merged = paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }, base = emptyMap())!!
+        val merged = paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }) { emptyMap() }!!.merged
         assertEquals(mapOf("tmdb_api_key" to "mine"), merged.local)
         val put = fake.sent.single { it.request.method == "PUT" }
         assertEquals("\"2\"", put.request.header("If-Match"))
@@ -313,7 +313,7 @@ class FetchWebsiteSyncTest {
                 else -> 404 to "{}"
             }
         }
-        val merged = paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }, base = emptyMap())!!
+        val merged = paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }) { emptyMap() }!!.merged
         assertEquals(mapOf("tmdb_api_key" to "mine", "mdblist_api_key" to "theirs"), merged.local)
         val sent = fake.sent.filter { it.request.method == "PUT" }
         assertEquals(listOf("\"3\"", "\"4\""), sent.map { it.request.header("If-Match") })
@@ -321,11 +321,21 @@ class FetchWebsiteSyncTest {
     }
 
     @Test
+    fun `the last-synced keys are looked up for the website profile the sync is for`() = runBlocking {
+        val fake = keysFake("""{"keys":{},"readable":true,"version":2}""")
+        val asked = mutableListOf<String>()
+        val result = paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }) { id -> asked += id; null }!!
+        assertEquals(listOf("p-main"), asked)
+        assertEquals("p-main", result.profileId)
+        assertEquals(mapOf("tmdb_api_key" to "mine"), result.read)
+    }
+
+    @Test
     fun `a website from before it kept API keys is left alone`() = runBlocking {
         val fake = FakeHttp { request ->
             if (request.url.encodedPath == "/devices/me/profiles") 200 to profilesJson else 404 to """{"error":"Not found"}"""
         }
-        assertNull(paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }, base = null))
+        assertNull(paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }) { null })
         assertTrue(fake.sent.none { it.request.method == "PUT" })
     }
 

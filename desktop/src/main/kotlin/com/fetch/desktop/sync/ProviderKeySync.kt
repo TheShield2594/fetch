@@ -47,6 +47,13 @@ object ProviderKeySync {
         )
     )
 
+    /**
+     * The keys to have after a sync: [merged] for each name still holding the value that was
+     * merged ([read]), and [now] for one changed here since, which the next sync sends.
+     */
+    fun afterSync(now: Map<String, String>, read: Map<String, String>, merged: Map<String, String>): Map<String, String> =
+        NAMES.mapNotNull { name -> (if (now[name] == read[name]) merged[name] else now[name])?.let { name to it } }.toMap()
+
     /** [FetchProviderKeys.merge] for the keys this app has settings for; the TV app merges the same way. */
     fun merge(
         local: Map<String, String>,
@@ -60,22 +67,28 @@ object ProviderKeySync {
 
 /**
  * A profile's `synced-keys.json`: the [ProviderKeySync.fingerprint] of each key as the last sync
- * with the website left it, by website address so pairing with another website starts over.
+ * left it, for one website profile ([scope]: the website's address and that profile's id). Pairing
+ * with another website, or another account on the same one, is a different scope and starts over
+ * as a first sync, which clears nothing.
  */
 class ProviderKeyBaseStore(private val file: File) {
     @Serializable
-    private data class Saved(val server: String = "", val fingerprints: Map<String, String> = emptyMap())
+    private data class Saved(val scope: String = "", val fingerprints: Map<String, String> = emptyMap())
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
-    /** The fingerprints last synced with [server], or null when there are none. */
-    fun load(server: String): Map<String, String>? {
+    /** The fingerprints last synced within [scope], or null when there are none. */
+    fun load(scope: String): Map<String, String>? {
         if (!file.exists()) return null
         val saved = runCatching { json.decodeFromString(Saved.serializer(), file.readText()) }.getOrNull() ?: return null
-        return saved.fingerprints.takeIf { saved.server == server }
+        return saved.fingerprints.takeIf { saved.scope == scope }
     }
 
-    fun save(server: String, fingerprints: Map<String, String>) {
-        PrivateFiles.writeText(file, json.encodeToString(Saved.serializer(), Saved(server, fingerprints)))
+    fun save(scope: String, fingerprints: Map<String, String>) {
+        PrivateFiles.writeText(file, json.encodeToString(Saved.serializer(), Saved(scope, fingerprints)))
+    }
+
+    companion object {
+        fun scope(serverUrl: String, websiteProfileId: String): String = "$serverUrl#$websiteProfileId"
     }
 }

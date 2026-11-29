@@ -49,7 +49,8 @@ object FetchProviderKeys {
         names: Collection<String>,
         remoteReadable: Boolean = true,
     ): Merged {
-        val theirs = if (remoteReadable) remote else emptyMap()
+        // A blank value is no key, on either side: it never replaces one, nor is it kept.
+        val theirs = if (remoteReadable) remote.filterValues { it.isNotBlank() } else emptyMap()
         val known = if (remoteReadable) base else null
         val result = names.mapNotNull { name ->
             val mine = local[name]?.takeIf { it.isNotBlank() }
@@ -60,7 +61,7 @@ object FetchProviderKeys {
         return Merged(
             local = result,
             remote = saved,
-            push = saved != theirs || !remoteReadable && saved.isNotEmpty(),
+            push = saved != remote || !remoteReadable && saved.isNotEmpty(),
             base = result.mapValues { fingerprint(it.value) },
         )
     }

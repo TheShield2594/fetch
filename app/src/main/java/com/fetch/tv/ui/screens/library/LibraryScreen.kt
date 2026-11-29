@@ -1098,8 +1098,9 @@ private fun LibrarySelectorsRow(
             }
         )
 
-        // Select before More filters, so opening Genre and Year never pushes it off the row.
-        LibrarySelectButton(
+        // Select before More filters, so opening Genre and Year never pushes it off the row. A chip
+        // like the filters beside it, not the header's icon button.
+        LibrarySelectChip(
             active = selectionActive,
             enabled = selectionEnabled,
             onClick = onToggleSelection,

@@ -152,6 +152,7 @@ class AdvancedSettingsViewModel @Inject constructor(
     }
 
     /** Measures [url] alone and then over 1, 4, 8 and 16 parallel connections. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun runStreamSpeedTest(url: String, headers: Map<String, String>) {
         if (streamSpeedTestJob?.isActive == true) return
         _streamSpeedTest.value = StreamSpeedTestState(phase = StreamSpeedTestPhase.BASELINE)

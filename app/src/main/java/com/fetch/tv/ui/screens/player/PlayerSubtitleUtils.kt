@@ -210,6 +210,28 @@ internal object PlayerSubtitleUtils {
         "indonesia", "indonesian", "bahasa indonesia"
     )
 
+    /**
+     * Whether a track's codec / MIME names ASS or SSA: Media3 `text/x-ssa`, Matroska `S_TEXT/ASS`,
+     * mpv `ass`, or the "SSA" label the track list shows. Comma-separated codec lists are split.
+     * Matching whole tokens only, so a title or codec like "Classic" or "bass" never counts (#718).
+     */
+    fun isAssCodec(codec: String?): Boolean {
+        if (codec.isNullOrBlank()) return false
+        return codec.split(',').any { part ->
+            val token = part.trim().lowercase()
+            token == "ass" || token == "ssa" ||
+                token == MimeTypes.TEXT_SSA ||
+                token == "s_text/ass" || token == "s_text/ssa" ||
+                token.endsWith("/x-ssa") || token.endsWith("/x-ass")
+        }
+    }
+
+    /** Whether a subtitle URL's path (not its host or query) ends in `.ass` / `.ssa` (#718). */
+    fun isAssSubtitleUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return mimeTypeFromUrl(url) == MimeTypes.TEXT_SSA
+    }
+
     fun mimeTypeFromUrl(url: String): String {
         val normalizedPath = url
             .substringBefore('#')

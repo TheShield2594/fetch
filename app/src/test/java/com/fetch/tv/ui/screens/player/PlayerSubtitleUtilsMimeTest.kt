@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.player
 
 import androidx.media3.common.MimeTypes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -114,5 +115,21 @@ class PlayerSubtitleUtilsMimeTest {
         assertEquals("es-419", PlayerSubtitleUtils.normalizeLanguageCode("spl"))
         assertTrue(PlayerSubtitleUtils.matchesLanguageCode("spn", "es"))
         assertTrue(PlayerSubtitleUtils.matchesLanguageCode("SPN", "es"))
+    }
+
+    @Test
+    fun assDetection_usesCodecAndUrlPathOnly() {
+        assertTrue(PlayerSubtitleUtils.isAssCodec("SSA"))
+        assertTrue(PlayerSubtitleUtils.isAssCodec("ass"))
+        assertTrue(PlayerSubtitleUtils.isAssCodec(MimeTypes.TEXT_SSA))
+        assertTrue(PlayerSubtitleUtils.isAssCodec("S_TEXT/ASS"))
+        assertFalse(PlayerSubtitleUtils.isAssCodec("SRT"))
+        assertFalse(PlayerSubtitleUtils.isAssCodec("Classic"))
+        assertFalse(PlayerSubtitleUtils.isAssCodec(null))
+
+        assertTrue(PlayerSubtitleUtils.isAssSubtitleUrl("https://x/a.ass?token=1"))
+        assertTrue(PlayerSubtitleUtils.isAssSubtitleUrl("https://x/a.SSA"))
+        assertFalse(PlayerSubtitleUtils.isAssSubtitleUrl("https://cdn.assets.example/x.srt"))
+        assertFalse(PlayerSubtitleUtils.isAssSubtitleUrl("https://x/download/12345"))
     }
 }

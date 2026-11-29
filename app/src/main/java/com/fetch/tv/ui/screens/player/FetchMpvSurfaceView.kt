@@ -538,7 +538,7 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
                 ?.trim()
                 ?.lowercase(Locale.US)
                 ?: return false
-            return codec.contains("ass") || codec.contains("ssa")
+            return PlayerSubtitleUtils.isAssCodec(codec)
         }
         return false
     }

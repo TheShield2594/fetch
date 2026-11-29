@@ -2283,23 +2283,14 @@ private fun PlayerView.isAssOrSsaSubtitleSelected(): Boolean {
             for (index in 0 until group.length) {
                 if (!group.isTrackSelected(index)) continue
                 val format = group.getTrackFormat(index)
-                if (format.sampleMimeType == androidx.media3.common.MimeTypes.TEXT_SSA) return true
-                val hasAssCodec = format.codecs
-                    ?.split(',')
-                    ?.asSequence()
-                    ?.map { it.trim().lowercase(java.util.Locale.US) }
-                    ?.any { codec ->
-                        codec == androidx.media3.common.MimeTypes.TEXT_SSA ||
-                            codec == "s_text/ass" ||
-                            codec == "s_text/ssa" ||
-                            codec.endsWith("/x-ssa")
-                    } == true
+                if (PlayerSubtitleUtils.isAssCodec(format.sampleMimeType)) return true
+                val hasAssCodec = PlayerSubtitleUtils.isAssCodec(format.codecs)
                 if (hasAssCodec) return true
             }
         }
     }
     val sidecarKey = subtitleView?.getTag(R.id.player_view_sidecar_generation_tag) as? String
-    if (sidecarKey != null && (sidecarKey.contains(".ass", ignoreCase = true) || sidecarKey.contains(".ssa", ignoreCase = true))) {
+    if (PlayerSubtitleUtils.isAssSubtitleUrl(sidecarKey)) {
         return true
     }
     return false

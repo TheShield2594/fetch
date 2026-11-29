@@ -62,6 +62,7 @@ import com.fetch.tv.core.util.runSuspendCatching
  * it ([browseFittedCardWidth]) without changing size when the header folds. [layoutKey] (a tab, a
  * filter set) starts that measurement afresh, for a header that is shorter or taller there.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun BrowseScaffold(
     title: String?,

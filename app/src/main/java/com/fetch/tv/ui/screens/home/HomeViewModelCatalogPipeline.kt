@@ -1,5 +1,7 @@
 package com.fetch.tv.ui.screens.home
 
+import com.fetch.tv.domain.model.isBuiltInHomeRowKey
+
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.R
@@ -78,9 +80,12 @@ internal fun HomeViewModel.loadDisabledHomeCatalogPreferencePipeline() {
         layoutPreferenceDataStore.disabledHomeCatalogKeys.collectLatest { keys ->
             val newKeys = keys.toSet()
             if (newKeys == disabledHomeCatalogKeys) return@collectLatest
+            // Turning a built-in row (#815) on or off changes no catalog, so nothing reloads.
+            val catalogsChanged = newKeys.filterNot(::isBuiltInHomeRowKey).toSet() !=
+                disabledHomeCatalogKeys.filterNot(::isBuiltInHomeRowKey).toSet()
             disabledHomeCatalogKeys = newKeys
             rebuildCatalogOrder(addonsCache)
-            if (addonsCache.isNotEmpty()) {
+            if (catalogsChanged && addonsCache.isNotEmpty()) {
                 loadAllCatalogsPipeline(addonsCache)
             } else {
                 scheduleUpdateCatalogRows()
@@ -174,7 +179,7 @@ internal suspend fun HomeViewModel.loadAllCatalogsPipeline(
 
     // On reload (not first load), keep existing UI data visible while new
     // catalogs load in the background to avoid a flash of empty content.
-    val isReload = _uiState.value.catalogRows.isNotEmpty() || _uiState.value.homeRows.isNotEmpty()
+    val isReload = _uiState.value.catalogRows.isNotEmpty() || _uiState.value.homeRows.any { it !is HomeRow.BuiltIn }
     if (!isReload) {
         _uiState.update { it.copy(isLoading = true, error = null, errorKind = null, installedAddonsCount = addons.size) }
         synchronized(catalogStateLock) {
@@ -583,6 +588,12 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
         }
         for (key in orderedKeys) {
             if (key in disabledHomeCatalogKeys) continue
+            // A built-in row (#815) only marks its place; the presentation fills it.
+            val builtIn = com.fetch.tv.domain.model.HomeBuiltInRow.fromKey(key)
+            if (builtIn != null) {
+                add(HomeRow.BuiltIn(builtIn))
+                continue
+            }
             val collectionEntry = collectionsSnapshot[key]
             if (collectionEntry != null) {
                 if (!collectionEntry.pinToTop && addedCollectionIds.add(collectionEntry.id)) {
@@ -627,7 +638,8 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
     // Only rows Home can draw count: a catalog that loaded empty is not on screen, so it must not
     // hide the error and Retry when the others failed (#798). Placeholders, collections and
     // approved rows are all in computedHomeRows.
-    val hasContent = computedHomeRows.isNotEmpty() || displayRows.any { it.items.isNotEmpty() }
+    // A built-in row is only a slot and may well be empty, so it doesn't count either.
+    val hasContent = computedHomeRows.any { it !is HomeRow.BuiltIn } || displayRows.any { it.items.isNotEmpty() }
 
     _uiState.update { state ->
         // With nothing to show once every load has settled, a failed catalog means the load

@@ -236,6 +236,18 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
     }
 }
 
+/** What Home's extra rows read besides uiState: Ready tonight, YouTube, the filter and #815's rows. */
+private const val HOUR_MS = 60L * 60L * 1000L
+
+private data class HomeExtraRowSources(
+    val readyWatchlist: List<com.fetch.tv.domain.model.LibraryEntry>,
+    val youTubeVideos: List<com.fetch.tv.data.youtube.YouTubeVideo>,
+    val contentFilter: HomeContentFilter,
+    val watchlist: List<com.fetch.tv.domain.model.LibraryEntry>,
+    val chartKeys: Set<String>,
+    val approvedTitlesOnly: Boolean
+)
+
 private data class ContinueWatchingPosterInput(
     val enabled: Boolean,
     val pattern: String,
@@ -294,11 +306,32 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
             _currentLocaleTag,
             posterOverlay,
             bestMatches,
-            combine(readyWatchlistCandidates, youTubeRow.videos, homeContentFilter) { watchlist, videos, filter ->
-                Triple(watchlist, videos, filter)
+            combine(
+                readyWatchlistCandidates,
+                youTubeRow.videos,
+                homeContentFilter,
+                homeWatchlistEntries,
+                combine(
+                    layoutPreferenceDataStore.chartHomeCatalogKeys.onStart { emit(emptySet()) },
+                    approvedTitlesOnlyMode.onStart { emit(false) }
+                ) { chartKeys, approvedOnly -> chartKeys to approvedOnly }
+            ) { readyWatchlist, videos, filter, watchlist, (chartKeys, approvedOnly) ->
+                HomeExtraRowSources(readyWatchlist, videos, filter, watchlist, chartKeys, approvedOnly)
             }
-        ) { state, localeTag, overlay, entries, (watchlist, youTubeVideos, contentFilter) ->
-                val readyKeys = readyBestMatchKeys(entries, System.currentTimeMillis())
+        ) { state, localeTag, overlay, entries, sources ->
+                val watchlist = sources.readyWatchlist
+                val youTubeVideos = sources.youTubeVideos
+                val contentFilter = sources.contentFilter
+                val nowMs = System.currentTimeMillis()
+                val readyKeys = readyBestMatchKeys(entries, nowMs)
+                // New episodes reads Continue Watching's next-up cards: the followed shows and the
+                // first episode of each not watched yet (#815). Re-read on each readiness tick,
+                // so a card past the seven days leaves the row.
+                val newEpisodes = personalRowItems(
+                    items = newEpisodeItems(overlay.continueWatchingItems + overlay.upcomingItems, nowMs),
+                    kidsHome = state.kidsHome,
+                    approvedTitlesOnly = sources.approvedTitlesOnly
+                ) { parentalControls.isAllowed(it.certificationQuery()) }
                 ModernHomePresentationInput(
                     homeRows = state.homeRows,
                     catalogRows = state.catalogRows,
@@ -313,6 +346,14 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                         exceptKeys = overlay.continueWatchingItems.mapNotNull { it.bestMatchKey() }.toSet()
                     ),
                     youTubeVideos = youTubeVideos,
+                    watchlistEntries = sources.watchlist,
+                    newEpisodeItems = newEpisodes,
+                    chartRowKeys = if (personalRowsAllowed(state.kidsHome, sources.approvedTitlesOnly)) {
+                        sources.chartKeys
+                    } else {
+                        emptySet()
+                    },
+                    nowMs = nowMs,
                     kidsHome = state.kidsHome,
                     useLandscapePosters = state.modernLandscapePostersEnabled,
                     showCatalogTypeSuffix = state.catalogTypeSuffixEnabled,
@@ -336,6 +377,11 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     && old.readyTonightItems == new.readyTonightItems
                     && old.readyWatchlistMovies == new.readyWatchlistMovies
                     && old.youTubeVideos == new.youTubeVideos
+                    && old.watchlistEntries == new.watchlistEntries
+                    && old.newEpisodeItems == new.newEpisodeItems
+                    && old.chartRowKeys == new.chartRowKeys
+                    // New episodes' "Aired today" must turn to "Aired yesterday" overnight.
+                    && (old.newEpisodeItems.isEmpty() || old.nowMs / HOUR_MS == new.nowMs / HOUR_MS)
                     && old.kidsHome == new.kidsHome
                     && old.useLandscapePosters == new.useLandscapePosters
                     && old.showCatalogTypeSuffix == new.showCatalogTypeSuffix

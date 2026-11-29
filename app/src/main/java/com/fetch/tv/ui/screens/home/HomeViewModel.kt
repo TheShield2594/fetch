@@ -212,6 +212,34 @@ class HomeViewModel @Inject constructor(
             .distinctUntilChanged()
     }
 
+    /**
+     * The Watchlist row's titles (#815), newest first within the profile's limits. A kids Home
+     * shows them only in "Approved titles only" mode, and then only approved ones. Starts empty
+     * so Home never waits on the library.
+     */
+    internal val homeWatchlistEntries: kotlinx.coroutines.flow.Flow<List<com.fetch.tv.domain.model.LibraryEntry>> by lazy {
+        kotlinx.coroutines.flow.combine(
+            kotlinx.coroutines.flow.combine(
+                libraryRepository.libraryItems,
+                libraryRepository.listTabs,
+                libraryRepository.sourceMode
+            ) { entries, tabs, mode -> watchlistEntries(entries, tabs, mode) },
+            parentalControls.filterRevision,
+            parentalControls.activeRestrictions.map { it.isKidsProfile }.distinctUntilChanged()
+        ) { entries, revision, kidsHome ->
+            val allowed = parentalControls.filterAllowed(entries) { it.toMetaPreview().certificationQuery() }
+            personalRowItems(allowed, kidsHome, revision.approvedTitlesOnly) {
+                parentalControls.isAllowed(it.toMetaPreview().certificationQuery())
+            }
+        }
+            .onStart { emit(emptyList()) }
+            .distinctUntilChanged()
+    }
+
+    /** Whether the active profile is in "Approved titles only" mode, for the personal rows (#815). */
+    internal val approvedTitlesOnlyMode: kotlinx.coroutines.flow.Flow<Boolean>
+        get() = parentalControls.activeKidsRules.map { it?.approvedTitlesOnly == true }.distinctUntilChanged()
+
     /** Background ready check for Continue Watching and the watchlist; see [HomeReadyChecker]. */
     suspend fun runReadyCheck(items: List<ContinueWatchingItem>) =
         readyChecker.check(items, readyWatchlistCandidates.first())

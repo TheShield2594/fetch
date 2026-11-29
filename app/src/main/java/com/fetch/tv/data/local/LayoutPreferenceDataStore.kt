@@ -17,7 +17,8 @@ import com.fetch.tv.core.sync.SyncHomeCatalogPayload
 import com.fetch.tv.core.sync.buildHomeCatalogSyncPayload
 import com.fetch.tv.core.sync.homeCatalogKey
 import com.fetch.tv.core.sync.homeCollectionKey
-import com.fetch.tv.core.sync.withLocalServerKeys
+import com.fetch.tv.core.sync.isLocalOnlyHomeKey
+import com.fetch.tv.core.sync.withLocalOnlyKeys
 import com.fetch.tv.data.mediaserver.ServerCatalog
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.Collection
@@ -72,6 +73,8 @@ class LayoutPreferenceDataStore @Inject constructor(
     private val disabledHomeCatalogKeysKey = stringPreferencesKey("disabled_home_catalog_keys")
     private val pinnedHomeCatalogKeysKey = stringPreferencesKey("pinned_home_catalog_keys")
     private val customCatalogTitlesKey = stringPreferencesKey("custom_catalog_titles")
+    /** Catalog rows shown as a Top 10 chart (#815). Kept on this device; the layout sync doesn't carry it. */
+    private val chartHomeCatalogKeysKey = stringPreferencesKey("chart_home_catalog_keys")
     private val sidebarCollapsedKey = booleanPreferencesKey("sidebar_collapsed_by_default")
     private val modernLandscapePostersEnabledKey = booleanPreferencesKey("modern_landscape_posters_enabled")
     private val heroSectionEnabledKey = booleanPreferencesKey("hero_section_enabled")
@@ -221,6 +224,16 @@ class LayoutPreferenceDataStore @Inject constructor(
         val effectivePid = if (usePrimary) 1 else pid
         factory.get(effectivePid, FEATURE).data.map { prefs ->
             parseCatalogKeys(prefs[pinnedHomeCatalogKeysKey])
+        }
+    }
+
+    /** Order keys of catalog rows Home shows as a Top 10 chart (#815). */
+    val chartHomeCatalogKeys: Flow<Set<String>> = profileManager.activeProfileId.flatMapLatest { pid ->
+        val profile = profileManager.profiles.value.find { it.id == pid }
+        val usePrimary = profile != null && !profile.isPrimary && profile.usesPrimaryAddons
+        val effectivePid = if (usePrimary) 1 else pid
+        factory.get(effectivePid, FEATURE).data.map { prefs ->
+            parseCatalogKeys(prefs[chartHomeCatalogKeysKey]).toSet()
         }
     }
 
@@ -539,6 +552,24 @@ class LayoutPreferenceDataStore @Inject constructor(
         val normalized = key.trim().takeIf { it.isNotEmpty() } ?: return
         editPinnedHomeCatalogKeys { current ->
             if (normalized in current) current - normalized else current + normalized
+        }
+    }
+
+    /** Shows the catalog row under [key] as a Top 10 chart, or back as a plain row. */
+    suspend fun toggleChartHomeCatalogKey(key: String) {
+        val normalized = key.trim().takeIf { it.isNotEmpty() } ?: return
+        // On the store chartHomeCatalogKeys reads, as for pins.
+        val pid = profileManager.activeProfileId.value
+        val profile = profileManager.profiles.value.find { it.id == pid }
+        val effectivePid = if (profile != null && !profile.isPrimary && profile.usesPrimaryAddons) 1 else pid
+        store(effectivePid).edit { prefs ->
+            val current = parseCatalogKeys(prefs[chartHomeCatalogKeysKey])
+            val updated = if (normalized in current) current - normalized else current + normalized
+            if (updated.isEmpty()) {
+                prefs.remove(chartHomeCatalogKeysKey)
+            } else {
+                prefs[chartHomeCatalogKeysKey] = gson.toJson(updated)
+            }
         }
     }
 
@@ -869,8 +900,8 @@ class LayoutPreferenceDataStore @Inject constructor(
 
         store(profileManager.currentProfileId()).edit { prefs ->
             val local = readHomeCatalogSettingsState(prefs)
-            val orderKeys = remoteOrderKeys.withLocalServerKeys(local.orderKeys)
-            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(ServerCatalog::isServerKey)
+            val orderKeys = remoteOrderKeys.withLocalOnlyKeys(local.orderKeys)
+            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(::isLocalOnlyHomeKey)
             val titles = remoteTitles + local.customTitles.filterKeys(ServerCatalog::isServerKey)
             prefs[hideUnreleasedContentKey] = payload.hideUnreleasedContent
             if (orderKeys.isNotEmpty()) {

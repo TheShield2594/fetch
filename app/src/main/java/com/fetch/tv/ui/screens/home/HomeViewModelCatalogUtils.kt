@@ -1,6 +1,9 @@
 package com.fetch.tv.ui.screens.home
 
 import com.fetch.tv.domain.model.pinnedFirst
+import com.fetch.tv.domain.model.HomeBuiltInRow
+import com.fetch.tv.domain.model.isFreeHomeRowKey
+import com.fetch.tv.domain.model.withBuiltInHomeRows
 import com.fetch.tv.domain.model.catalogTypeKey
 import com.fetch.tv.domain.model.catalogRowLegacyKey
 import com.fetch.tv.domain.model.Addon
@@ -221,7 +224,9 @@ internal inline fun HomeViewModel.updateIndexedCatalogItem(
 internal fun HomeViewModel.rebuildCatalogOrder(addons: List<Addon>) {
     val defaultOrder = buildDefaultCatalogOrder(addons)
     val collectionKeys = collectionsCache.map { "collection_${it.id}" }
-    val allAvailable = (defaultOrder + collectionKeys).toSet()
+    // Built-in rows (#815) sit in the order like collections: free of the addon blocks.
+    val freeRowKeys = collectionKeys + HomeBuiltInRow.keys
+    val allAvailable = (defaultOrder + freeRowKeys).toSet()
 
     if (followAddonsOrderEnabled) {
         // In follow addons order mode, addon catalogs always stay in manifest order.
@@ -232,7 +237,7 @@ internal fun HomeViewModel.rebuildCatalogOrder(addons: List<Addon>) {
             .distinct()
             .toList()
 
-        val collectionKeysSet = collectionKeys.toSet()
+        val collectionKeysSet = freeRowKeys.toSet()
 
         if (savedValid.isNotEmpty()) {
             val result = mutableListOf<String>()
@@ -272,7 +277,7 @@ internal fun HomeViewModel.rebuildCatalogOrder(addons: List<Addon>) {
 
             // Normalize: push collections that ended up mid-addon-block to the block boundary
             val addonKeyToOwner = buildAddonKeyOwnerMap(addons)
-            val normalized = normalizeCollectionBoundaries(result, addonKeyToOwner)
+            val normalized = withBuiltInHomeRows(normalizeCollectionBoundaries(result, addonKeyToOwner))
 
             synchronized(catalogStateLock) {
                 catalogOrder.clear()
@@ -282,7 +287,7 @@ internal fun HomeViewModel.rebuildCatalogOrder(addons: List<Addon>) {
             // No saved order - manifest order + collections at end
             synchronized(catalogStateLock) {
                 catalogOrder.clear()
-                catalogOrder.addAll(pinnedFirst(defaultOrder + collectionKeys, pinnedHomeCatalogKeys))
+                catalogOrder.addAll(pinnedFirst(withBuiltInHomeRows(defaultOrder + collectionKeys), pinnedHomeCatalogKeys))
             }
         }
     } else {
@@ -295,7 +300,7 @@ internal fun HomeViewModel.rebuildCatalogOrder(addons: List<Addon>) {
         val savedSet = savedValid.toSet()
         val unsavedCatalogs = defaultOrder.filterNot { it in savedSet }
         val unsavedCollections = collectionKeys.filterNot { it in savedSet }
-        val mergedOrder = savedValid + unsavedCatalogs + unsavedCollections
+        val mergedOrder = withBuiltInHomeRows(savedValid + unsavedCatalogs + unsavedCollections)
 
         synchronized(catalogStateLock) {
             catalogOrder.clear()
@@ -393,7 +398,7 @@ private fun normalizeCollectionBoundaries(
         var i = 0
         while (i < result.size) {
             val key = result[i]
-            if (!key.startsWith("collection_")) {
+            if (!isFreeHomeRowKey(key)) {
                 i++
                 continue
             }
@@ -404,7 +409,7 @@ private fun normalizeCollectionBoundaries(
                 result.removeAt(i)
                 var insertPos = i
                 while (insertPos < result.size &&
-                    !result[insertPos].startsWith("collection_") &&
+                    !isFreeHomeRowKey(result[insertPos]) &&
                     addonKeyToOwner[result[insertPos]] == prevOwner
                 ) {
                     insertPos++
@@ -422,14 +427,14 @@ private fun normalizeCollectionBoundaries(
 
 private fun findOwnerBefore(order: List<String>, index: Int, owners: Map<String, String>): String? {
     for (j in index - 1 downTo 0) {
-        if (!order[j].startsWith("collection_")) return owners[order[j]]
+        if (!isFreeHomeRowKey(order[j])) return owners[order[j]]
     }
     return null
 }
 
 private fun findOwnerAfter(order: List<String>, index: Int, owners: Map<String, String>): String? {
     for (j in index + 1 until order.size) {
-        if (!order[j].startsWith("collection_")) return owners[order[j]]
+        if (!isFreeHomeRowKey(order[j])) return owners[order[j]]
     }
     return null
 }

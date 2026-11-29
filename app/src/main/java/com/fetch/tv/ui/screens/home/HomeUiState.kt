@@ -158,6 +158,10 @@ sealed class HomeRow {
     @Immutable
     data class CollectionRow(val collection: Collection) : HomeRow()
 
+    /** Where a built-in row (Watchlist, New episodes; #815) goes in Home's order. */
+    @Immutable
+    data class BuiltIn(val kind: com.fetch.tv.domain.model.HomeBuiltInRow) : HomeRow()
+
     /**
      * Placeholder for a catalog row whose data hasn't been fetched yet.
      * Rendered as a shimmer/skeleton row until the user scrolls near it

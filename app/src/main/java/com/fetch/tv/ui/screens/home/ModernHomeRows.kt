@@ -240,6 +240,7 @@ private fun ModernContinueWatchingRowItem(
         isFocused = isCardFocused,
         isReady = isReady,
         accessibilityDetails = heroAccessibilityDetails,
+        badgeOverride = payload.badgeText,
         modifier = modifier
             .focusRequester(requester)
             .onFocusChanged {
@@ -1011,6 +1012,10 @@ internal fun ModernRowSection(
                             Box(modifier = playModifier.then(if (placeholderFocusBlock) {
                                 Modifier.focusProperties { canFocus = false }
                             } else Modifier)) {
+                            TopTenRankSlot(
+                                rank = if (row.ranked) index + 1 else null,
+                                cardHeight = if (useLandscapePosters) landscapeCatalogCardHeight else portraitCatalogCardHeight
+                            ) {
                             ModernCatalogRowItem(
                                 item = item,
                                 payload = payload,
@@ -1049,6 +1054,7 @@ internal fun ModernRowSection(
                                 onExpandedCatalogFocusKeyChange = onExpandedCatalogFocusKeyChange,
                                 enrichedPreviews = enrichedPreviews
                             )
+                            } // TopTenRankSlot
                             } // Box
                         }
                     }

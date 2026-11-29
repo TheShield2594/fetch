@@ -1,0 +1,45 @@
+package com.fetch.tv.domain.model
+
+/**
+ * Rows Home builds from the profile's own data rather than from an addon catalog (#815). Each one
+ * sits in Home's row order under its [key], next to catalog and collection keys, so it can be
+ * moved, pinned and turned off in Customise Home like any other row.
+ *
+ * Their keys are local to this device: the Home layout sync only carries addon catalogs and
+ * collections, so a push leaves them out and a pull keeps them where they were (see
+ * `withLocalOnlyKeys`). Other apps never see them, and an order holding a key this version
+ * doesn't know simply skips it.
+ */
+enum class HomeBuiltInRow(val key: String) {
+    /** The watch-progress source's watchlist (or the local library), most recently added first. */
+    WATCHLIST("builtin_watchlist"),
+
+    /** Followed shows with an episode out in the last few days that hasn't been watched. */
+    NEW_EPISODES("builtin_new_episodes");
+
+    companion object {
+        private val byKey = entries.associateBy { it.key }
+
+        fun fromKey(key: String): HomeBuiltInRow? = byKey[key]
+
+        val keys: List<String> = entries.map { it.key }
+    }
+}
+
+fun isBuiltInHomeRowKey(key: String): Boolean = HomeBuiltInRow.fromKey(key) != null
+
+/**
+ * Rows not tied to an addon's catalog list: collections and built-in rows. With "Follow addon
+ * order" these are the ones that move freely between addon blocks.
+ */
+fun isFreeHomeRowKey(key: String): Boolean = key.startsWith("collection_") || isBuiltInHomeRowKey(key)
+
+/**
+ * [order] with every built-in row in it: those it already holds stay where they are, and the
+ * rest go first, ahead of the catalogs, as a new profile's Home has them.
+ */
+fun withBuiltInHomeRows(order: List<String>): List<String> {
+    val present = order.toSet()
+    val missing = HomeBuiltInRow.keys.filterNot { it in present }
+    return if (missing.isEmpty()) order else missing + order
+}

@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -209,7 +210,7 @@ private fun SettingsRail(
             .padding(top = 40.dp, bottom = 32.dp, start = 20.dp, end = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(tr("Settings"), style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.padding(start = 12.dp, bottom = 16.dp))
+        Text(tr("Settings"), style = MaterialTheme.typography.headlineSmall, color = FetchPalette.TextPrimary, modifier = Modifier.padding(start = 12.dp, bottom = 16.dp))
         SettingsSearchField(Modifier.padding(bottom = 18.dp))
         pages.forEachIndexed { index, page ->
             if (index == 0 || pages[index - 1].group != page.group) {
@@ -239,8 +240,9 @@ private fun RailEntry(label: String, selected: Boolean, onClick: () -> Unit, mod
         fontSize = 16.sp,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         color = when {
-            hovered -> Color.Black
-            selected -> Color.White
+            // The theme's own light and dark, so Custom and Increase contrast apply (#895).
+            hovered -> FetchPalette.Background
+            selected -> FetchPalette.TextPrimary
             else -> FetchPalette.TextSecondary
         },
         modifier = modifier
@@ -248,7 +250,7 @@ private fun RailEntry(label: String, selected: Boolean, onClick: () -> Unit, mod
             .clip(RoundedCornerShape(10.dp))
             .background(
                 when {
-                    hovered -> Color.White
+                    hovered -> FetchPalette.TextPrimary
                     selected -> FetchPalette.AccentDim
                     else -> Color.Transparent
                 }
@@ -266,6 +268,8 @@ internal fun SubPageHeader(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The title takes the row's free width, so [actions] sit at the end. */
+    fillTitle: Boolean = false,
     actions: @Composable () -> Unit = {}
 ) {
     Row(
@@ -274,7 +278,14 @@ internal fun SubPageHeader(
         modifier = modifier
     ) {
         CircleIconButton(FetchIcons.Back, "Back", onClick = onBack, size = 40.dp)
-        Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.weight(1f, fill = false))
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = FetchPalette.TextPrimary,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = fillTitle)
+        )
         actions()
     }
 }
@@ -291,7 +302,7 @@ private fun AppState.updatePlayer(change: (PlayerSettings) -> PlayerSettings) =
 @Composable
 fun DefaultPlayerChoice(state: AppState) {
     val p = state.settings.player
-    val mpv = remember { ExternalPlayer.findMpv() }
+    val mpv = rememberMpvPath()
     val libmpv = remember { LibMpv.available }
     SettingsChoice(
         "Default Player",
@@ -299,12 +310,25 @@ fun DefaultPlayerChoice(state: AppState) {
             p.askPlayer -> "Fetch asks each time you press Play."
             p.builtInPlayer && !libmpv -> "libmpv isn't installed (sudo apt install libmpv2), so mpv's window is used."
             p.builtInPlayer -> "Inside Fetch's window, with Fetch's controls."
-            else -> mpv?.let { "mpv ($it), in its own window." }
+            mpv == null -> "Checking…"
+            else -> mpv.path?.let { tr("mpv (%1\$s), in its own window.", it) }
                 ?: "mpv isn't installed, so streams open in your default video player. Install mpv for resume, Continue Watching, subtitles and Up Next."
         },
         if (p.askPlayer) null else p.builtInPlayer,
         listOf(DropdownOption<Boolean?>(false, "mpv window"), DropdownOption<Boolean?>(true, "Built-in (beta)"), DropdownOption<Boolean?>(null, "Ask every time"))
     ) { v -> state.updatePlayer { it.copy(builtInPlayer = v ?: it.builtInPlayer, askPlayer = v == null) } }
+}
+
+/** Where mpv is ([path], null when it isn't installed), looked up on the PATH off the UI thread. */
+internal class MpvLookup(val path: String?)
+
+/** Null until the PATH has been searched for mpv. */
+@Composable
+internal fun rememberMpvPath(): MpvLookup? {
+    val found by androidx.compose.runtime.produceState<MpvLookup?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MpvLookup(ExternalPlayer.findMpv()) }
+    }
+    return found
 }
 
 private val LanguageOptions: List<DropdownOption<String?>> =
@@ -675,7 +699,8 @@ private fun StreamSelectionPage(state: AppState) {
     SettingsSection(null) {
         SettingsRow(
             "Stream badges",
-            "Fusion badge URLs: labels and images on each source. ${if (state.badges.sources.isEmpty()) "None imported." else "${state.badges.sources.size} imported."}",
+            if (state.badges.sources.isEmpty()) tr("Fusion badge URLs: labels and images on each source. None imported.")
+            else tr("Fusion badge URLs: labels and images on each source. %1\$d imported.", state.badges.sources.size),
             onClick = { state.navigate(Screen.Settings(SettingsPage.STREAM_BADGES)) }
         ) { Chevron() }
     }
@@ -770,7 +795,7 @@ private fun StreamSelectionPage(state: AppState) {
 @Composable
 private fun TextListRow(title: String, values: List<String>, onChange: (List<String>) -> Unit) {
     SettingsRow(title, "Comma-separated, any case.") {
-        SettingsTextField(values.joinToString(", "), width = 280.dp, onCommit = { text ->
+        SettingsTextField(values.joinToString(", "), onCommit = { text ->
             val parsed = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             if (parsed != values) onChange(parsed)
         })
@@ -839,12 +864,12 @@ private fun ContentDiscoveryPage(state: AppState) {
     SettingsSection(null) {
         SettingsRow(
             "Addons",
-            "Install, order and remove addons. ${state.addons.size} installed.",
+            tr("Install, order and remove addons. %1\$d installed.", state.addons.size),
             onClick = { state.navigate(Screen.Settings(SettingsPage.ADDONS)) }
         ) { Chevron() }
         SettingsRow(
             "Media servers",
-            "Jellyfin, Emby and Plex: your own files as sources, and your libraries on Home. ${state.servers.accounts.size} connected.",
+            tr("Jellyfin, Emby and Plex: your own files as sources, and your libraries on Home. %1\$d connected.", state.servers.accounts.size),
             onClick = { state.navigate(Screen.Settings(SettingsPage.MEDIA_SERVERS)) }
         ) { Chevron() }
         SettingsRow(
@@ -854,12 +879,12 @@ private fun ContentDiscoveryPage(state: AppState) {
         ) { Chevron() }
         if (shown(SettingsPage.COLLECTIONS)) SettingsRow(
             "Home folders",
-            "Rows of folders on Home, each folder a page of catalogs, TMDB, Trakt and your lists. ${state.collections.collections.size} made.",
+            tr("Rows of folders on Home, each folder a page of catalogs, TMDB, Trakt and your lists. %1\$d made.", state.collections.collections.size),
             onClick = { state.navigate(Screen.Settings(SettingsPage.COLLECTIONS)) }
         ) { Chevron() }
         if (shown(SettingsPage.FILTER_ROWS)) SettingsRow(
             "Filter rows",
-            "Home rows filtered from a server library (genre, years, watched, rating) or an addon catalog's genre. ${state.filterRows.size} made.",
+            tr("Home rows filtered from a server library (genre, years, watched, rating) or an addon catalog's genre. %1\$d made.", state.filterRows.size),
             onClick = { state.navigate(Screen.Settings(SettingsPage.FILTER_ROWS)) }
         ) { Chevron() }
     }
@@ -898,7 +923,6 @@ private fun AppearancePage(state: AppState) {
 private fun AmbientSettingsSection(state: AppState) {
     val a = state.settings.ambient
     val update: (com.fetch.desktop.data.AmbientSettings) -> Unit = { new -> state.updateSettings { it.copy(ambient = new) } }
-    Box(Modifier.padding(top = 24.dp))
     SettingsSection("Ambient Mode") {
         SettingsToggle("Ambient Mode", "Fill the window with backdrops after a while with no mouse or keyboard input. Never during playback.", a.enabled) {
             update(a.copy(enabled = it))
@@ -908,7 +932,7 @@ private fun AmbientSettingsSection(state: AppState) {
                 "Start After",
                 "How long to wait before Ambient Mode starts.",
                 a.timeoutMinutes,
-                listOf(1, 2, 5, 10, 15, 30).map { DropdownOption(it, if (it == 1) "1 minute" else "$it minutes") }
+                listOf(1, 2, 5, 10, 15, 30).map { DropdownOption(it, if (it == 1) "1 minute" else tr("%1\$d minutes", it)) }
             ) { update(a.copy(timeoutMinutes = it)) }
             SettingsChoice(
                 "Show",
@@ -962,13 +986,17 @@ private fun LayoutPage(state: AppState) {
 @Composable
 private fun AboutPage(state: AppState) {
     val uri = LocalUriHandler.current
-    val mpv = remember { ExternalPlayer.findMpv() }
+    val mpv = rememberMpvPath()
     PageHeader("About", subtitle = "Fetch for desktop")
     SettingsSection(null) {
         SettingsRow(tr("Version %1\$s", AppInfo.version), "Same version as the TV app.")
         SettingsRow(
             "Player",
-            mpv?.let { "mpv at $it" } ?: "mpv isn't installed, so streams open in your default video player and Continue Watching can't follow them. Install mpv (sudo apt install mpv, sudo dnf install mpv)."
+            when {
+                mpv == null -> "Checking…"
+                mpv.path != null -> tr("mpv at %1\$s", mpv.path)
+                else -> "mpv isn't installed, so streams open in your default video player and Continue Watching can't follow them. Install mpv (sudo apt install mpv, sudo dnf install mpv)."
+            }
         )
         SettingsRow("Settings folder", AppDirs.config.absolutePath)
     }
@@ -987,17 +1015,19 @@ private fun AboutPage(state: AppState) {
         updates.available?.let { update ->
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             if (update.viaApt) {
-                SettingsRow("Install Fetch ${update.version} with apt", "${UpdateChecker.APT_UPGRADE_COMMAND} (click to copy)", onClick = {
+                SettingsRow(tr("Install Fetch %1\$s with apt", update.version), tr("%1\$s (click to copy)", UpdateChecker.APT_UPGRADE_COMMAND), onClick = {
                     clipboard.setText(androidx.compose.ui.text.AnnotatedString(UpdateChecker.APT_UPGRADE_COMMAND))
                     state.message = "Copied. Run it in a terminal, then restart Fetch."
                 }) { Chevron() }
             } else {
-                SettingsRow("Download Fetch ${update.version}", update.packageUrl ?: update.pageUrl, onClick = { state.openInBrowser(update.packageUrl ?: update.pageUrl) }) { Chevron() }
+                SettingsRow(tr("Download Fetch %1\$s", update.version), update.packageUrl ?: update.pageUrl, onClick = { state.openInBrowser(update.packageUrl ?: update.pageUrl) }) { Chevron() }
             }
         }
     }
     SettingsSection("Links") {
         var status by remember { mutableStateOf<Pair<String?, String?>?>(null) }
+        var registering by remember { mutableStateOf(false) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
         androidx.compose.runtime.LaunchedEffect(Unit) {
             status = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.fetch.desktop.deeplink.LinkRegistration.status() }
         }
@@ -1009,7 +1039,7 @@ private fun AboutPage(state: AppState) {
                 !installed -> "Links open Fetch once it's installed from a package or the tarball (not when run from source)."
                 status == null -> "Checking…"
                 status?.first == ours -> "Open in Fetch: titles and addons."
-                else -> "Another app opens them (${status?.first ?: "none"})."
+                else -> tr("Another app opens them (%1\$s).", status?.first ?: tr("none"))
             }
         )
         SettingsRow(
@@ -1017,13 +1047,20 @@ private fun AboutPage(state: AppState) {
             when {
                 !installed -> "—"
                 status?.second == ours -> "Addon install links (such as an addon's Install button) open in Fetch."
-                else -> "Opened by ${status?.second ?: "nothing"}. Fetch can take them over, to install addons from their pages."
+                else -> tr("Opened by %1\$s. Fetch can take them over, to install addons from their pages.", status?.second ?: tr("nothing"))
             }
         ) {
             if (installed && status != null && (status?.first != ours || status?.second != ours)) {
-                SecondaryButton("Open with Fetch", onClick = {
-                    com.fetch.desktop.deeplink.LinkRegistration.register(takeStremio = true)
-                    status = com.fetch.desktop.deeplink.LinkRegistration.status()
+                SecondaryButton(if (registering) "Checking…" else "Open with Fetch", enabled = !registering, onClick = {
+                    // Writes desktop files and runs xdg-mime: off the UI thread, as the check above.
+                    registering = true
+                    scope.launch {
+                        status = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.fetch.desktop.deeplink.LinkRegistration.register(takeStremio = true)
+                            com.fetch.desktop.deeplink.LinkRegistration.status()
+                        }
+                        registering = false
+                    }
                 })
             }
         }

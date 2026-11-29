@@ -118,6 +118,20 @@ fun FilterRowsPage(state: AppState) {
     }
 }
 
+/** Whether the years are an order the server can match: either end open, or From up to To. */
+internal fun filterRowYearsInOrder(filters: FilterRowFilters): Boolean {
+    val from = filters.yearFrom ?: return true
+    val to = filters.yearTo ?: return true
+    return from <= to
+}
+
+/**
+ * The genres to offer: the source's, plus the saved [current] one while they load or when the
+ * fetch failed, so the editor shows the saved genre rather than "Select" (#895).
+ */
+internal fun filterRowGenreChoices(genres: List<String>, current: String?): List<String> =
+    if (current == null || current in genres) genres else listOf(current) + genres
+
 private fun summary(row: FilterRow): String {
     val f = row.filters
     val parts = listOfNotNull(
@@ -148,14 +162,16 @@ private fun FilterRowEditor(state: AppState, options: List<FilterRowSourceOption
             runCatching { state.servers.genres(it.accountId, it.libraryId) }.getOrDefault(emptyList())
         }.orEmpty()
     }
-    val canSave = option != null && (!option.genreRequired || filters.genre != null)
+    // "From" after "To" would match nothing on the server (#895).
+    val yearsInOrder = filterRowYearsInOrder(filters)
+    val canSave = option != null && (!option.genreRequired || filters.genre != null) && (!option.isServer || yearsInOrder)
     AlertDialog(
         onDismissRequest = onDone,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(if (initial == null) tr("New filter row") else tr("Edit filter row"), color = Color.White) },
+        title = { Text(if (initial == null) tr("New filter row") else tr("Edit filter row"), color = FetchPalette.TextPrimary) },
         text = {
             Column(Modifier.width(560.dp).heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(title, option?.label?.substringAfter(" · ")?.let { "Title (default: ${it})" } ?: tr("Title")) { title = it.take(60) }
+                Field(title, option?.label?.substringAfter(" · ")?.let { tr("Title (default: %1\$s)", it) } ?: tr("Title")) { title = it.take(60) }
                 Labeled(tr("Source")) {
                     FilterDropdown("Source", sourceKey, options.map { DropdownOption(it.key, it.label) }, onSelect = { key ->
                         val next = options.firstOrNull { it.key == key } ?: return@FilterDropdown
@@ -169,7 +185,7 @@ private fun FilterRowEditor(state: AppState, options: List<FilterRowSourceOption
                         "Genre",
                         filters.genre,
                         (if (option?.genreRequired == true) emptyList() else listOf(DropdownOption<String?>(null, "Any"))) +
-                            genres.map { DropdownOption<String?>(it, it) },
+                            filterRowGenreChoices(genres, filters.genre).map { DropdownOption<String?>(it, it) },
                         onSelect = { filters = filters.copy(genre = it) }
                     )
                 }
@@ -181,6 +197,7 @@ private fun FilterRowEditor(state: AppState, options: List<FilterRowSourceOption
                             FilterDropdown("To", filters.yearTo, listOf(DropdownOption<Int?>(null, "Any")) + years.map { DropdownOption<Int?>(it, "$it") }, onSelect = { filters = filters.copy(yearTo = it) })
                         }
                     }
+                    if (!yearsInOrder) Text(tr("“From” is later than “To”: pick an earlier start year."), color = FetchPalette.Error, fontSize = 13.sp)
                     Labeled(tr("Watched")) {
                         FilterDropdown("Watched", filters.watched, RowWatched.entries.map { DropdownOption(it, it.label) }, onSelect = { filters = filters.copy(watched = it) })
                     }
@@ -234,7 +251,7 @@ private fun Field(value: String, placeholder: String, onChange: (String) -> Unit
         value = value,
         onValueChange = onChange,
         singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+        textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 16.sp),
         cursorBrush = SolidColor(FetchPalette.Accent),
         decorationBox = { field ->
             Box {

@@ -317,7 +317,7 @@ fun EpisodeShuffleDialog(state: AppState, preview: MetaPreview, meta: Meta, onDi
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Shuffle"), color = Color.White) },
+        title = { Text(tr("Shuffle"), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.width(520.dp)) {
                 val current = pick

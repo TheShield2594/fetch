@@ -290,6 +290,12 @@ class YouTubeState(
         }
     }
 
+    /** Folds the channel list [loadAccounts] opened (Settings › YouTube's Switch channel). */
+    fun hideAccounts() {
+        accounts = null
+        accountsFailed = false
+    }
+
     val selectedPageId: String? get() = authStore.load().pageId
 
     /** Acts as [account] from now on; the feeds load again as that channel. */

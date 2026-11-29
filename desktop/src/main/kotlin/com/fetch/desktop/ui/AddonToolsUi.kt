@@ -86,7 +86,7 @@ fun AddonHealthDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Addon health"), color = Color.White) },
+        title = { Text(tr("Addon health"), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(720.dp)) {
                 Text(tr("Over each addon’s last %1\$s requests for streams, catalogs and details", AddonHealth.WINDOW_SIZE), color = FetchPalette.TextSecondary, fontSize = 14.sp)
@@ -176,7 +176,7 @@ fun CatalogOrderDialog(state: AppState, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Catalog order"), color = Color.White) },
+        title = { Text(tr("Catalog order"), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.width(680.dp)) {
                 Text(tr("The order of your addon catalogs on Home. Synced with your other devices."), color = FetchPalette.TextSecondary, fontSize = 14.sp)

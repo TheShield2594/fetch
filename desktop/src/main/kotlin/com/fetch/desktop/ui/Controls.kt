@@ -171,7 +171,7 @@ fun <T> FilterDropdown(
 @Composable
 fun PageHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
-        Text(tr(title), style = MaterialTheme.typography.headlineLarge, color = Color.White)
+        Text(tr(title), style = MaterialTheme.typography.headlineLarge, color = FetchPalette.TextPrimary)
         if (subtitle != null) Text(tr(subtitle), color = FetchPalette.TextSecondary)
     }
 }
@@ -242,6 +242,8 @@ fun SettingsRow(
     onClick: (() -> Unit)? = null,
     /** Keys for the focused row, before Settings' own arrows: a choice row's Left and Right. True when used. */
     onKey: ((KeyEvent) -> Boolean)? = null,
+    /** The description is an error (a failed check), shown in the error colour. */
+    descriptionIsError: Boolean = false,
     trailing: @Composable () -> Unit = {}
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -269,7 +271,13 @@ fun SettingsRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(tr(title), color = FetchPalette.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             if (description != null) {
-                Text(tr(description), color = FetchPalette.TextMuted, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(
+                    tr(description),
+                    color = if (descriptionIsError) FetchPalette.Error else FetchPalette.TextMuted,
+                    fontSize = 13.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
         trailing()

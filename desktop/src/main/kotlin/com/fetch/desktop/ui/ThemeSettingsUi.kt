@@ -76,10 +76,9 @@ fun ThemeSettingsContent(state: AppState) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.padding(20.dp)
         ) {
-            // Custom first, as the TV lists it.
-            ThemeSwatch(AppTheme.CUSTOM, selected = current == AppTheme.CUSTOM, colors = look.customColors) {
-                if (current == AppTheme.CUSTOM) editing = true else state.updateSettings { it.copy(theme = AppTheme.CUSTOM.name) }
-            }
+            // Custom first, as the TV lists it. As on TV, a click opens the editor, and saving
+            // there picks the Custom theme (#895); Cancel leaves the theme as it was.
+            ThemeSwatch(AppTheme.CUSTOM, selected = current == AppTheme.CUSTOM, colors = look.customColors) { editing = true }
             AppTheme.entries.filter { it != AppTheme.CUSTOM }.forEach { theme ->
                 ThemeSwatch(theme, selected = theme == current) { state.updateSettings { it.copy(theme = theme.name) } }
             }
@@ -87,7 +86,7 @@ fun ThemeSettingsContent(state: AppState) {
         if (current == AppTheme.CUSTOM) {
             SettingsRow(
                 "Custom",
-                "Your own color: ${look.customColors.colors.distinct().joinToString(", ", transform = ::formatHexColor)}",
+                tr("Your own color: %1\$s", look.customColors.colors.distinct().joinToString(", ", transform = ::formatHexColor)),
                 onClick = { editing = true }
             ) { SecondaryButton("Edit", onClick = { editing = true }) }
         }

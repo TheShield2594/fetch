@@ -104,10 +104,12 @@ fun FetchWebsiteSection(state: AppState) {
                 }
             }
             if (session != null) {
-                Text(tr("Signed in as %1\$s", session.deviceName) + " · " + session.serverUrl, color = Color.White)
+                Text(tr("Signed in as %1\$s", session.deviceName) + " · " + session.serverUrl, color = FetchPalette.TextPrimary)
                 Text(
-                    "Profiles, addons, settings, Home rows and Home folders sync with the website, as on TV. " +
-                        "Lists made on the website can be added to folder rows (Content & Discovery › Home folders › Website list).",
+                    tr(
+                        "Profiles, addons, settings, Home rows and Home folders sync with the website, as on TV. " +
+                            "Lists made on the website can be added to folder rows (Content & Discovery › Home folders › Website list)."
+                    ),
                     color = FetchPalette.TextSecondary
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

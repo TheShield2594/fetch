@@ -387,7 +387,7 @@ fun CopySettingsDialog(profiles: ProfilesState, target: DesktopProfile, state: A
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Copy settings to %1\$s", target.name), color = Color.White) },
+        title = { Text(tr("Copy settings to %1\$s", target.name), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.width(560.dp)) {
                 Text(tr("Choose a source profile. Its settings will replace this profile’s settings once."), color = FetchPalette.TextSecondary, fontSize = 14.sp)
@@ -427,7 +427,7 @@ fun ViewingActivityDialog(profile: DesktopProfile, state: AppState?, onDismiss: 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("%1\$s’s viewing activity", profile.name), color = Color.White) },
+        title = { Text(tr("%1\$s’s viewing activity", profile.name), color = FetchPalette.TextPrimary) },
         text = {
             Column(Modifier.width(640.dp).heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (entries.isEmpty()) Text(tr("Nothing watched on this profile yet."), color = FetchPalette.TextSecondary)

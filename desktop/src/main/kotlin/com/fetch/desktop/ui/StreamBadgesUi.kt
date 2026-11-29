@@ -122,11 +122,11 @@ private fun SizeBadge(bytes: Long) {
         label,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
-        color = Color.White,
+        color = FetchPalette.TextPrimary,
         maxLines = 1,
         modifier = Modifier
             .height(22.dp)
-            .background(Color(0xFF0A0A0A), BadgeShape)
+            .background(FetchPalette.Background, BadgeShape)
             .border(1.dp, FetchPalette.Outline, BadgeShape)
             .padding(horizontal = 8.dp, vertical = 3.dp)
     )
@@ -161,14 +161,11 @@ private fun String.toBadgeColorOrNull(): Color? {
 @Composable
 fun StreamBadgesSettingsPage(state: StreamBadgesState, onBack: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircleIconButton(FetchIcons.Back, contentDescription = "Back", onClick = onBack, size = 40.dp)
-            PageHeader(
-                "Stream badges",
-                "Import up to $STREAM_BADGE_IMPORT_LIMIT Fusion-style stream badge JSON URLs. " +
-                    "Each URL can be updated or deleted separately."
-            )
-        }
+        SubPageHeader(tr("Stream badges"), onBack = onBack)
+        Text(
+            tr("Import up to %1\$d Fusion-style stream badge JSON URLs. Each URL can be updated or deleted separately.", STREAM_BADGE_IMPORT_LIMIT),
+            color = FetchPalette.TextSecondary
+        )
 
         SettingsSection("Fusion Style") {
             SettingsToggle(
@@ -200,7 +197,7 @@ fun StreamBadgesSettingsPage(state: StreamBadgesState, onBack: () -> Unit) {
             SettingsRow(
                 "Fusion badge URLs",
                 if (rules.hasImport) {
-                    "${rules.imports.size}/$STREAM_BADGE_IMPORT_LIMIT URLs, ${rules.enabledFilterCount} active Fusion badges"
+                    tr("%1\$d/%2\$d URLs, %3\$d active Fusion badges", rules.imports.size, STREAM_BADGE_IMPORT_LIMIT, rules.enabledFilterCount)
                 } else {
                     "No Fusion badge URLs imported."
                 }
@@ -227,20 +224,22 @@ fun StreamBadgesSettingsPage(state: StreamBadgesState, onBack: () -> Unit) {
 
 @Composable
 private fun BadgeSourceRow(source: ImportedBadgeSource, onActivate: () -> Unit, onRemove: () -> Unit) {
-    val status = if (source.isActive) "Active" else "Inactive"
+    val status = if (source.isActive) tr("Active") else tr("Inactive")
     val updated = remember(source.lastUpdated) {
         source.lastUpdated.takeIf { it > 0 }?.let {
-            " · Updated " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))
+            " · " + tr("Updated %1\$s", DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)))
         }.orEmpty()
     }
     Column(Modifier.fillMaxWidth()) {
+        // One source is active at a time; the others offer a button for it rather than an
+        // unmarked click on the row (#895).
         SettingsRow(
             source.name,
-            "${source.url}\n$status, ${source.enabledBadgeCount} enabled badges, ${source.groupCount} groups$updated",
-            onClick = if (source.isActive) null else onActivate
+            source.url + "\n" + tr("%1\$s, %2\$d enabled badges, %3\$d groups", status, source.enabledBadgeCount, source.groupCount) + updated
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (source.isActive) SpecChip("Active", filled = true)
+                if (source.isActive) SpecChip(tr("Active"), filled = true)
+                else SecondaryButton("Make active", onClick = onActivate)
                 CircleIconButton(FetchIcons.Delete, contentDescription = "Delete badge URL", onClick = onRemove, size = 36.dp)
             }
         }
@@ -274,7 +273,7 @@ private fun AddBadgeUrl(state: StreamBadgesState) {
                     if (state.error != null) state.clearError()
                 },
                 singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 15.sp),
                 cursorBrush = SolidColor(FetchPalette.Accent),
                 decorationBox = { field ->
                     Box {

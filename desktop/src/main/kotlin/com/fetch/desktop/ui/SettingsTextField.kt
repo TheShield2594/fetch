@@ -39,6 +39,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
+/**
+ * The settings text fields' widths (#895): [Standard] for names, keys and lists, [Wide] for a
+ * URL pattern.
+ */
+internal object SettingsFieldWidth {
+    val Standard: Dp = 320.dp
+    val Wide: Dp = 420.dp
+}
+
 /** When a settings text field has an edit to save (#892); pure, for tests. */
 internal object TextCommit {
     /** Both Enter keys: the main one and the numpad's. */
@@ -75,7 +84,7 @@ internal fun Modifier.onEnterKey(action: () -> Unit): Modifier = onPreviewKeyEve
 internal fun SettingsTextField(
     value: String,
     onCommit: (String) -> Unit,
-    width: Dp = 320.dp,
+    width: Dp = SettingsFieldWidth.Standard,
     masked: Boolean = false,
     autoFocus: Boolean = false,
     onFinish: (() -> Unit)? = null

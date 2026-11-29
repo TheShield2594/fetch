@@ -2,7 +2,9 @@ package com.fetch.tv.core.player
 
 import com.fetch.tv.core.player.FrameRateUtils.DisplayModeSpec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FrameRateModeSelectionTest {
@@ -231,4 +233,48 @@ class FrameRateModeSelectionTest {
         videoHeight = videoHeight,
         resolutionMatchingEnabled = resolutionMatching
     )?.modeId
+
+    // #736: the mode the switch started from is never taken for the new one.
+    @Test
+    fun `a 24 to 23_976 switch is not reached while the display is still at 24`() {
+        assertFalse(
+            FrameRateUtils.displayModeSwitchReached(
+                currentModeId = 10, currentRefreshRate = 24.000002f,
+                startModeId = 10, expectedModeId = 11, expectedRefreshRate = 23.976f
+            )
+        )
+        assertTrue(
+            FrameRateUtils.displayModeSwitchReached(
+                currentModeId = 11, currentRefreshRate = 23.976f,
+                startModeId = 10, expectedModeId = 11, expectedRefreshRate = 23.976f
+            )
+        )
+    }
+
+    @Test
+    fun `a size-only switch is not reached while the display keeps its old size`() {
+        // 2160p59.94 -> 1080p59.94 with resolution matching on.
+        assertFalse(
+            FrameRateUtils.displayModeSwitchReached(
+                currentModeId = 3, currentRefreshRate = 59.94f,
+                startModeId = 3, expectedModeId = 2, expectedRefreshRate = 59.94f
+            )
+        )
+    }
+
+    @Test
+    fun `an equivalent mode under another id counts once the display has moved`() {
+        assertTrue(
+            FrameRateUtils.displayModeSwitchReached(
+                currentModeId = 14, currentRefreshRate = 23.976f,
+                startModeId = 3, expectedModeId = 11, expectedRefreshRate = 23.976f
+            )
+        )
+        assertFalse(
+            FrameRateUtils.displayModeSwitchReached(
+                currentModeId = 12, currentRefreshRate = 50f,
+                startModeId = 3, expectedModeId = 11, expectedRefreshRate = 23.976f
+            )
+        )
+    }
 }

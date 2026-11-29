@@ -173,6 +173,22 @@ object FrameRateUtils {
         return abs(refreshRate - target) <= tolerance
     }
 
+    /**
+     * Whether the display has reached the mode a switch asked for (#736): that mode's id, or, for a
+     * device that lands on an equivalent mode under another id, a mode other than the one it started
+     * in at the target refresh rate. The starting mode never counts: it can already be within the
+     * refresh tolerance of the target (24.000 vs 23.976 Hz) or differ only in size (2160p60 to
+     * 1080p60), and taking it for the new one starts playback into the HDMI blackout.
+     */
+    internal fun displayModeSwitchReached(
+        currentModeId: Int,
+        currentRefreshRate: Float,
+        startModeId: Int,
+        expectedModeId: Int,
+        expectedRefreshRate: Float
+    ): Boolean = currentModeId == expectedModeId ||
+        (currentModeId != startModeId && matchesTargetRefresh(currentRefreshRate, expectedRefreshRate))
+
     private fun pickBestForTarget(modes: List<DisplayModeSpec>, target: Float): DisplayModeSpec? {
         if (target <= 0f) return null
         val closest = modes.minByOrNull { abs(it.refreshRate - target) } ?: return null
@@ -365,6 +381,7 @@ object FrameRateUtils {
     ): DisplayModeSwitchResult? {
         if (frameRate <= 0f) return null
 
+        var startModeId = -1
         val switchPlan = withContext(Dispatchers.Main) {
             val window = activity.window ?: return@withContext null
             val display = window.decorView.display ?: return@withContext null
@@ -407,6 +424,7 @@ object FrameRateUtils {
             val layoutParams = window.attributes
             layoutParams.preferredDisplayModeId = modeBest.modeId
             window.attributes = layoutParams
+            startModeId = activeMode.modeId
             Pair(modeBest, null)
         } ?: return null
 
@@ -424,9 +442,13 @@ object FrameRateUtils {
             } ?: break
 
             lastMode = mode
-            val modeStable =
-                mode.modeId == expectedMode.modeId ||
-                    matchesTargetRefresh(mode.refreshRate, expectedMode.refreshRate)
+            val modeStable = displayModeSwitchReached(
+                currentModeId = mode.modeId,
+                currentRefreshRate = mode.refreshRate,
+                startModeId = startModeId,
+                expectedModeId = expectedMode.modeId,
+                expectedRefreshRate = expectedMode.refreshRate
+            )
             if (modeStable) {
                 stablePolls += 1
                 if (stablePolls >= SWITCH_REQUIRED_STABLE_POLLS) {
@@ -463,16 +485,18 @@ object FrameRateUtils {
         return try {
             val window = activity.window ?: return false
             val display = window.decorView.display ?: return false
-            if (display.mode.modeId == targetModeId) {
-                originalModeId = null
-                true
-            } else {
-                val layoutParams = window.attributes
-                layoutParams.preferredDisplayModeId = targetModeId
+            // No preference (0), not the recorded mode: the system goes back to its own mode, and
+            // the window stops forcing the old one after the user changes the system resolution (#736).
+            val layoutParams = window.attributes
+            if (layoutParams.preferredDisplayModeId != 0) {
+                layoutParams.preferredDisplayModeId = 0
                 window.attributes = layoutParams
-                originalModeId = null
-                true
             }
+            if (display.mode.modeId != targetModeId) {
+                Log.d(TAG, "Restoring display mode: releasing mode preference (was modeId=${display.mode.modeId}, original=$targetModeId)")
+            }
+            originalModeId = null
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to restore display mode", e)
             false

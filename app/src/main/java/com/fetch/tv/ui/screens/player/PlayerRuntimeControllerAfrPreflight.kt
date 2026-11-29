@@ -130,7 +130,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
 ) {
     fun isStale() = !afrPreflightGate.isCurrent(preflightToken)
     if (isStale()) return
-    mpvDelayStartAfterAfrSwitch = false
+    delayStartAfterAfrSwitch = false
 
     if (frameRateMatchingMode == FrameRateMatchingMode.OFF) {
         afrProbeRunning = false
@@ -193,7 +193,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
             if (result != null) {
                 val switchedDisplayMode = initialDisplayModeId != null &&
                     initialDisplayModeId != result.appliedMode.modeId
-                mpvDelayStartAfterAfrSwitch = switchedDisplayMode
+                delayStartAfterAfrSwitch = switchedDisplayMode
 
                 _uiState.update {
                     it.copy(
@@ -295,7 +295,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
         if (result != null) {
             val switchedDisplayMode = initialDisplayModeId != null &&
                 initialDisplayModeId != result.appliedMode.modeId
-            mpvDelayStartAfterAfrSwitch = switchedDisplayMode
+            delayStartAfterAfrSwitch = switchedDisplayMode
 
             _uiState.update {
                 it.copy(

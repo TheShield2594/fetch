@@ -713,7 +713,7 @@ class PlayerRuntimeController(
     internal var mpvStableProgressResetJob: Job? = null
     @Volatile internal var mpvLastErrorLogLine: String? = null
     internal val mpvErrorHandlingInProgress = AtomicBoolean(false)
-    internal var mpvDelayStartAfterAfrSwitch: Boolean = false
+    internal var delayStartAfterAfrSwitch: Boolean = false
     internal var pauseOverlayJob: Job? = null
     /** From the player settings (#776); the defaults until they load. */
     internal var pauseOverlayDelayMs = PlayerSettings.DEFAULT_PAUSE_OVERLAY_DELAY_SECONDS * 1_000L

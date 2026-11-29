@@ -81,11 +81,29 @@ class ProgramBuilder @Inject constructor(
         return builder.build()
     }
 
-    fun upsertWatchNextProgram(program: WatchNextProgram, internalId: String) {
+    /**
+     * Writes [program] under [internalId]. A row the user removed from the launcher stays in the
+     * provider with `browsable = 0`; updating it would not bring it back, and Google's rules say
+     * not to try, so such a row is left alone unless [replaceRemoved] is set (the user played the
+     * title again in Fetch), in which case it is deleted and published fresh.
+     *
+     * Returns false when the row was left alone because the user removed it.
+     */
+    fun upsertWatchNextProgram(
+        program: WatchNextProgram,
+        internalId: String,
+        replaceRemoved: Boolean = false
+    ): Boolean {
         try {
-            val existingId = findWatchNextByInternalId(internalId)
-            if (existingId != null) {
-                val uri = TvContractCompat.buildWatchNextProgramUri(existingId)
+            val existing = getAllWatchNextRows().firstOrNull { it.internalId == internalId }
+            if (existing != null && !existing.browsable) {
+                if (!replaceRemoved) return false
+                context.contentResolver.delete(
+                    TvContractCompat.buildWatchNextProgramUri(existing.rowId), null, null
+                )
+            }
+            if (existing != null && existing.browsable) {
+                val uri = TvContractCompat.buildWatchNextProgramUri(existing.rowId)
                 context.contentResolver.update(uri, program.toContentValues(), null, null)
             } else {
                 context.contentResolver.insert(
@@ -95,63 +113,64 @@ class ProgramBuilder @Inject constructor(
             }
         } catch (_: Exception) {
         }
+        return true
     }
 
     fun removeWatchNextProgram(internalId: String) {
         try {
-            val existingId = findWatchNextByInternalId(internalId) ?: return
-            val uri = TvContractCompat.buildWatchNextProgramUri(existingId)
-            context.contentResolver.delete(uri, null, null)
+            getAllWatchNextRows()
+                .filter { it.internalId == internalId }
+                .forEach { deleteRow(it.rowId) }
         } catch (_: Exception) {
         }
     }
 
-    fun removeWatchNextByContentId(contentId: String) {
+    /**
+     * Removes every row for [contentId] (the title and any of its episodes), except
+     * [exceptInternalId] when given. Returns the internal ids it removed.
+     */
+    fun removeWatchNextByContentId(contentId: String, exceptInternalId: String? = null): Set<String> {
+        val removed = mutableSetOf<String>()
+        try {
+            getAllWatchNextRows()
+                .filter { it.internalId != exceptInternalId && watchNextIdMatchesContentId(it.internalId, contentId) }
+                .forEach { row ->
+                    deleteRow(row.rowId)
+                    removed += row.internalId
+                }
+        } catch (_: Exception) {
+        }
+        return removed
+    }
+
+    fun getAllWatchNextInternalIds(): Set<String> =
+        getAllWatchNextRows().mapTo(mutableSetOf()) { it.internalId }
+
+    /** Fetch's Watch Next rows, with whether each is still shown on the launcher. */
+    fun getAllWatchNextRows(): List<WatchNextRow> {
+        val result = mutableListOf<WatchNextRow>()
         try {
             val cursor = context.contentResolver.query(
                 TvContractCompat.WatchNextPrograms.CONTENT_URI,
                 arrayOf(
                     TvContractCompat.WatchNextPrograms._ID,
-                    TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID
+                    TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID,
+                    TvContractCompat.WatchNextPrograms.COLUMN_BROWSABLE
                 ),
                 null, null, null
             )
             cursor?.use {
-                while (it.moveToNext()) {
-                    val idIdx = it.getColumnIndex(
-                        TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID
-                    )
-                    if (idIdx >= 0) {
-                        val providerId = it.getString(idIdx)
-                        if (watchNextIdMatchesContentId(providerId, contentId)) {
-                            val pkIdx = it.getColumnIndex(TvContractCompat.WatchNextPrograms._ID)
-                            if (pkIdx >= 0) {
-                                val uri = TvContractCompat.buildWatchNextProgramUri(it.getLong(pkIdx))
-                                context.contentResolver.delete(uri, null, null)
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (_: Exception) {
-        }
-    }
-
-    fun getAllWatchNextInternalIds(): Set<String> {
-        val result = mutableSetOf<String>()
-        try {
-            val cursor = context.contentResolver.query(
-                TvContractCompat.WatchNextPrograms.CONTENT_URI,
-                arrayOf(TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID),
-                null, null, null
-            )
-            cursor?.use {
+                val pkIdx = it.getColumnIndex(TvContractCompat.WatchNextPrograms._ID)
                 val idIdx = it.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID)
-                if (idIdx >= 0) {
+                val browsableIdx = it.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_BROWSABLE)
+                if (pkIdx >= 0 && idIdx >= 0) {
                     while (it.moveToNext()) {
                         val providerId = it.getString(idIdx)
                         if (providerId?.startsWith("wn_") == true) {
-                            result.add(providerId)
+                            // A missing or null column counts as browsable: only an explicit 0
+                            // means the user removed the row.
+                            val browsable = browsableIdx < 0 || it.isNull(browsableIdx) || it.getInt(browsableIdx) != 0
+                            result += WatchNextRow(it.getLong(pkIdx), providerId, browsable)
                         }
                     }
                 }
@@ -161,40 +180,8 @@ class ProgramBuilder @Inject constructor(
         return result
     }
 
-    private fun findWatchNextByInternalId(internalId: String): Long? {
-        return try {
-            val cursor = context.contentResolver.query(
-                TvContractCompat.WatchNextPrograms.CONTENT_URI,
-                arrayOf(
-                    TvContractCompat.WatchNextPrograms._ID,
-                    TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID
-                ),
-                null,
-                null,
-                null
-            )
-            var foundId: Long? = null
-            cursor?.use {
-                while (it.moveToNext()) {
-                    val providerIdIdx = it.getColumnIndex(
-                        TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID
-                    )
-                    if (providerIdIdx >= 0) {
-                        val currentProviderId = it.getString(providerIdIdx)
-                        if (currentProviderId == internalId) {
-                            val idIdx = it.getColumnIndex(TvContractCompat.WatchNextPrograms._ID)
-                            if (idIdx >= 0) {
-                                foundId = it.getLong(idIdx)
-                                break
-                            }
-                        }
-                    }
-                }
-            }
-            foundId
-        } catch (_: Exception) {
-            null
-        }
+    private fun deleteRow(rowId: Long) {
+        context.contentResolver.delete(TvContractCompat.buildWatchNextProgramUri(rowId), null, null)
     }
 
     private fun buildPlayUri(progress: WatchProgress): Uri =
@@ -214,6 +201,26 @@ class ProgramBuilder @Inject constructor(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }.toUri(Intent.URI_INTENT_SCHEME).toUri()
 }
+
+/** One of Fetch's rows in the launcher's Watch Next provider. */
+data class WatchNextRow(val rowId: Long, val internalId: String, val browsable: Boolean)
+
+/**
+ * The content ids of rows the user removed from the launcher (the system keeps them with
+ * `browsable = 0`).
+ */
+internal fun removedWatchNextContentIds(rows: List<WatchNextRow>): Set<String> =
+    rows.filter { !it.browsable }.mapNotNullTo(mutableSetOf()) { watchNextContentIdOf(it.internalId) }
+
+/** The content id inside a [watchNextId]: `wn_<id>` or `wn_<id>_s<season>e<episode>`. */
+internal fun watchNextContentIdOf(providerId: String): String? {
+    if (!providerId.startsWith("wn_")) return null
+    val body = providerId.removePrefix("wn_")
+    val contentId = EPISODE_SUFFIX.find(body)?.let { body.substring(0, it.range.first) } ?: body
+    return contentId.ifEmpty { null }
+}
+
+private val EPISODE_SUFFIX = Regex("_s\\d+e\\d+$")
 
 internal fun watchNextId(contentId: String, season: Int?, episode: Int?): String =
     if (season != null && episode != null) "wn_${contentId}_s${season}e$episode" else "wn_$contentId"

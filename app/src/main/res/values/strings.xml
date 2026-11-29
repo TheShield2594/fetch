@@ -693,6 +693,10 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_apply">Apply</string>
     <string name="sub_opacity">Opacity</string>
+    <string name="sub_color_preview_sample">Sample subtitle line</string>
+    <string name="cd_color_transparent">Transparent</string>
+    <string name="cd_color_swatch">Color %1$s</string>
+    <string name="cd_color_swatch_translucent">Color %1$s at %2$d%% opacity</string>
     <string name="action_none">None</string>
     <string name="action_back">Back</string>
     <string name="action_close">Close</string>

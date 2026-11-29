@@ -33,14 +33,18 @@ object WatchHistory {
         positionMs: Long,
         durationMs: Long,
         now: Long,
-        fromFurthest: Boolean = true
+        fromFurthest: Boolean = true,
+        /** Where the credits start, when known: reaching them finishes it, as on TV (#758). */
+        creditsStartMs: Long? = null,
+        /** Up Next moved on from it to the next episode: finished wherever it stopped (#758). */
+        movedOn: Boolean = false
     ): ProgressFile {
         if (durationMs <= 0) return file
         val fraction = positionMs.toFloat() / durationMs
         val others = file.entries.filter { it.contentId != target.contentId }
         val existing = file.entries.firstOrNull { it.contentId == target.contentId }
 
-        if (WatchProgress.isFinishedAt(positionMs, durationMs)) {
+        if (movedOn || WatchProgress.isFinishedAt(positionMs, durationMs, creditsStartMs)) {
             val watched = (file.watched + target.videoId).distinct()
             return moveOn(file.copy(watched = watched), target, target.video, now, fromFurthest)
                 .copy(finished = finished(file, target, now))

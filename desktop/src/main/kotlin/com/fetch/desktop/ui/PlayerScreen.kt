@@ -103,6 +103,9 @@ class PlayerFullscreen(private val window: WindowState?) {
     fun toggle() = if (active) exit() else enter()
 }
 
+/** How long paused without the pointer moving before the controls give way to the pause overlay. */
+private const val PAUSE_OVERLAY_AFTER_MS = 5_000L
+
 /** An invisible cursor, for while the controls are hidden. */
 private val HiddenCursor: PointerIcon by lazy {
     PointerIcon(Toolkit.getDefaultToolkit().createCustomCursor(BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB), Point(0, 0), "hidden"))
@@ -153,11 +156,19 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     // Minimized: the sound plays on, the picture isn't read back from the GPU for nobody.
     val minimized = window?.isMinimized == true
     LaunchedEffect(mpv, minimized) { mpv.setHidden(minimized) }
-    // Controls hide after three seconds without the pointer moving, unless paused.
-    LaunchedEffect(lastActivity, mpv.paused) {
-        delay(3_000)
-        if (!mpv.paused) controlsVisible = false
+    // Controls hide after three seconds without the pointer moving. Paused, they stay, unless
+    // the pause overlay is on: then they make way for it after a few seconds (#759).
+    val pauseOverlay = state.settings.player.pauseOverlay
+    LaunchedEffect(lastActivity, mpv.paused, pauseOverlay, session.panel) {
+        if (!mpv.paused) {
+            delay(3_000)
+            controlsVisible = false
+        } else if (pauseOverlay && session.panel == null) {
+            delay(PAUSE_OVERLAY_AFTER_MS)
+            controlsVisible = false
+        }
     }
+    val controlsShown = controlsVisible || (mpv.paused && !pauseOverlay)
 
     Box(
         Modifier
@@ -256,7 +267,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
         }
 
         // Paused for a few seconds with the controls gone: what's on, as on TV.
-        if (state.settings.player.pauseOverlay) PauseOverlay(session, visible = mpv.paused && !controlsVisible)
+        if (pauseOverlay) PauseOverlay(session, visible = mpv.paused && !controlsVisible && session.panel == null)
         if (session.showInfo) StreamInfoOverlay(session, Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 32.dp), footer = { StatsHudToggle(state) })
         session.upNextCountdown(mpv.position, mpv.duration)?.let { seconds ->
             UpNextCard(
@@ -270,9 +281,9 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
         }
 
         // Skip intro / recap / credits (the TV's wording and timing), stats overlay, live subtitle style and audio extras.
-        PlayerExtrasLayer(state, session, controlsVisible || mpv.paused)
+        PlayerExtrasLayer(state, session, controlsShown)
 
-        AnimatedVisibility(controlsVisible || mpv.paused, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(controlsShown, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 // Top: back and title.
                 Row(
@@ -373,7 +384,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
             }
         }
 
-        YouTubePlayerLayer(state, session, controlsVisible || mpv.paused)
+        YouTubePlayerLayer(state, session, controlsShown)
         session.panel?.let { panel ->
             PlayerSidePanel(state, session, panel, Modifier.align(Alignment.CenterEnd))
         }

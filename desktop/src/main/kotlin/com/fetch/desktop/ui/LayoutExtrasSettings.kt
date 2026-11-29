@@ -34,7 +34,6 @@ import com.fetch.desktop.poster.CustomPosterScreen
 import com.fetch.tv.domain.model.ContinueWatchingCardStyle
 import com.fetch.tv.domain.model.DetailImdbRatingsVisibility
 import com.fetch.tv.domain.model.EpisodeOptionsOverlayStyle
-import com.fetch.tv.domain.model.FocusedPosterTrailerPlaybackTarget
 import com.fetch.tv.domain.model.HomeImdbRatingsVisibility
 import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
 
@@ -42,15 +41,44 @@ private fun AppState.updateLayout(change: (LayoutPrefs) -> LayoutPrefs) = update
 
 /**
  * Layout's sections beyond Home basics, as the TV's Layout settings (`LayoutHomeSettings`,
- * `LayoutCardSettings`, `LayoutDetailSettings` and the trailer settings): Continue Watching
- * cards, the hero, Poster Card, Focused Poster, Detail Page and Custom Poster Source.
+ * `LayoutCardSettings`, `LayoutDetailSettings` and the trailer settings), one section per
+ * subject (#894): Continue Watching, the hero, Poster Card, Focused Poster, Trailers, Detail
+ * Page and Custom Poster Source.
  */
 @Composable
 fun LayoutExtrasSections(state: AppState) {
-    val l = state.settings.layout
+    val s = state.settings
+    val l = s.layout
     val update = state::updateLayout
     Box(Modifier.padding(top = 8.dp))
     SettingsSection("Continue Watching") {
+        SettingsToggle("Show Continue Watching", "The row of titles you started, first on Home.", s.showContinueWatching) { v ->
+            state.updateSettings { it.copy(showContinueWatching = v) }
+        }
+        if (s.showContinueWatching) {
+            SettingsToggle("Show Unaired Next Up Episodes", "Include upcoming episodes in Continue Watching before they air.", s.showUnairedNextUp) { v ->
+                state.updateSettings { it.copy(showUnairedNextUp = v) }
+            }
+            SettingsToggle(
+                "Up Next From Furthest Episode",
+                "Show the episode after the furthest one watched. Turn off for rewatches, to follow the most recent one instead.",
+                s.nextUpFromFurthest
+            ) { v -> state.updateSettings { it.copy(nextUpFromFurthest = v) } }
+            SettingsChoice(
+                "Sort Order",
+                when (s.continueWatchingSort) {
+                    com.fetch.tv.domain.model.ContinueWatchingSortMode.DEFAULT -> "Sort all items by recency."
+                    com.fetch.tv.domain.model.ContinueWatchingSortMode.STREAMING_STYLE -> "Released items first, upcoming at the end."
+                    com.fetch.tv.domain.model.ContinueWatchingSortMode.SPLIT_UPCOMING -> "Move unaired episodes to a separate Upcoming row."
+                },
+                s.continueWatchingSort,
+                listOf(
+                    DropdownOption(com.fetch.tv.domain.model.ContinueWatchingSortMode.DEFAULT, "Default"),
+                    DropdownOption(com.fetch.tv.domain.model.ContinueWatchingSortMode.STREAMING_STYLE, "Streaming Style"),
+                    DropdownOption(com.fetch.tv.domain.model.ContinueWatchingSortMode.SPLIT_UPCOMING, "Separate Upcoming Row")
+                )
+            ) { v -> state.updateSettings { it.copy(continueWatchingSort = v) } }
+        }
         SettingsChoice(
             "Card Style",
             when (l.continueWatchingCardStyle) {
@@ -107,6 +135,9 @@ fun LayoutExtrasSections(state: AppState) {
         }
     }
     SettingsSection("Poster Card") {
+        SettingsToggle("Show Poster Labels", "Title and year under each poster.", s.showPosterLabels) { v ->
+            state.updateSettings { it.copy(showPosterLabels = v) }
+        }
         SettingsToggle("Landscape Poster Mode", "Use landscape cards everywhere.", l.landscapePosters) { v -> update { it.copy(landscapePosters = v) } }
         SettingsToggle(
             "Always Backdrop with Logo for Landscape Posters",
@@ -145,43 +176,8 @@ fun LayoutExtrasSections(state: AppState) {
                 (listOf(1, 2, 3, 5, 8) + l.expandFocusedPosterDelaySeconds).distinct().sorted().map { DropdownOption(it, tr("%1\$s s", it)) }
             ) { v -> update { it.copy(expandFocusedPosterDelaySeconds = v) } }
         }
-        SettingsToggle("Autoplay Trailer", "Play a trailer for the title you point at, when it has one (needs libmpv and yt-dlp).", l.focusedPosterTrailer) { v ->
-            update { it.copy(focusedPosterTrailer = v) }
-        }
-        if (l.focusedPosterTrailer) {
-            SettingsChoice(
-                "Trailer Location",
-                when (l.focusedPosterTrailerTarget) {
-                    FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD ->
-                        "Inside the card once it expands (posters need Expand Focused Poster to Backdrop; landscape cards play in place)."
-                    FocusedPosterTrailerPlaybackTarget.HERO_MEDIA -> "Over the hero's backdrop at the top of Home."
-                },
-                l.focusedPosterTrailerTarget,
-                listOf(
-                    DropdownOption(FocusedPosterTrailerPlaybackTarget.HERO_MEDIA, "Hero"),
-                    DropdownOption(FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD, "Expanded card")
-                )
-            ) { v -> update { it.copy(focusedPosterTrailerTarget = v) } }
-            SettingsToggle("Play Trailer Muted", "Mute trailer audio during autoplay preview.", l.focusedPosterTrailerMuted) { v ->
-                update { it.copy(focusedPosterTrailerMuted = v) }
-            }
-            SettingsChoice(
-                "Trailer Delay",
-                when (l.focusedPosterTrailerTarget) {
-                    FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD ->
-                        "How long the pointer rests on a title before its trailer starts; the Backdrop Expand Delay counts toward it."
-                    FocusedPosterTrailerPlaybackTarget.HERO_MEDIA -> "How long a title stays in the hero before its trailer starts."
-                },
-                l.trailerDelaySeconds,
-                (listOf(2, 3, 5, 7, 10, 15) + l.trailerDelaySeconds).distinct().sorted().map { DropdownOption(it, tr("%1\$s s", it)) }
-            ) { v -> update { it.copy(trailerDelaySeconds = v) } }
-            SettingsToggle(
-                "Crop trailers to fill",
-                "Zoom background trailers so they fill the frame. Turn off to see the whole picture with black bars.",
-                l.trailerCropToFill
-            ) { v -> update { it.copy(trailerCropToFill = v) } }
-        }
     }
+    TrailerSettings(state)
     SettingsSection("Detail Page") {
         SettingsChoice(
             "Episode Options Overlay",
@@ -239,9 +235,7 @@ fun LayoutExtrasSections(state: AppState) {
                 options = CustomPosterScreen.shown.map { DropdownOption(it, it.label) },
                 selected = selected,
                 onChange = { picked ->
-                    val keys = picked.map { it.key }.toSet() + (l.customPosterScreens.orEmpty().filter { it == CustomPosterScreen.TV_RECOMMENDATIONS.key })
-                    val all = CustomPosterScreen.entries.map { it.key }.toSet()
-                    update { it.copy(customPosterScreens = if (l.customPosterScreens == null && picked.size == CustomPosterScreen.shown.size) null else keys.takeUnless { k -> k.containsAll(all) }) }
+                    update { it.copy(customPosterScreens = CustomPosterScreen.applyTo(l.customPosterScreens, picked)) }
                 }
             )
         }

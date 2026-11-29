@@ -55,6 +55,8 @@ class PlayerSession(val mpv: EmbeddedMpv) {
     var sourcesLoading by mutableStateOf(false)
     /** The episode Up Next would play after this one, when autoplay is on. */
     var nextEpisode: Video? by mutableStateOf(null)
+    /** The load ([loads]) Up Next moved on from to the next episode: that file counts as finished. */
+    @Volatile var upNextMovedOnFrom = 0
     /** The user said no to Up Next for this episode. */
     var upNextDismissed by mutableStateOf(false)
     var panel: PlayerPanel? by mutableStateOf(null)
@@ -65,6 +67,8 @@ class PlayerSession(val mpv: EmbeddedMpv) {
     /** Whether to show the Skip button for segments that aren't skipped automatically. */
     var skipButton by mutableStateOf(true)
     var description: String? by mutableStateOf(null)
+    /** The title's cast, for the pause overlay. */
+    var cast by mutableStateOf<List<String>>(emptyList())
 
     /** Pause, seek and speed for the buttons and keys. */
     var controls: PlayerControls by mutableStateOf(MpvControls(mpv))

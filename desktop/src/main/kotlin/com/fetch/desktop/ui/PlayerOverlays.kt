@@ -61,18 +61,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/** "You're watching": title, episode and synopsis after a few seconds paused, as on TV. */
+/**
+ * "You're watching": title, episode, synopsis and cast, as on TV. Shown while [visible]: paused
+ * with the controls hidden, which they are after a few seconds paused without the pointer moving.
+ */
 @Composable
 internal fun PauseOverlay(session: PlayerSession, visible: Boolean) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(visible) {
-        shown = false
-        if (visible) {
-            delay(4_000)
-            shown = true
-        }
-    }
-    AnimatedVisibility(shown, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+    AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.3f), Color.Transparent))
@@ -96,11 +91,23 @@ internal fun PauseOverlay(session: PlayerSession, visible: Boolean) {
                 session.description?.takeIf { it.isNotBlank() }?.let {
                     Text(it, color = FetchPalette.TextSecondary, fontSize = 16.sp, lineHeight = 24.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                 }
+                session.cast.takeIf { it.isNotEmpty() }?.let { cast ->
+                    Text(
+                        "${tr("Cast")}: ${cast.take(PAUSE_OVERLAY_CAST).joinToString(", ")}",
+                        color = FetchPalette.TextMuted,
+                        fontSize = 14.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(tr("Paused"), color = FetchPalette.TextMuted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }
 }
+
+/** How many cast names the pause overlay lists. */
+private const val PAUSE_OVERLAY_CAST = 6
 
 /** The playing file's details from mpv, as the TV's stream info overlay shows them. Toggled with I. */
 @Composable

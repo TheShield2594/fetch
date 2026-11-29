@@ -124,4 +124,21 @@ class WatchHistoryTest {
         assertEquals(listOf("tt1", "tt9"), file.finished.map { it.contentId })
         assertEquals("Show", file.finished.first().name)
     }
+
+    @Test
+    fun `reaching the credits finishes an episode before 90 percent (#758)`() {
+        // 85% of 50 minutes, 7.5 minutes left: unfinished by the plain rule.
+        val plain = WatchHistory.record(ProgressFile(), show(ep(1, 1)), 2_550_000, 3_000_000, now = 1)
+        assertTrue("tt1:1:1" !in plain.watched)
+        val credits = WatchHistory.record(ProgressFile(), show(ep(1, 1)), 2_550_000, 3_000_000, now = 1, creditsStartMs = 2_500_000)
+        assertTrue("tt1:1:1" in credits.watched)
+        assertEquals("tt1:1:2", credits.entries.single().videoId)
+    }
+
+    @Test
+    fun `Up Next moving on finishes an episode wherever it stopped (#758)`() {
+        val file = WatchHistory.record(ProgressFile(), show(ep(1, 1)), 2_400_000, 3_000_000, now = 1, movedOn = true)
+        assertTrue("tt1:1:1" in file.watched)
+        assertTrue(file.entries.single().upNext)
+    }
 }

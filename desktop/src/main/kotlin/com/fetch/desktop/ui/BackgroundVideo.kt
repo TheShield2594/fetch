@@ -26,7 +26,7 @@ fun youTubeWatchUrl(ytId: String) = "https://www.youtube.com/watch?v=$ytId"
 
 /**
  * A video playing behind a page, looping and fading in once it has a picture: a trailer on Home's
- * hero (Layout › Focused Poster › Autoplay Trailer) or a collection folder's hero video. It plays
+ * hero (Layout › Trailers › Focused Poster Trailer) or a collection folder's hero video. It plays
  * in libmpv, like the built-in player; without libmpv it shows nothing and the backdrop stays.
  * [crop] fills the frame ("Crop trailers to fill"), else the whole picture is letterboxed.
  */

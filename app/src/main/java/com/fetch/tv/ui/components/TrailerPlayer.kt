@@ -138,6 +138,21 @@ fun TrailerPlayer(
     // token; replaying it there (duration still unknown, so clamped to 0) restarted at 0:00.
     val appliedSeek = remember { AppliedSeek() }
 
+    // This composable's claim on the pool's one player. The detail backdrop and the trailers-row
+    // overlay are composed together and share it; one that isn't playing must not pause, stop or
+    // reconfigure the trailer the other started (#744).
+    val ownerToken = remember { Any() }
+    fun ownedByOther(player: ExoPlayer): Boolean =
+        resolvedPool?.isOwnedByOther(player, ownerToken) == true
+
+    fun applyScaling(player: ExoPlayer) {
+        player.videoScalingMode = if (cropToFill) {
+            C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+        } else {
+            C.VIDEO_SCALING_MODE_SCALE_TO_FIT
+        }
+    }
+
     // Loads this link into [player] from [startMs] (0 = its default start: a live stream's edge).
     fun loadInto(player: ExoPlayer, url: String, audioUrl: String?, startMs: Long) {
         loadedAudio.url = audioUrl
@@ -165,18 +180,19 @@ fun TrailerPlayer(
     // Configure player settings when acquired
     LaunchedEffect(trailerPlayer, muted, cropToFill) {
         val player = trailerPlayer ?: return@LaunchedEffect
+        if (ownedByOther(player)) return@LaunchedEffect
         player.volume = if (muted) 0f else 1f
-        player.videoScalingMode = if (cropToFill) {
-            C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
-        } else {
-            C.VIDEO_SCALING_MODE_SCALE_TO_FIT
-        }
+        applyScaling(player)
     }
 
     LaunchedEffect(isPlaying, trailerUrl, trailerAudioUrl, muted, trailerPlayer) {
         val player = trailerPlayer ?: return@LaunchedEffect
-        player.volume = if (muted) 0f else 1f
         if (isPlaying && trailerUrl != null) {
+            // Playing takes the shared player over, with this caller's settings.
+            resolvedPool?.claim(player, ownerToken)
+            player.volume = if (muted) 0f else 1f
+            applyScaling(player)
+            player.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 4f))
             // The lifecycle observer below may already have loaded this link on resume (from
             // where it was backgrounded); loading it again here would restart it at the start.
             val alreadyLoaded = player.playbackState != Player.STATE_IDLE &&
@@ -190,12 +206,19 @@ fun TrailerPlayer(
             player.playWhenReady = !currentIsPaused
         } else {
             hasRenderedFirstFrame = false
+            // Another caller's trailer: not ours to pause or clear.
+            if (ownedByOther(player)) return@LaunchedEffect
             player.playWhenReady = false
             // Defer heavy stop and clear until focus settling/collapse has finished
             delay(150)
-            if (!isPlaying) {
-                player.stop()
-                player.clearMediaItems()
+            // Checked again: another caller may have claimed the player during the delay.
+            if (!isPlaying && !ownedByOther(player)) {
+                if (resolvedPool != null) {
+                    resolvedPool.stop(player, ownerToken)
+                } else {
+                    player.stop()
+                    player.clearMediaItems()
+                }
             }
         }
     }
@@ -229,6 +252,7 @@ fun TrailerPlayer(
 
     LaunchedEffect(playbackSpeed, trailerPlayer) {
         val player = trailerPlayer ?: return@LaunchedEffect
+        if (ownedByOther(player)) return@LaunchedEffect
         player.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 4f))
     }
 
@@ -241,6 +265,7 @@ fun TrailerPlayer(
         }
         if (seekRequestToken == appliedSeek.token) return@LaunchedEffect
         appliedSeek.token = seekRequestToken
+        if (ownedByOther(player)) return@LaunchedEffect
         val duration = player.duration.takeIf { it > 0 } ?: 0L
         val current = player.currentPosition
         val target = (current + seekDeltaMs).coerceIn(0L, duration.coerceAtLeast(0L))
@@ -260,8 +285,10 @@ fun TrailerPlayer(
 
     DisposableEffect(activityLifecycleOwner, trailerPlayer) {
         val player = trailerPlayer ?: return@DisposableEffect onDispose {}
+        // Events from another caller's trailer on the shared player aren't this caller's.
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (ownedByOther(player)) return
                 if (playbackState == Player.STATE_ENDED &&
                     currentIsPlaying &&
                     player.playWhenReady
@@ -271,17 +298,20 @@ fun TrailerPlayer(
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (ownedByOther(player)) return
                 // Hold the screen only while video actually plays, so an idle or stalled trailer
                 // view never keeps the system screensaver away.
                 playerViewRef.value?.keepScreenOn = isPlaying
             }
 
             override fun onRenderedFirstFrame() {
+                if (ownedByOther(player)) return
                 hasRenderedFirstFrame = true
                 currentOnFirstFrameRendered()
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (ownedByOther(player)) return
                 currentOnError(error)
             }
         }
@@ -296,6 +326,7 @@ fun TrailerPlayer(
                     }
                     val url = currentTrailerUrl
                     if (currentIsPlaying && !url.isNullOrBlank()) {
+                        resolvedPool?.claim(player, ownerToken)
                         if (player.currentMediaItem == null) {
                             hasRenderedFirstFrame = false
                             loadInto(player, url, currentTrailerAudioUrl, takeStartPosition(url))
@@ -306,6 +337,9 @@ fun TrailerPlayer(
                 Lifecycle.Event.ON_PAUSE,
                 Lifecycle.Event.ON_STOP -> {
                     // Keep the place before the stream is cleared; a live stream rejoins its edge.
+                    // The caller that owns the shared player does this, so another one can't
+                    // clear the stream before the owner has recorded its place.
+                    if (ownedByOther(player)) return@LifecycleEventObserver
                     runCatching {
                         if (player.currentMediaItem != null && !player.isCurrentMediaItemLive) {
                             val position = player.currentPosition
@@ -331,7 +365,7 @@ fun TrailerPlayer(
             runCatching { player.removeListener(listener) }
             // Only stop — never release. The pool manages the ExoPlayer lifecycle. And only this
             // instance: after a re-acquire the pool's live player belongs to the new effect.
-            resolvedPool?.stop(player)
+            resolvedPool?.stop(player, ownerToken)
         }
     }
 

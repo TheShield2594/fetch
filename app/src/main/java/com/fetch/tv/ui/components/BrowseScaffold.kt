@@ -138,7 +138,7 @@ fun BrowseScaffold(
                         color = FetchTheme.colors.TextPrimary,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = BrowseTitleMaxWidth)
+                        modifier = Modifier.widthIn(max = FetchTheme.spacing.huge * BROWSE_TITLE_MAX_WIDTH_HUGES)
                     )
                 }
                 Row(
@@ -207,8 +207,8 @@ fun BrowseScaffold(
     }
 }
 
-/** The longest a browse title runs before it ends in "…", about a third of a TV screen. */
-private val BrowseTitleMaxWidth = 320.dp
+/** The longest a browse title runs before it ends in "…", in [FetchTheme.spacing.huge]s: about a third of a TV screen. */
+private const val BROWSE_TITLE_MAX_WIDTH_HUGES = 6
 
 private fun <T> snapSpec() = androidx.compose.animation.core.snap<T>()
 

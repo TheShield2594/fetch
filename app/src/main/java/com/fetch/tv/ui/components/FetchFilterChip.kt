@@ -171,8 +171,8 @@ private fun FetchFilterChipLabel(title: String, value: String, expanded: Boolean
 /** At most this share of the screen tall; a longer list scrolls inside the panel. */
 private const val FILTER_PANEL_MAX_SCREEN_FRACTION = 0.55f
 
-/** Room under a chip below which its panel opens above it instead: about four choices. */
-private val FILTER_PANEL_MIN_ROOM_BELOW = 200.dp
+/** Room under a chip below which its panel opens above it instead, in [FetchTheme.spacing.huge]s: about four choices. */
+private const val FILTER_PANEL_MIN_ROOM_BELOW_HUGES = 3.5f
 
 @Composable
 private fun FetchFilterPanel(
@@ -194,7 +194,7 @@ private fun FetchFilterPanel(
     // so the filters on one row all open the same way. Only a chip with barely any room under it
     // (a few choices' worth) opens its panel above instead.
     val openBelow = roomAbove == null || roomBelow == null ||
-        roomBelow >= FILTER_PANEL_MIN_ROOM_BELOW || roomBelow >= roomAbove
+        roomBelow >= FetchTheme.spacing.huge * FILTER_PANEL_MIN_ROOM_BELOW_HUGES || roomBelow >= roomAbove
     val roomHeight = if (openBelow) roomBelow else roomAbove
     val maxHeight = minOf(
         screenHeight * FILTER_PANEL_MAX_SCREEN_FRACTION,

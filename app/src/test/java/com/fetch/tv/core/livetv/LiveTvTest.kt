@@ -72,4 +72,17 @@ class LiveTvTest {
         assertFalse(LivePlaybackUiPolicy.isLiveContent("tv", "tmdb:1399"))
         assertTrue(LivePlaybackUiPolicy.isLiveContent("channel", null))
     }
+
+    @Test
+    fun `a tv channel handed to the player from anywhere is marked live, a tv episode is not`() {
+        LiveTvChannels.markIfLiveChannel("tv", "iptv:cnn", "iptv:cnn-hd", season = null, episode = null)
+        assertTrue(LivePlaybackUiPolicy.isLiveContent("tv", "iptv:cnn"))
+        assertTrue(LiveTvChannels.isLiveChannel("iptv:cnn-hd"))
+
+        // A TMDB show uses "tv" too, but always plays an episode.
+        LiveTvChannels.markIfLiveChannel("tv", "tmdb:1400", "tmdb:1400:1:2", season = 1, episode = 2)
+        assertFalse(LivePlaybackUiPolicy.isLiveContent("tv", "tmdb:1400"))
+        LiveTvChannels.markIfLiveChannel("movie", "tt0111161", "tt0111161", season = null, episode = null)
+        assertFalse(LivePlaybackUiPolicy.isLiveContent("movie", "tt0111161"))
+    }
 }

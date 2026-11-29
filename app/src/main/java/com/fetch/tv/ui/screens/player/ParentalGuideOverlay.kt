@@ -38,6 +38,9 @@ import androidx.tv.material3.Text
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 
 private val MIN_ROW_HEIGHT = 18.dp
 private val ROW_GAP = FetchTheme.spacing.xxs
@@ -102,6 +105,8 @@ fun ParentalGuideOverlay(
 
     Row(
         modifier = modifier
+            // It takes no focus, so TalkBack reads the warnings out as they appear (#739).
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             .graphicsLayer { alpha = containerAlpha.value }
             .padding(start = FetchTheme.spacing.xxl, top = FetchTheme.spacing.xl),
         verticalAlignment = Alignment.Top

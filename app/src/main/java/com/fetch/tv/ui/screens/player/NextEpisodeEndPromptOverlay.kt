@@ -37,6 +37,10 @@ import androidx.compose.ui.zIndex
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 
 @Composable
 fun NextEpisodeEndPromptOverlay(
@@ -56,11 +60,14 @@ fun NextEpisodeEndPromptOverlay(
         runCatching { continueFocusRequester.requestFocus() }
     }
 
+    val promptTitle = stringResource(R.string.player_next_episode_prompt_title)
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(FetchTheme.colors.Player.ScrimStrong)
-            .zIndex(3f),
+            .zIndex(3f)
+            // Focus lands on Continue: the pane title and the episode line say what it continues to (#739).
+            .semantics { paneTitle = promptTitle },
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -96,6 +103,7 @@ fun NextEpisodeEndPromptOverlay(
 
             Text(
                 text = nextEpisodeText,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium),
                 color = FetchTheme.colors.Player.TextSecondary,
                 textAlign = TextAlign.Center,

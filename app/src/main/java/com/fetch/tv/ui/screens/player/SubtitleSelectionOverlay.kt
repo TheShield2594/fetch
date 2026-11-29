@@ -78,6 +78,9 @@ import com.fetch.tv.domain.model.Subtitle
 import com.fetch.tv.ui.components.LoadingIndicator
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import com.fetch.tv.ui.screens.player.autosync.AutoSyncedChip
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 private const val SubtitleOffLanguageKey = "__off__"
 private const val SubtitleUnknownLanguageKey = "__unknown__"
@@ -1233,6 +1236,7 @@ private fun SubtitleLanguageCard(
     Card(
         onClick = onClick,
         modifier = Modifier
+            .playerChoiceSemantics(selected = isSelected)
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onPreviewKeyEvent { event ->
@@ -1311,6 +1315,7 @@ private fun SubtitleOptionCard(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = Modifier
+            .playerChoiceSemantics(selected = item.isSelected)
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onPreviewKeyEvent { event ->
@@ -1684,7 +1689,7 @@ private fun ToggleChip(
     val moveLeftKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else android.view.KeyEvent.KEYCODE_DPAD_LEFT
     Card(
         onClick = onClick,
-        modifier = if (focusRequester != null) {
+        modifier = Modifier.playerChoiceSemantics(selected = isEnabled).then(if (focusRequester != null) {
             Modifier
                 .focusRequester(focusRequester)
                 .onPreviewKeyEvent { event ->
@@ -1731,7 +1736,7 @@ private fun ToggleChip(
                 .onFocusChanged {
                     if (it.isFocused && focusKey != null) onFocused?.invoke(focusKey)
                 }
-        },
+        }),
         colors = overlayCardColors(selected = isEnabled),
         shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
@@ -1757,10 +1762,11 @@ private fun ColorChipRow(
     onColorSelected: (Int) -> Unit
 ) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(colors) { color ->
+        itemsIndexed(colors) { index, color ->
             val focusKey = "$focusKeyPrefix:${color.toArgb()}"
             ColorChip(
                 color = if (enabled) color else color.copy(alpha = 0.35f),
+                description = stringResource(R.string.cd_profile_color_position, index + 1, colors.size),
                 isSelected = color.toArgb() == selectedColor,
                 enabled = enabled,
                 onMoveLeft = if (color == colors.firstOrNull()) onMoveLeft else null,
@@ -1776,6 +1782,8 @@ private fun ColorChipRow(
 @Composable
 private fun ColorChip(
     color: Color,
+    /** What TalkBack calls the chip, which has no text of its own ("Color 2 of 8"). */
+    description: String,
     isSelected: Boolean,
     enabled: Boolean,
     onMoveLeft: (() -> Unit)? = null,
@@ -1795,6 +1803,8 @@ private fun ColorChip(
             focusedContainerColor = color
         ),
         modifier = Modifier
+            .playerChoiceSemantics(selected = isSelected)
+            .semantics { contentDescription = description }
             .size(FetchTheme.spacing.xxl)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onPreviewKeyEvent { event ->

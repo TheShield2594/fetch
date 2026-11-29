@@ -137,3 +137,19 @@ internal fun seekTargetWithEndGuard(baseMs: Long, requestedMs: Long, durationMs:
     val ceiling = maxOf(durationMs - SEEK_END_GUARD_MS, baseMs.coerceIn(0L, durationMs), 0L)
     return target.coerceAtMost(ceiling)
 }
+
+/** How often a focused seek bar's spoken position moves on during plain playback (#739). */
+internal const val SEEK_BAR_ANNOUNCE_STEP_MS = 60_000L
+
+/**
+ * The position the seek bar reports to TalkBack. Exact while the bar is scrubbing; otherwise it
+ * moves on only every [SEEK_BAR_ANNOUNCE_STEP_MS] of playback from [anchorMs] (where the last
+ * scrub left it), so a focused bar is not re-read on every position tick (#739). Behind the
+ * anchor (a jump back from elsewhere) it falls back to whole steps from the start.
+ */
+internal fun seekBarAnnouncedPositionMs(positionMs: Long, anchorMs: Long, scrubbing: Boolean): Long {
+    val position = positionMs.coerceAtLeast(0L)
+    if (scrubbing) return position
+    val base = if (position >= anchorMs) anchorMs.coerceAtLeast(0L) else 0L
+    return base + (position - base) / SEEK_BAR_ANNOUNCE_STEP_MS * SEEK_BAR_ANNOUNCE_STEP_MS
+}

@@ -96,6 +96,7 @@ import androidx.compose.ui.res.stringResource
 import com.fetch.tv.R
 import com.fetch.tv.ui.screens.stream.StreamCard
 import com.fetch.tv.ui.util.dpadRepeatThrottle
+import androidx.compose.ui.semantics.Role
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -759,6 +760,7 @@ private fun EpisodesSeasonTabs(
             Card(
                 onClick = { onSeasonSelected(season) },
                 modifier = Modifier
+                    .playerChoiceSemantics(selected = isSelected, role = Role.Tab)
                     .then(if (index == focusEntryIndex) Modifier.focusRequester(selectedTabFocusRequester) else Modifier)
                     .onFocusChanged {
                         isFocused = it.isFocused
@@ -1023,7 +1025,8 @@ private fun EpisodeItem(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = null,
+                            // Read with the episode, not left to the green tick (#739).
+                            contentDescription = stringResource(R.string.episodes_cd_watched),
                             tint = FetchTheme.colors.Primary,
                             modifier = Modifier.size(14.dp)
                         )

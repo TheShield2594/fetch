@@ -3507,7 +3507,15 @@ private fun ProgressBar(
     )
     var isFocused by remember { mutableStateOf(false) }
     val seekBarDescription = stringResource(R.string.cd_seek_bar)
-    val seekBarState = "${formatTime(currentPosition)} / ${formatTime(duration)}"
+    // Throttled for TalkBack: exact while Left/Right scrub, then once a minute of playback,
+    // instead of a new state (re-read while focused) on every position tick (#739).
+    var scrubbing by remember { mutableStateOf(false) }
+    var announceAnchorMs by remember { mutableLongStateOf(0L) }
+    val announcedPosition = seekBarAnnouncedPositionMs(currentPosition, announceAnchorMs, scrubbing)
+    val announcedProgress = if (duration > 0) {
+        (announcedPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    val seekBarState = "${formatTime(announcedPosition)} / ${formatTime(duration)}"
 
     Box(
         modifier = Modifier
@@ -3534,7 +3542,7 @@ private fun ProgressBar(
             .semantics {
                 contentDescription = seekBarDescription
                 stateDescription = seekBarState
-                progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                progressBarRangeInfo = ProgressBarRangeInfo(announcedProgress, 0f..1f)
             }
             .focusable(enabled = interactive)
             .playerPlayhead(
@@ -3551,6 +3559,8 @@ private fun ProgressBar(
                         KeyEvent.KEYCODE_DPAD_LEFT,
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             onSeekCommit()
+                            announceAnchorMs = currentPosition
+                            scrubbing = false
                             return@onPreviewKeyEvent true
                         }
                         KeyEvent.KEYCODE_DPAD_CENTER,
@@ -3603,6 +3613,7 @@ private fun ProgressBar(
                             }
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT -> {
+                            scrubbing = true
                             onSeekPreview(
                                 PlayerScrubRates.deltaMsForKeyRepeat(
                                     repeatCount = keyEvent.nativeKeyEvent.repeatCount,
@@ -3613,6 +3624,7 @@ private fun ProgressBar(
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                            scrubbing = true
                             onSeekPreview(
                                 PlayerScrubRates.deltaMsForKeyRepeat(
                                     repeatCount = keyEvent.nativeKeyEvent.repeatCount,
@@ -3685,7 +3697,8 @@ private fun SeekOverlay(
                     feedback = seekFeedback,
                     durationMs = duration,
                     skipSegments = skipSegments,
-                    liveEdgeMs = if (isLive) liveEdgeMs else null
+                    liveEdgeMs = if (isLive) liveEdgeMs else null,
+                    announce = true
                 )
             }
             ProgressBar(
@@ -3753,7 +3766,12 @@ private fun SeekFeedbackBubble(
     durationMs: Long,
     skipSegments: List<SkipInterval> = emptyList(),
     /** Set on a DVR live window: the target reads as distance behind live (#714). */
-    liveEdgeMs: Long? = null
+    liveEdgeMs: Long? = null,
+    /**
+     * Read the target out as it changes (#739). For the seek overlay, where nothing has focus;
+     * a focused seek bar already speaks its own position.
+     */
+    announce: Boolean = false
 ) {
     // The segment the target lands in ("Intro / Opening"), so a seek into a marked band says what it is (#776).
     val segmentLabel = segmentLabelRes(skipSegments, feedback.targetMs)?.let { stringResource(it) }
@@ -3769,6 +3787,13 @@ private fun SeekFeedbackBubble(
         content = {
             Column(
                 modifier = Modifier
+                    .then(
+                        if (announce) {
+                            Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+                        } else {
+                            Modifier
+                        }
+                    )
                     .clip(RoundedCornerShape(FetchTheme.radii.sm))
                     .background(FetchTheme.colors.Player.ScrimStrong)
                     .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.xs),
@@ -4277,6 +4302,8 @@ private fun ErrorOverlay(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .testTag(PLAYER_ERROR_HEADLINE_TAG)
+                    // Focus goes to a button, so the headline says what went wrong (#739).
+                    .semantics { liveRegion = LiveRegionMode.Assertive }
                     .padding(horizontal = FetchTheme.spacing.xxl)
             )
 
@@ -4509,6 +4536,7 @@ private fun ChoiceItem(
     Card(
         onClick = onClick,
         modifier = modifier
+            .playerChoiceSemantics(selected = isSelected)
             .fillMaxWidth()
             .onFocusChanged { isFocused = it.isFocused },
         colors = CardDefaults.colors(

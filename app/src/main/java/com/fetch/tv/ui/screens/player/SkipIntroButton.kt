@@ -56,6 +56,9 @@ import androidx.compose.ui.res.stringResource
 import com.fetch.tv.R
 import com.fetch.tv.data.repository.SkipInterval
 import com.fetch.tv.data.repository.canReportSkipInterval
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 
 /**
  * Skip Intro/Outro/Recap button for the player.
@@ -177,6 +180,8 @@ fun SkipIntroButton(
             onClick = onSkip,
             onLongClick = if (lastReportable) onReport else null,
             modifier = Modifier
+                // Announced when it appears, also while the controls keep focus (#739).
+                .semantics { liveRegion = LiveRegionMode.Polite }
                 .focusRequester(activeFocusRequester)
                 .focusProperties {
                     this.canFocus = canFocus

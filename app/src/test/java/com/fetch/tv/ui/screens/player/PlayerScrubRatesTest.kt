@@ -93,4 +93,21 @@ class PlayerScrubRatesTest {
         assertEquals(null, numberKeySeekTargetMs(5, 6_000_000L, isLive = true))
         assertEquals(null, numberKeySeekTargetMs(5, 0L, isLive = false))
     }
+
+    @Test
+    fun seekBarAnnouncedPosition_isExactWhileScrubbing() {
+        assertEquals(754_321L, seekBarAnnouncedPositionMs(754_321L, anchorMs = 0L, scrubbing = true))
+    }
+
+    @Test
+    fun seekBarAnnouncedPosition_holdsBetweenSteps_fromTheLastScrub() {
+        // Left where the scrub committed, then only once a full step of playback has gone by.
+        assertEquals(750_000L, seekBarAnnouncedPositionMs(750_000L, anchorMs = 750_000L, scrubbing = false))
+        assertEquals(750_000L, seekBarAnnouncedPositionMs(809_999L, anchorMs = 750_000L, scrubbing = false))
+        assertEquals(810_000L, seekBarAnnouncedPositionMs(810_000L, anchorMs = 750_000L, scrubbing = false))
+        // With no scrub yet, whole steps from the start.
+        assertEquals(120_000L, seekBarAnnouncedPositionMs(150_000L, anchorMs = 0L, scrubbing = false))
+        // A jump back before the anchor falls back to whole steps from the start.
+        assertEquals(60_000L, seekBarAnnouncedPositionMs(90_000L, anchorMs = 750_000L, scrubbing = false))
+    }
 }

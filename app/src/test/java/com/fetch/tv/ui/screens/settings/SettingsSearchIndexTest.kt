@@ -17,12 +17,16 @@ class SettingsSearchIndexTest {
 
     private val pageFiles: Map<SettingsCategory, List<String>> = mapOf(
         SettingsCategory.PROFILES to listOf("settings/ProfileSettingsContent.kt"),
-        SettingsCategory.PLAYBACK to listOf("settings/EssentialPlaybackSettingsContent.kt"),
+        SettingsCategory.PLAYBACK to listOf(
+            "settings/EssentialPlaybackSettingsContent.kt",
+            "settings/PlaybackSubtitleSettings.kt#SubtitleModeRow"
+        ),
         // Several sections share a file, so each page lists the composables that draw its sections.
         SettingsCategory.PLAYBACK_PLAYER to listOf(
             "settings/PlaybackPlayerSettings.kt#PlaybackPlayerSection,PlayerPreferenceDialog,InternalPlayerEngineDialog," +
                 "PlaybackSkipSegmentsSection,AutoSkipToggle",
-            "settings/PlaybackBufferNetworkSettings.kt"
+            "settings/PlaybackBufferNetworkSettings.kt",
+            "settings/SkipMarkerSettings.kt"
         ),
         SettingsCategory.PLAYBACK_STREAMS to listOf(
             "settings/PlaybackAutoPlaySettings.kt#PlaybackStreamSelectionSection,AutoPlaySettingsDialogs," +
@@ -71,7 +75,7 @@ class SettingsSearchIndexTest {
         SettingsCategory.TRACKING to listOf("settings/TrackingSettingsScreen.kt"),
         SettingsCategory.YOUTUBE to listOf("settings/YouTubeSettingsScreen.kt"),
         SettingsCategory.PHONE to listOf("phone/PhoneHubSettingsContent.kt"),
-        SettingsCategory.ADVANCED to listOf("settings/NetworkSettingsScreen.kt", "settings/SkipMarkerSettings.kt"),
+        SettingsCategory.ADVANCED to listOf("settings/NetworkSettingsScreen.kt"),
         SettingsCategory.ABOUT to listOf("settings/AboutScreen.kt", "settings/UpdateChannelSettings.kt")
     )
 
@@ -93,6 +97,45 @@ class SettingsSearchIndexTest {
         if (problems.isNotEmpty()) {
             fail("settingsSearchIndex is out of date:\n" + problems.joinToString("\n"))
         }
+    }
+
+    /** Sections drawn in place of the rest of their page, in Essential mode. */
+    private val alternativeSections = mapOf(
+        SettingsCategory.LAYOUT to "settings/LayoutHomeSettings.kt#LayoutEssentialSection"
+    )
+
+    /** Rows written twice in one function, in branches that never draw together. */
+    private val exclusiveRows = mapOf(
+        // One for a secondary profile, the other in the primary profile's group.
+        SettingsCategory.PROFILES to setOf("stats_title")
+    )
+
+    /**
+     * Search and the "changed" index find a row by its title, so two rows on one page with the same
+     * title make one of them unreachable (#886). Counts each `Settings…Row(` call's own title.
+     */
+    @Test
+    fun `no page has two rows with the same title`() {
+        val problems = mutableListOf<String>()
+        pageFiles.forEach { (category, files) ->
+            // A section drawn instead of the rest of the page is checked on its own.
+            val alternative = alternativeSections[category]
+            val sources = files.map { source(it) }
+            val groups = if (alternative == null) {
+                listOf(sources)
+            } else {
+                val alternativeText = source(alternative)
+                listOf(sources.map { it.replace(alternativeText, "") }, listOf(alternativeText))
+            }
+            groups.forEach { group ->
+                val titles = group.flatMap { rowTitleIds(it) }
+                titles.groupingBy { it }.eachCount()
+                    .filterValues { it > 1 }.keys
+                    .filterNot { it in exclusiveRows[category].orEmpty() }
+                    .forEach { problems += "$category has ${titles.count { t -> t == it }} rows titled R.string.$it" }
+            }
+        }
+        if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
     }
 
     @Test
@@ -139,7 +182,27 @@ class SettingsSearchIndexTest {
         return ids
     }
 
+    /** The title id of each `Settings…Row(` call whose `title = stringResource(R.string.…)` is its own. */
+    private fun rowTitleIds(source: String): List<String> =
+        ROW_CALL.findAll(source).mapNotNull { match ->
+            var depth = 1
+            var end = match.range.last + 1
+            val start = end
+            while (depth > 0 && end < source.length) {
+                when (source[end]) {
+                    '(' -> depth++
+                    ')' -> depth--
+                }
+                end++
+            }
+            // Only the call's own arguments: skip anything nested in a lambda or inner call.
+            val args = source.substring(start, end)
+            OWN_TITLE.find(args)?.groupValues?.get(1)
+        }.toList()
+
     private companion object {
+        val ROW_CALL = Regex("""(?<![A-Za-z])Settings[A-Za-z]*Row\(""")
+        val OWN_TITLE = Regex("""^\s*(?:[^()]*?,\s*)?title\s*=\s*stringResource\(R\.string\.([A-Za-z0-9_]+)\)""")
         val STRING_ID = Regex("""R\.string\.([A-Za-z0-9_]+)""")
         val ENUM_TITLE = Regex("""(?m)^\s*[A-Z_]+\(\s*R\.string\.([A-Za-z0-9_]+)""")
         val TOP_LEVEL = Regex("""(?m)^(?:@Composable\n)?(?:internal |private )?(?:fun|val|object|class|enum) """)

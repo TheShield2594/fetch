@@ -182,7 +182,6 @@
     <string name="about_subtitle">Appinformation, uppdateringar, och rättsliga dokument</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_check_updates">Sök efter uppdateringar</string>
-    <string name="about_check_updates_subtitle">Ladda ner senaste versionen</string>
     <string name="about_privacy_policy">Integritetspolicy</string>
     <string name="about_privacy_policy_subtitle">Visa vår integritetspolicy</string>
 
@@ -1699,7 +1698,6 @@
     <string name="parental_gate_open_support">%1$s har ingen egen PIN, så en förälders PIN krävs för att öppna den medan en annan profil har föräldrabegränsningar.</string>
     <string name="parental_lock_profiles_title">Lås profiler utan begränsningar</string>
     <string name="parental_lock_profiles_subtitle">Medan en profil har föräldrabegränsningar krävs PIN för %1$s för att öppna en profil utan begränsningar och utan egen PIN.</string>
-    <string name="parental_lock_profiles_needs_pin">Ställ in en PIN på %1$s först.</string>
     <string name="parental_lock_profiles_offer_title">Lås de andra profilerna också?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s kan öppna %2$s och kringgå alla begränsningar, eftersom de saknar PIN. Fetch kan i stället fråga efter PIN för %3$s för att öppna dem.</string>
     <string name="parental_lock_profiles_offer_accept">Fråga efter PIN för %1$s</string>

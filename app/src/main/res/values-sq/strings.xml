@@ -315,7 +315,6 @@
     <string name="about_update_banner_title">Baneri automatik i përditësimit</string>
     <string name="about_update_banner_subtitle">Shfaq një baner kur është i disponueshëm një version i ri</string>
     <string name="about_check_updates">Kontrollo për përditësime</string>
-    <string name="about_check_updates_subtitle">Shkarko versionin më të fundit</string>
     <string name="about_privacy_policy">Politika e privatësisë</string>
     <string name="about_privacy_policy_subtitle">Shiko politikën tonë të privatësisë</string>
     <string name="about_licenses_attributions">Licencat dhe atributet</string>
@@ -386,15 +385,10 @@
     <string name="essential_playback_basics">Bazat e riprodhimit</string>
     <string name="essential_subtitles_and_audio">Titrat dhe audio</string>
     <string name="essential_stream_selection">Zgjedhja e transmetimit</string>
-    <string name="stream_auto_play_first_stream">Transmetimi i parë</string>
-    <string name="stream_auto_play_manual_short">Manual</string>
-    <string name="stream_auto_play_smart_match">Përputhje inteligjente</string>
     <string name="essential_subtitle_language">Gjuha e titrave</string>
     <string name="essential_audio_language">Gjuha e audios</string>
-    <string name="audio_lang_media_default">Parazgjedhja e medias</string>
     <string name="essential_playback_header_title">Riprodhimi</string>
     <string name="essential_playback_header_subtitle">Preferenca të thjeshta për riprodhimin, titrat, audion dhe P2P.</string>
-    <string name="essential_stream_selection_subtitle">Zgjidh manualisht ose luaj automatikisht transmetimin e parë të disponueshëm.</string>
     <string name="essential_autoplay_next_episode">Luaj automatikisht episodin tjetër</string>
     <string name="essential_autoplay_next_episode_subtitle">Vazhdo te episodi tjetër pasi të përfundojë transmetimi.</string>
     <string name="external_auto_next_loading">Duke ngarkuar episodin tjetër…</string>
@@ -2418,7 +2412,6 @@
     <string name="parental_gate_open_support">%1$s nuk ka PIN-in e vet, ndaj duhet PIN-i i një prindi për ta hapur ndërsa një profil tjetër ka kufizime prindërore.</string>
     <string name="parental_lock_profiles_title">Blloko profilet pa kufizime</string>
     <string name="parental_lock_profiles_subtitle">Ndërsa një profil ka kufizime prindërore, hapja e një profili pa kufizime dhe pa PIN-in e vet kërkon PIN-in e %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Cakto fillimisht një PIN te %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Të bllokohen edhe profilet e tjera?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s mund të hapë %2$s dhe të anashkalojë çdo kufizim, sepse nuk kanë PIN. Në vend të kësaj, Fetch mund të kërkojë PIN-in e %3$s për t’i hapur.</string>
     <string name="parental_lock_profiles_offer_accept">Kërko PIN-in e %1$s</string>

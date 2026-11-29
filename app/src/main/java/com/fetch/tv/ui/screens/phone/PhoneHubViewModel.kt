@@ -30,6 +30,16 @@ class PhoneHubViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** A code for the phone's remote and keyboard page, which types into the TV's focused field. */
+    val remoteQrCode: StateFlow<Bitmap?> = qrCodeFor("remote")
+
+    private fun qrCodeFor(path: String): StateFlow<Bitmap?> = controller.state
+        .map { it.urlFor(path) }
+        .distinctUntilChanged()
+        .map { url -> url?.let { QrCodeGenerator.generate(it, 384) } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val pendingAddon: StateFlow<PhoneAddonRequest?> = controller.pendingAddon
 
     fun confirmPendingAddon() = controller.confirmPendingAddon()

@@ -113,7 +113,7 @@ internal fun PlaybackSettingsContent(
                                             .settingsRowTarget(sectionTitle),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        SettingsSectionLabel(
+                                        SettingsSectionHeading(
                                             text = sectionTitle,
                                             description = stringResource(section.description)
                                         )

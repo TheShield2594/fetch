@@ -320,7 +320,6 @@
     <string name="about_subtitle">アプリ情報、アップデート、法的リンク</string>
     <string name="about_version">バージョン %1$s</string>
     <string name="about_check_updates">アップデートを確認</string>
-    <string name="about_check_updates_subtitle">最新リリースをダウンロード</string>
     <string name="about_privacy_policy">プライバシーポリシー</string>
     <string name="about_privacy_policy_subtitle">プライバシーポリシーを表示</string>
     <string name="about_licenses_attributions">ライセンス &amp; 帰属</string>
@@ -368,15 +367,10 @@
     <string name="essential_playback_basics">再生の基本</string>
     <string name="essential_subtitles_and_audio">字幕と音声</string>
     <string name="essential_stream_selection">ストリーム選択</string>
-    <string name="stream_auto_play_first_stream">最初のストリーム</string>
-    <string name="stream_auto_play_manual_short">手動</string>
-    <string name="stream_auto_play_smart_match">スマートマッチ</string>
     <string name="essential_subtitle_language">字幕言語</string>
     <string name="essential_audio_language">音声言語</string>
-    <string name="audio_lang_media_default">メディアのデフォルト</string>
     <string name="essential_playback_header_title">再生</string>
     <string name="essential_playback_header_subtitle">簡単な再生、字幕、音声、P2P設定。</string>
-    <string name="essential_stream_selection_subtitle">手動で選択するか、最初の利用可能なストリームを自動再生。</string>
     <string name="essential_autoplay_next_episode">次のエピソードを自動再生</string>
     <string name="essential_autoplay_next_episode_subtitle">ストリーム終了後に次のエピソードへ続行。</string>
     <string name="external_auto_next_loading">次のエピソードを読み込み中…</string>
@@ -2385,7 +2379,6 @@
     <string name="parental_gate_open_support">%1$sには専用のPINがないため、他のプロフィールに視聴制限がある間は、開くのに保護者のPINが必要です。</string>
     <string name="parental_lock_profiles_title">制限のないプロフィールをロック</string>
     <string name="parental_lock_profiles_subtitle">視聴制限のあるプロフィールがある間、制限も専用のPINもないプロフィールを開くには%1$sのPINが必要です。</string>
-    <string name="parental_lock_profiles_needs_pin">先に%1$sにPINを設定してください。</string>
     <string name="parental_lock_profiles_offer_title">他のプロフィールもロックしますか？</string>
     <string name="parental_lock_profiles_offer_subtitle">%2$sにはPINがないため、%1$sはそれらを開いてすべての制限を回避できます。代わりに、開くときに%3$sのPINを求めるようFetchで設定できます。</string>
     <string name="parental_lock_profiles_offer_accept">%1$sのPINを求める</string>

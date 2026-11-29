@@ -361,7 +361,6 @@
     <string name="about_update_channel_title">Updatekanaal</string>
     <string name="about_update_channel_subtitle">Kies welk type app-updates je wilt ontvangen</string>
     <string name="about_check_updates">Controleren op updates</string>
-    <string name="about_check_updates_subtitle">Download de nieuwste versie</string>
     <string name="update_channel_stable">Stabiel</string>
     <string name="update_channel_beta">Bèta</string>
     <string name="update_channel_dialog_subtitle">Kies welk type updates je wilt ontvangen</string>
@@ -438,15 +437,10 @@
     <string name="essential_playback_basics">Basis van afspelen</string>
     <string name="essential_subtitles_and_audio">Ondertiteling en audio</string>
     <string name="essential_stream_selection">Streamselectie</string>
-    <string name="stream_auto_play_first_stream">Eerste stream</string>
-    <string name="stream_auto_play_manual_short">Handmatig</string>
-    <string name="stream_auto_play_smart_match">Slimme match</string>
     <string name="essential_subtitle_language">Ondertiteltaal</string>
     <string name="essential_audio_language">Audiotaal</string>
-    <string name="audio_lang_media_default">Standaard van media</string>
     <string name="essential_playback_header_title">Afspelen</string>
     <string name="essential_playback_header_subtitle">Eenvoudige voorkeuren voor afspelen, ondertiteling, audio en P2P.</string>
-    <string name="essential_stream_selection_subtitle">Kies handmatig of speel automatisch de eerste beschikbare stream af.</string>
     <string name="essential_autoplay_next_episode">Volgende aflevering automatisch afspelen</string>
     <string name="essential_autoplay_next_episode_subtitle">Ga verder met de volgende aflevering nadat een stream is afgelopen.</string>
     <string name="external_auto_next_loading">Volgende aflevering laden…</string>
@@ -2658,7 +2652,6 @@
     <string name="parental_gate_open_support">%1$s heeft geen eigen pincode, dus de pincode van een ouder is nodig om het te openen zolang een ander profiel ouderlijke beperkingen heeft.</string>
     <string name="parental_lock_profiles_title">Profielen zonder beperkingen vergrendelen</string>
     <string name="parental_lock_profiles_subtitle">Zolang een profiel ouderlijke beperkingen heeft, is de pincode van %1$s nodig om een profiel zonder beperkingen en zonder eigen pincode te openen.</string>
-    <string name="parental_lock_profiles_needs_pin">Stel eerst een pincode in op %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Ook de andere profielen vergrendelen?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s kan %2$s openen en alle beperkingen omzeilen, omdat die geen pincode hebben. Fetch kan in plaats daarvan om de pincode van %3$s vragen om ze te openen.</string>
     <string name="parental_lock_profiles_offer_accept">Vraag om pincode van %1$s</string>

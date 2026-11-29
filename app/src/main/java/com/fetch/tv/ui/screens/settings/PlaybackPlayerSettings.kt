@@ -117,6 +117,8 @@ internal fun PlaybackSkipSegmentsSection(
         enabled = autoSkipEnabled,
         onUpdate = onUpdate
     )
+    // Where the markers come from: the IntroDB server and key.
+    SkipMarkerSettingsGroup()
 }
 
 @Composable

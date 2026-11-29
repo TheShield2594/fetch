@@ -272,6 +272,33 @@ fun AdvancedSettingsContent(
             }
         }
 
+        item(key = "startup_settings") {
+            SettingsGroupCard(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.advanced_section_startup)
+            ) {
+                val profileManager = remember {
+                    dagger.hilt.android.EntryPointAccessors.fromApplication(
+                        context.applicationContext,
+                        ProfileManagerEntryPoint::class.java
+                    ).profileManager()
+                }
+                val startupSplashEnabled by profileManager.startupSplashEnabled.collectAsStateWithLifecycle()
+                SettingsToggleRow(
+                    title = stringResource(R.string.appearance_startup_splash),
+                    subtitle = stringResource(R.string.appearance_startup_splash_subtitle),
+                    checked = startupSplashEnabled,
+                    onToggle = {
+                        scope.launch {
+                            profileManager.setStartupSplashEnabled(!startupSplashEnabled)
+                        }
+                    }
+                )
+
+                ConfirmExitToggleRow()
+            }
+        }
+
         item(key = "performance_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -355,33 +382,6 @@ fun AdvancedSettingsContent(
                 if (uiState.skipSlowAddons) {
                     SettingsNote(text = stringResource(R.string.advanced_addon_timeout_disabled_note))
                 }
-            }
-        }
-
-        item(key = "startup_settings") {
-            SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.advanced_section_startup)
-            ) {
-                val profileManager = remember {
-                    dagger.hilt.android.EntryPointAccessors.fromApplication(
-                        context.applicationContext,
-                        ProfileManagerEntryPoint::class.java
-                    ).profileManager()
-                }
-                val startupSplashEnabled by profileManager.startupSplashEnabled.collectAsStateWithLifecycle()
-                SettingsToggleRow(
-                    title = stringResource(R.string.appearance_startup_splash),
-                    subtitle = stringResource(R.string.appearance_startup_splash_subtitle),
-                    checked = startupSplashEnabled,
-                    onToggle = {
-                        scope.launch {
-                            profileManager.setStartupSplashEnabled(!startupSplashEnabled)
-                        }
-                    }
-                )
-
-                ConfirmExitToggleRow()
             }
         }
 
@@ -508,39 +508,6 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "skip_markers") {
-            SkipMarkerSettingsGroup()
-        }
-
-        item(key = "clear_cw_cache") {
-            SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.advanced_section_cache)
-            ) {
-                var cleared by remember { mutableStateOf(false) }
-                SettingsActionRow(
-                    title = stringResource(R.string.advanced_clear_cw_cache),
-                    subtitle = if (cleared) {
-                        stringResource(R.string.advanced_clear_cw_cache_done)
-                    } else {
-                        stringResource(R.string.advanced_clear_cw_cache_subtitle)
-                    },
-                    onClick = {
-                        if (!cleared) {
-                            scope.launch {
-                                val entryPoint = dagger.hilt.android.EntryPointAccessors
-                                    .fromApplication(
-                                        context.applicationContext,
-                                        ClearCwCacheEntryPoint::class.java
-                                    )
-                                entryPoint.cwEnrichmentCache().clearAll(entryPoint.profileManager().currentProfileId())
-                                cleared = true
-                            }
-                        }
-                    }
-                )
-            }
-        }
 
         if (dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.EXOPLAYER ||
             dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO) {
@@ -595,6 +562,45 @@ fun AdvancedSettingsContent(
                 diagnostics = dvDiagnostics,
                 dvCurrentlyEnabled = dvPlayerSettings.dv7HandlingMode != Dv7HandlingMode.OFF
             )
+        }
+
+        item(key = "clear_cw_cache") {
+            SettingsGroupCard(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.advanced_section_cache)
+            ) {
+                var cleared by remember { mutableStateOf(false) }
+                var confirmClear by remember { mutableStateOf(false) }
+                if (confirmClear) {
+                    SettingsConfirmDialog(
+                        title = stringResource(R.string.advanced_clear_cw_cache_confirm_title),
+                        message = stringResource(R.string.advanced_clear_cw_cache_confirm_message),
+                        confirmText = stringResource(R.string.action_clear),
+                        onConfirm = {
+                            confirmClear = false
+                            scope.launch {
+                                val entryPoint = dagger.hilt.android.EntryPointAccessors
+                                    .fromApplication(
+                                        context.applicationContext,
+                                        ClearCwCacheEntryPoint::class.java
+                                    )
+                                entryPoint.cwEnrichmentCache().clearAll(entryPoint.profileManager().currentProfileId())
+                                cleared = true
+                            }
+                        },
+                        onDismiss = { confirmClear = false }
+                    )
+                }
+                SettingsActionRow(
+                    title = stringResource(R.string.advanced_clear_cw_cache),
+                    subtitle = if (cleared) {
+                        stringResource(R.string.advanced_clear_cw_cache_done)
+                    } else {
+                        stringResource(R.string.advanced_clear_cw_cache_subtitle)
+                    },
+                    onClick = { if (!cleared) confirmClear = true }
+                )
+            }
         }
     }
         SettingsVerticalScrollIndicators(state = networkListState)

@@ -139,7 +139,7 @@ internal fun HexColorEditor(
                             onClick = { enter(character) },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
+                                .height(HexKeyHeight)
                                 .then(
                                     if (rowIndex == 0 && columnIndex == 0) Modifier.focusRequester(firstKeyFocusRequester)
                                     else Modifier
@@ -190,3 +190,6 @@ internal fun HexColorEditor(
         }
     }
 }
+
+/** Keypad keys as tall as the dialog's other buttons and easy to see focused at ten feet (#901). */
+private val HexKeyHeight = 48.dp

@@ -343,7 +343,6 @@
     <string name="about_subtitle">معلومات التطبيق، التحديثات، والروابط القانونية</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="about_check_updates">التحقق من التحديثات</string>
-    <string name="about_check_updates_subtitle">تحميل أحدث إصدار</string>
     <string name="about_privacy_policy">سياسة الخصوصية</string>
     <string name="about_privacy_policy_subtitle">الاطلاع على بيان الخصوصية</string>
     <string name="about_licenses_attributions">Licenses &amp; Attribution</string>
@@ -387,15 +386,10 @@
     <string name="essential_playback_basics">أساسيات التشغيل</string>
     <string name="essential_subtitles_and_audio">الترجمة والصوت</string>
     <string name="essential_stream_selection">اختيار المصدر</string>
-    <string name="stream_auto_play_first_stream">اول نتيجة</string>
-    <string name="stream_auto_play_manual_short">يدوي</string>
-    <string name="stream_auto_play_smart_match">تطابق ذكي</string>
     <string name="essential_subtitle_language">لغة الترجمة</string>
     <string name="essential_audio_language">لغة الصوت</string>
-    <string name="audio_lang_media_default">الافتراضي للوسائط</string>
     <string name="essential_playback_header_title">وسائط التشغيل</string>
     <string name="essential_playback_header_subtitle">تفضيلات التشغيل البسيطة، الترجمة، الصوت، ومصادر P2P.</string>
-    <string name="essential_stream_selection_subtitle">إختر يدوياً أو قم بتشغيل أول مصدر متاح تلقائياً.</string>
     <string name="essential_autoplay_next_episode">تشغيل الحلقة التالية تلقائياً</string>
     <string name="essential_autoplay_next_episode_subtitle">المتابعة إلى الحلقة التالية بعد انتهاء البث.</string>
     <string name="essential_subtitle_language_subtitle">لغة الترجمة المفضلة.</string>
@@ -2587,7 +2581,6 @@
     <string name="parental_gate_open_support">لا يملك %1$s رمز PIN خاصاً به، لذا يلزم رمز PIN لأحد الوالدين لفتحه ما دام هناك ملف شخصي آخر عليه قيود أبوية.</string>
     <string name="parental_lock_profiles_title">قفل الملفات الشخصية بدون قيود</string>
     <string name="parental_lock_profiles_subtitle">ما دام هناك ملف شخصي عليه قيود أبوية، يتطلب فتح أي ملف شخصي بلا قيود وبلا رمز PIN خاص به رمز PIN الخاص بـ %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">عيّن رمز PIN لـ %1$s أولاً.</string>
     <string name="parental_lock_profiles_offer_title">قفل الملفات الشخصية الأخرى أيضاً؟</string>
     <string name="parental_lock_profiles_offer_subtitle">يمكن لـ %1$s فتح %2$s وتجاوز كل القيود، لأنها بلا رمز PIN. يمكن لـ Fetch طلب رمز PIN الخاص بـ %3$s لفتحها بدلاً من ذلك.</string>
     <string name="parental_lock_profiles_offer_accept">طلب رمز PIN الخاص بـ %1$s</string>

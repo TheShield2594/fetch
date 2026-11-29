@@ -169,7 +169,7 @@ internal fun PlaybackVideoSection(
 }
 
 @Composable
-private fun rememberDisplayCapabilities(): DisplayCapabilities.Snapshot {
+internal fun rememberDisplayCapabilities(): DisplayCapabilities.Snapshot {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     var snapshot by remember { mutableStateOf(DisplayCapabilities.Snapshot.Unknown) }
@@ -216,7 +216,7 @@ private fun mpvHardwareDecodeModeLabel(mode: MpvHardwareDecodeMode): String = wh
 }
 
 @Composable
-private fun AfrCapabilityWarningCard(
+internal fun AfrCapabilityWarningCard(
     snapshot: DisplayCapabilities.Snapshot,
     afrModeOn: Boolean,
     resolutionMatchingOn: Boolean,

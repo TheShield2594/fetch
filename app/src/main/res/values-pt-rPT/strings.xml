@@ -311,7 +311,6 @@
     <string name="about_subtitle">Informação da app, atualizações e links legais</string>
     <string name="about_version">Versão %1$s</string>
     <string name="about_check_updates">Procurar atualizações</string>
-    <string name="about_check_updates_subtitle">Transferir a versão mais recente</string>
     <string name="about_privacy_policy">Política de privacidade</string>
     <string name="about_privacy_policy_subtitle">Ver a política de privacidade</string>
     <string name="about_licenses_attributions">Licenças e atribuição</string>
@@ -358,15 +357,10 @@
     <string name="essential_playback_basics">Aspetos básicos de reprodução</string>
     <string name="essential_subtitles_and_audio">Legendas e áudio</string>
     <string name="essential_stream_selection">Seleção de stream</string>
-    <string name="stream_auto_play_first_stream">Primeiro stream</string>
-    <string name="stream_auto_play_manual_short">Manual</string>
-    <string name="stream_auto_play_smart_match">Correspondência inteligente</string>
     <string name="essential_subtitle_language">Idioma das legendas</string>
     <string name="essential_audio_language">Idioma do áudio</string>
-    <string name="audio_lang_media_default">Predefinição do conteúdo</string>
     <string name="essential_playback_header_title">Reprodução</string>
     <string name="essential_playback_header_subtitle">Preferências simples de reprodução, legendas, áudio e P2P.</string>
-    <string name="essential_stream_selection_subtitle">Escolhe manualmente ou reproduz automaticamente o primeiro stream disponível.</string>
     <string name="essential_autoplay_next_episode">Reproduzir episódio seguinte automaticamente</string>
     <string name="essential_autoplay_next_episode_subtitle">Continua para o episódio seguinte após o término de um stream.</string>
     <string name="external_auto_next_loading">A carregar o episódio seguinte…</string>
@@ -2290,7 +2284,6 @@
     <string name="parental_gate_open_support">%1$s não tem PIN próprio, por isso é necessário o PIN de um adulto para o abrir enquanto outro perfil tiver limites parentais.</string>
     <string name="parental_lock_profiles_title">Bloquear perfis sem limites</string>
     <string name="parental_lock_profiles_subtitle">Enquanto um perfil tiver limites parentais, abrir um perfil sem limites e sem PIN próprio requer o PIN de %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Define primeiro um PIN em %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Bloquear também os outros perfis?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s pode abrir %2$s e contornar todos os limites, porque não têm PIN. Em alternativa, o Fetch pode pedir o PIN de %3$s para os abrir.</string>
     <string name="parental_lock_profiles_offer_accept">Pedir o PIN de %1$s</string>

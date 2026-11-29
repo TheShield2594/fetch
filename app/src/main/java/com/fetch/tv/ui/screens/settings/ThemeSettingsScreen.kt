@@ -328,11 +328,10 @@ fun ThemeSettingsContent(
     }
 
     if (showLanguageDialog) {
-        SettingsSingleChoiceDialog(
+        LanguagePickerDialog(
             title = stringResource(R.string.appearance_language_dialog_title),
-            options = supportedLocales.map { (tag, name) ->
-                SettingsPickerOption(tag, name)
-            },
+            leading = supportedLocales.filter { it.first == null }.map { (tag, name) -> SettingsPickerOption(tag, name) },
+            languages = supportedLocales.mapNotNull { (tag, name) -> tag?.let { it to name } },
             selectedValue = selectedTag,
             onOptionSelected = { tag ->
                 val previousTag = selectedTag
@@ -346,9 +345,7 @@ fun ThemeSettingsContent(
                     pendingLanguageRestart = true
                 }
             },
-            onDismiss = { showLanguageDialog = false },
-            width = 400.dp,
-            maxHeight = 280.dp
+            onDismiss = { showLanguageDialog = false }
         )
     }
 
@@ -418,7 +415,7 @@ private fun ThemeSwatchChip(
             },
         colors = CardDefaults.colors(
             containerColor = FetchTheme.colors.Background,
-            focusedContainerColor = FetchTheme.colors.Background
+            focusedContainerColor = FetchTheme.colors.FocusBackground
         ),
         border = CardDefaults.border(
             border = Border.None,

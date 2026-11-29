@@ -2,7 +2,8 @@ package com.fetch.tv.ui.screens.settings
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Refresh
+import com.fetch.tv.updater.ui.UpdateReleaseNotesDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ internal fun UpdateChannelSettings(
     val viewModel: UpdateViewModel = hiltViewModel(context as ComponentActivity)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showChannelDialog by rememberSaveable { mutableStateOf(false) }
+    var showReleaseNotes by rememberSaveable { mutableStateOf(false) }
     val channelName = when (state.updateChannel) {
         UpdateChannel.STABLE -> stringResource(R.string.update_channel_stable)
         UpdateChannel.BETA -> stringResource(R.string.update_channel_beta)
@@ -60,12 +62,13 @@ internal fun UpdateChannelSettings(
     )
     }
 
+    // It checks in place, so it carries a refresh mark rather than "opens elsewhere" (#902).
     SettingsActionRow(
         title = stringResource(R.string.about_check_updates),
         subtitle = stringResource(
-            if (state.isChecking) R.string.update_checking else R.string.about_check_updates_subtitle
+            if (state.isChecking) R.string.update_checking else R.string.about_check_updates_sub
         ),
-        trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
+        trailingIcon = Icons.Default.Refresh,
         modifier = if (essentialMode) firstRowModifier else Modifier,
         // Disabled while a check runs, so pressing again doesn't start it over.
         enabled = !state.isChecking,
@@ -73,6 +76,18 @@ internal fun UpdateChannelSettings(
             viewModel.checkForUpdates(force = true, showNoUpdateFeedback = true)
         }
     )
+
+    val availableUpdate = state.update?.takeIf { state.isUpdateAvailable }
+    if (availableUpdate != null) {
+        SettingsActionRow(
+            title = stringResource(R.string.about_whats_new_in, availableUpdate.tag),
+            subtitle = stringResource(R.string.about_whats_new_sub),
+            onClick = { showReleaseNotes = true }
+        )
+    }
+    if (showReleaseNotes && availableUpdate != null) {
+        UpdateReleaseNotesDialog(update = availableUpdate, onDismiss = { showReleaseNotes = false })
+    }
 
     if (showChannelDialog) {
         SettingsSingleChoiceDialog(

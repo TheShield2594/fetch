@@ -2,12 +2,11 @@
 
 package com.fetch.tv.ui.screens.settings
 
-import com.fetch.tv.ui.components.focusSafeHorizontalScroll
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -67,12 +66,13 @@ internal fun ProfileSettingsContent(
             }
         } else {
             SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
-                // Shown, not focused: every change to a profile happens in Manage Profiles.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusSafeHorizontalScroll(),
-                    horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.lg)
+                // Shown, not focused: every change to a profile happens in Manage Profiles. The
+                // avatars wrap onto more lines rather than scroll, since a strip that can't take
+                // focus can't be scrolled with a remote (#901).
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
                 ) {
                     profiles.forEach { profile ->
                         Column(
@@ -123,13 +123,15 @@ internal fun ProfileSettingsContent(
                 SettingsToggleRow(
                     title = stringResource(R.string.parental_lock_profiles_title),
                     subtitle = stringResource(
-                        if (parentPinSet) R.string.parental_lock_profiles_subtitle else R.string.parental_lock_profiles_needs_pin,
+                        if (parentPinSet) R.string.parental_lock_profiles_subtitle else R.string.parental_lock_profiles_needs_pin_go,
                         mainProfileName
                     ),
                     checked = lockUnrestrictedProfiles && parentPinSet,
-                    enabled = parentPinSet,
                     onToggle = {
-                        if (lockUnrestrictedProfiles) {
+                        if (!parentPinSet) {
+                            // The PIN is set in Manage profiles, so OK goes there instead of doing nothing.
+                            onManageProfiles()
+                        } else if (lockUnrestrictedProfiles) {
                             // Unlocking is the parent's call.
                             parentalGate.runParentGuarded { viewModel.setLockUnrestrictedProfiles(false) }
                         } else {

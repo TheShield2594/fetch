@@ -163,7 +163,8 @@ private fun CustomBufferControls(
         minValue = 5,
         maxValue = maxDuration,
         step = durationStep,
-        onValueChange = { seconds -> onUpdate { setBufferMinBufferMs(seconds * 1000) } }
+        onValueChange = { seconds -> onUpdate { setBufferMinBufferMs(seconds * 1000) } },
+        formatValue = { "${it}s" }
     )
 
     val minBufferSeconds = buffer.minBufferMs / 1000
@@ -180,7 +181,8 @@ private fun CustomBufferControls(
         minValue = 5,
         maxValue = maxDuration,
         step = durationStep,
-        onValueChange = { seconds -> onUpdate { setBufferMaxBufferMs(maxOf(seconds, minBufferSeconds) * 1000) } }
+        onValueChange = { seconds -> onUpdate { setBufferMaxBufferMs(maxOf(seconds, minBufferSeconds) * 1000) } },
+        formatValue = { "${it}s" }
     )
 
     SliderSettingsItem(
@@ -280,7 +282,9 @@ private fun CustomBufferControls(
         maxValue = maxBufferSizeMb,
         step = MemoryBudget.BUFFER_STEP_MB,
         onValueChange = { mb -> updateMemory { setBufferTargetSizeMb(mb) } },
-        enabled = !budgetManaged
+        enabled = !budgetManaged,
+        formatValue = { "$it MB" },
+        geometricPresets = true
     )
     if (budgetManaged) {
         SettingsNote(
@@ -355,7 +359,9 @@ private fun DiskCacheControls(
             minValue = PlayerSettings.MIN_VOD_CACHE_SIZE_MB,
             maxValue = maxManualCacheMb,
             step = 50,
-            onValueChange = { mb -> onUpdate { setVodCacheSizeMb(mb) } }
+            onValueChange = { mb -> onUpdate { setVodCacheSizeMb(mb) } },
+            formatValue = { "$it MB" },
+            geometricPresets = true
         )
     }
 

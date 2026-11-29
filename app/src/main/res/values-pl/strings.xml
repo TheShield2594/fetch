@@ -137,7 +137,6 @@
     <string name="about_subtitle">Informacje, aktualizacje i linki prawne</string>
     <string name="about_version">Wersja %1$s</string>
     <string name="about_check_updates">Sprawdź aktualizacje</string>
-    <string name="about_check_updates_subtitle">Pobierz najnowsze wydanie</string>
     <string name="about_privacy_policy">Polityka prywatności</string>
     <string name="about_privacy_policy_subtitle">Wyświetl politykę prywatności</string>
 
@@ -1729,7 +1728,6 @@
     <string name="about_licenses_attributions">Licencje i atrybucje</string>
     <string name="about_licenses_attributions_subtitle">Źródła danych, podziękowania i licencje Android</string>
     <string name="account_error_generic_retry">Coś poszło nie tak. Spróbuj ponownie.</string>
-    <string name="audio_lang_media_default">Domyślny z mediów</string>
     <string name="autoplay_regex_preset_1080p_standard">1080p Standard</string>
     <string name="autoplay_regex_preset_4k_remux">4K / Remux</string>
     <string name="autoplay_regex_preset_720p_smaller">720p / Mniejsze</string>
@@ -1806,7 +1804,6 @@
     <string name="essential_playback_header_subtitle">Proste ustawienia odtwarzania, napisów, audio i P2P.</string>
     <string name="essential_playback_header_title">Odtwarzanie</string>
     <string name="essential_stream_selection">Wybór streamu</string>
-    <string name="essential_stream_selection_subtitle">Wybieraj ręcznie lub automatycznie odtwarzaj pierwszy dostępny stream.</string>
     <string name="essential_subtitle_language">Język napisów</string>
     <string name="essential_subtitle_language_subtitle">Preferowany język napisów.</string>
     <string name="essential_subtitles_and_audio">Napisy i audio</string>
@@ -1880,9 +1877,6 @@
     <string name="still_watching_threshold_sub">Liczba automatycznie odtworzonych odcinków przed zapytaniem.</string>
     <string name="still_watching_threshold_title">Próg odcinków</string>
     <string name="still_watching_title">Czy nadal oglądasz?</string>
-    <string name="stream_auto_play_first_stream">Pierwszy stream</string>
-    <string name="stream_auto_play_manual_short">Ręcznie</string>
-    <string name="stream_auto_play_smart_match">Inteligentne dopasowanie</string>
     <string name="stream_embedded_fallback_name">Osadzony stream</string>
     <string name="stream_embedded_group">Osadzone streamy</string>
     <string name="stream_quality_unknown">Nieznana</string>
@@ -2939,7 +2933,6 @@
     <string name="parental_gate_open_support">Profil %1$s nie ma własnego PIN-u, więc do jego otwarcia potrzebny jest PIN rodzica, dopóki inny profil ma ograniczenia rodzicielskie.</string>
     <string name="parental_lock_profiles_title">Blokuj profile bez ograniczeń</string>
     <string name="parental_lock_profiles_subtitle">Gdy któryś profil ma ograniczenia rodzicielskie, otwarcie profilu bez ograniczeń i bez własnego PIN-u wymaga PIN-u profilu %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Najpierw ustaw PIN dla profilu %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Zablokować też pozostałe profile?</string>
     <string name="parental_lock_profiles_offer_subtitle">Profil %1$s może otworzyć %2$s i ominąć wszystkie ograniczenia, bo nie mają PIN-u. Zamiast tego Fetch może prosić o PIN profilu %3$s przy ich otwieraniu.</string>
     <string name="parental_lock_profiles_offer_accept">Proś o PIN profilu %1$s</string>

@@ -11,6 +11,7 @@ import com.fetch.tv.data.local.InternalPlayerEngine
 import com.fetch.tv.data.local.Dv7HandlingMode
 import com.fetch.tv.data.local.PlayerSettings
 import com.fetch.tv.data.local.PlayerSettingsDataStore
+import com.fetch.tv.data.local.SubtitleMode
 import com.fetch.tv.data.local.PlayerPreference
 import com.fetch.tv.core.player.LastPlaybackDiagnostics
 import com.fetch.tv.data.local.FrameRateMatchingMode
@@ -228,6 +229,10 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     suspend fun setSubtitleSecondaryLanguage(language: String?) {
         playerSettingsDataStore.setSubtitleSecondaryLanguage(language)
+    }
+
+    suspend fun setSubtitleMode(mode: SubtitleMode) {
+        playerSettingsDataStore.setSubtitleMode(mode)
     }
 
     suspend fun setUseForcedSubtitles(enabled: Boolean) {

@@ -249,7 +249,6 @@
     <string name="about_subtitle">Informacije o aplikaciji, ažuriranja i pravni linkovi</string>
     <string name="about_version">Verzija %1$s</string>
     <string name="about_check_updates">Provjeri ažuriranja</string>
-    <string name="about_check_updates_subtitle">Preuzmi najnoviju verziju</string>
     <string name="about_privacy_policy">Politika Privatnosti</string>
     <string name="about_privacy_policy_subtitle">Pogledajte našu politiku privatnosti</string>
 
@@ -1588,7 +1587,6 @@
     <string name="parental_gate_open_support">Profil %1$s nema svoj PIN, pa je za njegovo otvaranje potreban PIN roditelja dok drugi profil ima roditeljska ograničenja.</string>
     <string name="parental_lock_profiles_title">Zaključaj profile bez ograničenja</string>
     <string name="parental_lock_profiles_subtitle">Dok neki profil ima roditeljska ograničenja, za otvaranje profila bez ograničenja i bez vlastitog PIN-a potreban je PIN profila %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Prvo postavi PIN na profilu %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Zaključati i ostale profile?</string>
     <string name="parental_lock_profiles_offer_subtitle">Profil %1$s može otvoriti %2$s i zaobići sva ograničenja, jer nemaju PIN. Fetch umjesto toga može tražiti PIN profila %3$s za njihovo otvaranje.</string>
     <string name="parental_lock_profiles_offer_accept">Traži PIN profila %1$s</string>

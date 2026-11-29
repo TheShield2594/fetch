@@ -388,7 +388,6 @@
     <string name="about_update_channel_title">Frissítési csatorna</string>
     <string name="about_update_channel_subtitle">Válaszd ki, milyen alkalmazásfrissítéseket szeretnél kapni</string>
     <string name="about_check_updates">Frissítések keresése</string>
-    <string name="about_check_updates_subtitle">A legújabb verzió letöltése</string>
     <string name="update_channel_stable">Stabil</string>
     <string name="update_channel_beta">Béta</string>
     <string name="update_channel_dialog_subtitle">Válaszd ki, milyen frissítéseket szeretnél kapni</string>
@@ -466,15 +465,10 @@
     <string name="essential_playback_basics">Lejátszási alapok</string>
     <string name="essential_subtitles_and_audio">Feliratok és hang</string>
     <string name="essential_stream_selection">Forrásválasztás</string>
-    <string name="stream_auto_play_first_stream">Első stream</string>
-    <string name="stream_auto_play_manual_short">Kézi</string>
-    <string name="stream_auto_play_smart_match">Intelligens egyeztetés</string>
     <string name="essential_subtitle_language">Felirat nyelve</string>
     <string name="essential_audio_language">Hang nyelve</string>
-    <string name="audio_lang_media_default">Médiafájl szerinti alapértelmezés</string>
     <string name="essential_playback_header_title">Lejátszás</string>
     <string name="essential_playback_header_subtitle">Alapvető lejátszási, felirat-, hang- és P2P-beállítások.</string>
-    <string name="essential_stream_selection_subtitle">Válassz kézzel, vagy játszd le automatikusan az első elérhető streamet.</string>
     <string name="essential_autoplay_next_episode">Következő epizód automatikus lejátszása</string>
     <string name="essential_autoplay_next_episode_subtitle">A lejátszás befejezése után automatikusan elindítja a következő epizódot.</string>
     <string name="external_auto_next_loading">Következő epizód betöltése…</string>
@@ -2814,7 +2808,6 @@
     <string name="parental_gate_open_support">A(z) %1$s profilnak nincs saját PIN-kódja, ezért a megnyitásához egy szülő PIN-kódja kell, amíg egy másik profilhoz szülői korlátozás tartozik.</string>
     <string name="parental_lock_profiles_title">Korlátozás nélküli profilok zárolása</string>
     <string name="parental_lock_profiles_subtitle">Amíg egy profilhoz szülői korlátozás tartozik, a korlátozás és saját PIN-kód nélküli profilok megnyitásához a(z) %1$s profil PIN-kódja szükséges.</string>
-    <string name="parental_lock_profiles_needs_pin">Előbb állíts be PIN-kódot a(z) %1$s profilhoz.</string>
     <string name="parental_lock_profiles_offer_title">A többi profilt is zárolod?</string>
     <string name="parental_lock_profiles_offer_subtitle">A(z) %1$s profilról megnyitható %2$s, így minden korlátozás megkerülhető, mert nincs PIN-kódjuk. A Fetch ehelyett kérheti a(z) %3$s profil PIN-kódját a megnyitásukhoz.</string>
     <string name="parental_lock_profiles_offer_accept">%1$s PIN-kódjának kérése</string>

@@ -394,7 +394,6 @@
     <string name="about_update_channel_title">Güncelleme kanalı</string>
     <string name="about_update_channel_subtitle">Almak istediğiniz uygulama güncellemesi türünü seçin</string>
     <string name="about_check_updates">Güncellemeleri kontrol et</string>
-    <string name="about_check_updates_subtitle">En son sürümü indir</string>
     <string name="update_channel_stable">Kararlı</string>
     <string name="update_channel_beta">Beta</string>
     <string name="update_channel_dialog_subtitle">Almak istediğiniz güncelleme türünü seçin</string>
@@ -474,15 +473,10 @@
     <string name="essential_playback_basics">Oynatma temelleri</string>
     <string name="essential_subtitles_and_audio">Altyazı ve ses</string>
     <string name="essential_stream_selection">Yayın seçimi</string>
-    <string name="stream_auto_play_first_stream">İlk yayın</string>
-    <string name="stream_auto_play_manual_short">Manuel</string>
-    <string name="stream_auto_play_smart_match">Akıllı eşleşme</string>
     <string name="essential_subtitle_language">Altyazı dili</string>
     <string name="essential_audio_language">Ses dili</string>
-    <string name="audio_lang_media_default">Medya varsayılanı</string>
     <string name="essential_playback_header_title">Oynatma</string>
     <string name="essential_playback_header_subtitle">Basit oynatma, altyazı, ses ve P2P tercihleri.</string>
-    <string name="essential_stream_selection_subtitle">Manuel seç veya ilk uygun yayını otomatik oynat.</string>
     <string name="essential_autoplay_next_episode">Sonraki bölümü otomatik oynat</string>
     <string name="essential_autoplay_next_episode_subtitle">Bir yayın bittikten sonra sonraki bölüme geç.</string>
     <string name="external_auto_next_loading">Sonraki bölüm yükleniyor…</string>
@@ -2870,7 +2864,6 @@
     <string name="parental_gate_open_support">%1$s profilinin kendi PIN’i yok; başka bir profilde ebeveyn sınırları varken bu profili açmak için ebeveyn PIN’i gerekir.</string>
     <string name="parental_lock_profiles_title">Sınırı olmayan profilleri kilitle</string>
     <string name="parental_lock_profiles_subtitle">Bir profilde ebeveyn sınırları varken, sınırı ve kendi PIN’i olmayan bir profili açmak için %1$s profilinin PIN’i gerekir.</string>
-    <string name="parental_lock_profiles_needs_pin">Önce %1$s profiline bir PIN koy.</string>
     <string name="parental_lock_profiles_offer_title">Diğer profiller de kilitlensin mi?</string>
     <string name="parental_lock_profiles_offer_subtitle">PIN’leri olmadığı için %1$s, %2$s profillerini açıp tüm sınırları atlayabilir. Fetch bunun yerine onları açmak için %3$s profilinin PIN’ini isteyebilir.</string>
     <string name="parental_lock_profiles_offer_accept">%1$s profilinin PIN’ini iste</string>

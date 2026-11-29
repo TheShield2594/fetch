@@ -41,7 +41,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,6 +57,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -78,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Border
+import kotlinx.coroutines.launch
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
@@ -132,10 +140,14 @@ internal fun settingsRowShape(): RoundedCornerShape = RoundedCornerShape(Setting
 
 internal fun settingsTallRowShape(): RoundedCornerShape = RoundedCornerShape(SettingsSecondaryCardRadius)
 
+/**
+ * A focused row fills in as well as taking the ring (#897): at ten feet a thin ring on a pill is
+ * easy to lose in a long list, a filled row is not. The ring stays, for high contrast.
+ */
 @Composable
 internal fun settingsRowColors(): CardColors = CardDefaults.colors(
     containerColor = FetchTheme.colors.Background,
-    focusedContainerColor = FetchTheme.colors.Background
+    focusedContainerColor = FetchTheme.colors.FocusBackground
 )
 
 @Composable
@@ -202,13 +214,10 @@ internal fun SettingsWorkspaceSurface(
     } else {
         Box(
             modifier = modifier
+                // One surface level, with no outline of its own (#897): groups inside it are set
+                // apart by headings and spacing rather than by further boxes.
                 .clip(RoundedCornerShape(SettingsContainerRadius))
                 .background(FetchTheme.colors.BackgroundElevated)
-                .border(
-                    width = FetchTheme.spacing.hairline,
-                    color = FetchTheme.colors.Border,
-                    shape = RoundedCornerShape(SettingsContainerRadius)
-                )
                 .padding(FetchComponents.tokens.settings.workspacePadding),
             content = content
         )
@@ -253,11 +262,9 @@ internal fun SettingsRailButton(
             containerColor = if (showSelected) FetchTheme.colors.BackgroundCard else FetchTheme.colors.Background,
             focusedContainerColor = FetchTheme.colors.BackgroundCard
         ),
+        // Selected is a quiet fill and focus is the ring, so the two no longer look alike (#897).
         border = CardDefaults.border(
-            border = if (showSelected) Border(
-                border = FetchTheme.focusRing.border(),
-                shape = railShape
-            ) else Border.None,
+            border = Border.None,
             focusedBorder = Border(
                 border = FetchTheme.focusRing.border(),
                 shape = railShape
@@ -368,14 +375,9 @@ internal fun SettingsGroupCard(
             // A title names the card's rows as a whole, so landing on it lands on its first row.
             .settingsRowTarget(title)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(SettingsSecondaryCardRadius))
-            .background(FetchTheme.colors.BackgroundCard)
-            .border(
-                width = FetchTheme.spacing.hairline,
-                color = FetchTheme.colors.Border,
-                shape = RoundedCornerShape(SettingsSecondaryCardRadius)
-            )
-            .padding(FetchTheme.spacing.md),
+            // Flat on the workspace surface (#897): the title and the spacing group the rows,
+            // instead of a bordered card inside a bordered card.
+            .padding(vertical = FetchTheme.spacing.sm),
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
     ) {
         if (!title.isNullOrBlank()) {
@@ -611,9 +613,17 @@ internal fun <T> SettingsSingleChoiceDialog(
     onDismiss: () -> Unit,
     subtitle: String? = null,
     width: Dp = 420.dp,
-    maxHeight: Dp = 320.dp
+    maxHeight: Dp = 320.dp,
+    /**
+     * Each option's letter for the letter jump, or null for rows outside the A to Z part. With it,
+     * fast-forward / rewind (and page or channel up / down) move to the next or previous letter, so a
+     * long list doesn't need a press per row (#901).
+     */
+    jumpLetters: List<Char?>? = null
 ) {
     val focusRequester = remember { FocusRequester() }
+    val jumpScope = rememberCoroutineScope()
+    var currentIndex by remember { mutableIntStateOf(0) }
     val focusedIndex = options.indexOfFirst { it.value == selectedValue }
         .let { if (it >= 0) it else 0 }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = focusedIndex)
@@ -647,6 +657,22 @@ internal fun <T> SettingsSingleChoiceDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxHeight)
+                .onPreviewKeyEvent { event ->
+                    val letters = jumpLetters ?: return@onPreviewKeyEvent false
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val forward = when (event.key) {
+                        Key.MediaFastForward, Key.PageDown, Key.ChannelDown -> true
+                        Key.MediaRewind, Key.PageUp, Key.ChannelUp -> false
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    val target = letterJumpTarget(letters, currentIndex, forward) ?: return@onPreviewKeyEvent true
+                    val key = itemKeys.getOrNull(target) ?: return@onPreviewKeyEvent true
+                    jumpScope.launch {
+                        listState.scrollToItem(target)
+                        rowRequester(key).requestFocusAfterFrames(frames = 1)
+                    }
+                    true
+                }
         ) {
             LazyColumn(
                 state = listState,
@@ -666,7 +692,8 @@ internal fun <T> SettingsSingleChoiceDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(if (index == focusedIndex) Modifier.focusRequester(focusRequester) else Modifier)
-                            .focusRequester(rowRequester(itemKeys[index])),
+                            .focusRequester(rowRequester(itemKeys[index]))
+                            .onFocusChanged { if (it.isFocused) currentIndex = index },
                         colors = CardDefaults.colors(
                             containerColor = if (isSelected) FetchTheme.colors.FocusBackground else FetchTheme.colors.BackgroundCard,
                             focusedContainerColor = FetchTheme.colors.FocusBackground

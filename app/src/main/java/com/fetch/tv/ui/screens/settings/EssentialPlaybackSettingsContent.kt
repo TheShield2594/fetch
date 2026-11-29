@@ -21,9 +21,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fetch.tv.R
-import com.fetch.tv.data.local.AudioLanguageOption
-import com.fetch.tv.data.local.StreamAutoPlayMode
+import com.fetch.tv.data.local.FrameRateMatchingMode
 import com.fetch.tv.data.local.SubtitleLanguageOption
+import com.fetch.tv.data.local.SubtitleMode
 import kotlinx.coroutines.launch
 
 @Composable
@@ -37,8 +37,11 @@ fun EssentialPlaybackSettingsContent(
     var showAudioLanguageDialog by remember { mutableStateOf(false) }
     var showDecoderPriorityDialog by remember { mutableStateOf(false) }
     var showFrameRateDialog by remember { mutableStateOf(false) }
+    var showStreamModeDialog by remember { mutableStateOf(false) }
     val settings = playerSettings
 
+    val displayCapabilities = rememberDisplayCapabilities()
+    val frameRateFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
     SettingsRowTargetScroller(listState)
 
@@ -58,23 +61,9 @@ fun EssentialPlaybackSettingsContent(
                 SettingsGroupCard(modifier = Modifier.fillMaxWidth(), title = stringResource(R.string.essential_playback_basics)) {
                     SettingsActionRow(
                         title = stringResource(R.string.essential_stream_selection),
-                        subtitle = stringResource(R.string.essential_stream_selection_subtitle),
-                        value = when (settings?.streamAutoPlayMode) {
-                            StreamAutoPlayMode.FIRST_STREAM -> stringResource(R.string.stream_auto_play_first_stream)
-                            StreamAutoPlayMode.MANUAL -> stringResource(R.string.stream_auto_play_manual_short)
-                            StreamAutoPlayMode.REGEX_MATCH -> stringResource(R.string.stream_auto_play_smart_match)
-                            StreamAutoPlayMode.BEST_MATCH -> stringResource(R.string.autoplay_mode_best)
-                            null -> ""
-                        },
-                        onClick = {
-                            val current = settings?.streamAutoPlayMode ?: StreamAutoPlayMode.MANUAL
-                            val next = if (current == StreamAutoPlayMode.MANUAL) {
-                                StreamAutoPlayMode.BEST_MATCH
-                            } else {
-                                StreamAutoPlayMode.MANUAL
-                            }
-                            coroutineScope.launch { viewModel.setStreamAutoPlayMode(next) }
-                        },
+                        subtitle = stringResource(R.string.essential_stream_selection_sub),
+                        value = settings?.let { streamAutoPlayModeLabel(it.streamAutoPlayMode) },
+                        onClick = { showStreamModeDialog = true },
                         enabled = settings != null,
                         modifier = if (initialFocusRequester != null) {
                             Modifier.focusRequester(initialFocusRequester)
@@ -111,12 +100,34 @@ fun EssentialPlaybackSettingsContent(
                         subtitle = stringResource(R.string.essential_frame_rate_matching_subtitle),
                         value = settings?.let { frameRateMatchingLabel(it.frameRateMatchingMode) },
                         onClick = { showFrameRateDialog = true },
-                        enabled = settings != null
+                        enabled = settings != null,
+                        modifier = Modifier.focusRequester(frameRateFocusRequester)
                     )
+                    // The same warning as the Advanced page, when this TV can't switch rates (#902).
+                    if (settings != null) {
+                        AfrCapabilityWarningCard(
+                            snapshot = displayCapabilities,
+                            afrModeOn = settings.frameRateMatchingMode != FrameRateMatchingMode.OFF,
+                            resolutionMatchingOn = settings.resolutionMatchingEnabled,
+                            onDisableAll = { coroutineScope.launch { viewModel.disableAfrAndResolution() } },
+                            onDisableAfrOnly = {
+                                coroutineScope.launch { viewModel.setFrameRateMatchingMode(FrameRateMatchingMode.OFF) }
+                            },
+                            onDisableResolutionOnly = {
+                                coroutineScope.launch { viewModel.setResolutionMatchingEnabled(false) }
+                            },
+                            focusAfterDisable = frameRateFocusRequester
+                        )
+                    }
                 }
             }
             item(key = "subtitles_audio") {
                 SettingsGroupCard(modifier = Modifier.fillMaxWidth(), title = stringResource(R.string.essential_subtitles_and_audio)) {
+                    SubtitleModeRow(
+                        mode = settings?.subtitleStyle?.mode ?: SubtitleMode.AUTO,
+                        onSelected = { mode -> coroutineScope.launch { viewModel.setSubtitleMode(mode) } },
+                        enabled = settings != null
+                    )
                     SettingsActionRow(
                         title = stringResource(R.string.essential_subtitle_language),
                         subtitle = stringResource(R.string.essential_subtitle_language_subtitle),
@@ -143,7 +154,8 @@ fun EssentialPlaybackSettingsContent(
                     )
                     SettingsActionRow(
                         title = stringResource(R.string.audio_decoder_priority),
-                        subtitle = stringResource(R.string.audio_decoder_controls),
+                        subtitle = settings?.let { decoderPriorityDescription(it.decoderPriority) }
+                            ?: stringResource(R.string.audio_decoder_controls),
                         value = settings?.let { decoderPriorityLabel(it.decoderPriority) },
                         onClick = { showDecoderPriorityDialog = true },
                         enabled = settings != null
@@ -172,22 +184,25 @@ fun EssentialPlaybackSettingsContent(
         )
     }
     if (showAudioLanguageDialog && settings != null) {
-        LanguageSelectionDialog(
+        AudioLanguageSelectionDialog(
             title = stringResource(R.string.essential_audio_language),
             selectedLanguage = settings.preferredAudioLanguage,
-            showNoneOption = false,
-            extraOptions = listOf(
-                AudioLanguageOption.DEFAULT to stringResource(R.string.audio_lang_media_default),
-                AudioLanguageOption.DEVICE to stringResource(R.string.audio_lang_device),
-                AudioLanguageOption.ORIGINAL to stringResource(R.string.audio_lang_original)
-            ),
             onLanguageSelected = { language ->
-                if (language != null) {
-                    coroutineScope.launch { viewModel.setPreferredAudioLanguage(language) }
-                }
+                coroutineScope.launch { viewModel.setPreferredAudioLanguage(language) }
                 showAudioLanguageDialog = false
             },
             onDismiss = { showAudioLanguageDialog = false }
+        )
+    }
+    if (showStreamModeDialog && settings != null) {
+        StreamAutoPlayModeDialog(
+            selectedMode = settings.streamAutoPlayMode,
+            essentialOnly = true,
+            onModeSelected = { mode ->
+                coroutineScope.launch { viewModel.setStreamAutoPlayMode(mode) }
+                showStreamModeDialog = false
+            },
+            onDismiss = { showStreamModeDialog = false }
         )
     }
     if (showDecoderPriorityDialog && settings != null) {

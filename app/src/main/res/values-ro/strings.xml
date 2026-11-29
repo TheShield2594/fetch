@@ -117,7 +117,6 @@
     <string name="about_subtitle">Informații despre aplicație, actualizări și legături legale</string>
     <string name="about_version">Versiunea %1$s</string>
     <string name="about_check_updates">Verifică actualizările</string>
-    <string name="about_check_updates_subtitle">Descarcă cea mai recentă versiune</string>
     <string name="about_privacy_policy">Politica de confidențialitate</string>
     <string name="about_privacy_policy_subtitle">Vizualizează politica noastră de confidențialitate</string>
 
@@ -1093,7 +1092,6 @@
     <string name="parental_gate_open_support">%1$s nu are un PIN propriu, așa că este necesar PIN-ul unui părinte pentru a-l deschide cât timp alt profil are restricții parentale.</string>
     <string name="parental_lock_profiles_title">Blochează profilurile fără restricții</string>
     <string name="parental_lock_profiles_subtitle">Cât timp un profil are restricții parentale, deschiderea unui profil fără restricții și fără PIN propriu necesită PIN-ul lui %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Setează mai întâi un PIN pentru %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Blochezi și celelalte profiluri?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s poate deschide %2$s și poate ocoli orice restricție, deoarece nu au PIN. În schimb, Fetch poate cere PIN-ul lui %3$s pentru a le deschide.</string>
     <string name="parental_lock_profiles_offer_accept">Cere PIN-ul lui %1$s</string>

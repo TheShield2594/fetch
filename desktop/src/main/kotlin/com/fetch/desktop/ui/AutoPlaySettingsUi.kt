@@ -73,6 +73,8 @@ private fun AllowedAutoPlayAddons(state: AppState) {
     val enabledHere = state.addons.filter { it.enabled }
     val installed = enabledHere.filter { a -> a.resources.any { it.name == "stream" } }.map { it.displayName }.distinct()
     val noSources = enabledHere.map { it.displayName }.toSet() - installed.toSet()
+    // Installed but switched off here (Settings › Addons keeps them in the list).
+    val disabled = state.addons.filter { !it.enabled }.map { it.displayName }.toSet() - enabledHere.map { it.displayName }.toSet()
     // Addons chosen on the TV that aren't installed here stay in the set, so they still sync.
     val missing = allowed.filter { it !in installed }
     SettingsToggle(
@@ -97,6 +99,7 @@ private fun AllowedAutoPlayAddons(state: AppState) {
         (installed + missing).forEach { name ->
             val note = when {
                 name in noSources -> "Gives no sources"
+                name in disabled -> "Turned off on this computer"
                 name in missing -> "Not installed on this computer"
                 else -> null
             }

@@ -617,9 +617,22 @@ internal fun <T> SettingsSingleChoiceDialog(
     val focusedIndex = options.indexOfFirst { it.value == selectedValue }
         .let { if (it >= 0) it else 0 }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = focusedIndex)
+    // Keyed by value, not position, so a dialog used as an action list (each pick removes its
+    // row, as Hidden from Up Next does) keeps the other rows' identity; focus then moves to the
+    // row that took the picked one's place instead of being lost with it (#887).
+    val itemKeys = settingsChoiceKeys(options.map { it.value })
+    val rowRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    fun rowRequester(key: String) = rowRequesters.getOrPut(key) { FocusRequester() }
+    var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(focusedIndex) {
         focusRequester.requestFocusAfterFrames()
+    }
+    LaunchedEffect(itemKeys) {
+        val index = pendingFocusIndex ?: return@LaunchedEffect
+        pendingFocusIndex = null
+        val key = itemKeys.getOrNull(index.coerceAtMost(itemKeys.lastIndex)) ?: return@LaunchedEffect
+        rowRequester(key).requestFocusAfterFrames(frames = 1)
     }
 
     FetchDialog(
@@ -642,14 +655,18 @@ internal fun <T> SettingsSingleChoiceDialog(
             ) {
                 itemsIndexed(
                     items = options,
-                    key = { index, option -> "$index-${option.value}" }
+                    key = { index, _ -> itemKeys[index] }
                 ) { index, option ->
                     val isSelected = option.value == selectedValue
                     Card(
-                        onClick = { onOptionSelected(option.value) },
+                        onClick = {
+                            pendingFocusIndex = index
+                            onOptionSelected(option.value)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(if (index == focusedIndex) Modifier.focusRequester(focusRequester) else Modifier),
+                            .then(if (index == focusedIndex) Modifier.focusRequester(focusRequester) else Modifier)
+                            .focusRequester(rowRequester(itemKeys[index])),
                         colors = CardDefaults.colors(
                             containerColor = if (isSelected) FetchTheme.colors.FocusBackground else FetchTheme.colors.BackgroundCard,
                             focusedContainerColor = FetchTheme.colors.FocusBackground
@@ -841,6 +858,19 @@ internal fun <T> SettingsMultiChoiceDialog(
                 )
             }
         }
+    }
+}
+
+/**
+ * Lazy-list keys for choice rows: one per distinct value, so a row keeps its identity when rows
+ * before it go away. Values whose text repeats fall back to position keys, which stay unique.
+ */
+internal fun <T> settingsChoiceKeys(values: List<T>): List<String> {
+    val texts = values.map { it.toString() }
+    return if (texts.toSet().size == texts.size) {
+        texts.map { "v:$it" }
+    } else {
+        texts.mapIndexed { index, text -> "$index-$text" }
     }
 }
 

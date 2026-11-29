@@ -63,8 +63,13 @@ internal fun ServerSignInDialog(
 
     LaunchedEffect(Unit) { viewModel.resetSignIn() }
 
+    val cancel = {
+        viewModel.cancelConnect()
+        onDismiss()
+    }
+
     FetchDialog(
-        onDismiss = { if (!state.connecting) onDismiss() },
+        onDismiss = cancel,
         title = stringResource(R.string.servers_sign_in_title, provider.displayName),
         subtitle = stringResource(R.string.servers_sign_in_subtitle, provider.displayName),
         width = 640.dp,
@@ -111,8 +116,7 @@ internal fun ServerSignInDialog(
         SettingsDialogActionRow {
             SettingsDialogActionButton(
                 text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
-                enabled = !state.connecting
+                onClick = cancel
             )
             SettingsDialogActionButton(
                 text = stringResource(if (state.connecting) R.string.servers_connecting else R.string.servers_connect),

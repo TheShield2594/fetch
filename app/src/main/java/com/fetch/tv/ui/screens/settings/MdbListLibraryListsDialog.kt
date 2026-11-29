@@ -34,9 +34,12 @@ internal fun MdbListLibraryListsDialog(
     onDismiss: () -> Unit
 ) {
     val firstListFocusRequester = remember { FocusRequester() }
+    val closeFocusRequester = remember { FocusRequester() }
     val hasLists = state.lists.isNotEmpty()
+    // While loading or with no lists, Close is the one focusable control, so the dialog never
+    // opens with nothing to focus (#887).
     LaunchedEffect(hasLists) {
-        if (hasLists) firstListFocusRequester.requestFocusAfterFrames()
+        (if (hasLists) firstListFocusRequester else closeFocusRequester).requestFocusAfterFrames()
     }
 
     FetchDialog(
@@ -80,6 +83,13 @@ internal fun MdbListLibraryListsDialog(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
                 color = FetchTheme.colors.Error
+            )
+        }
+        SettingsDialogActionRow {
+            SettingsDialogActionButton(
+                text = stringResource(R.string.action_close),
+                onClick = onDismiss,
+                modifier = Modifier.focusRequester(closeFocusRequester)
             )
         }
     }

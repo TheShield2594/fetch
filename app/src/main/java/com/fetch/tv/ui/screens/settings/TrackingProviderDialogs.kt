@@ -83,7 +83,8 @@ internal fun TraktAccountDialog(
     onStartConnection: () -> Unit,
     onRetryPolling: () -> Unit,
     onDisconnect: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSync: (() -> Unit)? = null
 ) {
     val logo = painterResource(R.drawable.trakt_logo_wordmark)
     if (state.mode == TraktConnectionMode.CONNECTED) {
@@ -105,6 +106,9 @@ internal fun TraktAccountDialog(
                 statusMessage = state.statusMessage,
                 errorMessage = state.errorMessage,
                 isLoading = state.isLoading,
+                // Sync now comes first, so the dialog doesn't open with Disconnect as its only
+                // focusable control (#887).
+                onSync = onSync,
                 onDisconnect = onDisconnect,
                 tokenRefreshText = state.tokenExpiresAtMillis?.let { expiresAt ->
                     stringResource(

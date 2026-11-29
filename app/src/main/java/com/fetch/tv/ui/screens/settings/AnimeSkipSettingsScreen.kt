@@ -115,7 +115,10 @@ fun AnimeSkipSettingsContent(
             viewModel = viewModel,
             onSaved = { showDialog = false },
             onClear = { viewModel.validateAndSave("") {}; showDialog = false },
-            onDismiss = { showDialog = false }
+            onDismiss = {
+                viewModel.cancelValidation()
+                showDialog = false
+            }
         )
     }
 }

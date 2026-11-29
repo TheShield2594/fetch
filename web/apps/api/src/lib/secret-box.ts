@@ -2,7 +2,8 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, ran
 
 // Envelope encryption for the credentials Fetch holds on your behalf: the
 // Trakt access/refresh pair, per-channel notification tokens and URLs, addon
-// manifest URLs, profile connection sign-ins, and the KV rows carrying the
+// manifest URLs, profile connection sign-ins, the API keys a profile's devices
+// share, and the KV rows carrying the
 // TMDB/OMDB/RPDB keys, the AI provider config (Authorization header and all)
 // and the VAPID private key.
 //
@@ -58,6 +59,8 @@ export const SECRET_CONTEXT = {
   // an ntfy topic, an addon manifest URL with a debrid key in its path.
   notificationChannelUrl: "notificationChannel.url",
   profileAddonManifestUrl: "profileAddon.manifestUrl",
+  // The API keys a profile's TVs and computers share (lib/provider-keys.ts).
+  profileProviderKeys: "profileDocument.providerKeys",
   // An account's two-factor secret, on and being set up.
   accountTotpSecret: "account.totpSecret",
   accountTotpPendingSecret: "account.totpPendingSecret",

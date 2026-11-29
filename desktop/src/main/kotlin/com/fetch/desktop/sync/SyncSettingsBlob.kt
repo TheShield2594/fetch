@@ -52,7 +52,7 @@ object SyncSettingsBlob {
 
     /**
      * The TV's `mdblist_settings` switches, by key. As on TV, `mdblist_api_key` never goes in the
-     * blob (the TV syncs it separately, as a provider credential).
+     * blob: it syncs separately and encrypted, as a provider key ([ProviderKeySync]).
      */
     val MDBLIST_FLAGS = listOf(
         "mdblist_enabled", "mdblist_show_trakt", "mdblist_show_imdb", "mdblist_show_tmdb", "mdblist_show_letterboxd",

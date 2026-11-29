@@ -49,7 +49,10 @@ Fetch connects to services you add or turn on yourself:
 - **YouTube's search suggestions**: typing on the YouTube section's Search tab sends what you
   type to YouTube's suggestion service, signed in or not.
 - **Your Fetch website**, only if you pair with one. Fetch has no hosted backend; sync is
-  off until you pair the TV with a website you run.
+  off until you pair the TV with a website you run. While paired, the desktop app also keeps
+  the API keys you typed into it (TMDB, MDBList, Anime-Skip, IntroDB) on that website, so your
+  other computers get them: the website stores them encrypted and gives them only to a paired
+  device. Trakt and Simkl sign-ins are not sent to it.
 - **The pairing hub at `watchfetch.tv`**, only while the TV is showing a code to sign in to a
   Fetch website. It receives the device's name (on a TV its model, such as "NVIDIA SHIELD
   Android TV"; in the desktop app "Fetch Desktop" and the computer's network name, which can

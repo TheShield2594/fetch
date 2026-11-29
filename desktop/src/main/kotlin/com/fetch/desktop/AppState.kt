@@ -569,7 +569,7 @@ class AppState(
     private var websiteHome: com.fetch.desktop.addons.SyncHomeCatalogPayload? = null
 
     /**
-     * Profiles, this profile's addons, Home layout, settings (Tracking's among them) and
+     * Profiles, this profile's addons, Home layout, settings (Tracking's among them), API keys and
      * collections with the Fetch website, as the TV's FetchWebsiteSyncService does, then tells the
      * website how it went. Each is merged by the [SyncMerge] rules.
      */
@@ -582,6 +582,7 @@ class AppState(
                 syncWebsiteAddons(web)
                 pullWebsiteHomeLayout(web)
                 pullWebsiteSettings(web)
+                syncWebsiteKeys(web)
                 try {
                     collections.sync(web.collections(profile.id))
                 } catch (_: com.fetch.desktop.website.WebsiteProfileLockedException) {
@@ -868,6 +869,35 @@ class AppState(
 
     // --- Fetch website: settings, addons, profiles ---
 
+    /** What the last key sync left, so the next can tell a key changed here from one changed elsewhere. */
+    private val providerKeyBase = com.fetch.desktop.sync.ProviderKeyBaseStore(File(profileDir(profile), "synced-keys.json"))
+    private val providerKeyMutex = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * The API keys typed into Settings (TMDB, MDBList, Anime-Skip, IntroDB) follow the profile:
+     * the website's fill in what this computer lacks, and one changed or cleared here goes there
+     * ([com.fetch.desktop.sync.ProviderKeySync.merge]). A website from before it kept keys is skipped.
+     */
+    private suspend fun syncWebsiteKeys(web: com.fetch.desktop.website.FetchWebsiteSync) {
+        val server = website?.session?.serverUrl ?: return
+        providerKeyMutex.lock()
+        try {
+            val keys = { com.fetch.desktop.sync.ProviderKeySync.keysOf(settings) }
+            val merged = web.syncProviderKeys(profile.id, keys, providerKeyBase.load(server)) ?: return
+            if (merged.local != keys()) {
+                applyingFromServer = true
+                try {
+                    updateSettings { com.fetch.desktop.sync.ProviderKeySync.applyTo(it, merged.local) }
+                } finally {
+                    applyingFromServer = false
+                }
+            }
+            providerKeyBase.save(server, merged.base)
+        } finally {
+            providerKeyMutex.unlock()
+        }
+    }
+
     private var applyingFromServer = false
     private var settingsBeforePush: DesktopSettings? = null
     private var settingsPushJob: Job? = null
@@ -882,8 +912,20 @@ class AppState(
             delay(2_000)
             val from = settingsBeforePush ?: return@launch
             settingsBeforePush = null
-            val diff = settings.toRemoteSharedSettings().changedFrom(from.toRemoteSharedSettings()) ?: return@launch
-            runCatching { web.pushSharedSettings(profile.id, diff) }
+            val keysChanged = com.fetch.desktop.sync.ProviderKeySync.keysOf(settings) != com.fetch.desktop.sync.ProviderKeySync.keysOf(from)
+            settings.toRemoteSharedSettings().changedFrom(from.toRemoteSharedSettings())?.let { diff ->
+                runCatching { web.pushSharedSettings(profile.id, diff) }
+            }
+            // A key typed or cleared here goes to the website for the profile's other devices.
+            if (keysChanged) {
+                try {
+                    syncWebsiteKeys(web)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The next sync tries again: the change is still "newer here" until one succeeds.
+                }
+            }
         }
     }
 

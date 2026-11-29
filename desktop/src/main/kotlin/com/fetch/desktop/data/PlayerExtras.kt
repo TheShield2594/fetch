@@ -13,7 +13,7 @@ data class PlayerExtras(
     // --- Skip Segments ---
     /** `animeskip_settings.animeskip_enabled` (synced): ask Anime-Skip too. */
     val animeSkipEnabled: Boolean = false,
-    /** `animeskip_client_id`: your own Anime-Skip client id. Not synced, as on TV (a credential). */
+    /** `animeskip_client_id`: your own Anime-Skip client id. Not in the settings blob (a credential); synced as a key ([com.fetch.desktop.sync.ProviderKeySync]). */
     val animeSkipClientId: String = "",
 
     // --- Subtitles ---

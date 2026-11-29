@@ -32,6 +32,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -179,6 +180,13 @@ data class WebsiteHomeLayout(val rows: List<WebsiteHomeRow> = emptyList(), val v
 /** The TV's settings blob as the website keeps it, with its version for `If-Match`. */
 @Serializable
 data class WebsiteTvSettings(val settings: JsonObject = JsonObject(emptyMap()), val version: Int = 0)
+
+/**
+ * A profile's API keys as the website keeps them, by name, with their version for `If-Match`.
+ * [readable] is false when the website couldn't decrypt what it holds.
+ */
+@Serializable
+data class WebsiteProviderKeys(val keys: Map<String, String> = emptyMap(), val readable: Boolean = true, val version: Int = 0)
 
 /** The website answered with an error; [code] is its machine-readable reason when it gave one. */
 class FetchWebsiteException(
@@ -385,6 +393,19 @@ class FetchWebsiteClient(
         return json.decodeFromString(
             WebsiteTvSettings.serializer(),
             authedText("profiles/$profileId/settings/tv", "PUT", body, profileToken = profileToken, ifMatch = version)
+        )
+    }
+
+    /** The profile's API keys (`/profiles/:id/provider-keys`), which only a paired device can read. */
+    suspend fun providerKeys(profileId: String, profileToken: String?): WebsiteProviderKeys =
+        json.decodeFromString(WebsiteProviderKeys.serializer(), authedText("profiles/$profileId/provider-keys", profileToken = profileToken))
+
+    /** Saves the profile's API keys as the next version after [version]; a 412 means they changed since. */
+    suspend fun putProviderKeys(profileId: String, profileToken: String?, keys: Map<String, String>, version: Int): WebsiteProviderKeys {
+        val body = buildJsonObject { put("keys", JsonObject(keys.mapValues { JsonPrimitive(it.value) })) }.toString()
+        return json.decodeFromString(
+            WebsiteProviderKeys.serializer(),
+            authedText("profiles/$profileId/provider-keys", "PUT", body, profileToken = profileToken, ifMatch = version)
         )
     }
 

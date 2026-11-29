@@ -58,7 +58,7 @@ data class RemoteSharedSettings(
     val tmdbLanguage: String? = null,
     /** `mdblist_settings` booleans by key (`mdblist_enabled`, `mdblist_show_imdb`, …); only the ones present. */
     val mdblistFlags: Map<String, Boolean>? = null,
-    /** `mdblist_settings.mdblist_rating_order`: providers joined by commas. The API key is not synced here. */
+    /** `mdblist_settings.mdblist_rating_order`: providers joined by commas. The API key is not synced here but as a key ([ProviderKeySync]). */
     val mdblistRatingOrder: String? = null,
     /** `theme_settings`' contrast, AMOLED, custom colours and font (see AppearanceExperienceSync.kt). */
     val appearance: RemoteAppearance? = null,

@@ -5,6 +5,7 @@ const prismaMock = {
   kV: { findMany: vi.fn(), update: vi.fn() },
   traktToken: { findMany: vi.fn(), update: vi.fn() },
   profileConnection: { findMany: vi.fn(async () => []), update: vi.fn() },
+  profileDocument: { findMany: vi.fn(async (): Promise<{ document: unknown }[]> => []) },
   notificationChannel: { findMany: vi.fn(), update: vi.fn() },
   profileAddon: { findMany: vi.fn(), update: vi.fn() },
   account: { findMany: vi.fn(async (): Promise<{ username: string; totpSecret: string | null }[]> => []) },

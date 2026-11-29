@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
+import { openProviderKeys } from "./provider-keys.js";
 import {
   SECRET_CONTEXT,
   decryptSecret,
@@ -136,6 +137,12 @@ export const encryptStoredSecrets = async (logger: FastifyBaseLogger): Promise<S
       connection.credentials,
       (value) => prisma.profileConnection.update({ where: { id: connection.id }, data: { credentials: value } })
     );
+  }
+
+  // A profile's synced API keys are only ever written encrypted too; one this
+  // key can't open reaches no device until a device saves its keys again.
+  for (const document of await prisma.profileDocument.findMany({ where: { kind: "provider-keys" } })) {
+    if (openProviderKeys(document.document) === null) sweep.unreadable.push("A profile's synced API keys");
   }
 
   // Two-factor secrets are only ever written encrypted, so there is nothing to

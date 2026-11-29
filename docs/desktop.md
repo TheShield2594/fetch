@@ -80,6 +80,7 @@ Everything is kept in `$XDG_CONFIG_HOME/fetch` (normally `~/.config/fetch`):
 | `youtube.json` | Per profile: YouTube searches and where each video stopped |
 | `parental-titles.json` | Titles hidden from or always allowed on each profile |
 | `website.json` | The Fetch website sign-in (owner-readable only), for the whole app |
+| `synced-keys.json` | Per profile: a fingerprint of each API key as the last sync with the Fetch website left it (no key itself) |
 | `addon-health.json` | Each addon's recent response times and failures (Addons › Addon health) |
 
 These are the main profile's. Every other profile keeps its own copies in `profiles/<id>/`
@@ -218,8 +219,9 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   TV the sync is incremental (MDBList's last activities, then the journal of history changes
   since the last sync), shows and seasons dropped on MDBList stay out of Continue Watching, and
   titles without an IMDb id are matched by their TMDB, TVDB, Trakt or MDBList id. Its
-  lists sort by provider order, added and release (MDBList's own orders). The API key stays on
-  this computer.
+  lists sort by provider order, added and release (MDBList's own orders). The API key syncs
+  through the Fetch website while paired (see Fetch website below); the account sign-in stays
+  on this computer.
 - **Ratings from TMDB**: a profile's rating limit uses the addon's certificate, else TMDB's
   (picked by country as the TV app does), cached for 30 days. Builds read `TMDB_API_KEY`; you
   can enter your own key in Settings › TMDB.
@@ -342,7 +344,13 @@ These are the main profile's. Every other profile keeps its own copies in `profi
 - **Fetch website** (Settings › Account): pair this computer with your Fetch website by a code
   (or its QR code) confirmed there; Fetch notices when the website revokes it. While paired,
   profiles, addons, settings, Home rows and collections sync with it, and it can be a tracking
-  service for watch progress and history.
+  service for watch progress and history. The API keys typed into Settings (your TMDB key, the
+  MDBList key, the Anime-Skip client id and the IntroDB key) sync too, so a new computer has
+  them once it pairs: the website keeps them encrypted, apart from the settings, and gives them
+  only to paired devices (`/profiles/:id/provider-keys`, a website newer than 0.6.1; an older
+  website is skipped). A key changed or cleared on one computer changes on the others at their
+  next sync. Trakt, Simkl, MDBList-account and media-server sign-ins are not synced: connect
+  them once per computer.
 - **Built-in player panels**, as on TV: Audio and Subtitles (tracks, delay, any addon subtitle
   added on demand), Sources (switch mid-playback, keeping the position) and Episodes; playback
   speed (`[` `]`), picture fit (Fit, Crop, Stretch, Zoom), stream info (I), an Up Next card

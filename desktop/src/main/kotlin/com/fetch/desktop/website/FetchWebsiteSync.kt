@@ -6,6 +6,7 @@ import com.fetch.desktop.addons.SyncHomeCatalogPayload
 import com.fetch.desktop.collections.CollectionsRemote
 import com.fetch.desktop.data.DesktopProfile
 import com.fetch.desktop.data.ProfileLimits
+import com.fetch.desktop.sync.ProviderKeySync
 import com.fetch.desktop.sync.RemoteAddon
 import com.fetch.desktop.sync.RemoteProfile
 import com.fetch.desktop.sync.RemoteSharedSettings
@@ -149,6 +150,37 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 if (e.status != 412 || attempt == 1) throw e
             }
         }
+    }
+
+    // --- API keys ---
+
+    /**
+     * Merges this computer's API keys for the profile in [slot] with the website's
+     * ([ProviderKeySync.merge]) and saves the result there when it differs. [local] is read again
+     * for each attempt, [base] is what the last sync left. Null when there is nothing to do: no
+     * website profile in the slot, a locked one, or a website from before it kept keys.
+     */
+    suspend fun syncProviderKeys(slot: Int, local: () -> Map<String, String>, base: Map<String, String>?): ProviderKeySync.Merged? {
+        val remote = website.profileFor(slot) ?: return null
+        val token = website.profileToken(remote.id)
+        repeat(2) { attempt ->
+            val current = try {
+                unlessLocked { client.providerKeys(remote.id, token) } ?: return null
+            } catch (e: FetchWebsiteException) {
+                // 404: an older website. 403: one that doesn't take this sign-in for keys.
+                if (e.status == 404 || e.status == 403) return null
+                throw e
+            }
+            val merged = ProviderKeySync.merge(local(), current.keys, base, current.readable)
+            if (!merged.push) return merged
+            try {
+                client.putProviderKeys(remote.id, token, merged.remote, current.version)
+                return merged
+            } catch (e: FetchWebsiteException) {
+                if (e.status != 412 || attempt == 1) throw e
+            }
+        }
+        return null
     }
 
     // --- Home layout ---

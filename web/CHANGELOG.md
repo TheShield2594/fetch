@@ -11,6 +11,10 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+### Added
+
+- **API keys follow a profile to its other devices.** `/profiles/:id/provider-keys` keeps the keys typed into a paired device (a TMDB key, an MDBList key, an Anime-Skip client id, an IntroDB key), encrypted like every other stored credential, and gives them only to paired devices, so a newly paired computer doesn't need them typed again. The desktop app uses it; `fetch rotate-key` carries them across. Trakt and Simkl sign-ins are not stored.
+
 ## [0.6.1] - 2026-11-26
 
 ### Added

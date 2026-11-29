@@ -256,6 +256,6 @@ data class PlayerSettings(
     val pauseOverlay: Boolean = true,
     /** Skip Segments › IntroDB server: a server of your own instead of api.introdb.app. */
     val introDbUrl: String? = null,
-    /** Skip Segments › IntroDB API key: lets the player's Mark button send markers to IntroDB. Kept on this computer, as on TV. */
+    /** Skip Segments › IntroDB API key: lets the player's Mark button send markers to IntroDB. Not in the settings blob; synced as a key ([com.fetch.desktop.sync.ProviderKeySync]). */
     val introDbApiKey: String? = null
 )

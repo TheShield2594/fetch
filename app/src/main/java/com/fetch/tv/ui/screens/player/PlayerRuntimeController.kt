@@ -622,7 +622,14 @@ class PlayerRuntimeController(
     internal var midPlaybackRecovery: MidPlaybackRecovery? = null
     /** The error left on screen when the sources panel was opened from it, shown again if nothing is picked. */
     internal var errorBeforeSourcesPanel: String? = null
+    /**
+     * The engine this playback runs on instead of the settings one, kept across every re-init
+     * (retries, crash recovery, track rebuilds) so they stay on it (#696). A startup failover's
+     * choice belongs to the stream that failed and is dropped for a new source; a manual
+     * switch is the user's and stays for the session.
+     */
     internal var runtimeInternalPlayerEngineOverride: InternalPlayerEngine? = null
+    internal var runtimeInternalPlayerEngineOverrideIsManual: Boolean = false
     internal var resolvedAutoPlayerEngine: InternalPlayerEngine? = null
     internal var currentInternalPlayerEngine: InternalPlayerEngine = InternalPlayerEngine.EXOPLAYER
     internal var streamAutoPlayModeSetting: StreamAutoPlayMode = StreamAutoPlayMode.MANUAL

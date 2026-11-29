@@ -163,10 +163,18 @@ internal fun PlayerRuntimeController.initializePlayer(
     }
     mpvMediaLoadPrepared = false
     val afrPreflightToken = afrPreflightGate.token()
+    // A re-init without an explicit engine stays on the one this playback was switched to (#696).
+    val reusingFailoverEngine = overrideInternalPlayerEngine == null &&
+        runtimeInternalPlayerEngineOverride != null && !runtimeInternalPlayerEngineOverrideIsManual
+    if (overrideInternalPlayerEngine != null) {
+        runtimeInternalPlayerEngineOverride = overrideInternalPlayerEngine
+    }
+    val engineOverride = runtimeInternalPlayerEngineOverride
 
     scope.launch {
         try {
-            if (allowEngineFailover) {
+            // A retry on the failover engine must not fail back to the engine that already failed.
+            if (allowEngineFailover && !reusingFailoverEngine) {
                 startupEngineFailoverTriggered = false
             }
             autoSubtitleSelected = false
@@ -213,14 +221,13 @@ internal fun PlayerRuntimeController.initializePlayer(
                 playerSettings.mpvHi10pGnextSoftwareFallbackEnabled
             mpvHardwareDecodeModeSetting = playerSettings.mpvHardwareDecodeMode
             applyMpvBufferSettings(playerSettings)
-            var effectiveInternalPlayerEngine = overrideInternalPlayerEngine ?: playerSettings.internalPlayerEngine
+            var effectiveInternalPlayerEngine = engineOverride ?: playerSettings.internalPlayerEngine
             if (effectiveInternalPlayerEngine == InternalPlayerEngine.AUTO) {
                 effectiveInternalPlayerEngine = resolveAutoInternalPlayerEngine()
             }
-            runtimeInternalPlayerEngineOverride = overrideInternalPlayerEngine
-            if (overrideInternalPlayerEngine == null && playerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO) {
+            if (engineOverride == null && playerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO) {
                 resolvedAutoPlayerEngine = effectiveInternalPlayerEngine
-            } else if (overrideInternalPlayerEngine != null) {
+            } else if (engineOverride != null) {
                 resolvedAutoPlayerEngine = null
             }
             currentInternalPlayerEngine = effectiveInternalPlayerEngine

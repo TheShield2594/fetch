@@ -773,6 +773,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
 
     resetLoadingOverlayForNewStream()
     releasePlayer(flushPlaybackState = false)
+    clearFailoverEngineOverrideForNewStream()
 
     applySelectedStreamState(
         stream = stream,

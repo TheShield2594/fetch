@@ -387,4 +387,24 @@ class SubtitleCharsetDetectorTest {
         val surrogate = byteArrayOf(0xED.toByte(), 0xA0.toByte(), 0x80.toByte())
         assertTrue(SubtitleCharsetDetector.normalizeToUtf8(surrogate) !== surrogate)
     }
+
+    // #727: one stray Latin-1 byte must not send a whole UTF-8 file to the legacy charset.
+    @Test
+    fun keepsUtf8WithOneStrayInvalidByte() {
+        val line = "Ça va très bien, merci. Où êtes-vous allé hier soir ? À bientôt, chère amie.\n"
+        val good = line.repeat(10).toByteArray(Charsets.UTF_8)
+        val bytes = good + byteArrayOf(0xE9.toByte(), '\n'.code.toByte()) + good
+
+        val decoded = SubtitleCharsetDetector.decode(bytes, languageHint = "fre")
+
+        assertTrue(decoded.contains("très bien"))
+        assertTrue(decoded.contains("À bientôt"))
+        assertEquals(1, decoded.count { it == '\uFFFD' })
+    }
+
+    @Test
+    fun aLegacyFileIsNotMistakenForMostlyValidUtf8() {
+        val bytes = "Ça va très bien, merci. Où êtes-vous allé ?".repeat(20).toByteArray(Charset.forName("windows-1252"))
+        assertEquals(false, SubtitleCharsetDetector.isMostlyValidUtf8(bytes, 0, bytes.size))
+    }
 }

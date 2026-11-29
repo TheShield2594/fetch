@@ -52,8 +52,15 @@ private val mainHandler = Handler(Looper.getMainLooper())
  * [io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory] / AssSubtitleView keep full
  * styling. SRT/VTT/TTML still use the buffer-preserving sidecar.
  */
+/**
+ * The MIME type to load an addon subtitle as: from its URL, or ASS/SSA when its body showed it is
+ * one although the URL has no extension (#951).
+ */
+internal fun PlayerRuntimeController.addonSubtitleMimeType(url: String): String =
+    if (url in assSubtitleUrlsByContent) MimeTypes.TEXT_SSA else PlayerSubtitleUtils.mimeTypeFromUrl(url)
+
 internal fun PlayerRuntimeController.canAttachAddonSubtitleViaSidecar(subtitle: Subtitle): Boolean {
-    val mime = PlayerSubtitleUtils.mimeTypeFromUrl(subtitle.url)
+    val mime = addonSubtitleMimeType(subtitle.url)
     // Preserve pre-sidecar libass behavior for external ASS/SSA addons.
     if (mime == MimeTypes.TEXT_SSA && shouldKeepAssOnLibassMediaPath()) {
         return false
@@ -66,7 +73,7 @@ internal fun PlayerRuntimeController.canAttachAddonSubtitleViaSidecar(
     url: String,
     useLibass: Boolean,
 ): Boolean {
-    val mime = PlayerSubtitleUtils.mimeTypeFromUrl(url)
+    val mime = addonSubtitleMimeType(url)
     if (mime == MimeTypes.TEXT_SSA && useLibass) return false
     return sidecarParserFactory.supportsFormat(
         Format.Builder().setSampleMimeType(mime).build(),
@@ -147,6 +154,20 @@ internal fun PlayerRuntimeController.startSidecarAddonSubtitle(
             if (!isCurrent()) return@launch
 
             val resolvedMime = PlayerSubtitleUtils.sniffSubtitleMimeType(rawBody, subtitle.url)
+            // An ASS file behind a URL with no extension (#951): with libass on, it belongs on the
+            // libass media path like any other ASS subtitle, not on the basic sidecar parser.
+            if (resolvedMime == MimeTypes.TEXT_SSA && !PlayerSubtitleUtils.isAssSubtitleUrl(subtitle.url)) {
+                val newlyDetected = assSubtitleUrlsByContent.add(subtitle.url)
+                if (newlyDetected && rawBodyLoader == null && shouldKeepAssOnLibassMediaPath()) {
+                    Log.d(PlayerRuntimeController.TAG, "Addon subtitle id=${subtitle.id} is ASS by content; using libass")
+                    scope.launch {
+                        if (_uiState.value.selectedAddonSubtitle?.url == subtitle.url) {
+                            attachAddonSubtitleViaMediaReload(subtitle)
+                        }
+                    }
+                    return@launch
+                }
+            }
             val parseResult = withContext(Dispatchers.Default) {
                 parseSidecarTimedCuesRobust(rawBody, subtitle.url)
             }
@@ -220,10 +241,26 @@ internal fun PlayerRuntimeController.onAddonSubtitleAttachFailed(subtitle: Subti
     addonSubtitleFailureToastHandler.post {
         Toast.makeText(context, context.getString(R.string.subtitle_addon_selection_failed), Toast.LENGTH_SHORT).show()
     }
+    // A pick the user made that fails is not kept as their remembered preference (#951).
+    if (isUserExplicitSubtitleSelection) forgetFailedAddonSubtitlePick(subtitle.url)
     if (!isUserExplicitSubtitleSelection && failedAutoAddonSubtitleUrls.add(subtitle.url)) {
         autoSubtitleSelected = false
         tryAutoSelectPreferredSubtitleFromAvailableTracks()
     }
+}
+
+/**
+ * A media-reload subtitle load failed for good (#951). If it is the selected addon subtitle and
+ * the sidecar is not the one showing it, handle it like a sidecar failure: unselect, tell the
+ * user, and do not keep it as their remembered pick.
+ */
+internal fun PlayerRuntimeController.onAddonSubtitleMediaLoadFailed(requestedUri: String) {
+    val selected = _uiState.value.selectedAddonSubtitle ?: return
+    if (activeSidecarSubtitleKey == selected.url) return
+    val configuredUri = toSubtitleConfiguration(selected).uri.toString()
+    if (requestedUri != configuredUri && requestedUri != selected.url) return
+    Log.w(PlayerRuntimeController.TAG, "Addon subtitle media load failed id=${selected.id}")
+    onAddonSubtitleAttachFailed(selected)
 }
 
 /** Identifies one attachment of [url]; changes whenever the sidecar restarts or stops. */

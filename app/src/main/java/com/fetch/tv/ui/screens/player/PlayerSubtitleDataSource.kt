@@ -69,8 +69,11 @@ internal class SubtitleRoutingDataSourceFactory(
                     response.code, response.message, null, response.headers.toMultimap(), dataSpec, ByteArray(0)
                 )
             }
-            response.body?.bytes()?.takeIf { it.isNotEmpty() }
+            val bytes = response.body?.let { com.fetch.tv.core.player.SubtitleBodyBytes.readLimited(it) }
+                ?.takeIf { it.isNotEmpty() }
                 ?: throw IOException("Subtitle download returned no body")
+            // Same unwrapping as the sidecar download, so a .srt.gz or zip reaches libass as text (#727).
+            com.fetch.tv.core.player.SubtitleBodyBytes.unwrap(bytes)
         }
     }
 }

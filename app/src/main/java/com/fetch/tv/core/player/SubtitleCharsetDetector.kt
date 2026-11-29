@@ -63,7 +63,9 @@ object SubtitleCharsetDetector {
             return String(bytes, offset + 2, length - 2, StandardCharsets.UTF_16BE)
         }
 
-        if (isFastValidUtf8(bytes, offset, length)) {
+        // A UTF-8 file with a stray bad byte or two (a cut-and-paste, one Latin-1 line) is still
+        // UTF-8 (#727): decoding all of it as a legacy charset garbles every other accent.
+        if (isFastValidUtf8(bytes, offset, length) || isMostlyValidUtf8(bytes, offset, length)) {
             val utf8 = String(bytes, offset, length, StandardCharsets.UTF_8)
             return repairDoubleEncodedUtf8IfNeeded(utf8, languageHint)
         }
@@ -265,6 +267,46 @@ object SubtitleCharsetDetector {
         }
         return true
     }
+
+    /**
+     * True when the non-ASCII bytes are overwhelmingly well-formed UTF-8: at least
+     * [MIN_UTF8_SEQUENCES_FOR_TOLERANCE] multi-byte sequences, and at most one invalid byte per
+     * [UTF8_SEQUENCES_PER_INVALID_BYTE] of them. A legacy 8-bit file has few or no valid
+     * sequences, so it still goes to the hinted or detected charset.
+     */
+    internal fun isMostlyValidUtf8(bytes: ByteArray, offset: Int, length: Int): Boolean {
+        var i = offset
+        val end = offset + length
+        var valid = 0
+        var invalid = 0
+        while (i < end) {
+            val b1 = bytes[i].toInt() and 0xFF
+            if (b1 <= 0x7F) {
+                i++
+                continue
+            }
+            val trailing = when (b1) {
+                in 0xC2..0xDF -> 1
+                in 0xE0..0xEF -> 2
+                in 0xF0..0xF4 -> 3
+                else -> -1
+            }
+            if (trailing > 0 &&
+                (1..trailing).all { k -> i + k < end && (bytes[i + k].toInt() and 0xC0) == 0x80 }
+            ) {
+                valid++
+                i += trailing + 1
+            } else {
+                invalid++
+                i++
+            }
+        }
+        return valid >= MIN_UTF8_SEQUENCES_FOR_TOLERANCE &&
+            invalid.toLong() * UTF8_SEQUENCES_PER_INVALID_BYTE <= valid
+    }
+
+    private const val MIN_UTF8_SEQUENCES_FOR_TOLERANCE = 20
+    private const val UTF8_SEQUENCES_PER_INVALID_BYTE = 50
 
     private fun detectUniversalCharset(bytes: ByteArray, offset: Int, length: Int): Charset {
         var startOffset = offset

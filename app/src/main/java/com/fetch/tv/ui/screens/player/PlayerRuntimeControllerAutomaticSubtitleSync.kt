@@ -152,10 +152,11 @@ internal fun PlayerRuntimeController.maybeRunAutomaticSubtitleSync(
     automaticSubtitleSyncJob = scope.launch {
         launch {
             val body = try {
-                AutomaticSubtitleSync.downloadSubtitleBody(
+                // The player's download, so the body the sidecar already fetched is reused (#727).
+                downloadSubtitleBody(
                     url = selectedUrl,
-                    headers = selectedSubtitle.headers.orEmpty(),
                     languageHint = selectedSubtitle.lang,
+                    headers = selectedSubtitle.headers,
                 )
             } catch (cancel: CancellationException) {
                 throw cancel

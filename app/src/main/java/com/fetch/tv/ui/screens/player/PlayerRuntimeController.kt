@@ -587,6 +587,8 @@ class PlayerRuntimeController(
     internal var exoStoppedForLifecycle: Boolean = false
     // Set when the player is stopped on purpose and prepared again on the same item.
     internal var holdExoTracksAcrossStop: Boolean = false
+    // Decoded subtitle bodies, shared by the sidecar, AutoSync and the timing dialog (#727).
+    internal val subtitleBodyMemo = com.fetch.tv.core.player.SubtitleBodyMemo()
     // elapsedRealtime of the last ExoPlayer release; 0 until one has been released.
     internal var lastExoPlayerReleaseElapsedMs: Long = 0L
     internal var backgroundCrashSavedPositionMs: Long = 0L
@@ -627,6 +629,11 @@ class PlayerRuntimeController(
     internal var pendingEngineSwitchTrackPreference: PendingEngineSwitchTrackPreference? = null
     internal var explicitSubtitleSelectionForEngineSwitch: ExplicitSubtitleSelectionForEngineSwitch? = null
     internal var effectiveSubtitleSelectionForEngineSwitch: ExplicitSubtitleSelectionForEngineSwitch? = null
+    // The addon subtitle the user last picked, and the subtitle preference saved before it (#951).
+    internal var subtitleBeforeAddonPick: Pair<String, RememberedSubtitleSelection?>? = null
+    // Addon subtitle URLs with no .ass/.ssa extension whose body turned out to be ASS (#951).
+    internal val assSubtitleUrlsByContent: MutableSet<String> =
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     internal var subtitleDisabledByPersistedPreference: Boolean = false
     internal var subtitleAddonRestoredByPersistedPreference: Boolean = false
     internal var pendingRestoredAddonSubtitle: com.fetch.tv.domain.model.Subtitle? = null
@@ -877,6 +884,7 @@ class PlayerRuntimeController(
     }
 
     fun onCleared() {
+        subtitleBodyMemo.clear()
         screenTime.save()
         // "End of this title" belongs to the title it was set on, not whatever plays next time.
         if (sleepTimer.stopsAtEndOfTitle) sleepTimer.cancel()

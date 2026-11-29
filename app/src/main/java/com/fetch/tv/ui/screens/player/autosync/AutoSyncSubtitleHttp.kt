@@ -1,6 +1,7 @@
 package com.fetch.tv.ui.screens.player.autosync
 
 import androidx.annotation.VisibleForTesting
+import com.fetch.tv.core.player.SubtitleBodyBytes
 import com.fetch.tv.core.player.SubtitleCharsetDetector
 import com.fetch.tv.ui.screens.player.buildSubtitleRequest
 import com.fetch.tv.ui.screens.player.subtitleHttpClient
@@ -170,9 +171,21 @@ internal object AutoSyncSubtitleHttp {
             }
         }
 
+        // A .srt.gz or zip served without Content-Encoding is unwrapped as the regular download
+        // does (#727); a bad archive or one that inflates past the cap counts as truncated.
+        var bytes = output.toByteArray()
+        if (!truncated && (SubtitleBodyBytes.isGzip(bytes) || SubtitleBodyBytes.isZip(bytes))) {
+            bytes = try {
+                SubtitleBodyBytes.unwrap(bytes, limit)
+            } catch (_: IOException) {
+                truncated = true
+                ByteArray(0)
+            }
+        }
+
         // Same decoding as the regular subtitle download: addon files (e.g. Subscene) are often
         // Windows-1252 without a charset header, and a blind UTF-8 decode turns accents into U+FFFD.
-        val decoded = SubtitleCharsetDetector.decode(output.toByteArray(), languageHint = languageHint)
+        val decoded = SubtitleCharsetDetector.decode(bytes, languageHint = languageHint)
 
         return if (truncated) "$decoded$TRUNCATION_SUFFIX" else decoded
     }

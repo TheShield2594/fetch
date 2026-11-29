@@ -514,6 +514,8 @@
     <string name="about_links_title">Source code and support</string>
     <string name="about_links_sub">Codes to open the project or report a problem on your phone</string>
     <string name="about_link_source">Source code</string>
+    <string name="settings_link_scan_sub">Scan the code to open this link on your phone</string>
+    <string name="settings_link_open_in_browser">Open in browser</string>
     <string name="about_link_report">Report a problem</string>
     <string name="licenses_attributions_title">Licenses &amp; Attribution</string>
     <string name="licenses_attributions_subtitle">Data providers, service credits, and the playback engines and open-source libraries Fetch bundles.</string>

@@ -740,6 +740,30 @@ private fun SubtitleLanguageRail(
         onFocusRequestConsumed()
     }
 
+    // Retry (#715, #951): the status row stays focusable while the retry loads, so focus does not
+    // jump to another row when Retry is replaced; when loading ends, focus moves on purpose.
+    val statusFocusRequester = remember { FocusRequester() }
+    var holdFocusOnStatus by remember { mutableStateOf(false) }
+    LaunchedEffect(addonStatus, holdFocusOnStatus) {
+        if (!holdFocusOnStatus) return@LaunchedEffect
+        when (addonStatus) {
+            AddonSubtitleRailStatus.LOADING, AddonSubtitleRailStatus.FAILED -> {
+                listState.scrollItemIntoView(items.size)
+                statusFocusRequester.requestFocusAfterFrames()
+                if (addonStatus == AddonSubtitleRailStatus.FAILED) holdFocusOnStatus = false
+            }
+            else -> {
+                // Loaded: the last language row, where the addon languages were added. The hold
+                // is cleared after the request, since clearing it restarts this effect.
+                items.lastOrNull()?.let { last ->
+                    listState.scrollItemIntoView(items.lastIndex)
+                    itemFocusRequesters[last.key]?.requestFocusAfterFrames()
+                }
+                holdFocusOnStatus = false
+            }
+        }
+    }
+
     RailColumn(width = 140.dp, title = stringResource(R.string.subtitle_tab_languages)) {
         LazyColumn(
             state = listState,
@@ -760,7 +784,23 @@ private fun SubtitleLanguageRail(
             }
             when (addonStatus) {
                 AddonSubtitleRailStatus.LOADING -> item(key = "addon_status") {
-                    OverlayLoadingCard(text = stringResource(R.string.subtitle_loading_addon))
+                    if (holdFocusOnStatus) {
+                        // Takes the focus the Retry row had until the retry finishes.
+                        SubtitleLanguageCard(
+                            item = SubtitleLanguageRailItem(
+                                key = "addon_retry",
+                                label = stringResource(R.string.subtitle_loading_addon),
+                                count = 0
+                            ),
+                            isSelected = false,
+                            onClick = {},
+                            focusRequester = statusFocusRequester,
+                            onMoveRight = null,
+                            onFocused = {}
+                        )
+                    } else {
+                        OverlayLoadingCard(text = stringResource(R.string.subtitle_loading_addon))
+                    }
                 }
                 AddonSubtitleRailStatus.EMPTY -> item(key = "addon_status") {
                     OverlayEmptyCard(text = stringResource(R.string.subtitle_no_addon))
@@ -775,8 +815,11 @@ private fun SubtitleLanguageRail(
                                 count = 0
                             ),
                             isSelected = false,
-                            onClick = onRetryAddons,
-                            focusRequester = null,
+                            onClick = {
+                                holdFocusOnStatus = true
+                                onRetryAddons()
+                            },
+                            focusRequester = statusFocusRequester,
                             onMoveRight = null,
                             onFocused = {}
                         )

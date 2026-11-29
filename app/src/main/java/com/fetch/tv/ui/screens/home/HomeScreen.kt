@@ -539,7 +539,11 @@ private fun ModernHomeRoute(
         .collectAsStateWithLifecycle(initialValue = emptySet())
     val shownReadyKeys = if (uiState.kidsHome) emptySet() else readyBestMatchKeys
     val pendingCwRemoval by viewModel.pendingContinueWatchingRemoval.collectAsStateWithLifecycle()
-    androidx.compose.runtime.CompositionLocalProvider(LocalReadyBestMatchKeys provides shownReadyKeys) {
+    val onTrailerPreviewFailed = remember(viewModel) { { url: String -> viewModel.onTrailerPreviewFailed(url) } }
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalReadyBestMatchKeys provides shownReadyKeys,
+        com.fetch.tv.ui.components.LocalTrailerPreviewFailed provides onTrailerPreviewFailed
+    ) {
         ModernHomeContent(
             uiState = uiState,
             pendingContinueWatchingRemoval = pendingCwRemoval,

@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 private const val TAG = "TrailerService"
 private const val TMDB_TRAILER_FALLBACK_LANGUAGE = "en-US"
 private val YOUTUBE_SOURCE_CACHE_TTL: Duration = Duration.ofHours(3)
+private const val TITLE_CACHE_MAX_ENTRIES = 500
 private val YOUTUBE_VIDEO_ID_REGEX = Regex("^[a-zA-Z0-9_-]{11}$")
 private const val MAX_YOUTUBE_CANDIDATES = 3
 
@@ -64,7 +65,9 @@ class TrailerService(
 
     // Cache: "title|year|tmdbId|type|maxHeight" -> trailer playback source (NEGATIVE_CACHE sentinel for misses).
     // The height is part of the key so toggling 4K trailers takes effect without a restart.
-    private val cache = ConcurrentHashMap<String, TrailerPlaybackSource>()
+    // Entries expire like youtubeSourceCache's: a hit here skips that cache's expiry check, so
+    // without its own the googlevideo link it held went dead after a few hours (#699).
+    private val cache = ConcurrentHashMap<String, CachedTrailerPlaybackSource>()
     private val NEGATIVE_CACHE = TrailerPlaybackSource(videoUrl = "")
     // Time-bound cache: youtubeVideoId -> resolved playback source (success-only)
     private val youtubeSourceCache = ConcurrentHashMap<String, CachedTrailerPlaybackSource>()
@@ -105,7 +108,7 @@ class TrailerService(
 
         val cacheKey = "$title|$year|$tmdbId|$type|${maxTrailerVideoHeight()}"
 
-        cache[cacheKey]?.let { cached ->
+        getValidCachedSource(cache, cacheKey)?.let { cached ->
             val hit = cached !== NEGATIVE_CACHE
             Log.d(TAG, "Cache hit for $cacheKey: $hit")
             return@withContext if (hit) cached else null
@@ -124,7 +127,7 @@ class TrailerService(
                 languageOverride = tmdbLanguage
             )
             if (tmdbSource != null) {
-                cache[cacheKey] = tmdbSource
+                putTitleCache(cacheKey, tmdbSource)
                 return@withContext tmdbSource
             }
             Log.w(TAG, "TMDB path exhausted; no YouTube trailer key resolved for backend /trailer fallback")
@@ -132,7 +135,7 @@ class TrailerService(
             // may not have completed yet and a retry with tmdbId could succeed. A miss while
             // YouTube is rate limiting says nothing about the title, so it isn't cached either.
             if (tmdbId != null && !inAppYouTubeExtractor.isRateLimited()) {
-                cache[cacheKey] = NEGATIVE_CACHE
+                putTitleCache(cacheKey, NEGATIVE_CACHE)
             }
             null
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -434,20 +437,39 @@ class TrailerService(
         return "***${key.takeLast(4)}"
     }
 
-    private fun getValidCachedYoutubeSource(youtubeKey: String): TrailerPlaybackSource? {
-        val cached = youtubeSourceCache[youtubeKey] ?: return null
-        val now = Instant.now(clock)
+    private fun getValidCachedYoutubeSource(youtubeKey: String): TrailerPlaybackSource? =
+        getValidCachedSource(youtubeSourceCache, youtubeKey)
 
-        // Use URL expire timestamp if available, otherwise fall back to TTL
-        val expired = cached.expiresAt?.let { now.isAfter(it) }
-            ?: (Duration.between(cached.cachedAt, now) > YOUTUBE_SOURCE_CACHE_TTL)
-
-        if (!expired) {
+    private fun getValidCachedSource(
+        map: ConcurrentHashMap<String, CachedTrailerPlaybackSource>,
+        key: String
+    ): TrailerPlaybackSource? {
+        val cached = map[key] ?: return null
+        if (!isExpired(cached, Instant.now(clock))) {
             return cached.playbackSource
         }
-
-        youtubeSourceCache.remove(youtubeKey, cached)
+        map.remove(key, cached)
         return null
+    }
+
+    // Use URL expire timestamp if available, otherwise fall back to TTL
+    private fun isExpired(cached: CachedTrailerPlaybackSource, now: Instant): Boolean =
+        cached.expiresAt?.let { now.isAfter(it) }
+            ?: (Duration.between(cached.cachedAt, now) > YOUTUBE_SOURCE_CACHE_TTL)
+
+    private fun putTitleCache(cacheKey: String, source: TrailerPlaybackSource) {
+        // Bounded: browsing Home for a long session touches many titles. Expired entries go
+        // first; if that isn't enough the map starts over, which costs only a re-resolve.
+        if (cache.size >= TITLE_CACHE_MAX_ENTRIES) {
+            val now = Instant.now(clock)
+            cache.entries.removeIf { isExpired(it.value, now) }
+            if (cache.size >= TITLE_CACHE_MAX_ENTRIES) cache.clear()
+        }
+        cache[cacheKey] = CachedTrailerPlaybackSource(
+            playbackSource = source,
+            cachedAt = Instant.now(clock),
+            expiresAt = extractUrlExpireInstant(source)
+        )
     }
 
     fun clearCache() {
@@ -462,7 +484,7 @@ class TrailerService(
      */
     fun invalidatePlaybackSource(videoUrl: String) {
         if (videoUrl.isBlank()) return
-        cache.entries.removeIf { it.value.videoUrl == videoUrl }
+        cache.entries.removeIf { it.value.playbackSource.videoUrl == videoUrl }
         youtubeSourceCache.entries.removeIf { it.value.playbackSource.videoUrl == videoUrl }
     }
 

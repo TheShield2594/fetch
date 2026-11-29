@@ -11,6 +11,13 @@ val LocalAlwaysBackdropWithLogo = staticCompositionLocalOf { false }
 /** Whether background trailers zoom to fill their frame; false plays them whole, letterboxed. */
 val LocalTrailerCropToFill = staticCompositionLocalOf { true }
 
+/**
+ * Told the link of a background trailer that failed to play. Home provides it so the dead link
+ * leaves its focus-preview map and the next focus resolves a fresh one (#955); elsewhere it
+ * does nothing.
+ */
+val LocalTrailerPreviewFailed = staticCompositionLocalOf<(String) -> Unit> { {} }
+
 @Immutable
 data class PosterCardStyle(
     val width: Dp = FetchComponents.tokens.posterCard.width,

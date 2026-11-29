@@ -194,6 +194,7 @@ internal fun ModernHeroMediaLayer(
             )
         }
         if (shouldPlay) {
+            val onTrailerPreviewFailed = com.fetch.tv.ui.components.LocalTrailerPreviewFailed.current
             val trailerUrlVal = heroTrailerUrl()
             val playbackKeyVal = heroTrailerPlaybackKey()
             val audioUrlVal = heroTrailerAudioUrl()
@@ -205,8 +206,11 @@ internal fun ModernHeroMediaLayer(
                     isPlaying = true,
                     onEnded = onTrailerEnded,
                     // A link that fails to play ends the trailer: the backdrop shows again
-                    // instead of a black hero (#745).
-                    onError = { onTrailerEnded() },
+                    // instead of a black hero (#745), and the link is dropped (#955).
+                    onError = {
+                        trailerUrlVal?.let(onTrailerPreviewFailed)
+                        onTrailerEnded()
+                    },
                     onFirstFrameRendered = onFirstFrameRendered,
                     muted = mutedVal,
                     cropToFill = com.fetch.tv.ui.components.LocalTrailerCropToFill.current,

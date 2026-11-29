@@ -77,6 +77,10 @@ class TraktTrackingProgressProvider @Inject constructor(
     override fun applyOptimisticRemoval(contentId: String, season: Int?, episode: Int?) =
         service.applyOptimisticRemoval(contentId, season, episode)
 
+    /** Only [profileId]'s optimistic entries, so a switch just before this can't touch the new profile's (#916). */
+    override fun applyOptimisticRemoval(contentId: String, season: Int?, episode: Int?, profileId: Int) =
+        service.applyOptimisticRemoval(contentId, season, episode, profileId)
+
     override fun clearOptimistic() = service.clearOptimistic()
 
     override fun retainsLocalProgress(contentId: String): Boolean =

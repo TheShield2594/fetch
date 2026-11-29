@@ -554,6 +554,21 @@ class HomeViewModel @Inject constructor(
     val trailerPreviewAudioUrls: Map<String, String>
         get() = trailerPreviewAudioUrlsState
 
+    /**
+     * A focus-preview or hero trailer failed to play [videoUrl] (an expired or refused link).
+     * Forget it here and in [TrailerService], so focusing the same card again resolves a fresh
+     * link instead of retrying the dead one until the catalogs reload (#699, #955).
+     */
+    fun onTrailerPreviewFailed(videoUrl: String) {
+        if (videoUrl.isBlank()) return
+        trailerService.invalidatePlaybackSource(videoUrl)
+        val failedIds = trailerPreviewUrlsState.filterValues { it == videoUrl }.keys.toList()
+        failedIds.forEach { itemId ->
+            trailerPreviewUrlsState.remove(itemId)
+            trailerPreviewAudioUrlsState.remove(itemId)
+        }
+    }
+
     init {
         observeStartupAuthNotice()
         observeNetworkReach()

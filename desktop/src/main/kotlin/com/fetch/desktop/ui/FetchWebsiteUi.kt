@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -42,6 +43,8 @@ import com.fetch.desktop.website.FetchWebsiteState
 import com.fetch.desktop.website.WebsitePairing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, placeholder: String, secret: Boolean = false, width: Int = 420) {
@@ -114,22 +117,41 @@ fun FetchWebsiteSection(state: AppState) {
                     })
                     if (state.accountSyncing) CircularProgressIndicator(Modifier.size(20.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
                 }
+                val error = state.accountSyncError
+                val syncedAt = state.accountSyncedAt
+                when {
+                    state.accountSyncing -> Text(tr("Syncing…"), color = FetchPalette.TextMuted)
+                    error != null -> Text(tr("The last sync failed: %1\$s", error), color = FetchPalette.Error)
+                    syncedAt != null -> Text(
+                        tr("Last synced %1\$s", DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(syncedAt))),
+                        color = FetchPalette.TextMuted
+                    )
+                    else -> Text(tr("Fetch syncs when it starts."), color = FetchPalette.TextMuted)
+                }
                 return@Column
             }
-            // Typing the address was chosen over a code from the pairing hub.
-            var manual by remember { mutableStateOf(false) }
+            // Typing the address was chosen over a code from the pairing hub. Kept with the address
+            // on the sign-in itself, so leaving the page mid-entry loses neither.
+            var manual by website::manualEntry
             // Paired: the website's profiles, addons and settings come down now.
             val onPaired = { java.awt.EventQueue.invokeLater(state::syncAccount) }
-            LaunchedEffect(manual) {
-                if (!manual && website.pairing == WebsitePairing.EnterAddress) website.startHubPairing(onPaired)
-            }
+            // Nothing is asked of the hub or a website until a button here is pressed, and a
+            // code still waiting to be confirmed stops being polled once the page is left.
+            DisposableEffect(Unit) { onDispose { website.leavePairingPage() } }
             when (val pairing = website.pairing) {
                 WebsitePairing.EnterAddress, is WebsitePairing.Failed -> {
                     if (!manual && pairing !is WebsitePairing.Failed) {
-                        Waiting(tr("Getting a code…"))
+                        Text(
+                            tr("Get a code to confirm on your Fetch website, with no address to type. The code comes from watchfetch.tv, which is only contacted when you ask for one."),
+                            color = FetchPalette.TextSecondary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PrimaryButton("Pair with a Fetch website", icon = null, onClick = { website.startHubPairing(onPaired) })
+                            SecondaryButton("Enter the address instead", onClick = { manual = true })
+                        }
                         return@Column
                     }
-                    var address by remember { mutableStateOf(website.file.lastServerUrl.orEmpty()) }
+                    var address by website::typedAddress
                     if (pairing is WebsitePairing.Failed && pairing.hubUnavailable) {
                         Text(tr("Couldn’t reach watchfetch.tv to get a code. Enter your Fetch website’s address instead."), color = FetchPalette.TextSecondary)
                     }
@@ -166,7 +188,7 @@ fun FetchWebsiteSection(state: AppState) {
                 WebsitePairing.Expired -> {
                     Text(tr("The code expired before it was confirmed."), color = FetchPalette.TextSecondary)
                     SecondaryButton("Get a new code", onClick = {
-                        if (manual) website.resetPairing() else website.startHubPairing(onPaired)
+                        if (manual) website.startPairing(website.typedAddress, onPaired = onPaired) else website.startHubPairing(onPaired)
                     })
                 }
                 is WebsitePairing.Paired -> Text(tr("Signed in as %1\$s.", pairing.deviceName), color = Color.White)

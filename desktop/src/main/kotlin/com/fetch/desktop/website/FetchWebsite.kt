@@ -671,7 +671,17 @@ class FetchWebsiteState(
     /** Profile tokens by website profile id, with when each stops being trusted here. */
     private val profileTokens = ConcurrentHashMap<String, Pair<String, Long>>()
 
-    // Pairing outlives the Settings page it starts on: leaving the page mid-code must not cancel it.
+    /**
+     * Settings › Account while signed out: the address is being typed, in place of a code from
+     * the pairing hub. Kept here with [typedAddress] so leaving the page mid-entry loses neither.
+     */
+    var manualEntry by mutableStateOf(false)
+
+    /** The address typed so far on Settings › Account. */
+    var typedAddress by mutableStateOf(file.lastServerUrl.orEmpty())
+
+    // Pairing runs here, not in the page's scope, so recomposing the page doesn't restart it;
+    // the page stops it when it is left ([leavePairingPage]).
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var pairingJob: Job? = null
 
@@ -704,6 +714,18 @@ class FetchWebsiteState(
         pairingJob?.cancel()
         pairingJob = null
         resetPairing()
+    }
+
+    /**
+     * Settings › Account was left: a pairing still waiting for its code to be confirmed stops,
+     * so nothing keeps asking the hub or the website once the page is gone. One whose code was
+     * already confirmed finishes signing in, and a failure or expiry is forgotten.
+     */
+    fun leavePairingPage() {
+        when (pairing) {
+            is WebsitePairing.Connecting, is WebsitePairing.Paired -> Unit
+            else -> cancelPairing()
+        }
     }
 
     /**
@@ -858,9 +880,17 @@ class FetchWebsiteState(
         if (session != null) runCatching { client.checkSession() }
     }
 
+    /**
+     * The website refused this computer's token. [pairing] goes back to the start with the
+     * session: left at Paired, Settings › Account showed "Signed in as …" and nothing to pair
+     * again with until the app restarted.
+     */
     private fun markSignedOutByWebsite() {
         save(file.copy(session = null, signedOutByWebsite = true))
         forgetProfiles()
+        pairingJob?.cancel()
+        pairingJob = null
+        resetPairing()
     }
 
     private fun forgetProfiles() {

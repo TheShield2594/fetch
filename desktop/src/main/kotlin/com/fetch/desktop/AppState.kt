@@ -528,6 +528,14 @@ class AppState(
 
     var accountSyncing by mutableStateOf(false)
 
+    /** When the last sync with the Fetch website finished without an error, for Settings › Account. */
+    var accountSyncedAt: Long? by mutableStateOf(null)
+        private set
+
+    /** Why the last sync with the Fetch website failed; null once one works. */
+    var accountSyncError: String? by mutableStateOf(null)
+        private set
+
     /** The sync running now (or last run), so closing the window can wait for it. */
     private var syncJob: Job? = null
 
@@ -597,6 +605,12 @@ class AppState(
             e
         }
         if (signedIn) web.report(error)
+        // Signed out by the website mid-sync is neither: Settings › Account says so itself.
+        if (error != null) accountSyncError = error.message ?: error.javaClass.simpleName
+        else if (signedIn) {
+            accountSyncError = null
+            accountSyncedAt = System.currentTimeMillis()
+        }
     }
 
     /**

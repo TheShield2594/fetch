@@ -175,4 +175,45 @@ class FetchWebsiteTest {
         website.dismissSignedOutNotice()
         assertFalse(website.file.signedOutByWebsite)
     }
+
+    @Test
+    fun `signed out by the website after pairing in this run, pairing starts over (#893)`() = runBlocking {
+        var revoked = false
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val path = chain.request().url.encodedPath
+            val (code, body) = when {
+                revoked -> 401 to "{}"
+                path.endsWith("/health") -> 200 to """{"status":"ok","service":"api"}"""
+                path.endsWith("pair/start") -> 200 to """{"code":"K7Q2-9XPL","pollSecret":"s","expiresAt":"2999-01-01T00:00:00Z","intervalSec":1}"""
+                path.endsWith("pair/poll") -> 200 to """{"status":"approved","token":"tok","device":{"id":"d","name":"Desk"}}"""
+                else -> 404 to "{}"
+            }
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("")
+                .apply { if (code == 401) header("WWW-Authenticate", "Bearer error=\"invalid_token\"") }
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val website = FetchWebsiteState(tempStore(), client)
+        website.pair("http://web.test:7000")
+        assertEquals(WebsitePairing.Paired("Desk"), website.pairing)
+
+        revoked = true
+        website.checkSession()
+        assertNull(website.session)
+        // Not "Signed in as Desk" with nothing to press.
+        assertEquals(WebsitePairing.EnterAddress, website.pairing)
+    }
+
+    @Test
+    fun `leaving the page forgets a failure but keeps what was typed (#893)`() = runBlocking {
+        val website = FetchWebsiteState(tempStore(), FakeHttp { 503 to "{}" }.client)
+        website.manualEntry = true
+        website.typedAddress = "fetch.example.com"
+        website.pair("not an address")
+        assertTrue(website.pairing is WebsitePairing.Failed)
+
+        website.leavePairingPage()
+        assertEquals(WebsitePairing.EnterAddress, website.pairing)
+        assertTrue(website.manualEntry)
+        assertEquals("fetch.example.com", website.typedAddress)
+    }
 }

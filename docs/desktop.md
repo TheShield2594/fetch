@@ -342,7 +342,9 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Catalog order (also on Home catalogs) moves Home's catalogs one by one and hides them, synced
   with the TV through the Fetch website.
 - **Fetch website** (Settings › Account): pair this computer with your Fetch website by a code
-  (or its QR code) confirmed there; Fetch notices when the website revokes it. While paired,
+  (or its QR code) confirmed there; Fetch notices when the website revokes it. Nothing is
+  contacted until you press Pair with a Fetch website (or enter the address), an unconfirmed
+  code stops when you leave the page, and the page shows when it last synced or why it failed. While paired,
   profiles, addons, settings, Home rows and collections sync with it, and it can be a tracking
   service for watch progress and history. The API keys typed into Settings (your TMDB key, the
   MDBList key, the Anime-Skip client id and the IntroDB key) sync too, so a new computer has

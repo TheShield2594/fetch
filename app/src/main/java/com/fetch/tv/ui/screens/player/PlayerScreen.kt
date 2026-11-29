@@ -269,6 +269,8 @@ fun PlayerScreen(
         mutableStateOf<List<com.fetch.tv.core.streams.ranking.PreferenceSuggestion>?>(null)
     }
     var preferNextTimeFocused by remember { mutableStateOf(false) }
+    // The prompt never takes focus on its own: OK keeps pausing, and a deliberate Up reaches it (#709).
+    val preferNextTimeFocusRequester = remember { FocusRequester() }
     val dismissPreferNextTime = {
         val hadFocus = preferNextTimeFocused
         preferNextTimeSuggestions = null
@@ -287,6 +289,10 @@ fun PlayerScreen(
         kotlinx.coroutines.delay(PREFER_NEXT_TIME_VISIBLE_MS)
         dismissPreferNextTime()
     }
+    val preferNextTimePromptShown = preferNextTimeSuggestions != null &&
+        !uiState.isPanelOpen &&
+        !uiState.showPauseOverlay &&
+        uiState.error == null
     var restoreStreamInfoFocus by remember { mutableStateOf(false) }
     var focusPlayAfterMoreBack by remember { mutableStateOf(false) }
     var hideControlsAfterStreamInfo by remember { mutableStateOf(false) }
@@ -1052,6 +1058,10 @@ fun PlayerScreen(
                                 if (!uiState.showControls) {
                                     if (!firstPress) {
                                         // Held Up: the first event opened the details; don't go on to Sources.
+                                    } else if (preferNextTimePromptShown && !preferNextTimeFocused &&
+                                        runCatching { preferNextTimeFocusRequester.requestFocus() }.isSuccess
+                                    ) {
+                                        // Up reaches the "Prefer next time" prompt while it is offered (#709).
                                     } else if (playbackDetailsVisible) {
                                         // The second Up goes on to the sources behind the details.
                                         showPlaybackDetails = false
@@ -1532,13 +1542,11 @@ fun PlayerScreen(
         )
 
         val preferSuggestions = preferNextTimeSuggestions
-        if (preferSuggestions != null &&
-            !uiState.isPanelOpen &&
-            !uiState.showPauseOverlay &&
-            uiState.error == null
-        ) {
+        if (preferSuggestions != null && preferNextTimePromptShown) {
             PreferNextTimePrompt(
                 suggestions = preferSuggestions,
+                focusRequester = preferNextTimeFocusRequester,
+                hasFocus = preferNextTimeFocused,
                 onPrefer = { suggestion ->
                     viewModel.preferNextTime(suggestion)
                     dismissPreferNextTime()

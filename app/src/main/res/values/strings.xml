@@ -373,6 +373,7 @@
     <string name="prefer_next_time_language">%1$s audio</string>
     <string name="prefer_next_time_size">Files up to %1$d GB</string>
     <string name="prefer_next_time_not_now">Not now</string>
+    <string name="prefer_next_time_hint">Press Up to choose</string>
     <string name="prefer_next_time_saved">Best match will prefer: %1$s</string>
     <string name="best_match_excluded">Not auto-played: %1$s</string>
     <string name="stream_hold_for_options">Hold OK for Best match options</string>

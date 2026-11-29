@@ -463,7 +463,10 @@ fun ContinueWatchingCard(
         // One announcement for the card: the artwork, the title text and the episode line would
         // otherwise each read the title again.
         label = cardLabel,
-        stateDescription = cardProgressDescription(progress?.let { progressFraction })
+        stateDescription = listOfNotNull(
+            cardProgressDescription(progress?.let { progressFraction }),
+            stringResource(R.string.library_card_ready).takeIf { isReady }
+        ).joinToString(", ").ifBlank { null }
     ) {
         if (isWideStyle) {
             WideCardContent(
@@ -503,6 +506,7 @@ fun ContinueWatchingCard(
                     .fillMaxWidth()
                     .height(imageHeight)
                     .clip(cwClipShape)
+                    .continueWatchingReadyDot(isReady)
                     .then(
                         if (textBelowArtwork && isFocused) {
                             Modifier.border(
@@ -698,6 +702,7 @@ private fun WideCardContent(
             modifier = Modifier
                 .width(stripWidth)
                 .fillMaxHeight()
+                .continueWatchingReadyDot(isReady)
         ) {
             if (effectiveImageModel.isNullOrBlank()) {
                 MonochromePosterPlaceholder()
@@ -991,3 +996,13 @@ private fun ContinueWatchingRemoveConfirmDialog(
     }
 }
 
+/** The ready dot on a Continue Watching card's artwork, the one "Ready tonight" points to (#796). */
+@Composable
+private fun Modifier.continueWatchingReadyDot(isReady: Boolean): Modifier = fetchReadyDot(
+    visible = isReady,
+    diameter = FetchTheme.spacing.sm,
+    inset = FetchTheme.spacing.sm,
+    ringWidth = FetchTheme.strokes.hairline,
+    color = FetchContentColors.readyDot,
+    ringColor = FetchTheme.colors.Scrim
+)

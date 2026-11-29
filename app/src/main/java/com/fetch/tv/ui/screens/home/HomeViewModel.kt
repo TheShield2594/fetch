@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -222,6 +223,15 @@ class HomeViewModel @Inject constructor(
     /** Last Best match per video; the hero reads only this, so focus moves query no addon. */
     val cachedBestMatches: kotlinx.coroutines.flow.Flow<Map<String, com.fetch.tv.data.local.CachedBestMatch>>
         get() = bestMatchCacheDataStore.entries
+
+    /**
+     * Best match keys that are ready to start at once, for Home's ready dot (#796). Re-read on
+     * [readinessTicks] as well as on each save, so a pick past its window loses its dot.
+     */
+    val readyBestMatchKeys: kotlinx.coroutines.flow.Flow<Set<String>>
+        get() = bestMatchCacheDataStore.entries
+            .combine(readinessTicks()) { entries, tick -> readyBestMatchKeys(entries, readinessClock(tick)) }
+            .distinctUntilChanged()
 
     /** Videos in the profile's episode queue, for the Continue Watching long-press option. */
     val queuedVideoIds: kotlinx.coroutines.flow.Flow<Set<String>>

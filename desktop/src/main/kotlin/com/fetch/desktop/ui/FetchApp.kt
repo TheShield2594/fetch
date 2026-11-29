@@ -126,6 +126,8 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
         @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
         Box(
             Modifier.fillMaxSize()
+                // Focus rings show once Tab or an arrow is used, and go again at a click (#889).
+                .trackKeyboardFocus()
                 .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.input.pointer.PointerEventPass.Initial) { input() }
                 .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll, androidx.compose.ui.input.pointer.PointerEventPass.Initial) { input() }
                 .onPreviewKeyEvent {

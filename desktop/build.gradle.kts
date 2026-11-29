@@ -86,6 +86,9 @@ dependencies {
     implementation(libs.jna)
 
     testImplementation("junit:junit:4.13.2")
+    // Settings' keyboard focus is checked on a real composition, with keys sent to it (#889).
+    @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+    testImplementation(compose.uiTest)
 }
 
 // The saved YouTube responses live with the shared parser (shared/src/test/resources/youtube);

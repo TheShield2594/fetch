@@ -314,7 +314,13 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Home catalogs to pin or hide rows), Appearance (the TV app's color themes: Fetch, White, Ocean, Emerald, Amber and Custom), Layout (Continue
   Watching, catalog type and addon name on rows, poster labels, Discover location) and About.
   Ctrl+, opens them. **Search settings** (the field atop the rail, or Ctrl+F in Settings) finds
-  any setting by name or a word such as "dolby" and opens its page with the row lit up.
+  any setting by name or a word such as "dolby" and opens its page with the row lit up; from the
+  field, Enter opens the first result and Down goes into the list.
+  **From the keyboard**, as with the TV's remote: Up and Down move between rows, Left goes to
+  the rail and Right into the page, Enter activates, and Left and Right step a choice row's
+  value. Tab works too, with one stop per row. The focused control wears the TV app's focus
+  ring, which shows once Tab or an arrow is used and goes at the next click. An open menu starts
+  on the current value and typing jumps to the option that starts with it.
 - **First run**, as on TV: a fresh install opens a wizard (Server, Sources, Metadata,
   Experience), each step skippable, with Fetch website pairing, an addon link field, media
   servers, TMDB, the MDBList key and Trakt or Simkl right on the step. Existing installs skip it;

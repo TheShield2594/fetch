@@ -1,5 +1,10 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,11 +90,31 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
     val mode = state.settings.experience.mode
     val essential = state.settings.experience.isEssential
     val page = com.fetch.desktop.data.ExperiencePolicy.substitute(requestedPage, mode)
-    Row(Modifier.fillMaxSize()) {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    // Keys reach Settings through whatever in it has focus, so something always does: the
+    // current page's rail entry when Settings opens, and again when a page is left behind with
+    // the row that had focus (opening a sub-page, going back). No ring shows until a key is used.
+    var hasFocus by remember { mutableStateOf(false) }
+    val railAnchor = remember { FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(page) {
+        androidx.compose.runtime.withFrameNanos { }
+        if (!hasFocus) runCatching { railAnchor.requestFocus() }
+    }
+    Row(
+        Modifier.fillMaxSize()
+            .onFocusChanged { hasFocus = it.hasFocus }
+            // From the search field, Down goes into the results rather than down the rail.
+            .onPreviewKeyEvent { event ->
+                event.isPlainKeyDown() && event.key == Key.DirectionDown && SettingsSearchState.fieldFocused &&
+                    SettingsSearchState.query.isNotBlank() && runCatching { SettingsSearchState.firstResult.requestFocus() }.isSuccess
+            }
+            .settingsArrowKeys(focusManager)
+    ) {
         val hidden = com.fetch.desktop.data.ExperiencePolicy.hiddenPages(mode)
         SettingsRail(
             hidden = hidden,
             current = page.railPage,
+            anchor = railAnchor,
             onPick = { SettingsSearchState.query = ""; state.openSection(Screen.Settings(it)) },
             modifier = Modifier.width(260.dp).fillMaxHeight()
         )
@@ -168,7 +193,14 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
 }
 
 @Composable
-private fun SettingsRail(current: SettingsPage, onPick: (SettingsPage) -> Unit, modifier: Modifier = Modifier, hidden: Set<SettingsPage> = emptySet()) {
+private fun SettingsRail(
+    current: SettingsPage,
+    onPick: (SettingsPage) -> Unit,
+    modifier: Modifier = Modifier,
+    hidden: Set<SettingsPage> = emptySet(),
+    /** Put on the current page's entry, which is where keyboard focus starts. */
+    anchor: FocusRequester = remember { FocusRequester() }
+) {
     val pages = RailPages.filter { it !in hidden }
     // Scrolls when the window is shorter than the rail.
     Column(
@@ -187,13 +219,18 @@ private fun SettingsRail(current: SettingsPage, onPick: (SettingsPage) -> Unit, 
                     modifier = Modifier.padding(start = 12.dp, top = if (index == 0) 0.dp else 18.dp, bottom = 6.dp)
                 )
             }
-            RailEntry(tr(page.label), selected = page == current, onClick = { onPick(page) })
+            RailEntry(
+                tr(page.label),
+                selected = page == current,
+                onClick = { onPick(page) },
+                modifier = if (page == current) Modifier.focusRequester(anchor) else Modifier
+            )
         }
     }
 }
 
 @Composable
-private fun RailEntry(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun RailEntry(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Text(
@@ -205,7 +242,7 @@ private fun RailEntry(label: String, selected: Boolean, onClick: () -> Unit) {
             selected -> Color.White
             else -> FetchPalette.TextSecondary
         },
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(
@@ -215,6 +252,7 @@ private fun RailEntry(label: String, selected: Boolean, onClick: () -> Unit) {
                     else -> Color.Transparent
                 }
             )
+            .fetchFocusRing(interaction, RoundedCornerShape(10.dp))
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)

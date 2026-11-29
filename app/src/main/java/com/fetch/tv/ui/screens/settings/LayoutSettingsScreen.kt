@@ -61,6 +61,9 @@ fun LayoutSettingsContent(
 
     val pageTitle = stringResource(R.string.layout_title)
     val drillIn = rememberSettingsDrillInState()
+    // Outside the host, so the Layout list keeps its scroll position while a section is open and
+    // Back finds the section's row still composed, wherever it was on the list.
+    val rootListState = rememberLazyListState()
     // Each section is a sub-page under Layout (#896), opened from a row that says what is set in it.
     SettingsDrillInHost(
         state = drillIn,
@@ -84,7 +87,8 @@ fun LayoutSettingsContent(
                 subtitle = stringResource(
                     if (essentialMode) R.string.layout_selection_subtitle else R.string.layout_subtitle
                 ),
-                initialFocusRequester = levelFocusRequester.takeUnless { essentialMode }
+                initialFocusRequester = levelFocusRequester.takeUnless { essentialMode },
+                listState = rootListState
             ) {
                 if (essentialMode) {
                     item(key = "essential") {

@@ -130,8 +130,10 @@ internal fun HiddenNextUpSettingsContent(
     LaunchedEffect(hidden) {
         val index = pendingFocusIndex ?: return@LaunchedEffect
         pendingFocusIndex = null
-        val next = hidden.getOrNull(index.coerceAtMost(hidden.lastIndex)) ?: return@LaunchedEffect
-        runCatching { requesterFor(next.contentId).requestFocus() }
+        val next = hidden.getOrNull(index.coerceAtMost(hidden.lastIndex))
+        // The last show restored leaves the empty message, which takes focus in its place.
+        val target = next?.let { requesterFor(it.contentId) } ?: initialFocusRequester ?: return@LaunchedEffect
+        target.requestFocusAfterFrames(frames = 1)
     }
     val restoreLabel = stringResource(R.string.layout_hidden_next_up_restore)
     SettingsLazyPage(

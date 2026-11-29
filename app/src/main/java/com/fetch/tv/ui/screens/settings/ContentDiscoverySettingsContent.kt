@@ -36,6 +36,7 @@ internal fun ContentDiscoverySettingsContent(
     serversViewModel: MediaServersViewModel = hiltViewModel()
 ) {
     val drillIn = rememberSettingsDrillInState()
+    val serversListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val serversTitle = stringResource(R.string.settings_media_servers)
     val hiddenTitle = stringResource(R.string.hidden_titles_not_interested_title)
     SettingsDrillInHost(
@@ -61,7 +62,8 @@ internal fun ContentDiscoverySettingsContent(
             )
             SERVERS_PAGE -> MediaServersSettingsContent(
                 initialFocusRequester = focusRequester,
-                onOpenServer = { id -> drillIn.open(id) }
+                onOpenServer = { id -> drillIn.open(id) },
+                listState = serversListState
             )
             else -> MediaServerSettingsContent(
                 connectionId = page,

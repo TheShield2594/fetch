@@ -3,6 +3,7 @@
 package com.fetch.tv.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -209,7 +210,15 @@ private fun SettingsPageEmpty(message: String, initialFocusRequester: FocusReque
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = SettingsRowContentInset, vertical = FetchTheme.spacing.lg)
-            .then(if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier)
+            // Focusable when the page is to be entered, so an empty page still holds focus (and
+            // with it, Back) rather than leaving nothing in the pane to land on.
+            .then(
+                if (initialFocusRequester != null) {
+                    Modifier.focusRequester(initialFocusRequester).focusable()
+                } else {
+                    Modifier
+                }
+            )
     )
 }
 

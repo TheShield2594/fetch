@@ -40,6 +40,8 @@ import com.fetch.tv.ui.theme.FetchTheme
 internal fun MediaServersSettingsContent(
     initialFocusRequester: FocusRequester?,
     onOpenServer: (String) -> Unit,
+    // From the drill-in host's owner, so Back from a server finds its row wherever it was.
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     viewModel: MediaServersViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -48,7 +50,6 @@ internal fun MediaServersSettingsContent(
     val focusModifier = initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
     val drillIn = LocalSettingsDrillIn.current
 
-    val listState = rememberLazyListState()
     SettingsLazyPage(
         title = stringResource(R.string.settings_media_servers),
         subtitle = stringResource(R.string.settings_media_servers_subtitle),

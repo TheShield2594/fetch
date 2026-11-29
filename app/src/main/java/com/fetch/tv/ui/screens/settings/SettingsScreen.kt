@@ -321,6 +321,8 @@ internal fun SettingsScreen(
         if (phoneSearchQuery == null) return@LaunchedEffect
         val query = searchViewModel.consumePhoneQuery() ?: return@LaunchedEffect
         searchQuery = query
+        // A level left open under another entry must not stay on screen under Search.
+        drillIn.showOnly(emptyList())
         selectedCategory = SettingsCategory.SEARCH
     }
     val railFocusRequesters = remember(visibleSections) {

@@ -88,12 +88,21 @@ object SettingsSearchState {
     }
 }
 
-/** The title of the row to light up on the page showing, if search opened it. */
+/**
+ * The title of the row, section or page header to light up on the page showing, if search
+ * opened it.
+ */
 val LocalSettingsHighlight = compositionLocalOf<String?> { null }
 
+/**
+ * Whether [title] is what search opened. Rows pass their English title; a sub-page header passes
+ * its title already translated, so that counts too.
+ */
 @Composable
-internal fun settingsRowHighlighted(title: String): Boolean =
-    LocalSettingsHighlight.current?.equals(title, ignoreCase = true) == true
+internal fun settingsRowHighlighted(title: String): Boolean {
+    val wanted = LocalSettingsHighlight.current ?: return false
+    return wanted.equals(title, ignoreCase = true) || tr(wanted).equals(title, ignoreCase = true)
+}
 
 /** Scrolls a highlighted row into view and tints it with the accent, fading after a moment. */
 internal fun Modifier.settingsHighlight(on: Boolean): Modifier = if (!on) this else composed {

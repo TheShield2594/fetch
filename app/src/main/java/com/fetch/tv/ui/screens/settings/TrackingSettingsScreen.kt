@@ -539,11 +539,16 @@ fun TrackingSettingsContent(
         SettingsSingleChoiceDialog(
             title = stringResource(R.string.trakt_more_like_this_source_dialog_title),
             subtitle = stringResource(R.string.trakt_more_like_this_source_dialog_subtitle),
-            options = listOf(
+            // Only the sources that can answer, as the other source pickers do; the saved one
+            // stays listed so the current choice is still shown (#888).
+            options = listOfNotNull(
                 SettingsPickerOption(
                     MoreLikeThisSourcePreference.TRAKT,
                     stringResource(R.string.trakt_more_like_this_source_trakt)
-                ),
+                ).takeIf {
+                    traktState.mode == TraktConnectionMode.CONNECTED ||
+                        traktState.moreLikeThisSource == MoreLikeThisSourcePreference.TRAKT
+                },
                 SettingsPickerOption(
                     MoreLikeThisSourcePreference.TMDB,
                     stringResource(R.string.trakt_more_like_this_source_tmdb)
@@ -551,7 +556,10 @@ fun TrackingSettingsContent(
                 SettingsPickerOption(
                     MoreLikeThisSourcePreference.SIMKL,
                     stringResource(R.string.trakt_more_like_this_source_simkl)
-                )
+                ).takeIf {
+                    simklState.mode == SimklConnectionMode.CONNECTED ||
+                        traktState.moreLikeThisSource == MoreLikeThisSourcePreference.SIMKL
+                }
             ),
             selectedValue = traktState.moreLikeThisSource,
             onOptionSelected = { source ->
@@ -714,7 +722,8 @@ internal fun TrackingSettingsOverview(
                         if (aniList.configured) {
                             SettingsActionRow(
                                 title = stringResource(R.string.anilist_name),
-                                subtitle = if (aniList.connected) {
+                                // No name yet: the description, not "Connected as " with nothing after it (#888).
+                                subtitle = if (aniList.connected && !aniList.username.isNullOrBlank()) {
                                     stringResource(R.string.anilist_connected_as, aniList.username.orEmpty())
                                 } else {
                                     stringResource(R.string.anilist_description)
@@ -732,7 +741,8 @@ internal fun TrackingSettingsOverview(
                         if (mal.configured) {
                             SettingsActionRow(
                                 title = stringResource(R.string.mal_name),
-                                subtitle = if (mal.connected) {
+                                // No name yet: the description, not "Connected as " with nothing after it (#888).
+                                subtitle = if (mal.connected && !mal.username.isNullOrBlank()) {
                                     stringResource(R.string.anilist_connected_as, mal.username.orEmpty())
                                 } else {
                                     stringResource(R.string.mal_description)

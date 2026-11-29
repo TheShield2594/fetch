@@ -45,7 +45,9 @@ class DebugSettingsViewModel @Inject constructor(
             }
             is DebugSettingsEvent.GenerateLibraryItems -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(generateLibraryLoading = true, generateLibraryResult = null) }
+                    _uiState.update {
+                        it.copy(generateLibraryLoading = true, generateLibraryResult = null, generateLibraryFailed = false)
+                    }
                     try {
                         generateRandomLibraryItems(event.count)
                         _uiState.update {
@@ -61,7 +63,8 @@ class DebugSettingsViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 generateLibraryLoading = false,
-                                generateLibraryResult = context.getString(R.string.debug_generate_result_failed, e.message ?: "")
+                                generateLibraryResult = context.getString(R.string.debug_generate_result_failed, e.message ?: ""),
+                                generateLibraryFailed = true
                             )
                         }
                     }
@@ -119,7 +122,9 @@ class DebugSettingsViewModel @Inject constructor(
 data class DebugSettingsUiState(
     val composeHighlighterEnabled: Boolean = false,
     val generateLibraryLoading: Boolean = false,
-    val generateLibraryResult: String? = null
+    val generateLibraryResult: String? = null,
+    /** A flag, not the English text of [generateLibraryResult], says it failed (#888). */
+    val generateLibraryFailed: Boolean = false
 )
 
 sealed class DebugSettingsEvent {

@@ -787,8 +787,6 @@
     <string name="trakt_continue_watching_subtitle">Історія Trakt, що враховується для розділу «Продовжити перегляд»</string>
     <string name="trakt_comments_title">Коментарі</string>
     <string name="trakt_comments_subtitle">Показувати відгуки Trakt на сторінках метаданих</string>
-    <string name="trakt_comments_now_shown">Відгуки Trakt на сторінках метаданих тепер відображаються</string>
-    <string name="trakt_comments_now_hidden">Відгуки Trakt на сторінках метаданих тепер приховані</string>
     <string name="trakt_more_like_this_source_title">Джерело «Схоже»</string>
     <string name="trakt_more_like_this_source_subtitle">Оберіть, звідки беруться рекомендації на сторінках деталей</string>
     <string name="trakt_more_like_this_source_dialog_title">Джерело «Схоже»</string>
@@ -1304,9 +1302,7 @@
     <string name="trakt_error_rate_limit_reached">Досягнуто ліміту запитів Trakt</string>
     <string name="trakt_status_enter_activation_code">Введіть код на trakt.tv/activate</string>
     <string name="trakt_status_syncing">Синхронізація…</string>
-    <string name="trakt_status_sync_completed">Синхронізацію завершено</string>
     <string name="trakt_status_disconnected">Відключено від Trakt</string>
-    <string name="trakt_status_cw_window_updated">Вікно «Продовжити перегляд» оновлено</string>
     <string name="trakt_status_rate_limited_slowing_polling">Обмеження запитів, уповільнення опитування…</string>
     <string name="trakt_user_fallback">Користувач Trakt</string>
     <string name="trakt_error_failed_start">Не вдалося запустити авторизацію Trakt</string>
@@ -1940,7 +1936,7 @@
     <string name="unit_size_kb">%1$s КБ</string>
     <string name="unit_size_mb">%1$s МБ</string>
     <string name="unit_size_gb">%1$s ГБ</string>
-    <string name="playback_estimated_memory_usage">Орієнтовне використання пам’яті: %1$d / %2$d МБ</string>
+    <string name="playback_estimated_memory_usage">Орієнтовне використання пам’яті: %1$s / %2$d МБ</string>
     <string name="profile_default_name">Профіль %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Колекція TMDB %1$d</string>

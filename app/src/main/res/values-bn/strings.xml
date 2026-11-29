@@ -976,8 +976,6 @@
     <string name="trakt_continue_watching_subtitle">Trakt হিস্ট্রি দেখা চালিয়ে যাওয়ার জন্য বিবেচনা করা হয়</string>
     <string name="trakt_comments_title">মন্তব্য</string>
     <string name="trakt_comments_subtitle">মেটাডেটা পৃষ্ঠাগুলিতে Trakt পর্যালোচনা দেখান</string>
-    <string name="trakt_comments_now_shown">মেটাডেটা পেজে Trakt রিভিউ এখন দেখানো হচ্ছে</string>
-    <string name="trakt_comments_now_hidden">মেটাডেটা পেজে Trakt রিভিউ এখন হাইড করা হয়েছে</string>
     <string name="trakt_more_like_this_source_title">এই সোর্সের মত আরো</string>
     <string name="trakt_more_like_this_source_subtitle">বিস্তারিত পৃষ্ঠাগুলিতে সুপারিশগুলি কোথা থেকে আসে তা বাছুন</string>
     <string name="trakt_more_like_this_source_dialog_title">এই সোর্সের মত আরো</string>
@@ -1512,9 +1510,7 @@
     <string name="trakt_error_rate_limit_reached">Trakt রেট সীমা পৌঁছেছে</string>
     <string name="trakt_status_enter_activation_code">trakt.tv/activate-এ কোড লিখুন</string>
     <string name="trakt_status_syncing">সিঙ্ক হচ্ছে…</string>
-    <string name="trakt_status_sync_completed">সিঙ্ক সম্পন্ন হয়েছে</string>
     <string name="trakt_status_disconnected">Trakt থেকে সংযোগ বিচ্ছিন্ন</string>
-    <string name="trakt_status_cw_window_updated">Continue watching উইন্ডো আপডেট করা হয়েছে</string>
     <string name="trakt_status_rate_limited_slowing_polling">রেট লিমিটেড, পোলিং ধীর করা হচ্ছে…</string>
     <string name="trakt_user_fallback">Trakt ইউজার</string>
     <string name="trakt_error_failed_start">Trakt অথরাইজেশন শুরু করতে ব্যর্থ</string>
@@ -1939,7 +1935,6 @@
     <string name="simkl_status_connected">Simkl-এর সাথে কানেক্টেড</string>
     <string name="simkl_status_disconnected">Simkl থেকে ডিসকানেক্টেড</string>
     <string name="simkl_status_syncing">Simkl সিঙ্ক হচ্ছে…</string>
-    <string name="simkl_status_synced">Simkl সিঙ্ক কমপ্লিট হয়েছে</string>
     <string name="simkl_error_code_expired">Simkl কোডের মেয়াদ শেষ। আবার শুরু করুন।</string>
     <string name="simkl_error_authorization_revoked">Simkl অনুমোদন প্রত্যাহার করা হয়েছে। আবার সংযোগ করুন।</string>
     <string name="simkl_error_network">Simkl-এ পৌঁছানো যাচ্ছে না। আবার ট্রাই করুন।</string>
@@ -2103,7 +2098,7 @@
     <string name="unit_size_kb">%1$s KB</string>
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
-    <string name="playback_estimated_memory_usage">এস্টিমেটেড মেমোরি ইউসেজ: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">এস্টিমেটেড মেমোরি ইউসেজ: %1$s / %2$d MB</string>
     <string name="profile_default_name">প্রোফাইল %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB কালেকশন %1$d</string>

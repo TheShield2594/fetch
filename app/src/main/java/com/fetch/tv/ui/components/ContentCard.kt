@@ -450,6 +450,7 @@ fun ContentCard(
                             .fillMaxSize()
                             .background(Color.Black)
                     )
+                    val onTrailerPreviewFailed = LocalTrailerPreviewFailed.current
                     TrailerPlayer(
                         trailerUrl = trailerPreviewUrl,
                         trailerAudioUrl = trailerPreviewAudioUrl,
@@ -458,8 +459,10 @@ fun ContentCard(
                             trailerFirstFrameRendered = false
                             isBackdropExpanded = false
                         },
-                        // A link that fails to play ends the preview, back to the artwork (#745).
+                        // A link that fails to play ends the preview, back to the artwork (#745),
+                        // and is dropped so the next focus resolves a fresh one (#955).
                         onError = {
+                            trailerPreviewUrl?.let(onTrailerPreviewFailed)
                             trailerFirstFrameRendered = false
                             isBackdropExpanded = false
                         },

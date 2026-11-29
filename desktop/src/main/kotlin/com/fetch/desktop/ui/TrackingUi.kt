@@ -83,7 +83,7 @@ private fun SignInDialog(service: TrackingService, code: String, url: String, on
     AlertDialog(
         onDismissRequest = onCancel,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Connect %1\$s", service.label), color = Color.White) },
+        title = { Text(tr("Connect %1\$s", service.label), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(tr("Open %1\$s and enter this code:", url), color = FetchPalette.TextSecondary)

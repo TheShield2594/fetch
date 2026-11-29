@@ -4,6 +4,11 @@ package com.fetch.tv.ui.screens.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,17 +25,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.domain.model.UserProfile
 import com.fetch.tv.ui.components.FetchDialog
+import com.fetch.tv.ui.screens.settings.SettingsDialogActionButton
 import com.fetch.tv.ui.theme.FetchTheme
 
 @Composable
@@ -128,15 +137,16 @@ internal fun ProfileSettingsSourceDialog(
                 FetchTheme.components.dialog.actionSpacing
             )
         ) {
-            SourceProfileButton(
+            // Dialog action buttons, not option buttons: the primary action is no longer
+            // drawn like the chosen profile (#888).
+            SettingsDialogActionButton(
                 text = stringResource(R.string.profile_cancel),
-                selected = false,
                 modifier = Modifier.weight(1f),
                 onClick = onDismiss
             )
-            SourceProfileButton(
+            SettingsDialogActionButton(
                 text = stringResource(R.string.profile_copy_settings_apply),
-                selected = true,
+                primary = true,
                 modifier = Modifier.weight(1f),
                 onClick = {
                     onConfirm(pendingSourceProfileId, pendingCopyProviderCredentials)
@@ -237,14 +247,13 @@ internal fun CopyProfileSettingsDialog(
                 FetchTheme.components.dialog.actionSpacing
             )
         ) {
-            SourceProfileButton(
+            SettingsDialogActionButton(
                 text = stringResource(R.string.profile_cancel),
                 onClick = onDismiss,
                 enabled = !isCopying,
-                modifier = Modifier.weight(1f),
-                selected = false
+                modifier = Modifier.weight(1f)
             )
-            SourceProfileButton(
+            SettingsDialogActionButton(
                 text = if (isCopying) {
                     stringResource(R.string.profile_copy_settings_copying)
                 } else {
@@ -257,7 +266,7 @@ internal fun CopyProfileSettingsDialog(
                 },
                 enabled = selectedSourceId != null && !isCopying,
                 modifier = Modifier.weight(1f),
-                selected = true
+                primary = true
             )
         }
     }
@@ -274,7 +283,10 @@ private fun SourceProfileButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth(),
+        // Selection is said with a check mark and to TalkBack, not by colour alone (#888).
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { this.selected = selected },
         colors = ButtonDefaults.colors(
             containerColor = if (selected) {
                 FetchTheme.colors.Secondary
@@ -298,6 +310,14 @@ private fun SourceProfileButton(
             }
         )
     ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                modifier = Modifier.size(FetchTheme.sizes.icons.sm)
+            )
+            Spacer(modifier = Modifier.width(FetchTheme.spacing.xs))
+        }
         Text(
             text = text,
             maxLines = 1,

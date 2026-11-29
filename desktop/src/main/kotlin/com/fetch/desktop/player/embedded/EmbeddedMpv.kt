@@ -175,15 +175,23 @@ class EmbeddedMpv private constructor(
      * one's. 0 when this libmpv doesn't report entry ids; [awaitingStart] then stands in.
      */
     private var loadEntryId = 0L
-    /** [load] and the event thread agree on [ending], [loadEntryId] and [awaitingStart] under this lock. */
+    /**
+     * [load] and the event thread agree on [ending], [loadEntryId], [awaitingStart] and the
+     * subtitle state below under this one lock, so no event from the replaced file can land
+     * between [load] queuing the new file's subtitles and its `loadfile` (#915).
+     */
     private val loadLock = Any()
     /** Set by [load] until mpv starts the new file, so the old file's end isn't taken for it. */
     @Volatile private var awaitingStart = false
     /** Written by [load] (UI thread), read and cleared on the event thread. */
     @Volatile private var pendingSubtitles: List<String> = emptyList()
+    /**
+     * Whether mpv has started the file [load] made. Only then is a FILE_LOADED this load's: the
+     * replaced file's, handled after [load], would otherwise take the new file's subtitles.
+     */
+    private var loadStarted = false
     /** Whether the file [load] started has loaded, so a late subtitle goes straight to mpv. */
     private var fileLoaded = false
-    private val subtitleLock = Any()
     /** `sub-add` requests mpv hasn't answered yet, by reply id, each held as its file and flags. */
     private val subAddsInFlight = java.util.concurrent.ConcurrentHashMap<Long, String>()
     private val nextReplyId = java.util.concurrent.atomic.AtomicLong(0)
@@ -329,10 +337,6 @@ class EmbeddedMpv private constructor(
         }
         (lastLoadOptions - setNow).forEach { name -> set(name, optionDefaults[name] ?: "") }
         lastLoadOptions = setNow
-        synchronized(subtitleLock) {
-            fileLoaded = false
-            pendingSubtitles = subtitles
-        }
         set("force-media-title", title)
         set("start", start ?: "none")
         command("change-list", "http-header-fields", "clr", "")
@@ -342,6 +346,9 @@ class EmbeddedMpv private constructor(
             ending?.complete(false)
             ending = CompletableDeferred()
             awaitingStart = true
+            loadStarted = false
+            fileLoaded = false
+            pendingSubtitles = subtitles
             command("loadfile", url, "replace")
             // "replace" leaves the new file as the playlist's last (only) entry.
             val count = getString("playlist-count")?.toIntOrNull() ?: 0
@@ -388,7 +395,7 @@ class EmbeddedMpv private constructor(
      */
     fun attachSubtitles(urls: List<String>) {
         if (urls.isEmpty()) return
-        synchronized(subtitleLock) {
+        synchronized(loadLock) {
             if (fileLoaded) {
                 urls.forEach { subAdd(it, "auto") }
             } else {
@@ -541,12 +548,19 @@ class EmbeddedMpv private constructor(
                 LibMpv.EVENT_START_FILE -> {
                     // mpv_event_start_file: { int64_t playlist_entry_id }.
                     val started = event.data?.getLong(0) ?: 0L
-                    synchronized(loadLock) { if (loadEntryId == 0L || started == 0L || started == loadEntryId) awaitingStart = false }
+                    synchronized(loadLock) {
+                        if (isStartOfLoad(loadEntryId, started)) {
+                            awaitingStart = false
+                            loadStarted = true
+                        }
+                    }
                 }
                 LibMpv.EVENT_FILE_LOADED -> {
                     // Sent under the lock, so a load() after this can't slip its loadfile in
-                    // ahead of the previous file's subtitles.
-                    synchronized(subtitleLock) {
+                    // ahead of the previous file's subtitles. A FILE_LOADED before this load's
+                    // START_FILE is the replaced file's: it leaves the queue alone (#915).
+                    synchronized(loadLock) {
+                        if (!loadStarted) return@synchronized
                         fileLoaded = true
                         val subtitles = pendingSubtitles
                         pendingSubtitles = emptyList()
@@ -910,6 +924,14 @@ class EmbeddedMpv private constructor(
          */
         internal fun isCurrentEnd(currentEntry: Long, endedEntry: Long?, awaitingStart: Boolean): Boolean =
             if (currentEntry > 0 && endedEntry != null && endedEntry > 0) endedEntry == currentEntry else !awaitingStart
+
+        /**
+         * Whether a START_FILE for [startedEntry] starts the file the latest load made
+         * ([currentEntry]). Without entry ids (an old libmpv reports 0), any start counts, the
+         * same fallback as [isCurrentEnd].
+         */
+        internal fun isStartOfLoad(currentEntry: Long, startedEntry: Long): Boolean =
+            currentEntry == 0L || startedEntry == 0L || startedEntry == currentEntry
 
         /** What the player shows when [url] won't open: why, or for YouTube without yt-dlp, what to install. */
         internal fun failureMessage(url: String?, mpvError: String, ytDlpInstalled: () -> Boolean = YtDlp::installed): String =

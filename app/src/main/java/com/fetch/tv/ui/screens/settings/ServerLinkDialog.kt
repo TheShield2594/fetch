@@ -95,7 +95,9 @@ internal fun ServerLinkDialog(
         }
         SettingsDialogActionRow {
             SettingsDialogActionButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
-            if (state.expired || state.error != null) {
+            // No servers: a new link once one is added to the account. A failed server choice
+            // keeps the list to pick again, so Retry does not restart the whole link (#888).
+            if ((state.expired || state.noServers || state.error != null) && state.servers.isEmpty()) {
                 SettingsDialogActionButton(text = stringResource(R.string.servers_link_retry), onClick = start, primary = true)
             }
         }

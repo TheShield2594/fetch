@@ -1041,8 +1041,6 @@
     <string name="trakt_continue_watching_subtitle">Lịch sử Trakt được dùng cho mục Tiếp tục xem</string>
     <string name="trakt_comments_title">Bình luận</string>
     <string name="trakt_comments_subtitle">Hiển thị đánh giá từ Trakt trên trang thông tin phim</string>
-    <string name="trakt_comments_now_shown">Đánh giá Trakt trên các trang thông tin hiện đang hiển thị</string>
-    <string name="trakt_comments_now_hidden">Đánh giá Trakt trên các trang thông tin hiện đang ẩn</string>
     <string name="trakt_more_like_this_source_title">Nguồn Nội dung tương tự</string>
     <string name="trakt_more_like_this_source_subtitle">Chọn nguồn đề xuất trên các trang chi tiết</string>
     <string name="trakt_more_like_this_source_dialog_title">Nguồn Nội dung tương tự</string>
@@ -1650,9 +1648,7 @@
     <string name="trakt_error_rate_limit_reached">Đã đạt giới hạn yêu cầu của Trakt</string>
     <string name="trakt_status_enter_activation_code">Nhập mã tại trakt.tv/activate</string>
     <string name="trakt_status_syncing">Đang đồng bộ…</string>
-    <string name="trakt_status_sync_completed">Đồng bộ đã hoàn tất</string>
     <string name="trakt_status_disconnected">Đã ngắt kết nối từ Trakt</string>
-    <string name="trakt_status_cw_window_updated">Cửa sổ tiếp tục xem đã được cập nhật</string>
     <string name="trakt_status_rate_limited_slowing_polling">Bị giới hạn tần suất, đang giảm tốc độ vấn tin…</string>
     <string name="trakt_user_fallback">Người dùng Trakt</string>
     <string name="trakt_error_failed_start">Không thể bắt đầu xác thực Trakt</string>
@@ -2116,7 +2112,6 @@
     <string name="simkl_status_connected">Đã kết nối với Simkl</string>
     <string name="simkl_status_disconnected">Đã ngắt kết nối khỏi Simkl</string>
     <string name="simkl_status_syncing">Đang đồng bộ Simkl…</string>
-    <string name="simkl_status_synced">Đã hoàn tất đồng bộ Simkl</string>
     <string name="simkl_error_code_expired">Mã Simkl đã hết hạn. Vui lòng bắt đầu lại.</string>
     <string name="simkl_error_authorization_revoked">Ủy quyền Simkl đã bị thu hồi. Vui lòng kết nối lại.</string>
     <string name="simkl_error_network">Không thể kết nối với Simkl. Vui lòng thử lại.</string>
@@ -2334,7 +2329,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">Mức sử dụng bộ nhớ ước tính: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Mức sử dụng bộ nhớ ước tính: %1$s / %2$d MB</string>
     <string name="profile_default_name">Hồ sơ %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Bộ sưu tập TMDB %1$d</string>

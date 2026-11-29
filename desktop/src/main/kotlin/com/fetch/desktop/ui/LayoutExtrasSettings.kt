@@ -4,9 +4,7 @@ import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -17,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -50,7 +47,6 @@ fun LayoutExtrasSections(state: AppState) {
     val s = state.settings
     val l = s.layout
     val update = state::updateLayout
-    Box(Modifier.padding(top = 8.dp))
     SettingsSection("Continue Watching") {
         SettingsToggle("Show Continue Watching", "The row of titles you started, first on Home.", s.showContinueWatching) { v ->
             state.updateSettings { it.copy(showContinueWatching = v) }
@@ -221,7 +217,7 @@ fun LayoutExtrasSections(state: AppState) {
             "URL Pattern",
             "A poster URL pattern from an external service. If a placeholder has no value for a title, its own poster is used.",
             l.customPosterUrlPattern,
-            width = 420.dp
+            width = SettingsFieldWidth.Wide
         ) { v -> update { it.copy(customPosterUrlPattern = v) } }
         SettingsRow(
             "Placeholders",
@@ -293,10 +289,14 @@ fun HomeCatalogsList(state: AppState) {
                 SecondaryButton(if (on) "Hide" else "Show", onClick = { state.setCatalogEnabled(key, !on) })
             }
         }
-        current.forEachIndexed { index, key ->
+        val catalogKeys = catalogs.map { it.key }
+        current.forEach { key ->
             val row = rowByKey[key]
             val collection = collectionByKey[key]
             val movable = collection != null || !l.followAddonsOrder
+            // A catalog moves in the catalog order, a folder row in the list: each arrow is
+            // enabled only where it moves something (#895).
+            val (canUp, canDown) = homeCatalogMoveBounds(current, catalogKeys, key, isCatalog = row != null)
             val move: (Int) -> Unit = { delta ->
                 if (row != null) {
                     // A catalog moves in the catalog order the TV shares; collections stay after their catalog.
@@ -312,9 +312,8 @@ fun HomeCatalogsList(state: AppState) {
                         // Enter, a blur or Esc ends the rename, changed or not; Esc keeps the old name (#892).
                         LayoutTextRow(
                             "Rename",
-                            "Leave empty for the catalog's own name (${row.title(s.showCatalogType)}).",
+                            tr("Leave empty for the catalog's own name (%1\$s).", row.title(s.showCatalogType)),
                             custom.orEmpty(),
-                            width = 300.dp,
                             autoFocus = true,
                             onFinish = { renaming = null }
                         ) { title ->
@@ -327,7 +326,7 @@ fun HomeCatalogsList(state: AppState) {
                             state.homeRowTitle(row),
                             listOfNotNull(row.addon.displayName, "Renamed".takeIf { custom != null }, "Pinned to the top of Home".takeIf { pinned }).joinToString(" · ")
                         ) {
-                            RowButtons(movable, index, current.size, move) {
+                            RowButtons(movable, canUp, canDown, move) {
                                 SecondaryButton("Rename", onClick = { renaming = key })
                                 SecondaryButton(if (pinned) "Unpin" else "Pin to top", onClick = { state.setCatalogPinned(key, !pinned) })
                                 SecondaryButton("Disable", onClick = { state.setCatalogEnabled(key, false) })
@@ -335,8 +334,11 @@ fun HomeCatalogsList(state: AppState) {
                         }
                     }
                 }
-                collection != null -> SettingsRow(collection.title, "Folder row · ${collection.folders.size} folder${if (collection.folders.size == 1) "" else "s"}") {
-                    RowButtons(movable, index, current.size, move) {
+                collection != null -> SettingsRow(
+                    collection.title,
+                    if (collection.folders.size == 1) tr("Folder row · 1 folder") else tr("Folder row · %1\$d folders", collection.folders.size)
+                ) {
+                    RowButtons(movable, canUp, canDown, move) {
                         SecondaryButton("Hide", onClick = { state.setCatalogEnabled(key, false) })
                     }
                 }
@@ -363,14 +365,26 @@ fun HomeCatalogsList(state: AppState) {
 }
 
 @Composable
-private fun RowButtons(movable: Boolean, index: Int, size: Int, move: (Int) -> Unit, actions: @Composable () -> Unit) {
+private fun RowButtons(movable: Boolean, canUp: Boolean, canDown: Boolean, move: (Int) -> Unit, actions: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (movable) {
-            CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { move(-1) }, size = 36.dp, enabled = index > 0)
-            CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { move(1) }, size = 36.dp, enabled = index < size - 1)
+            CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { move(-1) }, size = 36.dp, enabled = canUp)
+            CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { move(1) }, size = 36.dp, enabled = canDown)
         }
         actions()
     }
+}
+
+/**
+ * Whether [key]'s up and down arrows move anything. A catalog ([isCatalog]) moves among
+ * [catalogs], in their own order, whatever folder rows sit between them in [list]; a folder row
+ * moves within [list].
+ */
+internal fun homeCatalogMoveBounds(list: List<String>, catalogs: List<String>, key: String, isCatalog: Boolean): Pair<Boolean, Boolean> {
+    val order = if (isCatalog) catalogs else list
+    val at = order.indexOf(key)
+    if (at < 0) return false to false
+    return (at > 0) to (at < order.lastIndex)
 }
 
 /**
@@ -382,7 +396,7 @@ fun LayoutTextRow(
     title: String,
     description: String?,
     value: String,
-    width: Dp = 320.dp,
+    width: Dp = SettingsFieldWidth.Standard,
     autoFocus: Boolean = false,
     onFinish: (() -> Unit)? = null,
     onChange: (String) -> Unit

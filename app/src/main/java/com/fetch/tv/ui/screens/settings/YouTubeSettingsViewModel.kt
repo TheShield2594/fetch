@@ -215,12 +215,11 @@ class YouTubeSettingsViewModel @Inject constructor(
         pollJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            youTubeService.signOut()
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    statusMessage = context.getString(R.string.youtube_signed_out_status)
-                )
+            try {
+                youTubeService.signOut()
+                _uiState.update { it.copy(statusMessage = context.getString(R.string.youtube_signed_out_status)) }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }

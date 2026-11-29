@@ -22,6 +22,16 @@ class EmbeddedMpvLogicTest {
     }
 
     @Test
+    fun `only the latest load's entry starting counts as its start`() {
+        // Entry 7's start, handled after the load that made entry 8, isn't entry 8's (#915).
+        assertFalse(EmbeddedMpv.isStartOfLoad(currentEntry = 8, startedEntry = 7))
+        assertTrue(EmbeddedMpv.isStartOfLoad(currentEntry = 8, startedEntry = 8))
+        // No entry ids (an old libmpv): any start counts, as for isCurrentEnd.
+        assertTrue(EmbeddedMpv.isStartOfLoad(currentEntry = 0, startedEntry = 7))
+        assertTrue(EmbeddedMpv.isStartOfLoad(currentEntry = 8, startedEntry = 0))
+    }
+
+    @Test
     fun `frames fit the view, and a cap keeps their shape`() {
         // Software: the video's size, never above it.
         assertEquals(1280 to 720, EmbeddedMpv.frameSize(1920 to 1080, 1280, 720, wholeView = false, cap = null))

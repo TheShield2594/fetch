@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.fetch.desktop.AppState
 import com.fetch.desktop.parental.ScreenTimeBlock
@@ -32,7 +31,7 @@ fun ScreenTimeDialog(state: AppState, block: ScreenTimeBlock) {
     AlertDialog(
         onDismissRequest = { state.screenTimeBlock = null },
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(if (choosing) tr("How much more time?") else block.title, color = Color.White) },
+        title = { Text(if (choosing) tr("How much more time?") else block.title, color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!choosing) {

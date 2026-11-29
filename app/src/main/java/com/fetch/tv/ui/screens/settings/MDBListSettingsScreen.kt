@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -113,6 +115,12 @@ fun MDBListSettingsContent(
                         onClick = { showApiKeyDialog = true },
                         enabled = uiState.enabled
                     )
+                }
+                // The rows below are off with the switch: say so, not only dim them (#888).
+                if (!uiState.enabled) {
+                    item(key = "mdblist_disabled_note") {
+                        SettingsNote(text = stringResource(R.string.mdblist_rows_need_enable))
+                    }
                 }
 
                 // Essential mode offers the switch and the key it needs; the rest stays in Advanced.
@@ -332,6 +340,9 @@ private fun RatingOrderToggleRow(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
     ) {
+        // The arrows are symbols: name them for TalkBack (#888).
+        val moveUpDescription = stringResource(R.string.mdblist_rating_move_up, title)
+        val moveDownDescription = stringResource(R.string.mdblist_rating_move_down, title)
         SettingsToggleRow(
             title = title,
             subtitle = null,
@@ -343,7 +354,9 @@ private fun RatingOrderToggleRow(
         Button(
             onClick = { onMoveUp?.invoke() },
             enabled = onMoveUp != null,
-            modifier = Modifier.width(40.dp),
+            modifier = Modifier
+                .width(40.dp)
+                .semantics { contentDescription = moveUpDescription },
             colors = ButtonDefaults.colors(
                 containerColor = FetchTheme.colors.BackgroundElevated,
                 contentColor = FetchTheme.colors.TextPrimary,
@@ -358,7 +371,9 @@ private fun RatingOrderToggleRow(
         Button(
             onClick = { onMoveDown?.invoke() },
             enabled = onMoveDown != null,
-            modifier = Modifier.width(40.dp),
+            modifier = Modifier
+                .width(40.dp)
+                .semantics { contentDescription = moveDownDescription },
             colors = ButtonDefaults.colors(
                 containerColor = FetchTheme.colors.BackgroundElevated,
                 contentColor = FetchTheme.colors.TextPrimary,
@@ -373,12 +388,14 @@ private fun RatingOrderToggleRow(
     }
 }
 
+// Brand names stay as they are; only the generic label is translated (#888).
+@Composable
 private fun ratingProviderLabel(provider: String): String = when (provider) {
     "trakt" -> "Trakt"
     "imdb" -> "IMDb"
     "tmdb" -> "TMDB"
     "tomatoes" -> "Rotten Tomatoes"
-    "audience" -> "Audience Score"
+    "audience" -> stringResource(R.string.mdblist_rating_audience_score)
     "letterboxd" -> "Letterboxd"
     "metacritic" -> "Metacritic"
     "mal" -> "MyAnimeList"

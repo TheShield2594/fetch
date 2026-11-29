@@ -49,9 +49,9 @@ import com.fetch.desktop.servers.ServerKind
 fun MediaServersPage(state: AppState, header: Boolean = true) {
     val servers = state.servers
     var adding by remember { mutableStateOf<ServerKind?>(null) }
-    if (header) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        CircleIconButton(FetchIcons.Back, "Back", onClick = state::back, size = 40.dp)
-        PageHeader("Media servers", subtitle = "Your Jellyfin, Emby and Plex files as sources, ranked first, and your libraries on Home.")
+    if (header) {
+        SubPageHeader(tr("Media servers"), onBack = state::back)
+        Text(tr("Your Jellyfin, Emby and Plex files as sources, ranked first, and your libraries on Home."), color = FetchPalette.TextSecondary)
     }
     if (servers.accounts.isEmpty()) {
         Text(tr("No servers yet. Add one below."), color = FetchPalette.TextMuted)
@@ -121,7 +121,7 @@ private fun PasswordSignInDialog(state: AppState, kind: ServerKind, onDone: () -
     AlertDialog(
         onDismissRequest = { if (!busy) onDone() },
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Add %1\$s", kind.label), color = Color.White) },
+        title = { Text(tr("Add %1\$s", kind.label), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(420.dp)) {
                 DialogField(tr("Server address"), address, { address = it }, placeholder = "http://192.168.1.10:8096", modifier = Modifier.focusRequester(focus), onEnter = signIn)
@@ -183,7 +183,7 @@ private fun PlexLinkDialog(code: String, url: String, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Add Plex"), color = Color.White) },
+        title = { Text(tr("Add Plex"), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(tr("Open %1\$s, sign in to Plex and enter this code:", url), color = FetchPalette.TextSecondary)

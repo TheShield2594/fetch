@@ -4,6 +4,7 @@ package com.fetch.tv.ui.screens.settings
 
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.fetch.tv.data.local.DeviceLocalPlayerPreferences
 import com.fetch.tv.data.local.LibassRenderType
@@ -28,6 +29,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 @HiltViewModel
@@ -53,6 +57,19 @@ class PlaybackSettingsViewModel @Inject constructor(
             .distinct()
             .sorted()
     }
+
+    /**
+     * Runs a settings write in the ViewModel's scope, so leaving the page mid-write (or a
+     * held-key repeat outliving the composition) does not cancel it (#888).
+     */
+    fun update(block: suspend PlaybackSettingsViewModel.() -> Unit) {
+        viewModelScope.launch { block() }
+    }
+
+    // The memory-budget setters read the settings and then write: held-key repeats would
+    // otherwise interleave and write from a stale read (#888).
+    private val memoryBudgetMutex = Mutex()
+
     suspend fun setPlayerPreference(preference: PlayerPreference) {
         playerSettingsDataStore.setPlayerPreference(preference)
     }
@@ -310,11 +327,11 @@ class PlaybackSettingsViewModel @Inject constructor(
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
-    suspend fun setBufferTargetSizeMb(mb: Int) {
+    suspend fun setBufferTargetSizeMb(mb: Int): Unit = memoryBudgetMutex.withLock {
         val current = playerSettings.first()
         if (!current.useParallelConnections || current.fetchPerformanceModeEnabled || current.allowLargeTargetBuffer) {
             playerSettingsDataStore.setBufferTargetSizeMb(mb)
-            return
+            return@withLock
         }
         val currentChunkMb = Math.ceil(current.parallelChunkSizeKb / 1024.0).toInt()
         val (adjBuffer, adjChunkMb) = MemoryBudget.enforce(
@@ -337,10 +354,10 @@ class PlaybackSettingsViewModel @Inject constructor(
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
-    suspend fun resetBufferSettingsToDefaults() {
+    suspend fun resetBufferSettingsToDefaults(): Unit = memoryBudgetMutex.withLock {
         playerSettingsDataStore.resetBufferSettingsToDefaults()
         val current = playerSettings.first()
-        if (!current.useParallelConnections || current.fetchPerformanceModeEnabled || current.allowLargeTargetBuffer) return
+        if (!current.useParallelConnections || current.fetchPerformanceModeEnabled || current.allowLargeTargetBuffer) return@withLock
 
         val currentChunkMb = Math.ceil(current.parallelChunkSizeKb / 1024.0).toInt()
         val (adjBuffer, adjChunkMb) = MemoryBudget.enforce(
@@ -379,15 +396,15 @@ class PlaybackSettingsViewModel @Inject constructor(
     suspend fun setBufferBudgetManaged(enabled: Boolean) {
         playerSettingsDataStore.setBufferBudgetManaged(enabled)
     }
-    suspend fun setUseParallelConnections(enabled: Boolean) {
+    suspend fun setUseParallelConnections(enabled: Boolean): Unit = memoryBudgetMutex.withLock {
         if (!enabled) {
             playerSettingsDataStore.setUseParallelConnections(false)
-            return
+            return@withLock
         }
         val current = playerSettings.first()
         if (current.fetchPerformanceModeEnabled || current.allowLargeTargetBuffer) {
             playerSettingsDataStore.setUseParallelConnections(true)
-            return
+            return@withLock
         }
         val bufferMb = MemoryBudget.effectiveBufferMb(current.bufferSettings.targetBufferSizeMb)
         val currentChunkMb = Math.ceil(current.parallelChunkSizeKb / 1024.0).toInt()
@@ -408,11 +425,11 @@ class PlaybackSettingsViewModel @Inject constructor(
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
-    suspend fun setParallelConnectionCount(count: Int) {
+    suspend fun setParallelConnectionCount(count: Int): Unit = memoryBudgetMutex.withLock {
         val current = playerSettings.first()
         if (current.fetchPerformanceModeEnabled || current.allowLargeTargetBuffer) {
             playerSettingsDataStore.setParallelConnectionCount(count)
-            return
+            return@withLock
         }
         if (count <= current.parallelConnectionCount) {
             playerSettingsDataStore.setParallelConnectionCount(count)
@@ -433,11 +450,11 @@ class PlaybackSettingsViewModel @Inject constructor(
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
-    suspend fun setParallelChunkSizeKb(kb: Int) {
+    suspend fun setParallelChunkSizeKb(kb: Int): Unit = memoryBudgetMutex.withLock {
         val current = playerSettings.first()
         if (current.fetchPerformanceModeEnabled || current.allowLargeTargetBuffer) {
             playerSettingsDataStore.setParallelChunkSizeKb(kb)
-            return
+            return@withLock
         }
         val bufferMb = MemoryBudget.effectiveBufferMb(current.bufferSettings.targetBufferSizeMb)
         val maxChunk = MemoryBudget.maxChunkMb(bufferMb, current.parallelConnectionCount)

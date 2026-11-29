@@ -80,6 +80,20 @@ class TraktProgressServiceOptimisticWatchedTest {
         assertTrue(MOVIE_ID in watchedAgain.await())
     }
 
+    @Test
+    fun `a removal bound to another profile leaves the active profile's entry`() = runBlocking {
+        val service = loadedService()
+
+        // The active profile (1) just saved progress on the movie. A removal requested for the
+        // profile that was active a moment ago (2) must not take that row away (#916).
+        service.applyOptimisticProgress(inProgressMovie())
+        service.applyOptimisticRemoval(MOVIE_ID, season = null, episode = null, profileId = 2)
+        assertFalse(MOVIE_ID in service.observeAllWatchedMovieIds().first())
+
+        service.applyOptimisticRemoval(MOVIE_ID, season = null, episode = null, profileId = 1)
+        assertTrue(MOVIE_ID in service.observeAllWatchedMovieIds().first())
+    }
+
     private fun inProgressMovie() = WatchProgress(
         contentId = MOVIE_ID,
         contentType = "movie",

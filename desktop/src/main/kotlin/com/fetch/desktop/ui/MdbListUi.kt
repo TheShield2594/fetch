@@ -210,7 +210,7 @@ fun MdbListPage(state: AppState) {
                     when (list.kind) {
                         com.fetch.desktop.mdblist.MdbListListKind.STATIC -> if (list.private) "Private list" else "Public list"
                         com.fetch.desktop.mdblist.MdbListListKind.DYNAMIC -> "Dynamic list (filled by its filters on MDBList)"
-                        com.fetch.desktop.mdblist.MdbListListKind.EXTERNAL -> "External list" + (list.description?.let { " from $it" } ?: "")
+                        com.fetch.desktop.mdblist.MdbListListKind.EXTERNAL -> list.description?.let { tr("External list from %1\$s", it) } ?: "External list"
                         com.fetch.desktop.mdblist.MdbListListKind.LIKED -> "A list you liked"
                         else -> null
                     },
@@ -230,7 +230,7 @@ internal fun ApiKeyRow(value: String, description: String, verify: suspend (Stri
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    SettingsRow("API key", error ?: description) {
+    SettingsRow("API key", error ?: description, descriptionIsError = error != null) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             KeyField(text, onChange = { text = it; error = null })
             if (text.trim() != value) {
@@ -258,7 +258,7 @@ private fun KeyField(value: String, onChange: (String) -> Unit) {
         value = value,
         onValueChange = { onChange(it.take(200)) },
         singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+        textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 15.sp),
         cursorBrush = SolidColor(FetchPalette.Accent),
         visualTransformation = PasswordVisualTransformation(),
         decorationBox = { field ->
@@ -268,7 +268,7 @@ private fun KeyField(value: String, onChange: (String) -> Unit) {
             }
         },
         modifier = Modifier
-            .width(260.dp)
+            .width(SettingsFieldWidth.Standard)
             .clip(RoundedCornerShape(8.dp))
             .background(FetchPalette.Background)
             .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp))
@@ -283,7 +283,7 @@ private fun MdbListSignInDialog(code: String, url: String, completeUrl: String, 
     AlertDialog(
         onDismissRequest = onCancel,
         containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Connect MDBList"), color = Color.White) },
+        title = { Text(tr("Connect MDBList"), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(tr("Open %1\$s and enter this code, then approve the connection:", url), color = FetchPalette.TextSecondary)

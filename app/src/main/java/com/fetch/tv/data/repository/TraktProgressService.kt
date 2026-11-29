@@ -145,7 +145,13 @@ class TraktProgressService @Inject constructor(
 
     private data class OptimisticProgressEntry(
         val progress: WatchProgress,
-        val expiresAtMs: Long
+        val expiresAtMs: Long,
+        /**
+         * The profile active when the entry was written. A removal bound to one profile drops
+         * only that profile's entries, so a switch just before it can't take the new profile's
+         * row away (#916).
+         */
+        val profileId: Int
     )
 
     private data class EpisodeMetadata(
@@ -471,11 +477,13 @@ class TraktProgressService @Inject constructor(
             source = WatchProgress.SOURCE_TRAKT_PLAYBACK
         )
 
+        val profileId = profileManager.activeProfileId.value
         optimisticProgress.update { current ->
             current.toMutableMap().apply {
                 this[progressKey(optimistic)] = OptimisticProgressEntry(
                     progress = optimistic,
-                    expiresAtMs = now + optimisticTtlMs
+                    expiresAtMs = now + optimisticTtlMs,
+                    profileId = profileId
                 )
             }
         }
@@ -501,20 +509,29 @@ class TraktProgressService @Inject constructor(
             source = WatchProgress.SOURCE_TRAKT_PLAYBACK
         )
 
+        val profileId = profileManager.activeProfileId.value
         optimisticProgress.update { current ->
             current.toMutableMap().apply {
                 this[progressKey(optimistic)] = OptimisticProgressEntry(
                     progress = optimistic,
-                    expiresAtMs = now + optimisticTtlMs
+                    expiresAtMs = now + optimisticTtlMs,
+                    profileId = profileId
                 )
             }
         }
     }
 
-    fun applyOptimisticRemoval(contentId: String, season: Int?, episode: Int?) {
+    /**
+     * Drops the optimistic entries for [contentId]. With [profileId], only that profile's: the
+     * caller checked it was active, but a switch can land before this runs, and the new
+     * profile may already have its own entry for the same title (#916). The fast sync is then
+     * skipped too, as it would refresh the other profile.
+     */
+    fun applyOptimisticRemoval(contentId: String, season: Int?, episode: Int?, profileId: Int? = null) {
         val contentKeyPrefix = contentId.trim()
         optimisticProgress.update { current ->
-            current.filterKeys { key ->
+            current.filter { (key, entry) ->
+                if (profileId != null && entry.profileId != profileId) return@filter true
                 if (season != null && episode != null) {
                     key != "${contentKeyPrefix}_s${season}e${episode}"
                 } else {
@@ -522,7 +539,7 @@ class TraktProgressService @Inject constructor(
                 }
             }
         }
-        requestFastSync()
+        if (profileId == null || profileId == profileManager.activeProfileId.value) requestFastSync()
     }
 
     fun clearOptimistic() {
@@ -892,7 +909,7 @@ class TraktProgressService @Inject constructor(
             TAG,
             "removeProgress start contentId=$contentId season=$season episode=$episode"
         )
-        applyOptimisticRemoval(contentId, season, episode)
+        applyOptimisticRemoval(contentId, season, episode, profileId)
         val playbackMovies = if (profileId == null) {
             getPlayback("movies", force = true)
         } else {

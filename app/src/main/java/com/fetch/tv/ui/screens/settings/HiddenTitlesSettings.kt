@@ -3,6 +3,7 @@
 package com.fetch.tv.ui.screens.settings
 
 import com.fetch.tv.core.util.runSuspendCatching
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,13 +143,27 @@ internal fun HiddenTitlesSettingsContent(
                 ) {
                     if (titles.isEmpty()) {
                         item(key = "hidden_titles_empty") {
-                            // Focusable, so the page has somewhere to land with nothing hidden.
-                            SettingsActionRow(
-                                title = stringResource(R.string.hidden_titles_empty_title),
-                                subtitle = stringResource(R.string.hidden_titles_empty_subtitle),
-                                onClick = {},
-                                modifier = Modifier.focusRequester(initialFocusRequester)
-                            )
+                            // Focusable, so the page has somewhere to land with nothing hidden, but
+                            // a message, not a row: no chevron and nothing to press (#888).
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(initialFocusRequester)
+                                    .focusable()
+                                    .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xxs)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.hidden_titles_empty_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = FetchTheme.colors.TextPrimary
+                                )
+                                Text(
+                                    text = stringResource(R.string.hidden_titles_empty_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = FetchTheme.colors.TextSecondary
+                                )
+                            }
                         }
                     }
                     itemsIndexed(titles, key = { _, title -> title.storageKey }) { index, title ->

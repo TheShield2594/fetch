@@ -152,7 +152,11 @@ fun YouTubeSettingsContent(
                         item(key = "youtube_sponsor_block_categories") {
                             SettingsActionRow(
                                 title = stringResource(R.string.youtube_sponsor_block_categories_title),
-                                subtitle = stringResource(R.string.youtube_sponsor_block_categories_subtitle),
+                                // Off with SponsorBlock: the subtitle says why (#888).
+                                subtitle = stringResource(
+                                    if (state.sponsorBlockEnabled) R.string.youtube_sponsor_block_categories_subtitle
+                                    else R.string.youtube_sponsor_block_categories_needs_enable
+                                ),
                                 onClick = { showSponsorBlockModes = true },
                                 enabled = state.sponsorBlockEnabled
                             )

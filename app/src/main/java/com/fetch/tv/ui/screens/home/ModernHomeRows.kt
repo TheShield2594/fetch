@@ -1551,6 +1551,7 @@ private fun ModernCarouselCard(
                     }
 
                     if (shouldPlayTrailerInCard) {
+                        val onTrailerPreviewFailed = com.fetch.tv.ui.components.LocalTrailerPreviewFailed.current
                         key(trailerPreviewUrl) {
                             TrailerPlayer(
                                 trailerUrl = trailerPreviewUrl,
@@ -1558,8 +1559,11 @@ private fun ModernCarouselCard(
                                 isPlaying = true,
                                 onEnded = onTrailerEnded,
                                 // A link that fails to play ends the preview, back to the
-                                // artwork instead of a black card (#745).
-                                onError = { onTrailerEnded() },
+                                // artwork instead of a black card (#745), and is dropped (#955).
+                                onError = {
+                                    trailerPreviewUrl?.let(onTrailerPreviewFailed)
+                                    onTrailerEnded()
+                                },
                                 onFirstFrameRendered = { trailerFirstFrameRendered = true },
                                 muted = focusedPosterBackdropTrailerMuted,
                                 cropToFill = com.fetch.tv.ui.components.LocalTrailerCropToFill.current,

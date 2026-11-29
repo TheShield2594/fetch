@@ -68,6 +68,15 @@ data class LastPlaybackDiagnostics(
 
     val result: String = "Pending"       // "Played", "Error: ..."
 ) {
+    /** [result] is a stored code, not display text: screens read it through these (#888). */
+    val isPlayed: Boolean get() = result == RESULT_PLAYED
+    val isPending: Boolean get() = result == RESULT_PENDING
+    val isError: Boolean get() = result.startsWith(RESULT_ERROR, ignoreCase = true)
+
+    /** The detail after "Error: ", or null when [result] is not an error. */
+    val errorDetail: String?
+        get() = if (isError) result.substring(RESULT_ERROR.length).trimStart(':', ' ') else null
+
     /**
      * Serialize to a JSON string for DataStore persistence.
      * Uses org.json (built into Android) to avoid pulling in kotlinx-serialization
@@ -112,6 +121,10 @@ data class LastPlaybackDiagnostics(
 
     companion object {
         val EMPTY = LastPlaybackDiagnostics()
+
+        const val RESULT_PLAYED = "Played"
+        const val RESULT_PENDING = "Pending"
+        const val RESULT_ERROR = "Error"
 
         /**
          * Parse from a JSON string previously produced by [toJson].

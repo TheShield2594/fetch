@@ -69,10 +69,11 @@ internal fun LanguageSelectionDialog(
     showNoneOption: Boolean,
     extraOptions: List<Pair<String, String>> = emptyList(),
     onLanguageSelected: (String?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    // A flag picks the list, not a comparison with the translated title (#888).
+    tmdbLanguages: Boolean = false
 ) {
-    val tmdbTitle = stringResource(R.string.tmdb_language_dialog_title)
-    val baseList = if (title == tmdbTitle) AVAILABLE_TMDB_LANGUAGES else AVAILABLE_SUBTITLE_LANGUAGES
+    val baseList = if (tmdbLanguages) AVAILABLE_TMDB_LANGUAGES else AVAILABLE_SUBTITLE_LANGUAGES
     val originalHint = stringResource(R.string.audio_lang_original_hint)
     val leading: List<SettingsPickerOption<String?>> = buildList {
         if (showNoneOption) {

@@ -801,8 +801,6 @@
     <string name="trakt_continue_watching_subtitle">Historie Trakt zvažovaná pro pokračovat ve sledování</string>
     <string name="trakt_comments_title">Komentáře</string>
     <string name="trakt_comments_subtitle">Zobrazit recenze Trakt na stránkách metadat</string>
-    <string name="trakt_comments_now_shown">Recenze Trakt na stránkách metadat jsou nyní zobrazeny</string>
-    <string name="trakt_comments_now_hidden">Recenze Trakt na stránkách metadat jsou nyní skryty</string>
     <string name="trakt_more_like_this_source_title">Zdroj Více jako toto</string>
     <string name="trakt_more_like_this_source_subtitle">Vyberte, odkud pocházejí doporučení na stránkách detailu</string>
     <string name="trakt_more_like_this_source_dialog_title">Zdroj Více jako toto</string>
@@ -1326,9 +1324,7 @@
     <string name="trakt_error_rate_limit_reached">Bylo dosaženo limitu rychlosti Trakt</string>
     <string name="trakt_status_enter_activation_code">Zadejte kód na trakt.tv/activate</string>
     <string name="trakt_status_syncing">Synchronizace…</string>
-    <string name="trakt_status_sync_completed">Synchronizace dokončena</string>
     <string name="trakt_status_disconnected">Odpojeno od Trakt</string>
-    <string name="trakt_status_cw_window_updated">Okno pokračovat ve sledování aktualizováno</string>
     <string name="trakt_status_rate_limited_slowing_polling">Omezení rychlosti, zpomalování dotazování…</string>
     <string name="trakt_user_fallback">Uživatel Trakt</string>
     <string name="trakt_error_failed_start">Nepodařilo se spustit autentizaci Trakt</string>
@@ -1959,7 +1955,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">Odhadované využití paměti: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Odhadované využití paměti: %1$s / %2$d MB</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Kolekce TMDB %1$d</string>

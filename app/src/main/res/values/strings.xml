@@ -156,6 +156,10 @@
     <string name="cw_airs_date">Airs %1$s</string>
     <string name="cw_airs_today">Airs Today</string>
     <string name="cw_airs_tomorrow">Airs Tomorrow</string>
+    <plurals name="settings_multi_choice_limit">
+        <item quantity="one">You can choose up to %d. Remove it to choose another.</item>
+        <item quantity="other">You can choose up to %d. Remove one to choose another.</item>
+    </plurals>
     <plurals name="cw_airs_in_days">
         <item quantity="one">Airs in %d Day</item>
         <item quantity="other">Airs in %d Days</item>
@@ -358,6 +362,7 @@
 
     <string name="appearance_title">Appearance</string>
     <string name="appearance_subtitle">Choose your color theme, font and language</string>
+    <string name="appearance_subtitle_essential">Choose your color theme and language</string>
     <string name="appearance_color_theme">Color theme</string>
     <string name="appearance_color_theme_subtitle">Pick the accent color used across the app</string>
     <string name="theme_color_ocean">Ocean</string>
@@ -465,6 +470,7 @@
     <string name="ambient_mode_catalogs">Catalogs</string>
     <string name="ambient_mode_catalogs_subtitle">Choose up to 3 catalogs to pull artwork from</string>
     <string name="ambient_mode_catalogs_dialog_subtitle">Choose up to 3 catalogs</string>
+    <string name="ambient_mode_catalogs_none_available">No catalogs to choose from yet. Install an add-on with catalogs to pick some.</string>
     <string name="ambient_mode_catalogs_default">Same as hero</string>
     <string name="ambient_mode_catalogs_count">%1$d of %2$d</string>
     <string name="appearance_app_icon_and_banner">App icon &amp; banner</string>
@@ -680,6 +686,9 @@
     <string name="advanced_fetch_focus_scroll">Fetch focus scrolling</string>
     <string name="advanced_fetch_focus_scroll_subtitle">Use Fetch’s custom global focus scroll animation and positioning.</string>
     <string name="advanced_rgb565">RGB565 image decoding</string>
+    <string name="advanced_restart_confirm_title">Restart Fetch?</string>
+    <string name="advanced_restart_confirm_message">This change applies when Fetch starts again, so the app restarts now.</string>
+    <string name="advanced_restart_confirm_action">Restart</string>
     <string name="advanced_rgb565_subtitle">Use lower-memory 16-bit color for eligible opaque images. Changing this restarts the app.</string>
     <string name="advanced_hardware_bitmaps">Hardware image decoding</string>
     <string name="advanced_hardware_bitmaps_subtitle">Keep posters and backdrops in graphics memory for smoother scrolling (Android 8+). RGB565 no longer applies to those images. Turn off if images flicker or show up black. Changing this restarts the app.</string>
@@ -828,6 +837,7 @@
     <string name="audio_force_optical_passthrough">Force AC-3 transcoding (Optical/SPDIF)</string>
     <string name="audio_force_optical_passthrough_sub">Transcodes multichannel formats (TrueHD, DTS, AAC, etc.) to Dolby Digital 5.1 in real-time for Optical/SPDIF connections.</string>
     <!-- DV7 Handling Mode -->
+    <string name="dv7_libdovi_mode_needs_conversion">Available when Dolby Vision handling is set to Convert to DV8.1.</string>
     <string name="dv7_handling_title">Dolby Vision Handling</string>
     <string name="dv7_handling_dialog_subtitle">Choose how DV streams are processed at playback time.</string>
     <string name="dv7_mode_auto">Auto (recommended)</string>
@@ -1244,6 +1254,11 @@
     <string name="action_delete">Delete</string>
 
     <!-- Anime-Skip -->
+    <string name="mdblist_rating_audience_score">Audience score</string>
+    <string name="mdblist_rating_move_up">Move %1$s up</string>
+    <string name="mdblist_rating_move_down">Move %1$s down</string>
+    <string name="tmdb_rows_need_enable">Turn on TMDB above to change these settings.</string>
+    <string name="mdblist_rows_need_enable">Turn on MDBList above to change these settings.</string>
     <string name="animeskip_title">Anime Skip</string>
     <string name="animeskip_subtitle">Configure your Anime Skip Client ID for anime intro/outro skipping</string>
     <string name="animeskip_enable_title">Enable Anime Skip</string>
@@ -1253,6 +1268,7 @@
     <string name="animeskip_dialog_title">Anime Skip Client ID</string>
     <string name="animeskip_dialog_subtitle">Create your own Client ID at anime-skip.com/account/settings</string>
     <string name="animeskip_dialog_placeholder">Enter Client ID</string>
+    <string name="animeskip_client_id_missing">Anime Skip is on but has no Client ID, so no skip times are fetched. Add one in the Client ID row.</string>
     <string name="animeskip_invalid_client_id">Couldn’t verify this Client ID. Check it matches the one in your Anime Skip account and that you’re online, then try again.</string>
     <string name="action_clear">Clear</string>
     <string name="action_show_secret">Show</string>
@@ -1310,8 +1326,6 @@
     <string name="trakt_continue_watching_subtitle">Trakt history considered for continue watching</string>
     <string name="trakt_comments_title">Comments</string>
     <string name="trakt_comments_subtitle">Show Trakt reviews on metadata pages</string>
-    <string name="trakt_comments_now_shown">Trakt reviews on metadata pages are now shown</string>
-    <string name="trakt_comments_now_hidden">Trakt reviews on metadata pages are now hidden</string>
     <string name="trakt_more_like_this_source_title">More Like This source</string>
     <string name="trakt_more_like_this_source_subtitle">Choose where recommendations come from on detail and post-play screens</string>
     <string name="trakt_more_like_this_source_dialog_title">More Like This source</string>
@@ -2207,9 +2221,8 @@
     <string name="trakt_error_rate_limit_reached">Trakt rate limit reached</string>
     <string name="trakt_status_enter_activation_code">Enter code on trakt.tv/activate</string>
     <string name="trakt_status_syncing">Syncing…</string>
-    <string name="trakt_status_sync_completed">Sync completed</string>
+    <string name="trakt_status_sync_completed_at">Sync completed at %1$s</string>
     <string name="trakt_status_disconnected">Disconnected from Trakt</string>
-    <string name="trakt_status_cw_window_updated">Continue watching window updated</string>
     <string name="trakt_status_rate_limited_slowing_polling">Rate limited, slowing down polling…</string>
     <string name="trakt_user_fallback">Trakt user</string>
     <string name="trakt_error_failed_start">Failed to start Trakt auth</string>
@@ -2733,9 +2746,9 @@
     <string name="simkl_status_enter_code">Enter the code on Simkl to finish connecting</string>
     <string name="simkl_status_waiting">Waiting for Simkl approval…</string>
     <string name="simkl_status_connected">Connected to Simkl</string>
+    <string name="simkl_status_synced_at">Simkl sync completed at %1$s</string>
     <string name="simkl_status_disconnected">Disconnected from Simkl</string>
     <string name="simkl_status_syncing">Syncing Simkl…</string>
-    <string name="simkl_status_synced">Simkl sync completed</string>
     <string name="simkl_error_code_expired">Simkl code expired. Start again.</string>
     <string name="simkl_error_authorization_revoked">Simkl authorization was revoked. Connect again.</string>
     <string name="simkl_error_network">Unable to reach Simkl. Try again.</string>
@@ -3069,6 +3082,12 @@
     <string name="diag_label_custom_buffers">Custom Buffers</string>
     <string name="diag_label_custom_network_cache">Custom Network/Cache</string>
     <string name="diag_label_disk_cache">Disk Cache</string>
+    <string name="diag_value_ms">%1$d ms</string>
+    <string name="diag_value_rebuffers">%1$d (%2$d ms)</string>
+    <string name="diag_result_played">Played</string>
+    <string name="diag_result_pending">Pending</string>
+    <string name="diag_result_error">Error</string>
+    <string name="diag_result_error_detail">Error: %1$s</string>
     <string name="diag_label_disk_cache_usage">Disk Cache Usage</string>
     <string name="diag_value_disk_cache_on">On - %1$s</string>
     <string name="diag_value_disk_cache_unavailable">Unavailable</string>
@@ -3100,7 +3119,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">Estimated memory usage: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Estimated memory usage: %1$s / %2$d MB</string>
     <string name="playback_memory_status_safe">Within budget</string>
     <string name="playback_memory_status_warning">Above the safe limit</string>
     <string name="playback_memory_status_danger">Too high for this device</string>
@@ -3425,6 +3444,7 @@
     <string name="youtube_sponsor_block_category_music_offtopic">non-music part</string>
     <string name="youtube_sponsor_block_category_filler">tangent</string>
     <string name="youtube_sponsor_block_categories_title">SponsorBlock segments</string>
+    <string name="youtube_sponsor_block_categories_needs_enable">Turn on SponsorBlock above to choose what happens with each segment.</string>
     <string name="youtube_sponsor_block_categories_subtitle">Choose what happens with each kind of segment</string>
     <string name="youtube_sponsor_block_categories_dialog_subtitle">Select a segment type to change what happens with it</string>
     <string name="youtube_sponsor_block_mode_skip">Skip</string>

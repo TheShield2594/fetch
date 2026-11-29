@@ -764,8 +764,6 @@
     <string name="trakt_continue_watching_subtitle">Trakt-Verlauf für „Weiterschauen” berücksichtigt</string>
     <string name="trakt_comments_title">Kommentare</string>
     <string name="trakt_comments_subtitle">Trakt-Bewertungen auf Metadatenseiten anzeigen</string>
-    <string name="trakt_comments_now_shown">Trakt-Bewertungen auf Metadatenseiten werden jetzt angezeigt</string>
-    <string name="trakt_comments_now_hidden">Trakt-Bewertungen auf Metadatenseiten werden jetzt ausgeblendet</string>
     <string name="trakt_more_like_this_source_title">More Like This source</string>
     <string name="trakt_more_like_this_source_subtitle">Choose where recommendations come from on detail pages</string>
     <string name="trakt_more_like_this_source_dialog_title">More Like This source</string>
@@ -1272,9 +1270,7 @@
     <string name="trakt_error_rate_limit_reached">Trakt rate limit reached</string>
     <string name="trakt_status_enter_activation_code">Enter code on trakt.tv/activate</string>
     <string name="trakt_status_syncing">Syncing…</string>
-    <string name="trakt_status_sync_completed">Sync completed</string>
     <string name="trakt_status_disconnected">Disconnected from Trakt</string>
-    <string name="trakt_status_cw_window_updated">Continue watching window updated</string>
     <string name="trakt_status_rate_limited_slowing_polling">Rate limited, slowing down polling…</string>
     <string name="trakt_user_fallback">Trakt user</string>
     <string name="trakt_error_failed_start">Failed to start Trakt auth</string>

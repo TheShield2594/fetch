@@ -1174,6 +1174,9 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
     // Pause current playback immediately so the old stream doesn't continue
     // playing audio/video in the background while the new episode is being prepared.
     _exoPlayer?.stop()
+    // mpv keeps its core for the next file, so pause it here; the new file's start-up sets the
+    // pause state again from userPausedManually (#729).
+    if (isUsingMpvEngine()) mpvView?.setPaused(true)
     cancelAfrPreflight()
 
     val newHeaders = PlayerMediaSourceFactory.sanitizeHeaders(

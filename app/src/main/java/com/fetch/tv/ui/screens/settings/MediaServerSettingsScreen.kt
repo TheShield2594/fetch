@@ -2,7 +2,6 @@
 
 package com.fetch.tv.ui.screens.settings
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,9 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.fetch.tv.data.mediaserver.ServerFailure
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,12 +58,11 @@ internal fun MediaServerSettingsContent(
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    val context = LocalContext.current
-    val resources = LocalResources.current
     val provider = viewModel.provider(connection)
     val providerName = provider?.displayName ?: connection.providerId
     var signIn by remember { mutableStateOf<ServerSignInRequest?>(null) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var refreshResult by remember(connectionId) { mutableStateOf<RefreshResult?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SettingsDetailHeader(
@@ -136,18 +136,30 @@ internal fun MediaServerSettingsContent(
                         )
                     }
                     item(key = "server_refresh") {
-                        SettingsActionRow(
-                            title = stringResource(R.string.servers_refresh_libraries),
-                            subtitle = null,
-                            value = if (refreshing == connection.id) "…" else null,
-                            enabled = connection.enabled && refreshing == null,
-                            leadingIcon = Icons.Default.Sync,
-                            onClick = {
-                                viewModel.refreshLibraries(connection.id) { failure ->
-                                    Toast.makeText(context, resources.getString(failure.messageRes()), Toast.LENGTH_SHORT).show()
+                        Column {
+                            SettingsActionRow(
+                                title = stringResource(R.string.servers_refresh_libraries),
+                                subtitle = stringResource(R.string.servers_refresh_libraries_sub),
+                                value = if (refreshing == connection.id) stringResource(R.string.servers_refreshing) else null,
+                                enabled = connection.enabled && refreshing == null,
+                                leadingIcon = Icons.Default.Sync,
+                                onClick = {
+                                    refreshResult = null
+                                    viewModel.refreshLibraries(connection.id) { failure ->
+                                        refreshResult = RefreshResult(failure)
+                                    }
                                 }
+                            )
+                            // The outcome stays under the row, success too, rather than a toast
+                            // that only ever reported failure (#901).
+                            refreshResult?.let { result ->
+                                SettingsNote(
+                                    text = stringResource(result.failure?.messageRes() ?: R.string.servers_refresh_ok),
+                                    tone = if (result.failure == null) SettingsNoteTone.Info else SettingsNoteTone.Danger,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                )
                             }
-                        )
+                        }
                     }
                     if (provider != null) {
                         item(key = "server_sign_in") {
@@ -188,25 +200,18 @@ internal fun MediaServerSettingsContent(
     }
 
     if (confirmRemove) {
-        FetchDialog(
-            onDismiss = { confirmRemove = false },
-            title = stringResource(R.string.servers_remove_confirm_title),
-            subtitle = stringResource(R.string.servers_remove_confirm_message, connection.name)
-        ) {
-            SettingsDialogActionRow {
-                SettingsDialogActionButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { confirmRemove = false }
-                )
-                SettingsDialogActionButton(
-                    text = stringResource(R.string.servers_remove),
-                    onClick = {
-                        confirmRemove = false
-                        viewModel.remove(connection.id)
-                    },
-                    destructive = true
-                )
-            }
-        }
+        SettingsConfirmDialog(
+            heading = stringResource(R.string.servers_remove_confirm_title),
+            message = stringResource(R.string.servers_remove_confirm_message, connection.name),
+            confirmText = stringResource(R.string.servers_remove),
+            onConfirm = {
+                confirmRemove = false
+                viewModel.remove(connection.id)
+            },
+            onDismiss = { confirmRemove = false }
+        )
     }
 }
+
+/** The last Refresh libraries outcome on this page; [failure] is null when it worked. */
+private data class RefreshResult(val failure: ServerFailure?)

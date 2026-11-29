@@ -322,7 +322,6 @@
     <string name="about_subtitle">App-information, opdateringer og juridiske links</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_check_updates">Søg efter opdateringer</string>
-    <string name="about_check_updates_subtitle">Download nyeste version</string>
     <string name="about_privacy_policy">Privatlivspolitik</string>
     <string name="about_privacy_policy_subtitle">Se vores privatlivspolitik</string>
     <string name="about_licenses_attributions">Licenser &amp; attributioner</string>
@@ -370,15 +369,10 @@
     <string name="essential_playback_basics">Afspilningsgrundlag</string>
     <string name="essential_subtitles_and_audio">Undertekster og lyd</string>
     <string name="essential_stream_selection">Streamvalg</string>
-    <string name="stream_auto_play_first_stream">Første stream</string>
-    <string name="stream_auto_play_manual_short">Manuelt</string>
-    <string name="stream_auto_play_smart_match">Smart match</string>
     <string name="essential_subtitle_language">Undertekstsprog</string>
     <string name="essential_audio_language">Lydsprog</string>
-    <string name="audio_lang_media_default">Mediestandard</string>
     <string name="essential_playback_header_title">Afspilning</string>
     <string name="essential_playback_header_subtitle">Simpel afspilning, undertekst, lyd og P2P-indstillinger.</string>
-    <string name="essential_stream_selection_subtitle">Vælg manuelt eller autoafspil den første tilgængelige stream.</string>
     <string name="essential_autoplay_next_episode">Autoafspil næste afsnit</string>
     <string name="essential_autoplay_next_episode_subtitle">Fortsæt til næste afsnit, når en stream er færdig.</string>
     <string name="external_auto_next_loading">Indlæser næste afsnit…</string>
@@ -2393,7 +2387,6 @@
     <string name="parental_gate_open_support">%1$s har ingen egen PIN, så en forælders PIN er nødvendig for at åbne den, mens en anden profil har forældrebegrænsninger.</string>
     <string name="parental_lock_profiles_title">Lås profiler uden begrænsninger</string>
     <string name="parental_lock_profiles_subtitle">Mens en profil har forældrebegrænsninger, kræver det PIN for %1$s at åbne en profil uden begrænsninger og uden egen PIN.</string>
-    <string name="parental_lock_profiles_needs_pin">Indstil først en PIN på %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Lås også de andre profiler?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s kan åbne %2$s og springe alle begrænsninger over, da de ikke har nogen PIN. Fetch kan i stedet bede om PIN for %3$s for at åbne dem.</string>
     <string name="parental_lock_profiles_offer_accept">Bed om PIN for %1$s</string>

@@ -392,7 +392,6 @@
     <string name="about_update_channel_title">Canal de mise à jour</string>
     <string name="about_update_channel_subtitle">Choisissez le type de mises à jour à recevoir</string>
     <string name="about_check_updates">Rechercher des mises à jour</string>
-    <string name="about_check_updates_subtitle">Télécharger la dernière version</string>
     <string name="update_channel_stable">Stable</string>
     <string name="update_channel_beta">Bêta</string>
     <string name="update_channel_dialog_subtitle">Choisissez le type de mises à jour que vous souhaitez recevoir</string>
@@ -470,15 +469,10 @@
     <string name="essential_playback_basics">Bases de la lecture</string>
     <string name="essential_subtitles_and_audio">Sous-titres et audio</string>
     <string name="essential_stream_selection">Sélection du flux</string>
-    <string name="stream_auto_play_first_stream">Premier flux</string>
-    <string name="stream_auto_play_manual_short">Manuel</string>
-    <string name="stream_auto_play_smart_match">Correspondance intelligente</string>
     <string name="essential_subtitle_language">Langue des sous-titres</string>
     <string name="essential_audio_language">Langue audio</string>
-    <string name="audio_lang_media_default">Par défaut du média</string>
     <string name="essential_playback_header_title">Lecture</string>
     <string name="essential_playback_header_subtitle">Préférences simples de lecture, de sous-titres, d’audio et de P2P.</string>
-    <string name="essential_stream_selection_subtitle">Choisissez manuellement ou lancez automatiquement le premier flux disponible.</string>
     <string name="essential_autoplay_next_episode">Lecture automatique de l’épisode suivant</string>
     <string name="essential_autoplay_next_episode_subtitle">Passer à l’épisode suivant à la fin d’un flux.</string>
     <string name="external_auto_next_loading">Chargement de l’épisode suivant…</string>
@@ -2864,7 +2858,6 @@
     <string name="parental_gate_open_support">%1$s n’a pas de code PIN, donc le code PIN d’un parent est nécessaire pour l’ouvrir tant qu’un autre profil a des limites parentales.</string>
     <string name="parental_lock_profiles_title">Verrouiller les profils sans limites</string>
     <string name="parental_lock_profiles_subtitle">Tant qu’un profil a des limites parentales, ouvrir un profil sans limites ni code PIN nécessite le code PIN de %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Définissez d’abord un code PIN pour %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Verrouiller aussi les autres profils ?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s peut ouvrir %2$s et contourner toutes les limites, car ils n’ont pas de code PIN. Fetch peut plutôt demander le code PIN de %3$s pour les ouvrir.</string>
     <string name="parental_lock_profiles_offer_accept">Demander le code PIN de %1$s</string>

@@ -6,15 +6,9 @@ import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RawRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import com.fetch.tv.ui.theme.FetchMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -126,8 +121,8 @@ private const val SETTINGS_RAIL_FOCUS_RETRY_WINDOW_MS = 200L
  */
 private const val NO_RAIL_FALLBACK = -1L
 private const val SETTINGS_TAB_FOCUS_SELECT_DELAY_MS = 140L
-private const val SETTINGS_DETAIL_ANIM_IN_DURATION_MS = 200
-private const val SETTINGS_DETAIL_ANIM_OUT_DURATION_MS = 180
+/** The pane's fade in when the page changes (#897), from the motion tokens' enter duration. */
+private val SETTINGS_DETAIL_ANIM_IN_DURATION_MS = FetchMotion.tokens.durations.enter
 
 // The focus window has two parts: SETTINGS_DETAIL_FOCUS_DELAY_MS before the first request, then
 // this long retrying once per frame, so a category has both added together before focus falls
@@ -135,7 +130,7 @@ private const val SETTINGS_DETAIL_ANIM_OUT_DURATION_MS = 180
 // drift apart, and is timed rather than counted in frames since a frame count assumes a
 // refresh rate. The worst case wait before the fallback is SETTINGS_DETAIL_FOCUS_DELAY_MS plus
 // this window, not this window alone.
-private const val SETTINGS_DETAIL_FOCUS_RETRY_WINDOW_MS = SETTINGS_DETAIL_ANIM_IN_DURATION_MS
+private val SETTINGS_DETAIL_FOCUS_RETRY_WINDOW_MS = SETTINGS_DETAIL_ANIM_IN_DURATION_MS
 
 // How long a search result keeps looking for its row before settling for the page's first option.
 // Longer than the window above, since a page that lists rows lazily has to be paged through first.
@@ -260,11 +255,7 @@ internal fun SettingsScreen(
     val loadedPlaybackSections = playbackSections
 
     if (!experienceModeLoaded || loadedPlaybackSections == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(FetchTheme.colors.Background)
-        )
+        SettingsLoadingSkeleton()
         return
     }
 
@@ -788,7 +779,7 @@ private fun SettingsTabbedPane(
 ) {
     if (tabs.size < 2) {
         // Keyed so each page starts at its top rather than at the last one's scroll position.
-        key(page) { content() }
+        key(page) { SettingsPaneFade(page) { content() } }
         return
     }
     Column(
@@ -809,8 +800,30 @@ private fun SettingsTabbedPane(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            key(page) { content() }
+            key(page) { SettingsPaneFade(page) { content() } }
         }
+    }
+}
+
+/**
+ * Fades a page in as it replaces the last one (#897), so moving along the rail, which selects on
+ * focus, no longer flashes whole pages in and out. Only the new page is drawn, so the old one never
+ * holds focus or rows a search is looking for, and only its alpha changes, so focus can land on it
+ * at once. Reduce motion shows it straight away.
+ */
+@Composable
+private fun SettingsPaneFade(page: SettingsCategory, content: @Composable () -> Unit) {
+    val fullMotion = FetchTheme.fullMotion
+    val alpha = remember(page) { Animatable(if (fullMotion) 0f else 1f) }
+    LaunchedEffect(page) {
+        alpha.animateTo(1f, tween(SETTINGS_DETAIL_ANIM_IN_DURATION_MS, easing = FetchMotion.tokens.easings.out))
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { this.alpha = alpha.value }
+    ) {
+        content()
     }
 }
 
@@ -1022,3 +1035,56 @@ private fun Key.isDirection(): Boolean =
         this == Key.DirectionDown ||
         this == Key.DirectionLeft ||
         this == Key.DirectionRight
+
+/**
+ * The rail and a page's rows as plain shapes, while the experience mode and player settings load
+ * (#897), so Settings opens on its layout rather than on an empty screen.
+ */
+@Composable
+private fun SettingsLoadingSkeleton() {
+    val shape = RoundedCornerShape(SettingsPillRadius)
+    val fill = FetchTheme.colors.BackgroundCard
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FetchTheme.colors.Background)
+            .padding(FetchTheme.spacing.xl),
+        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xl)
+    ) {
+        Column(
+            modifier = Modifier.width(FetchTheme.sizes.settings.railWidth),
+            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
+        ) {
+            repeat(SETTINGS_SKELETON_RAIL_ITEMS) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(SettingsRailItemHeight)
+                        .background(fill, shape)
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(0.4f)
+                    .height(FetchTheme.spacing.xl)
+                    .background(fill, shape)
+            )
+            repeat(SETTINGS_SKELETON_ROWS) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(SettingsRowMinHeight)
+                        .background(FetchTheme.colors.BackgroundElevated, shape)
+                )
+            }
+        }
+    }
+}
+
+private const val SETTINGS_SKELETON_RAIL_ITEMS = 8
+private const val SETTINGS_SKELETON_ROWS = 6

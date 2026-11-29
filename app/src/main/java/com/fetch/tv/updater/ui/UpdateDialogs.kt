@@ -57,6 +57,25 @@ internal fun UpdateReleaseNotesDialog(
     update: AppUpdate,
     onDismiss: () -> Unit
 ) {
+    MarkdownTextDialog(
+        title = stringResource(R.string.update_release_notes),
+        subtitle = update.title,
+        markdown = update.notes.ifBlank { stringResource(R.string.update_no_release_notes) },
+        onDismiss = onDismiss
+    )
+}
+
+/**
+ * Markdown in a dialog, one focus stop that Up and Down scroll, with a thumb showing how far
+ * through it is: release notes, and the privacy policy read on the TV (#902).
+ */
+@Composable
+internal fun MarkdownTextDialog(
+    title: String,
+    subtitle: String?,
+    markdown: String,
+    onDismiss: () -> Unit
+) {
     val notesFocusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
@@ -64,14 +83,14 @@ internal fun UpdateReleaseNotesDialog(
     val shape = RoundedCornerShape(FetchTheme.radii.md)
     val focusRingColor = FetchTheme.colors.FocusRing
 
-    LaunchedEffect(update.tag) {
+    LaunchedEffect(Unit) {
         notesFocusRequester.requestFocusAfterFrames()
     }
 
     FetchDialog(
         onDismiss = onDismiss,
-        title = stringResource(R.string.update_release_notes),
-        subtitle = update.title,
+        title = title,
+        subtitle = subtitle,
         width = 680.dp,
         suppressFirstKeyUp = false
     ) {
@@ -124,7 +143,7 @@ internal fun UpdateReleaseNotesDialog(
                 .verticalScroll(scrollState)
         ) {
             Markdown(
-                content = update.notes.ifBlank { stringResource(R.string.update_no_release_notes) },
+                content = markdown,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(end = FetchTheme.spacing.sm),

@@ -177,6 +177,22 @@ internal fun AnimeAccountDialog(
     onDisconnect: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var confirmDisconnect by remember { mutableStateOf(false) }
+    if (confirmDisconnect) {
+        // Disconnecting is confirmed here as it is for Trakt, Simkl and MDBList (#900).
+        val name = stringResource(service.nameRes)
+        SettingsConfirmDialog(
+            heading = stringResource(R.string.settings_confirm_disconnect_title, name),
+            message = stringResource(R.string.settings_confirm_disconnect_message),
+            confirmText = stringResource(R.string.trakt_disconnect),
+            onConfirm = {
+                confirmDisconnect = false
+                onDisconnect()
+            },
+            onDismiss = { confirmDisconnect = false }
+        )
+        return
+    }
     FetchDialog(
         onDismiss = onDismiss,
         title = stringResource(service.nameRes),
@@ -200,7 +216,7 @@ internal fun AnimeAccountDialog(
             if (state.connected) {
                 SettingsDialogActionButton(
                     text = stringResource(R.string.trakt_disconnect),
-                    onClick = onDisconnect,
+                    onClick = { confirmDisconnect = true },
                     destructive = true
                 )
             }

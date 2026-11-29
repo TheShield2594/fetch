@@ -1,8 +1,7 @@
 # Fetch privacy policy
 
-Fetch is local-first. It has no telemetry, no analytics, no automatic crash reporting and
-no required account. The only reports it can send are the opt-in diagnostics described
-below.
+Fetch is local-first. It has no telemetry, no analytics, no crash or diagnostic reporting
+and no required account.
 
 ## What stays on your TV
 

@@ -113,6 +113,7 @@ internal fun ServerSignInDialog(
                 color = FetchTheme.colors.Error
             )
         }
+        PhoneTypingHint()
         SettingsDialogActionRow {
             SettingsDialogActionButton(
                 text = stringResource(R.string.action_cancel),

@@ -361,7 +361,6 @@
   <string name="about_subtitle">Πληροφορίες εφαρμογής, ενημερώσεις και νομικοί σύνδεσμοι</string>
   <string name="about_version">Έκδοση %1$s</string>
   <string name="about_check_updates">Έλεγχος ενημερώσεων</string>
-  <string name="about_check_updates_subtitle">Λήψη τελευταίας έκδοσης</string>
   <string name="about_update_banner_title">Αυτόματο banner ενημέρωσης</string>
   <string name="about_update_banner_subtitle">Εμφάνιση banner όταν είναι διαθέσιμη νέα έκδοση</string>
   <string name="about_update_channel_title">Κανάλι ενημερώσεων</string>
@@ -414,15 +413,10 @@
   <string name="essential_playback_basics">Βασικά αναπαραγωγής</string>
   <string name="essential_subtitles_and_audio">Υπότιτλοι και ήχος</string>
   <string name="essential_stream_selection">Επιλογή ροής</string>
-  <string name="stream_auto_play_first_stream">Πρώτη ροή</string>
-  <string name="stream_auto_play_manual_short">Χειροκίνητα</string>
-  <string name="stream_auto_play_smart_match">Έξυπνη αντιστοίχιση</string>
   <string name="essential_subtitle_language">Γλώσσα υπότιτλων</string>
   <string name="essential_audio_language">Γλώσσα ήχου</string>
-  <string name="audio_lang_media_default">Προεπιλογή πολυμέσου</string>
   <string name="essential_playback_header_title">Αναπαραγωγή</string>
   <string name="essential_playback_header_subtitle">Απλές προτιμήσεις αναπαραγωγής, υπότιτλων, ήχου και P2P.</string>
-  <string name="essential_stream_selection_subtitle">Επιλέξτε χειροκίνητα ή αυτόματη αναπαραγωγή της πρώτης διαθέσιμης ροής.</string>
   <string name="essential_autoplay_next_episode">Αυτόματη αναπαραγωγή επόμενου επεισοδίου</string>
   <string name="essential_autoplay_next_episode_subtitle">Συνέχεια στο επόμενο επεισόδιο μετά το τέλος μιας ροής.</string>
   <string name="essential_subtitle_language_subtitle">Προτιμώμενη γλώσσα υπότιτλων.</string>
@@ -2770,7 +2764,6 @@
     <string name="parental_gate_open_support">Το %1$s δεν έχει δικό του PIN, οπότε χρειάζεται το PIN ενός γονέα για να ανοίξει, όσο ένα άλλο προφίλ έχει γονικά όρια.</string>
     <string name="parental_lock_profiles_title">Κλείδωμα προφίλ χωρίς όρια</string>
     <string name="parental_lock_profiles_subtitle">Όσο ένα προφίλ έχει γονικά όρια, για το άνοιγμα προφίλ χωρίς όρια και χωρίς δικό τους PIN απαιτείται το PIN του προφίλ %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Ορίστε πρώτα PIN στο προφίλ %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Κλείδωμα και των άλλων προφίλ;</string>
     <string name="parental_lock_profiles_offer_subtitle">Το %1$s μπορεί να ανοίξει τα %2$s και να παρακάμψει κάθε όριο, αφού δεν έχουν PIN. Το Fetch μπορεί αντί γι’ αυτό να ζητά το PIN του προφίλ %3$s για να ανοίγουν.</string>
     <string name="parental_lock_profiles_offer_accept">Ζήτηση PIN του προφίλ %1$s</string>

@@ -36,6 +36,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextStyle
@@ -188,6 +190,7 @@ private fun MDBListApiKeyDialog(
     val keyboardController = LocalSoftwareKeyboardController.current
     val validating by viewModel.validating.collectAsStateWithLifecycle()
     var showInvalid by remember { mutableStateOf(false) }
+    var revealed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.validationError.collect { showInvalid = true }
@@ -236,6 +239,8 @@ private fun MDBListApiKeyDialog(
                                 event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
                         },
                     singleLine = true,
+                    // Masked like the row that shows it, with Show to check it (#900).
+                    visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(
                         onDone = { keyboardController?.hide() }
@@ -261,11 +266,17 @@ private fun MDBListApiKeyDialog(
         }
 
         SettingsInputErrorText(if (showInvalid) stringResource(R.string.mdblist_invalid_api_key) else null)
+        PhoneTypingHint()
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
+            SettingsDialogActionButton(
+                text = stringResource(if (revealed) R.string.action_hide_secret else R.string.action_show_secret),
+                onClick = { revealed = !revealed }
+            )
+            Spacer(modifier = Modifier.weight(1f))
             Button(
                 onClick = onDismiss,
                 colors = ButtonDefaults.colors(

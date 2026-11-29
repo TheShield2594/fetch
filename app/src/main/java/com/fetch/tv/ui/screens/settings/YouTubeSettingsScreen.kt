@@ -1,6 +1,5 @@
 package com.fetch.tv.ui.screens.settings
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,8 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -55,8 +56,8 @@ fun YouTubeSettingsContent(
     var showSignInDialog by remember { mutableStateOf(false) }
     var showChannelPicker by remember { mutableStateOf(false) }
     var showSponsorBlockModes by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val signedInToast = stringResource(R.string.youtube_signed_in_toast)
+    var justSignedIn by remember { mutableStateOf(false) }
+    var confirmSignOut by remember { mutableStateOf(false) }
     val signedIn = state.mode == YouTubeConnectionMode.SIGNED_IN
     // Signing in or out swaps the whole list, removing the focused row; focus then goes to the
     // first row of the new list (#887). Holds the signed-in state to wait for.
@@ -74,8 +75,24 @@ fun YouTubeSettingsContent(
     LaunchedEffect(signedInCount) {
         if (signedInCount > 0 && showSignInDialog) {
             showSignInDialog = false
-            Toast.makeText(context, signedInToast, Toast.LENGTH_LONG).show()
+            // Said on the page, under the account row, rather than in a toast (#897).
+            justSignedIn = true
         }
+    }
+
+    if (confirmSignOut) {
+        SettingsConfirmDialog(
+            heading = stringResource(R.string.youtube_sign_out_confirm_title),
+            message = stringResource(R.string.youtube_sign_out_confirm_message),
+            confirmText = stringResource(R.string.youtube_sign_out_title),
+            onConfirm = {
+                confirmSignOut = false
+                justSignedIn = false
+                focusWhenSignedIn = false
+                viewModel.onSignOutClick()
+            },
+            onDismiss = { confirmSignOut = false }
+        )
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -115,6 +132,14 @@ fun YouTubeSettingsContent(
                                 leadingRawIconRes = R.raw.youtube_logo,
                                 modifier = focusModifier.focusRequester(accountRowFocusRequester)
                             )
+                        }
+                        if (justSignedIn) {
+                            item(key = "youtube_signed_in_message") {
+                                SettingsNote(
+                                    text = stringResource(R.string.youtube_signed_in_toast),
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                )
+                            }
                         }
                         item(key = "youtube_sponsor_block") {
                             SettingsToggleRow(
@@ -208,10 +233,7 @@ fun YouTubeSettingsContent(
                             SettingsActionRow(
                                 title = stringResource(R.string.youtube_sign_out_title),
                                 subtitle = stringResource(R.string.youtube_sign_out_subtitle),
-                                onClick = {
-                                    focusWhenSignedIn = false
-                                    viewModel.onSignOutClick()
-                                },
+                                onClick = { confirmSignOut = true },
                                 enabled = !state.isLoading,
                                 leadingIcon = Icons.AutoMirrored.Filled.Logout
                             )

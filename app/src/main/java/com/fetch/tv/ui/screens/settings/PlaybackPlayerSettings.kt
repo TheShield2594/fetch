@@ -1,6 +1,7 @@
 package com.fetch.tv.ui.screens.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fetch.tv.R
@@ -117,7 +118,15 @@ internal fun PlaybackSkipSegmentsSection(
         enabled = autoSkipEnabled,
         onUpdate = onUpdate
     )
+    // Where the markers come from: the IntroDB server and key, drawn by the screen that has them.
+    LocalSkipMarkerRows.current()
 }
+
+/**
+ * The IntroDB rows under Skip segments. The settings screen provides [SkipMarkerSettingsGroup];
+ * the default draws nothing, so the section still composes where no Hilt activity is present.
+ */
+internal val LocalSkipMarkerRows = staticCompositionLocalOf<@Composable () -> Unit> { {} }
 
 @Composable
 private fun AutoSkipToggle(

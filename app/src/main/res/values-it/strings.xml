@@ -346,7 +346,6 @@
 <string name="about_update_channel_title">Canale di aggiornamento</string>
 <string name="about_update_channel_subtitle">Scegli il tipo di aggiornamenti dell\'app da ricevere</string>
 <string name="about_check_updates">Controlla aggiornamenti</string>
-<string name="about_check_updates_subtitle">Scarica l\'ultima versione</string>
 <string name="update_channel_stable">Stabile</string>
 <string name="update_channel_beta">Beta</string>
 <string name="update_channel_dialog_subtitle">Scegli il tipo di aggiornamenti che vuoi ricevere</string>
@@ -423,15 +422,10 @@
 <string name="essential_playback_basics">Basi della riproduzione</string>
 <string name="essential_subtitles_and_audio">Sottotitoli e audio</string>
 <string name="essential_stream_selection">Selezione streaming</string>
-<string name="stream_auto_play_first_stream">Primo streaming</string>
-<string name="stream_auto_play_manual_short">Manuale</string>
-<string name="stream_auto_play_smart_match">Corrispondenza intelligente</string>
 <string name="essential_subtitle_language">Lingua sottotitoli</string>
 <string name="essential_audio_language">Lingua audio</string>
-<string name="audio_lang_media_default">Predefinita del file</string>
 <string name="essential_playback_header_title">Riproduzione</string>
 <string name="essential_playback_header_subtitle">Preferenze semplici per riproduzione, sottotitoli, audio e P2P.</string>
-<string name="essential_stream_selection_subtitle">Scegli manualmente o avvia automaticamente il primo streaming disponibile.</string>
 <string name="essential_autoplay_next_episode">Riproduzione automatica episodio successivo</string>
 <string name="essential_autoplay_next_episode_subtitle">Passa all\'episodio successivo al termine dello streaming.</string>
 <string name="external_auto_next_loading">Caricamento del prossimo episodio…</string>
@@ -2855,7 +2849,6 @@
     <string name="parental_gate_open_support">%1$s non ha un PIN proprio, quindi serve il PIN di un genitore per aprirlo finché un altro profilo ha limiti del controllo genitori.</string>
     <string name="parental_lock_profiles_title">Blocca i profili senza limiti</string>
     <string name="parental_lock_profiles_subtitle">Finché un profilo ha limiti del controllo genitori, per aprire un profilo senza limiti e senza un PIN proprio serve il PIN di %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Prima imposta un PIN su %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Bloccare anche gli altri profili?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s può aprire %2$s e aggirare ogni limite, perché non hanno un PIN. Fetch può invece chiedere il PIN di %3$s per aprirli.</string>
     <string name="parental_lock_profiles_offer_accept">Chiedi il PIN di %1$s</string>

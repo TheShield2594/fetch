@@ -33,7 +33,7 @@ internal fun PlaybackAudioSection(
         onClick = { onOpenDialog(PlaybackDialog.AUDIO_LANGUAGE) }
     )
     SettingsActionRow(
-        title = stringResource(R.string.sub_secondary_lang),
+        title = stringResource(R.string.audio_secondary_lang),
         subtitle = null,
         value = secondaryAudioLanguageLabel(settings.secondaryPreferredAudioLanguage),
         enabled = enabled,
@@ -124,6 +124,14 @@ private fun secondaryAudioLanguageLabel(code: String?): String = when {
     else -> AVAILABLE_SUBTITLE_LANGUAGES.find { it.code == code }?.displayName ?: code
 }
 
+/** What the chosen decoder priority does, so the row explains itself where it is shown (#902). */
+@Composable
+internal fun decoderPriorityDescription(priority: Int): String = when (priority) {
+    0 -> stringResource(R.string.audio_decoder_device_only_desc)
+    2 -> stringResource(R.string.audio_decoder_prefer_app_desc)
+    else -> stringResource(R.string.audio_decoder_prefer_device_desc)
+}
+
 @Composable
 internal fun decoderPriorityLabel(priority: Int): String = when (priority) {
     0 -> stringResource(R.string.audio_decoder_device_only)
@@ -148,7 +156,7 @@ internal fun AudioSettingsDialogs(
             onDismiss = onDismiss
         )
         PlaybackDialog.SECONDARY_AUDIO_LANGUAGE -> LanguageSelectionDialog(
-            title = stringResource(R.string.sub_secondary_lang),
+            title = stringResource(R.string.audio_secondary_lang),
             selectedLanguage = settings.secondaryPreferredAudioLanguage,
             showNoneOption = true,
             extraOptions = listOf(
@@ -199,8 +207,9 @@ private fun AudioOutputChannelsDialog(
 }
 
 @Composable
-private fun AudioLanguageSelectionDialog(
+internal fun AudioLanguageSelectionDialog(
     selectedLanguage: String,
+    title: String = stringResource(R.string.audio_preferred_lang),
     onLanguageSelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -210,28 +219,19 @@ private fun AudioLanguageSelectionDialog(
         AudioLanguageOption.ORIGINAL to stringResource(R.string.audio_lang_original)
     )
     val originalHint = stringResource(R.string.audio_lang_original_hint)
-    val allOptions = specialOptions.map { (code, name) ->
-        SettingsPickerOption(
-            value = code,
-            title = name,
-            description = if (code == AudioLanguageOption.ORIGINAL) originalHint else null
-        )
-    } + AVAILABLE_SUBTITLE_LANGUAGES.sortedBy { it.displayName.lowercase() }.map {
-        SettingsPickerOption(
-            value = it.code,
-            title = it.displayName,
-            trailing = it.code.uppercase()
-        )
-    }
-
-    SettingsSingleChoiceDialog(
-        title = stringResource(R.string.audio_preferred_lang),
-        options = allOptions,
+    LanguagePickerDialog(
+        title = title,
+        leading = specialOptions.map { (code, name) ->
+            SettingsPickerOption<String?>(
+                value = code,
+                title = name,
+                description = if (code == AudioLanguageOption.ORIGINAL) originalHint else null
+            )
+        },
+        languages = AVAILABLE_SUBTITLE_LANGUAGES.map { it.code to it.displayName },
         selectedValue = selectedLanguage,
-        onOptionSelected = onLanguageSelected,
-        onDismiss = onDismiss,
-        width = 400.dp,
-        maxHeight = 320.dp
+        onOptionSelected = { code -> if (code != null) onLanguageSelected(code) },
+        onDismiss = onDismiss
     )
 }
 

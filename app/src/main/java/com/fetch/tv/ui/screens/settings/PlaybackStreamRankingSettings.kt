@@ -54,10 +54,18 @@ internal val StreamRankingDialogs = setOf(
     PlaybackDialog.RANKING_PREFERRED_GROUPS,
     PlaybackDialog.RANKING_EXCLUDED_GROUPS,
     PlaybackDialog.RANKING_MAX_RESULTS,
-    PlaybackDialog.RANKING_MAX_PER_RESOLUTION
+    PlaybackDialog.RANKING_MAX_PER_RESOLUTION,
+    PlaybackDialog.RANKING_PREFERRED_AUDIO,
+    PlaybackDialog.RANKING_PREFERRED_KEYWORDS,
+    PlaybackDialog.RANKING_PREFERRED_ADDONS,
+    PlaybackDialog.RANKING_EXCLUDED_KEYWORDS,
+    PlaybackDialog.RANKING_REQUIRED_LANGUAGES
 )
 
-/** Rules for the "Best match" auto-play mode, most commonly changed first. */
+/**
+ * Rules for the "Best match" auto-play mode, grouped as Prefer, Skip and Limits like desktop's
+ * Stream Selection page (#902), each group's most commonly changed rules first.
+ */
 @Composable
 internal fun PlaybackStreamRankingRows(
     settings: PlayerSettings,
@@ -68,7 +76,10 @@ internal fun PlaybackStreamRankingRows(
     fun update(transform: StreamRankingRules.() -> StreamRankingRules) {
         onUpdate { setStreamRankingRules(rules.transform()) }
     }
+    val none = stringResource(R.string.ranking_none)
+    val any = stringResource(R.string.ranking_any)
 
+    SettingsSectionLabel(text = stringResource(R.string.ranking_group_prefer))
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_quality),
         subtitle = stringResource(R.string.ranking_preferred_quality_sub),
@@ -79,8 +90,15 @@ internal fun PlaybackStreamRankingRows(
         title = stringResource(R.string.ranking_preferred_codec),
         subtitle = null,
         // The whole ranked list: desktop and the phone hub can set more than one.
-        value = rules.preferredCodecs.joinToString(", ") { it.label }.ifEmpty { stringResource(R.string.ranking_any) },
+        value = rules.preferredCodecs.joinToString(", ") { it.label }.ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_CODEC) }
+    )
+    SettingsToggleRow(
+        title = stringResource(R.string.ranking_prefer_hdr),
+        subtitle = stringResource(R.string.ranking_prefer_hdr_sub),
+        checked = rules.preferHdr,
+        enabled = !rules.excludeHdr,
+        onToggle = { update { copy(preferHdr = !preferHdr) } }
     )
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_size),
@@ -91,30 +109,32 @@ internal fun PlaybackStreamRankingRows(
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_languages),
         subtitle = stringResource(R.string.ranking_preferred_languages_sub),
-        value = rules.preferredLanguages.joinToString(", ") { it.label }.ifEmpty { stringResource(R.string.ranking_any) },
+        value = rules.preferredLanguages.joinToString(", ") { it.label }.ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_LANGUAGES) }
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.ranking_preferred_audio),
+        subtitle = stringResource(R.string.ranking_preferred_codec_sub),
+        value = rules.preferredAudio.joinToString(", ") { it.label }.ifEmpty { any },
+        onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_AUDIO) }
     )
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_groups),
         subtitle = stringResource(R.string.ranking_preferred_groups_sub),
-        value = rules.preferredReleaseGroups.joinToString(", ").ifEmpty { stringResource(R.string.ranking_none) },
+        value = rules.preferredReleaseGroups.joinToString(", ").ifEmpty { none },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_GROUPS) }
     )
-    SettingsToggleRow(
-        title = stringResource(R.string.ranking_skip_dv5),
-        subtitle = stringResource(R.string.ranking_skip_dv5_sub),
-        checked = 5 in rules.excludedDolbyVisionProfiles,
-        onToggle = {
-            update {
-                copy(
-                    excludedDolbyVisionProfiles = if (5 in excludedDolbyVisionProfiles) {
-                        excludedDolbyVisionProfiles - 5
-                    } else {
-                        excludedDolbyVisionProfiles + 5
-                    }
-                )
-            }
-        }
+    SettingsActionRow(
+        title = stringResource(R.string.ranking_preferred_keywords),
+        subtitle = stringResource(R.string.ranking_preferred_keywords_sub),
+        value = rules.preferredKeywords.joinToString(", ").ifEmpty { none },
+        onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_KEYWORDS) }
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.ranking_preferred_addons),
+        subtitle = stringResource(R.string.ranking_preferred_addons_sub),
+        value = rules.preferredAddons.joinToString(", ").ifEmpty { none },
+        onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_ADDONS) }
     )
     SettingsToggleRow(
         title = stringResource(R.string.ranking_prefer_cached),
@@ -129,6 +149,87 @@ internal fun PlaybackStreamRankingRows(
         onToggle = { update { copy(preferOwnLibrary = !preferOwnLibrary) } }
     )
 
+    SettingsSectionLabel(text = stringResource(R.string.ranking_group_skip))
+    SettingsToggleRow(
+        title = stringResource(R.string.ranking_hide_cam),
+        subtitle = null,
+        checked = rules.excludeCamAndTelesync,
+        onToggle = { update { copy(excludeCamAndTelesync = !excludeCamAndTelesync) } }
+    )
+    SettingsToggleRow(
+        title = stringResource(R.string.ranking_drop_undecodable),
+        subtitle = stringResource(R.string.ranking_drop_undecodable_sub),
+        checked = rules.dropUndecodable,
+        onToggle = { update { copy(dropUndecodable = !dropUndecodable) } }
+    )
+    SettingsToggleRow(
+        title = stringResource(R.string.ranking_skip_dv5),
+        subtitle = stringResource(R.string.ranking_skip_dv5_sub),
+        checked = 5 in rules.excludedDolbyVisionProfiles || rules.excludeDolbyVision,
+        // Skipping all of Dolby Vision covers profile 5 too.
+        enabled = !rules.excludeDolbyVision,
+        onToggle = {
+            update {
+                copy(
+                    excludedDolbyVisionProfiles = if (5 in excludedDolbyVisionProfiles) {
+                        excludedDolbyVisionProfiles - 5
+                    } else {
+                        excludedDolbyVisionProfiles + 5
+                    }
+                )
+            }
+        }
+    )
+    SettingsToggleRow(
+        title = stringResource(R.string.ranking_skip_dolby_vision),
+        subtitle = stringResource(R.string.ranking_skip_dolby_vision_sub),
+        checked = rules.excludeDolbyVision,
+        onToggle = { update { copy(excludeDolbyVision = !excludeDolbyVision) } }
+    )
+    SettingsToggleRow(
+        title = stringResource(R.string.ranking_skip_hdr),
+        subtitle = stringResource(R.string.ranking_skip_hdr_sub),
+        checked = rules.excludeHdr,
+        onToggle = { update { copy(excludeHdr = !excludeHdr) } }
+    )
+    SettingsToggleRow(
+        title = stringResource(R.string.ranking_skip_3d),
+        subtitle = null,
+        checked = rules.exclude3d,
+        onToggle = { update { copy(exclude3d = !exclude3d) } }
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.ranking_excluded_languages),
+        subtitle = stringResource(R.string.ranking_excluded_languages_sub),
+        value = rules.excludedLanguages.countLabel(),
+        onClick = { onOpenDialog(PlaybackDialog.RANKING_EXCLUDED_LANGUAGES) }
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.ranking_excluded_sources),
+        subtitle = null,
+        value = rules.excludedSources.countLabel(),
+        onClick = { onOpenDialog(PlaybackDialog.RANKING_EXCLUDED_SOURCES) }
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.ranking_excluded_audio),
+        subtitle = stringResource(R.string.ranking_excluded_audio_sub),
+        value = rules.excludedAudio.countLabel(),
+        onClick = { onOpenDialog(PlaybackDialog.RANKING_EXCLUDED_AUDIO) }
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.ranking_excluded_groups),
+        subtitle = null,
+        value = rules.excludedReleaseGroups.joinToString(", ").ifEmpty { none },
+        onClick = { onOpenDialog(PlaybackDialog.RANKING_EXCLUDED_GROUPS) }
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.ranking_excluded_keywords),
+        subtitle = stringResource(R.string.ranking_excluded_keywords_sub),
+        value = rules.excludedKeywords.joinToString(", ").ifEmpty { none },
+        onClick = { onOpenDialog(PlaybackDialog.RANKING_EXCLUDED_KEYWORDS) }
+    )
+
+    SettingsSectionLabel(text = stringResource(R.string.ranking_group_limits))
     SettingsActionRow(
         title = stringResource(R.string.ranking_max_quality),
         subtitle = null,
@@ -160,28 +261,10 @@ internal fun PlaybackStreamRankingRows(
         )
     }
     SettingsActionRow(
-        title = stringResource(R.string.ranking_excluded_languages),
-        subtitle = stringResource(R.string.ranking_excluded_languages_sub),
-        value = rules.excludedLanguages.countLabel(),
-        onClick = { onOpenDialog(PlaybackDialog.RANKING_EXCLUDED_LANGUAGES) }
-    )
-    SettingsActionRow(
-        title = stringResource(R.string.ranking_excluded_sources),
-        subtitle = null,
-        value = rules.excludedSources.countLabel(),
-        onClick = { onOpenDialog(PlaybackDialog.RANKING_EXCLUDED_SOURCES) }
-    )
-    SettingsActionRow(
-        title = stringResource(R.string.ranking_excluded_audio),
-        subtitle = stringResource(R.string.ranking_excluded_audio_sub),
-        value = rules.excludedAudio.countLabel(),
-        onClick = { onOpenDialog(PlaybackDialog.RANKING_EXCLUDED_AUDIO) }
-    )
-    SettingsActionRow(
-        title = stringResource(R.string.ranking_excluded_groups),
-        subtitle = null,
-        value = rules.excludedReleaseGroups.joinToString(", ").ifEmpty { stringResource(R.string.ranking_none) },
-        onClick = { onOpenDialog(PlaybackDialog.RANKING_EXCLUDED_GROUPS) }
+        title = stringResource(R.string.ranking_required_languages),
+        subtitle = stringResource(R.string.ranking_required_languages_sub),
+        value = rules.requiredLanguages.joinToString(", ") { it.label }.ifEmpty { any },
+        onClick = { onOpenDialog(PlaybackDialog.RANKING_REQUIRED_LANGUAGES) }
     )
     SettingsActionRow(
         title = stringResource(R.string.ranking_max_results),
@@ -194,18 +277,6 @@ internal fun PlaybackStreamRankingRows(
         subtitle = null,
         value = rules.maxPerResolution.limitLabel(),
         onClick = { onOpenDialog(PlaybackDialog.RANKING_MAX_PER_RESOLUTION) }
-    )
-    SettingsToggleRow(
-        title = stringResource(R.string.ranking_hide_cam),
-        subtitle = null,
-        checked = rules.excludeCamAndTelesync,
-        onToggle = { update { copy(excludeCamAndTelesync = !excludeCamAndTelesync) } }
-    )
-    SettingsToggleRow(
-        title = stringResource(R.string.ranking_drop_undecodable),
-        subtitle = stringResource(R.string.ranking_drop_undecodable_sub),
-        checked = rules.dropUndecodable,
-        onToggle = { update { copy(dropUndecodable = !dropUndecodable) } }
     )
 }
 
@@ -265,6 +336,44 @@ internal fun StreamRankingSettingsDialog(
             onDismiss = onDismiss,
             width = 420.dp,
             maxHeight = 380.dp
+        )
+        PlaybackDialog.RANKING_REQUIRED_LANGUAGES -> SettingsMultiChoiceDialog(
+            title = stringResource(R.string.ranking_required_languages),
+            subtitle = stringResource(R.string.ranking_required_languages_sub),
+            options = StreamLanguage.entries.map { SettingsPickerOption(it, it.label) },
+            selectedValues = rules.requiredLanguages.toList(),
+            onValuesSelected = { save(rules.copy(requiredLanguages = it.toSet())) },
+            onDismiss = onDismiss
+        )
+        PlaybackDialog.RANKING_PREFERRED_AUDIO -> SettingsMultiChoiceDialog(
+            title = stringResource(R.string.ranking_preferred_audio),
+            subtitle = stringResource(R.string.ranking_preferred_codec_sub),
+            options = AudioFormat.entries.map { SettingsPickerOption(it, it.label) },
+            selectedValues = rules.preferredAudio,
+            onValuesSelected = { save(rules.copy(preferredAudio = it)) },
+            onDismiss = onDismiss,
+            ordered = true
+        )
+        PlaybackDialog.RANKING_PREFERRED_KEYWORDS -> RankingTextListDialog(
+            title = stringResource(R.string.ranking_preferred_keywords),
+            subtitle = stringResource(R.string.ranking_keywords_input_sub),
+            values = rules.preferredKeywords,
+            onSave = { save(rules.copy(preferredKeywords = it)) },
+            onDismiss = onDismiss
+        )
+        PlaybackDialog.RANKING_EXCLUDED_KEYWORDS -> RankingTextListDialog(
+            title = stringResource(R.string.ranking_excluded_keywords),
+            subtitle = stringResource(R.string.ranking_keywords_input_sub),
+            values = rules.excludedKeywords,
+            onSave = { save(rules.copy(excludedKeywords = it)) },
+            onDismiss = onDismiss
+        )
+        PlaybackDialog.RANKING_PREFERRED_ADDONS -> RankingTextListDialog(
+            title = stringResource(R.string.ranking_preferred_addons),
+            subtitle = stringResource(R.string.ranking_addons_input_sub),
+            values = rules.preferredAddons,
+            onSave = { save(rules.copy(preferredAddons = it)) },
+            onDismiss = onDismiss
         )
         PlaybackDialog.RANKING_PREFERRED_LANGUAGES,
         PlaybackDialog.RANKING_EXCLUDED_LANGUAGES -> {
@@ -397,6 +506,7 @@ private fun Collection<*>.countLabel(): String =
 private fun RankingTextListDialog(
     title: String,
     values: List<String>,
+    subtitle: String = stringResource(R.string.ranking_groups_input_sub),
     onSave: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -405,7 +515,7 @@ private fun RankingTextListDialog(
     FetchDialog(
         onDismiss = onDismiss,
         title = title,
-        subtitle = stringResource(R.string.ranking_groups_input_sub),
+        subtitle = subtitle,
         width = 560.dp
     ) {
         InputField(
@@ -416,6 +526,7 @@ private fun RankingTextListDialog(
             onImeAction = submit,
             modifier = Modifier.fillMaxWidth()
         )
+        PhoneTypingHint()
         SettingsDialogActionRow {
             SettingsDialogActionButton(text = stringResource(R.string.action_clear), onClick = { text = "" })
             SettingsDialogActionButton(text = stringResource(R.string.action_save), onClick = submit, primary = true)

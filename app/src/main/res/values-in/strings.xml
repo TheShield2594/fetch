@@ -333,11 +333,20 @@
     <string name="about_subtitle">Informasi aplikasi, pembaruan, dan tautan hukum</string>
     <string name="about_version">Versi %1$s</string>
     <string name="about_check_updates">Periksa pembaruan</string>
-    <string name="about_check_updates_subtitle">Unduh rilis terbaru</string>
     <string name="about_privacy_policy">Kebijakan Privasi</string>
     <string name="about_privacy_policy_subtitle">Lihat kebijakan privasi kami</string>
     <string name="about_licenses_attributions">Lisensi &amp; Atribusi</string>
     <string name="about_licenses_attributions_subtitle">Sumber data, pengakuan, dan lisensi Android</string>
+    <string name="about_check_updates_sub">Mencari versi Fetch yang lebih baru</string>
+    <string name="about_whats_new_in">Yang baru di %1$s</string>
+    <string name="about_whats_new_sub">Baca catatan rilis sebelum memasangnya</string>
+    <string name="about_build_info">Versi %1$s · build %2$d · %3$s</string>
+    <string name="about_device_info">%1$s · Android %2$s (API %3$d)</string>
+    <string name="about_privacy_policy_read_sub">Baca di TV ini</string>
+    <string name="about_links_title">Kode sumber dan dukungan</string>
+    <string name="about_links_sub">Kode untuk membuka proyek atau melaporkan masalah di ponsel</string>
+    <string name="about_link_source">Kode sumber</string>
+    <string name="about_link_report">Laporkan masalah</string>
     <string name="licenses_attributions_title">Lisensi &amp; Atribusi</string>
     <string name="licenses_attributions_subtitle">Penyedia data, kredit layanan, dan lisensi pemutaran Android yang digunakan oleh Fetch.</string>
     <string name="licenses_attributions_section_app">LISENSI APLIKASI</string>
@@ -378,15 +387,12 @@
     <string name="essential_playback_basics">Dasar pemutaran</string>
     <string name="essential_subtitles_and_audio">Subtitle dan audio</string>
     <string name="essential_stream_selection">Pemilihan stream</string>
-    <string name="stream_auto_play_first_stream">Stream pertama</string>
-    <string name="stream_auto_play_manual_short">Manual</string>
-    <string name="stream_auto_play_smart_match">Pencocokan cerdas</string>
+    <string name="essential_stream_selection_sub">Pilih sumber sendiri, atau mulai kecocokan terbaik secara otomatis.</string>
+    <string name="essential_stream_mode_advanced_hint">Diatur di halaman Lanjutan. Pilih opsi lain untuk menggantinya.</string>
     <string name="essential_subtitle_language">Bahasa subtitle</string>
     <string name="essential_audio_language">Bahasa audio</string>
-    <string name="audio_lang_media_default">Bawaan media</string>
     <string name="essential_playback_header_title">Pemutaran</string>
     <string name="essential_playback_header_subtitle">Preferensi pemutaran, subtitle, audio, dan P2P sederhana.</string>
-    <string name="essential_stream_selection_subtitle">Pilih secara manual atau putar otomatis stream yang pertama tersedia.</string>
     <string name="essential_autoplay_next_episode">Putar otomatis episode berikutnya</string>
     <string name="essential_autoplay_next_episode_subtitle">Lanjutkan ke episode berikutnya setelah stream selesai.</string>
     <string name="essential_subtitle_language_subtitle">Bahasa subtitle yang diutamakan.</string>
@@ -494,7 +500,10 @@
     <string name="audio_lang_device">Bahasa perangkat</string>
     <string name="audio_lang_original">Bahasa asli</string>
     <string name="audio_lang_original_hint">Memerlukan pengayaan TMDB untuk diaktifkan</string>
+    <string name="settings_language_device_hint">Bahasa perangkat ini</string>
+    <string name="settings_picker_letter_jump_hint">Maju cepat dan mundur melompat satu huruf sekaligus.</string>
     <string name="audio_preferred_lang">Bahasa Audio yang Diutamakan</string>
+    <string name="audio_secondary_lang">Bahasa Audio Kedua</string>
     <string name="audio_skip_silence">Lewati Kesunyian</string>
     <string name="audio_skip_silence_sub">Lewati bagian sunyi audio saat pemutaran</string>
     <string name="audio_remember_delay_per_device">Ingat penundaan audio per perangkat</string>
@@ -715,6 +724,8 @@
     <string name="animeskip_dialog_placeholder">Masukkan Client ID</string>
     <string name="animeskip_invalid_client_id">Tidak dapat memverifikasi Client ID ini. Pastikan sama dengan yang ada di akun Anime Skip Anda dan Anda sedang online, lalu coba lagi.</string>
     <string name="action_clear">Hapus</string>
+    <string name="action_show_secret">Tampilkan</string>
+    <string name="action_hide_secret">Sembunyikan</string>
 
     <!-- TmdbSettingsScreen -->
     <string name="tmdb_title">Pengayaan TMDB</string>
@@ -1989,6 +2000,27 @@
     <string name="ranking_max_per_resolution">Hasil per resolusi</string>
     <string name="ranking_none">Tidak ada</string>
     <string name="ranking_groups_input_sub">Pisahkan grup dengan koma, misalnya FLUX, NTb.</string>
+    <string name="ranking_group_prefer">Utamakan</string>
+    <string name="ranking_group_skip">Lewati</string>
+    <string name="ranking_group_limits">Batas</string>
+    <string name="ranking_prefer_hdr">Utamakan HDR</string>
+    <string name="ranking_prefer_hdr_sub">Rilis HDR diberi peringkat lebih tinggi bila TV ini dapat menampilkannya</string>
+    <string name="ranking_preferred_audio">Format audio pilihan</string>
+    <string name="ranking_preferred_keywords">Kata kunci pilihan</string>
+    <string name="ranking_preferred_keywords_sub">Rilis yang namanya memuat salah satu kata ini diberi peringkat lebih tinggi</string>
+    <string name="ranking_preferred_addons">Addon pilihan</string>
+    <string name="ranking_preferred_addons_sub">Termasuk addon yang Anda pilih dengan Utamakan addon ini</string>
+    <string name="ranking_skip_dolby_vision">Lewati Dolby Vision</string>
+    <string name="ranking_skip_dolby_vision_sub">Jangan pernah memutar otomatis rilis Dolby Vision, apa pun profilnya</string>
+    <string name="ranking_skip_hdr">Lewati HDR</string>
+    <string name="ranking_skip_hdr_sub">Jangan pernah memutar otomatis rilis HDR</string>
+    <string name="ranking_skip_3d">Lewati 3D</string>
+    <string name="ranking_required_languages">Hanya bahasa audio ini</string>
+    <string name="ranking_required_languages_sub">Rilis yang menyebut bahasanya harus menyertakan salah satu bahasa ini</string>
+    <string name="ranking_excluded_keywords">Lewati kata kunci</string>
+    <string name="ranking_excluded_keywords_sub">Rilis yang namanya memuat salah satu kata ini tidak pernah diputar otomatis, misalnya HC atau KORSUB</string>
+    <string name="ranking_keywords_input_sub">Pisahkan kata kunci dengan koma.</string>
+    <string name="ranking_addons_input_sub">Pisahkan nama addon dengan koma, seperti yang tampil di daftar sumber.</string>
     <plurals name="ranking_selected_count">
         <item quantity="other">%1$d dipilih</item>
     </plurals>
@@ -2262,7 +2294,7 @@
     <string name="parental_gate_open_support">%1$s tidak punya PIN sendiri, jadi PIN orang tua diperlukan untuk membukanya selama profil lain memiliki batasan orang tua.</string>
     <string name="parental_lock_profiles_title">Kunci profil tanpa batasan</string>
     <string name="parental_lock_profiles_subtitle">Selama ada profil dengan batasan orang tua, membuka profil tanpa batasan dan tanpa PIN sendiri memerlukan PIN %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Atur PIN pada %1$s terlebih dahulu.</string>
+    <string name="parental_lock_profiles_needs_pin_go">Atur PIN di %1$s terlebih dahulu. Tekan OK untuk membuka Kelola profil.</string>
     <string name="parental_lock_profiles_offer_title">Kunci profil lainnya juga?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s bisa membuka %2$s dan melewati semua batasan, karena profil tersebut tidak punya PIN. Fetch bisa meminta PIN %3$s untuk membukanya.</string>
     <string name="parental_lock_profiles_offer_accept">Minta PIN %1$s</string>
@@ -2332,6 +2364,7 @@
     <string name="subtitle_mode_auto_hint">Hanya subtitle paksa jika audio dalam bahasa Anda; subtitle lengkap jika tidak.</string>
     <string name="subtitle_mode_off_hint">Hanya subtitle paksa, untuk tulisan dan dialog dalam bahasa lain.</string>
     <string name="subtitle_mode_on_hint">Subtitle lengkap setiap kali tersedia dalam bahasa Anda.</string>
+    <string name="sub_show_subtitles">Tampilkan subtitle</string>
     <string name="player_show_time_remaining">Tampilkan sisa waktu</string>
     <string name="player_show_total_time">Tampilkan durasi total</string>
     <string name="player_scrub_step">Langkah %1$d dtk</string>
@@ -2371,4 +2404,15 @@
     <string name="playback_memory_status_danger">Terlalu tinggi untuk perangkat ini</string>
     <string name="appearance_app_icon_confirmation_message">Mengubah ke %1$s akan menutup Fetch. Banner TV mungkin memerlukan restart perangkat sebelum diperbarui.</string>
     <string name="live_tv_guide_failed">Tidak dapat memuat panduan.</string>
+    <string name="servers_refresh_libraries_sub">Memeriksa koneksi dan mengambil ulang daftar pustaka.</string>
+    <string name="servers_refreshing">Memeriksa…</string>
+    <string name="servers_refresh_ok">Terhubung. Daftar pustaka sudah terbaru.</string>
+    <string name="settings_phone_typing_title">Atau ketik di ponsel Anda</string>
+    <string name="settings_phone_typing_keyboard">Pindai kode, biarkan kolom ini terpilih, lalu ketik di papan ketik ponsel. Ponsel harus berada di jaringan yang sama.</string>
+    <string name="settings_confirm_disconnect_title">Putuskan %1$s?</string>
+    <string name="settings_confirm_disconnect_message">Fetch berhenti menyinkronkan dengannya di profil ini. Anda dapat menghubungkannya lagi kapan saja.</string>
+    <string name="youtube_sign_out_confirm_title">Keluar dari YouTube?</string>
+    <string name="youtube_sign_out_confirm_message">Langganan dan rekomendasi Anda tidak lagi ditampilkan. Anda dapat masuk lagi kapan saja.</string>
+    <string name="advanced_clear_cw_cache_confirm_title">Hapus cache Lanjutkan Menonton?</string>
+    <string name="advanced_clear_cw_cache_confirm_message">Gambar dan detail diambil ulang saat Beranda dimuat berikutnya. Progres Anda tetap disimpan.</string>
 </resources>

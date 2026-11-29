@@ -73,17 +73,11 @@ internal fun PlaybackStreamSelectionSection(
     SettingsActionRow(
         title = stringResource(R.string.autoplay_stream_selection),
         subtitle = null,
-        value = when (settings.streamAutoPlayMode) {
-            StreamAutoPlayMode.MANUAL -> stringResource(R.string.autoplay_mode_manual)
-            StreamAutoPlayMode.FIRST_STREAM -> stringResource(R.string.autoplay_mode_first)
-            StreamAutoPlayMode.REGEX_MATCH -> stringResource(R.string.autoplay_mode_regex)
-            StreamAutoPlayMode.BEST_MATCH -> stringResource(R.string.autoplay_mode_best)
-        },
+        value = streamAutoPlayModeLabel(settings.streamAutoPlayMode),
         onClick = { onOpenDialog(PlaybackDialog.STREAM_AUTO_PLAY_MODE) }
     )
 
     if (settings.streamAutoPlayMode == StreamAutoPlayMode.BEST_MATCH) {
-        PlaybackStreamRankingRows(settings, onUpdate, onOpenDialog)
         SettingsToggleRow(
             title = stringResource(R.string.autoplay_start_early_title),
             subtitle = stringResource(R.string.autoplay_start_early_sub),
@@ -105,6 +99,8 @@ internal fun PlaybackStreamSelectionSection(
                 onToggle = { onUpdate { setReadyCheckEnabled(!settings.readyCheckEnabled) } }
             )
         }
+        // The rules come after the mode's own toggles, under headings of their own (#902).
+        PlaybackStreamRankingRows(settings, onUpdate, onOpenDialog)
     }
 
     if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) {
@@ -426,18 +422,50 @@ private fun formatReuseCacheDuration(hours: Int): String {
     }
 }
 
+/** The mode's name, the same on the Essential and Advanced pages. */
 @Composable
-private fun StreamAutoPlayModeDialog(
+internal fun streamAutoPlayModeLabel(mode: StreamAutoPlayMode): String = when (mode) {
+    StreamAutoPlayMode.MANUAL -> stringResource(R.string.autoplay_mode_manual)
+    StreamAutoPlayMode.FIRST_STREAM -> stringResource(R.string.autoplay_mode_first)
+    StreamAutoPlayMode.REGEX_MATCH -> stringResource(R.string.autoplay_mode_regex)
+    StreamAutoPlayMode.BEST_MATCH -> stringResource(R.string.autoplay_mode_best)
+}
+
+/** The modes Essential offers. The others need rules only the Advanced page can set. */
+internal val ESSENTIAL_STREAM_AUTO_PLAY_MODES = listOf(StreamAutoPlayMode.BEST_MATCH, StreamAutoPlayMode.MANUAL)
+
+/**
+ * Picks the stream selection mode. With [essentialOnly], only [ESSENTIAL_STREAM_AUTO_PLAY_MODES]
+ * are offered, plus the current mode when the Advanced page set another, so it stays visible as the
+ * current value and opening the picker never changes it by itself.
+ */
+@Composable
+internal fun StreamAutoPlayModeDialog(
     selectedMode: StreamAutoPlayMode,
     onModeSelected: (StreamAutoPlayMode) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    essentialOnly: Boolean = false
 ) {
-    val options = listOf(
-        SettingsPickerOption(StreamAutoPlayMode.BEST_MATCH, stringResource(R.string.autoplay_mode_best), stringResource(R.string.autoplay_mode_best_desc)),
-        SettingsPickerOption(StreamAutoPlayMode.MANUAL, stringResource(R.string.autoplay_mode_manual), stringResource(R.string.autoplay_mode_manual_desc)),
-        SettingsPickerOption(StreamAutoPlayMode.FIRST_STREAM, stringResource(R.string.autoplay_mode_first), stringResource(R.string.autoplay_mode_first_desc)),
-        SettingsPickerOption(StreamAutoPlayMode.REGEX_MATCH, stringResource(R.string.autoplay_mode_regex), stringResource(R.string.autoplay_mode_regex_desc))
+    val descriptions = mapOf(
+        StreamAutoPlayMode.BEST_MATCH to stringResource(R.string.autoplay_mode_best_desc),
+        StreamAutoPlayMode.MANUAL to stringResource(R.string.autoplay_mode_manual_desc),
+        StreamAutoPlayMode.FIRST_STREAM to stringResource(R.string.autoplay_mode_first_desc),
+        StreamAutoPlayMode.REGEX_MATCH to stringResource(R.string.autoplay_mode_regex_desc)
     )
+    val advancedHint = stringResource(R.string.essential_stream_mode_advanced_hint)
+    val modes = when {
+        !essentialOnly -> descriptions.keys.toList()
+        selectedMode in ESSENTIAL_STREAM_AUTO_PLAY_MODES -> ESSENTIAL_STREAM_AUTO_PLAY_MODES
+        else -> ESSENTIAL_STREAM_AUTO_PLAY_MODES + selectedMode
+    }
+    val options = modes.map { mode ->
+        val advancedOnly = essentialOnly && mode !in ESSENTIAL_STREAM_AUTO_PLAY_MODES
+        SettingsPickerOption(
+            mode,
+            streamAutoPlayModeLabel(mode),
+            if (advancedOnly) "${descriptions.getValue(mode)} $advancedHint" else descriptions.getValue(mode)
+        )
+    }
 
     SettingsSingleChoiceDialog(
         title = stringResource(R.string.autoplay_stream_selection),
@@ -822,6 +850,7 @@ private fun StreamRegexDialog(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+                PhoneTypingHint()
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

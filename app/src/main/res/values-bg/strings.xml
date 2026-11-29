@@ -322,7 +322,6 @@
     <string name="about_subtitle">Информация за приложението, актуализации и правни връзки</string>
     <string name="about_version">Версия %1$s</string>
     <string name="about_check_updates">Провери за актуализации</string>
-    <string name="about_check_updates_subtitle">Изтегли най-новата версия</string>
     <string name="about_privacy_policy">Политика за поверителност</string>
     <string name="about_privacy_policy_subtitle">Виж нашата политика за поверителност</string>
     <string name="about_licenses_attributions">Лицензи и атрибути</string>
@@ -367,15 +366,10 @@
     <string name="essential_playback_basics">Основи на възпроизвеждането</string>
     <string name="essential_subtitles_and_audio">Субтитри и аудио</string>
     <string name="essential_stream_selection">Избор на поток</string>
-    <string name="stream_auto_play_first_stream">Първи поток</string>
-    <string name="stream_auto_play_manual_short">Ръчно</string>
-    <string name="stream_auto_play_smart_match">Умен подбор</string>
     <string name="essential_subtitle_language">Език на субтитрите</string>
     <string name="essential_audio_language">Език на аудиото</string>
-    <string name="audio_lang_media_default">По подразбиране на медията</string>
     <string name="essential_playback_header_title">Възпроизвеждане</string>
     <string name="essential_playback_header_subtitle">Просто възпроизвеждане, субтитри, аудио и P2P предпочитания.</string>
-    <string name="essential_stream_selection_subtitle">Избери ръчно или автоматично пусни първия наличен поток.</string>
     <string name="essential_autoplay_next_episode">Автоматично следващ епизод</string>
     <string name="essential_autoplay_next_episode_subtitle">Продължи към следващия епизод след края на потока.</string>
     <string name="external_auto_next_loading">Зареждане на следващия епизод…</string>
@@ -2393,7 +2387,6 @@
     <string name="parental_gate_open_support">%1$s няма собствен PIN, затова е нужен PIN на родител, за да се отвори, докато друг профил има родителски ограничения.</string>
     <string name="parental_lock_profiles_title">Заключване на профили без ограничения</string>
     <string name="parental_lock_profiles_subtitle">Докато някой профил има родителски ограничения, отварянето на профил без ограничения и без собствен PIN изисква PIN на %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Първо задай PIN на %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Да се заключат ли и другите профили?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s може да отвори %2$s и да заобиколи всички ограничения, тъй като нямат PIN. Fetch може вместо това да изисква PIN на %3$s, за да ги отвори.</string>
     <string name="parental_lock_profiles_offer_accept">Изисквай PIN на %1$s</string>

@@ -105,7 +105,7 @@ internal fun ProfileEditorPreferencesPanel(
             selectedLanguage = preferences.audioLanguage,
             showNoneOption = false,
             extraOptions = listOf(
-                AudioLanguageOption.DEFAULT to stringResource(R.string.audio_lang_media_default),
+                AudioLanguageOption.DEFAULT to stringResource(R.string.audio_lang_default),
                 AudioLanguageOption.DEVICE to stringResource(R.string.audio_lang_device),
                 AudioLanguageOption.ORIGINAL to stringResource(R.string.audio_lang_original)
             ),

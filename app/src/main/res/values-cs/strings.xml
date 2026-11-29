@@ -328,7 +328,6 @@
     <string name="about_subtitle">Informace o aplikaci, aktualizace a právní odkazy</string>
     <string name="about_version">Verze %1$s</string>
     <string name="about_check_updates">Zkontrolovat aktualizace</string>
-    <string name="about_check_updates_subtitle">Stáhnout nejnovější verzi</string>
     <string name="about_privacy_policy">Zásady ochrany osobních údajů</string>
     <string name="about_privacy_policy_subtitle">Zobrazit naše zásady ochrany osobních údajů</string>
     <string name="about_licenses_attributions">Licence a atribuce</string>
@@ -376,15 +375,10 @@
     <string name="essential_playback_basics">Základy přehrávání</string>
     <string name="essential_subtitles_and_audio">Titulky a zvuk</string>
     <string name="essential_stream_selection">Výběr streamu</string>
-    <string name="stream_auto_play_first_stream">První stream</string>
-    <string name="stream_auto_play_manual_short">Ručně</string>
-    <string name="stream_auto_play_smart_match">Chytrý výběr</string>
     <string name="essential_subtitle_language">Jazyk titulků</string>
     <string name="essential_audio_language">Jazyk zvuku</string>
-    <string name="audio_lang_media_default">Výchozí podle média</string>
     <string name="essential_playback_header_title">Přehrávání</string>
     <string name="essential_playback_header_subtitle">Jednoduché nastavení přehrávání, titulků, zvuku a P2P.</string>
-    <string name="essential_stream_selection_subtitle">Vyberte ručně, nebo automaticky přehrávejte první dostupný stream.</string>
     <string name="essential_autoplay_next_episode">Automaticky přehrát další epizodu</string>
     <string name="essential_autoplay_next_episode_subtitle">Po skončení streamu pokračovat další epizodou.</string>
     <string name="external_auto_next_loading">Načítání další epizody…</string>
@@ -2444,7 +2438,6 @@
     <string name="parental_gate_open_support">Profil %1$s nemá vlastní PIN, takže k jeho otevření je potřeba PIN rodiče, dokud má jiný profil rodičovská omezení.</string>
     <string name="parental_lock_profiles_title">Zamknout profily bez omezení</string>
     <string name="parental_lock_profiles_subtitle">Dokud má některý profil rodičovská omezení, otevření profilu bez omezení a bez vlastního PINu vyžaduje PIN profilu %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Nejprve nastavte PIN profilu %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Zamknout i ostatní profily?</string>
     <string name="parental_lock_profiles_offer_subtitle">Profil %1$s může otevřít %2$s a obejít všechna omezení, protože nemají PIN. Fetch může místo toho k jejich otevření vyžadovat PIN profilu %3$s.</string>
     <string name="parental_lock_profiles_offer_accept">Vyžadovat PIN profilu %1$s</string>

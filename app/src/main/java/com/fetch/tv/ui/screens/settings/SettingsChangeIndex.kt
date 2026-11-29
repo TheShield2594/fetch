@@ -43,6 +43,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     })
     add(rule(essential, R.string.sub_use_forced_subtitles) { it.subtitleStyle.useForcedSubtitles })
     add(rule(essential, R.string.essential_audio_language) { it.preferredAudioLanguage })
+    add(rule(essential, R.string.sub_show_subtitles) { it.subtitleStyle.mode })
     add(rule(essential, R.string.audio_decoder_priority) { it.decoderPriority })
     add(rule(essential, R.string.playback_afr_mode) { it.frameRateMatchingMode })
 
@@ -84,6 +85,15 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(streams, R.string.ranking_max_per_resolution) { it.streamRankingRules.maxPerResolution })
     add(rule(streams, R.string.ranking_hide_cam) { it.streamRankingRules.excludeCamAndTelesync })
     add(rule(streams, R.string.ranking_drop_undecodable) { it.streamRankingRules.dropUndecodable })
+    add(rule(streams, R.string.ranking_prefer_hdr) { it.streamRankingRules.preferHdr })
+    add(rule(streams, R.string.ranking_preferred_audio) { it.streamRankingRules.preferredAudio })
+    add(rule(streams, R.string.ranking_preferred_keywords) { it.streamRankingRules.preferredKeywords })
+    add(rule(streams, R.string.ranking_preferred_addons) { it.streamRankingRules.preferredAddons })
+    add(rule(streams, R.string.ranking_skip_dolby_vision) { it.streamRankingRules.excludeDolbyVision })
+    add(rule(streams, R.string.ranking_skip_hdr) { it.streamRankingRules.excludeHdr })
+    add(rule(streams, R.string.ranking_skip_3d) { it.streamRankingRules.exclude3d })
+    add(rule(streams, R.string.ranking_excluded_keywords) { it.streamRankingRules.excludedKeywords })
+    add(rule(streams, R.string.ranking_required_languages) { it.streamRankingRules.requiredLanguages })
 
     val upNext = SettingsCategory.PLAYBACK_STREAMS
     add(rule(upNext, R.string.autoplay_next_episode) { it.streamAutoPlayNextEpisodeEnabled })
@@ -118,11 +128,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
 
     val audio = SettingsCategory.PLAYBACK_AUDIO_SUBTITLES
     add(rule(audio, R.string.audio_preferred_lang) { it.preferredAudioLanguage })
-    // Audio and subtitles each have a "Secondary language" row, and the page holds both, so one
-    // rule covers the title for the two.
-    add(rule(audio, R.string.sub_secondary_lang) {
-        it.secondaryPreferredAudioLanguage to it.subtitleStyle.secondaryPreferredLanguage
-    })
+    add(rule(audio, R.string.audio_secondary_lang) { it.secondaryPreferredAudioLanguage })
     add(rule(audio, R.string.audio_skip_silence) { it.skipSilence })
     add(rule(audio, R.string.audio_remember_delay_per_device) { it.rememberAudioDelayPerDevice })
     add(rule(audio, R.string.audio_decoder_priority) { it.decoderPriority })
@@ -133,9 +139,11 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(audio, R.string.audio_force_optical_passthrough) { it.forceOpticalPassthrough })
 
     val subtitles = SettingsCategory.PLAYBACK_AUDIO_SUBTITLES
+    add(rule(subtitles, R.string.sub_show_subtitles) { it.subtitleStyle.mode })
     add(rule(subtitles, R.string.sub_preferred_lang) {
         it.subtitleStyle.preferredLanguage to it.subtitleStyle.isPreferredLanguageSystemDefault
     })
+    add(rule(subtitles, R.string.sub_secondary_lang) { it.subtitleStyle.secondaryPreferredLanguage })
     add(rule(subtitles, R.string.sub_use_forced_subtitles) { it.subtitleStyle.useForcedSubtitles })
     add(rule(subtitles, R.string.sub_show_only_preferred_languages) { it.subtitleStyle.showOnlyPreferredLanguages })
     add(rule(subtitles, R.string.sub_strip_sdh) { it.subtitleStyle.stripSdh })

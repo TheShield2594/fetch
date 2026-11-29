@@ -181,7 +181,6 @@
     <string name="about_subtitle">ऐप जानकारी, अपडेट और कानूनी लिंक</string>
     <string name="about_version">वर्ज़न %1$s</string>
     <string name="about_check_updates">अपडेट जांचें</string>
-    <string name="about_check_updates_subtitle">नवीनतम रिलीज़ डाउनलोड करें</string>
     <string name="about_privacy_policy">प्राइवेसी पॉलिसी</string>
     <string name="about_privacy_policy_subtitle">हमारी प्राइवेसी पॉलिसी देखें</string>
 
@@ -1218,7 +1217,6 @@
     <string name="parental_gate_open_support">%1$s का अपना कोई PIN नहीं है, इसलिए जब तक किसी दूसरी प्रोफाइल पर पैरेंटल सीमाएँ हैं, इसे खोलने के लिए अभिभावक का PIN चाहिए।</string>
     <string name="parental_lock_profiles_title">बिना सीमाओं वाली प्रोफाइल लॉक करें</string>
     <string name="parental_lock_profiles_subtitle">जब किसी प्रोफाइल पर पैरेंटल सीमाएँ हों, तो बिना सीमाओं और बिना अपने PIN वाली प्रोफाइल खोलने के लिए %1$s का PIN चाहिए।</string>
-    <string name="parental_lock_profiles_needs_pin">पहले %1$s पर PIN सेट करें।</string>
     <string name="parental_lock_profiles_offer_title">बाकी प्रोफाइल भी लॉक करें?</string>
     <string name="parental_lock_profiles_offer_subtitle">%1$s, %2$s को खोलकर हर सीमा से बच सकता है, क्योंकि उन पर कोई PIN नहीं है। इसके बजाय Fetch उन्हें खोलने के लिए %3$s का PIN माँग सकता है।</string>
     <string name="parental_lock_profiles_offer_accept">%1$s का PIN माँगें</string>

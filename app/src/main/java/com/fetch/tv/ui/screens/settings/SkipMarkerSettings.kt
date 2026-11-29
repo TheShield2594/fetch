@@ -94,10 +94,9 @@ internal fun SkipMarkerSettingsGroup(
     // Reset whenever a dialog opens or closes, so an old error never shows on a fresh dialog.
     var serverInvalid by remember(editing) { mutableStateOf(false) }
 
-    SettingsGroupCard(
-        modifier = Modifier.fillMaxWidth(),
-        title = stringResource(R.string.advanced_section_skip_markers)
-    ) {
+    // Under Player › Skip segments, next to the other skip settings, rather than in Advanced (#902).
+    SettingsSectionLabel(text = stringResource(R.string.advanced_section_skip_markers))
+    run {
         SettingsActionRow(
             title = stringResource(R.string.advanced_introdb_server),
             subtitle = stringResource(R.string.advanced_introdb_server_subtitle),
@@ -177,6 +176,9 @@ private fun SettingsTextInputDialog(
     onValueEdited: () -> Unit = {}
 ) {
     var value by remember(initialValue) { mutableStateOf(initialValue) }
+    // A masked value can be shown to check it before saving (#900).
+    val masked = visualTransformation != VisualTransformation.None
+    var revealed by remember { mutableStateOf(false) }
     var isInputFocused by remember { mutableStateOf(false) }
     val inputFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -222,7 +224,7 @@ private fun SettingsTextInputDialog(
                                 event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
                         },
                     singleLine = true,
-                    visualTransformation = visualTransformation,
+                    visualTransformation = if (revealed) VisualTransformation.None else visualTransformation,
                     keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
@@ -248,8 +250,16 @@ private fun SettingsTextInputDialog(
         }
 
         SettingsInputErrorText(errorMessage)
+        PhoneTypingHint()
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            if (masked) {
+                SettingsDialogActionButton(
+                    text = stringResource(if (revealed) R.string.action_hide_secret else R.string.action_show_secret),
+                    onClick = { revealed = !revealed }
+                )
+                Spacer(modifier = Modifier.weight(1f))
+            }
             Button(
                 onClick = onDismiss,
                 colors = ButtonDefaults.colors(

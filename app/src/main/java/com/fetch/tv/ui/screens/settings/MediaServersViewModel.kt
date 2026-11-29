@@ -178,16 +178,18 @@ class MediaServersViewModel @Inject constructor(
         onConnected(connection)
     }
 
-    fun refreshLibraries(connectionId: String, onFailure: (ServerFailure) -> Unit) {
+    /** Refreshes the server's libraries; [onResult] gets null on success, so both outcomes show (#901). */
+    fun refreshLibraries(connectionId: String, onResult: (ServerFailure?) -> Unit) {
         if (mutableRefreshing.value != null) return
         mutableRefreshing.value = connectionId
         viewModelScope.launch {
             try {
                 repository.refreshLibraries(connectionId)
+                onResult(null)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                onFailure(error.serverFailure())
+                onResult(error.serverFailure())
             } finally {
                 mutableRefreshing.value = null
             }

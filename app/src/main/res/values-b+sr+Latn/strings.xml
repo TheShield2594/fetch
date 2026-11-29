@@ -370,7 +370,6 @@
     <string name="about_update_channel_title">Kanal ažuriranja</string>
     <string name="about_update_channel_subtitle">Izaberite vrstu ažuriranja aplikacije koje želite da primate</string>
     <string name="about_check_updates">Proveri ažuriranja</string>
-    <string name="about_check_updates_subtitle">Preuzmi najnovije izdanje</string>
     <string name="update_channel_stable">Stabilno</string>
     <string name="update_channel_beta">Beta</string>
     <string name="update_channel_dialog_subtitle">Izaberite vrstu ažuriranja koju želite da primate</string>
@@ -447,15 +446,10 @@
     <string name="essential_playback_basics">Osnove reprodukcije</string>
     <string name="essential_subtitles_and_audio">Titlovi i zvuk</string>
     <string name="essential_stream_selection">Izbor strima</string>
-    <string name="stream_auto_play_first_stream">Prvi strim</string>
-    <string name="stream_auto_play_manual_short">Ručno</string>
-    <string name="stream_auto_play_smart_match">Pametno podudaranje</string>
     <string name="essential_subtitle_language">Jezik titlova</string>
     <string name="essential_audio_language">Jezik zvuka</string>
-    <string name="audio_lang_media_default">Podrazumevano za medij</string>
     <string name="essential_playback_header_title">Reprodukcija</string>
     <string name="essential_playback_header_subtitle">Jednostavne preferencije za reprodukciju, titlove, zvuk i P2P.</string>
-    <string name="essential_stream_selection_subtitle">Izaberite ručno ili automatski pustite prvi dostupni strim.</string>
     <string name="essential_autoplay_next_episode">Automatski pusti sledeću epizodu</string>
     <string name="essential_autoplay_next_episode_subtitle">Nastavite na sledeću epizodu nakon što se strim završi.</string>
     <string name="external_auto_next_loading">Učitavanje sledeće epizode…</string>
@@ -2673,7 +2667,6 @@
     <string name="parental_gate_open_support">Profil %1$s nema sopstveni PIN, pa je za njegovo otvaranje potreban PIN roditelja dok drugi profil ima roditeljska ograničenja.</string>
     <string name="parental_lock_profiles_title">Zaključaj profile bez ograničenja</string>
     <string name="parental_lock_profiles_subtitle">Dok neki profil ima roditeljska ograničenja, za otvaranje profila bez ograničenja i bez sopstvenog PIN-a potreban je PIN profila %1$s.</string>
-    <string name="parental_lock_profiles_needs_pin">Prvo podesite PIN na profilu %1$s.</string>
     <string name="parental_lock_profiles_offer_title">Zaključati i ostale profile?</string>
     <string name="parental_lock_profiles_offer_subtitle">Profil %1$s može da otvori %2$s i zaobiđe sva ograničenja, jer nemaju PIN. Fetch umesto toga može da traži PIN profila %3$s za njihovo otvaranje.</string>
     <string name="parental_lock_profiles_offer_accept">Traži PIN profila %1$s</string>

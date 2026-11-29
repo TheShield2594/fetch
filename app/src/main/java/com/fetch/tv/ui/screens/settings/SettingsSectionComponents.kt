@@ -20,6 +20,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.runtime.Composable
+import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +83,42 @@ internal fun SettingsCollapsibleSection(
             SettingsGroupCard(modifier = Modifier.padding(start = FetchTheme.spacing.lg)) {
                 content()
             }
+        }
+    }
+}
+
+/**
+ * The heading of a page's section, the upper of the two heading levels (#897). In-section
+ * sub-headings use [SettingsSectionLabel], which is smaller, upper case and quieter.
+ */
+@Composable
+internal fun SettingsSectionHeading(
+    text: String,
+    modifier: Modifier = Modifier,
+    description: String? = null
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                start = SettingsRowContentInset,
+                end = SettingsRowContentInset,
+                top = FetchTheme.spacing.lg,
+                bottom = FetchTheme.spacing.xs
+            ),
+        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xxs)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            color = FetchTheme.colors.TextPrimary
+        )
+        if (!description.isNullOrBlank()) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.TextSecondary
+            )
         }
     }
 }
@@ -162,6 +200,42 @@ internal fun SettingsRailHeading(text: String, first: Boolean) {
     )
 }
 
+/**
+ * The one confirmation for an action that can't be undone (#900): Cancel takes focus, so OK pressed
+ * by habit changes nothing, and the action itself is in the error tone. Back cancels.
+ */
+@Composable
+internal fun SettingsConfirmDialog(
+    // Not "title": a confirmation is not a row, so settings search does not list it.
+    heading: String,
+    message: String?,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val cancelFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { cancelFocusRequester.requestFocusAfterFrames() }
+    FetchDialog(
+        onDismiss = onDismiss,
+        title = heading,
+        subtitle = message,
+        suppressFirstKeyUp = false
+    ) {
+        SettingsDialogActionRow {
+            SettingsDialogActionButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismiss,
+                modifier = Modifier.focusRequester(cancelFocusRequester)
+            )
+            SettingsDialogActionButton(
+                text = confirmText,
+                onClick = onConfirm,
+                destructive = true
+            )
+        }
+    }
+}
+
 @Composable
 internal fun SettingsResetButton(
     text: String,
@@ -174,26 +248,16 @@ internal fun SettingsResetButton(
     // A reset overwrites several tuned values at once and has no undo, so it asks first.
     var confirming by remember { mutableStateOf(false) }
     if (confirming) {
-        FetchDialog(
-            onDismiss = { confirming = false },
-            title = confirmTitle,
-            subtitle = stringResource(R.string.settings_reset_confirm_message)
-        ) {
-            SettingsDialogActionRow {
-                SettingsDialogActionButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { confirming = false }
-                )
-                SettingsDialogActionButton(
-                    text = stringResource(R.string.settings_reset_confirm_action),
-                    onClick = {
-                        confirming = false
-                        onConfirm()
-                    },
-                    destructive = true
-                )
-            }
-        }
+        SettingsConfirmDialog(
+            heading = confirmTitle,
+            message = stringResource(R.string.settings_reset_confirm_message),
+            confirmText = stringResource(R.string.settings_reset_confirm_action),
+            onConfirm = {
+                confirming = false
+                onConfirm()
+            },
+            onDismiss = { confirming = false }
+        )
     }
     Button(
         onClick = { confirming = true },
@@ -201,7 +265,7 @@ internal fun SettingsResetButton(
         shape = ButtonDefaults.shape(shape = shape),
         colors = ButtonDefaults.colors(
             containerColor = FetchTheme.colors.Background,
-            focusedContainerColor = FetchTheme.colors.Background
+            focusedContainerColor = FetchTheme.colors.FocusBackground
         ),
         border = ButtonDefaults.border(
             focusedBorder = Border(

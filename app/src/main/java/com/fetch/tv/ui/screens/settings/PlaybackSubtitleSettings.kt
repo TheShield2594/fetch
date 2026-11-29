@@ -22,6 +22,7 @@ import com.fetch.tv.data.local.AVAILABLE_SUBTITLE_LANGUAGES
 import com.fetch.tv.data.local.LibassRenderType
 import com.fetch.tv.data.local.PlayerPreference
 import com.fetch.tv.data.local.PlayerSettings
+import com.fetch.tv.data.local.SubtitleMode
 import com.fetch.tv.data.local.SubtitleLanguageOption
 import com.fetch.tv.data.local.SubtitleStyleSettings
 import com.fetch.tv.data.local.displayName
@@ -72,6 +73,38 @@ private fun SubtitleColorPreview(text: Color, background: Color, outline: Color?
     }
 }
 
+/**
+ * Auto, Off or On (#902): the default the player's subtitle overlay switches between, set here too
+ * rather than only from inside a video. The line under it says what the chosen mode does.
+ */
+@Composable
+internal fun SubtitleModeRow(
+    mode: SubtitleMode,
+    onSelected: (SubtitleMode) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    SettingsSegmentedRow(
+        title = stringResource(R.string.sub_show_subtitles),
+        options = listOf(
+            SettingsSegment(SubtitleMode.AUTO, stringResource(R.string.subtitle_mode_auto)),
+            SettingsSegment(SubtitleMode.OFF, stringResource(R.string.subtitle_mode_off)),
+            SettingsSegment(SubtitleMode.ON, stringResource(R.string.subtitle_mode_on))
+        ),
+        selected = mode,
+        onSelected = onSelected,
+        subtitle = stringResource(
+            when (mode) {
+                SubtitleMode.AUTO -> R.string.subtitle_mode_auto_hint
+                SubtitleMode.OFF -> R.string.subtitle_mode_off_hint
+                SubtitleMode.ON -> R.string.subtitle_mode_on_hint
+            }
+        ),
+        enabled = enabled,
+        modifier = modifier
+    )
+}
+
 @Composable
 internal fun PlaybackSubtitlesSection(
     settings: PlayerSettings,
@@ -96,6 +129,11 @@ internal fun PlaybackSubtitlesSection(
     }
 
     SettingsSectionLabel(text = stringResource(R.string.sub_languages_label))
+    SubtitleModeRow(
+        mode = style.mode,
+        onSelected = { mode -> onUpdate { setSubtitleMode(mode) } },
+        enabled = languageSelectionEnabled
+    )
     SettingsActionRow(
         title = stringResource(R.string.sub_preferred_lang),
         subtitle = null,
@@ -169,7 +207,8 @@ internal fun PlaybackSubtitlesSection(
         maxValue = 50,
         step = 1,
         onValueChange = { offset -> onUpdate { setSubtitleVerticalOffset(offset) } },
-        enabled = enabled
+        enabled = enabled,
+        formatValue = { "$it%" }
     )
     SettingsToggleRow(
         title = stringResource(R.string.sub_bold),

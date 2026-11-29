@@ -39,6 +39,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.input.key.onKeyEvent
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -306,7 +310,7 @@ private fun AttributionDetailRow(
                 .heightIn(min = 76.dp),
             colors = CardDefaults.colors(
                 containerColor = FetchTheme.colors.Background,
-                focusedContainerColor = FetchTheme.colors.Background
+                focusedContainerColor = FetchTheme.colors.FocusBackground
             ),
             border = CardDefaults.border(
                 focusedBorder = Border(
@@ -370,40 +374,71 @@ private fun AttributionDetailRow(
 }
 
 /**
- * A bundled licence text, one focusable block per paragraph so a remote can step through
- * texts longer than the screen.
+ * A bundled licence text as one focus stop (#901): Up and Down scroll it while there is more to
+ * read, and move on past it at either end, instead of every paragraph being its own stop.
  */
 @Composable
 private fun LicenseText(@RawRes resId: Int) {
     val resources = LocalResources.current
-    val paragraphs = remember(resources, resId) {
+    val text = remember(resources, resId) {
         runCatching {
             resources.openRawResource(resId).bufferedReader().use { it.readText() }
         }.getOrDefault("")
             .split(Regex("\\n\\s*\\n"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
+            .joinToString("\n\n")
     }
-    Column(
+    if (text.isEmpty()) return
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val maxHeight = FetchTheme.sizes.settings.textBlockMaxHeight
+    // Half the block per press, so each press keeps some of what was just read in view.
+    val stepPx = with(LocalDensity.current) { maxHeight.toPx() / 2 }
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(FetchTheme.radii.sm)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = FetchTheme.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
-    ) {
-        paragraphs.forEach { paragraph ->
-            var focused by remember { mutableStateOf(false) }
-            Text(
-                text = paragraph,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (focused) FetchTheme.colors.TextPrimary else FetchTheme.colors.TextTertiary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { focused = it.isFocused }
-                    .focusable()
+            .padding(horizontal = FetchTheme.spacing.lg)
+            .heightIn(max = maxHeight)
+            .clip(shape)
+            .border(
+                width = FetchTheme.strokes.focus,
+                color = if (focused) FetchTheme.colors.FocusRing else Color.Transparent,
+                shape = shape
             )
-        }
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent { event ->
+                if (event.nativeKeyEvent.action != android.view.KeyEvent.ACTION_DOWN) return@onKeyEvent false
+                when (event.nativeKeyEvent.keyCode) {
+                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> if (scrollState.value < scrollState.maxValue) {
+                        scope.launch { scrollState.animateScrollBy(stepPx) }
+                        true
+                    } else {
+                        false
+                    }
+                    android.view.KeyEvent.KEYCODE_DPAD_UP -> if (scrollState.value > 0) {
+                        scope.launch { scrollState.animateScrollBy(-stepPx) }
+                        true
+                    } else {
+                        false
+                    }
+                    else -> false
+                }
+            }
+            .focusable()
+            .verticalScroll(scrollState)
+            .padding(FetchTheme.spacing.sm)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (focused) FetchTheme.colors.TextPrimary else FetchTheme.colors.TextSecondary
+        )
     }
 }
+
 
 @Composable
 private fun AttributionLogo(

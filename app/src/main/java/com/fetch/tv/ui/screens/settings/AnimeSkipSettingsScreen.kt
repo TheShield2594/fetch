@@ -208,6 +208,7 @@ private fun AnimeSkipClientIdDialog(
         }
 
         SettingsInputErrorText(if (showInvalid) stringResource(R.string.animeskip_invalid_client_id) else null)
+        PhoneTypingHint()
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Button(

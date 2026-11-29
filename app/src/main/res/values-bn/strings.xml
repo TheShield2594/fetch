@@ -352,7 +352,6 @@
     <string name="about_update_channel_title">চ্যানেল আপডেট করুন</string>
     <string name="about_update_channel_subtitle">পাওয়ার জন্য অ্যাপ আপডেটের ধরন বাছুন</string>
     <string name="about_check_updates">আপডেটের জন্য চেক করুন</string>
-    <string name="about_check_updates_subtitle">সর্বশেষ রিলিজ ডাউনলোড করুন</string>
     <string name="update_channel_stable">স্থির</string>
     <string name="update_channel_beta">বেটা</string>
     <string name="update_channel_dialog_subtitle">আপনি কী ধরনের আপডেট পেতে চান তা বেছে নিন</string>
@@ -428,15 +427,10 @@
     <string name="essential_playback_basics">প্লেব্যাক বেসিক</string>
     <string name="essential_subtitles_and_audio">সাবটাইটেল এবং অডিও</string>
     <string name="essential_stream_selection">স্ট্রিম সিলেকশন</string>
-    <string name="stream_auto_play_first_stream">প্রথম স্ট্রিম</string>
-    <string name="stream_auto_play_manual_short">ম্যানুয়াল</string>
-    <string name="stream_auto_play_smart_match">স্মার্ট ম্যাচ</string>
     <string name="essential_subtitle_language">সাবটাইটেলের ভাষা</string>
     <string name="essential_audio_language">অডিওর ভাষা</string>
-    <string name="audio_lang_media_default">মিডিয়া ডিফল্ট</string>
     <string name="essential_playback_header_title">প্লেব্যাক</string>
     <string name="essential_playback_header_subtitle">সাধারণ প্লেব্যাক, সাবটাইটেল, অডিও এবং P2P প্রেফারেন্স।</string>
-    <string name="essential_stream_selection_subtitle">ম্যানুয়ালি বেছে নিন অথবা প্রথম অ্যাভেইলেবল স্ট্রিমটি অটোপ্লে করুন।</string>
     <string name="essential_autoplay_next_episode">অটো-প্লে পরবর্তী এপিসোড</string>
     <string name="essential_autoplay_next_episode_subtitle">একটি স্ট্রিম শেষ হওয়ার পর পরবর্তী এপিসোডে চালিয়ে যান।</string>
     <string name="external_auto_next_loading">পরবর্তী এপিসোড লোড হচ্ছে…</string>
@@ -2599,7 +2593,6 @@
     <string name="parental_gate_open_support">%1$s-এর নিজস্ব পিন নেই, তাই অন্য কোনো প্রোফাইলে প্যারেন্টাল লিমিট থাকা অবস্থায় এটি খুলতে একজন অভিভাবকের পিন প্রয়োজন।</string>
     <string name="parental_lock_profiles_title">লিমিট ছাড়া প্রোফাইলগুলো লক করুন</string>
     <string name="parental_lock_profiles_subtitle">কোনো প্রোফাইলে প্যারেন্টাল লিমিট থাকলে, লিমিট ও নিজস্ব পিন ছাড়া কোনো প্রোফাইল খুলতে %1$s-এর পিন লাগবে।</string>
-    <string name="parental_lock_profiles_needs_pin">আগে %1$s-এ একটি পিন সেট করুন।</string>
     <string name="parental_lock_profiles_offer_title">অন্য প্রোফাইলগুলোও লক করবেন?</string>
     <string name="parental_lock_profiles_offer_subtitle">%2$s-এর কোনো পিন না থাকায় %1$s সেগুলো খুলে সব লিমিট এড়িয়ে যেতে পারে। এর বদলে সেগুলো খুলতে Fetch %3$s-এর পিন চাইতে পারে।</string>
     <string name="parental_lock_profiles_offer_accept">%1$s-এর পিন চান</string>

@@ -366,7 +366,6 @@
     <string name="about_update_channel_title">更新通道</string>
     <string name="about_update_channel_subtitle">选择要接收的应用更新类型</string>
     <string name="about_check_updates">检查更新</string>
-    <string name="about_check_updates_subtitle">下载最新版本</string>
     <string name="update_channel_stable">稳定版</string>
     <string name="update_channel_beta">测试版</string>
     <string name="update_channel_dialog_subtitle">选择您要接收的更新类型</string>
@@ -444,15 +443,10 @@
     <string name="essential_playback_basics">播放基础</string>
     <string name="essential_subtitles_and_audio">字幕与音频</string>
     <string name="essential_stream_selection">流选择</string>
-    <string name="stream_auto_play_first_stream">第一个流</string>
-    <string name="stream_auto_play_manual_short">手动</string>
-    <string name="stream_auto_play_smart_match">智能匹配</string>
     <string name="essential_subtitle_language">字幕语言</string>
     <string name="essential_audio_language">音频语言</string>
-    <string name="audio_lang_media_default">媒体默认</string>
     <string name="essential_playback_header_title">播放</string>
     <string name="essential_playback_header_subtitle">简易播放、字幕、音频和 P2P 偏好设置。</string>
-    <string name="essential_stream_selection_subtitle">手动选择或自动播放第一个可用流。</string>
     <string name="essential_autoplay_next_episode">自动播放下一集</string>
     <string name="essential_autoplay_next_episode_subtitle">在流播放结束后继续播放下一集。</string>
     <string name="external_auto_next_loading">正在加载下一集…</string>
@@ -2724,7 +2718,6 @@
     <string name="parental_gate_open_support">%1$s 没有自己的 PIN，因此在其他个人资料设有家长限制时，需要家长的 PIN 才能打开。</string>
     <string name="parental_lock_profiles_title">锁定无限制的个人资料</string>
     <string name="parental_lock_profiles_subtitle">当有个人资料设有家长限制时，打开无限制且没有自己 PIN 的个人资料需要 %1$s 的 PIN。</string>
-    <string name="parental_lock_profiles_needs_pin">请先为 %1$s 设置 PIN。</string>
     <string name="parental_lock_profiles_offer_title">同时锁定其他个人资料？</string>
     <string name="parental_lock_profiles_offer_subtitle">由于 %2$s 没有 PIN，%1$s 可以打开它们并绕过所有限制。Fetch 可以改为要求输入 %3$s 的 PIN 才能打开。</string>
     <string name="parental_lock_profiles_offer_accept">要求输入 %1$s 的 PIN</string>

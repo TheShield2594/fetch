@@ -29,7 +29,13 @@ data class FetchControlSizes(
 @Immutable
 data class FetchSettingsSizes(
     val railWidth: Dp,
-    val rowMinHeight: Dp
+    val rowMinHeight: Dp,
+    /** A code beside a text field, read from the sofa: big enough to scan, small enough to share the dialog. */
+    val qrInline: Dp,
+    /** A code that is the dialog's content. */
+    val qrStandalone: Dp,
+    /** A long block of text (a licence) read in place, scrolled with Up and Down. */
+    val textBlockMaxHeight: Dp
 )
 
 @Immutable
@@ -52,7 +58,10 @@ object FetchSizes {
         ),
         settings = FetchSettingsSizes(
             railWidth = 220.dp,
-            rowMinHeight = 64.dp
+            rowMinHeight = 64.dp,
+            qrInline = 112.dp,
+            qrStandalone = 180.dp,
+            textBlockMaxHeight = 320.dp
         )
     )
 }

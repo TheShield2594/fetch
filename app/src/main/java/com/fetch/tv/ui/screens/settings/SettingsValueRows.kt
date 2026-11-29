@@ -70,7 +70,15 @@ internal fun SliderSettingsItem(
     subtitle: String? = null,
     onFocused: () -> Unit = {},
     enabled: Boolean = true,
+    /**
+     * Formats a value for the list OK opens. Without it OK does nothing; give it to a slider with
+     * many steps, so a far value is one pick away (#901).
+     */
+    formatValue: ((Int) -> String)? = null,
+    /** The OK list doubles from the minimum, for sizes, instead of splitting the range evenly. */
+    geometricPresets: Boolean = false,
 ) {
+    var showPresets by remember { mutableStateOf(false) }
     val span = (maxValue - minValue).toFloat()
     val progress = if (span > 0f) (value - minValue).toFloat() / span else 0f
 
@@ -92,17 +100,34 @@ internal fun SliderSettingsItem(
                 else (minValue + stepCount * step).coerceIn(minValue, maxValue)
             if (newValue != value) onValueChange(newValue)
         },
-        onDecrease = {
-            val newValue = (value - step).coerceAtLeast(minValue)
+        onDecrease = { steps ->
+            val newValue = sliderSteppedValue(value, step, -steps, minValue, maxValue)
             if (newValue != value) onValueChange(newValue)
         },
-        onIncrease = {
-            val newValue = (value + step).coerceAtMost(maxValue)
+        onIncrease = { steps ->
+            val newValue = sliderSteppedValue(value, step, steps, minValue, maxValue)
             if (newValue != value) onValueChange(newValue)
         },
+        onClick = if (formatValue != null) ({ showPresets = true }) else null,
         onFocused = onFocused,
         modifier = modifier
     )
+
+    if (showPresets && formatValue != null) {
+        val presets = remember(minValue, maxValue, step, geometricPresets, value) {
+            (sliderPresets(minValue, maxValue, step, geometricPresets) + value).distinct().sorted()
+        }
+        SettingsSingleChoiceDialog(
+            title = title,
+            options = presets.map { SettingsPickerOption(it, formatValue(it)) },
+            selectedValue = value,
+            onOptionSelected = { picked ->
+                showPresets = false
+                if (picked != value) onValueChange(picked)
+            },
+            onDismiss = { showPresets = false }
+        )
+    }
 }
 
 @Composable
@@ -138,14 +163,15 @@ internal fun SliderSettingsItem(
             val newValue = values[target.roundToInt().coerceIn(0, lastIndex)]
             if (newValue != selected) onValueChange(newValue)
         },
-        onDecrease = {
-            val newValue = values[(index - 1).coerceAtLeast(0)]
+        onDecrease = { steps ->
+            val newValue = values[(index - steps).coerceAtLeast(0)]
             if (newValue != selected) onValueChange(newValue)
         },
-        onIncrease = {
-            val newValue = values[(index + 1).coerceAtMost(lastIndex)]
+        onIncrease = { steps ->
+            val newValue = values[(index + steps).coerceAtMost(lastIndex)]
             if (newValue != selected) onValueChange(newValue)
         },
+        onClick = null,
         onFocused = onFocused,
         modifier = modifier
     )
@@ -160,8 +186,11 @@ private fun SliderSettingsItemLayout(
     progressFraction: Float,
     rangeInfo: ProgressBarRangeInfo,
     onSetProgress: (Float) -> Unit,
-    onDecrease: () -> Unit,
-    onIncrease: () -> Unit,
+    /** Moves the value down or up by the given number of steps. */
+    onDecrease: (Int) -> Unit,
+    onIncrease: (Int) -> Unit,
+    /** What OK does; null when OK has nothing to open. */
+    onClick: (() -> Unit)?,
     onFocused: () -> Unit,
     modifier: Modifier
 ) {
@@ -171,7 +200,7 @@ private fun SliderSettingsItemLayout(
     val shape = settingsTallRowShape()
 
     Card(
-        onClick = { },
+        onClick = { if (enabled) onClick?.invoke() },
         modifier = modifier
             .settingsRowTarget(title)
             .fillMaxWidth()
@@ -185,13 +214,15 @@ private fun SliderSettingsItemLayout(
             .onKeyEvent { event ->
                 if (!enabled) return@onKeyEvent false
                 if (event.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
+                // Holding the key speeds up, so a long range doesn't take hundreds of presses.
+                val steps = sliderStepMultiplier(event.nativeKeyEvent.repeatCount)
                 when (event.nativeKeyEvent.keyCode) {
                     KeyEvent.KEYCODE_DPAD_LEFT -> {
-                        if (isRtl) onIncrease() else onDecrease()
+                        if (isRtl) onIncrease(steps) else onDecrease(steps)
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                        if (isRtl) onDecrease() else onIncrease()
+                        if (isRtl) onDecrease(steps) else onIncrease(steps)
                         true
                     }
                     else -> false
@@ -258,7 +289,7 @@ private fun SliderSettingsItemLayout(
                 horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                SliderStepIcon(icon = Icons.Default.Remove, enabled = enabled, onTap = onDecrease)
+                SliderStepIcon(icon = Icons.Default.Remove, enabled = enabled, onTap = { onDecrease(1) })
 
                 Box(
                     modifier = Modifier
@@ -276,7 +307,7 @@ private fun SliderSettingsItemLayout(
                     )
                 }
 
-                SliderStepIcon(icon = Icons.Default.Add, enabled = enabled, onTap = onIncrease)
+                SliderStepIcon(icon = Icons.Default.Add, enabled = enabled, onTap = { onIncrease(1) })
             }
         }
     }

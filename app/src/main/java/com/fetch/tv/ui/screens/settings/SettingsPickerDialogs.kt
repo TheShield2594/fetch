@@ -72,12 +72,9 @@ internal fun LanguageSelectionDialog(
     onDismiss: () -> Unit
 ) {
     val tmdbTitle = stringResource(R.string.tmdb_language_dialog_title)
-    val sortedLanguages = remember {
-        val baseList = if (title == tmdbTitle) AVAILABLE_TMDB_LANGUAGES else AVAILABLE_SUBTITLE_LANGUAGES
-        baseList.sortedBy { it.displayName.lowercase() }
-    }
+    val baseList = if (title == tmdbTitle) AVAILABLE_TMDB_LANGUAGES else AVAILABLE_SUBTITLE_LANGUAGES
     val originalHint = stringResource(R.string.audio_lang_original_hint)
-    val languageOptions: List<SettingsPickerOption<String?>> = buildList {
+    val leading: List<SettingsPickerOption<String?>> = buildList {
         if (showNoneOption) {
             add(SettingsPickerOption(null, stringResource(R.string.action_none)))
         }
@@ -85,22 +82,66 @@ internal fun LanguageSelectionDialog(
             add(SettingsPickerOption(
                 code, name,
                 description = if (code == AudioLanguageOption.ORIGINAL) originalHint else null,
-                trailing = if (code == AudioLanguageOption.ORIGINAL) null else code.uppercase()
+                // Extras are modes such as "System", not languages, so they show no code.
+                trailing = null
             ))
         }
-        sortedLanguages.forEach { language ->
-            add(SettingsPickerOption(language.code, language.displayName, trailing = language.code.uppercase()))
-        }
     }
+    LanguagePickerDialog(
+        title = title,
+        leading = leading,
+        languages = baseList.map { it.code to it.displayName },
+        selectedValue = selectedLanguage,
+        onOptionSelected = onLanguageSelected,
+        onDismiss = onDismiss
+    )
+}
+
+/**
+ * A picker of about 85 languages that a remote can get through (#901): [leading] rows (None,
+ * System, Original) first, then the current pick and the device's own language pinned, then A to Z
+ * with fast-forward / rewind jumping a letter at a time, in a list tall enough to show a screenful.
+ */
+@Composable
+internal fun LanguagePickerDialog(
+    title: String,
+    leading: List<SettingsPickerOption<String?>>,
+    languages: List<Pair<String, String>>,
+    selectedValue: String?,
+    onOptionSelected: (String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val deviceLanguage = remember {
+        android.content.res.Resources.getSystem().configuration.locales.takeIf { !it.isEmpty }?.get(0)?.toLanguageTag()
+    }
+    val names = remember(languages) { languages.toMap() }
+    val order = remember(languages, selectedValue, deviceLanguage) {
+        val sorted = languages.sortedBy { it.second.lowercase() }.map { it.first }
+        pinnedLanguageOrder(sorted, selectedValue, deviceLanguage)
+    }
+    val deviceHint = stringResource(R.string.settings_language_device_hint)
+    val options: List<SettingsPickerOption<String?>> = leading + order.codes.mapIndexed { index, code ->
+        val isDevice = index < order.pinned && !code.equals(selectedValue, ignoreCase = true)
+        SettingsPickerOption<String?>(
+            code,
+            names.getValue(code),
+            description = if (isDevice) deviceHint else null,
+            trailing = code.uppercase()
+        )
+    }
+    val letters: List<Char?> = List(leading.size + order.pinned) { null } +
+        order.codes.drop(order.pinned).map { jumpLetter(names.getValue(it)) }
 
     SettingsSingleChoiceDialog(
         title = title,
-        options = languageOptions,
-        selectedValue = selectedLanguage,
-        onOptionSelected = onLanguageSelected,
+        subtitle = stringResource(R.string.settings_picker_letter_jump_hint),
+        options = options,
+        selectedValue = selectedValue,
+        onOptionSelected = onOptionSelected,
         onDismiss = onDismiss,
-        width = 400.dp,
-        maxHeight = 320.dp
+        width = 440.dp,
+        maxHeight = 480.dp,
+        jumpLetters = letters
     )
 }
 

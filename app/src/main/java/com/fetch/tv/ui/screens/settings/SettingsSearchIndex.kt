@@ -46,7 +46,16 @@ private val playbackSectionSearchTitles: Map<PlaybackSection, List<Int>> = mapOf
         R.string.ranking_max_results,
         R.string.ranking_max_per_resolution,
         R.string.ranking_hide_cam,
-        R.string.ranking_drop_undecodable
+        R.string.ranking_drop_undecodable,
+        R.string.ranking_prefer_hdr,
+        R.string.ranking_preferred_audio,
+        R.string.ranking_preferred_keywords,
+        R.string.ranking_preferred_addons,
+        R.string.ranking_skip_dolby_vision,
+        R.string.ranking_skip_hdr,
+        R.string.ranking_skip_3d,
+        R.string.ranking_excluded_keywords,
+        R.string.ranking_required_languages
     ),
     PlaybackSection.UP_NEXT to listOf(
         R.string.playback_section_up_next,
@@ -69,7 +78,9 @@ private val playbackSectionSearchTitles: Map<PlaybackSection, List<Int>> = mapOf
         R.string.auto_skip_intro,
         R.string.auto_skip_recap,
         R.string.auto_skip_outro,
-        R.string.auto_skip_movie_credits
+        R.string.auto_skip_movie_credits,
+        R.string.advanced_introdb_server,
+        R.string.advanced_introdb_api_key
     ),
     PlaybackSection.PLAYER_INTERFACE to listOf(
         R.string.playback_section_interface,
@@ -87,7 +98,7 @@ private val playbackSectionSearchTitles: Map<PlaybackSection, List<Int>> = mapOf
     PlaybackSection.AUDIO to listOf(
         R.string.audio_section,
         R.string.audio_preferred_lang,
-        R.string.sub_secondary_lang,
+        R.string.audio_secondary_lang,
         R.string.audio_skip_silence,
         R.string.audio_remember_delay_per_device,
         R.string.audio_decoder_priority,
@@ -99,6 +110,7 @@ private val playbackSectionSearchTitles: Map<PlaybackSection, List<Int>> = mapOf
     ),
     PlaybackSection.SUBTITLES to listOf(
         R.string.playback_section_subtitles,
+        R.string.sub_show_subtitles,
         R.string.sub_preferred_lang,
         R.string.sub_secondary_lang,
         R.string.sub_use_forced_subtitles,
@@ -197,6 +209,7 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.essential_subtitle_language,
         R.string.sub_use_forced_subtitles,
         R.string.essential_audio_language,
+        R.string.sub_show_subtitles,
         R.string.audio_decoder_priority,
         R.string.playback_afr_mode
     ),
@@ -231,8 +244,7 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.servers_import_watch_state,
         R.string.servers_refresh_libraries,
         R.string.servers_sign_in_again,
-        R.string.servers_remove,
-        R.string.servers_remove_confirm_title
+        R.string.servers_remove
     ),
     SettingsCategory.TMDB to listOf(
         R.string.tmdb_title,
@@ -424,10 +436,7 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.advanced_section_cache,
         R.string.advanced_clear_cw_cache,
         R.string.advanced_section_dv_diagnostics,
-        R.string.dv7_libdovi_mode_row_title,
-        R.string.advanced_section_skip_markers,
-        R.string.advanced_introdb_server,
-        R.string.advanced_introdb_api_key
+        R.string.dv7_libdovi_mode_row_title
     ),
     SettingsCategory.ABOUT to listOf(
         R.string.about_title,
@@ -436,6 +445,7 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.about_update_channel_title,
         R.string.about_update_banner_title,
         R.string.about_check_updates,
+        R.string.about_links_title,
         R.string.update_channel_stable,
         R.string.update_channel_beta
     )

@@ -586,6 +586,8 @@ class PlayerRuntimeController(
     // must not bring the button back for a moment.
     internal var skippedIntervalKey: String? = null
     internal var autoSubtitleSelected: Boolean = false
+    /** Addon subtitles that failed to load on this stream; auto-selection skips them (#716). */
+    internal val failedAutoAddonSubtitleUrls: MutableSet<String> = mutableSetOf()
     internal var isUserExplicitSubtitleSelection: Boolean = false
     internal var lastSubtitlePreferredLanguage: String? = null
     internal var lastSubtitleSecondaryLanguage: String? = null

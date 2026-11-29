@@ -1567,6 +1567,9 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         PlayerEvent.OnShowSubtitleDelayOverlay -> {
             showSubtitleDelayOverlay()
         }
+        PlayerEvent.OnRetryAddonSubtitles -> {
+            fetchAddonSubtitles()
+        }
         PlayerEvent.OnHideSubtitleDelayOverlay -> {
             hideSubtitleDelayOverlay()
         }

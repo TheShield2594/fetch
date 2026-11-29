@@ -153,6 +153,8 @@ data class PlayerUiState(
     // Addon subtitles
     val addonSubtitles: List<Subtitle> = emptyList(),
     val isLoadingAddonSubtitles: Boolean = false,
+    /** The last addon-subtitle fetch failed; the subtitle panel offers a retry (#715). */
+    val addonSubtitlesFailed: Boolean = false,
     /** URL of the addon subtitle mpv is still downloading after a pick; its row shows a spinner. */
     val loadingAddonSubtitleUrl: String? = null,
     val selectedAddonSubtitle: Subtitle? = null,
@@ -380,6 +382,7 @@ sealed class PlayerEvent {
     data object OnCaptureSubtitleAutoSyncTime : PlayerEvent()
     data class OnApplySubtitleAutoSyncCue(val cueStartTimeMs: Long) : PlayerEvent()
     data object OnShowSubtitleDelayOverlay : PlayerEvent()
+    data object OnRetryAddonSubtitles : PlayerEvent()
     data object OnHideSubtitleDelayOverlay : PlayerEvent()
     data class OnAdjustSubtitleDelay(val deltaMs: Int, val showOverlay: Boolean = true) : PlayerEvent()
     data class OnResetSubtitleDelay(val showOverlay: Boolean = true) : PlayerEvent()

@@ -495,7 +495,11 @@ internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle) {
                     title = trackTitle,
                     language = normalizedLang
                 ) == true
-                if (!added) return@launch
+                if (!added) {
+                    // Not silent (#716): tell the user, and let auto-selection try the next one.
+                    onAddonSubtitleAttachFailed(subtitle)
+                    return@launch
+                }
 
                 pendingAddonSubtitleLanguage = null
                 pendingAddonSubtitleTrackId = null

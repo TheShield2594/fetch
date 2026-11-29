@@ -1895,6 +1895,8 @@ fun PlayerScreen(
             subtitleDelayMs = uiState.subtitleDelayMs,
             installedSubtitleAddonOrder = uiState.installedSubtitleAddonOrder,
             isLoadingAddons = uiState.isLoadingAddonSubtitles,
+            addonSubtitlesFailed = uiState.addonSubtitlesFailed,
+            onRetryAddonSubtitles = { viewModel.onEvent(PlayerEvent.OnRetryAddonSubtitles) },
             loadingAddonSubtitleUrl = uiState.loadingAddonSubtitleUrl,
             useLibass = uiState.useLibass,
             isUsingMpv = uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER,

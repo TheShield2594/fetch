@@ -111,6 +111,7 @@ internal fun PlayerRuntimeController.fetchAddonSubtitles() {
         _uiState.update {
             it.copy(
                 isLoadingAddonSubtitles = true,
+                addonSubtitlesFailed = false,
                 addonSubtitles = if (streamSubtitles.isNotEmpty()) {
                     filterToVisibleAddonSubtitles(streamSubtitles)
                 } else {
@@ -161,9 +162,11 @@ internal fun PlayerRuntimeController.fetchAddonSubtitles() {
             // The episode changed: its own fetch owns the loading state now.
             throw e
         } catch (e: Exception) {
+            Log.w(PlayerRuntimeController.TAG, "fetchAddonSubtitles failed", e)
             _uiState.update {
                 it.copy(
                     isLoadingAddonSubtitles = false,
+                    addonSubtitlesFailed = true,
                     addonSubtitles = if (streamSubtitles.isNotEmpty()) {
                         filterToVisibleAddonSubtitles(streamSubtitles)
                     } else {

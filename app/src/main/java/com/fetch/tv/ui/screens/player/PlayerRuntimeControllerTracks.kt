@@ -1408,7 +1408,14 @@ internal fun PlayerRuntimeController.tryAutoSelectPreferredSubtitleFromAvailable
         Log.d(PlayerRuntimeController.TAG, "AUTO_SUB stop: server is burning in a subtitle")
         return
     }
-    val state = _uiState.value
+    // Addon subtitles that already failed on this stream are not picked again (#716).
+    val state = _uiState.value.let { current ->
+        if (failedAutoAddonSubtitleUrls.isEmpty()) {
+            current
+        } else {
+            current.copy(addonSubtitles = current.addonSubtitles.filterNot { it.url in failedAutoAddonSubtitleUrls })
+        }
+    }
     val preferredTargets = subtitleLanguageTargets()
     val primaryTarget = preferredTargets.firstOrNull()
 

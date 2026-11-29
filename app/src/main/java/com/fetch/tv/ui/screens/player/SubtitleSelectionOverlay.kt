@@ -81,6 +81,8 @@ import com.fetch.tv.ui.screens.player.autosync.AutoSyncedChip
 
 private const val SubtitleOffLanguageKey = "__off__"
 private const val SubtitleUnknownLanguageKey = "__unknown__"
+/** "All languages" row shown when "Show only preferred languages" hides some (#717). */
+private const val SubtitleAllLanguagesKey = "__all__"
 
 @Composable
 internal fun SubtitleSelectionOverlay(
@@ -95,6 +97,8 @@ internal fun SubtitleSelectionOverlay(
     subtitleDelayMs: Int,
     installedSubtitleAddonOrder: List<String>,
     isLoadingAddons: Boolean,
+    addonSubtitlesFailed: Boolean = false,
+    onRetryAddonSubtitles: () -> Unit = {},
     loadingAddonSubtitleUrl: String? = null,
     useLibass: Boolean = false,
     isUsingMpv: Boolean = false,
@@ -132,6 +136,8 @@ internal fun SubtitleSelectionOverlay(
             subtitleDelayMs = subtitleDelayMs,
             installedSubtitleAddonOrder = installedSubtitleAddonOrder,
             isLoadingAddons = isLoadingAddons,
+            addonSubtitlesFailed = addonSubtitlesFailed,
+            onRetryAddonSubtitles = onRetryAddonSubtitles,
             loadingAddonSubtitleUrl = loadingAddonSubtitleUrl,
             useLibass = useLibass,
             isUsingMpv = isUsingMpv,
@@ -161,6 +167,8 @@ private fun SubtitleSelectionOverlaySession(
     subtitleDelayMs: Int,
     installedSubtitleAddonOrder: List<String>,
     isLoadingAddons: Boolean,
+    addonSubtitlesFailed: Boolean = false,
+    onRetryAddonSubtitles: () -> Unit = {},
     loadingAddonSubtitleUrl: String? = null,
     useLibass: Boolean = false,
     isUsingMpv: Boolean = false,
@@ -194,21 +202,35 @@ private fun SubtitleSelectionOverlaySession(
             selectedAddonSubtitle = sessionSelectedAddonSubtitle
         )
     }
-    val languageItems = remember(visible, sessionAddonSubtitles) {
+    var showAllLanguages by remember(visible) { mutableStateOf(false) }
+    // Keys shown before "All languages" was picked; focus then moves to the first newly shown one.
+    var languageKeysBeforeExpand by remember(visible) { mutableStateOf<Set<String>?>(null) }
+    val languageItems = remember(visible, sessionAddonSubtitles, showAllLanguages) {
         buildSubtitleLanguageRailItems(
             internalTracks = sessionInternalTracks,
             addonSubtitles = sessionAddonSubtitles,
             preferredLanguage = sessionPreferredLanguage,
             secondaryPreferredLanguage = sessionSecondaryPreferredLanguage,
-            showOnlyPreferredLanguages = sessionShowOnlyPreferredLanguages,
+            showOnlyPreferredLanguages = sessionShowOnlyPreferredLanguages && !showAllLanguages,
             currentLanguageKey = sessionSelectedSubtitleLanguageKey,
             noneLabel = noneLabel,
-            unknownLabel = unknownLabel
+            unknownLabel = unknownLabel,
+            allLanguagesLabel = { count -> metaContext.getString(R.string.subtitle_all_languages, count) }
         )
+    }
+    // Rail-level addon status: a language only appears once it has a subtitle, so with no
+    // embedded tracks the options rail never opens to show loading, empty or failure (#715).
+    val addonRailStatus = when {
+        sessionIsLoadingAddons -> AddonSubtitleRailStatus.LOADING
+        addonSubtitlesFailed -> AddonSubtitleRailStatus.FAILED
+        sessionAddonSubtitles.isEmpty() &&
+            languageItems.none { it.key != SubtitleOffLanguageKey && it.key != SubtitleAllLanguagesKey } ->
+            AddonSubtitleRailStatus.EMPTY
+        else -> null
     }
     val sessionInitialLanguageKey = remember(visible, languageItems, sessionSelectedSubtitleLanguageKey) {
         sessionSelectedSubtitleLanguageKey.takeIf { key -> languageItems.any { it.key == key } }
-            ?: languageItems.firstOrNull { it.key != SubtitleOffLanguageKey }?.key
+            ?: languageItems.firstOrNull { it.key != SubtitleOffLanguageKey && it.key != SubtitleAllLanguagesKey }?.key
             ?: SubtitleOffLanguageKey
     }
     val sessionInitialSelectedOptionId = remember(
@@ -345,23 +367,12 @@ private fun SubtitleSelectionOverlaySession(
         if (!useLibass && !isUsingMpv) return@remember false
         val selectedOption = subtitleOptions.firstOrNull { it.id == selectedOptionId }
         val isAss = when (selectedOption?.kind) {
-            SubtitleOptionKind.INTERNAL -> {
-                val track = selectedOption.internalTrackIndex?.let { sessionInternalTracks.getOrNull(it) }
-                val codec = track?.codec?.lowercase(java.util.Locale.US).orEmpty()
-                codec.contains("ass") || codec.contains("ssa") || track?.name?.contains("ASS", ignoreCase = true) == true
-            }
-            SubtitleOptionKind.ADDON -> {
-                val url = selectedOption.addonSubtitle?.url?.lowercase(java.util.Locale.US).orEmpty()
-                url.contains(".ass") || url.contains(".ssa")
-            }
-            null -> {
-                val currentInternalTrack = sessionInternalTracks.getOrNull(sessionSelectedInternalIndex)
-                val internalCodec = currentInternalTrack?.codec?.lowercase(java.util.Locale.US).orEmpty()
-                val addonUrl = sessionSelectedAddonSubtitle?.url?.lowercase(java.util.Locale.US).orEmpty()
-                internalCodec.contains("ass") || internalCodec.contains("ssa") ||
-                    currentInternalTrack?.name?.contains("ASS", ignoreCase = true) == true ||
-                    addonUrl.contains(".ass") || addonUrl.contains(".ssa")
-            }
+            SubtitleOptionKind.INTERNAL -> PlayerSubtitleUtils.isAssCodec(
+                selectedOption.internalTrackIndex?.let { sessionInternalTracks.getOrNull(it) }?.codec
+            )
+            SubtitleOptionKind.ADDON -> PlayerSubtitleUtils.isAssSubtitleUrl(selectedOption.addonSubtitle?.url)
+            null -> PlayerSubtitleUtils.isAssCodec(sessionInternalTracks.getOrNull(sessionSelectedInternalIndex)?.codec) ||
+                PlayerSubtitleUtils.isAssSubtitleUrl(sessionSelectedAddonSubtitle?.url)
         }
         isAss && (isUsingMpv || useLibass)
     }
@@ -398,8 +409,8 @@ private fun SubtitleSelectionOverlaySession(
     }
 
     fun requestStyleFocus(targetKey: String?, reason: String) {
-        if (isStyleDisabledByLibass) return
-        val requestedKey = targetKey ?: StyleFocusKey.DelaySet
+        // ASS/SSA keeps its own look, but Delay is timing and stays reachable (#718).
+        val requestedKey = if (isStyleDisabledByLibass) StyleFocusKey.DelaySet else targetKey ?: StyleFocusKey.DelaySet
         val resolvedKey = when {
             requestedKey.startsWith("${StyleFocusKey.OutlineColorPrefix}:") && !subtitleStyle.outlineEnabled -> {
                 StyleFocusKey.OutlineToggle
@@ -442,7 +453,6 @@ private fun SubtitleSelectionOverlaySession(
     }
 
     fun moveFocusToStyleRail() {
-        if (isStyleDisabledByLibass) return
         styleEntryOptionId = optionFocusMemory[selectedLanguageKey]?.takeIf { id ->
             subtitleOptions.any { it.id == id }
         } ?: selectedOptionId?.takeIf { id ->
@@ -485,8 +495,16 @@ private fun SubtitleSelectionOverlaySession(
             }
         }
 
+        LaunchedEffect(languageItems) {
+            val keysBefore = languageKeysBeforeExpand ?: return@LaunchedEffect
+            languageKeysBeforeExpand = null
+            requestLanguageFocus(
+                languageItems.firstOrNull { it.key !in keysBefore }?.key ?: SubtitleOffLanguageKey
+            )
+        }
+
         LaunchedEffect(visible, styleRailVisible, styleFocusToken, isStyleDisabledByLibass) {
-            if (!visible || !styleRailVisible || styleFocusToken <= 0 || isStyleDisabledByLibass) return@LaunchedEffect
+            if (!visible || !styleRailVisible || styleFocusToken <= 0) return@LaunchedEffect
             val targetKey = pendingStyleFocusKey ?: return@LaunchedEffect
             val requester = styleRequesters[targetKey] ?: run {
                 pendingStyleFocusKey = null
@@ -536,8 +554,15 @@ private fun SubtitleSelectionOverlaySession(
                     onFocusRequestConsumed = {
                         pendingLanguageFocusKey = null
                     },
+                    addonStatus = addonRailStatus,
+                    onRetryAddons = onRetryAddonSubtitles,
                     onMoveRight = if (optionRailVisible && subtitleOptions.isNotEmpty()) ::moveFocusToOptionRail else null,
-                    onLanguageSelected = { languageKey ->
+                    onLanguageSelected = onLanguageSelected@{ languageKey ->
+                        if (languageKey == SubtitleAllLanguagesKey) {
+                            languageKeysBeforeExpand = languageItems.map { it.key }.toSet()
+                            showAllLanguages = true
+                            return@onLanguageSelected
+                        }
                         selectedLanguageKey = languageKey
                         lastFocusedLanguageKey = languageKey
                         optionEntryLanguageKey = languageKey
@@ -569,7 +594,11 @@ private fun SubtitleSelectionOverlaySession(
                             )
                         }
                     },
-                    onLanguageFocused = { key ->
+                    onLanguageFocused = onLanguageFocused@{ key ->
+                        if (key == SubtitleAllLanguagesKey) {
+                            activeRail = OverlayFocusRail.LANGUAGE
+                            return@onLanguageFocused
+                        }
                         lastFocusedLanguageKey = key
                         optionEntryLanguageKey = key
                         activeRail = OverlayFocusRail.LANGUAGE
@@ -611,7 +640,9 @@ private fun SubtitleSelectionOverlaySession(
                             revealStyleRail = true
                         },
                         onAddonSubtitleSelected = { optionId, subtitle ->
-                            selectedOptionId = optionId
+                            // No optimistic mark: it follows the player's selection (the effect on
+                            // selectedAddonSubtitle above), so a download that fails, or mpv still
+                            // loading, never shows as selected (#716).
                             optionFocusMemory = optionFocusMemory + (selectedLanguageKey to optionId)
                             styleEntryOptionId = optionId
                             activeOptionFocusId = optionId
@@ -684,6 +715,8 @@ private fun SubtitleLanguageRail(
     focusTargetKey: String?,
     focusToken: Int,
     onFocusRequestConsumed: () -> Unit,
+    addonStatus: AddonSubtitleRailStatus?,
+    onRetryAddons: () -> Unit,
     onMoveRight: (() -> Unit)?,
     onLanguageSelected: (String) -> Unit,
     onLanguageFocused: (String) -> Unit
@@ -716,9 +749,35 @@ private fun SubtitleLanguageRail(
                     isSelected = item.key == selectedLanguageKey,
                     onClick = { onLanguageSelected(item.key) },
                     focusRequester = itemFocusRequesters[item.key],
-                    onMoveRight = onMoveRight,
+                    onMoveRight = onMoveRight.takeIf { item.key != SubtitleAllLanguagesKey },
                     onFocused = { onLanguageFocused(item.key) }
                 )
+            }
+            when (addonStatus) {
+                AddonSubtitleRailStatus.LOADING -> item(key = "addon_status") {
+                    OverlayLoadingCard(text = stringResource(R.string.subtitle_loading_addon))
+                }
+                AddonSubtitleRailStatus.EMPTY -> item(key = "addon_status") {
+                    OverlayEmptyCard(text = stringResource(R.string.subtitle_no_addon))
+                }
+                AddonSubtitleRailStatus.FAILED -> item(key = "addon_status") {
+                    Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)) {
+                        OverlayEmptyCard(text = stringResource(R.string.subtitle_addon_load_failed))
+                        SubtitleLanguageCard(
+                            item = SubtitleLanguageRailItem(
+                                key = "addon_retry",
+                                label = stringResource(R.string.subtitle_addon_retry),
+                                count = 0
+                            ),
+                            isSelected = false,
+                            onClick = onRetryAddons,
+                            focusRequester = null,
+                            onMoveRight = null,
+                            onFocused = {}
+                        )
+                    }
+                }
+                null -> Unit
             }
         }
     }
@@ -850,14 +909,17 @@ private fun SubtitleStyleRail(
             onEvent(event)
         }
     }
-    val styleCardModifier = if (isStyleDisabledByLibass) Modifier.alpha(0.35f) else Modifier
+    // Locked cards are dimmed and skipped by D-pad focus; the Delay card is never locked (#718).
+    val styleCardModifier = if (isStyleDisabledByLibass) {
+        Modifier.alpha(0.35f).focusProperties { canFocus = false }
+    } else {
+        Modifier
+    }
     val dispatchLookEvent: (PlayerEvent) -> Unit = { event -> if (!isLookFromSystemStyle) dispatchStyleEvent(event) }
     val lookCardModifier = if (isLookFromSystemStyle && !isStyleDisabledByLibass) Modifier.alpha(0.35f) else styleCardModifier
-    val styleRailModifier = if (isStyleDisabledByLibass) Modifier.focusProperties { canFocus = false } else Modifier
     RailColumn(
         width = 212.dp,
-        title = stringResource(R.string.subtitle_style_title),
-        modifier = styleRailModifier
+        title = stringResource(R.string.subtitle_style_title)
     ) {
         LazyColumn(
             state = listState,
@@ -868,12 +930,11 @@ private fun SubtitleStyleRail(
         ) {
             item {
                 Card(
-                    onClick = { dispatchStyleEvent(PlayerEvent.OnShowSubtitleDelayOverlay) },
+                    onClick = { onEvent(PlayerEvent.OnShowSubtitleDelayOverlay) },
                     colors = overlayCardColors(selected = false),
                     shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(styleCardModifier)
                         .focusRequester(requireNotNull(focusRequesters[StyleFocusKey.DelaySet]))
                         .onPreviewKeyEvent { event ->
                             when (event.nativeKeyEvent.keyCode) {
@@ -915,6 +976,17 @@ private fun SubtitleStyleRail(
                             )
                         }
                     }
+                }
+            }
+            if (isStyleDisabledByLibass) {
+                // Says why the cards below are dimmed (#718).
+                item {
+                    Text(
+                        text = stringResource(R.string.subtitle_style_locked_ass),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FetchTheme.colors.Player.TextTertiary,
+                        modifier = Modifier.padding(horizontal = FetchTheme.spacing.xs)
+                    )
                 }
             }
             item {
@@ -1871,7 +1943,9 @@ private fun preferredVisibleStartIndex(targetIndex: Int): Int {
     return (targetIndex - 1).coerceAtLeast(0)
 }
 
-private data class SubtitleLanguageRailItem(
+private enum class AddonSubtitleRailStatus { LOADING, EMPTY, FAILED }
+
+internal data class SubtitleLanguageRailItem(
     val key: String,
     val label: String,
     val count: Int
@@ -1893,7 +1967,7 @@ private data class SubtitleOptionRailItem(
     val addonSubtitle: Subtitle? = null
 )
 
-private fun buildSubtitleLanguageRailItems(
+internal fun buildSubtitleLanguageRailItems(
     internalTracks: List<TrackInfo>,
     addonSubtitles: List<Subtitle>,
     preferredLanguage: String,
@@ -1901,7 +1975,8 @@ private fun buildSubtitleLanguageRailItems(
     showOnlyPreferredLanguages: Boolean,
     currentLanguageKey: String,
     noneLabel: String,
-    unknownLabel: String
+    unknownLabel: String,
+    allLanguagesLabel: (Int) -> String = { count -> "All languages ($count)" }
 ): List<SubtitleLanguageRailItem> {
     val counts = linkedMapOf<String, Int>()
     internalTracks.forEach { track ->
@@ -1918,7 +1993,7 @@ private fun buildSubtitleLanguageRailItems(
         secondaryPreferredLanguage = secondaryPreferredLanguage
     )
 
-    val languageEntries = if (showOnlyPreferredLanguages) {
+    val filteredEntries = if (showOnlyPreferredLanguages) {
         val preferredKeys = preferredOrder.toSet()
         counts.entries.filter { entry ->
             entry.key in preferredKeys || entry.key == currentLanguageKey
@@ -1926,6 +2001,9 @@ private fun buildSubtitleLanguageRailItems(
     } else {
         counts.entries
     }
+    // Never leave only "Off": with no preferred language present, every language shows (#717).
+    val languageEntries = filteredEntries.ifEmpty { counts.entries }
+    val hidesLanguages = languageEntries.size < counts.size
 
     val sortedItems = languageEntries
         .sortedWith(
@@ -1945,13 +2023,26 @@ private fun buildSubtitleLanguageRailItems(
             )
         }
 
+    // Some languages hidden by the filter: one row opens the full list (#717).
+    val allLanguagesItem = if (hidesLanguages) {
+        listOf(
+            SubtitleLanguageRailItem(
+                key = SubtitleAllLanguagesKey,
+                label = allLanguagesLabel(counts.size),
+                count = 0
+            )
+        )
+    } else {
+        emptyList()
+    }
+
     return listOf(
         SubtitleLanguageRailItem(
             key = SubtitleOffLanguageKey,
             label = noneLabel,
             count = 0
         )
-    ) + sortedItems
+    ) + sortedItems + allLanguagesItem
 }
 
 private fun preferredOverlayLanguageOrder(

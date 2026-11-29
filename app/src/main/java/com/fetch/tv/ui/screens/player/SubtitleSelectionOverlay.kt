@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -187,6 +188,7 @@ private fun SubtitleSelectionOverlaySession(
     val builtInLabel = stringResource(R.string.subtitle_built_in)
     val forcedLabel = stringResource(R.string.sub_forced_lang)
     val metaContext = LocalContext.current
+    val resources = LocalResources.current
     val joinMeta: (List<String?>) -> String = { parts -> metaContext.joinPlayerMeta(parts) }
     var persistedStyleFocusKey by persistedStyleFocusKeyState
     val sessionPreferredLanguage = remember(visible) { subtitleStyle.preferredLanguage }
@@ -218,7 +220,7 @@ private fun SubtitleSelectionOverlaySession(
             currentLanguageKey = sessionSelectedSubtitleLanguageKey,
             noneLabel = noneLabel,
             unknownLabel = unknownLabel,
-            allLanguagesLabel = { count -> metaContext.getString(R.string.subtitle_all_languages, count) }
+            allLanguagesLabel = { count -> resources.getString(R.string.subtitle_all_languages, count) }
         )
     }
     // Rail-level addon status: a language only appears once it has a subtitle, so with no

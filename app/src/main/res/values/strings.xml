@@ -1119,6 +1119,8 @@
     <string name="layout_custom_poster_title">Custom Poster Source</string>
     <string name="layout_custom_poster_description">Provide a poster URL pattern from an external service. If a placeholder has no value for a given title, the original poster is used instead.</string>
     <string name="layout_custom_poster_clear">Clear</string>
+    <string name="layout_custom_poster_clear_confirm_title">Clear custom posters?</string>
+    <string name="layout_custom_poster_clear_confirm_message">The poster URL pattern and the screens it applies to are removed. You can’t undo this.</string>
     <string name="layout_custom_poster_active">✓ Custom poster source active</string>
     <string name="layout_custom_poster_qr">Configure via Phone</string>
     <string name="custom_poster_qr_instruction">Scan the QR code with your phone to paste a poster URL pattern</string>

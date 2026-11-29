@@ -466,6 +466,8 @@ class LayoutSettingsViewModel @Inject constructor(
     }
 
     fun startStreamBadgeQrMode() {
+        // Cleared first, so a second failed press is a fresh error, not the same one left over.
+        _streamBadgeUiState.update { it.copy(serverError = null) }
         val ip = DeviceIpAddress.get(context)
         if (ip == null) {
             _streamBadgeUiState.update { it.copy(serverError = context.getString(R.string.error_network_required)) }
@@ -840,6 +842,7 @@ class LayoutSettingsViewModel @Inject constructor(
     val customPosterQrState: StateFlow<CustomPosterQrState> = _customPosterQrState.asStateFlow()
 
     fun startCustomPosterQrMode() {
+        _customPosterQrState.update { it.copy(serverError = null) }
         val ip = DeviceIpAddress.get(context)
         if (ip == null) {
             _customPosterQrState.update { it.copy(serverError = context.getString(com.fetch.tv.R.string.error_network_required)) }

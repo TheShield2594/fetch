@@ -3,8 +3,12 @@ package com.fetch.tv.ui.screens.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fetch.tv.R
@@ -149,7 +153,8 @@ internal fun LayoutStreamsSection(
     onShowFileSizeBadgesChange: (Boolean) -> Unit,
     onShowAddonLogoChange: (Boolean) -> Unit,
     onBadgePlacementSelected: (StreamBadgePlacement) -> Unit,
-    onConfigureBadges: () -> Unit
+    onConfigureBadges: () -> Unit,
+    configureFocusRequester: FocusRequester = remember { FocusRequester() }
 ) {
     var showPositionDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -169,8 +174,14 @@ internal fun LayoutStreamsSection(
     SettingsActionRow(
         title = stringResource(R.string.settings_stream_badge_urls_title),
         subtitle = streamBadgeRulesPreview(streamBadgeUiState),
-        onClick = onConfigureBadges
+        onClick = onConfigureBadges,
+        modifier = Modifier.focusRequester(configureFocusRequester)
     )
+    // Inline and kept until the next press, so every failed press is visible (no network, no
+    // free port), unlike a toast shown once per distinct message.
+    streamBadgeUiState.serverError?.let { error ->
+        SettingsNote(text = error, tone = SettingsNoteTone.Danger)
+    }
 
     SettingsSectionLabel(text = stringResource(R.string.settings_stream_display_section))
     SettingsToggleRow(

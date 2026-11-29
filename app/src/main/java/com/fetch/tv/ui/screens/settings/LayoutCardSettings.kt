@@ -32,6 +32,8 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import com.fetch.tv.ui.components.FetchDialog
+import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.core.poster.CustomPosterScreen
 import com.fetch.tv.domain.model.ContinueWatchingCardStyle
@@ -324,10 +326,14 @@ internal fun LayoutPosterCardSection(
 internal fun LayoutCustomPosterSection(
     uiState: LayoutSettingsUiState,
     onEvent: (LayoutSettingsEvent) -> Unit,
-    onConfigureViaPhone: () -> Unit
+    onConfigureViaPhone: () -> Unit,
+    configureError: String? = null,
+    configureFocusRequester: FocusRequester = remember { FocusRequester() }
 ) {
     val pattern = uiState.customPosterUrlPattern
     val isActive = pattern.isNotBlank()
+    var confirmClear by remember { mutableStateOf(false) }
+    var restoreClearFocus by remember { mutableStateOf(false) }
 
     SettingsNote(text = stringResource(R.string.layout_custom_poster_description))
     if (isActive) {
@@ -346,13 +352,19 @@ internal fun LayoutCustomPosterSection(
     SettingsActionRow(
         title = stringResource(R.string.layout_custom_poster_qr),
         subtitle = if (isActive) stringResource(R.string.layout_custom_poster_active) else null,
-        onClick = onConfigureViaPhone
+        onClick = onConfigureViaPhone,
+        modifier = Modifier.focusRequester(configureFocusRequester)
     )
+    configureError?.let { error ->
+        SettingsNote(text = error, tone = SettingsNoteTone.Danger)
+    }
     if (isActive) {
         SettingsActionRow(
             title = stringResource(R.string.layout_custom_poster_clear),
             subtitle = null,
-            onClick = { onEvent(LayoutSettingsEvent.ClearCustomPosterSettings) }
+            // Destructive and one press removed the pattern, so it asks first, as the poster-card
+            // reset above does.
+            onClick = { confirmClear = true }
         )
         SettingsSectionLabel(text = stringResource(R.string.layout_custom_poster_apply_to))
         listOf(
@@ -372,6 +384,38 @@ internal fun LayoutCustomPosterSection(
                 onToggle = { onEvent(LayoutSettingsEvent.SetCustomPosterScreenEnabled(screen, !enabled)) }
             )
         }
+    }
+    if (confirmClear) {
+        // A dialog title, not a row: kept out of the settings search index.
+        val confirmTitle = stringResource(R.string.layout_custom_poster_clear_confirm_title)
+        FetchDialog(
+            onDismiss = { confirmClear = false },
+            title = confirmTitle,
+            subtitle = stringResource(R.string.layout_custom_poster_clear_confirm_message)
+        ) {
+            SettingsDialogActionRow {
+                SettingsDialogActionButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { confirmClear = false }
+                )
+                SettingsDialogActionButton(
+                    text = stringResource(R.string.layout_custom_poster_clear),
+                    onClick = {
+                        confirmClear = false
+                        // Clearing removes this row and everything under it; the Configure row
+                        // above stays, so focus goes there instead of being lost (#887).
+                        restoreClearFocus = true
+                        onEvent(LayoutSettingsEvent.ClearCustomPosterSettings)
+                    },
+                    destructive = true
+                )
+            }
+        }
+    }
+    LaunchedEffect(restoreClearFocus, confirmClear) {
+        if (!restoreClearFocus || confirmClear) return@LaunchedEffect
+        configureFocusRequester.requestFocusAfterFrames(frames = 1)
+        restoreClearFocus = false
     }
 }
 

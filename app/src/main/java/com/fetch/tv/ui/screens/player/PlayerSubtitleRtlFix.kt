@@ -98,6 +98,12 @@ internal object PlayerSubtitleRtlFix {
         val lines = text.splitByNewlines()
         for (i in lines.indices) {
             if (i > 0) builder.append('\n')
+            // A Latin-only line inside an RTL cue (e.g. "OK.") keeps its own LTR layout;
+            // wrapping it in RLE would move its trailing punctuation to the wrong side.
+            if (!hasAnyRtlCharacter(lines[i])) {
+                builder.append(lines[i])
+                continue
+            }
             // Clear existing directional markers -> prevents double wrapping (idempotent).
             val line = lines[i].stripDirectionalWrap()
             if (line.isEmpty()) {
@@ -126,7 +132,10 @@ internal object PlayerSubtitleRtlFix {
         for (i in lines.indices) {
             if (i > 0) builder.append('\n')
             val line = lines[i]
-            val fixed = if (isBuiltInSubtitle) {
+            val fixed = if (!hasAnyRtlCharacter(line)) {
+                // Latin-only line inside an RTL cue: the punctuation swap would turn "OK." into ".OK".
+                line
+            } else if (isBuiltInSubtitle) {
                 moveLeadingRtlPunctuationToEndForBuiltIn(line, preserveSpans)
             } else {
                 fixRtlPunctuationForLtr(line, preserveSpans)

@@ -22,7 +22,6 @@ interface LibMpv : Library {
     fun mpv_get_property_string(ctx: Pointer, name: String): Pointer?
     fun mpv_free(data: Pointer)
     fun mpv_command(ctx: Pointer, args: com.sun.jna.StringArray): Int
-    // Not called yet: for adding an addon subtitle without blocking the window (#756).
     fun mpv_command_async(ctx: Pointer, replyUserdata: Long, args: com.sun.jna.StringArray): Int
     fun mpv_observe_property(ctx: Pointer, replyUserdata: Long, name: String, format: Int): Int
     fun mpv_wait_event(ctx: Pointer, timeout: Double): Pointer
@@ -49,6 +48,7 @@ interface LibMpv : Library {
         // mpv_event_id
         const val EVENT_NONE = 0
         const val EVENT_SHUTDOWN = 1
+        const val EVENT_COMMAND_REPLY = 5
         const val EVENT_START_FILE = 6
         const val EVENT_END_FILE = 7
         const val EVENT_FILE_LOADED = 8

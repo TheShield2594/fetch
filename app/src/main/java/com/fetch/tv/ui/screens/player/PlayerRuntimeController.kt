@@ -337,6 +337,7 @@ class PlayerRuntimeController(
     val seekPreview: StateFlow<SeekPreviewState> = _seekPreview.asStateFlow()
 
     internal val liveWatchClock = LivePlaybackWatchClock()
+    internal val liveEdgeTracker = LiveEdgeTracker()
     internal var livePlaybackLatched: Boolean = false
 
     internal fun updatePlaybackTimeline(
@@ -344,10 +345,13 @@ class PlayerRuntimeController(
         duration: Long = _playbackTimeline.value.duration,
         bufferedPosition: Long = _playbackTimeline.value.bufferedPosition,
         isLive: Boolean = _playbackTimeline.value.isLive,
-        watchedDurationMs: Long = _playbackTimeline.value.watchedDurationMs
+        watchedDurationMs: Long = _playbackTimeline.value.watchedDurationMs,
+        isLiveSeekable: Boolean = _playbackTimeline.value.isLiveSeekable,
+        liveEdgeMs: Long = _playbackTimeline.value.liveEdgeMs
     ) {
-        if (_uiState.value.isLive != isLive) {
-            _uiState.update { it.copy(isLive = isLive) }
+        val liveSeekable = isLive && isLiveSeekable
+        if (_uiState.value.isLive != isLive || _uiState.value.isLiveSeekable != liveSeekable) {
+            _uiState.update { it.copy(isLive = isLive, isLiveSeekable = liveSeekable) }
         }
         _playbackTimeline.update {
             it.copy(
@@ -355,7 +359,9 @@ class PlayerRuntimeController(
                 duration = duration.coerceAtLeast(0L),
                 bufferedPosition = bufferedPosition.coerceAtLeast(0L),
                 isLive = isLive,
-                watchedDurationMs = watchedDurationMs.coerceAtLeast(0L)
+                watchedDurationMs = watchedDurationMs.coerceAtLeast(0L),
+                isLiveSeekable = liveSeekable,
+                liveEdgeMs = if (liveSeekable) liveEdgeMs.coerceAtLeast(0L) else 0L
             )
         }
     }
@@ -382,21 +388,38 @@ class PlayerRuntimeController(
             isPlaying = isPlaying,
             nowElapsedMs = android.os.SystemClock.elapsedRealtime()
         )
+        // A live stream the player can seek in has a DVR window: find its edge so the controls
+        // can say how far behind live playback is (#714).
+        val liveSeekable = isLive && duration > 0L && isCurrentPlaybackSeekable()
+        val liveEdge = if (liveSeekable) {
+            liveEdgeTracker.liveEdgeMs(
+                positionMs = currentPosition,
+                durationMs = duration,
+                isPlaying = isPlaying,
+                measure = pendingPreviewSeekPosition == null
+            )
+        } else {
+            liveEdgeTracker.reset()
+            0L
+        }
         updatePlaybackTimeline(
             currentPosition = currentPosition,
             duration = duration,
             bufferedPosition = bufferedPosition,
             isLive = isLive,
-            watchedDurationMs = watched
+            watchedDurationMs = watched,
+            isLiveSeekable = liveSeekable,
+            liveEdgeMs = liveEdge
         )
     }
 
     internal fun resetPlaybackTimeline() {
         livePlaybackLatched = false
         liveWatchClock.reset()
+        liveEdgeTracker.reset()
         pendingPreviewSeekPosition = null
-        if (_uiState.value.isLive) {
-            _uiState.update { it.copy(isLive = false) }
+        if (_uiState.value.isLive || _uiState.value.isLiveSeekable) {
+            _uiState.update { it.copy(isLive = false, isLiveSeekable = false) }
         }
         _playbackTimeline.value = PlaybackTimelineState()
     }

@@ -1317,6 +1317,8 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         PlayerEvent.OnGoLive -> {
             pendingPreviewSeekPosition = null
             seekToLiveEdge()
+            // The engine's own distance from the edge is measured again once it lands (#714).
+            liveEdgeTracker.reset()
             if (_uiState.value.isPlaying.not()) onEvent(PlayerEvent.OnPlay)
             showControlsTemporarily()
         }

@@ -1167,7 +1167,8 @@ fun PlayerScreen(
             !uiState.showLoadingOverlay && !uiState.showPauseOverlay &&
             !uiState.showSubtitleDelayOverlay && !uiState.showSubtitleTimingDialog &&
             !uiState.showMoreDialog &&
-            !uiState.isLive
+            // A live stream with a DVR window shows where a seek lands too (#714).
+            (!uiState.isLive || uiState.isLiveSeekable)
         val playerControlsVisible = uiState.showControls && uiState.error == null &&
             !uiState.showLoadingOverlay && !uiState.showPauseOverlay &&
             // The More row is part of the controls, and the timing dialog sits above them.
@@ -2551,7 +2552,18 @@ internal fun PlayerControlsOverlay(
     val isLivePlayback by remember(playbackTimelineState) {
         derivedStateOf { playbackTimelineState.value.isLive }
     }
-    val progressUpTarget = if (isLivePlayback) {
+    // A live stream with a DVR window keeps the scrubber and step buttons, measured from the
+    // live edge (#714); Go live shows only when playback is behind that edge.
+    val showScrubber by remember(playbackTimelineState) {
+        derivedStateOf { !playbackTimelineState.value.isLive || playbackTimelineState.value.isLiveSeekable }
+    }
+    val showGoLive by remember(playbackTimelineState) {
+        derivedStateOf {
+            val timeline = playbackTimelineState.value
+            LivePlaybackUiPolicy.showsGoLive(timeline.isLive, timeline.isLiveSeekable, timeline.behindLiveMs)
+        }
+    }
+    val progressUpTarget = if (!showScrubber) {
         progressBarUpFocusRequester ?: playPauseFocusRequester
     } else {
         progressBarFocusRequester
@@ -2718,7 +2730,7 @@ internal fun PlayerControlsOverlay(
                     UpNextQueueCard(
                         item = upNextItem,
                         focusRequester = upNextFocusRequester,
-                        downFocusRequester = if (isLivePlayback) playPauseFocusRequester else progressBarFocusRequester,
+                        downFocusRequester = if (!showScrubber) playPauseFocusRequester else progressBarFocusRequester,
                         onFocused = onResetHideTimer,
                         onClick = { onPlayQueueItem(upNextItem) }
                     )
@@ -2726,15 +2738,20 @@ internal fun PlayerControlsOverlay(
                 Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
             }
 
-            if (!isLivePlayback) {
+            if (showScrubber) {
                 // Elapsed time, the scrubber, then the full length. Always LTR regardless of locale.
+                // A DVR live window shows how far behind live instead, and no length (#714).
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.lg)
                     ) {
-                        PlayerTimeTextHost(viewModel = viewModel, side = PlayerTimeSide.ELAPSED)
+                        if (isLivePlayback) {
+                            PlayerLiveEdgeTextHost(viewModel = viewModel)
+                        } else {
+                            PlayerTimeTextHost(viewModel = viewModel, side = PlayerTimeSide.ELAPSED)
+                        }
                         Box(modifier = Modifier.weight(1f)) {
                             PlayerControlsProgressBarHost(
                                 viewModel = viewModel,
@@ -2749,11 +2766,13 @@ internal fun PlayerControlsOverlay(
                                 onClick = onPlayPause
                             )
                         }
-                        PlayerTimeTextHost(
-                            viewModel = viewModel,
-                            side = PlayerTimeSide.TOTAL,
-                            showTimeRemaining = uiState.showTimeRemaining
-                        )
+                        if (!isLivePlayback) {
+                            PlayerTimeTextHost(
+                                viewModel = viewModel,
+                                side = PlayerTimeSide.TOTAL,
+                                showTimeRemaining = uiState.showTimeRemaining
+                            )
+                        }
                     }
                 }
 
@@ -2948,7 +2967,7 @@ internal fun PlayerControlsOverlay(
                     horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.lg),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (!isLivePlayback) {
+                    if (showScrubber) {
                         val backSeconds = uiState.seekSteps.backSeconds
                         val backIcon = seekBackIcon(backSeconds)
                         ControlButton(
@@ -2981,12 +3000,17 @@ internal fun PlayerControlsOverlay(
                         size = TRANSPORT_PLAY_SIZE,
                         iconSize = 36.dp
                     )
-                    if (isLivePlayback) {
-                        // Back to now after pausing or rewinding a live channel (#660).
+                    if (showGoLive) {
+                        // Back to now after pausing or rewinding a live channel (#660). Shown only
+                        // behind the edge of a seekable window, where it does something (#714); it
+                        // goes once playback is live, so focus moves to Play/Pause first.
                         ControlButton(
                             icon = Icons.Default.LiveTv,
                             contentDescription = stringResource(R.string.player_go_live),
-                            onClick = onGoLive,
+                            onClick = {
+                                runCatching { playPauseFocusRequester.requestFocus() }
+                                onGoLive()
+                            },
                             upFocusRequester = progressUpTarget,
                             onDownKey = onHideControls,
                             onFocused = onResetHideTimer,
@@ -2995,7 +3019,7 @@ internal fun PlayerControlsOverlay(
                             iconSize = TRANSPORT_SKIP_ICON_SIZE
                         )
                     }
-                    if (!isLivePlayback) {
+                    if (showScrubber) {
                         val forwardSeconds = uiState.seekSteps.forwardSeconds
                         val forwardIcon = seekForwardIcon(forwardSeconds)
                         ControlButton(
@@ -3134,7 +3158,12 @@ private fun PlayerControlsProgressBarHost(
     val seekFeedback = viewModel.seekPreview.collectAsStateWithLifecycle().value.seekFeedback
 
     if (seekFeedback != null) {
-        SeekFeedbackBubble(feedback = seekFeedback, durationMs = playbackTimeline.duration, skipSegments = skipSegments)
+        SeekFeedbackBubble(
+            feedback = seekFeedback,
+            durationMs = playbackTimeline.duration,
+            skipSegments = skipSegments,
+            liveEdgeMs = playbackTimeline.liveEdgeMs.takeIf { playbackTimeline.isLive }
+        )
     }
     ProgressBar(
         currentPosition = playbackTimeline.currentPosition,
@@ -3174,6 +3203,26 @@ private fun PlayerTimeTextHost(viewModel: PlayerViewModel, side: PlayerTimeSide,
         },
         style = MaterialTheme.typography.titleMedium,
         color = if (side == PlayerTimeSide.ELAPSED) FetchTheme.colors.Player.TextPrimary else FetchTheme.colors.Player.TextSecondary,
+        maxLines = 1
+    )
+}
+
+/** "-1:23 behind live", or "Live" at the edge: a DVR live window's place for elapsed time (#714). */
+@Composable
+private fun liveEdgeLabel(behindLiveMs: Long): String =
+    if (behindLiveMs > LivePlaybackUiPolicy.LIVE_EDGE_TOLERANCE_MS) {
+        stringResource(R.string.player_live_behind, "−" + formatTime(behindLiveMs))
+    } else {
+        stringResource(R.string.player_live_at_edge)
+    }
+
+@Composable
+private fun PlayerLiveEdgeTextHost(viewModel: PlayerViewModel) {
+    val playbackTimeline by viewModel.playbackTimeline.collectAsStateWithLifecycle()
+    Text(
+        text = liveEdgeLabel(playbackTimeline.behindLiveMs),
+        style = MaterialTheme.typography.titleMedium,
+        color = FetchTheme.colors.Player.TextPrimary,
         maxLines = 1
     )
 }
@@ -3597,7 +3646,10 @@ private fun SeekOverlay(
     bufferedPosition: Long = 0L,
     seekFeedback: SeekFeedback? = null,
     skipSegments: List<SkipInterval> = emptyList(),
-    chapters: List<com.fetch.tv.core.player.Chapter> = emptyList()
+    chapters: List<com.fetch.tv.core.player.Chapter> = emptyList(),
+    /** Seeking a DVR live window: times read as distance behind live (#714). */
+    isLive: Boolean = false,
+    liveEdgeMs: Long = 0L
 ) {
     Column(
         modifier = Modifier
@@ -3608,7 +3660,12 @@ private fun SeekOverlay(
             if (seekFeedback != null) {
                 // Room for the bubble, which floats above the playhead.
                 Spacer(modifier = Modifier.height(SEEK_FEEDBACK_BUBBLE_ROOM))
-                SeekFeedbackBubble(feedback = seekFeedback, durationMs = duration, skipSegments = skipSegments)
+                SeekFeedbackBubble(
+                    feedback = seekFeedback,
+                    durationMs = duration,
+                    skipSegments = skipSegments,
+                    liveEdgeMs = if (isLive) liveEdgeMs else null
+                )
             }
             ProgressBar(
                 currentPosition = currentPosition,
@@ -3629,7 +3686,11 @@ private fun SeekOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${formatTime(currentPosition)} / ${formatTime(duration)}",
+                    text = if (isLive) {
+                        liveEdgeLabel(LivePlaybackUiPolicy.behindLiveMs(currentPosition, liveEdgeMs))
+                    } else {
+                        "${formatTime(currentPosition)} / ${formatTime(duration)}"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = FetchTheme.colors.Player.TextSecondary
                 )
@@ -3653,7 +3714,9 @@ private fun SeekOverlayHost(
         bufferedPosition = playbackTimeline.bufferedPosition,
         seekFeedback = seekFeedback,
         skipSegments = skipSegments,
-        chapters = chapters
+        chapters = chapters,
+        isLive = playbackTimeline.isLive,
+        liveEdgeMs = playbackTimeline.liveEdgeMs
     )
 }
 
@@ -3667,7 +3730,9 @@ private val SEEK_FEEDBACK_BUBBLE_ROOM = 56.dp
 private fun SeekFeedbackBubble(
     feedback: SeekFeedback,
     durationMs: Long,
-    skipSegments: List<SkipInterval> = emptyList()
+    skipSegments: List<SkipInterval> = emptyList(),
+    /** Set on a DVR live window: the target reads as distance behind live (#714). */
+    liveEdgeMs: Long? = null
 ) {
     // The segment the target lands in ("Intro / Opening"), so a seek into a marked band says what it is (#776).
     val segmentLabel = segmentLabelRes(skipSegments, feedback.targetMs)?.let { stringResource(it) }
@@ -3689,7 +3754,11 @@ private fun SeekFeedbackBubble(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = formatTime(feedback.targetMs),
+                    text = if (liveEdgeMs != null) {
+                        liveEdgeLabel(LivePlaybackUiPolicy.behindLiveMs(feedback.targetMs, liveEdgeMs))
+                    } else {
+                        formatTime(feedback.targetMs)
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = FetchTheme.colors.Player.TextPrimary,
                     maxLines = 1

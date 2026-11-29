@@ -264,7 +264,9 @@ data class PlayerUiState(
     val aspectRatioIndicatorText: String = "",
     // Stream info overlay
     val streamInfoData: StreamInfoData? = null,
-    val isLive: Boolean = false
+    val isLive: Boolean = false,
+    /** A live stream with a seekable (DVR) window, so seeking shows where it lands (#714). */
+    val isLiveSeekable: Boolean = false
 ) {
     val showAudioOverlay: Boolean get() = activeOverlay == PlayerOverlay.AUDIO
     val showSubtitleOverlay: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLES
@@ -306,8 +308,15 @@ data class PlaybackTimelineState(
     /** True for live windows (Live TV / live HLS), not VOD HLS. */
     val isLive: Boolean = false,
     /** Wall-clock time spent playing the current live stream. */
-    val watchedDurationMs: Long = 0L
-)
+    val watchedDurationMs: Long = 0L,
+    /** [isLive] with a seekable (DVR) window (#714). */
+    val isLiveSeekable: Boolean = false,
+    /** The live edge of a DVR window, in [currentPosition]'s scale; 0 while unknown (#714). */
+    val liveEdgeMs: Long = 0L
+) {
+    /** How far behind the live edge playback is; 0 at the edge or when it isn't known. */
+    val behindLiveMs: Long get() = LivePlaybackUiPolicy.behindLiveMs(currentPosition, liveEdgeMs)
+}
 
 data class TrackInfo(
     val index: Int,

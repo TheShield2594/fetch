@@ -961,8 +961,6 @@
     <string name="trakt_continue_watching_subtitle">纳入继续观看的 Trakt 历史记录</string>
     <string name="trakt_comments_title">评论</string>
     <string name="trakt_comments_subtitle">在元数据页面上显示 Trakt 评论</string>
-    <string name="trakt_comments_now_shown">现在显示元数据页面上的 Trakt 评论</string>
-    <string name="trakt_comments_now_hidden">现在隐藏元数据页面上的 Trakt 评论</string>
     <string name="trakt_more_like_this_source_title">更多类似内容来源</string>
     <string name="trakt_more_like_this_source_subtitle">选择详情和播放后画面上推荐内容的来源</string>
     <string name="trakt_more_like_this_source_dialog_title">更多类似内容来源</string>
@@ -1568,9 +1566,7 @@
     <string name="trakt_error_rate_limit_reached">已达 Trakt 速率限制</string>
     <string name="trakt_status_enter_activation_code">在 trakt.tv/activate 输入代码</string>
     <string name="trakt_status_syncing">同步中…</string>
-    <string name="trakt_status_sync_completed">同步完成</string>
     <string name="trakt_status_disconnected">已断开 Trakt 连接</string>
-    <string name="trakt_status_cw_window_updated">继续观看范围已更新</string>
     <string name="trakt_status_rate_limited_slowing_polling">已达速率限制，减慢轮询速度…</string>
     <string name="trakt_user_fallback">Trakt 用户</string>
     <string name="trakt_error_failed_start">启动 Trakt 验证失败</string>
@@ -2033,7 +2029,6 @@
     <string name="simkl_status_connected">已连接至 Simkl</string>
     <string name="simkl_status_disconnected">已断开 Simkl 连接</string>
     <string name="simkl_status_syncing">正在同步 Simkl…</string>
-    <string name="simkl_status_synced">Simkl 同步完成</string>
     <string name="simkl_error_code_expired">Simkl 代码已过期。请重新开始。</string>
     <string name="simkl_error_authorization_revoked">Simkl 授权已被撤销。请重新连接。</string>
     <string name="simkl_error_network">无法访问 Simkl。请重试。</string>
@@ -2251,7 +2246,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- 其他备用文字 -->
-    <string name="playback_estimated_memory_usage">预估内存使用量：%1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">预估内存使用量：%1$s / %2$d MB</string>
     <string name="profile_default_name">个人资料 %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB 收藏 %1$d</string>

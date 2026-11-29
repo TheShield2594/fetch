@@ -803,14 +803,19 @@ class LayoutSettingsViewModel @Inject constructor(
         if (
             _uiState.value.posterCardWidthDp == 126 &&
             _uiState.value.posterCardHeightDp == 189 &&
-            _uiState.value.posterCardCornerRadiusDp == THEME_CARD_CORNER_RADIUS
+            _uiState.value.posterCardCornerRadiusDp == THEME_CARD_CORNER_RADIUS &&
+            _uiState.value.modernLandscapePostersEnabled &&
+            !_uiState.value.alwaysShowLandscapeClearlogo
         ) {
             return
         }
+        // Every setting above the button, as its text says, landscape toggles included (#888).
         viewModelScope.launch {
             layoutPreferenceDataStore.setPosterCardWidthDp(126)
             layoutPreferenceDataStore.setPosterCardHeightDp(189)
             layoutPreferenceDataStore.setPosterCardCornerRadiusDp(THEME_CARD_CORNER_RADIUS)
+            layoutPreferenceDataStore.setModernLandscapePostersEnabled(true)
+            layoutPreferenceDataStore.setAlwaysShowLandscapeClearlogo(false)
         }
     }
 

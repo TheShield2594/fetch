@@ -913,8 +913,6 @@
     <string name="trakt_continue_watching_subtitle">Trakt istorija uzeta u obzir za Nastavak gledanja</string>
     <string name="trakt_comments_title">Komentari</string>
     <string name="trakt_comments_subtitle">Prikaži Trakt recenzije na stranicama metapodataka</string>
-    <string name="trakt_comments_now_shown">Trakt recenzije na stranicama metapodataka su sada prikazane</string>
-    <string name="trakt_comments_now_hidden">Trakt recenzije na stranicama metapodataka su sada sakrivene</string>
     <string name="trakt_more_like_this_source_title">Izvor za \"Sličan sadržaj\"</string>
     <string name="trakt_more_like_this_source_subtitle">Izaberite odakle dolaze preporuke na ekranima sa detaljima i ekranima nakon reprodukcije</string>
     <string name="trakt_more_like_this_source_dialog_title">Izvor za \"Sličan sadržaj\"</string>
@@ -1517,9 +1515,7 @@
     <string name="trakt_error_rate_limit_reached">Dostignuto je Trakt ograničenje zahteva</string>
     <string name="trakt_status_enter_activation_code">Unesite kod na trakt.tv/activate</string>
     <string name="trakt_status_syncing">Sinhronizacija…</string>
-    <string name="trakt_status_sync_completed">Sinhronizacija je završena</string>
     <string name="trakt_status_disconnected">Prekinuta veza sa Trakt-om</string>
-    <string name="trakt_status_cw_window_updated">Prozor za Nastavi gledanje je ažuriran</string>
     <string name="trakt_status_rate_limited_slowing_polling">Brzina je ograničena, usporava se provera…</string>
     <string name="trakt_user_fallback">Trakt korisnik</string>
     <string name="trakt_error_failed_start">Pokretanje Trakt autorizacije nije uspelo</string>
@@ -1982,7 +1978,6 @@
     <string name="simkl_status_connected">Povezano sa Simkl-om</string>
     <string name="simkl_status_disconnected">Prekinuta veza sa Simkl-om</string>
     <string name="simkl_status_syncing">Sinhronizacija sa Simkl-om…</string>
-    <string name="simkl_status_synced">Sinhronizacija sa Simkl-om je završena</string>
     <string name="simkl_error_code_expired">Simkl kod je istekao. Počnite ponovo.</string>
     <string name="simkl_error_authorization_revoked">Simkl autorizacija je opozvana. Povežite se ponovo.</string>
     <string name="simkl_error_network">Nije moguće pristupiti Simkl-u. Pokušajte ponovo.</string>
@@ -2192,7 +2187,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">Procenjena potrošnja memorije: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Procenjena potrošnja memorije: %1$s / %2$d MB</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB kolekcija %1$d</string>

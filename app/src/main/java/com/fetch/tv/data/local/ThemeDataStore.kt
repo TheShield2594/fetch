@@ -38,7 +38,8 @@ class ThemeDataStore @Inject constructor(
         factory.get(pid, FEATURE).data.map { prefs ->
             ThemeSelection(
                 theme = AppTheme.fromStoredName(prefs[themeKey]),
-                customColors = CustomThemeColors.decode(prefs[customThemeColorsKey])
+                customColors = CustomThemeColors.decode(prefs[customThemeColorsKey]),
+                hasSavedCustomColors = prefs[customThemeColorsKey] != null
             )
         }
     }

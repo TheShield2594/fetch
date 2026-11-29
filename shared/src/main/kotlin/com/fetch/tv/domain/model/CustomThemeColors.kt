@@ -44,5 +44,7 @@ fun formatHexColor(color: Int): String = "#" + color.toString(16).padStart(6, '0
 
 data class ThemeSelection(
     val theme: AppTheme? = null,
-    val customColors: CustomThemeColors = CustomThemeColors.Default
+    val customColors: CustomThemeColors = CustomThemeColors.Default,
+    /** Whether [customColors] were saved by the user, not the default for an unset theme. */
+    val hasSavedCustomColors: Boolean = false
 )

@@ -284,6 +284,7 @@ internal fun PlaybackSubtitlesSection(
             title = stringResource(R.string.sub_libass_mode),
             subtitle = null,
             value = libassRenderTypeOptions().firstOrNull { it.value == settings.libassRenderType }?.title,
+            enabled = enabled,
             onClick = { onOpenDialog(PlaybackDialog.LIBASS_RENDER_TYPE) }
         )
     }

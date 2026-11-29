@@ -5,7 +5,6 @@
 
 package com.fetch.tv.ui.screens.settings
 
-import androidx.compose.ui.platform.LocalResources
 import androidx.core.net.toUri
 import com.fetch.tv.ui.theme.FetchTheme
 
@@ -97,7 +96,6 @@ fun AdvancedSettingsContent(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val resources = LocalResources.current
 
     val scope = rememberCoroutineScope()
     val unknownError = stringResource(R.string.error_unknown)
@@ -112,14 +110,9 @@ fun AdvancedSettingsContent(
         initialValue = com.fetch.tv.core.player.LastPlaybackDiagnostics.EMPTY
     )
 
-    // Stream Speed Test States
-    var streamTestState by remember { mutableStateOf("Idle") }
-    var streamBaselineSpeed by remember { mutableStateOf<Double?>(null) }
-    var streamParallel1Speed by remember { mutableStateOf<Double?>(null) }
-    var streamParallel4Speed by remember { mutableStateOf<Double?>(null) }
-    var streamParallel8Speed by remember { mutableStateOf<Double?>(null) }
-    var streamParallel16Speed by remember { mutableStateOf<Double?>(null) }
-    var streamErrorMessage by remember { mutableStateOf<String?>(null) }
+    // The speed test runs in the ViewModel, so switching tab does not cancel it (#888).
+    val speedTest by viewModel.streamSpeedTest.collectAsStateWithLifecycle()
+    val streamTestPhase = speedTest.phase
 
     val lastStreamUrl = dvDiagnostics.streamUrl
     val lastHeadersJson = dvDiagnostics.headersJson
@@ -164,75 +157,16 @@ fun AdvancedSettingsContent(
 
     fun runStreamDiagnostics() {
         if (lastStreamUrl.isNullOrBlank()) return
-        scope.launch {
-            streamBaselineSpeed = null
-            streamParallel1Speed = null
-            streamParallel4Speed = null
-            streamParallel8Speed = null
-            streamParallel16Speed = null
-            streamErrorMessage = null
-
-            try {
-                streamTestState = "Baseline"
-                val baseline = com.fetch.tv.core.network.StreamSpeedTester.runBaselineTest(
-                    lastStreamUrl,
-                    lastHeadersMap
-                )
-                streamBaselineSpeed = baseline
-
-                if (baseline <= 0.0) {
-                    streamErrorMessage = resources.getString(R.string.stream_test_error_connection)
-                    streamTestState = "Error"
-                    return@launch
-                }
-
-                val measureChunkBytes =
-                    com.fetch.tv.data.local.PlayerSettings.DEFAULT_PARALLEL_CHUNK_SIZE_KB.toLong() * 1024L
-
-                streamTestState = "Parallel1"
-                streamParallel1Speed = com.fetch.tv.core.network.StreamSpeedTester.runParallelChunkTest(
-                    lastStreamUrl,
-                    lastHeadersMap,
-                    chunkSizeBytes = measureChunkBytes,
-                    parallelConnections = 1
-                ).mbps
-
-                streamTestState = "Parallel4"
-                streamParallel4Speed = com.fetch.tv.core.network.StreamSpeedTester.runParallelChunkTest(
-                    lastStreamUrl,
-                    lastHeadersMap,
-                    chunkSizeBytes = measureChunkBytes,
-                    parallelConnections = 4
-                ).mbps
-
-                streamTestState = "Parallel8"
-                streamParallel8Speed = com.fetch.tv.core.network.StreamSpeedTester.runParallelChunkTest(
-                    lastStreamUrl,
-                    lastHeadersMap,
-                    chunkSizeBytes = measureChunkBytes,
-                    parallelConnections = 8
-                ).mbps
-
-                streamTestState = "Parallel16"
-                streamParallel16Speed = com.fetch.tv.core.network.StreamSpeedTester.runParallelChunkTest(
-                    lastStreamUrl,
-                    lastHeadersMap,
-                    chunkSizeBytes = measureChunkBytes,
-                    parallelConnections = 16
-                ).mbps
-
-                streamTestState = "Done"
-            } catch (e: java.lang.Exception) {
-                streamErrorMessage = e.localizedMessage ?: unknownError
-                streamTestState = "Error"
-            }
-        }
+        viewModel.runStreamSpeedTest(lastStreamUrl, lastHeadersMap)
     }
 
     val networkListState = rememberLazyListState()
     SettingsRowTargetScroller(networkListState)
     var showExperienceModeConfirmation by remember { mutableStateOf(false) }
     var showAddonTimeoutDialog by remember { mutableStateOf(false) }
+    var pendingRestartEvent by remember { mutableStateOf<AdvancedSettingsEvent?>(null) }
+    // Outside the list item, so scrolling it away does not forget the done state (#888).
+    var cleared by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = networkListState,
@@ -328,30 +262,40 @@ fun AdvancedSettingsContent(
                         )
                     }
                 )
+                // Both restart the app: asked first, like the icon change, with the full
+                // subtitle on focus instead of a truncated warning (#888).
                 SettingsToggleRow(
                     title = stringResource(R.string.advanced_rgb565),
                     subtitle = stringResource(R.string.advanced_rgb565_subtitle),
                     checked = uiState.rgb565Enabled,
                     onToggle = {
-                        viewModel.onEvent(
-                            AdvancedSettingsEvent.SetRgb565Enabled(
-                                !uiState.rgb565Enabled
-                            )
-                        )
-                    }
+                        pendingRestartEvent = AdvancedSettingsEvent.SetRgb565Enabled(!uiState.rgb565Enabled)
+                    },
+                    expandSubtitleOnFocus = true
                 )
                 SettingsToggleRow(
                     title = stringResource(R.string.advanced_hardware_bitmaps),
                     subtitle = stringResource(R.string.advanced_hardware_bitmaps_subtitle),
                     checked = uiState.hardwareBitmapsEnabled,
                     onToggle = {
-                        viewModel.onEvent(
-                            AdvancedSettingsEvent.SetHardwareBitmapsEnabled(
-                                !uiState.hardwareBitmapsEnabled
-                            )
+                        pendingRestartEvent = AdvancedSettingsEvent.SetHardwareBitmapsEnabled(
+                            !uiState.hardwareBitmapsEnabled
                         )
-                    }
+                    },
+                    expandSubtitleOnFocus = true
                 )
+                pendingRestartEvent?.let { event ->
+                    SettingsConfirmDialog(
+                        heading = stringResource(R.string.advanced_restart_confirm_title),
+                        message = stringResource(R.string.advanced_restart_confirm_message),
+                        confirmText = stringResource(R.string.advanced_restart_confirm_action),
+                        onConfirm = {
+                            pendingRestartEvent = null
+                            viewModel.onEvent(event)
+                        },
+                        onDismiss = { pendingRestartEvent = null }
+                    )
+                }
             }
         }
 
@@ -410,7 +354,7 @@ fun AdvancedSettingsContent(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_network_tests)
             ) {
-                val isStreamRunning = streamTestState != "Idle" && streamTestState != "Done" && streamTestState != "Error"
+                val isStreamRunning = streamTestPhase.isRunning
                 val hasStream = !lastStreamUrl.isNullOrBlank()
                 SettingsActionRow(
                     title = stringResource(
@@ -423,12 +367,12 @@ fun AdvancedSettingsContent(
                         stringResource(R.string.stream_test_no_stream)
                     },
                     value = if (isStreamRunning) {
-                        when (streamTestState) {
-                            "Baseline" -> stringResource(R.string.stream_test_btn_measuring_baseline)
-                            "Parallel1" -> stringResource(R.string.stream_test_btn_measuring_parallel1)
-                            "Parallel4" -> stringResource(R.string.stream_test_btn_measuring_parallel4)
-                            "Parallel8" -> stringResource(R.string.stream_test_btn_measuring_parallel8)
-                            "Parallel16" -> stringResource(R.string.stream_test_btn_measuring_parallel16)
+                        when (streamTestPhase) {
+                            StreamSpeedTestPhase.BASELINE -> stringResource(R.string.stream_test_btn_measuring_baseline)
+                            StreamSpeedTestPhase.PARALLEL_1 -> stringResource(R.string.stream_test_btn_measuring_parallel1)
+                            StreamSpeedTestPhase.PARALLEL_4 -> stringResource(R.string.stream_test_btn_measuring_parallel4)
+                            StreamSpeedTestPhase.PARALLEL_8 -> stringResource(R.string.stream_test_btn_measuring_parallel8)
+                            StreamSpeedTestPhase.PARALLEL_16 -> stringResource(R.string.stream_test_btn_measuring_parallel16)
                             else -> stringResource(R.string.stream_test_btn_running)
                         }
                     } else null,
@@ -438,7 +382,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        if (streamTestState != "Idle") {
+        if (streamTestPhase != StreamSpeedTestPhase.IDLE) {
             item(key = "stream_speed_results") {
                 SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -471,33 +415,38 @@ fun AdvancedSettingsContent(
                         ) {
                             StreamTestResultRow(
                                 label = stringResource(R.string.stream_test_label_baseline),
-                                speed = streamBaselineSpeed,
-                                isRunning = streamTestState == "Baseline"
+                                speed = speedTest.baselineMbps,
+                                isRunning = streamTestPhase == StreamSpeedTestPhase.BASELINE
                             )
                             StreamTestResultRow(
                                 label = stringResource(R.string.stream_test_label_parallel1),
-                                speed = streamParallel1Speed,
-                                isRunning = streamTestState == "Parallel1"
+                                speed = speedTest.parallel1Mbps,
+                                isRunning = streamTestPhase == StreamSpeedTestPhase.PARALLEL_1
                             )
                             StreamTestResultRow(
                                 label = stringResource(R.string.stream_test_label_parallel4),
-                                speed = streamParallel4Speed,
-                                isRunning = streamTestState == "Parallel4"
+                                speed = speedTest.parallel4Mbps,
+                                isRunning = streamTestPhase == StreamSpeedTestPhase.PARALLEL_4
                             )
                             StreamTestResultRow(
                                 label = stringResource(R.string.stream_test_label_parallel8),
-                                speed = streamParallel8Speed,
-                                isRunning = streamTestState == "Parallel8"
+                                speed = speedTest.parallel8Mbps,
+                                isRunning = streamTestPhase == StreamSpeedTestPhase.PARALLEL_8
                             )
                             StreamTestResultRow(
                                 label = stringResource(R.string.stream_test_label_parallel16),
-                                speed = streamParallel16Speed,
-                                isRunning = streamTestState == "Parallel16"
+                                speed = speedTest.parallel16Mbps,
+                                isRunning = streamTestPhase == StreamSpeedTestPhase.PARALLEL_16
                             )
 
-                            if (streamTestState == "Error" && streamErrorMessage != null) {
+                            if (streamTestPhase == StreamSpeedTestPhase.ERROR) {
+                                val errorText = if (speedTest.connectionFailed) {
+                                    stringResource(R.string.stream_test_error_connection)
+                                } else {
+                                    speedTest.errorMessage ?: unknownError
+                                }
                                 Text(
-                                    text = stringResource(R.string.stream_test_error_prefix, streamErrorMessage!!),
+                                    text = stringResource(R.string.stream_test_error_prefix, errorText),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = FetchTheme.colors.Error
                                 )
@@ -535,7 +484,11 @@ fun AdvancedSettingsContent(
                 ) {
                     SettingsActionRow(
                         title = stringResource(R.string.dv7_libdovi_mode_row_title),
-                        subtitle = stringResource(R.string.dv7_libdovi_mode_caption),
+                        // Off unless Dolby Vision handling converts to 8.1: the subtitle says so (#888).
+                        subtitle = stringResource(
+                            if (overrideEnabled) R.string.dv7_libdovi_mode_caption
+                            else R.string.dv7_libdovi_mode_needs_conversion
+                        ),
                         value = currentLabel,
                         onClick = { showModeDialog = true },
                         enabled = overrideEnabled
@@ -569,7 +522,6 @@ fun AdvancedSettingsContent(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_cache)
             ) {
-                var cleared by remember { mutableStateOf(false) }
                 var confirmClear by remember { mutableStateOf(false) }
                 if (confirmClear) {
                     SettingsConfirmDialog(

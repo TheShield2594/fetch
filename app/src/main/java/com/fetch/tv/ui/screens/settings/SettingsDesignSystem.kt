@@ -83,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Border
 import kotlinx.coroutines.launch
@@ -769,6 +770,8 @@ internal fun <T> SettingsMultiChoiceDialog(
 ) {
     val focusRequester = remember { FocusRequester() }
     val selected = remember(selectedValues) { mutableStateListOf<T>().also { it.addAll(selectedValues) } }
+    // A pick past [maxSelections] says why it did nothing, instead of being ignored (#888).
+    var limitReached by remember { mutableStateOf(false) }
     val firstSelectedIndex = options.indexOfFirst { option -> selectedValues.contains(option.value) }
         .let { if (it >= 0) it else 0 }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = firstSelectedIndex)
@@ -810,8 +813,11 @@ internal fun <T> SettingsMultiChoiceDialog(
                             onClick = {
                                 if (isSelected) {
                                     selected.remove(option.value)
+                                    limitReached = false
                                 } else if (maxSelections == null || selected.size < maxSelections) {
                                     selected.add(option.value)
+                                } else {
+                                    limitReached = true
                                 }
                             },
                             modifier = Modifier
@@ -873,10 +879,18 @@ internal fun <T> SettingsMultiChoiceDialog(
                     }
                 }
             }
+            if (limitReached && maxSelections != null) {
+                SettingsInputErrorText(
+                    pluralStringResource(R.plurals.settings_multi_choice_limit, maxSelections, maxSelections)
+                )
+            }
             SettingsDialogActionRow {
                 SettingsDialogActionButton(
                     text = stringResource(R.string.action_clear),
-                    onClick = { selected.clear() }
+                    onClick = {
+                        selected.clear()
+                        limitReached = false
+                    }
                 )
                 SettingsDialogActionButton(
                     text = stringResource(R.string.action_save),

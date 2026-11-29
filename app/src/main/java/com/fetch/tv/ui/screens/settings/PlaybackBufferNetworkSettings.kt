@@ -44,7 +44,6 @@ internal fun PlaybackBufferNetworkSection(
     }
     val context = LocalContext.current
     val isSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
-    var showPerformanceModeWarning by remember { mutableStateOf(false) }
     var confirmPerformanceModeToggle by remember { mutableStateOf(false) }
 
     SettingsToggleRow(
@@ -52,13 +51,11 @@ internal fun PlaybackBufferNetworkSection(
         subtitle = stringResource(R.string.playback_net_fetch_performance_mode_sub),
         checked = isSupported && settings.fetchPerformanceModeEnabled,
         onToggle = {
-            if (isSupported) {
-                // Either direction replaces every buffer and network value, so it asks first.
-                confirmPerformanceModeToggle = true
-            } else {
-                showPerformanceModeWarning = true
-            }
-        }
+            // Either direction replaces every buffer and network value, so it asks first.
+            if (isSupported) confirmPerformanceModeToggle = true
+        },
+        // Unsupported below API 26: shown disabled, with the reason below, before any press (#888).
+        enabled = isSupported
     )
     if (confirmPerformanceModeToggle) {
         val enable = !settings.fetchPerformanceModeEnabled
@@ -91,7 +88,7 @@ internal fun PlaybackBufferNetworkSection(
             }
         }
     }
-    if (!isSupported && showPerformanceModeWarning) {
+    if (!isSupported) {
         SettingsNote(
             text = stringResource(R.string.playback_net_fetch_performance_mode_not_supported),
             tone = SettingsNoteTone.Danger
@@ -501,14 +498,13 @@ internal fun PlaybackMemoryUsageCard(settings: PlayerSettings) {
         }
     )
     val effectiveExoMb = (effectiveBufferMb - parallelOverheadMb).coerceAtLeast(MemoryBudget.MIN_BUFFER_MB)
-    val baseText = stringResource(R.string.playback_estimated_memory_usage, totalUsageMb, warningLimitMb)
-    val usageText = if (settings.fetchPerformanceModeEnabled && parallelActive && parallelOverheadMb > 0) {
-        baseText
-            .replace("$totalUsageMb / $warningLimitMb", "$totalUsageMb($effectiveExoMb+$parallelOverheadMb)/$warningLimitMb")
-            .replace("$totalUsageMb /", "$totalUsageMb($effectiveExoMb+$parallelOverheadMb)/")
+    // The split goes into the argument, not into the translated text, so every locale shows it (#888).
+    val totalUsageText = if (settings.fetchPerformanceModeEnabled && parallelActive && parallelOverheadMb > 0) {
+        "%d (%d+%d)".format(totalUsageMb, effectiveExoMb, parallelOverheadMb)
     } else {
-        baseText
+        "%d".format(totalUsageMb)
     }
+    val usageText = stringResource(R.string.playback_estimated_memory_usage, totalUsageText, warningLimitMb)
 
     Box(
         modifier = Modifier

@@ -100,7 +100,8 @@ internal fun PlaybackVideoSection(
         onDisableAll = { onUpdate { disableAfrAndResolution() } },
         onDisableAfrOnly = { onUpdate { setFrameRateMatchingMode(FrameRateMatchingMode.OFF) } },
         onDisableResolutionOnly = { onUpdate { setResolutionMatchingEnabled(false) } },
-        focusAfterDisable = frameRateFocusRequester
+        focusAfterDisable = frameRateFocusRequester,
+        enabled = enabled
     )
 
     if (settings.usesExoPlayerEngine) {
@@ -223,7 +224,8 @@ internal fun AfrCapabilityWarningCard(
     onDisableAll: () -> Unit,
     onDisableAfrOnly: () -> Unit,
     onDisableResolutionOnly: () -> Unit,
-    focusAfterDisable: FocusRequester
+    focusAfterDisable: FocusRequester,
+    enabled: Boolean = true
 ) {
     if (!snapshot.apiSupported) return
 
@@ -286,6 +288,7 @@ internal fun AfrCapabilityWarningCard(
         SettingsActionRow(
             title = stringResource(buttonRes),
             subtitle = null,
+            enabled = enabled,
             onClick = {
                 runCatching { focusAfterDisable.requestFocus() }
                 onDisable()

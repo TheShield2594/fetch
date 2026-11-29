@@ -340,11 +340,20 @@ internal fun SimklAccountDialog(
                             ),
                             connectedDescription = stringResource(R.string.simkl_description),
                             statusMessage = state.statusMessage,
-                            errorMessage = state.errorMessage,
+                            // No browser: say so, as the guide link beside it does (#888).
+                            errorMessage = if (browserError) {
+                                stringResource(R.string.error_open_browser_failed)
+                            } else {
+                                state.errorMessage
+                            },
                             isLoading = state.isLoading,
-                            onSync = onSync,
+                            onSync = {
+                                browserError = false
+                                onSync()
+                            },
                             onDisconnect = onDisconnect,
                             onVisit = {
+                                browserError = false
                                 runCatching {
                                     context.startActivity(
                                         Intent(
@@ -352,6 +361,8 @@ internal fun SimklAccountDialog(
                                             SIMKL_WEBSITE_URL.toUri()
                                         )
                                     )
+                                }.onFailure {
+                                    browserError = true
                                 }
                             },
                             onInfo = {

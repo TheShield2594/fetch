@@ -55,7 +55,11 @@ internal fun AmbientModeSettingsCard(
             )
             SettingsActionRow(
                 title = stringResource(R.string.ambient_mode_catalogs),
-                subtitle = stringResource(R.string.ambient_mode_catalogs_subtitle),
+                // Off when there is nothing to pick: the subtitle says why (#888).
+                subtitle = stringResource(
+                    if (uiState.catalogs.isEmpty()) R.string.ambient_mode_catalogs_none_available
+                    else R.string.ambient_mode_catalogs_subtitle
+                ),
                 value = if (selectedCatalogs.isEmpty()) {
                     stringResource(R.string.ambient_mode_catalogs_default)
                 } else {

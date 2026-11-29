@@ -1061,8 +1061,6 @@
     <string name="trakt_continue_watching_subtitle">Historial de Trakt considerado para continuar viendo</string>
     <string name="trakt_comments_title">Comentarios</string>
     <string name="trakt_comments_subtitle">Mostrar reseñas de Trakt en las páginas de metadatos</string>
-    <string name="trakt_comments_now_shown">Las reseñas de Trakt en las páginas de metadatos ahora se muestran</string>
-    <string name="trakt_comments_now_hidden">Las reseñas de Trakt en las páginas de metadatos ahora están ocultas</string>
     <string name="trakt_more_like_this_source_title">Fuente de Más como esto</string>
     <string name="trakt_more_like_this_source_subtitle">Elige de dónde provienen las recomendaciones en las páginas de detalles</string>
     <string name="trakt_more_like_this_source_dialog_title">Fuente de Más como esto</string>
@@ -1670,9 +1668,7 @@
     <string name="trakt_error_rate_limit_reached">Se alcanzó el límite de solicitudes de Trakt</string>
     <string name="trakt_status_enter_activation_code">Ingresa el código en trakt.tv/activate</string>
     <string name="trakt_status_syncing">Sincronizando…</string>
-    <string name="trakt_status_sync_completed">Sincronización completada</string>
     <string name="trakt_status_disconnected">Desconectado de Trakt</string>
-    <string name="trakt_status_cw_window_updated">Ventana de Continuar viendo actualizada</string>
     <string name="trakt_status_rate_limited_slowing_polling">Límite alcanzado, reduciendo velocidad de verificación…</string>
     <string name="trakt_user_fallback">Usuario de Trakt</string>
     <string name="trakt_error_failed_start">No se pudo iniciar la autenticación de Trakt</string>
@@ -2136,7 +2132,6 @@
     <string name="simkl_status_connected">Conectado a Simkl</string>
     <string name="simkl_status_disconnected">Desconectado de Simkl</string>
     <string name="simkl_status_syncing">Sincronizando Simkl…</string>
-    <string name="simkl_status_synced">Sincronización de Simkl completada</string>
     <string name="simkl_error_code_expired">El código de Simkl ha expirado. Comienza de nuevo.</string>
     <string name="simkl_error_authorization_revoked">La autorización de Simkl fue revocada. Vuelve a conectarlo.</string>
     <string name="simkl_error_network">No se pudo conectar con Simkl. Inténtalo de nuevo.</string>
@@ -2354,7 +2349,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">Uso estimado de memoria: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Uso estimado de memoria: %1$s / %2$d MB</string>
     <string name="profile_default_name">Perfil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Colección de TMDB %1$d</string>

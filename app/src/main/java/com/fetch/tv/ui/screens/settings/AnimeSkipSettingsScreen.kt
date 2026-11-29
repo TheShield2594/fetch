@@ -103,6 +103,15 @@ fun AnimeSkipSettingsContent(
                         modifier = Modifier
                     )
                 }
+                // On with no Client ID fetches nothing: say so instead of failing quietly (#888).
+                if (enabled && clientId.isBlank()) {
+                    item(key = "animeskip_client_id_missing") {
+                        SettingsNote(
+                            text = stringResource(R.string.animeskip_client_id_missing),
+                            tone = SettingsNoteTone.Warning
+                        )
+                    }
+                }
             }
             SettingsVerticalScrollIndicators(state = animeSkipListState)
             }

@@ -719,8 +719,6 @@
     <string name="trakt_continue_watching_subtitle">Zgodovina Trakt, ki se upošteva za nadaljnje gledanje</string>
             	<string name="trakt_comments_title">Komentarji</string>
     <string name="trakt_comments_subtitle">Prikaži ocene s Trakta na straneh z metapodatki</string>
-      	<string name="trakt_comments_now_shown">Ocene s Trakta na straneh z metapodatki so zdaj prikazane</string>
-    <string name="trakt_comments_now_hidden">Ocene s Trakta na straneh z metapodatki so zdaj skrite</string>
 	<string name="trakt_more_like_this_source_title">Vir za »Več takšnih«</string>
     <string name="trakt_more_like_this_source_subtitle">Izberite, od kod prihajajo priporočila na straneh s podrobnostmi</string>
     <string name="trakt_more_like_this_source_dialog_title">Vir za »Več takšnih«</string>
@@ -1179,9 +1177,7 @@
     <string name="trakt_error_rate_limit_reached">Dosežena je bila omejitev zahtev Trakt</string>
     <string name="trakt_status_enter_activation_code">Vnesite kodo na trakt.tv/activate</string>
     <string name="trakt_status_syncing">Sinhroniziranje…</string>
-    <string name="trakt_status_sync_completed">Sinhronizacija dokončana</string>
     <string name="trakt_status_disconnected">Povezava s Traktom je prekinjena</string>
-    <string name="trakt_status_cw_window_updated">Okno za Nadaljuj z ogledom je posodobljeno</string>
     <string name="trakt_status_rate_limited_slowing_polling">Zahteve so omejene, upočasnjevanje preverjanja…</string>
     <string name="trakt_user_fallback">Uporabnik Trakt</string>
     <string name="trakt_error_failed_start">Preverjanje pristnosti Trakt ni uspelo</string>

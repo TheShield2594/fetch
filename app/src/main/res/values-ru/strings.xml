@@ -623,8 +623,6 @@
     <string name="trakt_continue_watching_subtitle">История Trakt, учитываемая для раздела \"Продолжить просмотр\"</string>
     <string name="trakt_comments_title">Комментарии</string>
     <string name="trakt_comments_subtitle">Показывать отзывы Trakt на страницах метаданных</string>
-    <string name="trakt_comments_now_shown">Отзывы Trakt на страницах метаданных теперь отображаются</string>
-    <string name="trakt_comments_now_hidden">Отзывы Trakt на страницах метаданных теперь скрыты</string>
     <string name="trakt_cached_label">В кэше</string>
     <string name="trakt_stat_movies">Фильмы</string>
     <string name="trakt_stat_shows">Сериалы</string>
@@ -1659,9 +1657,7 @@
     <string name="trakt_error_rate_limit_reached">Достигнут лимит запросов Trakt</string>
     <string name="trakt_status_enter_activation_code">Введите код на trakt.tv/activate</string>
     <string name="trakt_status_syncing">Синхронизация…</string>
-    <string name="trakt_status_sync_completed">Синхронизация завершена</string>
     <string name="trakt_status_disconnected">Отключено от Trakt</string>
-    <string name="trakt_status_cw_window_updated">Окно «Продолжить просмотр» обновлено</string>
     <string name="trakt_status_rate_limited_slowing_polling">Ограничение запросов, замедление опроса…</string>
     <string name="trakt_user_fallback">Пользователь Trakt</string>
     <string name="trakt_error_failed_start">Не удалось запустить авторизацию Trakt</string>
@@ -1983,7 +1979,6 @@
     <string name="simkl_status_connected">Подключено к Simkl</string>
     <string name="simkl_status_disconnected">Отключено от Simkl</string>
     <string name="simkl_status_syncing">Синхронизация Simkl…</string>
-    <string name="simkl_status_synced">Синхронизация Simkl завершена</string>
     <string name="simkl_error_code_expired">Код Simkl истёк. Начните заново.</string>
     <string name="simkl_error_authorization_revoked">Авторизация Simkl была отозвана. Подключитесь снова.</string>
     <string name="simkl_error_network">Не удалось связаться с Simkl. Попробуйте ещё раз.</string>
@@ -2143,7 +2138,7 @@
     <string name="unit_size_kb">%1$s КБ</string>
     <string name="unit_size_mb">%1$s МБ</string>
     <string name="unit_size_gb">%1$s ГБ</string>
-    <string name="playback_estimated_memory_usage">Ориентировочное использование памяти: %1$d / %2$d МБ</string>
+    <string name="playback_estimated_memory_usage">Ориентировочное использование памяти: %1$s / %2$d МБ</string>
     <string name="profile_default_name">Профиль %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Коллекция TMDB %1$d</string>

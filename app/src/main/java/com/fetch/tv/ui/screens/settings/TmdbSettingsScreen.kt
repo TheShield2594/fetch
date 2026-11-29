@@ -82,6 +82,12 @@ fun TmdbSettingsContent(
 
                 // Essential mode offers only the switch; what TMDB fills in stays in Advanced.
                 if (!essentialMode) {
+                // The rows below are off with the switch: say so, not only dim them (#888).
+                if (!uiState.enabled) {
+                    item(key = "tmdb_disabled_note") {
+                        SettingsNote(text = stringResource(R.string.tmdb_rows_need_enable))
+                    }
+                }
                 item(key = "tmdb_modern_home_enabled") {
                     SettingsToggleRow(
                         title = stringResource(R.string.tmdb_modern_home_title),
@@ -250,6 +256,7 @@ fun TmdbSettingsContent(
             title = stringResource(R.string.tmdb_language_dialog_title),
             selectedLanguage = uiState.language,
             showNoneOption = false,
+            tmdbLanguages = true,
             onLanguageSelected = { language ->
                 viewModel.onEvent(TmdbSettingsEvent.SetLanguage(language ?: "en"))
                 showLanguageDialog = false

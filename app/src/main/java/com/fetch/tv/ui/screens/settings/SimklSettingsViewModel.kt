@@ -174,14 +174,22 @@ class SimklSettingsViewModel @Inject constructor(
                     statusMessage = context.getString(R.string.simkl_status_syncing)
                 )
             }
-            syncRepository.refresh(TrackingRefreshIntent.USER_INITIATED)
-            val error = syncRepository.state.value.errorMessage
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    statusMessage = if (error == null) context.getString(R.string.simkl_status_synced) else null,
-                    errorMessage = error
-                )
+            try {
+                syncRepository.refresh(TrackingRefreshIntent.USER_INITIATED)
+                val error = syncRepository.state.value.errorMessage
+                _uiState.update {
+                    it.copy(
+                        // With the time, so a message left from an earlier sync reads as such (#888).
+                        statusMessage = if (error == null) {
+                            context.getString(R.string.simkl_status_synced_at, formatStatusTime(context))
+                        } else {
+                            null
+                        },
+                        errorMessage = error
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }

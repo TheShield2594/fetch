@@ -1063,8 +1063,6 @@
     <string name="trakt_continue_watching_subtitle">היסטוריית Trakt הנחשבת להמשך צפייה</string>
     <string name="trakt_comments_title">תגובות</string>
     <string name="trakt_comments_subtitle">הצגת ביקורות Trakt בעמודי הפרטים</string>
-    <string name="trakt_comments_now_shown">ביקורות Trakt בעמודי הפרטים מוצגות כעת</string>
-    <string name="trakt_comments_now_hidden">ביקורות Trakt בעמודי הפרטים מוסתרות כעת</string>
     <string name="trakt_more_like_this_source_title">מקור \"עוד כמו זה\"</string>
     <string name="trakt_more_like_this_source_subtitle">בחירת מקור ההמלצות במסכי הפרטים ואחרי ההפעלה</string>
     <string name="trakt_more_like_this_source_dialog_title">מקור \"עוד כמו זה\"</string>
@@ -1669,9 +1667,7 @@
     <string name="trakt_error_rate_limit_reached">הגעת למגבלת הקצב של Trakt</string>
     <string name="trakt_status_enter_activation_code">הזנת הקוד בכתובת trakt.tv/activate</string>
     <string name="trakt_status_syncing">מסנכרן…</string>
-    <string name="trakt_status_sync_completed">הסנכרון הושלם</string>
     <string name="trakt_status_disconnected">מנותק מ-Trakt</string>
-    <string name="trakt_status_cw_window_updated">חלון המשך הצפייה עודכן</string>
     <string name="trakt_status_rate_limited_slowing_polling">קצב מוגבל, מאט את הבדיקה…</string>
     <string name="trakt_user_fallback">משתמש Trakt</string>
     <string name="trakt_error_failed_start">התחלת אימות Trakt נכשלה</string>
@@ -2135,7 +2131,6 @@
     <string name="simkl_status_connected">מחובר ל-Simkl</string>
     <string name="simkl_status_disconnected">מנותק מ-Simkl</string>
     <string name="simkl_status_syncing">מסתנכרן עם Simkl…</string>
-    <string name="simkl_status_synced">סנכרון Simkl הושלם</string>
     <string name="simkl_error_code_expired">קוד ה-Simkl פג תוקף. יש להתחיל מחדש.</string>
     <string name="simkl_error_authorization_revoked">האישור ל-Simkl בוטל. יש להתחבר שוב.</string>
     <string name="simkl_error_network">לא ניתן להתחבר ל-Simkl. כדאי לנסות שוב.</string>
@@ -2353,7 +2348,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">שימוש משוער בזיכרון: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">שימוש משוער בזיכרון: %1$s / %2$d MB</string>
     <string name="profile_default_name">פרופיל %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">אוסף TMDB %1$d</string>

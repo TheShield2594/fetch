@@ -986,8 +986,6 @@
     <string name="trakt_watch_progress_source_fetch">Fetch Sync</string>
     <string name="trakt_comments_title">Komentarze</string>
     <string name="trakt_comments_subtitle">Pokaż recenzje Trakt na stronach metadanych</string>
-    <string name="trakt_comments_now_shown">Recenzje Trakt na stronach metadanych są teraz widoczne</string>
-    <string name="trakt_comments_now_hidden">Recenzje Trakt na stronach metadanych są teraz ukryte</string>
     <string name="trakt_more_like_this_source_title">Źródło „Podobne\"</string>
     <string name="trakt_more_like_this_source_subtitle">Wybierz skąd pobierane są rekomendacje na stronach szczegółów</string>
     <string name="trakt_more_like_this_source_dialog_title">Źródło „Podobne\"</string>
@@ -1671,11 +1669,9 @@
     <string name="trakt_error_rate_limit_reached">Osiągnięto limit zapytań Trakt</string>
     <string name="trakt_error_rate_limited_minutes">Trakt ogranicza zapytania. Spróbuj ponownie za ~%1$d min</string>
     <string name="trakt_error_token_polling_failed_code">Odpytywanie tokenu nie powiodło się (%1$d)</string>
-    <string name="trakt_status_cw_window_updated">Okno kontynuowania oglądania zaktualizowane</string>
     <string name="trakt_status_disconnected">Rozłączono z Trakt</string>
     <string name="trakt_status_enter_activation_code">Wprowadź kod na trakt.tv/activate</string>
     <string name="trakt_status_rate_limited_slowing_polling">Limit zapytań, spowalnianie odpytywania…</string>
-    <string name="trakt_status_sync_completed">Synchronizacja zakończona</string>
     <string name="trakt_status_syncing">Synchronizowanie…</string>
     <string name="trakt_user_fallback">Użytkownik Trakt</string>
     <string name="type_movies">Filmy</string>
@@ -2125,7 +2121,7 @@
     <string name="unit_size_kb">%1$s KB</string>
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
-    <string name="playback_estimated_memory_usage">Szacowane zużycie pamięci: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Szacowane zużycie pamięci: %1$s / %2$d MB</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Kolekcja TMDB %1$d</string>
@@ -2259,7 +2255,6 @@
     <string name="simkl_status_connected">Połączono z Simkl</string>
     <string name="simkl_status_disconnected">Rozłączono z Simkl</string>
     <string name="simkl_status_enter_code">Wpisz kod na Simkl, aby zakończyć łączenie</string>
-    <string name="simkl_status_synced">Synchronizacja Simkl zakończona</string>
     <string name="simkl_status_syncing">Synchronizacja Simkl…</string>
     <string name="simkl_status_waiting">Oczekiwanie na zatwierdzenie Simkl…</string>
     <string name="simkl_sync_info_action">Jak działa synchronizacja</string>

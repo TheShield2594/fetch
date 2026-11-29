@@ -814,8 +814,6 @@
     <string name="trakt_continue_watching_subtitle">Historiku Trakt që merret parasysh për Vazhdo shikimin</string>
     <string name="trakt_comments_title">Komentet</string>
     <string name="trakt_comments_subtitle">Shfaq vlerësimet Trakt në faqet e metadata-ve</string>
-    <string name="trakt_comments_now_shown">Vlerësimet Trakt në faqet e metadata-ve tani shfaqen</string>
-    <string name="trakt_comments_now_hidden">Vlerësimet Trakt në faqet e metadata-ve tani fshihen</string>
     <string name="trakt_more_like_this_source_title">Burimi i Të ngjashme me këtë</string>
     <string name="trakt_more_like_this_source_subtitle">Zgjidh nga vijnë rekomandimet në faqet e detajeve</string>
     <string name="trakt_more_like_this_source_dialog_title">Burimi i Të ngjashme me këtë</string>
@@ -1315,9 +1313,7 @@
     <string name="trakt_error_rate_limit_reached">U arrit kufiri i kërkesave Trakt</string>
     <string name="trakt_status_enter_activation_code">Shkruaj kodin në trakt.tv/activate</string>
     <string name="trakt_status_syncing">Duke sinkronizuar…</string>
-    <string name="trakt_status_sync_completed">Sinkronizimi përfundoi</string>
     <string name="trakt_status_disconnected">U shkëput nga Trakt</string>
-    <string name="trakt_status_cw_window_updated">Dritarja e Vazhdo shikimin u përditësua</string>
     <string name="trakt_status_rate_limited_slowing_polling">U arrit kufiri i kërkesave, duke ngadalësuar kontrollimin…</string>
     <string name="trakt_user_fallback">Përdorues Trakt</string>
     <string name="trakt_error_failed_start">Nisja e autentifikimit Trakt dështoi</string>
@@ -1761,7 +1757,6 @@
     <string name="simkl_status_connected">U lidh me Simkl</string>
     <string name="simkl_status_disconnected">U shkëput nga Simkl</string>
     <string name="simkl_status_syncing">Duke sinkronizuar Simkl…</string>
-    <string name="simkl_status_synced">Sinkronizimi Simkl përfundoi</string>
     <string name="simkl_error_code_expired">Kodi Simkl ka skaduar. Fillo përsëri.</string>
     <string name="simkl_error_authorization_revoked">Autorizimi Simkl u anulua. Lidhu përsëri.</string>
     <string name="simkl_error_network">Nuk mund të arrihet Simkl. Provo përsëri.</string>
@@ -1942,7 +1937,7 @@
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">Përdorimi i vlerësuar i memories: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Përdorimi i vlerësuar i memories: %1$s / %2$d MB</string>
     <string name="profile_default_name">Profili %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Koleksioni TMDB %1$d</string>

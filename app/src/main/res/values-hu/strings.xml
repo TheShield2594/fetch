@@ -1036,8 +1036,6 @@
     <string name="trakt_continue_watching_subtitle">A Trakt előzmények figyelembe vétele a folytatáshoz</string>
     <string name="trakt_comments_title">Vélemények</string>
     <string name="trakt_comments_subtitle">Trakt vélemények megjelenítése a részletek oldalon</string>
-    <string name="trakt_comments_now_shown">A Trakt vélemények mostantól láthatóak</string>
-    <string name="trakt_comments_now_hidden">A Trakt vélemények mostantól rejtettek</string>
     <string name="trakt_more_like_this_source_title">Hasonló tartalmak forrása</string>
     <string name="trakt_more_like_this_source_subtitle">Válaszd ki a részletek oldalán és a lejátszás után megjelenő ajánlások forrását</string>
     <string name="trakt_more_like_this_source_dialog_title">Hasonló tartalmak forrása</string>
@@ -1645,9 +1643,7 @@
     <string name="trakt_error_rate_limit_reached">Trakt lekérdezési korlát elérve</string>
     <string name="trakt_status_enter_activation_code">Írd be a kódot a trakt.tv/activate oldalon</string>
     <string name="trakt_status_syncing">Szinkronizálás…</string>
-    <string name="trakt_status_sync_completed">Szinkronizálás befejezve</string>
     <string name="trakt_status_disconnected">Leválasztva a Trakt-ról</string>
-    <string name="trakt_status_cw_window_updated">A folytatási időablak frissítve</string>
     <string name="trakt_status_rate_limited_slowing_polling">Kérési korlát elérve. Ritkább lekérdezésre váltás…</string>
     <string name="trakt_user_fallback">Trakt felhasználó</string>
     <string name="trakt_error_failed_start">A Trakt hitelesítés indítása sikertelen</string>
@@ -2111,7 +2107,6 @@
     <string name="simkl_status_connected">Csatlakoztatva a Simklhez</string>
     <string name="simkl_status_disconnected">Leválasztva a Simklről</string>
     <string name="simkl_status_syncing">Simkl szinkronizálása…</string>
-    <string name="simkl_status_synced">A Simkl szinkronizálás befejeződött</string>
     <string name="simkl_error_code_expired">A Simkl kód lejárt. Kezdd újra.</string>
     <string name="simkl_error_authorization_revoked">A Simkl hozzáférést visszavonták. Csatlakozz újra.</string>
     <string name="simkl_error_network">A Simkl nem érhető el. Próbáld újra.</string>
@@ -2314,7 +2309,7 @@
     <string name="unit_size_kb">%1$s KB</string>
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
-    <string name="playback_estimated_memory_usage">Becsült memóriahasználat: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Becsült memóriahasználat: %1$s / %2$d MB</string>
     <string name="profile_default_name">%1$d. profil</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB gyűjtemény %1$d</string>

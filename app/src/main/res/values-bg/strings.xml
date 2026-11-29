@@ -795,8 +795,6 @@
     <string name="trakt_continue_watching_subtitle">Trakt история, взета предвид за Продължи гледането</string>
     <string name="trakt_comments_title">Коментари</string>
     <string name="trakt_comments_subtitle">Показвай Trakt отзиви на страниците с метаданни</string>
-    <string name="trakt_comments_now_shown">Trakt отзивите на страниците с метаданни сега се показват</string>
-    <string name="trakt_comments_now_hidden">Trakt отзивите на страниците с метаданни сега са скрити</string>
     <string name="trakt_more_like_this_source_title">Източник на „Подобни“</string>
     <string name="trakt_more_like_this_source_subtitle">Избери откъде да идват препоръките на страниците с детайли</string>
     <string name="trakt_more_like_this_source_dialog_title">Източник на „Подобни“</string>
@@ -1312,9 +1310,7 @@
     <string name="trakt_error_rate_limit_reached">Достигнат е Trakt rate limit</string>
     <string name="trakt_status_enter_activation_code">Въведи кода на trakt.tv/activate</string>
     <string name="trakt_status_syncing">Синхронизиране…</string>
-    <string name="trakt_status_sync_completed">Синхронизацията завърши</string>
     <string name="trakt_status_disconnected">Прекъсната връзка с Trakt</string>
-    <string name="trakt_status_cw_window_updated">Прозорецът на Продължи гледането е обновен</string>
     <string name="trakt_status_rate_limited_slowing_polling">Rate limited, забавяне на polling…</string>
     <string name="trakt_user_fallback">Trakt потребител</string>
     <string name="trakt_error_failed_start">Неуспешно стартиране на Trakt auth</string>
@@ -1937,7 +1933,7 @@
     <string name="unit_size_gb">%1$s GB</string>
 
     <!-- Misc fallbacks -->
-    <string name="playback_estimated_memory_usage">Приблизителна употреба на памет: %1$d / %2$d MB</string>
+    <string name="playback_estimated_memory_usage">Приблизителна употреба на памет: %1$s / %2$d MB</string>
     <string name="profile_default_name">Профил %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB колекция %1$d</string>

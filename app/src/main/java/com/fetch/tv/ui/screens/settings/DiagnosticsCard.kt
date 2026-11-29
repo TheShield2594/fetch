@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,6 +33,7 @@ import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.core.player.DolbyVisionCodecFallback
 import com.fetch.tv.core.player.LastPlaybackDiagnostics
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -91,44 +93,44 @@ internal fun LazyListScope.diagnosticsCardItems(
             DiagnosticRow(stringResource(R.string.diag_label_host), diagnostics.host)
             DiagnosticRow(stringResource(R.string.diag_label_when), formatTimestamp(diagnostics.timestampMs))
             DiagnosticRow(stringResource(R.string.diag_label_device), deviceName(unknownLabel))
+            // The display's HDR support is shown whatever played; the Dolby Vision rows only
+            // when Dolby Vision did, instead of a column of "-" (#888).
             DiagnosticRow(
                 stringResource(R.string.diag_label_display),
-                dv(
-                    if (diagnostics.hdrCapsKnown) {
-                        buildString {
-                            if (diagnostics.displayDv) append("DV ")
-                            if (diagnostics.displayHdr10Plus) append("HDR10+ ")
-                            else if (diagnostics.displayHdr10) append("HDR10 ")
-                            if (!diagnostics.displayDv && !diagnostics.displayHdr10) append("SDR")
-                        }.trim().ifBlank { unknownLabel }
-                    } else {
-                        unknownLabel
-                    }
-                )
+                if (diagnostics.hdrCapsKnown) {
+                    buildString {
+                        if (diagnostics.displayDv) append("DV ")
+                        if (diagnostics.displayHdr10Plus) append("HDR10+ ")
+                        else if (diagnostics.displayHdr10) append("HDR10 ")
+                        if (!diagnostics.displayDv && !diagnostics.displayHdr10) append("SDR")
+                    }.trim().ifBlank { unknownLabel }
+                } else {
+                    unknownLabel
+                }
             )
-            DiagnosticRow(
-                stringResource(R.string.diag_label_dv7_decoder),
-                dv(
+            if (dvEngaged) {
+                DiagnosticRow(
+                    stringResource(R.string.diag_label_dv7_decoder),
                     if (diagnostics.codecDv7Supported) stringResource(R.string.diag_value_available)
                     else stringResource(R.string.diag_value_not_available)
                 )
-            )
-            DiagnosticRow(
-                stringResource(R.string.diag_label_dv_decoder),
-                dv(
-                    diagnostics.dv81DecoderName
-                        ?: findAnyDvDecoderName()?.let { stringResource(R.string.diag_value_decoder_hidden, it) }
-                        ?: stringResource(R.string.diag_value_none)
+                // A codec list query: once per card, not on every recomposition (#888).
+                val anyDvDecoderName = remember(diagnostics.dv81DecoderName) {
+                    if (diagnostics.dv81DecoderName == null) findAnyDvDecoderName() else null
+                }
+                DiagnosticRow(
+                    stringResource(R.string.diag_label_dv_decoder),
+                    dv(
+                        diagnostics.dv81DecoderName
+                            ?: anyDvDecoderName?.let { stringResource(R.string.diag_value_decoder_hidden, it) }
+                            ?: stringResource(R.string.diag_value_none)
+                    )
                 )
-            )
-            DiagnosticRow(
-                stringResource(R.string.diag_label_dv_bridge),
-                dv(
+                DiagnosticRow(
+                    stringResource(R.string.diag_label_dv_bridge),
                     if (diagnostics.bridgeReady) stringResource(R.string.diag_value_ready)
                     else stringResource(R.string.diag_value_not_ready)
                 )
-            )
-            if (dvEngaged) {
                 diagnostics.bridgeVersion?.let { DiagnosticRow(stringResource(R.string.diag_label_bridge_version), it) }
                 diagnostics.bridgeReason?.let { DiagnosticRow(stringResource(R.string.diag_label_bridge_reason), it) }
             }
@@ -195,21 +197,31 @@ internal fun LazyListScope.diagnosticsCardItems(
             DiagnosticRow(stringResource(R.string.diag_label_hdr_format_intended), diagnostics.videoHdrType?.takeIf { it.isNotBlank() } ?: "-")
             DiagnosticRow(
                 stringResource(R.string.diag_label_first_frame),
-                if (diagnostics.firstFrameMs >= 0) "${diagnostics.firstFrameMs} ms"
+                if (diagnostics.firstFrameMs >= 0) stringResource(R.string.diag_value_ms, diagnostics.firstFrameMs)
                 else stringResource(R.string.diag_value_never_rendered)
             )
             DiagnosticRow(
                 stringResource(R.string.diag_label_rebuffers),
-                if (diagnostics.rebufferCount > 0)
-                    "${diagnostics.rebufferCount} (${diagnostics.rebufferTotalMs} ms)"
-                else "0"
+                if (diagnostics.rebufferCount > 0) {
+                    stringResource(R.string.diag_value_rebuffers, diagnostics.rebufferCount, diagnostics.rebufferTotalMs)
+                } else {
+                    "0"
+                }
             )
             DiagnosticRow(
                 stringResource(R.string.diag_label_result),
-                diagnostics.result,
+                // The stored result is a code: shown in the user's language (#888).
+                when {
+                    diagnostics.isPlayed -> stringResource(R.string.diag_result_played)
+                    diagnostics.isPending -> stringResource(R.string.diag_result_pending)
+                    diagnostics.isError -> diagnostics.errorDetail?.takeIf { it.isNotBlank() }
+                        ?.let { stringResource(R.string.diag_result_error_detail, it) }
+                        ?: stringResource(R.string.diag_result_error)
+                    else -> diagnostics.result
+                },
                 valueColor = when {
-                    diagnostics.result.startsWith("Error", ignoreCase = true) -> FetchTheme.colors.Error
-                    diagnostics.result == "Played" -> FetchTheme.colors.Success
+                    diagnostics.isError -> FetchTheme.colors.Error
+                    diagnostics.isPlayed -> FetchTheme.colors.Success
                     else -> FetchTheme.colors.TextPrimary
                 }
             )
@@ -293,7 +305,8 @@ private fun DiagnosticRow(
 
 private fun formatTimestamp(ms: Long): String {
     if (ms == 0L) return "—"
-    return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(ms))
+    // In the user's locale and 12/24-hour style, not a fixed US pattern (#888).
+    return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM).format(Date(ms))
 }
 
 /** "Manufacturer Model", de-duplicated (e.g. avoids "Xiaomi Xiaomi ..."). */
@@ -324,5 +337,5 @@ private fun convertedTodayLabel(endedAtMs: Long): String? {
     if (endedAtMs <= 0L) return null
     val dayFormat = SimpleDateFormat("yyyyMMdd", Locale.US)
     if (dayFormat.format(Date(endedAtMs)) != dayFormat.format(Date())) return null
-    return SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(endedAtMs))
+    return DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(endedAtMs))
 }

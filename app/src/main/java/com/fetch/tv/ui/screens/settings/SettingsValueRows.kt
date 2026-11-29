@@ -43,9 +43,15 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
+import com.fetch.tv.R
+import com.fetch.tv.domain.model.formatHexColor
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -346,12 +352,23 @@ internal fun ColorSettingsItem(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val contentAlpha = if (enabled) 1f else SettingsDisabledContentAlpha
+    // The swatch is colour only: say the value, the role and a disabled state (#888).
+    val colorValue = if (showTransparent || currentColor.alpha == 0f) {
+        stringResource(R.string.cd_color_transparent)
+    } else {
+        stringResource(R.string.cd_color_swatch, formatHexColor(currentColor.toArgb() and 0xFFFFFF))
+    }
 
     Card(
         onClick = { if (enabled) onClick() },
         modifier = Modifier
             .settingsRowTarget(title)
             .fillMaxWidth()
+            .semantics {
+                if (!enabled) disabled()
+                role = Role.Button
+                stateDescription = colorValue
+            }
             .onFocusChanged { state ->
                 val nowFocused = state.isFocused
                 if (isFocused != nowFocused) {

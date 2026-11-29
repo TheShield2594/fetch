@@ -57,6 +57,8 @@ class PlayerSession(val mpv: EmbeddedMpv) {
     var nextEpisode: Video? by mutableStateOf(null)
     /** The load ([loads]) Up Next moved on from to the next episode: that file counts as finished. */
     @Volatile var upNextMovedOnFrom = 0
+    /** The credits' start (ms) the file of a load ([loads]) counts as finished at; kept current as markers are reported. */
+    @Volatile var creditsOfLoad: Pair<Int, java.util.concurrent.atomic.AtomicReference<Long?>>? = null
     /** The user said no to Up Next for this episode. */
     var upNextDismissed by mutableStateOf(false)
     var panel: PlayerPanel? by mutableStateOf(null)

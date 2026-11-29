@@ -2078,10 +2078,11 @@ class AppState(
         alternatives: List<RankedStream> = emptyList(),
         /** Set when [stream] is Reuse Last Link's cached link: when that was saved. */
         reusedSavedAtMs: Long? = null
-    ) {
+    ): Boolean {
+        // False when a screen-time limit refuses it; true once it's on its way (or the player is asked).
         currentBlock()?.let {
             screenTimeBlock = it
-            return
+            return false
         }
         // "Ask every time": the built-in player or mpv's window, unless one is already open.
         if (builtIn == null && settings.player.askPlayer && playerSession == null && LibMpv.available) {
@@ -2089,7 +2090,7 @@ class AppState(
                 playerChoice = null
                 if (choice != null) launchPlayback(stream, label, target, start, choice, alternatives, reusedSavedAtMs)
             }
-            return
+            return true
         }
         startedPlaying(stream, target)
         val link = PlayedLink(target.videoId, stream, reusedSavedAtMs)
@@ -2154,6 +2155,7 @@ class AppState(
                 }
             }
         }
+        return true
     }
 
     /** The launch getting a stream ready to play; replaced by the next one (#754). */
@@ -2226,6 +2228,8 @@ class AppState(
     fun reportSkipSegment(session: PlayerSession, segment: Segment) {
         if (!com.fetch.desktop.skip.SkipMarkerRules.canReport(segment)) return
         session.segments = session.segments - segment
+        // The finish point of this file follows at once, even if it's switched before the next position.
+        session.creditsOfLoad?.takeIf { it.first == session.loads }?.second?.set(creditsStartMs(session.segments))
         scope.launch {
             val ok = skipSources.reportWrong(segment)
             session.mpv.showText(if (ok) "Reported the wrong marker. Thanks!" else "Couldn't report the marker")
@@ -2532,6 +2536,7 @@ class AppState(
         )
         // This file's credits (they may arrive late), not the next file's from the same session.
         val credits = java.util.concurrent.atomic.AtomicReference(creditsStartMs(segments))
+        session.creditsOfLoad = load to credits
         follow(
             target,
             serverStream,
@@ -2849,16 +2854,14 @@ class AppState(
             }
         }
         extras.upNextStatus = null
-        // A screen-time limit stops it here, before the episode on screen is marked moved on.
-        currentBlock()?.let {
-            screenTimeBlock = it
-            return false
-        }
-        // Up Next moving on from the file on screen: that episode counts as watched (#758).
-        if (viaUpNext) playerSession?.takeIf { it.target?.videoId == target.videoId }?.let { it.upNextMovedOnFrom = it.loads }
         val label = listOfNotNull(target.name, tag, next.title.takeIf { it.isNotBlank() }).joinToString(" · ")
-        // Stays in the player that's playing: no "Ask every time" between episodes.
-        launchPlayback(pick.stream, label, target.copy(video = next), builtIn = playerSession != null, alternatives = ranked)
+        val onScreen = playerSession?.takeIf { it.target?.videoId == target.videoId }
+        // Stays in the player that's playing: no "Ask every time" between episodes. A screen-time
+        // limit refusing it stops the advance, and the episode on screen isn't marked moved on.
+        if (!launchPlayback(pick.stream, label, target.copy(video = next), builtIn = playerSession != null, alternatives = ranked)) return false
+        // Up Next moving on from the file on screen: that episode counts as watched (#758). Set
+        // before the next file loads (that happens in the launch's own coroutine, after this).
+        if (viaUpNext) onScreen?.let { it.upNextMovedOnFrom = it.loads }
         return true
     }
 

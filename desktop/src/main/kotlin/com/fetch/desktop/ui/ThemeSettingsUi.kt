@@ -53,6 +53,18 @@ import com.fetch.tv.domain.model.CustomThemeColors
 import com.fetch.tv.domain.model.formatHexColor
 import com.fetch.tv.domain.model.parseHexColor
 
+/** What a click on the Custom swatch does. */
+internal enum class CustomSwatchClick { SELECT, EDIT }
+
+/**
+ * The TV's Custom chip: select the saved custom theme first, edit it once it's selected; with no
+ * custom theme saved (the colours are still the default), go straight to the editor.
+ */
+internal fun customSwatchClick(current: AppTheme, look: AppearanceSettings): CustomSwatchClick {
+    val saved = look.customThemeColors != AppearanceSettings().customThemeColors
+    return if (current != AppTheme.CUSTOM && saved) CustomSwatchClick.SELECT else CustomSwatchClick.EDIT
+}
+
 private fun AppState.updateAppearance(change: (AppearanceSettings) -> AppearanceSettings) =
     updateSettings { it.copy(appearance = change(it.appearance)) }
 
@@ -76,9 +88,15 @@ fun ThemeSettingsContent(state: AppState) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.padding(20.dp)
         ) {
-            // Custom first, as the TV lists it. As on TV, a click opens the editor, and saving
-            // there picks the Custom theme (#895); Cancel leaves the theme as it was.
-            ThemeSwatch(AppTheme.CUSTOM, selected = current == AppTheme.CUSTOM, colors = look.customColors) { editing = true }
+            // Custom first, as the TV lists it. As on TV (#888, #895): with a custom theme saved,
+            // the first click selects it and a click while it's selected opens the editor; with
+            // none saved, a click opens the editor, and saving there picks the Custom theme.
+            ThemeSwatch(AppTheme.CUSTOM, selected = current == AppTheme.CUSTOM, colors = look.customColors) {
+                when (customSwatchClick(current, look)) {
+                    CustomSwatchClick.SELECT -> state.updateSettings { it.copy(theme = AppTheme.CUSTOM.name) }
+                    CustomSwatchClick.EDIT -> editing = true
+                }
+            }
             AppTheme.entries.filter { it != AppTheme.CUSTOM }.forEach { theme ->
                 ThemeSwatch(theme, selected = theme == current) { state.updateSettings { it.copy(theme = theme.name) } }
             }

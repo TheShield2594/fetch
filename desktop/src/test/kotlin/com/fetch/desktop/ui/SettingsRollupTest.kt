@@ -1,6 +1,8 @@
 package com.fetch.desktop.ui
 
 import com.fetch.desktop.FilterRowFilters
+import com.fetch.desktop.data.AppearanceSettings
+import com.fetch.tv.domain.model.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,6 +24,15 @@ class SettingsRollupTest {
         assertEquals(listOf("Drama"), filterRowGenreChoices(emptyList(), "Drama"))
         assertEquals(listOf("Comedy", "Drama"), filterRowGenreChoices(listOf("Comedy", "Drama"), "Drama"))
         assertEquals(listOf("Comedy"), filterRowGenreChoices(listOf("Comedy"), null))
+    }
+
+    @Test
+    fun `the Custom swatch selects a saved theme first, then edits it`() {
+        val saved = AppearanceSettings(customThemeColors = "#112233,#445566,#778899")
+        assertEquals(CustomSwatchClick.SELECT, customSwatchClick(AppTheme.FETCH, saved))
+        assertEquals(CustomSwatchClick.EDIT, customSwatchClick(AppTheme.CUSTOM, saved))
+        // Nothing saved yet: straight to the editor.
+        assertEquals(CustomSwatchClick.EDIT, customSwatchClick(AppTheme.FETCH, AppearanceSettings()))
     }
 
     @Test

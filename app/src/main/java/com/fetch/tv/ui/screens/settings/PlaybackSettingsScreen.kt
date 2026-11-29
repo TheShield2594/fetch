@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -62,6 +63,7 @@ internal fun PlaybackSettingsContent(
         showMemoryUsage = false
     }
 
+    CompositionLocalProvider(LocalSkipMarkerRows provides { SkipMarkerSettingsGroup() }) {
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -150,6 +152,7 @@ internal fun PlaybackSettingsContent(
                 PlaybackMemoryUsageCard(settings = playerSettings)
             }
         }
+    }
     }
 
     PlaybackSettingsDialogs(

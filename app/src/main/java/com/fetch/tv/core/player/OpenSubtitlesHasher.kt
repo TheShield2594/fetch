@@ -94,25 +94,51 @@ object OpenSubtitlesHasher {
 
         val request = requestBuilder.build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful && response.code != 206) return 0L
-            val stream: InputStream = response.body?.byteStream() ?: return 0L
-            val buf = ByteArray(LONG_SIZE)
-            var sum = 0L
-            var remaining = length
-            while (remaining >= LONG_SIZE) {
-                var read = 0
-                while (read < LONG_SIZE) {
-                    val n = stream.read(buf, read, LONG_SIZE - read)
-                    if (n < 0) break
-                    read += n
-                }
-                if (read < LONG_SIZE) break
-                sum += buf.toLongLE()
-                remaining -= LONG_SIZE
+            // A failed chunk fails the hash (#727): summing 0, or the file's first 64 KB from a
+            // server that ignored Range, gives a wrong hash that is then saved.
+            if (!rangeResponseUsable(response.code, response.header("Content-Range"), offset)) {
+                throw java.io.IOException("Range $offset not honoured (HTTP ${response.code})")
             }
-            return sum
+            val stream: InputStream = response.body?.byteStream()
+                ?: throw java.io.IOException("Empty body for range $offset")
+            return chunkSum(stream, length)
+                ?: throw java.io.IOException("Short read for range $offset")
         }
     }
+
+    /**
+     * Whether a response to `Range: bytes=[offset]-…` holds the bytes from [offset]: a 206 whose
+     * Content-Range starts there, or a plain 200 only for offset 0 (the whole file from its start).
+     */
+    internal fun rangeResponseUsable(code: Int, contentRange: String?, offset: Long): Boolean = when (code) {
+        206 -> {
+            val start = contentRange
+                ?.let { CONTENT_RANGE_START.find(it)?.groupValues?.get(1)?.toLongOrNull() }
+            start == null || start == offset
+        }
+        200 -> offset == 0L
+        else -> false
+    }
+
+    /** Sum of the little-endian longs in the first [length] bytes, or null if the stream ends first. */
+    internal fun chunkSum(stream: InputStream, length: Long): Long? {
+        val buf = ByteArray(LONG_SIZE)
+        var sum = 0L
+        var remaining = length
+        while (remaining >= LONG_SIZE) {
+            var read = 0
+            while (read < LONG_SIZE) {
+                val n = stream.read(buf, read, LONG_SIZE - read)
+                if (n < 0) return null
+                read += n
+            }
+            sum += buf.toLongLE()
+            remaining -= LONG_SIZE
+        }
+        return sum
+    }
+
+    private val CONTENT_RANGE_START = Regex("""bytes\s+(\d+)-""", RegexOption.IGNORE_CASE)
 
     private fun ByteArray.toLongLE(): Long {
         var v = 0L

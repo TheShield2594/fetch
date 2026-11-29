@@ -442,7 +442,7 @@ internal fun PlayerRuntimeController.subtitleRoutes(subtitles: List<Subtitle>): 
 
 internal fun PlayerRuntimeController.toSubtitleConfiguration(subtitle: Subtitle): MediaItem.SubtitleConfiguration {
     val normalizedLang = PlayerSubtitleUtils.normalizeLanguageCode(subtitle.lang)
-    val subtitleMimeType = PlayerSubtitleUtils.mimeTypeFromUrl(subtitle.url)
+    val subtitleMimeType = addonSubtitleMimeType(subtitle.url)
     val addonTrackId = buildAddonSubtitleTrackId(subtitle)
     
     val baseUri = subtitle.url.toUri()
@@ -540,7 +540,7 @@ internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle) {
         }
         resetSubtitleAutoSyncState()
         val normalizedLang = PlayerSubtitleUtils.normalizeLanguageCode(subtitle.lang)
-        val inferredMime = PlayerSubtitleUtils.mimeTypeFromUrl(subtitle.url)
+        val inferredMime = addonSubtitleMimeType(subtitle.url)
         Log.d(
             PlayerRuntimeController.TAG,
             "Selecting ADDON subtitle addon=${subtitle.addonName} lang=${subtitle.lang} normalizedLang=$normalizedLang " +
@@ -682,6 +682,8 @@ internal fun PlayerRuntimeController.rememberAddonSubtitleSelection(subtitle: Su
         addonName = subtitle.addonName
     )
     val basePreference = currentTrackPreferenceForPersistence()
+    // Kept so a pick that then fails to load is not left saved as the preference (#951).
+    subtitleBeforeAddonPick = subtitle.url to basePreference.subtitle
     isUserExplicitSubtitleSelection = true
     clearPendingEngineSwitchTrackPreference()
     persistedTrackPreference = null
@@ -701,6 +703,27 @@ internal fun PlayerRuntimeController.rememberAddonSubtitleSelection(subtitle: Su
     rememberedTrackPreference =
         basePreference
             .copy(subtitle = rememberedSelection)
+    persistTrackPreference()
+}
+
+/**
+ * The user picked [failedUrl] and it could not be loaded (#951): put back the subtitle preference
+ * that was saved before the pick, so the next visit does not try the broken file first.
+ */
+internal fun PlayerRuntimeController.forgetFailedAddonSubtitlePick(failedUrl: String) {
+    val (pickedUrl, previous) = subtitleBeforeAddonPick ?: return
+    if (pickedUrl != failedUrl) return
+    subtitleBeforeAddonPick = null
+    val remembered = rememberedTrackPreference ?: return
+    val rememberedSubtitle = remembered.subtitle as? PlayerRuntimeController.RememberedSubtitleSelection.Addon
+    if (rememberedSubtitle?.url != failedUrl) return
+    rememberedTrackPreference = remembered.copy(subtitle = previous)
+    if (explicitSubtitleSelectionForEngineSwitch?.selection == rememberedSubtitle) {
+        explicitSubtitleSelectionForEngineSwitch = null
+    }
+    if (effectiveSubtitleSelectionForEngineSwitch?.selection == rememberedSubtitle) {
+        effectiveSubtitleSelectionForEngineSwitch = null
+    }
     persistTrackPreference()
 }
 

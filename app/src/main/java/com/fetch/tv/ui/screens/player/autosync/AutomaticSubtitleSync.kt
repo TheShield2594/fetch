@@ -1,6 +1,7 @@
 package com.fetch.tv.ui.screens.player.autosync
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.media3.common.C
 import com.fetch.tv.ui.screens.player.SubtitleSyncCue
 import kotlinx.coroutines.CancellationException
@@ -78,6 +79,12 @@ internal object AutomaticSubtitleSync {
     private const val MIN_LIVE_REFERENCE_SPAN_RATIO = 0.80
 
     private const val HTTP_429_RETRY_DELAY_MS = 900L
+
+    // Run limits (#951). Same-language alternatives are tried in list order, so the cap keeps the
+    // addons the user ranked first. The budget is above the 60 s sparse live-reference wait, so a
+    // run that is still gathering embedded cues is not cut short.
+    internal const val MAX_AUTOSYNC_ALTERNATIVE_CANDIDATES = 12
+    internal const val MAX_AUTOSYNC_RUN_MS = 120_000L
     private const val SUBTITLE_DOWNLOAD_TIMEOUT_MS = 15_000L
     private const val MAX_SUBTITLE_RESPONSE_BYTES = 4 * 1024 * 1024
     private const val MAX_PARSED_SUBTITLE_CACHE_ENTRIES = 8
@@ -94,6 +101,10 @@ internal object AutomaticSubtitleSync {
             ): Boolean = size > MAX_PARSED_SUBTITLE_CACHE_ENTRIES
         }
 
+    /**
+     * Finds a retime for the selected subtitle, giving up after [MAX_AUTOSYNC_RUN_MS] (#951) so a
+     * slow host or a long list of candidates cannot keep a run going for the rest of the film.
+     */
     suspend fun findTimelineRetime(
         sourceKey: String,
         selectedSubtitleUrl: String,
@@ -108,6 +119,43 @@ internal object AutomaticSubtitleSync {
         sourceHeaders: Map<String, String> = emptyMap(),
         /** False when the player does not feed [EmbeddedSubtitleCueStore] (mpv): indexed references only. */
         allowLiveReference: Boolean = true,
+    ): AutoSyncResolvedTimeline? {
+        var finished = false
+        val resolved = withTimeoutOrNull(MAX_AUTOSYNC_RUN_MS) {
+            findTimelineRetimeUnbounded(
+                sourceKey = sourceKey,
+                selectedSubtitleUrl = selectedSubtitleUrl,
+                selectedSubtitleHeaders = selectedSubtitleHeaders,
+                selectedSubtitleBodyDeferred = selectedSubtitleBodyDeferred,
+                preferredLanguage = preferredLanguage,
+                alternativeSubtitles = alternativeSubtitles,
+                alternativeSubtitlesProvider = alternativeSubtitlesProvider,
+                onReferenceReady = onReferenceReady,
+                onNoSubtitleTracks = onNoSubtitleTracks,
+                onAnalysisOutcome = onAnalysisOutcome,
+                sourceHeaders = sourceHeaders,
+                allowLiveReference = allowLiveReference,
+            ).also { finished = true }
+        }
+        if (!finished) {
+            Log.w("AutomaticSubtitleSync", "AutoSync gave up after ${MAX_AUTOSYNC_RUN_MS}ms without a match")
+        }
+        return resolved
+    }
+
+    private suspend fun findTimelineRetimeUnbounded(
+        sourceKey: String,
+        selectedSubtitleUrl: String,
+        selectedSubtitleHeaders: Map<String, String>,
+        selectedSubtitleBodyDeferred: Deferred<String?>?,
+        preferredLanguage: String?,
+        alternativeSubtitles: List<AutoSyncSubtitleCandidate>,
+        alternativeSubtitlesProvider: (() -> List<AutoSyncSubtitleCandidate>)?,
+        onReferenceReady: () -> Unit,
+        onNoSubtitleTracks: () -> Unit,
+        onAnalysisOutcome: ((AutoSyncAnalysisOutcome) -> Unit)?,
+        sourceHeaders: Map<String, String>,
+        allowLiveReference: Boolean,
     ): AutoSyncResolvedTimeline? {
         val aggressiveMode = AutoSyncPreferences.aggressiveMode.value
 
@@ -177,6 +225,7 @@ internal object AutomaticSubtitleSync {
                             )
                     }
                     .distinctBy { it.url }
+                    .take(MAX_AUTOSYNC_ALTERNATIVE_CANDIDATES)
                     .toList()
             }
 
@@ -283,6 +332,7 @@ internal object AutomaticSubtitleSync {
                             )
                     }
                     .distinctBy { it.url }
+                    .take(MAX_AUTOSYNC_ALTERNATIVE_CANDIDATES)
                     .toList()
 
             var availableCandidates = currentExternalCandidates()
@@ -508,6 +558,12 @@ internal object AutomaticSubtitleSync {
 
             fun registerCandidate(candidate: AutoSyncSubtitleCandidate) {
                 if (candidate.url.isBlank() || candidate.url in candidateByUrl) return
+                // At most this many alternatives per run, plus the selected subtitle (#951).
+                if (candidate.url != selectedSubtitleUrl &&
+                    candidateByUrl.keys.count { it != selectedSubtitleUrl } >= MAX_AUTOSYNC_ALTERNATIVE_CANDIDATES
+                ) {
+                    return
+                }
                 candidateByUrl[candidate.url] = candidate
                 candidateOrder[candidate.url] = nextCandidateIndex++
             }
@@ -1429,17 +1485,6 @@ internal object AutomaticSubtitleSync {
             rawBody = text,
         )
     }
-
-    internal suspend fun downloadSubtitleBody(
-        url: String,
-        headers: Map<String, String>,
-        languageHint: String? = null,
-    ): String =
-        downloadSubtitleTextWithSingle429Retry(
-            url = url,
-            headers = headers,
-            languageHint = languageHint,
-        )
 
     private suspend fun downloadSubtitleTextWithSingle429Retry(
         url: String,

@@ -3,10 +3,8 @@
 package com.fetch.tv.ui.screens.settings
 
 import androidx.compose.ui.platform.LocalResources
-import androidx.core.net.toUri
 import com.fetch.tv.ui.theme.FetchTheme
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
@@ -295,16 +293,15 @@ private fun AttributionDetailRow(
     item: LicenseAttributionItem,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
+    // A code to scan rather than a bare startActivity, which crashes on a TV with no browser (#879).
+    val openLink = rememberSettingsLinkOpener()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
     ) {
         Card(
-            onClick = {
-                context.startActivity(Intent(Intent.ACTION_VIEW, item.url.toUri()))
-            },
+            onClick = { openLink(item.title, item.url) },
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 76.dp),

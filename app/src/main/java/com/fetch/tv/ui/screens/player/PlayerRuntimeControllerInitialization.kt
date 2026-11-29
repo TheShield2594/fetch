@@ -1383,6 +1383,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                             error = error,
                             wasCanceled = wasCanceled
                         )
+                        // Media3 reports a load it will not retry with wasCanceled = true. For a
+                        // subtitle attached by media reload (libass), that is the pick failing (#951).
+                        if (wasCanceled) {
+                            onAddonSubtitleMediaLoadFailed(loadEventInfo.dataSpec.uri.toString())
+                        }
                     }
                 })
             }
@@ -2289,14 +2294,13 @@ private class SubtitleOffsetRenderersFactory(
         enableFloatOutput: Boolean,
         enableAudioTrackPlaybackParams: Boolean
     ): AudioSink {
-        // Bluetooth: pin Media3-equivalent DEFAULT (PCM-only) so TV HDMI profiles / force-optical
-        // cannot advertise AC3/DTS passthrough while audio is routed to A2DP.
+        // Bluetooth: the wrapper below decodes AC3/DTS to PCM while audio is routed to A2DP.
         // Non-BT optical: pin expanded capabilities. Otherwise keep live Builder(context).
         val builder = when {
-            bluetoothForcePcm -> {
-                DefaultAudioSink.Builder()
-                    .setAudioCapabilities(AudioOutputRouteDetector.bluetoothPcmOnlyCapabilities())
-            }
+            // With a context so the sink keeps its capabilities receiver: when the headphones
+            // go, passthrough comes back without a rebuild (#737). PCM on Bluetooth is enforced
+            // by PlaybackSpeedAwareAudioSink's Bluetooth flag, not by pinned capabilities.
+            bluetoothForcePcm -> DefaultAudioSink.Builder(context)
             forceOpticalPassthrough -> {
                 DefaultAudioSink.Builder(context)
                     .setAudioCapabilities(buildStableAudioCapabilities(context, true))

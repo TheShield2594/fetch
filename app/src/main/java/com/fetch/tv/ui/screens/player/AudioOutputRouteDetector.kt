@@ -7,7 +7,6 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
-import androidx.media3.common.C
 import java.util.Locale
 
 internal data class AudioOutputRoute(
@@ -148,17 +147,4 @@ internal object AudioOutputRouteDetector {
     }
 
     private const val ROUTE_RANK_UNSUPPORTED = 100
-
-    /**
-     * Media3 [AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES] equivalent for Bluetooth sinks:
-     * PCM 16-bit only — no encoded passthrough.
-     */
-    fun bluetoothPcmOnlyCapabilities(): androidx.media3.exoplayer.audio.AudioCapabilities {
-        // Stereo is what A2DP/LE Audio effectively delivers; keep a small headroom for
-        // multi-channel PCM that the platform will downmix before the BT stack.
-        return androidx.media3.exoplayer.audio.AudioCapabilities(
-            intArrayOf(C.ENCODING_PCM_16BIT),
-            /* maxChannelCount= */ 8
-        )
-    }
 }

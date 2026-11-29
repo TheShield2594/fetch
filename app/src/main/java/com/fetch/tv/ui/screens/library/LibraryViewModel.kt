@@ -1218,19 +1218,21 @@ class LibraryViewModel @Inject constructor(
             genreFiltered
         }
 
-        // Step 5: Watched status filter
-        val watchedFiltered = when (selectedWatchedFilter) {
-            LibraryWatchedFilter.ALL -> yearFiltered
-            LibraryWatchedFilter.WATCHED -> yearFiltered.filter { entry ->
-                entry.isWatchedIn(watchedMovieIds, watchedSeriesIds)
-            }
-            LibraryWatchedFilter.UNWATCHED -> yearFiltered.filter { entry ->
-                !entry.isWatchedIn(watchedMovieIds, watchedSeriesIds)
-            }
-            LibraryWatchedFilter.READY -> yearFiltered.filter { entry -> libraryEntryReady(entry, readyBestMatchKeys) }
+        // Step 5: Watched status (Show) filter
+        val matchesShow: (LibraryEntry) -> Boolean = when (selectedWatchedFilter) {
+            LibraryWatchedFilter.ALL -> { _ -> true }
+            LibraryWatchedFilter.WATCHED -> { entry -> entry.isWatchedIn(watchedMovieIds, watchedSeriesIds) }
+            LibraryWatchedFilter.UNWATCHED -> { entry -> !entry.isWatchedIn(watchedMovieIds, watchedSeriesIds) }
+            LibraryWatchedFilter.READY -> { entry -> libraryEntryReady(entry, readyBestMatchKeys) }
+        }
+        val watchedFiltered = if (selectedWatchedFilter == LibraryWatchedFilter.ALL) {
+            yearFiltered
+        } else {
+            yearFiltered.filter(matchesShow)
         }
 
-        // Faceted counts — each filter counts items matching all OTHER active filters
+        // Faceted counts — each filter counts items matching all OTHER active filters, Show
+        // included (#933), so a choice's count is what picking it would show.
 
         // Genre counts: from typeFiltered (after list+type), applying year filter but NOT genre filter
         val itemsForGenreCounts = if (selectedYear != null) {
@@ -1239,12 +1241,22 @@ class LibraryViewModel @Inject constructor(
             typeFiltered
         }
         val genreCounts = mutableMapOf<String, Int>()
-        itemsForGenreCounts.forEach { entry ->
+        itemsForGenreCounts.filter(matchesShow).forEach { entry ->
             entry.genres.forEach { genre ->
                 val normalized = genre.trim()
                 if (normalized.isNotBlank()) {
                     genreCounts[normalized] = (genreCounts[normalized] ?: 0) + 1
                 }
+            }
+        }
+        // The selected genre stays listed (at 0) when Show hides all of it, so the panel still
+        // shows the current choice instead of dropping it.
+        selectedGenre?.let { selected ->
+            val held = itemsForGenreCounts.firstNotNullOfOrNull { entry ->
+                entry.genres.firstOrNull { it.trim().equals(selected, ignoreCase = true) }?.trim()
+            }
+            if (held != null && genreCounts.keys.none { it.equals(held, ignoreCase = true) }) {
+                genreCounts[held] = 0
             }
         }
         val genreOptions = genreCounts.entries
@@ -1260,19 +1272,25 @@ class LibraryViewModel @Inject constructor(
             typeFiltered
         }
         val yearCounts = mutableMapOf<String, Int>()
-        itemsForYearCounts.forEach { entry ->
+        itemsForYearCounts.filter(matchesShow).forEach { entry ->
             val year = entry.extractYear() ?: return@forEach
             yearCounts[year] = (yearCounts[year] ?: 0) + 1
+        }
+        // As for genre: the selected year stays listed (at 0) while the list still holds it.
+        selectedYear?.let { selected ->
+            if (selected !in yearCounts && itemsForYearCounts.any { it.extractYear() == selected }) {
+                yearCounts[selected] = 0
+            }
         }
         val yearOptions = yearCounts.entries
             .sortedByDescending { it.key }
             .map { (year, count) -> FilterOption(key = year, label = year, count = count) }
 
-        // Type tab counts: from listFiltered, applying genre+year filters
+        // Type tab counts: from listFiltered, applying genre+year+Show filters
         val itemsForTypeCounts = listFiltered.filter { entry ->
             val genreMatch = selectedGenre == null || entry.genres.any { it.equals(selectedGenre, ignoreCase = true) }
             val yearMatch = selectedYear == null || entry.extractYear() == selectedYear
-            genreMatch && yearMatch
+            genreMatch && yearMatch && matchesShow(entry)
         }
 
         // Step 6: Sort

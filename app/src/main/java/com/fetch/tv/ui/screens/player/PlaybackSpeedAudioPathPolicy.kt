@@ -24,3 +24,25 @@ internal object PlaybackSpeedAudioPathPolicy {
         }
     }
 }
+
+/**
+ * Whether a Bluetooth route change must restart the ExoPlayer audio path (#737).
+ *
+ * Same reason as [PlaybackSpeedAudioPathPolicy]: re-announcing capabilities while the same track
+ * stays selected does not re-pick passthrough or decode. Joining Bluetooth while a bitstream plays
+ * must switch it to PCM; leaving Bluetooth while decoding a passthrough-capable track at 1x should
+ * hand it back to the receiver (Atmos, DTS).
+ */
+internal object BluetoothAudioPathPolicy {
+    fun needsRestart(
+        wasBluetooth: Boolean,
+        isBluetooth: Boolean,
+        encodedOutputActive: Boolean,
+        canRestorePassthrough: Boolean,
+        playbackSpeed: Float
+    ): Boolean = when {
+        !wasBluetooth && isBluetooth -> encodedOutputActive
+        wasBluetooth && !isBluetooth -> canRestorePassthrough && !encodedOutputActive && playbackSpeed == 1f
+        else -> false
+    }
+}

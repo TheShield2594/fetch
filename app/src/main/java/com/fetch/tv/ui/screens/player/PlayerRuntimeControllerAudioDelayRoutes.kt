@@ -6,6 +6,7 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.util.Log
+import androidx.media3.common.Player
 import com.fetch.tv.data.local.AudioOutputChannels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -204,6 +205,7 @@ internal fun PlayerRuntimeController.applyBluetoothAudioRouteInPlace(isBluetooth
         return
     }
 
+    val wasBluetoothPcm = sink?.isBluetoothForcePcm() == true
     sink?.setBluetoothForcePcm(isBluetooth)
 
     val settings = currentPlayerSettingsForReport
@@ -230,7 +232,25 @@ internal fun PlayerRuntimeController.applyBluetoothAudioRouteInPlace(isBluetooth
 
     sink?.notifyAudioProcessingRequirementChanged()
     _exoPlayer?.let { player ->
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().build()
+        // Re-announcing capabilities alone keeps the renderer on the path it picked when it was
+        // enabled (#737), so restart the audio path the way a speed change does when the track
+        // has to move between passthrough and PCM.
+        val restartAudioPath = sink != null && BluetoothAudioPathPolicy.needsRestart(
+            wasBluetooth = wasBluetoothPcm,
+            isBluetooth = isBluetooth,
+            encodedOutputActive = sink.isEncodedOutputActive(),
+            canRestorePassthrough = sink.canRestorePassthroughAtNormalSpeed(player.audioFormat),
+            playbackSpeed = player.playbackParameters.speed
+        )
+        if (restartAudioPath && player.playbackState != Player.STATE_IDLE) {
+            Log.i(
+                PlayerRuntimeController.TAG,
+                "Bluetooth route change moves audio between passthrough and PCM; restarting the audio path"
+            )
+            holdExoTracksAcrossStop = true
+            player.stop()
+            player.prepare()
+        }
         if (!wasPlaying || userPausedManually) {
             player.playWhenReady = false
             player.pause()

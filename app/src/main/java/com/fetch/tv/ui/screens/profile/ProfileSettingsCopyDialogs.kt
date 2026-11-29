@@ -314,7 +314,7 @@ private fun SourceProfileButton(
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(FetchTheme.sizes.icons.sm)
             )
             Spacer(modifier = Modifier.width(FetchTheme.spacing.xs))
         }

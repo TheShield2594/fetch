@@ -278,9 +278,10 @@ internal fun DiscoverSection(
         heroItem?.let { com.fetch.tv.ui.components.hero.browseHeroPreview(it, cachedMeta(it.id, it.apiType), heroTypeLabel) }
     }
     val heroTarget = com.fetch.tv.ui.components.hero.rememberBrowseHeroTarget(heroCandidate)
-    // While a new type, genre or sort loads, the grid is briefly empty: the band keeps the last
-    // title instead of vanishing, so the filter row doesn't jump up by its height and back down.
-    val showHero = heroAllowed && heroTarget != null && (heroItem != null || uiState.discoverLoading)
+    // While a new type, genre or sort loads, and while later pages are fetched to fill a filtered
+    // grid, the grid is briefly empty: the band keeps the last title instead of vanishing, so the
+    // filter row doesn't jump up by its height and back down.
+    val showHero = heroAllowed && heroTarget != null && (heroItem != null || uiState.discoverLoading || uiState.discoverLoadingMore)
 
     com.fetch.tv.ui.components.BrowseScaffold(
         title = stringResource(R.string.discover_title),

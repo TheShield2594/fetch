@@ -272,29 +272,47 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `a tab set shares one rail entry, its first visible page, and opens on any of its pages`() {
+    fun `a hub shares one rail entry, its first visible page, and lists its pages`() {
         val advanced = visibleSettingsCategories(true, isEssentialMode = false, isDebugBuild = true, isYouTubeAvailable = true)
         val secondary = visibleSettingsCategories(false, isEssentialMode = false, isDebugBuild = false, isYouTubeAvailable = true)
 
         assertEquals(
             listOf(SettingsCategory.ACCOUNT, SettingsCategory.TRACKING, SettingsCategory.YOUTUBE),
-            advanced.tabsOf(SettingsCategory.ACCOUNT)
+            advanced.hubPagesOf(SettingsCategory.ACCOUNT)
         )
         assertEquals(SettingsCategory.ACCOUNT, advanced.railEntryFor(SettingsCategory.YOUTUBE))
-        assertEquals(listOf(SettingsCategory.CUSTOMISE_HOME, SettingsCategory.LAYOUT), advanced.tabsOf(SettingsCategory.CUSTOMISE_HOME))
-        assertEquals(listOf(SettingsCategory.ADVANCED, SettingsCategory.DEBUG), advanced.tabsOf(SettingsCategory.ADVANCED))
-        assertEquals(listOf(SettingsCategory.PLAYBACK_PLAYER, SettingsCategory.ANIME_SKIP), advanced.tabsOf(SettingsCategory.PLAYBACK_PLAYER))
-        // Without the account page, tracking stands for the set.
+        assertEquals(listOf(SettingsCategory.CUSTOMISE_HOME, SettingsCategory.LAYOUT), advanced.hubPagesOf(SettingsCategory.CUSTOMISE_HOME))
+        // Without the account page, tracking stands for the hub.
         assertEquals(SettingsCategory.TRACKING, secondary.railEntryFor(SettingsCategory.YOUTUBE))
         assertTrue(SettingsCategory.TRACKING in secondary.settingsRailEntries())
-        // A page outside any set is its own entry with no other tabs.
-        assertEquals(listOf(SettingsCategory.APPEARANCE), advanced.tabsOf(SettingsCategory.APPEARANCE))
+        // A page outside any hub has no hub page.
+        assertEquals(emptyList<SettingsCategory>(), advanced.hubPagesOf(SettingsCategory.APPEARANCE))
         // Every visible page is reachable from exactly one rail entry.
         allCombinations().forEach { pages ->
             val rail = pages.settingsRailEntries()
-            assertEquals(pages.toSet(), rail.flatMap { pages.tabsOf(it) }.toSet())
-            pages.forEach { page -> assertTrue(pages.railEntryFor(page) in rail) }
+            pages.forEach { page -> assertTrue("$page", pages.railEntryFor(page) in rail) }
         }
+    }
+
+    @Test
+    fun `a hub with one visible page opens that page instead of a list`() {
+        val essential = visibleSettingsCategories(true, isEssentialMode = true, isDebugBuild = false, isYouTubeAvailable = true)
+        // Essential mode has Layout but not Customise Home.
+        assertEquals(emptyList<SettingsCategory>(), essential.hubPagesOf(SettingsCategory.LAYOUT))
+        assertEquals(emptyList<SettingsCategory>(), essential.drillInPathTo(SettingsCategory.LAYOUT))
+    }
+
+    @Test
+    fun `anime skip and debug are opened from their parent pages, not the rail`() {
+        val advanced = visibleSettingsCategories(true, isEssentialMode = false, isDebugBuild = true, isYouTubeAvailable = true)
+        val rail = advanced.settingsRailEntries()
+
+        assertFalse(SettingsCategory.ANIME_SKIP in rail)
+        assertFalse(SettingsCategory.DEBUG in rail)
+        assertEquals(SettingsCategory.PLAYBACK_PLAYER, advanced.railEntryFor(SettingsCategory.ANIME_SKIP))
+        assertEquals(SettingsCategory.ADVANCED, advanced.railEntryFor(SettingsCategory.DEBUG))
+        assertEquals(listOf(SettingsCategory.ANIME_SKIP), advanced.childPagesOf(SettingsCategory.PLAYBACK_PLAYER))
+        assertEquals(listOf(SettingsCategory.DEBUG), advanced.childPagesOf(SettingsCategory.ADVANCED))
     }
 
     @Test

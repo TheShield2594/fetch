@@ -284,8 +284,6 @@
     <string name="layout_trailer_muted_sub_preview">Amuțește sunetul trailerului în timpul previzualizării automate.</string>
     <string name="layout_section_card_style">Card poster</string>
     <string name="layout_section_card_style_desc">Ajustează lățimea cardului și raza colțurilor.</string>
-    <string name="layout_open">Deschis</string>
-    <string name="layout_closed">Închis</string>
     <string name="layout_preset_compact">Compact</string>
     <string name="layout_preset_dense">Dens</string>
     <string name="layout_preset_standard">Standard</string>

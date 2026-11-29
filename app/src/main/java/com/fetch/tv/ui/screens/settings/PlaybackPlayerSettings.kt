@@ -79,47 +79,46 @@ internal fun PlaybackSkipSegmentsSection(
         enabled = internalPlayer
     )
 
-    SettingsSectionLabel(
-        text = stringResource(R.string.playback_auto_skip_segments),
-        description = stringResource(R.string.playback_auto_skip_segments_sub)
-    )
-    if (internalPlayer && !settings.skipIntroEnabled) {
-        SettingsNote(text = stringResource(R.string.playback_auto_skip_needs_skip_intro_note))
+    // One rule for rows that depend on a switch (#897): hidden while it is off, animated in and out.
+    SettingsDependentRows(visible = autoSkipEnabled) {
+        SettingsSectionLabel(
+            text = stringResource(R.string.playback_auto_skip_segments),
+            description = stringResource(R.string.playback_auto_skip_segments_sub)
+        )
+        AutoSkipToggle(
+            segment = AutoSkipSegmentType.INTRO,
+            title = stringResource(R.string.auto_skip_intro),
+            subtitle = stringResource(R.string.auto_skip_intro_sub),
+            settings = settings,
+            onUpdate = onUpdate
+        )
+        AutoSkipToggle(
+            segment = AutoSkipSegmentType.RECAP,
+            title = stringResource(R.string.auto_skip_recap),
+            subtitle = stringResource(R.string.auto_skip_recap_sub),
+            settings = settings,
+            onUpdate = onUpdate
+        )
+        AutoSkipToggle(
+            segment = AutoSkipSegmentType.OUTRO,
+            title = stringResource(R.string.auto_skip_outro),
+            subtitle = stringResource(R.string.auto_skip_outro_sub),
+            settings = settings,
+            onUpdate = onUpdate
+        )
+        AutoSkipToggle(
+            segment = AutoSkipSegmentType.MOVIE_CREDITS,
+            title = stringResource(R.string.auto_skip_movie_credits),
+            subtitle = stringResource(R.string.auto_skip_movie_credits_sub),
+            settings = settings,
+            onUpdate = onUpdate
+        )
     }
-    AutoSkipToggle(
-        segment = AutoSkipSegmentType.INTRO,
-        title = stringResource(R.string.auto_skip_intro),
-        subtitle = stringResource(R.string.auto_skip_intro_sub),
-        settings = settings,
-        enabled = autoSkipEnabled,
-        onUpdate = onUpdate
-    )
-    AutoSkipToggle(
-        segment = AutoSkipSegmentType.RECAP,
-        title = stringResource(R.string.auto_skip_recap),
-        subtitle = stringResource(R.string.auto_skip_recap_sub),
-        settings = settings,
-        enabled = autoSkipEnabled,
-        onUpdate = onUpdate
-    )
-    AutoSkipToggle(
-        segment = AutoSkipSegmentType.OUTRO,
-        title = stringResource(R.string.auto_skip_outro),
-        subtitle = stringResource(R.string.auto_skip_outro_sub),
-        settings = settings,
-        enabled = autoSkipEnabled,
-        onUpdate = onUpdate
-    )
-    AutoSkipToggle(
-        segment = AutoSkipSegmentType.MOVIE_CREDITS,
-        title = stringResource(R.string.auto_skip_movie_credits),
-        subtitle = stringResource(R.string.auto_skip_movie_credits_sub),
-        settings = settings,
-        enabled = autoSkipEnabled,
-        onUpdate = onUpdate
-    )
     // Where the markers come from: the IntroDB server and key, drawn by the screen that has them.
     LocalSkipMarkerRows.current()
+    // Anime Skip, the other marker source, a level below so every skip setting is reached from
+    // here (#902).
+    SettingsChildPageRows()
 }
 
 /**
@@ -134,7 +133,6 @@ private fun AutoSkipToggle(
     title: String,
     subtitle: String,
     settings: PlayerSettings,
-    enabled: Boolean,
     onUpdate: PlaybackSettingsUpdate
 ) {
     val checked = segment in settings.autoSkipSegmentTypes
@@ -142,8 +140,7 @@ private fun AutoSkipToggle(
         title = title,
         subtitle = subtitle,
         checked = checked,
-        onToggle = { onUpdate { setAutoSkipSegmentTypeEnabled(segment, !checked) } },
-        enabled = enabled
+        onToggle = { onUpdate { setAutoSkipSegmentTypeEnabled(segment, !checked) } }
     )
 }
 

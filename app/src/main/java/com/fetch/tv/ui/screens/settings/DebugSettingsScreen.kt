@@ -2,6 +2,8 @@
 
 package com.fetch.tv.ui.screens.settings
 
+import com.fetch.tv.ui.theme.FetchComponents
+
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -54,112 +56,67 @@ fun DebugSettingsContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showErrorDialog by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Text(
-            text = stringResource(R.string.debug_title),
-            style = MaterialTheme.typography.headlineMedium,
-            color = FetchTheme.colors.AccentText
-        )
-
-        Spacer(modifier = Modifier.height(FetchTheme.spacing.sm))
-
-        Text(
-            text = stringResource(R.string.debug_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = FetchTheme.colors.TextSecondary
-        )
-
-        Spacer(modifier = Modifier.height(FetchTheme.spacing.xl))
-
-        val debugListState = rememberLazyListState()
-        Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = debugListState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = FetchTheme.spacing.md, bottom = FetchTheme.spacing.xxl),
-            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
-        ) {
-            // ── Popup / Dialog Testing ──
-            item(key = "debug_popup_header") {
-                Text(
-                    text = stringResource(R.string.debug_section_popup),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = FetchTheme.colors.TextTertiary,
-                    modifier = Modifier.padding(bottom = FetchTheme.spacing.xs)
-                )
-            }
-
-            item(key = "debug_playback_error") {
-                DebugActionCard(
-                    title = stringResource(R.string.debug_playback_error_title),
-                    subtitle = stringResource(R.string.debug_playback_error_subtitle),
-                    onClick = { showErrorDialog = true },
-                    // The page's entry target, so entering it doesn't wait out the retry window.
-                    modifier = if (initialFocusRequester != null) {
-                        Modifier.focusRequester(initialFocusRequester)
-                    } else {
-                        Modifier
-                    }
-                )
-            }
-
-            item(key = "debug_progress_header") {
-                Spacer(modifier = Modifier.height(FetchTheme.spacing.sm))
-                Text(
-                    text = stringResource(R.string.debug_section_progress),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = FetchTheme.colors.TextTertiary,
-                    modifier = Modifier.padding(bottom = FetchTheme.spacing.xs)
-                )
-            }
-
-            item(key = "debug_progress_indicator") {
-                DebugProgressIndicatorCard()
-            }
-
-            // ── Feature Toggles ──
-            item(key = "debug_feature_toggles_header") {
-                Spacer(modifier = Modifier.height(FetchTheme.spacing.sm))
-                Text(
-                    text = stringResource(R.string.debug_section_features),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = FetchTheme.colors.TextTertiary,
-                    modifier = Modifier.padding(bottom = FetchTheme.spacing.xs)
-                )
-            }
-
-            item(key = "debug_toggle_compose_highlighter") {
-                SettingsToggleRow(
-                    title = stringResource(R.string.advanced_compose_highlighter),
-                    subtitle = stringResource(R.string.advanced_compose_highlighter_subtitle),
-                    checked = uiState.composeHighlighterEnabled,
-                    onToggle = { viewModel.onEvent(DebugSettingsEvent.ToggleComposeHighlighter(!uiState.composeHighlighterEnabled)) }
-                )
-            }
-
-            // ── Library Testing ──
-            item(key = "debug_library_header") {
-                Spacer(modifier = Modifier.height(FetchTheme.spacing.sm))
-                Text(
-                    text = stringResource(R.string.debug_section_library),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = FetchTheme.colors.TextTertiary,
-                    modifier = Modifier.padding(bottom = FetchTheme.spacing.xs)
-                )
-            }
-
-            item(key = "debug_generate_library") {
-                DebugGenerateLibraryCard(
-                    isLoading = uiState.generateLibraryLoading,
-                    result = uiState.generateLibraryResult,
-                    failed = uiState.generateLibraryFailed,
-                    onGenerate = { count ->
-                        viewModel.onEvent(DebugSettingsEvent.GenerateLibraryItems(count))
-                    }
-                )
-            }
+    val debugListState = rememberLazyListState()
+    SettingsLazyPage(
+        title = stringResource(R.string.debug_title),
+        subtitle = stringResource(R.string.debug_subtitle),
+        listState = debugListState
+    ) {
+        // ── Popup / Dialog Testing ──
+        item(key = "debug_popup_header") {
+            SettingsSectionHeading(text = stringResource(R.string.debug_section_popup))
         }
-        SettingsVerticalScrollIndicators(state = debugListState)
+
+        item(key = "debug_playback_error") {
+            DebugActionCard(
+                title = stringResource(R.string.debug_playback_error_title),
+                subtitle = stringResource(R.string.debug_playback_error_subtitle),
+                onClick = { showErrorDialog = true },
+                // The page's entry target, so entering it doesn't wait out the retry window.
+                modifier = if (initialFocusRequester != null) {
+                    Modifier.focusRequester(initialFocusRequester)
+                } else {
+                    Modifier
+                }
+            )
+        }
+
+        item(key = "debug_progress_header") {
+            SettingsSectionHeading(text = stringResource(R.string.debug_section_progress))
+        }
+
+        item(key = "debug_progress_indicator") {
+            DebugProgressIndicatorCard()
+        }
+
+        // ── Feature Toggles ──
+        item(key = "debug_feature_toggles_header") {
+            SettingsSectionHeading(text = stringResource(R.string.debug_section_features))
+        }
+
+        item(key = "debug_toggle_compose_highlighter") {
+            SettingsToggleRow(
+                title = stringResource(R.string.advanced_compose_highlighter),
+                subtitle = stringResource(R.string.advanced_compose_highlighter_subtitle),
+                checked = uiState.composeHighlighterEnabled,
+                onToggle = { viewModel.onEvent(DebugSettingsEvent.ToggleComposeHighlighter(!uiState.composeHighlighterEnabled)) }
+            )
+        }
+
+        // ── Library Testing ──
+        item(key = "debug_library_header") {
+            SettingsSectionHeading(text = stringResource(R.string.debug_section_library))
+        }
+
+        item(key = "debug_generate_library") {
+            DebugGenerateLibraryCard(
+                isLoading = uiState.generateLibraryLoading,
+                result = uiState.generateLibraryResult,
+                failed = uiState.generateLibraryFailed,
+                onGenerate = { count ->
+                    viewModel.onEvent(DebugSettingsEvent.GenerateLibraryItems(count))
+                }
+            )
         }
     }
 
@@ -198,7 +155,7 @@ private fun DebugProgressIndicatorCard() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(FetchComponents.tokens.settings.workspacePadding),
             verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
         ) {
             Text(
@@ -242,6 +199,7 @@ private fun DebugProgressIndicatorPreview(
     }
 }
 
+/** A row like every other settings row, rather than a card of its own (#896). */
 @Composable
 private fun DebugActionCard(
     title: String,
@@ -249,44 +207,7 @@ private fun DebugActionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var isFocused by remember { mutableStateOf(false) }
-
-    Card(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .onFocusChanged { isFocused = it.isFocused },
-        colors = CardDefaults.colors(
-            containerColor = FetchTheme.colors.BackgroundCard,
-            focusedContainerColor = FetchTheme.colors.FocusBackground
-        ),
-        border = CardDefaults.border(
-            focusedBorder = Border(
-                border = FetchTheme.focusRing.border(),
-                shape = RoundedCornerShape(FetchTheme.radii.md)
-            )
-        ),
-        shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
-        scale = CardDefaults.scale(focusedScale = 1.02f)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = FetchTheme.colors.TextPrimary
-            )
-            Spacer(modifier = Modifier.height(FetchTheme.spacing.xs))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = FetchTheme.colors.TextSecondary
-            )
-        }
-    }
+    SettingsActionRow(title = title, subtitle = subtitle, onClick = onClick, modifier = modifier)
 }
 
 @Composable
@@ -333,7 +254,7 @@ private fun DebugGenerateLibraryCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(FetchTheme.spacing.xs),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
     ) {
         Text(
             text = stringResource(R.string.debug_generate_library_title),

@@ -46,70 +46,57 @@ internal fun MediaServersSettingsContent(
     var signIn by remember { mutableStateOf<ServerSignInRequest?>(null) }
     val connections = uiState.connections
     val focusModifier = initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
+    val drillIn = LocalSettingsDrillIn.current
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.settings_media_servers),
-            subtitle = stringResource(R.string.settings_media_servers_subtitle)
-        )
-        SettingsGroupCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            val listState = rememberLazyListState()
-            SettingsRowTargetScroller(listState)
-            Box(modifier = Modifier.fillMaxSize()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = FetchTheme.spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    item(key = "servers_label") { ServerSectionLabel(stringResource(R.string.servers_section_connected)) }
-                    if (connections.isEmpty()) {
-                        item(key = "servers_empty") {
-                            Text(
-                                text = stringResource(R.string.servers_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = FetchTheme.colors.TextSecondary,
-                                modifier = Modifier.padding(horizontal = FetchTheme.spacing.sm)
-                            )
-                        }
-                    }
-                    items(connections, key = { "server_${it.id}" }) { connection ->
-                        SettingsActionRow(
-                            title = connection.name,
-                            subtitle = connection.statusText(
-                                providerName = viewModel.provider(connection)?.displayName ?: connection.providerId,
-                                failure = uiState.failures[connection.id]
-                            ),
-                            onClick = { onOpenServer(connection.id) },
-                            leadingIcon = Icons.Default.Dns,
-                            modifier = if (connection == connections.first()) focusModifier else Modifier
-                        )
-                    }
-                    item(key = "servers_add_label") { ServerSectionLabel(stringResource(R.string.servers_section_add)) }
-                    items(viewModel.providers, key = { "provider_${it.id}" }) { provider ->
-                        SettingsActionRow(
-                            title = provider.displayName,
-                            subtitle = stringResource(
-                                if (provider.signInMethod == ServerSignInMethod.LINK_CODE) {
-                                    R.string.servers_add_link_description
-                                } else {
-                                    R.string.servers_add_description
-                                },
-                                provider.displayName
-                            ),
-                            onClick = { signIn = ServerSignInRequest(provider) },
-                            leadingRawIconRes = serverLogoRes(provider.id),
-                            modifier = if (connections.isEmpty() && provider == viewModel.providers.first()) focusModifier else Modifier
-                        )
-                    }
-                }
-                SettingsVerticalScrollIndicators(state = listState)
+    val listState = rememberLazyListState()
+    SettingsLazyPage(
+        title = stringResource(R.string.settings_media_servers),
+        subtitle = stringResource(R.string.settings_media_servers_subtitle),
+        listState = listState
+    ) {
+        item(key = "servers_label") { ServerSectionLabel(stringResource(R.string.servers_section_connected)) }
+        if (connections.isEmpty()) {
+            item(key = "servers_empty") {
+                Text(
+                    text = stringResource(R.string.servers_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FetchTheme.colors.TextSecondary,
+                    modifier = Modifier.padding(horizontal = FetchTheme.spacing.sm)
+                )
             }
         }
+        items(connections, key = { "server_${it.id}" }) { connection ->
+            SettingsActionRow(
+                title = connection.name,
+                subtitle = connection.statusText(
+                    providerName = viewModel.provider(connection)?.displayName ?: connection.providerId,
+                    failure = uiState.failures[connection.id]
+                ),
+                onClick = { onOpenServer(connection.id) },
+                leadingIcon = Icons.Default.Dns,
+                // Back from the server's page lands on its row again.
+                modifier = (if (connection == connections.first()) focusModifier else Modifier)
+                    .then(drillIn?.let { Modifier.focusRequester(it.openerRequester(connection.id)) } ?: Modifier)
+            )
+        }
+        item(key = "servers_add_label") { ServerSectionLabel(stringResource(R.string.servers_section_add)) }
+        items(viewModel.providers, key = { "provider_${it.id}" }) { provider ->
+            SettingsActionRow(
+                title = provider.displayName,
+                subtitle = stringResource(
+                    if (provider.signInMethod == ServerSignInMethod.LINK_CODE) {
+                        R.string.servers_add_link_description
+                    } else {
+                        R.string.servers_add_description
+                    },
+                    provider.displayName
+                ),
+                onClick = { signIn = ServerSignInRequest(provider) },
+                leadingRawIconRes = serverLogoRes(provider.id),
+                modifier = if (connections.isEmpty() && provider == viewModel.providers.first()) focusModifier else Modifier
+            )
+        }
+
     }
 
     signIn?.let { request ->

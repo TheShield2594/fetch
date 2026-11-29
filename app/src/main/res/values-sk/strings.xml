@@ -658,8 +658,6 @@
     <string name="layout_trailer_muted_sub_preview">Stlmiť zvuk traileru počas náhľadu.</string>
     <string name="layout_section_card_style">Plagáty</string>
     <string name="layout_section_card_style_desc">Upraviť šírku a zaoblenie rohov kariet.</string>
-    <string name="layout_open">Otvorené</string>
-    <string name="layout_closed">Zatvorené</string>
     <string name="layout_preset_compact">Kompaktné</string>
     <string name="layout_preset_dense">Husté</string>
     <string name="layout_preset_standard">Štandardné</string>

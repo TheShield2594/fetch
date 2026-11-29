@@ -2,6 +2,15 @@
 
 package com.fetch.tv.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import com.fetch.tv.ui.theme.FetchMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,41 +60,6 @@ import com.fetch.tv.ui.theme.FetchTheme
 internal val SettingsRowContentInset = 18.dp
 
 internal enum class SettingsNoteTone { Info, Warning, Danger }
-
-@Composable
-internal fun SettingsCollapsibleSection(
-    title: String,
-    description: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    focusRequester: FocusRequester? = null,
-    onFocused: () -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
-    ) {
-        SettingsActionRow(
-            title = title,
-            subtitle = description,
-            value = stringResource(if (expanded) R.string.layout_open else R.string.layout_closed),
-            onClick = onToggle,
-            leadingIcon = icon,
-            trailingIcon = if (expanded) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
-            onFocused = onFocused
-        )
-
-        if (expanded) {
-            SettingsGroupCard(modifier = Modifier.padding(start = FetchTheme.spacing.lg)) {
-                content()
-            }
-        }
-    }
-}
 
 /**
  * The heading of a page's section, the upper of the two heading levels (#897). In-section
@@ -289,5 +263,34 @@ internal fun SettingsResetButton(
                 color = FetchTheme.colors.TextPrimary
             )
         }
+    }
+}
+
+/**
+ * Rows that only mean something while a parent switch is on. The one rule (#897): they are hidden
+ * while it is off, rather than some pages dimming them and others hiding them, and they grow in and
+ * out beneath it. Under Reduce motion they appear and disappear at once.
+ */
+@Composable
+internal fun SettingsDependentRows(
+    visible: Boolean,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val fullMotion = FetchTheme.fullMotion
+    val durations = FetchMotion.tokens.durations
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (fullMotion) {
+            expandVertically(tween(durations.enter)) + fadeIn(tween(durations.enter))
+        } else {
+            EnterTransition.None
+        },
+        exit = if (fullMotion) {
+            shrinkVertically(tween(durations.exit)) + fadeOut(tween(durations.exit))
+        } else {
+            ExitTransition.None
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(SettingsPageItemSpacing), content = content)
     }
 }

@@ -626,8 +626,6 @@
     <string name="layout_trailer_muted_sub_preview">Utišaj zvok napovednika med samodejnim predogledom.</string>
     <string name="layout_section_card_style">Kartica plakata</string>
     <string name="layout_section_card_style_desc">Prilagodite širino kartice in radij vogalov.</string>
-    <string name="layout_open">Razširjeno</string>
-    <string name="layout_closed">Strnjeno</string>
     <string name="layout_preset_compact">Kompaktno</string>
     <string name="layout_preset_dense">Gosto</string>
     <string name="layout_preset_standard">Standardno</string>

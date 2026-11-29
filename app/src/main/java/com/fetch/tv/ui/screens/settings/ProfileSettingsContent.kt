@@ -50,16 +50,10 @@ internal fun ProfileSettingsContent(
     val initialFocusModifier = if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier
 
     // Scrolls, so the rows under the avatars stay reachable when they wrap onto more lines.
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+    SettingsPage(
+        title = stringResource(R.string.profile_title),
+        subtitle = stringResource(if (isPrimaryProfile) R.string.profile_subtitle else R.string.profile_subtitle_secondary)
     ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.profile_title),
-            subtitle = stringResource(if (isPrimaryProfile) R.string.profile_subtitle else R.string.profile_subtitle_secondary)
-        )
         if (!isPrimaryProfile) {
             SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
                 SettingsActionRow(

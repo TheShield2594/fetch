@@ -804,8 +804,6 @@
     <string name="layout_section_card_style">পোস্টার কার্ড</string>
     <string name="layout_section_card_style_desc">টিউন কার্ডের প্রস্থ এবং কোণার ব্যাসার্ধ।</string>
     <string name="layout_custom_poster_apply_to">যেসব স্ক্রিনে প্রয়োগ হবে</string>
-    <string name="layout_open">খুলুন</string>
-    <string name="layout_closed">বন্ধ</string>
     <string name="layout_preset_compact">কমপ্যাক্ট</string>
     <string name="layout_preset_dense">ঘন</string>
     <string name="layout_preset_standard">স্ট্যান্ডার্ড</string>

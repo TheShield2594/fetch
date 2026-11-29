@@ -117,7 +117,7 @@ internal fun PlaybackBufferNetworkSection(
         }
     )
 
-    if (settings.bufferEngineEnabled) {
+    SettingsDependentRows(visible = settings.bufferEngineEnabled) {
         CustomBufferControls(settings = settings, onUpdate = onUpdate, updateMemory = updateMemory)
     }
 
@@ -131,7 +131,7 @@ internal fun PlaybackBufferNetworkSection(
         checked = settings.parallelNetworkEnabled,
         onToggle = { onUpdate { setParallelNetworkEnabled(!settings.parallelNetworkEnabled) } }
     )
-    if (settings.parallelNetworkEnabled) {
+    SettingsDependentRows(visible = settings.parallelNetworkEnabled) {
         ParallelNetworkControls(settings = settings, updateMemory = updateMemory)
     }
 }
@@ -397,7 +397,7 @@ private fun ParallelNetworkControls(
         onToggle = { updateMemory { setUseParallelConnections(!settings.useParallelConnections) } }
     )
 
-    if (settings.useParallelConnections) {
+    SettingsDependentRows(visible = settings.useParallelConnections) {
         SliderSettingsItem(
             title = stringResource(R.string.playback_net_connection_count),
             subtitle = stringResource(R.string.playback_net_connection_count_sub),

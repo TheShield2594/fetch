@@ -279,7 +279,7 @@ internal fun PlaybackSubtitlesSection(
         onToggle = { onUpdate { setUseLibass(!settings.useLibass) } },
         enabled = enabled
     )
-    if (settings.useLibass) {
+    SettingsDependentRows(visible = settings.useLibass) {
         SettingsActionRow(
             title = stringResource(R.string.sub_libass_mode),
             subtitle = null,

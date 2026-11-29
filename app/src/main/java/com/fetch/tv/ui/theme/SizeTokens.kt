@@ -35,7 +35,15 @@ data class FetchSettingsSizes(
     /** A code that is the dialog's content. */
     val qrStandalone: Dp,
     /** A long block of text (a licence) read in place, scrolled with Up and Down. */
-    val textBlockMaxHeight: Dp
+    val textBlockMaxHeight: Dp,
+    /** The widest a row's value runs before it is cut short. */
+    val valueMaxWidth: Dp,
+    /** A short list in a dialog, such as a few placements to pick from. */
+    val shortListMaxHeight: Dp,
+    /** A switch's track. */
+    val switchWidth: Dp,
+    /** An icon inside a row or option, such as a check mark. */
+    val rowIcon: Dp
 )
 
 @Immutable
@@ -61,7 +69,11 @@ object FetchSizes {
             rowMinHeight = 64.dp,
             qrInline = 112.dp,
             qrStandalone = 180.dp,
-            textBlockMaxHeight = 320.dp
+            textBlockMaxHeight = 320.dp,
+            valueMaxWidth = 260.dp,
+            shortListMaxHeight = 260.dp,
+            switchWidth = 46.dp,
+            rowIcon = 20.dp
         )
     )
 }

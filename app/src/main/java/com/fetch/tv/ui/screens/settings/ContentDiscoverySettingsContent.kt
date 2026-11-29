@@ -2,7 +2,6 @@
 
 package com.fetch.tv.ui.screens.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,101 +18,89 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.fetch.tv.R
 import com.fetch.tv.ui.theme.FetchTheme
 
+/**
+ * Settings › Content & discovery: media servers and hidden titles, each a drill-in under the page
+ * (#896). A server opens one more level down, under Media servers.
+ */
 @Composable
 internal fun ContentDiscoverySettingsContent(
-    initialFocusRequester: FocusRequester?
+    initialFocusRequester: FocusRequester?,
+    serversViewModel: MediaServersViewModel = hiltViewModel()
 ) {
-    var serverPage by rememberSaveable { mutableStateOf<String?>(null) }
-    val hubServersRequester = remember { FocusRequester() }
-    val serversRequester = remember { FocusRequester() }
-    val serverRequester = remember { FocusRequester() }
-    val hubHiddenTitlesRequester = remember { FocusRequester() }
-    val hiddenTitlesRequester = remember { FocusRequester() }
-    var returnFocusToHiddenTitles by remember { mutableStateOf(false) }
-    var returningToHub by remember { mutableStateOf(false) }
-
-    BackHandler(enabled = serverPage != null) {
-        val leavingHiddenTitles = serverPage == HIDDEN_TITLES_PAGE
-        serverPage = if (serverPage == SERVERS_PAGE || leavingHiddenTitles) null else SERVERS_PAGE
-        if (serverPage == null) {
-            returningToHub = true
-            returnFocusToHiddenTitles = leavingHiddenTitles
+    val drillIn = rememberSettingsDrillInState()
+    val serversTitle = stringResource(R.string.settings_media_servers)
+    val hiddenTitle = stringResource(R.string.hidden_titles_not_interested_title)
+    SettingsDrillInHost(
+        state = drillIn,
+        rootTitle = stringResource(R.string.settings_content_discovery),
+        titleFor = { key ->
+            when (key) {
+                SERVERS_PAGE -> serversTitle
+                HIDDEN_TITLES_PAGE -> hiddenTitle
+                // A server is always the deepest level, so its name is its own page title only.
+                else -> ""
+            }
+        },
+        entryFocusRequester = initialFocusRequester
+    ) { page, focusRequester ->
+        when (page) {
+            null -> ContentDiscoveryHub(
+                initialFocusRequester = focusRequester,
+                serverCount = serversViewModel.uiState.collectAsStateWithLifecycle().value.connections.size
+            )
+            HIDDEN_TITLES_PAGE -> HiddenTitlesSettingsContent(
+                initialFocusRequester = focusRequester ?: remember { FocusRequester() }
+            )
+            SERVERS_PAGE -> MediaServersSettingsContent(
+                initialFocusRequester = focusRequester,
+                onOpenServer = { id -> drillIn.open(id) }
+            )
+            else -> MediaServerSettingsContent(
+                connectionId = page,
+                initialFocusRequester = focusRequester,
+                // Another server from this one: a sibling under Media servers, not a level below.
+                onOpenServer = { id -> drillIn.showOnly(listOf(SERVERS_PAGE, id)) },
+                onBack = { drillIn.back() }
+            )
         }
-    }
-
-    LaunchedEffect(serverPage) {
-        val requester = when (serverPage) {
-            null -> (if (returnFocusToHiddenTitles) hubHiddenTitlesRequester else hubServersRequester)
-                .takeIf { returningToHub }
-            SERVERS_PAGE -> serversRequester
-            HIDDEN_TITLES_PAGE -> hiddenTitlesRequester
-            else -> serverRequester
-        } ?: return@LaunchedEffect
-        returningToHub = false
-        runCatching { requester.requestFocus() }
-    }
-
-    when (val page = serverPage) {
-        null -> ContentDiscoveryHub(
-            onNavigateToServers = { serverPage = SERVERS_PAGE },
-            initialFocusRequester = initialFocusRequester,
-            serversFocusRequester = hubServersRequester,
-            onNavigateToHiddenTitles = { serverPage = HIDDEN_TITLES_PAGE },
-            hiddenTitlesFocusRequester = hubHiddenTitlesRequester
-        )
-        HIDDEN_TITLES_PAGE -> HiddenTitlesSettingsContent(initialFocusRequester = hiddenTitlesRequester)
-        SERVERS_PAGE -> MediaServersSettingsContent(
-            initialFocusRequester = serversRequester,
-            onOpenServer = { serverPage = it }
-        )
-        else -> MediaServerSettingsContent(
-            connectionId = page,
-            initialFocusRequester = serverRequester,
-            onOpenServer = { serverPage = it },
-            onBack = { serverPage = SERVERS_PAGE }
-        )
     }
 }
 
 @Composable
 private fun ContentDiscoveryHub(
-    onNavigateToServers: () -> Unit,
     initialFocusRequester: FocusRequester?,
-    serversFocusRequester: FocusRequester,
-    onNavigateToHiddenTitles: () -> Unit,
-    hiddenTitlesFocusRequester: FocusRequester
+    serverCount: Int
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+    SettingsPage(
+        title = stringResource(R.string.settings_content_discovery),
+        subtitle = stringResource(R.string.settings_content_discovery_servers_subtitle),
+        initialFocusRequester = initialFocusRequester
     ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.settings_content_discovery),
-            subtitle = stringResource(R.string.settings_content_discovery_servers_subtitle)
-        )
         SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
-            SettingsActionRow(
+            SettingsDrillInRow(
+                key = SERVERS_PAGE,
                 title = stringResource(R.string.settings_media_servers),
                 subtitle = stringResource(R.string.settings_media_servers_subtitle),
-                onClick = onNavigateToServers,
-                leadingIcon = Icons.Default.Dns,
-                modifier = Modifier
-                    .then(if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier)
-                    .focusRequester(serversFocusRequester)
+                summary = if (serverCount == 0) {
+                    stringResource(R.string.settings_media_servers_none)
+                } else {
+                    pluralStringResource(R.plurals.settings_media_servers_count, serverCount, serverCount)
+                },
+                icon = Icons.Default.Dns
             )
         }
-        HiddenTitlesSettingsGroup(
-            onOpenHiddenTitles = onNavigateToHiddenTitles,
-            hiddenTitlesFocusRequester = hiddenTitlesFocusRequester
-        )
+        HiddenTitlesSettingsGroup(hiddenTitlesKey = HIDDEN_TITLES_PAGE)
     }
 }
 
-private const val SERVERS_PAGE = "servers"
+internal const val SERVERS_PAGE = "servers"
 // Never a server connection id: those are generated with a "c" prefix.
-private const val HIDDEN_TITLES_PAGE = "hidden_titles"
+internal const val HIDDEN_TITLES_PAGE = "hidden_titles"

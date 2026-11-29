@@ -826,8 +826,6 @@
     <string name="layout_section_card_style">Kartica postera</string>
     <string name="layout_section_card_style_desc">Podesi širinu kartice i zaobljenost kutova.</string>
     <string name="layout_custom_poster_apply_to">Primijeni na</string>
-    <string name="layout_open">Otvoreno</string>
-    <string name="layout_closed">Zatvoreno</string>
     <string name="layout_preset_compact">Kompaktno</string>
     <string name="layout_preset_dense">Gusto</string>
     <string name="layout_preset_standard">Standardno</string>

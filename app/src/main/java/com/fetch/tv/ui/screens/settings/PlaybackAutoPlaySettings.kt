@@ -158,7 +158,7 @@ internal fun PlaybackStreamSelectionSection(
         onToggle = { onUpdate { setStreamReuseLastLinkEnabled(!settings.streamReuseLastLinkEnabled) } }
     )
 
-    if (settings.streamReuseLastLinkEnabled) {
+    SettingsDependentRows(visible = settings.streamReuseLastLinkEnabled) {
         SettingsActionRow(
             title = stringResource(R.string.autoplay_last_link_cache),
             subtitle = null,
@@ -181,7 +181,7 @@ internal fun PlaybackUpNextSection(
         onToggle = { onUpdate { setStreamAutoPlayNextEpisodeEnabled(!settings.streamAutoPlayNextEpisodeEnabled) } }
     )
 
-    if (settings.streamAutoPlayNextEpisodeEnabled) {
+    SettingsDependentRows(visible = settings.streamAutoPlayNextEpisodeEnabled) {
         SliderSettingsItem(
             title = stringResource(R.string.autoplay_countdown_title),
             subtitle = stringResource(R.string.autoplay_countdown_sub),
@@ -238,7 +238,7 @@ internal fun PlaybackUpNextSection(
         )
     }
 
-    if (settings.streamAutoPlayNextEpisodeEnabled) {
+    SettingsDependentRows(visible = settings.streamAutoPlayNextEpisodeEnabled) {
         SettingsToggleRow(
             title = stringResource(R.string.still_watching_setting_title),
             subtitle = stringResource(R.string.still_watching_setting_sub),
@@ -271,7 +271,7 @@ internal fun PlaybackUpNextSection(
         }
     )
 
-    if (settings.streamAutoPlayPreferBingeGroupForNextEpisode) {
+    SettingsDependentRows(visible = settings.streamAutoPlayPreferBingeGroupForNextEpisode) {
         SettingsToggleRow(
             title = stringResource(R.string.autoplay_reuse_binge_group),
             subtitle = stringResource(R.string.autoplay_reuse_binge_group_sub),
@@ -287,7 +287,7 @@ internal fun PlaybackUpNextSection(
         onToggle = { onUpdate { setPostPlayRecommendationsEnabled(!settings.postPlayRecommendationsEnabled) } }
     )
 
-    if (settings.postPlayRecommendationsEnabled) {
+    SettingsDependentRows(visible = settings.postPlayRecommendationsEnabled) {
         SliderSettingsItem(
             title = stringResource(R.string.autoplay_post_play_movie_threshold),
             subtitle = stringResource(R.string.autoplay_post_play_movie_threshold_sub),
@@ -562,7 +562,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(FetchTheme.spacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -576,7 +576,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
                             imageVector = Icons.Default.Check,
                             contentDescription = stringResource(R.string.cd_selected),
                             tint = FetchTheme.colors.TextPrimary,
-                            modifier = Modifier.height(20.dp)
+                            modifier = Modifier.height(FetchTheme.sizes.settings.rowIcon)
                         )
                     }
                 }
@@ -621,7 +621,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp),
+                                    .padding(FetchTheme.spacing.md),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(

@@ -674,8 +674,6 @@
     <string name="layout_section_card_style">Karta plakátu</string>
     <string name="layout_section_card_style_desc">Vyladit šířku karty a poloměr rohů.</string>
     <string name="layout_custom_poster_apply_to">Použít na</string>
-    <string name="layout_open">Otevřeno</string>
-    <string name="layout_closed">Zavřeno</string>
     <string name="layout_preset_compact">Kompaktní</string>
     <string name="layout_preset_dense">Husté</string>
     <string name="layout_preset_standard">Standardní</string>

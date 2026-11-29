@@ -37,7 +37,6 @@ import com.fetch.tv.ui.screens.player.PostPlayRecommendation
 import com.fetch.tv.ui.screens.player.playerBackOpensCurrentEpisodeStreams
 import com.fetch.tv.ui.screens.search.DiscoverScreen
 import com.fetch.tv.ui.screens.search.SearchScreen
-import com.fetch.tv.ui.screens.settings.LicensesAttributionsScreen
 import com.fetch.tv.ui.screens.settings.SettingsScreen
 import com.fetch.tv.ui.screens.setup.FirstRunWizardScreen
 import com.fetch.tv.ui.screens.stream.StreamScreen
@@ -1404,9 +1403,6 @@ private fun PlaybackNavHost(
                     ),
                     onNavigateToManageProfiles = { navController.navigate(Screen.ManageProfiles.route) },
                     onNavigateToStats = { navController.navigate(Screen.Stats.route) { launchSingleTop = true } },
-                    onNavigateToLicensesAttributions = {
-                        navController.navigate(Screen.LicensesAttributions.route)
-                    },
                     onNavigateToPhoneHub = { navController.navigate(Screen.PhoneHub.route) }
                 )
             }
@@ -1428,12 +1424,6 @@ private fun PlaybackNavHost(
                     onBackPress = { navController.popBackStack() }
                 )
             }
-        }
-
-        composable(Screen.LicensesAttributions.route) {
-            LicensesAttributionsScreen(
-                onBackPress = { navController.popBackStack() }
-            )
         }
 
         composable(Screen.AddonManager.route) {

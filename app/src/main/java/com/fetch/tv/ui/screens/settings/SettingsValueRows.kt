@@ -334,7 +334,7 @@ private fun SliderStepIcon(
         contentDescription = null,
         tint = FetchTheme.colors.TextSecondary.copy(alpha = if (enabled) 1f else SettingsDisabledContentAlpha),
         modifier = Modifier
-            .size(20.dp)
+            .size(FetchTheme.sizes.settings.rowIcon)
             .pointerInput(enabled, onTap) {
                 if (enabled) detectTapGestures { onTap() }
             }

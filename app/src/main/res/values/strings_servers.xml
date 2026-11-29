@@ -1,5 +1,10 @@
 <resources>
     <string name="settings_media_servers">Media servers</string>
+    <string name="settings_media_servers_none">None</string>
+    <plurals name="settings_media_servers_count">
+        <item quantity="one">%1$d server</item>
+        <item quantity="other">%1$d servers</item>
+    </plurals>
     <string name="settings_media_servers_subtitle">Connect Jellyfin, Emby or Plex to browse and play your own library.</string>
     <string name="servers_section_connected">Servers</string>
     <string name="servers_section_add">Add server</string>

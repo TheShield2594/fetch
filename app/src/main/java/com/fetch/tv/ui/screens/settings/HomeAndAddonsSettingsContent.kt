@@ -24,14 +24,10 @@ internal fun AddonsSettingsContent(
     onNavigateToAddons: () -> Unit,
     initialFocusRequester: FocusRequester?
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+    SettingsPage(
+        title = stringResource(R.string.addon_title),
+        subtitle = stringResource(R.string.settings_addons_page_subtitle)
     ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.addon_title),
-            subtitle = stringResource(R.string.settings_addons_page_subtitle)
-        )
         SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
             SettingsActionRow(
                 title = stringResource(R.string.settings_addons_manage),
@@ -63,14 +59,10 @@ internal fun CustomiseHomeSettingsContent(
     onEditFolders: () -> Unit,
     initialFocusRequester: FocusRequester?
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+    SettingsPage(
+        title = stringResource(R.string.customise_home_title),
+        subtitle = stringResource(R.string.customise_home_settings_subtitle)
     ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.customise_home_title),
-            subtitle = stringResource(R.string.customise_home_settings_subtitle)
-        )
         SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
             SettingsActionRow(
                 title = stringResource(R.string.customise_home_rows),

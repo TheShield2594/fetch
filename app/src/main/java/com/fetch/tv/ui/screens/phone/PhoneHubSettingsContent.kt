@@ -12,7 +12,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import com.fetch.tv.R
 import com.fetch.tv.ui.screens.settings.SettingsActionRow
-import com.fetch.tv.ui.screens.settings.SettingsDetailHeader
+import com.fetch.tv.ui.screens.settings.SettingsPage
 import com.fetch.tv.ui.screens.settings.SettingsGroupCard
 import com.fetch.tv.ui.theme.FetchTheme
 
@@ -22,14 +22,10 @@ fun PhoneHubSettingsContent(
     initialFocusRequester: FocusRequester? = null
 ) {
     val rowModifier = if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
+    SettingsPage(
+        title = stringResource(R.string.phone_hub_title),
+        subtitle = stringResource(R.string.phone_hub_description)
     ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.phone_hub_title),
-            subtitle = stringResource(R.string.phone_hub_description),
-        )
         SettingsGroupCard {
             SettingsActionRow(
                 title = stringResource(R.string.phone_hub_open),

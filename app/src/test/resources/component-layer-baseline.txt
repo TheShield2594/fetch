@@ -18,7 +18,7 @@ player|BUTTON|7
 player|CARD|22
 profile|BUTTON|33
 settings|BUTTON|29
-settings|CARD|29
+settings|CARD|28
 stats|BUTTON|1
 stats|CARD|1
 stream|BUTTON|1

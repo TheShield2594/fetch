@@ -77,7 +77,7 @@ internal fun PlaybackAudioSection(
         onToggle = { onUpdate { setDownmixEnabled(!settings.effectiveDownmixEnabled) } },
         enabled = enabled && settings.isPreferAppDecoder
     )
-    if (settings.effectiveDownmixEnabled) {
+    SettingsDependentRows(visible = settings.effectiveDownmixEnabled) {
         SettingsActionRow(
             title = stringResource(R.string.audio_number_of_channels),
             subtitle = null,

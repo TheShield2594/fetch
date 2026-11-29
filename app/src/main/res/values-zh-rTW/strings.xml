@@ -786,8 +786,6 @@
     <string name="layout_section_card_style">海報卡</string>
     <string name="layout_section_card_style_desc">調整卡片寬度和圓角半徑。</string>
     <string name="layout_custom_poster_apply_to">應用到</string>
-    <string name="layout_open">開啟</string>
-    <string name="layout_closed">關閉</string>
     <string name="layout_preset_compact">緊湊</string>
     <string name="layout_preset_dense">密集</string>
     <string name="layout_preset_standard">標準</string>

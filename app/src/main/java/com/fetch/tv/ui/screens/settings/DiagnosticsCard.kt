@@ -293,7 +293,7 @@ private fun DiagnosticRow(
             color = FetchTheme.colors.TextSecondary,
             modifier = Modifier.width(170.dp)
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(FetchTheme.spacing.sm))
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,

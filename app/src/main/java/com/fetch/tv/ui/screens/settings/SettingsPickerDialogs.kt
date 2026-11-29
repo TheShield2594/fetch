@@ -425,7 +425,7 @@ private fun ColorOption(
                     imageVector = Icons.Default.Check,
                     contentDescription = stringResource(R.string.cd_selected),
                     tint = readableContentOn(color),
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon)
                 )
             }
         }

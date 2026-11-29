@@ -665,8 +665,6 @@
     <string name="layout_trailer_muted_sub_preview">Slå trailer-lyd fra under automatisk afspilningsforhåndsvisning.</string>
     <string name="layout_section_card_style">Posterkort</string>
     <string name="layout_section_card_style_desc">Justér kortbredde og hjørneradius.</string>
-    <string name="layout_open">Åben</string>
-    <string name="layout_closed">Lukket</string>
     <string name="layout_preset_compact">Kompakt</string>
     <string name="layout_preset_dense">Tæt</string>
     <string name="layout_preset_standard">Standard</string>

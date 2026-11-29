@@ -663,8 +663,6 @@
     <string name="layout_trailer_muted_sub_preview">Вимкнути звук трейлера під час автовідтворення прев\'ю.</string>
     <string name="layout_section_card_style">Картка постера</string>
     <string name="layout_section_card_style_desc">Налаштування ширини картки та радіуса кутів.</string>
-    <string name="layout_open">Відкрити</string>
-    <string name="layout_closed">Закрити</string>
     <string name="layout_preset_compact">Компактний</string>
     <string name="layout_preset_dense">Щільний</string>
     <string name="layout_preset_standard">Стандартний</string>

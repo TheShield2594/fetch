@@ -1,5 +1,7 @@
 package com.fetch.tv.ui.screens.settings
 
+import com.fetch.tv.ui.theme.FetchComponents
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,7 +77,7 @@ internal fun CustomThemeDialog(
         ),
         width = 840.dp,
         usePlatformDefaultWidth = false,
-        contentPadding = 20.dp,
+        contentPadding = FetchComponents.tokens.settings.workspacePadding,
         contentSpacing = 12.dp,
         scrollable = true
     ) {
@@ -160,7 +162,7 @@ internal fun CustomThemeEditor(
         ) {
             Column(
                 modifier = Modifier.weight(1.25f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
             ) {
                 if (gradientEnabled) {
                     Row(
@@ -204,7 +206,7 @@ internal fun CustomThemeEditor(
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
                     ) {
                         Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(
@@ -326,7 +328,7 @@ private fun CustomThemeSample(colors: CustomThemeColors, modifier: Modifier = Mo
     Column(
         modifier = modifier
             .background(palette.background, RoundedCornerShape(FetchTheme.radii.xl))
-            .padding(20.dp),
+            .padding(FetchComponents.tokens.settings.workspacePadding),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(

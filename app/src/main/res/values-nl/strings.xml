@@ -776,8 +776,6 @@
     <string name="layout_section_card_style">Posterkaart</string>
     <string name="layout_section_card_style_desc">Pas kaartbreedte en hoekradius aan.</string>
     <string name="layout_custom_poster_apply_to">Toepassen op</string>
-    <string name="layout_open">Open</string>
-    <string name="layout_closed">Gesloten</string>
     <string name="layout_preset_compact">Compact</string>
     <string name="layout_preset_dense">Dicht</string>
     <string name="layout_preset_standard">Standaard</string>

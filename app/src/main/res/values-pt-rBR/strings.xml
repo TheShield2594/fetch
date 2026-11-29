@@ -799,8 +799,6 @@
     <string name="layout_section_card_style">Cartão de Pôster</string>
     <string name="layout_section_card_style_desc">Ajuste a largura e o arredondamento dos itens.</string>
     <string name="layout_custom_poster_apply_to">Aplicar em</string>
-    <string name="layout_open">Exibir</string>
-    <string name="layout_closed">Esconder</string>
     <string name="layout_preset_compact">Compacto</string>
     <string name="layout_preset_dense">Denso</string>
     <string name="layout_preset_standard">Padrão</string>

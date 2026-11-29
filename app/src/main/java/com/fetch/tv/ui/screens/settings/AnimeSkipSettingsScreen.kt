@@ -59,63 +59,48 @@ fun AnimeSkipSettingsContent(
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
     var showDialog by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.animeskip_title),
-            subtitle = stringResource(R.string.animeskip_subtitle)
-        )
-
-        SettingsGroupCard(
-            modifier = Modifier.fillMaxWidth().weight(1f)
-        ) {
-            val animeSkipListState = rememberLazyListState()
-            SettingsRowTargetScroller(animeSkipListState)
-            Box(modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
-                state = animeSkipListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = FetchTheme.spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item(key = "animeskip_enabled") {
-                    SettingsToggleRow(
-                        title = stringResource(R.string.animeskip_enable_title),
-                        subtitle = stringResource(R.string.animeskip_enable_subtitle),
-                        checked = enabled,
-                        onToggle = { viewModel.setEnabled(!enabled) },
-                        modifier = Modifier
-                            .padding(top = FetchTheme.spacing.xxs)
-                            .then(
-                                if (initialFocusRequester != null) {
-                            Modifier.focusRequester(initialFocusRequester)
-                        } else {
-                            Modifier
-                        })
-                    )
-                }
-                item(key = "animeskip_client_id") {
-                    SettingsActionRow(
-                        title = stringResource(R.string.animeskip_client_id_title),
-                        subtitle = stringResource(R.string.animeskip_client_id_subtitle),
-                        value = maskClientId(clientId, stringResource(R.string.mdblist_not_set)),
-                        onClick = { showDialog = true },
-                        enabled = enabled,
-                        modifier = Modifier
-                    )
-                }
-                // On with no Client ID fetches nothing: say so instead of failing quietly (#888).
-                if (enabled && clientId.isBlank()) {
-                    item(key = "animeskip_client_id_missing") {
-                        SettingsNote(
-                            text = stringResource(R.string.animeskip_client_id_missing),
-                            tone = SettingsNoteTone.Warning
-                        )
-                    }
-                }
-            }
-            SettingsVerticalScrollIndicators(state = animeSkipListState)
+    val animeSkipListState = rememberLazyListState()
+    SettingsLazyPage(
+        title = stringResource(R.string.animeskip_title),
+        subtitle = stringResource(R.string.animeskip_subtitle),
+        listState = animeSkipListState
+    ) {
+        item(key = "animeskip_enabled") {
+            SettingsToggleRow(
+                title = stringResource(R.string.animeskip_enable_title),
+                subtitle = stringResource(R.string.animeskip_enable_subtitle),
+                checked = enabled,
+                onToggle = { viewModel.setEnabled(!enabled) },
+                modifier = Modifier
+                    .padding(top = FetchTheme.spacing.xxs)
+                    .then(
+                        if (initialFocusRequester != null) {
+                    Modifier.focusRequester(initialFocusRequester)
+                } else {
+                    Modifier
+                })
+            )
+        }
+        item(key = "animeskip_client_id") {
+            SettingsActionRow(
+                title = stringResource(R.string.animeskip_client_id_title),
+                subtitle = stringResource(R.string.animeskip_client_id_subtitle),
+                value = maskClientId(clientId, stringResource(R.string.mdblist_not_set)),
+                onClick = { showDialog = true },
+                enabled = enabled,
+                modifier = Modifier
+            )
+        }
+        // On with no Client ID fetches nothing: say so instead of failing quietly (#888).
+        if (enabled && clientId.isBlank()) {
+            item(key = "animeskip_client_id_missing") {
+                SettingsNote(
+                    text = stringResource(R.string.animeskip_client_id_missing),
+                    tone = SettingsNoteTone.Warning
+                )
             }
         }
+
     }
 
     if (showDialog) {

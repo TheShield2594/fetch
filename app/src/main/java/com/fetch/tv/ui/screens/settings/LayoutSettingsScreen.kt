@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -45,7 +46,6 @@ fun LayoutSettingsContent(
         essentialMode = essentialMode,
         focusedPosterHasOptions = uiState.focusedPosterHasOptions()
     )
-    var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // The rows that open the QR views: focus goes back to them when a view closes.
     val streamBadgeConfigureFocusRequester = remember { FocusRequester() }
     val customPosterConfigureFocusRequester = remember { FocusRequester() }
@@ -59,84 +59,73 @@ fun LayoutSettingsContent(
         restoreFocusTo = null
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.layout_title),
-            subtitle = stringResource(
-                if (essentialMode) R.string.layout_selection_subtitle else R.string.layout_subtitle
+    val pageTitle = stringResource(R.string.layout_title)
+    val drillIn = rememberSettingsDrillInState()
+    // Each section is a sub-page under Layout (#896), opened from a row that says what is set in it.
+    SettingsDrillInHost(
+        state = drillIn,
+        rootTitle = pageTitle,
+        titleFor = { key ->
+            LayoutSection.entries.firstOrNull { it.name == key }?.let { stringResource(it.title) }
+                ?: stringResource(R.string.layout_hidden_next_up)
+        },
+        entryFocusRequester = initialFocusRequester
+    ) { level, levelFocusRequester ->
+        val section = level?.let { key -> LayoutSection.entries.firstOrNull { it.name == key } }
+        if (level == LAYOUT_HIDDEN_NEXT_UP) {
+            HiddenNextUpSettingsContent(
+                uiState = uiState,
+                onEvent = viewModel::onEvent,
+                initialFocusRequester = levelFocusRequester
             )
-        )
-
-        SettingsGroupCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            val listState = rememberLazyListState()
-            val targetPending = settingsRowTargetPending()
-            SettingsRowTargetScroller(listState)
-            Box(modifier = Modifier.fillMaxSize()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
-                ) {
-                    if (essentialMode) {
-                        item(key = "essential") {
-                            Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
-                                LayoutEssentialSection(
-                                    uiState = uiState,
-                                    onEvent = viewModel::onEvent,
-                                    firstRowFocusRequester = initialFocusRequester
-                                )
-                            }
-                        }
-                    }
-                    items(items = sections, key = { it.name }) { section ->
-                        // While a search result's row is being looked for, every section is open,
-                        // and the one it turns up in stays open afterwards.
-                        val expanded = section.name in expandedSections || targetPending
-                        SettingsCollapsibleSection(
-                            title = stringResource(section.title),
-                            description = stringResource(section.description),
-                            icon = section.icon,
-                            expanded = expanded,
-                            onToggle = {
-                                expandedSections = if (expanded) {
-                                    expandedSections - section.name
-                                } else {
-                                    expandedSections + section.name
-                                }
-                            },
-                            focusRequester = if (section == sections.first()) initialFocusRequester else null,
-                            modifier = Modifier.testTag(LayoutSettingsTestTags.section(section))
-                        ) {
-                            CompositionLocalProvider(
-                                LocalSettingsTargetFound provides {
-                                    if (section.name !in expandedSections) expandedSections = expandedSections + section.name
-                                }
-                            ) {
-                                LayoutSectionContent(
-                                    section = section,
-                                    uiState = uiState,
-                                    streamBadgeUiState = streamBadgeUiState,
-                                    customPosterQrState = customPosterQrState,
-                                    streamBadgeConfigureFocusRequester = streamBadgeConfigureFocusRequester,
-                                    customPosterConfigureFocusRequester = customPosterConfigureFocusRequester,
-                                    viewModel = viewModel
-                                )
-                            }
+        } else if (section == null) {
+            SettingsLazyPage(
+                title = stringResource(R.string.layout_title),
+                subtitle = stringResource(
+                    if (essentialMode) R.string.layout_selection_subtitle else R.string.layout_subtitle
+                ),
+                initialFocusRequester = levelFocusRequester.takeUnless { essentialMode }
+            ) {
+                if (essentialMode) {
+                    item(key = "essential") {
+                        Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
+                            LayoutEssentialSection(
+                                uiState = uiState,
+                                onEvent = viewModel::onEvent,
+                                firstRowFocusRequester = levelFocusRequester
+                            )
                         }
                     }
                 }
-                SettingsVerticalScrollIndicators(state = listState)
+                items(items = sections, key = { it.name }) { item ->
+                    SettingsDrillInRow(
+                        key = item.name,
+                        title = stringResource(item.title),
+                        subtitle = stringResource(item.description),
+                        summary = layoutSectionSummaryText(layoutSectionSummary(item, uiState, streamBadgeUiState)),
+                        icon = item.icon,
+                        searchTitles = layoutSectionSearchTitles[item].orEmpty().map { stringResource(it) },
+                        modifier = Modifier.testTag(LayoutSettingsTestTags.section(item))
+                    )
+                }
+            }
+        } else {
+            SettingsPage(
+                title = stringResource(section.title),
+                subtitle = stringResource(section.description),
+                initialFocusRequester = levelFocusRequester
+            ) {
+                LayoutSectionContent(
+                    section = section,
+                    uiState = uiState,
+                    streamBadgeUiState = streamBadgeUiState,
+                    customPosterQrState = customPosterQrState,
+                    streamBadgeConfigureFocusRequester = streamBadgeConfigureFocusRequester,
+                    customPosterConfigureFocusRequester = customPosterConfigureFocusRequester,
+                    viewModel = viewModel
+                )
             }
         }
-
     }
 
     // Over the whole screen in a focusable popup, as the addon manager shows it: laid out in
@@ -206,5 +195,19 @@ private fun LayoutSectionContent(
             onConfigureBadges = viewModel::startStreamBadgeQrMode,
             configureFocusRequester = streamBadgeConfigureFocusRequester
         )
+    }
+}
+
+@Composable
+private fun layoutSectionSummaryText(summary: LayoutSectionSummary): String = when (summary) {
+    is LayoutSectionSummary.OnOff -> stringResource(
+        if (summary.on) R.string.layout_summary_on else R.string.layout_summary_off
+    )
+    is LayoutSectionSummary.Switches -> stringResource(R.string.layout_summary_switches, summary.on, summary.total)
+    is LayoutSectionSummary.CardSize -> stringResource(R.string.layout_summary_card, summary.widthDp, summary.cornerRadiusDp)
+    is LayoutSectionSummary.Screens -> if (summary.screens == 0) {
+        stringResource(R.string.layout_summary_off)
+    } else {
+        pluralStringResource(R.plurals.layout_summary_screens, summary.screens, summary.screens)
     }
 }

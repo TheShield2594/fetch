@@ -95,178 +95,165 @@ fun YouTubeSettingsContent(
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.youtube_name),
-            subtitle = stringResource(R.string.youtube_settings_subtitle)
-        )
-
-        SettingsGroupCard(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            val listState = rememberLazyListState()
-            SettingsRowTargetScroller(listState)
-            val focusModifier = if (initialFocusRequester != null) {
-                Modifier.focusRequester(initialFocusRequester)
-            } else {
-                Modifier
+    val focusModifier = if (initialFocusRequester != null) {
+        Modifier.focusRequester(initialFocusRequester)
+    } else {
+        Modifier
+    }
+    val listState = rememberLazyListState()
+    SettingsLazyPage(
+        title = stringResource(R.string.youtube_name),
+        subtitle = stringResource(R.string.youtube_settings_subtitle),
+        listState = listState
+    ) {
+        if (signedIn) {
+            item(key = "youtube_account") {
+                SettingsActionRow(
+                    title = stringResource(R.string.youtube_account_title),
+                    subtitle = stringResource(
+                        R.string.youtube_signed_in_as,
+                        state.accountName ?: stringResource(R.string.youtube_account_fallback)
+                    ) + "\n" + stringResource(R.string.youtube_switch_channel_hint),
+                    value = state.accountHandle,
+                    onClick = {
+                        showChannelPicker = true
+                        viewModel.loadAccounts()
+                    },
+                    leadingRawIconRes = R.raw.youtube_logo,
+                    modifier = focusModifier.focusRequester(accountRowFocusRequester)
+                )
             }
-            Box(modifier = Modifier.fillMaxSize()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = FetchTheme.spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (signedIn) {
-                        item(key = "youtube_account") {
-                            SettingsActionRow(
-                                title = stringResource(R.string.youtube_account_title),
-                                subtitle = stringResource(
-                                    R.string.youtube_signed_in_as,
-                                    state.accountName ?: stringResource(R.string.youtube_account_fallback)
-                                ) + "\n" + stringResource(R.string.youtube_switch_channel_hint),
-                                value = state.accountHandle,
-                                onClick = {
-                                    showChannelPicker = true
-                                    viewModel.loadAccounts()
-                                },
-                                leadingRawIconRes = R.raw.youtube_logo,
-                                modifier = focusModifier.focusRequester(accountRowFocusRequester)
-                            )
-                        }
-                        if (justSignedIn) {
-                            item(key = "youtube_signed_in_message") {
-                                SettingsNote(
-                                    text = stringResource(R.string.youtube_signed_in_toast),
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                                )
-                            }
-                        }
-                        item(key = "youtube_sponsor_block") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.youtube_sponsor_block_title),
-                                subtitle = stringResource(R.string.youtube_sponsor_block_subtitle),
-                                checked = state.sponsorBlockEnabled,
-                                onToggle = viewModel::onSponsorBlockToggle
-                            )
-                        }
-                        item(key = "youtube_sponsor_block_categories") {
-                            SettingsActionRow(
-                                title = stringResource(R.string.youtube_sponsor_block_categories_title),
-                                // Off with SponsorBlock: the subtitle says why (#888).
-                                subtitle = stringResource(
-                                    if (state.sponsorBlockEnabled) R.string.youtube_sponsor_block_categories_subtitle
-                                    else R.string.youtube_sponsor_block_categories_needs_enable
-                                ),
-                                onClick = { showSponsorBlockModes = true },
-                                enabled = state.sponsorBlockEnabled
-                            )
-                        }
-                        item(key = "youtube_quality") {
-                            SettingsActionRow(
-                                title = stringResource(R.string.youtube_quality_title),
-                                subtitle = stringResource(R.string.youtube_quality_subtitle),
-                                value = stringResource(R.string.youtube_quality_value, state.maxVideoHeight),
-                                onClick = viewModel::onQualityClick
-                            )
-                        }
-                        item(key = "youtube_autoplay") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.youtube_autoplay_title),
-                                subtitle = stringResource(R.string.youtube_autoplay_subtitle),
-                                checked = state.autoplayEnabled,
-                                onToggle = viewModel::onAutoplayToggle
-                            )
-                        }
-                        item(key = "youtube_watch_history") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.youtube_watch_history_title),
-                                subtitle = stringResource(R.string.youtube_watch_history_subtitle),
-                                checked = state.watchHistoryEnabled,
-                                onToggle = viewModel::onWatchHistoryToggle
-                            )
-                        }
-                        item(key = "youtube_show_shorts") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.youtube_show_shorts_title),
-                                subtitle = stringResource(R.string.youtube_show_shorts_subtitle),
-                                checked = state.feedFilter.showShorts,
-                                onToggle = viewModel::onShowShortsToggle
-                            )
-                        }
-                        item(key = "youtube_show_live") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.youtube_show_live_title),
-                                subtitle = stringResource(R.string.youtube_show_live_subtitle),
-                                checked = state.feedFilter.showLive,
-                                onToggle = viewModel::onShowLiveToggle
-                            )
-                        }
-                        item(key = "youtube_hide_watched") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.youtube_hide_watched_title),
-                                subtitle = stringResource(R.string.youtube_hide_watched_subtitle),
-                                checked = state.feedFilter.hideWatched,
-                                onToggle = viewModel::onHideWatchedToggle
-                            )
-                        }
-                        item(key = "youtube_home_row") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.youtube_home_row_title),
-                                subtitle = stringResource(R.string.youtube_home_row_subtitle),
-                                checked = state.homeRowEnabled,
-                                onToggle = viewModel::onHomeRowToggle
-                            )
-                        }
-                        item(key = "youtube_dearrow") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.youtube_dearrow_title),
-                                subtitle = stringResource(R.string.youtube_dearrow_subtitle),
-                                checked = state.deArrowEnabled,
-                                onToggle = viewModel::onDeArrowToggle
-                            )
-                        }
-                        item(key = "youtube_return_dislike") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.youtube_return_dislike_title),
-                                subtitle = stringResource(R.string.youtube_return_dislike_subtitle),
-                                checked = state.returnDislikeEnabled,
-                                onToggle = viewModel::onReturnDislikeToggle
-                            )
-                        }
-                        item(key = "youtube_sign_out") {
-                            SettingsActionRow(
-                                title = stringResource(R.string.youtube_sign_out_title),
-                                subtitle = stringResource(R.string.youtube_sign_out_subtitle),
-                                onClick = { confirmSignOut = true },
-                                enabled = !state.isLoading,
-                                leadingIcon = Icons.AutoMirrored.Filled.Logout
-                            )
-                        }
-                    } else {
-                        item(key = "youtube_sign_in") {
-                            SettingsActionRow(
-                                title = stringResource(R.string.youtube_sign_in_title),
-                                subtitle = stringResource(R.string.youtube_sign_in_subtitle),
-                                onClick = {
-                                    focusWhenSignedIn = true
-                                    showSignInDialog = true
-                                    if (state.mode == YouTubeConnectionMode.SIGNED_OUT) viewModel.onSignInClick()
-                                },
-                                leadingRawIconRes = R.raw.youtube_logo,
-                                modifier = focusModifier.focusRequester(signInRowFocusRequester)
-                            )
-                        }
-                    }
-                    item(key = "youtube_note") {
-                        SettingsNote(text = stringResource(R.string.youtube_settings_note))
-                    }
-                    state.statusMessage?.takeIf { !showSignInDialog }?.let { message ->
-                        item(key = "youtube_status") { SettingsNote(text = message) }
-                    }
+            if (justSignedIn) {
+                item(key = "youtube_signed_in_message") {
+                    SettingsNote(
+                        text = stringResource(R.string.youtube_signed_in_toast),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
                 }
-                SettingsVerticalScrollIndicators(state = listState)
+            }
+            item(key = "youtube_sponsor_block") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.youtube_sponsor_block_title),
+                    subtitle = stringResource(R.string.youtube_sponsor_block_subtitle),
+                    checked = state.sponsorBlockEnabled,
+                    onToggle = viewModel::onSponsorBlockToggle
+                )
+            }
+            item(key = "youtube_sponsor_block_categories") {
+                SettingsActionRow(
+                    title = stringResource(R.string.youtube_sponsor_block_categories_title),
+                    // Off with SponsorBlock: the subtitle says why (#888).
+                    subtitle = stringResource(
+                        if (state.sponsorBlockEnabled) R.string.youtube_sponsor_block_categories_subtitle
+                        else R.string.youtube_sponsor_block_categories_needs_enable
+                    ),
+                    onClick = { showSponsorBlockModes = true },
+                    enabled = state.sponsorBlockEnabled
+                )
+            }
+            item(key = "youtube_quality") {
+                SettingsActionRow(
+                    title = stringResource(R.string.youtube_quality_title),
+                    subtitle = stringResource(R.string.youtube_quality_subtitle),
+                    value = stringResource(R.string.youtube_quality_value, state.maxVideoHeight),
+                    onClick = viewModel::onQualityClick
+                )
+            }
+            item(key = "youtube_autoplay") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.youtube_autoplay_title),
+                    subtitle = stringResource(R.string.youtube_autoplay_subtitle),
+                    checked = state.autoplayEnabled,
+                    onToggle = viewModel::onAutoplayToggle
+                )
+            }
+            item(key = "youtube_watch_history") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.youtube_watch_history_title),
+                    subtitle = stringResource(R.string.youtube_watch_history_subtitle),
+                    checked = state.watchHistoryEnabled,
+                    onToggle = viewModel::onWatchHistoryToggle
+                )
+            }
+            item(key = "youtube_show_shorts") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.youtube_show_shorts_title),
+                    subtitle = stringResource(R.string.youtube_show_shorts_subtitle),
+                    checked = state.feedFilter.showShorts,
+                    onToggle = viewModel::onShowShortsToggle
+                )
+            }
+            item(key = "youtube_show_live") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.youtube_show_live_title),
+                    subtitle = stringResource(R.string.youtube_show_live_subtitle),
+                    checked = state.feedFilter.showLive,
+                    onToggle = viewModel::onShowLiveToggle
+                )
+            }
+            item(key = "youtube_hide_watched") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.youtube_hide_watched_title),
+                    subtitle = stringResource(R.string.youtube_hide_watched_subtitle),
+                    checked = state.feedFilter.hideWatched,
+                    onToggle = viewModel::onHideWatchedToggle
+                )
+            }
+            item(key = "youtube_home_row") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.youtube_home_row_title),
+                    subtitle = stringResource(R.string.youtube_home_row_subtitle),
+                    checked = state.homeRowEnabled,
+                    onToggle = viewModel::onHomeRowToggle
+                )
+            }
+            item(key = "youtube_dearrow") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.youtube_dearrow_title),
+                    subtitle = stringResource(R.string.youtube_dearrow_subtitle),
+                    checked = state.deArrowEnabled,
+                    onToggle = viewModel::onDeArrowToggle
+                )
+            }
+            item(key = "youtube_return_dislike") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.youtube_return_dislike_title),
+                    subtitle = stringResource(R.string.youtube_return_dislike_subtitle),
+                    checked = state.returnDislikeEnabled,
+                    onToggle = viewModel::onReturnDislikeToggle
+                )
+            }
+            item(key = "youtube_sign_out") {
+                SettingsActionRow(
+                    title = stringResource(R.string.youtube_sign_out_title),
+                    subtitle = stringResource(R.string.youtube_sign_out_subtitle),
+                    onClick = { confirmSignOut = true },
+                    enabled = !state.isLoading,
+                    leadingIcon = Icons.AutoMirrored.Filled.Logout
+                )
+            }
+        } else {
+            item(key = "youtube_sign_in") {
+                SettingsActionRow(
+                    title = stringResource(R.string.youtube_sign_in_title),
+                    subtitle = stringResource(R.string.youtube_sign_in_subtitle),
+                    onClick = {
+                        focusWhenSignedIn = true
+                        showSignInDialog = true
+                        if (state.mode == YouTubeConnectionMode.SIGNED_OUT) viewModel.onSignInClick()
+                    },
+                    leadingRawIconRes = R.raw.youtube_logo,
+                    modifier = focusModifier.focusRequester(signInRowFocusRequester)
+                )
             }
         }
+        item(key = "youtube_note") {
+            SettingsNote(text = stringResource(R.string.youtube_settings_note))
+        }
+        state.statusMessage?.takeIf { !showSignInDialog }?.let { message ->
+            item(key = "youtube_status") { SettingsNote(text = message) }
+        }
+
     }
 
     if (showChannelPicker && signedIn) {

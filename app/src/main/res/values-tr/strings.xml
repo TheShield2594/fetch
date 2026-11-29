@@ -878,8 +878,6 @@
     <string name="layout_section_card_style">Poster Kartı</string>
     <string name="layout_section_card_style_desc">Kart genişliğini ve köşe yarıçapını ayarlayın.</string>
     <string name="layout_custom_poster_apply_to">Şunlara uygula</string>
-    <string name="layout_open">Açık</string>
-    <string name="layout_closed">Kapalı</string>
     <string name="layout_preset_compact">Sıkı</string>
     <string name="layout_preset_dense">Yoğun</string>
     <string name="layout_preset_standard">Standart</string>

@@ -341,30 +341,6 @@ internal fun SettingsRailButton(
 }
 
 @Composable
-internal fun SettingsDetailHeader(
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier
-) {
-    SettingsPageTitleTarget(title)
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = FetchTheme.colors.TextPrimary
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = FetchTheme.colors.TextSecondary
-        )
-    }
-}
-
-@Composable
 internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     title: String? = null,
@@ -590,7 +566,7 @@ internal fun SettingsActionRow(
                     color = valueColor.copy(alpha = contentAlpha),
                     maxLines = settingsRowTextMaxLines(isFocused),
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 260.dp)
+                    modifier = Modifier.widthIn(max = FetchTheme.sizes.settings.valueMaxWidth)
                 )
             }
 
@@ -739,7 +715,7 @@ internal fun <T> SettingsSingleChoiceDialog(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = stringResource(R.string.cd_selected),
                                     tint = FetchTheme.colors.TextPrimary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon)
                                 )
                             }
                         }
@@ -871,7 +847,7 @@ internal fun <T> SettingsMultiChoiceDialog(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = stringResource(R.string.cd_selected),
                                         tint = FetchTheme.colors.TextPrimary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon)
                                     )
                                 }
                             }
@@ -1059,7 +1035,7 @@ private fun SettingsTogglePill(
     }
     Box(
         modifier = Modifier
-            .width(46.dp)
+            .width(FetchTheme.sizes.settings.switchWidth)
             .height(FetchTheme.spacing.xl)
             .clip(trackShape)
             .background(trackColor)

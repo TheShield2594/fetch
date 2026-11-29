@@ -696,8 +696,6 @@
     <string name="layout_section_card_style">Karta e posterit</string>
     <string name="layout_section_card_style_desc">Rregullo gjerësinë e kartës dhe rrezen e qosheve.</string>
     <string name="layout_custom_poster_apply_to">Apliko te</string>
-    <string name="layout_open">Hapur</string>
-    <string name="layout_closed">Mbyllur</string>
     <string name="layout_preset_compact">Kompakt</string>
     <string name="layout_preset_dense">I dendur</string>
     <string name="layout_preset_standard">Standard</string>

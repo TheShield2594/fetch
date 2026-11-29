@@ -1543,6 +1543,9 @@ private fun ModernCarouselCard(
                                 trailerAudioUrl = trailerPreviewAudioUrl,
                                 isPlaying = true,
                                 onEnded = onTrailerEnded,
+                                // A link that fails to play ends the preview, back to the
+                                // artwork instead of a black card (#745).
+                                onError = { onTrailerEnded() },
                                 onFirstFrameRendered = { trailerFirstFrameRendered = true },
                                 muted = focusedPosterBackdropTrailerMuted,
                                 cropToFill = com.fetch.tv.ui.components.LocalTrailerCropToFill.current,

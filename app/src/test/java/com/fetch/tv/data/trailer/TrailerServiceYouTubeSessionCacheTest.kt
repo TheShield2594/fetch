@@ -64,6 +64,31 @@ class TrailerServiceYouTubeSessionCacheTest {
     }
 
     @Test
+    fun `a link whose playback failed is resolved again`() = runTest {
+        val trailerApi = mockk<TrailerApi>()
+        val tmdbApi = mockk<TmdbApi>()
+        val extractor = mockk<InAppYouTubeExtractor>()
+        val tmdbSettingsDataStore = mockk<TmdbSettingsDataStore>()
+        val tmdbService = mockk<TmdbService>()
+        every { tmdbSettingsDataStore.settings } returns MutableStateFlow(TmdbSettings(language = "en"))
+        every { tmdbService.apiKey() } returns "tmdb-key"
+        val service = TrailerService(trailerApi, tmdbApi, extractor, tmdbSettingsDataStore, tmdbService)
+
+        coEvery { extractor.extractPlaybackSource(any()) } returnsMany listOf(
+            TrailerPlaybackSource(videoUrl = "https://cdn.example/expired.mp4"),
+            TrailerPlaybackSource(videoUrl = "https://cdn.example/fresh.mp4")
+        )
+
+        val first = service.getTrailerPlaybackSourceFromYouTubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        service.invalidatePlaybackSource("https://cdn.example/expired.mp4")
+        val second = service.getTrailerPlaybackSourceFromYouTubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+
+        assertEquals("https://cdn.example/expired.mp4", first?.videoUrl)
+        assertEquals("https://cdn.example/fresh.mp4", second?.videoUrl)
+        coVerify(exactly = 2) { extractor.extractPlaybackSource(any()) }
+    }
+
+    @Test
     fun `failed youtube extraction is not cached for same key`() = runTest {
         val trailerApi = mockk<TrailerApi>()
         val tmdbApi = mockk<TmdbApi>()

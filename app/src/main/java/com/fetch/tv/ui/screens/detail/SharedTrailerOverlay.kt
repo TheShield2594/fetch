@@ -67,7 +67,9 @@ fun SharedTrailerOverlay(
     isLoading: Boolean,
     errorMessage: String?,
     onDismiss: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    /** Playback of [trailerUrl] failed; the caller shows [errorMessage] with Retry. */
+    onPlaybackError: () -> Unit = {}
 ) {
     var isPaused by remember { mutableStateOf(false) }
     var seekOverlayVisible by remember { mutableStateOf(false) }
@@ -198,6 +200,7 @@ fun SharedTrailerOverlay(
                         seekOverlayState.durationMs = duration
                     },
                     onEnded = onDismiss,
+                    onError = { onPlaybackError() },
                     modifier = Modifier.fillMaxSize()
                 )
             }

@@ -272,6 +272,8 @@ fun PostPlayRecommendationOverlay(
                         trailerAudioUrl = recommendation.trailerAudioUrl,
                         isPlaying = state.isTrailerPlaying,
                         onEnded = onTrailerEnded,
+                        // A link that fails to play ends the trailer, back to the artwork (#745).
+                        onError = { onTrailerEnded() },
                         cropToFill = true,
                         modifier = Modifier.fillMaxSize()
                     )

@@ -1042,10 +1042,18 @@ fun MetaDetailsScreen(
                         isTrailerPaused = false
                         viewModel.onEvent(MetaDetailsEvent.OnTrailerEnded)
                     },
+                    onTrailerPlaybackFailed = {
+                        restorePlayFocusAfterTrailerBackToken += 1
+                        isTrailerPaused = false
+                        viewModel.onEvent(MetaDetailsEvent.OnTrailerPlaybackFailed)
+                    },
                     onTrailerButtonClick = { viewModel.onEvent(MetaDetailsEvent.OnTrailerButtonClick) },
                     onSharedTrailerSelected = { viewModel.onEvent(MetaDetailsEvent.OnSharedTrailerSelected(it)) },
                     onDismissSharedTrailer = { viewModel.onEvent(MetaDetailsEvent.OnDismissSharedTrailer) },
                     onRetrySharedTrailer = { viewModel.onEvent(MetaDetailsEvent.OnRetrySharedTrailer) },
+                    onSharedTrailerPlaybackFailed = {
+                        viewModel.onEvent(MetaDetailsEvent.OnSharedTrailerPlaybackFailed)
+                    },
                     onRetryComments = { viewModel.onEvent(MetaDetailsEvent.OnRetryComments) },
                     onLoadMoreComments = { viewModel.onEvent(MetaDetailsEvent.OnLoadMoreComments) },
                     onCommentsModeSelected = { viewModel.onEvent(MetaDetailsEvent.OnCommentsModeSelected(it)) },
@@ -1274,10 +1282,12 @@ private fun MetaDetailsContent(
     trailerSeekDeltaMs: Long,
     onTrailerProgressChanged: (Long, Long) -> Unit,
     onTrailerEnded: () -> Unit,
+    onTrailerPlaybackFailed: () -> Unit,
     onTrailerButtonClick: () -> Unit,
     onSharedTrailerSelected: (MetaTrailer) -> Unit,
     onDismissSharedTrailer: () -> Unit,
     onRetrySharedTrailer: () -> Unit,
+    onSharedTrailerPlaybackFailed: () -> Unit,
     onRetryComments: () -> Unit,
     onLoadMoreComments: () -> Unit,
     onCommentsModeSelected: (CommentsMode) -> Unit,
@@ -2228,6 +2238,7 @@ private fun MetaDetailsContent(
             trailerSeekDeltaMs = trailerSeekDeltaMs,
             onTrailerProgressChanged = onTrailerProgressChanged,
             onTrailerEnded = onTrailerEnded,
+            onTrailerPlaybackFailed = onTrailerPlaybackFailed,
             isScrolledPastHero = isScrolledPastHero,
             leftGradient = leftGradientBitmap,
             bottomGradient = bottomGradientBitmap,
@@ -3001,7 +3012,8 @@ private fun MetaDetailsContent(
                 isLoading = isSharedTrailerLoading,
                 errorMessage = sharedTrailerErrorMessage,
                 onDismiss = onDismissSharedTrailer,
-                onRetry = onRetrySharedTrailer
+                onRetry = onRetrySharedTrailer,
+                onPlaybackError = onSharedTrailerPlaybackFailed
             )
         }
 
@@ -3098,6 +3110,7 @@ private fun BackdropLayer(
     trailerSeekDeltaMs: Long,
     onTrailerProgressChanged: (Long, Long) -> Unit,
     onTrailerEnded: () -> Unit,
+    onTrailerPlaybackFailed: () -> Unit,
     isScrolledPastHero: Boolean,
     leftGradient: ImageBitmap,
     bottomGradient: ImageBitmap,
@@ -3175,6 +3188,8 @@ private fun BackdropLayer(
             seekDeltaMs = if (showTrailerControls) trailerSeekDeltaMs else 0L,
             onProgressChanged = onTrailerProgressChanged,
             onEnded = onTrailerEnded,
+            // An expired or refused link: back to the backdrop instead of a black screen.
+            onError = { onTrailerPlaybackFailed() },
             onFirstFrameRendered = { isBackgroundTrailerRendered = true },
             cropToFill = isBackgroundTrailerPlaying && trailerCropToFill,
             autoCropLetterbox = isBackgroundTrailerPlaying && trailerCropToFill,

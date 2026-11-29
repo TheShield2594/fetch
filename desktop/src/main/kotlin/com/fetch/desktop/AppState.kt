@@ -2537,7 +2537,8 @@ class AppState(
             serverStream,
             skipper::get,
             link,
-            creditsStartMs = credits::get,
+            // While this file plays, from the session's segments: a marker reported wrong drops out.
+            creditsStartMs = { if (session.loads == load) creditsStartMs(session.segments).also(credits::set) else credits.get() },
             movedOn = { session.upNextMovedOnFrom == load },
             afterEnd = end@{ ending, continued ->
                 // A source that wouldn't open: the next one in the ranking, when that's on.
@@ -2732,7 +2733,17 @@ class AppState(
         val next = session.nextEpisode ?: return
         session.upNextDismissed = true
         autoplayRun++
-        scope.launch { startEpisode(target, next, viaUpNext = true) }
+        // As at the threshold: the end of the file during the lookup doesn't start it again (#757).
+        val advance = UpNextAdvance(target.videoId)
+        upNextAdvancing = advance
+        scope.launch {
+            val started = try {
+                startEpisode(target, next, viaUpNext = true)
+            } finally {
+                if (upNextAdvancing === advance) upNextAdvancing = null
+            }
+            if (!started && advance.fileEnded && playerSession === session && stillWatching == null) closePlayer()
+        }
     }
 
     /** The Up Next card's "Cancel": this episode ends without starting the next. */
@@ -2838,6 +2849,11 @@ class AppState(
             }
         }
         extras.upNextStatus = null
+        // A screen-time limit stops it here, before the episode on screen is marked moved on.
+        currentBlock()?.let {
+            screenTimeBlock = it
+            return false
+        }
         // Up Next moving on from the file on screen: that episode counts as watched (#758).
         if (viaUpNext) playerSession?.takeIf { it.target?.videoId == target.videoId }?.let { it.upNextMovedOnFrom = it.loads }
         val label = listOfNotNull(target.name, tag, next.title.takeIf { it.isNotBlank() }).joinToString(" · ")

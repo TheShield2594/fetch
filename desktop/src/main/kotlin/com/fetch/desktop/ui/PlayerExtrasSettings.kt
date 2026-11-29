@@ -218,8 +218,8 @@ fun TrailerSettings(state: AppState) {
                 l.trailerCropToFill
             ) { v -> updateLayout { it.copy(trailerCropToFill = v) } }
         }
-        if (l.trailersEnabled || l.focusedPosterTrailer) {
-            // One field, one row (#894).
+        // Both trailers need Auto-play Trailers on, so the delay shows with it (#894: one row).
+        if (l.trailersEnabled) {
             SettingsChoice(
                 "Trailer Delay",
                 when {

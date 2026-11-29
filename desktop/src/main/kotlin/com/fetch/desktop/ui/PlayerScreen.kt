@@ -159,11 +159,13 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     // Controls hide after three seconds without the pointer moving. Paused, they stay, unless
     // the pause overlay is on: then they make way for it after a few seconds (#759).
     val pauseOverlay = state.settings.player.pauseOverlay
-    LaunchedEffect(lastActivity, mpv.paused, pauseOverlay, session.panel) {
+    // Any side panel, the player's or YouTube's own (which keeps its panel apart).
+    val panelOpen = session.panel != null || session.youTube?.panel != null
+    LaunchedEffect(lastActivity, mpv.paused, pauseOverlay, panelOpen) {
         if (!mpv.paused) {
             delay(3_000)
             controlsVisible = false
-        } else if (pauseOverlay && session.panel == null) {
+        } else if (pauseOverlay && !panelOpen) {
             delay(PAUSE_OVERLAY_AFTER_MS)
             controlsVisible = false
         }
@@ -267,7 +269,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
         }
 
         // Paused for a few seconds with the controls gone: what's on, as on TV.
-        if (pauseOverlay) PauseOverlay(session, visible = mpv.paused && !controlsVisible && session.panel == null)
+        if (pauseOverlay) PauseOverlay(session, visible = mpv.paused && !controlsVisible && !panelOpen)
         if (session.showInfo) StreamInfoOverlay(session, Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 32.dp), footer = { StatsHudToggle(state) })
         session.upNextCountdown(mpv.position, mpv.duration)?.let { seconds ->
             UpNextCard(

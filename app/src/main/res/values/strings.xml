@@ -482,6 +482,7 @@
     <string name="appearance_font_and_language">Font and Language</string>
     <string name="appearance_font_and_language_subtitle">Choose the typeface and locale used throughout the app</string>
     <string name="cd_selected">Selected</string>
+    <string name="cd_selected_rank">Selected, choice %1$d</string>
     <string name="cd_card_options">Options</string>
 
     <string name="about_title">About</string>
@@ -2792,6 +2793,10 @@
     <string name="ranking_drop_undecodable">Skip streams this device can’t decode</string>
     <string name="ranking_drop_undecodable_sub">Based on the decoders, HDR formats and resolution this device reports</string>
     <string name="ranking_any">Any</string>
+    <string name="ranking_preferred_codec_sub">First choice highest</string>
+    <string name="ranking_conflict_quality">Preferred quality is above the maximum quality, so it is never reached.</string>
+    <string name="ranking_conflict_size">The minimum file size is above the maximum file size, so no file can match.</string>
+    <string name="ranking_conflict_preferred_size">Preferred file size is above the maximum file size.</string>
     <string name="ranking_no_limit">No limit</string>
     <string name="ranking_size_gb">%1$d GB</string>
     <string name="ranking_min_size">Minimum file size</string>

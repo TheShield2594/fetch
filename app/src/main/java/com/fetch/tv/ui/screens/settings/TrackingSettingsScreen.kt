@@ -75,6 +75,8 @@ fun TrackingSettingsContent(
     val importFocusRequester = remember { FocusRequester() }
     val continueWatchingFocusRequester = remember { FocusRequester() }
     val moreLikeThisFocusRequester = remember { FocusRequester() }
+    val animeIdFocusRequester = remember { FocusRequester() }
+    val mdbListLibraryListsFocusRequester = remember { FocusRequester() }
 
     var activeProvider by remember { mutableStateOf<TrackingProviderId?>(null) }
     var dismissOnConnected by remember { mutableStateOf<TrackingProviderId?>(null) }
@@ -137,6 +139,8 @@ fun TrackingSettingsContent(
             TrackingFocusTarget.IMPORT -> importFocusRequester
             TrackingFocusTarget.CONTINUE_WATCHING -> continueWatchingFocusRequester
             TrackingFocusTarget.MORE_LIKE_THIS -> moreLikeThisFocusRequester
+            TrackingFocusTarget.ANIME_ID -> animeIdFocusRequester
+            TrackingFocusTarget.MDBLIST_LIBRARY_LISTS -> mdbListLibraryListsFocusRequester
         }
         requester.requestFocusAfterFrames(frames = 1)
         restoreFocusTarget = null
@@ -154,31 +158,30 @@ fun TrackingSettingsContent(
         disconnectProvider = null
         when (provider) {
             TrackingProviderId.TRAKT -> {
-                if (traktState.mode == TraktConnectionMode.CONNECTED) {
-                    dismissOnConnected = null
-                } else {
-                    dismissOnConnected = provider
-                    if (traktState.mode == TraktConnectionMode.DISCONNECTED && !traktState.isLoading) {
-                        traktViewModel.onConnectClick()
-                    }
+                dismissOnConnected = trackingDismissOnConnected(
+                    provider,
+                    connected = traktState.mode == TraktConnectionMode.CONNECTED
+                )
+                if (traktState.mode == TraktConnectionMode.DISCONNECTED && !traktState.isLoading) {
+                    traktViewModel.onConnectClick()
                 }
             }
             TrackingProviderId.SIMKL -> {
-                if (simklState.mode == SimklConnectionMode.CONNECTED && !essentialMode) {
-                    dismissOnConnected = null
-                } else {
-                    dismissOnConnected = provider
-                    if (simklState.mode == SimklConnectionMode.DISCONNECTED && !simklState.isLoading) {
-                        simklViewModel.onConnect()
-                    }
+                // Essential mode opens the connected account dialog too (#881): dismissing it on
+                // "connected" closed it as it opened, hiding Sync now and Disconnect.
+                dismissOnConnected = trackingDismissOnConnected(
+                    provider,
+                    connected = simklState.mode == SimklConnectionMode.CONNECTED
+                )
+                if (simklState.mode == SimklConnectionMode.DISCONNECTED && !simklState.isLoading) {
+                    simklViewModel.onConnect()
                 }
             }
             TrackingProviderId.MDBLIST -> {
-                if (mdbListState.isConnected) {
-                    dismissOnConnected = null
+                dismissOnConnected = trackingDismissOnConnected(provider, connected = mdbListState.isConnected)
+                if (dismissOnConnected == null) {
                     mdbListViewModel.onAccountOpened()
                 } else {
-                    dismissOnConnected = provider
                     mdbListViewModel.onConnect()
                 }
             }
@@ -237,11 +240,15 @@ fun TrackingSettingsContent(
             restoreFocusTarget = TrackingFocusTarget.MORE_LIKE_THIS
             showMoreLikeThisSourceDialog = true
         },
+        animeIdFocusRequester = animeIdFocusRequester,
         onAnimeIdClick = {
+            restoreFocusTarget = TrackingFocusTarget.ANIME_ID
             showAnimeIdDialog = true
         },
         mdbListLibraryLists = mdbListLibraryLists,
+        mdbListLibraryListsFocusRequester = mdbListLibraryListsFocusRequester,
         onMdbListLibraryListsClick = {
+            restoreFocusTarget = TrackingFocusTarget.MDBLIST_LIBRARY_LISTS
             mdbListViewModel.onLibraryListsOpened()
             showMdbListLibraryListsDialog = true
         }
@@ -626,7 +633,9 @@ internal fun TrackingSettingsOverview(
     onCommentsChanged: (Boolean) -> Unit,
     onMoreLikeThisClick: () -> Unit,
     onAnimeIdClick: () -> Unit,
+    animeIdFocusRequester: FocusRequester = remember { FocusRequester() },
     mdbListLibraryLists: MdbListLibraryListsUiState = MdbListLibraryListsUiState(),
+    mdbListLibraryListsFocusRequester: FocusRequester = remember { FocusRequester() },
     onMdbListLibraryListsClick: () -> Unit = {},
     importStatus: TrackingImportStatus = TrackingImportStatus.Idle,
     importFocusRequester: FocusRequester = remember { FocusRequester() },
@@ -839,7 +848,9 @@ internal fun TrackingSettingsOverview(
                                 subtitle = stringResource(R.string.tracking_simkl_anime_id_subtitle),
                                 value = animeIdPreferenceLabel(trackingState.simklAnimeIdPreference),
                                 onClick = onAnimeIdClick,
-                                modifier = Modifier.testTag("tracking_simkl_anime_id")
+                                modifier = Modifier
+                                    .focusRequester(animeIdFocusRequester)
+                                    .testTag("tracking_simkl_anime_id")
                             )
                         }
                     }
@@ -857,7 +868,9 @@ internal fun TrackingSettingsOverview(
                                     stringResource(R.string.mdblist_library_lists_summary, lists.count { it.visible }, lists.size)
                                 },
                                 onClick = onMdbListLibraryListsClick,
-                                modifier = Modifier.testTag(TrackingSettingsTestTags.MDBLIST_LIBRARY_LISTS)
+                                modifier = Modifier
+                                    .focusRequester(mdbListLibraryListsFocusRequester)
+                                    .testTag(TrackingSettingsTestTags.MDBLIST_LIBRARY_LISTS)
                             )
                         }
                     }
@@ -1017,8 +1030,18 @@ private enum class TrackingFocusTarget {
     WATCH_PROGRESS,
     IMPORT,
     CONTINUE_WATCHING,
-    MORE_LIKE_THIS
+    MORE_LIKE_THIS,
+    ANIME_ID,
+    MDBLIST_LIBRARY_LISTS
 }
+
+/**
+ * The provider whose account dialog should close itself once it connects, or null when it is
+ * already connected and the dialog should stay open to show Sync now and Disconnect. Applies the
+ * same way in Essential and Advanced mode.
+ */
+internal fun trackingDismissOnConnected(provider: TrackingProviderId, connected: Boolean): TrackingProviderId? =
+    if (connected) null else provider
 
 internal object TrackingSettingsTestTags {
     const val OVERVIEW_LIST = "tracking_overview_list"

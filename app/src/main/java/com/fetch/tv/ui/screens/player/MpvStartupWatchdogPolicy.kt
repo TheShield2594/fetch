@@ -13,6 +13,12 @@ internal object MpvStartupWatchdogPolicy {
      */
     const val ABSOLUTE_TIMEOUT_MS = 30_000L
     const val RECENT_GROWTH_WINDOW_MS = 5_000L
+    /**
+     * Before the demuxer opens (no `file-loaded`, no `demuxer-cache-duration`) there is no cache to
+     * watch, so a slow first byte gets this long instead of the stall and absolute clocks, which
+     * start once the file is open (#731).
+     */
+    const val OPEN_TIMEOUT_MS = 60_000L
     const val MIN_CACHE_GROWTH_SEC = 0.25
 
     val surfaceWaitTicks: Int = (SURFACE_WAIT_MS / POLL_INTERVAL_MS).toInt()
@@ -20,6 +26,7 @@ internal object MpvStartupWatchdogPolicy {
     val stallTicksLimit: Int = (STALL_TIMEOUT_MS / POLL_INTERVAL_MS).toInt()
     val absoluteTicksLimit: Int = (ABSOLUTE_TIMEOUT_MS / POLL_INTERVAL_MS).toInt()
     val recentGrowthTicks: Int = (RECENT_GROWTH_WINDOW_MS / POLL_INTERVAL_MS).toInt()
+    val openTicksLimit: Int = (OPEN_TIMEOUT_MS / POLL_INTERVAL_MS).toInt()
 
     enum class Action {
         Continue,
@@ -34,6 +41,7 @@ internal object MpvStartupWatchdogPolicy {
         val idleTicks: Int = 0,
         val stallTicks: Int = 0,
         val absoluteTicks: Int = 0,
+        val openTicks: Int = 0,
     )
 
     data class Input(
@@ -42,6 +50,13 @@ internal object MpvStartupWatchdogPolicy {
         val idleActive: Boolean,
         val cacheProgressing: Boolean,
         val counters: Counters,
+        /** The file is open: `file-loaded` came, or `demuxer-cache-duration` can be read. */
+        val demuxerOpen: Boolean = true,
+        /**
+         * The demuxer stopped reading because the forward cache is full (`demuxer-cache-idle`): no
+         * growth then is not a stalled link, so it holds the stall clock (#731).
+         */
+        val cacheFull: Boolean = false,
     )
 
     data class Step(
@@ -90,16 +105,34 @@ internal object MpvStartupWatchdogPolicy {
                 Counters(
                     idleTicks = idle,
                     stallTicks = input.counters.stallTicks,
-                    absoluteTicks = absolute
+                    absoluteTicks = absolute,
+                    openTicks = input.counters.openTicks
                 )
             )
         }
 
-        val stall = if (input.cacheProgressing) 0 else input.counters.stallTicks + 1
+        if (!input.demuxerOpen) {
+            val open = input.counters.openTicks + 1
+            if (open >= openTicksLimit) {
+                return Step(Action.StallTimeout, Counters())
+            }
+            // The absolute clock waits for the open, keeping only what idle polls added to it.
+            return Step(
+                Action.Continue,
+                Counters(absoluteTicks = input.counters.absoluteTicks, openTicks = open)
+            )
+        }
+
+        val stall = when {
+            input.cacheProgressing -> 0
+            input.cacheFull -> input.counters.stallTicks
+            else -> input.counters.stallTicks + 1
+        }
         if (stall >= stallTicksLimit) {
             return Step(Action.StallTimeout, Counters())
         }
-        if (absolute >= absoluteTicksLimit && stall >= recentGrowthTicks) {
+        // A full cache with still no first frame past the absolute clock is stuck, not slow.
+        if (absolute >= absoluteTicksLimit && (stall >= recentGrowthTicks || input.cacheFull)) {
             return Step(Action.AbsoluteTimeout, Counters())
         }
         return Step(

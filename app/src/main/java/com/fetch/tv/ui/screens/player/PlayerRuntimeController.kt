@@ -697,6 +697,7 @@ class PlayerRuntimeController(
     internal var mpvIdleActiveTicks: Int = 0
     internal var mpvStartupStallTicks: Int = 0
     internal var mpvStartupAbsoluteTicks: Int = 0
+    internal var mpvStartupOpenTicks: Int = 0
     internal var mpvLastDemuxerCacheSec: Double = 0.0
     /** Mid-playback stall clock (#697): see [MpvMidPlaybackStallPolicy]. */
     internal var mpvMidEarlyEofTicks: Int = 0
@@ -705,6 +706,8 @@ class PlayerRuntimeController(
     internal var mpvActivePlaylistEntryId: Long? = null
     /** mpv sent playback-restart for the current file: its first frame is up (#730). */
     internal var mpvPlaybackRestartSeen: Boolean = false
+    /** mpv sent file-loaded for the current file, so the startup stall clock can run (#731). */
+    internal var mpvFileLoadedSeen: Boolean = false
     internal var mpvLastFileError: String? = null
     internal var mpvErrorRecoveryArmed: Boolean = false
     internal var mpvStableProgressResetJob: Job? = null

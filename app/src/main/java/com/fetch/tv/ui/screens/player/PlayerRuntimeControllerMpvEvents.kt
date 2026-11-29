@@ -118,6 +118,7 @@ internal fun PlayerRuntimeController.registerMpvEventRelay(view: FetchMpvSurface
     mpvErrorRecoveryArmed = false
     mpvActivePlaylistEntryId = null
     mpvPlaybackRestartSeen = false
+    mpvFileLoadedSeen = false
     mpvLastErrorLogLine = null
     mpvLastFileError = null
     resetMpvStartupWatchdog()
@@ -145,6 +146,7 @@ internal fun PlayerRuntimeController.onMpvEvent(eventId: Int, data: MPVNode) {
         MPV.mpvEvent.MPV_EVENT_START_FILE -> onMpvStartFile(data)
         MPV.mpvEvent.MPV_EVENT_END_FILE -> onMpvEndFile(data)
         MPV.mpvEvent.MPV_EVENT_PLAYBACK_RESTART -> mpvPlaybackRestartSeen = true
+        MPV.mpvEvent.MPV_EVENT_FILE_LOADED -> mpvFileLoadedSeen = true
         MPV.mpvEvent.MPV_EVENT_SHUTDOWN -> onMpvCoreShutdown()
         else -> Unit
     }
@@ -155,6 +157,7 @@ private fun PlayerRuntimeController.onMpvStartFile(data: MPVNode) {
     mpvIdleActiveTicks = 0
     // A restart from the file being replaced must not count as this one's first frame.
     mpvPlaybackRestartSeen = false
+    mpvFileLoadedSeen = false
 }
 
 private fun PlayerRuntimeController.onMpvEndFile(data: MPVNode) {
@@ -364,6 +367,8 @@ internal fun PlayerRuntimeController.maybeRunMpvStartupWatchdog(view: FetchMpvSu
     val waitingForSurface = view.hasPendingInitialMedia
     var idleActive = false
     var cacheProgressing = false
+    var demuxerOpen = mpvFileLoadedSeen
+    var cacheFull = false
     if (enabled && !waitingForSurface) {
         idleActive = runCatching { view.mpv.getPropertyBoolean("idle-active") }.getOrNull() == true
         if (!idleActive) {
@@ -371,9 +376,12 @@ internal fun PlayerRuntimeController.maybeRunMpvStartupWatchdog(view: FetchMpvSu
             // the baseline and count the next good read as growth, resetting the stall clock.
             val cacheSec = runCatching { view.demuxerCacheDurationSecOrNull() }.getOrNull()
             if (cacheSec != null) {
+                demuxerOpen = true
                 cacheProgressing = MpvStartupWatchdogPolicy.cacheIsProgressing(mpvLastDemuxerCacheSec, cacheSec)
                 mpvLastDemuxerCacheSec = MpvStartupWatchdogPolicy.nextCacheBaselineSec(mpvLastDemuxerCacheSec, cacheSec)
             }
+            cacheFull = demuxerOpen &&
+                runCatching { view.mpv.getPropertyBoolean("demuxer-cache-idle") }.getOrNull() == true
         }
     }
 
@@ -387,14 +395,18 @@ internal fun PlayerRuntimeController.maybeRunMpvStartupWatchdog(view: FetchMpvSu
                 surfaceWaitTicks = mpvSurfaceWaitTicks,
                 idleTicks = mpvIdleActiveTicks,
                 stallTicks = mpvStartupStallTicks,
-                absoluteTicks = mpvStartupAbsoluteTicks
-            )
+                absoluteTicks = mpvStartupAbsoluteTicks,
+                openTicks = mpvStartupOpenTicks
+            ),
+            demuxerOpen = demuxerOpen,
+            cacheFull = cacheFull
         )
     )
     mpvSurfaceWaitTicks = step.counters.surfaceWaitTicks
     mpvIdleActiveTicks = step.counters.idleTicks
     mpvStartupStallTicks = step.counters.stallTicks
     mpvStartupAbsoluteTicks = step.counters.absoluteTicks
+    mpvStartupOpenTicks = step.counters.openTicks
 
     when (step.action) {
         MpvStartupWatchdogPolicy.Action.Continue -> Unit
@@ -424,6 +436,7 @@ internal fun PlayerRuntimeController.resetMpvStartupWatchdog() {
     mpvIdleActiveTicks = 0
     mpvStartupStallTicks = 0
     mpvStartupAbsoluteTicks = 0
+    mpvStartupOpenTicks = 0
     mpvLastDemuxerCacheSec = 0.0
     mpvMidEarlyEofTicks = 0
     mpvMidCacheStallTicks = 0

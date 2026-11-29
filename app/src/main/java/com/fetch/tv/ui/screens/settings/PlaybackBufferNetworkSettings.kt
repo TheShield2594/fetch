@@ -24,7 +24,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import com.fetch.tv.data.local.BufferSettings
 import com.fetch.tv.data.local.PlayerSettings
+import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.data.local.VodCacheSizeMode
 import com.fetch.tv.ui.screens.player.FetchExoPlayerPerformanceHelper
 import kotlin.math.min
@@ -43,6 +45,7 @@ internal fun PlaybackBufferNetworkSection(
     val context = LocalContext.current
     val isSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
     var showPerformanceModeWarning by remember { mutableStateOf(false) }
+    var confirmPerformanceModeToggle by remember { mutableStateOf(false) }
 
     SettingsToggleRow(
         title = stringResource(R.string.playback_net_fetch_performance_mode),
@@ -50,12 +53,42 @@ internal fun PlaybackBufferNetworkSection(
         checked = isSupported && settings.fetchPerformanceModeEnabled,
         onToggle = {
             if (isSupported) {
-                updateMemory { setFetchPerformanceModeEnabled(!settings.fetchPerformanceModeEnabled) }
+                // Either direction replaces every buffer and network value, so it asks first.
+                confirmPerformanceModeToggle = true
             } else {
                 showPerformanceModeWarning = true
             }
         }
     )
+    if (confirmPerformanceModeToggle) {
+        val enable = !settings.fetchPerformanceModeEnabled
+        FetchDialog(
+            onDismiss = { confirmPerformanceModeToggle = false },
+            title = stringResource(
+                if (enable) R.string.playback_net_fetch_performance_mode_confirm_on
+                else R.string.playback_net_fetch_performance_mode_confirm_off
+            ),
+            subtitle = stringResource(R.string.playback_net_fetch_performance_mode_confirm_message)
+        ) {
+            SettingsDialogActionRow {
+                SettingsDialogActionButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { confirmPerformanceModeToggle = false }
+                )
+                SettingsDialogActionButton(
+                    text = stringResource(
+                        if (enable) R.string.playback_net_fetch_performance_mode_confirm_on_action
+                        else R.string.playback_net_fetch_performance_mode_confirm_off_action
+                    ),
+                    onClick = {
+                        confirmPerformanceModeToggle = false
+                        updateMemory { setFetchPerformanceModeEnabled(enable) }
+                    },
+                    primary = true
+                )
+            }
+        }
+    }
     if (!isSupported && showPerformanceModeWarning) {
         SettingsNote(
             text = stringResource(R.string.playback_net_fetch_performance_mode_not_supported),
@@ -154,7 +187,7 @@ private fun CustomBufferControls(
         value = buffer.bufferForPlaybackMs / 1000,
         valueText = "${buffer.bufferForPlaybackMs / 1000}s",
         minValue = 1,
-        maxValue = 60,
+        maxValue = BufferSettings.MAX_BUFFER_FOR_PLAYBACK_MS / 1000,
         step = 1,
         onValueChange = { seconds -> onUpdate { setBufferForPlaybackMs(seconds * 1000) } }
     )
@@ -165,7 +198,7 @@ private fun CustomBufferControls(
         value = buffer.bufferForPlaybackAfterRebufferMs / 1000,
         valueText = "${buffer.bufferForPlaybackAfterRebufferMs / 1000}s",
         minValue = 1,
-        maxValue = 120,
+        maxValue = BufferSettings.MAX_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS / 1000,
         step = 1,
         onValueChange = { seconds -> onUpdate { setBufferForPlaybackAfterRebufferMs(seconds * 1000) } }
     )
@@ -178,9 +211,13 @@ private fun CustomBufferControls(
         minValue = 0,
         maxValue = 120,
         step = 5,
-        onValueChange = { seconds -> onUpdate { setBufferBackBufferDurationMs(seconds * 1000) } }
+        onValueChange = { seconds -> onUpdate { setBufferBackBufferDurationMs(seconds * 1000) } },
+        // The disk cache keeps played content instead, and turning it on sets this to 0.
+        enabled = !settings.vodCacheEnabled
     )
-    if (buffer.backBufferDurationMs > 0 && buffer.maxBufferMs > 0) {
+    if (settings.vodCacheEnabled) {
+        SettingsNote(text = stringResource(R.string.playback_buffer_back_disabled_by_cache))
+    } else if (buffer.backBufferDurationMs > 0 && buffer.maxBufferMs > 0) {
         val targetMb = MemoryBudget.effectiveBufferMb(buffer.targetBufferSizeMb)
         val reserveMb = (targetMb.toLong() * buffer.backBufferDurationMs / buffer.maxBufferMs).toInt()
         SettingsNote(
@@ -303,7 +340,8 @@ private fun DiskCacheControls(
         modifier = Modifier.padding(start = FetchTheme.spacing.xxl)
     )
 
-    val freeDiskBytes = context.cacheDir.usableSpace.coerceAtLeast(0L)
+    // A disk query, so read once while the section is shown, not on every settings emission.
+    val freeDiskBytes = remember(context) { context.cacheDir.usableSpace.coerceAtLeast(0L) }
     val maxManualCacheMb = resolveManualVodCacheMaxMb(freeDiskBytes)
     if (!autoMode) {
         val manualCacheMb = settings.vodCacheSizeMb.coerceIn(PlayerSettings.MIN_VOD_CACHE_SIZE_MB, maxManualCacheMb)
@@ -376,12 +414,14 @@ private fun ParallelNetworkControls(
         }
         val chunkSizes = PARALLEL_CHUNK_SIZES.filter { it.first <= maxChunkSizeMb * 1024 }
         val currentKb = settings.parallelChunkSizeKb
-        val currentIndex = chunkSizes.indexOfFirst { it.first == currentKb }.coerceAtLeast(0)
+        // The memory budget can store whole-MB sizes that are not on the list: show the stored
+        // value as it is and step from the nearest entry on the next press.
+        val currentIndex = nearestChunkSizeIndex(chunkSizes.map { it.first }, currentKb)
         SliderSettingsItem(
             title = stringResource(R.string.playback_net_chunk_size),
             subtitle = stringResource(R.string.playback_net_chunk_size_sub),
             value = currentIndex,
-            valueText = chunkSizes.getOrNull(currentIndex)?.second ?: "${currentKb / 1024} MB",
+            valueText = chunkSizes.firstOrNull { it.first == currentKb }?.second ?: chunkSizeLabel(currentKb),
             minValue = 0,
             maxValue = (chunkSizes.size - 1).coerceAtLeast(0),
             step = 1,
@@ -438,11 +478,20 @@ internal fun PlaybackMemoryUsageCard(settings: PlayerSettings) {
     } else {
         (MemoryBudget.budgetMb * 1.25f).toInt()
     }
-    val usageColor = when (MemoryBudget.getUsageStatus(totalUsageMb, safeLimitMb, warningLimitMb)) {
+    val usageStatus = MemoryBudget.getUsageStatus(totalUsageMb, safeLimitMb, warningLimitMb)
+    val usageColor = when (usageStatus) {
         MemoryUsageStatus.DANGER -> FetchTheme.colors.Error
         MemoryUsageStatus.WARNING -> FetchTheme.colors.Warning
         MemoryUsageStatus.SAFE -> FetchTheme.colors.Success
     }
+    // The colour is not the only cue: the status is also said in words.
+    val usageStatusText = stringResource(
+        when (usageStatus) {
+            MemoryUsageStatus.DANGER -> R.string.playback_memory_status_danger
+            MemoryUsageStatus.WARNING -> R.string.playback_memory_status_warning
+            MemoryUsageStatus.SAFE -> R.string.playback_memory_status_safe
+        }
+    )
     val effectiveExoMb = (effectiveBufferMb - parallelOverheadMb).coerceAtLeast(MemoryBudget.MIN_BUFFER_MB)
     val baseText = stringResource(R.string.playback_estimated_memory_usage, totalUsageMb, warningLimitMb)
     val usageText = if (settings.fetchPerformanceModeEnabled && parallelActive && parallelOverheadMb > 0) {
@@ -461,12 +510,21 @@ internal fun PlaybackMemoryUsageCard(settings: PlayerSettings) {
             .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.md)
     ) {
         Text(
-            text = usageText,
+            text = "$usageText · $usageStatusText",
             style = MaterialTheme.typography.bodySmall,
             color = usageColor
         )
     }
 }
+
+/** Index of the entry in [sizesKb] closest to [currentKb] (the lower one on a tie); 0 when empty. */
+internal fun nearestChunkSizeIndex(sizesKb: List<Int>, currentKb: Int): Int {
+    if (sizesKb.isEmpty()) return 0
+    return sizesKb.indices.minBy { kotlin.math.abs(sizesKb[it].toLong() - currentKb) }
+}
+
+internal fun chunkSizeLabel(kb: Int): String =
+    if (kb >= 1024 && kb % 1024 == 0) "${kb / 1024} MB" else "$kb KB"
 
 private val PARALLEL_CHUNK_SIZES = listOf(
     256 to "256 KB",

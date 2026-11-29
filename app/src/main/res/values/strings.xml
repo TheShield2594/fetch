@@ -2931,6 +2931,11 @@
     <string name="playback_net_fetch_performance_mode">ExoPlayer Native Memory</string>
     <string name="playback_net_fetch_performance_mode_sub">Enable native off-heap allocator and scrubbing optimizations.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">This feature is not supported by your device.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Turn on ExoPlayer Native Memory?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Turn off ExoPlayer Native Memory?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Your buffer and network settings are replaced with this mode’s defaults. You can’t undo this.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Turn on</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Turn off</string>
     <string name="playback_buffer_custom">Custom Playback Buffers</string>
     <string name="playback_buffer_custom_sub">Override Media3’s default buffering with the values below. When off, the player uses Media3’s stock buffer durations and target size.</string>
     <string name="playback_buffer_header">Buffer</string>
@@ -2945,6 +2950,7 @@
     <string name="playback_buffer_after_rebuffer">Buffer After Rebuffer</string>
     <string name="playback_buffer_after_rebuffer_sub">How much content to buffer after playback stalls due to buffering. Higher values reduce repeated buffering interruptions.</string>
     <string name="playback_buffer_back">Back Buffer Duration</string>
+    <string name="playback_buffer_back_disabled_by_cache">Off while VOD Disk Cache is on: the disk cache keeps already-played content instead.</string>
     <string name="playback_buffer_back_sub">How much already-played content to keep in memory. Enables fast backward seeking without re-downloading. Set to 0 to disable and save memory.</string>
     <string name="playback_buffer_back_reserve">Reserves ~%1$dMB on top of Target Buffer. Raising Max Buffer Duration shrinks this without losing back-buffer time.</string>
     <string name="playback_buffer_managed">Managed Memory Budget</string>
@@ -3043,6 +3049,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Estimated memory usage: %1$d / %2$d MB</string>
+    <string name="playback_memory_status_safe">Within budget</string>
+    <string name="playback_memory_status_warning">Above the safe limit</string>
+    <string name="playback_memory_status_danger">Too high for this device</string>
     <string name="profile_default_name">Profile %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB Collection %1$d</string>

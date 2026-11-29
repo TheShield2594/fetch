@@ -28,7 +28,7 @@ data class CardStyle(
     val expandDelayMs: Long = 3_000,
     /** A kids Home's bigger cards. */
     val scale: Float = 1f,
-    /** Autoplay Trailer with the Expanded card location: the hovered card plays the trailer once expanded. */
+    /** Focused Poster Trailer with the Expanded card location: the hovered card plays the trailer once expanded. */
     val trailer: CardTrailer? = null
 ) {
     /** A card's size for [shape]: the desktop's default size, scaled as the TV's settings scale theirs. */

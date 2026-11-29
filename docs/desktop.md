@@ -98,7 +98,9 @@ These are the main profile's. Every other profile keeps its own copies in `profi
 - **Continue Watching** first on Home: landscape cards with the time left and a progress bar,
   and the hero's "Resume S2 E5 · 38m left". Fetch reads mpv's position through its IPC socket
   while you watch, resumes from there, and follows the TV app's rules: started at 2%, finished
-  at 90%, one card per show, and a finished episode turns into Next Up for the following one.
+  at 90% (or at the credits, when their start is known), one card per show, and a finished
+  episode turns into Next Up for the following one. An episode Up Next moves on from counts as
+  finished wherever it stopped, for Trakt, Simkl and the media server too.
   Right-click a card (or the × on hover) for Go to details, Start from beginning and Remove.
   Finishing a show's last listed episode makes it caught up: Fetch re-reads its episode list at
   start-up and every six hours, and when a new episode appears the show comes back as Next Up,
@@ -368,7 +370,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   added on demand), Sources (switch mid-playback, keeping the position) and Episodes; playback
   speed (`[` `]`), picture fit (Fit, Crop, Stretch, Zoom), stream info (I), an Up Next card
   with Play now and Cancel before the end or at the credits, "Are you still watching?", and a
-  pause overlay. Z/X shift subtitles, N plays the next episode. The subtitle list groups the
+  pause overlay (title, episode, synopsis and cast; the controls give way to it after five
+  seconds paused without moving the pointer, Settings › Player › Pause overlay). Z/X shift subtitles, N plays the next episode. The subtitle list groups the
   file's tracks and your addons' by language (yours first) or by source, optionally only your
   languages; Subtitles › Style changes size, colour, opacity, outline, background and position
   live (saved as defaults), with a separate HDR colour and brightness on HDR video. Auto Sync
@@ -379,7 +382,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   overlay (Settings › Player › Advanced) shows cpu, memory, buffer, bitrate and network.
 - **Trailers** play in the built-in player when it's your Default Player (mpv's window
   otherwise), at 1080p unless 4K trailers are on, and can auto-play on title pages
-  (Settings › Layout › Trailers).
+  (Settings › Layout › Trailers, which also holds the focused poster's trailer and the one
+  Trailer Delay both use).
 - **Play mode** (Stream Selection › When you press Play): Best match, First source, a pattern,
   or Pick every time; and how long to wait for addons. "Default Player: Ask every time".
   Limit autoplay to chosen addons (the TV's Allowed addons for autoplay, synced) picks only from

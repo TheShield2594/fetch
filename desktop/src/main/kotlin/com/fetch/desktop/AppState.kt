@@ -2078,10 +2078,11 @@ class AppState(
         alternatives: List<RankedStream> = emptyList(),
         /** Set when [stream] is Reuse Last Link's cached link: when that was saved. */
         reusedSavedAtMs: Long? = null
-    ) {
+    ): Boolean {
+        // False when a screen-time limit refuses it; true once it's on its way (or the player is asked).
         currentBlock()?.let {
             screenTimeBlock = it
-            return
+            return false
         }
         // "Ask every time": the built-in player or mpv's window, unless one is already open.
         if (builtIn == null && settings.player.askPlayer && playerSession == null && LibMpv.available) {
@@ -2089,7 +2090,7 @@ class AppState(
                 playerChoice = null
                 if (choice != null) launchPlayback(stream, label, target, start, choice, alternatives, reusedSavedAtMs)
             }
-            return
+            return true
         }
         startedPlaying(stream, target)
         val link = PlayedLink(target.videoId, stream, reusedSavedAtMs)
@@ -2154,6 +2155,7 @@ class AppState(
                 }
             }
         }
+        return true
     }
 
     /** The launch getting a stream ready to play; replaced by the next one (#754). */
@@ -2226,6 +2228,8 @@ class AppState(
     fun reportSkipSegment(session: PlayerSession, segment: Segment) {
         if (!com.fetch.desktop.skip.SkipMarkerRules.canReport(segment)) return
         session.segments = session.segments - segment
+        // The finish point of this file follows at once, even if it's switched before the next position.
+        session.creditsOfLoad?.takeIf { it.first == session.loads }?.second?.set(creditsStartMs(session.segments))
         scope.launch {
             val ok = skipSources.reportWrong(segment)
             session.mpv.showText(if (ok) "Reported the wrong marker. Thanks!" else "Couldn't report the marker")
@@ -2256,8 +2260,11 @@ class AppState(
             onPreload = { if (next != null) scope.launch { preloadEpisode(target, next) } },
             onCancelled = { scope.launch { upNextCancelledFor = target.videoId } }
         )
+        val credits = creditsStartMs(segments)
         follow(
             target, serverStream, { skipper }, link,
+            creditsStartMs = { credits },
+            movedOn = { upNext.movedOn },
             afterEnd = { _, continued ->
                 // The countdown ran out and closed the window: the next episode, as at the end of the file.
                 if (upNext.movedOn && !continued && upNextCancelledFor != target.videoId) target.video?.let { continueToNext(target, it, countdown = false) }
@@ -2290,6 +2297,10 @@ class AppState(
         skipper: () -> SkipPlanner?,
         /** The link for Reuse Last Link: saved at the first position, forgotten if it never played. */
         link: PlayedLink? = null,
+        /** Where the credits start, when known: reaching them counts as finished (#758). */
+        creditsStartMs: () -> Long? = { null },
+        /** Up Next moved on from this file to the next episode: it counts as finished (#758). */
+        movedOn: () -> Boolean = { false },
         afterEnd: suspend (ending: MpvProgress.Ending, continued: Boolean) -> Unit = { _, _ -> },
         run: suspend (onPosition: (Double) -> MpvProgress.Seek?, onSample: (MpvProgress.Sample) -> Unit) -> MpvProgress.Ending
     ) {
@@ -2314,7 +2325,7 @@ class AppState(
                             linkSaved = true
                             link?.played()
                         }
-                        recordProgress(target, sample)
+                        recordProgress(target, sample, creditsStartMs(), movedOn())
                         // A movie's recommendation is looked up before its end (mpv's window too).
                         if (target.video == null && com.fetch.desktop.playback.PostPlayTiming.shouldPrefetch(sample.positionSec, sample.durationSec, emptyList(), settings.autoPlay)) {
                             extras.prefetchPostPlay(target)
@@ -2329,15 +2340,20 @@ class AppState(
             }
             // Never got going (a dead link, an error, closed while it wouldn't load): not reused again.
             if (link != null && ending.last == null && !ending.reachedEnd) link.failed()
-            // Stop at 80% or more marks it watched on both services.
+            // Stop at 80% or more marks it watched on both services. Finished in the credits, or
+            // when Up Next moved on, is sent as watched too (#758).
             val last = ending.last
-            if (last != null && scrobbled) endingWork += tracking.scrobble(target, ScrobbleAction.STOP, last.percent())
+            val finished = last != null && isFinished(last, creditsStartMs(), movedOn())
+            // Up Next moved on after the last position was saved (mpv's window closes at the end of
+            // its countdown): saved again, now as finished.
+            if (last != null && movedOn() && target.videoId !in progress.watched) recordProgress(target, last, creditsStartMs(), true)
+            if (last != null && scrobbled) endingWork += tracking.scrobble(target, ScrobbleAction.STOP, if (finished) 100f else last.percent())
             // And the media server it came from hears where you stopped, or that you finished.
             if (serverStream != null && last != null) {
                 servers.report(
                     serverStream,
                     positionMs = (last.positionSec * 1000).toLong(),
-                    finished = WatchProgress.isFinishedAt((last.positionSec * 1000).toLong(), (last.durationSec * 1000).toLong())
+                    finished = finished
                 )?.let { endingWork += it }
             }
             playbackFollowers--
@@ -2503,7 +2519,9 @@ class AppState(
         upNextCancelledFor = null
         session.nextEpisode = target.video?.takeIf { settings.player.autoplayNextEpisode }
             ?.let { WatchHistory.nextEpisode(target.episodes, it, progress.watched.toSet()) }?.takeIf { isAired(it) }
-        session.description = (target.video?.overview ?: detailMeta?.takeIf { it.id == target.contentId }?.description)
+        val meta = detailMeta?.takeIf { it.id == target.contentId }
+        session.description = (target.video?.overview ?: meta?.description)
+        session.cast = meta?.cast.orEmpty()
         // The card (and with autoplay, the next episode) comes at the TV's threshold.
         session.upNextAt = { position, duration -> NextEpisodeRules.thresholdReached(position, duration, session.segments, settings.autoPlay) }
         session.nextEpisode?.let { extras.seedNextEpisode(target, it) }
@@ -2516,11 +2534,17 @@ class AppState(
         val skipper = java.util.concurrent.atomic.AtomicReference(
             SkipPlanner(segments, settings.player.autoSkip).takeUnless { it.isEmpty }
         )
+        // This file's credits (they may arrive late), not the next file's from the same session.
+        val credits = java.util.concurrent.atomic.AtomicReference(creditsStartMs(segments))
+        session.creditsOfLoad = load to credits
         follow(
             target,
             serverStream,
             skipper::get,
             link,
+            // While this file plays, from the session's segments: a marker reported wrong drops out.
+            creditsStartMs = { if (session.loads == load) creditsStartMs(session.segments).also(credits::set) else credits.get() },
+            movedOn = { session.upNextMovedOnFrom == load },
             afterEnd = end@{ ending, continued ->
                 // A source that wouldn't open: the next one in the ranking, when that's on.
                 if (!ending.reachedEnd && ending.last == null && session.mpv.error != null && playerSession === session &&
@@ -2541,6 +2565,7 @@ class AppState(
                 if (stillThisFile() && late.isNotEmpty()) {
                     session.segments = late
                     skipper.set(SkipPlanner(late, settings.player.autoSkip).takeUnless { it.isEmpty })
+                    credits.set(creditsStartMs(late))
                 }
             }
             if (addonSubtitlesLater != null) launch {
@@ -2593,11 +2618,30 @@ class AppState(
         if (playerSession !== session || session.loads != load || session.upNextDismissed) return
         if (!settings.player.autoplayNextEpisode || upNextCancelledFor == target.videoId) return
         val video = target.video ?: return
-        if (!continueToNext(target, video, countdown = true)) {
-            // Nothing started (no source, a limit): don't try again at the end.
-            if (playerSession === session && session.loads == load) upNextCancelledFor = target.videoId
+        // The end of the file while the source is looked up or the countdown runs doesn't start
+        // the next episode a second time (#757).
+        val advance = UpNextAdvance(target.videoId)
+        upNextAdvancing = advance
+        val started = try {
+            continueToNext(target, video, countdown = true)
+        } finally {
+            if (upNextAdvancing === advance) upNextAdvancing = null
+        }
+        if (!started && playerSession === session && session.loads == load) {
+            // Nothing started (no source, a limit, Cancel): don't try again at the end.
+            upNextCancelledFor = target.videoId
+            // The file ended meanwhile: close, as the end of the file would have.
+            if (advance.fileEnded && stillWatching == null) closePlayer()
         }
     }
+
+    /** Up Next starting the next episode from the threshold, for [videoId]'s file. */
+    private class UpNextAdvance(val videoId: String) {
+        /** The file played to its end while this was under way. */
+        var fileEnded = false
+    }
+
+    private var upNextAdvancing: UpNextAdvance? = null
 
     /** The next episode's sources, looked up ahead ("Preload Next Episode Sources"). */
     private var preloadedEpisode: Pair<String, kotlinx.coroutines.Deferred<List<RankedStream>>>? = null
@@ -2694,7 +2738,17 @@ class AppState(
         val next = session.nextEpisode ?: return
         session.upNextDismissed = true
         autoplayRun++
-        scope.launch { startEpisode(target, next, viaUpNext = true) }
+        // As at the threshold: the end of the file during the lookup doesn't start it again (#757).
+        val advance = UpNextAdvance(target.videoId)
+        upNextAdvancing = advance
+        scope.launch {
+            val started = try {
+                startEpisode(target, next, viaUpNext = true)
+            } finally {
+                if (upNextAdvancing === advance) upNextAdvancing = null
+            }
+            if (!started && advance.fileEnded && playerSession === session && stillWatching == null) closePlayer()
+        }
     }
 
     /** The Up Next card's "Cancel": this episode ends without starting the next. */
@@ -2801,8 +2855,13 @@ class AppState(
         }
         extras.upNextStatus = null
         val label = listOfNotNull(target.name, tag, next.title.takeIf { it.isNotBlank() }).joinToString(" · ")
-        // Stays in the player that's playing: no "Ask every time" between episodes.
-        launchPlayback(pick.stream, label, target.copy(video = next), builtIn = playerSession != null, alternatives = ranked)
+        val onScreen = playerSession?.takeIf { it.target?.videoId == target.videoId }
+        // Stays in the player that's playing: no "Ask every time" between episodes. A screen-time
+        // limit refusing it stops the advance, and the episode on screen isn't marked moved on.
+        if (!launchPlayback(pick.stream, label, target.copy(video = next), builtIn = playerSession != null, alternatives = ranked)) return false
+        // Up Next moving on from the file on screen: that episode counts as watched (#758). Set
+        // before the next file loads (that happens in the launch's own coroutine, after this).
+        if (viaUpNext) onScreen?.let { it.upNextMovedOnFrom = it.loads }
         return true
     }
 
@@ -2821,10 +2880,19 @@ class AppState(
         genres = emptyList()
     )
 
+    /** Whether stopping at [sample] finishes it: the TV's rule with the credits' start, or Up Next moved on (#758). */
+    private fun isFinished(sample: MpvProgress.Sample, creditsStartMs: Long?, movedOn: Boolean): Boolean =
+        movedOn || WatchProgress.isFinishedAt((sample.positionSec * 1000).toLong(), (sample.durationSec * 1000).toLong(), creditsStartMs)
+
+    /** Where the first credits segment starts, in milliseconds, when one is known. */
+    private fun creditsStartMs(segments: List<Segment>): Long? =
+        segments.filter { it.type == SegmentType.OUTRO && it.endSec > it.startSec && it.startSec > 0 }
+            .minOfOrNull { (it.startSec * 1000).toLong() }
+
     private fun MpvProgress.Sample.percent(): Float =
         if (durationSec > 0) (positionSec / durationSec * 100).toFloat().coerceIn(0f, 100f) else 0f
 
-    private fun recordProgress(target: PlaybackTarget, sample: MpvProgress.Sample) {
+    private fun recordProgress(target: PlaybackTarget, sample: MpvProgress.Sample, creditsStartMs: Long?, movedOn: Boolean) {
         val positionMs = (sample.positionSec * 1000).toLong()
         val durationMs = (sample.durationSec * 1000).toLong()
         saveProgress(
@@ -2834,7 +2902,9 @@ class AppState(
                 positionMs = positionMs,
                 durationMs = durationMs,
                 now = System.currentTimeMillis(),
-                fromFurthest = settings.nextUpFromFurthest
+                fromFurthest = settings.nextUpFromFurthest,
+                creditsStartMs = creditsStartMs,
+                movedOn = movedOn
             )
         )
         // The website keeps the exact second when it is the watch progress source, as on TV.
@@ -2847,6 +2917,11 @@ class AppState(
      */
     private suspend fun playbackEnded(target: PlaybackTarget, ending: MpvProgress.Ending): Boolean {
         if (!ending.reachedEnd) return false
+        // Up Next is already starting the next episode from the threshold: it carries on (#757).
+        upNextAdvancing?.takeIf { it.videoId == target.videoId }?.let {
+            it.fileEnded = true
+            return true
+        }
         val video = target.video
         val hasNext = video != null && WatchHistory.nextEpisode(target.episodes, video, progress.watched.toSet())?.takeIf { isAired(it) } != null
         // Nothing of this show comes next: the queue plays on, else a movie's recommendation shows.

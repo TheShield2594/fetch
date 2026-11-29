@@ -18,6 +18,17 @@ enum class CustomPosterScreen(val key: String, val label: String) {
     companion object {
         /** The screens the desktop has. */
         val shown: List<CustomPosterScreen> = entries - TV_RECOMMENDATIONS
+
+        /**
+         * The stored screens after "Apply to" picks [picked] of [shown], from [stored] (null: every
+         * screen). The TV's screens this page doesn't show keep their state, so the first deselect
+         * from null keeps them on, and with every screen on again it goes back to null (#894).
+         */
+        fun applyTo(stored: Set<String>?, picked: Collection<CustomPosterScreen>): Set<String>? {
+            val hidden = (entries - shown.toSet()).map { it.key }.filter { stored == null || it in stored }
+            val keys = picked.map { it.key }.toSet() + hidden
+            return keys.takeUnless { it.containsAll(entries.map { e -> e.key }) }
+        }
     }
 }
 

@@ -40,7 +40,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Layout › Focused Poster › Autoplay Trailer with the Hero location: the hero's title's trailer
+ * Layout › Trailers › Focused Poster Trailer with the Hero location: the hero's title's trailer
  * plays over its backdrop after the trailer delay, muted unless "Play Trailer Muted" is off.
  * Never under the player. With the Expanded card location the card plays it instead ([CardStyle.trailer]).
  */

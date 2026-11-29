@@ -69,22 +69,43 @@ fun StreamAutoPlaySettings(state: AppState) {
 @Composable
 private fun AllowedAutoPlayAddons(state: AppState) {
     val allowed = state.settings.autoPlay.allowedAddons
-    val installed = state.addons.filter { it.enabled }.map { it.displayName }.distinct()
+    // Only addons that give sources: metadata- and subtitle-only ones have nothing to pick (#894).
+    val enabledHere = state.addons.filter { it.enabled }
+    val installed = enabledHere.filter { a -> a.resources.any { it.name == "stream" } }.map { it.displayName }.distinct()
+    val noSources = enabledHere.map { it.displayName }.toSet() - installed.toSet()
+    // Installed but switched off here (Settings › Addons keeps them in the list).
+    val disabled = state.addons.filter { !it.enabled }.map { it.displayName }.toSet() - enabledHere.map { it.displayName }.toSet()
     // Addons chosen on the TV that aren't installed here stay in the set, so they still sync.
     val missing = allowed.filter { it !in installed }
     SettingsToggle(
         "Limit autoplay to chosen addons",
-        if (allowed.isEmpty()) "Autoplay picks from all addons."
-        else "Autoplay picks only from the ${allowed.size} chosen ${if (allowed.size == 1) "addon" else "addons"} and your media servers. Choosing a source yourself isn't limited.",
+        when {
+            allowed.isNotEmpty() ->
+                "Autoplay picks only from the ${allowed.size} chosen ${if (allowed.size == 1) "addon" else "addons"} and your media servers. Choosing a source yourself isn't limited."
+            installed.isEmpty() -> "Autoplay picks from all addons. Turn on an addon that gives sources to choose some."
+            else -> "Autoplay picks from all addons."
+        },
         allowed.isNotEmpty()
-    ) { on -> state.updateAutoPlay { it.copy(allowedAddons = if (on) installed.toSet() else emptySet()) } }
+    ) { on ->
+        if (on && installed.isEmpty()) {
+            state.message = "No addon that gives sources is on, so there's nothing to choose from"
+            return@SettingsToggle
+        }
+        state.updateAutoPlay { it.copy(allowedAddons = if (on) installed.toSet() else emptySet()) }
+    }
     if (allowed.isNotEmpty()) {
-        SettingsSection("Allowed addons for autoplay") {
-            (installed + missing).forEach { name ->
-                SettingsToggle(name, if (name in missing) "Not installed on this computer" else null, name in allowed) { on ->
-                    // Switching the last one off goes back to every addon, as on TV (empty means all).
-                    state.updateAutoPlay { it.copy(allowedAddons = if (on) it.allowedAddons + name else it.allowedAddons - name) }
-                }
+        // The addons as rows of this section, not a section inside it (#894).
+        SettingsRow("Allowed addons for autoplay", "Switching the last one off goes back to every addon.")
+        (installed + missing).forEach { name ->
+            val note = when {
+                name in noSources -> "Gives no sources"
+                name in disabled -> "Turned off on this computer"
+                name in missing -> "Not installed on this computer"
+                else -> null
+            }
+            SettingsToggle(name, note, name in allowed) { on ->
+                // Switching the last one off goes back to every addon, as on TV (empty means all).
+                state.updateAutoPlay { it.copy(allowedAddons = if (on) it.allowedAddons + name else it.allowedAddons - name) }
             }
         }
     }

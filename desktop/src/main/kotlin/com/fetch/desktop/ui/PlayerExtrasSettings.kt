@@ -32,6 +32,7 @@ import com.fetch.desktop.data.SubtitleOrganization
 import com.fetch.desktop.player.embedded.LibMpv
 import com.fetch.desktop.skip.AnimeSkipClient
 import com.fetch.desktop.skip.SegmentType
+import com.fetch.tv.domain.model.FocusedPosterTrailerPlaybackTarget
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -174,22 +175,62 @@ fun StatsHudSetting(state: AppState) {
     ) { v -> state.updateExtras { it.copy(statsHudButton = v) } }
 }
 
-/** Settings › Layout › Trailers. */
+/**
+ * Settings › Layout › Trailers: every trailer row in one section (#894), the title page's and
+ * the focused poster's, with the one Trailer Delay they share.
+ */
 @Composable
 fun TrailerSettings(state: AppState) {
     val e = state.settings.player.extras
     val l = state.settings.layout
+    val updateLayout: ((com.fetch.desktop.data.LayoutPrefs) -> com.fetch.desktop.data.LayoutPrefs) -> Unit =
+        { change -> state.updateSettings { it.copy(layout = change(it.layout)) } }
     SettingsSection("Trailers") {
         // The TV's one trailer_enabled / trailer_delay_seconds, shared with Home's hover trailer.
         SettingsToggle(
             "Auto-play Trailers",
             "Play a title's trailer on its page after a few seconds, in the built-in player (when it's your Default Player), and in Home's hero when that's on.",
             l.trailersEnabled
-        ) { v -> state.updateSettings { it.copy(layout = it.layout.copy(trailersEnabled = v)) } }
-        if (l.trailersEnabled) {
-            SettingsChoice("Trailer Delay", null, l.trailerDelaySeconds, listOf(3, 5, 7, 10, 15, 20, 30).map { DropdownOption(it, tr("%1\$s s", it)) }.withCurrentInt(l.trailerDelaySeconds)) { v ->
-                state.updateSettings { it.copy(layout = it.layout.copy(trailerDelaySeconds = v)) }
+        ) { v -> updateLayout { it.copy(trailersEnabled = v) } }
+        SettingsToggle("Focused Poster Trailer", "Play a trailer for the title you point at, when it has one (needs libmpv and yt-dlp).", l.focusedPosterTrailer) { v ->
+            updateLayout { it.copy(focusedPosterTrailer = v) }
+        }
+        if (l.focusedPosterTrailer) {
+            SettingsChoice(
+                "Trailer Location",
+                when (l.focusedPosterTrailerTarget) {
+                    FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD ->
+                        "Inside the card once it expands (posters need Expand Focused Poster to Backdrop; landscape cards play in place)."
+                    FocusedPosterTrailerPlaybackTarget.HERO_MEDIA -> "Over the hero's backdrop at the top of Home."
+                },
+                l.focusedPosterTrailerTarget,
+                listOf(
+                    DropdownOption(FocusedPosterTrailerPlaybackTarget.HERO_MEDIA, "Hero"),
+                    DropdownOption(FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD, "Expanded card")
+                )
+            ) { v -> updateLayout { it.copy(focusedPosterTrailerTarget = v) } }
+            SettingsToggle("Play Trailer Muted", "Mute trailer audio during autoplay preview.", l.focusedPosterTrailerMuted) { v ->
+                updateLayout { it.copy(focusedPosterTrailerMuted = v) }
             }
+            SettingsToggle(
+                "Crop trailers to fill",
+                "Zoom background trailers so they fill the frame. Turn off to see the whole picture with black bars.",
+                l.trailerCropToFill
+            ) { v -> updateLayout { it.copy(trailerCropToFill = v) } }
+        }
+        // Both trailers need Auto-play Trailers on, so the delay shows with it (#894: one row).
+        if (l.trailersEnabled) {
+            SettingsChoice(
+                "Trailer Delay",
+                when {
+                    !l.focusedPosterTrailer -> "How long a title page waits before its trailer starts."
+                    l.focusedPosterTrailerTarget == FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD ->
+                        "How long before a trailer starts: on a title page, or with the pointer on a title (the Backdrop Expand Delay counts toward it)."
+                    else -> "How long before a trailer starts: on a title page, or with a title in the hero."
+                },
+                l.trailerDelaySeconds,
+                TRAILER_DELAYS.map { DropdownOption(it, tr("%1\$s s", it)) }.withCurrentInt(l.trailerDelaySeconds)
+            ) { v -> updateLayout { it.copy(trailerDelaySeconds = v) } }
         }
         SettingsToggle("4K Trailers", "Play trailers above 1080p when available. Uses much more bandwidth and memory.", e.trailer4k) { v ->
             state.updateExtras { it.copy(trailer4k = v) }
@@ -220,6 +261,9 @@ private val HdrColors = listOf(
 
 private fun List<DropdownOption<String>>.withCurrent(current: String): List<DropdownOption<String>> =
     if (any { it.value.equals(current, ignoreCase = true) }) this else this + DropdownOption(current.uppercase(), current.uppercase())
+
+/** Trailer Delay's choices, for the title page and the focused poster alike (#894). */
+private val TRAILER_DELAYS = listOf(2, 3, 5, 7, 10, 15, 20, 30)
 
 private fun List<DropdownOption<Int>>.withCurrentInt(current: Int): List<DropdownOption<Int>> =
     if (any { it.value == current }) this else (this + DropdownOption(current, "$current")).sortedBy { it.value }

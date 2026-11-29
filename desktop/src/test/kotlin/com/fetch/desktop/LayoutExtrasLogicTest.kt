@@ -109,4 +109,16 @@ class LayoutExtrasLogicTest {
         assertNull(CardStyle.from(card.copy(focusedPosterTrailerTarget = com.fetch.tv.domain.model.FocusedPosterTrailerPlaybackTarget.HERO_MEDIA)).trailer)
         assertNull(CardStyle.from(card.copy(focusedPosterTrailer = false)).trailer)
     }
+
+    @Test
+    fun `apply to keeps the TV's recommendation rows and goes back to every screen (#894)`() {
+        val tv = CustomPosterScreen.TV_RECOMMENDATIONS.key
+        val withoutHome = CustomPosterScreen.shown - CustomPosterScreen.HOME
+        val first = CustomPosterScreen.applyTo(null, withoutHome)
+        assertEquals(withoutHome.map { it.key }.toSet() + tv, first)
+        assertNull(CustomPosterScreen.applyTo(first, CustomPosterScreen.shown))
+        // Turned off on the TV: stays off, so every desktop screen isn't "all".
+        val tvOff = setOf("home", "library")
+        assertEquals(CustomPosterScreen.shown.map { it.key }.toSet(), CustomPosterScreen.applyTo(tvOff, CustomPosterScreen.shown))
+    }
 }

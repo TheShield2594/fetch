@@ -66,7 +66,9 @@ fun TrackingOptionsSection(state: AppState) {
             "Continue Watching window",
             "Titles you haven't watched for longer leave Continue Watching.",
             o.continueWatchingDays,
-            TrackingOptions.CW_DAY_CHOICES.map { DropdownOption(it, daysLabel(it)) }
+            // A synced value outside the list (the TV allows 7 to 365) is shown, not "Select" (#894).
+            ((TrackingOptions.CW_DAY_CHOICES - 0 + o.continueWatchingDays).filter { it > 0 }.distinct().sorted() + 0)
+                .map { DropdownOption(it, daysLabel(it)) }
         ) { v -> state.updateTracking { it.copy(continueWatchingDays = TrackingOptions.normalizeDays(v)) } }
     }
     SettingsSection("Title pages") {

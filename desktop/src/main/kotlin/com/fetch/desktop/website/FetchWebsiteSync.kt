@@ -160,7 +160,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      * for each attempt, [base] is what the last sync left. Null when there is nothing to do: no
      * website profile in the slot, a locked one, or a website from before it kept keys.
      */
-    suspend fun syncProviderKeys(slot: Int, local: () -> Map<String, String>, base: Map<String, String>?): ProviderKeySync.Merged? {
+    suspend fun syncProviderKeys(slot: Int, local: () -> Map<String, String>, base: Map<String, String>?): com.fetch.tv.data.website.FetchProviderKeys.Merged? {
         val remote = website.profileFor(slot) ?: return null
         val token = website.profileToken(remote.id)
         repeat(2) { attempt ->

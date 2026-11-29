@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -317,6 +318,26 @@ class FetchWebsiteClient internal constructor(
             ifMatch = version
         ).use { response ->
             json.decodeFromString(WebsiteTvSettings.serializer(), response.body?.string().orEmpty())
+        }
+    }
+
+    /** The profile's API keys (`/profiles/:id/provider-keys`), which only a paired device can read. */
+    suspend fun providerKeys(profileId: String, profileToken: String?): WebsiteProviderKeys =
+        authed(profilePath(profileId, "provider-keys"), profileToken = profileToken).use { response ->
+            json.decodeFromString(WebsiteProviderKeys.serializer(), response.body?.string().orEmpty())
+        }
+
+    /** Saves the profile's API keys as the next version after [version]; a 412 means they changed since. */
+    suspend fun putProviderKeys(profileId: String, profileToken: String?, keys: Map<String, String>, version: Int): WebsiteProviderKeys {
+        val body = buildJsonObject { put("keys", JsonObject(keys.mapValues { JsonPrimitive(it.value) })) }.toString()
+        return authed(
+            profilePath(profileId, "provider-keys"),
+            method = "PUT",
+            body = body,
+            profileToken = profileToken,
+            ifMatch = version
+        ).use { response ->
+            json.decodeFromString(WebsiteProviderKeys.serializer(), response.body?.string().orEmpty())
         }
     }
 

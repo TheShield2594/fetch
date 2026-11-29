@@ -45,7 +45,8 @@ class ProfileDeletedOnWebsiteTest {
 
     private fun service() = FetchWebsiteSyncService(
         store, client, profileManager, profileDataStore, restrictions, mockk(relaxed = true),
-        mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+        mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+        mockk(relaxed = true)
     )
 
     @Before

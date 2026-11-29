@@ -358,8 +358,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   code stops when you leave the page, and the page shows when it last synced or why it failed. While paired,
   profiles, addons, settings, Home rows and collections sync with it, and it can be a tracking
   service for watch progress and history. The API keys typed into Settings (your TMDB key, the
-  MDBList key, the Anime-Skip client id and the IntroDB key) sync too, so a new computer has
-  them once it pairs: the website keeps them encrypted, apart from the settings, and gives them
+  MDBList key, the Anime-Skip client id and the IntroDB key) sync too, with your other computers
+  and with the TV app (which has all but the TMDB key), so a new device has them once it pairs: the website keeps them encrypted, apart from the settings, and gives them
   only to paired devices (`/profiles/:id/provider-keys`, a website newer than 0.6.1; an older
   website is skipped). A key changed or cleared on one computer changes on the others at their
   next sync. Trakt, Simkl, MDBList-account and media-server sign-ins are not synced: connect

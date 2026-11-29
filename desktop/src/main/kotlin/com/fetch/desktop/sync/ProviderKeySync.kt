@@ -2,10 +2,10 @@ package com.fetch.desktop.sync
 
 import com.fetch.desktop.data.DesktopSettings
 import com.fetch.desktop.data.PrivateFiles
+import com.fetch.tv.data.website.FetchProviderKeys
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.security.MessageDigest
 
 /**
  * The API keys typed into Settings (your TMDB key, the MDBList key, the Anime-Skip client id and
@@ -18,10 +18,10 @@ import java.security.MessageDigest
  * one refresh token would sign each other out.
  */
 object ProviderKeySync {
-    const val TMDB = "tmdb_api_key"
-    const val MDBLIST = "mdblist_api_key"
-    const val ANIME_SKIP = "animeskip_client_id"
-    const val INTRODB = "introdb_api_key"
+    const val TMDB = FetchProviderKeys.TMDB
+    const val MDBLIST = FetchProviderKeys.MDBLIST
+    const val ANIME_SKIP = FetchProviderKeys.ANIME_SKIP
+    const val INTRODB = FetchProviderKeys.INTRODB
 
     /** The names this app reads and writes. Others on the website (a TV's) are kept as they are. */
     val NAMES = listOf(TMDB, MDBLIST, ANIME_SKIP, INTRODB)
@@ -47,52 +47,15 @@ object ProviderKeySync {
         )
     )
 
-    /**
-     * What a sync leaves on each side. [local] is this computer's keys afterwards, [remote] the
-     * whole map to save on the website when [push] is true, and [base] what to remember for the
-     * next merge.
-     */
-    data class Merged(val local: Map<String, String>, val remote: Map<String, String>, val push: Boolean, val base: Map<String, String>)
-
-    /**
-     * Merges this computer's keys with the website's, one name at a time. [base] holds the
-     * [fingerprint] of each key as the last sync left it, or is null when this profile has never
-     * synced its keys (a new device, or one from before keys synced):
-     *
-     * - A key changed or cleared here since the last sync goes to the website.
-     * - One left alone here takes the website's, which clears it when it was removed elsewhere.
-     * - On a first sync nothing is cleared: the website's keys win where it has them, and this
-     *   computer's fill in the rest.
-     *
-     * [remoteReadable] false means the website couldn't decrypt what it holds (its encryption key
-     * changed): that is not "every key was removed", so this computer keeps its keys and saves
-     * them again.
-     */
+    /** [FetchProviderKeys.merge] for the keys this app has settings for; the TV app merges the same way. */
     fun merge(
         local: Map<String, String>,
         remote: Map<String, String>,
         base: Map<String, String>?,
         remoteReadable: Boolean = true,
-    ): Merged {
-        val theirs = if (remoteReadable) remote else emptyMap()
-        val known = if (remoteReadable) base else null
-        val result = NAMES.mapNotNull { name ->
-            val mine = local[name]
-            val changedHere = if (known == null) name !in theirs else mine?.let(::fingerprint) != known[name]
-            (if (changedHere) mine else theirs[name])?.let { name to it }
-        }.toMap()
-        val saved = theirs.filterKeys { it !in NAMES } + result
-        return Merged(
-            local = result,
-            remote = saved,
-            push = saved != theirs || !remoteReadable && saved.isNotEmpty(),
-            base = result.mapValues { fingerprint(it.value) },
-        )
-    }
+    ): FetchProviderKeys.Merged = FetchProviderKeys.merge(local, remote, base, NAMES, remoteReadable)
 
-    /** SHA-256 of [key], so what was last synced can be compared without a second copy of the keys on disk. */
-    fun fingerprint(key: String): String =
-        MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    fun fingerprint(key: String): String = FetchProviderKeys.fingerprint(key)
 }
 
 /**

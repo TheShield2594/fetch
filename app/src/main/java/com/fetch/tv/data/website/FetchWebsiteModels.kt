@@ -160,6 +160,17 @@ data class WebsiteTvSettings(
     val version: Int = 0
 )
 
+/**
+ * A profile's API keys as the website keeps them, by name, with their version for `If-Match`.
+ * [readable] is false when the website couldn't decrypt what it holds.
+ */
+@Serializable
+data class WebsiteProviderKeys(
+    val keys: Map<String, String> = emptyMap(),
+    val readable: Boolean = true,
+    val version: Int = 0
+)
+
 // ─── Watch state and lists, for the website as a tracking provider ───
 //
 // The models themselves are in :shared (FetchWebsiteTrackingModels.kt), with the desktop app.

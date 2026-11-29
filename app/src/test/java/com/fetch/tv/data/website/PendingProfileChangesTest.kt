@@ -50,7 +50,8 @@ class PendingProfileChangesTest {
         val client = mockk<FetchWebsiteClient>(relaxed = true)
         val service = FetchWebsiteSyncService(
             store, client, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true)
         )
 
         coEvery { client.profiles() } throws IOException("offline")

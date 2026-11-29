@@ -158,10 +158,23 @@ class FetchWebsiteStore internal constructor(
         prefs.edit { putString(KEY_COLLECTIONS_BASE_PREFIX + websiteProfileId, blob) }
     }
 
+    /**
+     * The fingerprint of each API key as the last sync with the website left it for
+     * [websiteProfileId] (a JSON object by key name; never a key itself), for
+     * [com.fetch.tv.data.website.FetchProviderKeys.merge]. Null before the first.
+     */
+    fun providerKeysBase(websiteProfileId: String): String? =
+        prefs.getString(KEY_PROVIDER_KEYS_BASE_PREFIX + websiteProfileId, null)
+
+    fun saveProviderKeysBase(websiteProfileId: String, blob: String) {
+        prefs.edit { putString(KEY_PROVIDER_KEYS_BASE_PREFIX + websiteProfileId, blob) }
+    }
+
     /** A new pairing, or the website a TV left, starts from the TV's own settings and collections again. */
     private fun clearSettingsBases() {
         val keys = prefs.all.keys.filter {
-            it.startsWith(KEY_SETTINGS_BASE_PREFIX) || it.startsWith(KEY_COLLECTIONS_BASE_PREFIX)
+            it.startsWith(KEY_SETTINGS_BASE_PREFIX) || it.startsWith(KEY_COLLECTIONS_BASE_PREFIX) ||
+                it.startsWith(KEY_PROVIDER_KEYS_BASE_PREFIX)
         }
         prefs.edit { keys.forEach { remove(it) } }
     }
@@ -181,6 +194,7 @@ class FetchWebsiteStore internal constructor(
         const val KEY_INITIAL_PROFILE_PUSH = "initial_profile_push"
         const val KEY_SETTINGS_BASE_PREFIX = "settings_base_"
         const val KEY_COLLECTIONS_BASE_PREFIX = "collections_base_"
+        const val KEY_PROVIDER_KEYS_BASE_PREFIX = "provider_keys_base_"
         const val KEY_PROFILES_REVISION = "profiles_revision"
         const val KEY_PENDING_PROFILE_DELETES = "pending_profile_deletes"
     }

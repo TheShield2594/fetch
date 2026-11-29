@@ -2397,15 +2397,38 @@ class AppState(
     var playerSession: PlayerSession? by mutableStateOf(null)
         private set
 
+    /** The refused extra options last reported, so each episode of a binge doesn't say it again. */
+    private var refusedMpvOptionsReported: Set<String> = emptySet()
+
+    /**
+     * Says which of Settings › Player › Extra mpv options the built-in player didn't take (#761),
+     * once per set of them. Options Fetch adds itself aren't the user's to fix and aren't named.
+     */
+    private fun reportRefusedMpvOptions(refused: List<String>) {
+        val own = MpvArgs.splitArgs(settings.player.extraMpvArgs).toSet()
+        val theirs = refused.filter { it in own }.toSet()
+        if (theirs.isEmpty() || theirs == refusedMpvOptionsReported) return
+        refusedMpvOptionsReported = theirs
+        message = "The built-in player didn't take these extra mpv options: ${theirs.joinToString(" ")}"
+    }
+
     /** Closes the built-in player; the position up to now is saved as it stops. */
     fun closePlayer() {
         val session = playerSession ?: return
         playerSession = null
+        // The next player opens at this volume, muted or not (#760). Kept on this computer.
+        val volume = session.mpv.volume
+        val muted = session.mpv.muted
+        if (volume != settings.player.volume || muted != settings.player.muted) {
+            updateSettings { it.copy(player = it.player.copy(volume = volume, muted = muted)) }
+        }
         extras.playerClosed()
         session.mpv.stop()
         scope.launch {
-            // Let the stop reach Continue Watching, then free libmpv.
-            delay(1_500)
+            // The stop ends the file's follow, which hands the last position to Continue Watching;
+            // libmpv is freed once it has, not after a fixed wait. Anything still holding the
+            // session afterwards (a marker being sent) finds it closed and does nothing (#753).
+            session.mpv.awaitFollowsEnded()
             withContext(Dispatchers.IO) { session.mpv.close() }
         }
     }
@@ -2424,8 +2447,14 @@ class AppState(
         playerSession?.let { return it }
         val starting = sessionStarting ?: scope.async {
             try {
-                PlayerSession(EmbeddedMpv.createOffThread(preferGpu = settings.player.builtInGpu))
-                    .also { playerSession = it }
+                val mpv = EmbeddedMpv.createOffThread(
+                    preferGpu = settings.player.builtInGpu,
+                    // Also given at each load; some only count before mpv starts (#761).
+                    startupOptions = MpvArgs.splitArgs(settings.player.extraMpvArgs)
+                )
+                // The volume and mute the last player closed with (#760).
+                mpv.restoreVolume(settings.player.volume, settings.player.muted)
+                PlayerSession(mpv).also { playerSession = it }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -2477,7 +2506,8 @@ class AppState(
         session.nextEpisode?.let { extras.seedNextEpisode(target, it) }
         extras.startGuide(target)
         val load = ++session.loads
-        session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty())
+        val refused = session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty())
+        reportRefusedMpvOptions(refused)
         if (session.loads == 1 && settings.player.videoFit != VideoFit.FIT) setFit(settings.player.videoFit)
         val watch = PositionWatch(session, target, load)
         val skipper = java.util.concurrent.atomic.AtomicReference(

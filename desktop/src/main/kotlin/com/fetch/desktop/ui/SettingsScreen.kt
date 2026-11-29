@@ -286,7 +286,7 @@ private fun PlayerPage(state: AppState) {
                 p.builtInGpu
             ) { v -> state.updatePlayer { it.copy(builtInGpu = v) } }
         }
-        SettingsToggle("Start in fullscreen", null, p.fullscreen) { v -> state.updatePlayer { it.copy(fullscreen = v) } }
+        SettingsToggle("Start in fullscreen", "In the built-in player and in mpv's window.", p.fullscreen) { v -> state.updatePlayer { it.copy(fullscreen = v) } }
         SettingsChoice(
             "Hardware Decoding",
             "How mpv uses the graphics card to decode video.",
@@ -317,7 +317,7 @@ private fun PlayerPage(state: AppState) {
     SettingsSection("Advanced") {
         TextRow(
             "Extra mpv options",
-            "Added to every playback, for example --volume=80 --sub-font=\"Noto Sans\"",
+            "Added to every playback, for example --sub-font=\"Noto Sans\" --no-sub-ass. Fetch says when the built-in player doesn't take one.",
             p.extraMpvArgs
         ) { v -> state.updatePlayer { it.copy(extraMpvArgs = v) } }
         StatsHudSetting(state)
@@ -335,12 +335,6 @@ private fun UpNextPage(state: AppState) {
             p.autoplayNextEpisode
         ) { v -> state.updatePlayer { it.copy(autoplayNextEpisode = v) } }
         if (p.autoplayNextEpisode) {
-            SettingsChoice(
-                "Up Next prompt",
-                "When the built-in player shows the next episode with Play now, before the end (or at the credits).",
-                p.upNextPromptSeconds,
-                listOf(10, 20, 30, 45, 60, 90, 120).map { DropdownOption(it, "$it s before the end") }
-            ) { v -> state.updatePlayer { it.copy(upNextPromptSeconds = v) } }
             SettingsToggle("Are you still watching?", "Ask before starting another episode after several in a row.", p.stillWatching) { v ->
                 state.updatePlayer { it.copy(stillWatching = v) }
             }

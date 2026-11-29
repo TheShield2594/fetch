@@ -36,6 +36,18 @@ class EmbeddedMpvLogicTest {
     }
 
     @Test
+    fun `options are read as mpv's command line reads them (#761)`() {
+        assertEquals("alang" to "en,eng", EmbeddedMpv.parseOption("--alang=en,eng"))
+        assertEquals("fs" to "yes", EmbeddedMpv.parseOption("--fs"))
+        // There is no "no-audio" property: it is audio=no.
+        assertEquals("audio" to "no", EmbeddedMpv.parseOption("--no-audio"))
+        assertEquals("sub-ass" to "no", EmbeddedMpv.parseOption("--no-sub-ass"))
+        // A value wins over the prefix, and a value may hold "=" itself.
+        assertEquals("no-such" to "1", EmbeddedMpv.parseOption("--no-such=1"))
+        assertEquals("af" to "lavfi=[volume=3dB]", EmbeddedMpv.parseOption("--af=lavfi=[volume=3dB]"))
+    }
+
+    @Test
     fun `an audio-only file has no picture to wait for`() {
         val audio = """[{"id":1,"type":"audio","codec":"aac"},{"id":1,"type":"sub"}]"""
         val video = """[{"id":1,"type":"video","codec":"h264"},{"id":1,"type":"audio"}]"""

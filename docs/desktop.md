@@ -270,7 +270,12 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   can decode; the JVM has no JavaScript engine and adding one is a new dependency, and yt-dlp
   dropped OAuth sign-in in 2024 (Google blocks the TV client's tokens there), so the device-code
   token can't be handed to it either. Off by default: videos play signed out, as on TV.
-- **Player settings** passed to mpv: fullscreen, hardware decoding, extra mpv options; preferred
+- **Player settings** passed to mpv: fullscreen (Start in fullscreen applies to the built-in
+  player too, and leaving it puts the window back as it was, maximized included), hardware
+  decoding, extra mpv options (in the built-in player `--no-x` works as mpv's command line
+  reads it, options that only count before mpv starts are given then, and Fetch names any it
+  didn't take; the ones that make it the built-in player, such as `--vo`, are refused). The
+  built-in player opens at the volume and mute it was last closed with. Preferred
   audio language and passthrough; subtitle language, when to show them, size and background,
   and subtitles from your addons (such as OpenSubtitles) added as subtitle files.
 - **Up Next**: the next episode's best match starts at the TV's next-episode threshold

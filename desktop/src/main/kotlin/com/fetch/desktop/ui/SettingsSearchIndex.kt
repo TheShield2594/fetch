@@ -105,7 +105,6 @@ val settingsSearchIndex: List<SettingsSearchEntry> = listOf(
 
     // Playback › Up Next, Audio, Subtitles, Skip Segments
     e("Autoplay next episode", UP_NEXT, "binge", "next episode", "auto play"),
-    e("Up Next prompt", UP_NEXT, "countdown", "card", "seconds before the end"),
     e("Are you still watching?", UP_NEXT, "still watching", "idle", "sleep"),
     e("Ask after", UP_NEXT, "episodes", "still watching"),
     e("Preferred Audio Language", AUDIO, "dub", "language", "track"),

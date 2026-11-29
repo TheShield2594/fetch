@@ -4,6 +4,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -65,6 +66,67 @@ class EmbeddedMpvTest {
             player.seekTo(5.5)
             val end = withTimeout(15_000) { ending.await() }
             assertTrue("a file played to its end reports it, for Up Next", end.reachedEnd)
+        }
+    }
+
+    @Test
+    fun `calls made after the player closed do nothing, and closing twice is fine (#753)`() = runBlocking {
+        assumeTrue("libmpv not installed", LibMpv.available)
+        val player = EmbeddedMpv.create(preferGpu = false)
+        player.close()
+        // Each of these used to reach libmpv with a freed handle and take the JVM down.
+        player.showText("Marked the intro")
+        player.setProperty("secondary-sid", "no")
+        player.seekTo(10.0)
+        player.stop()
+        assertEquals(emptyList<String>(), player.load("/nowhere.mkv", "Gone", null, listOf("--no-such-option"), emptyMap()))
+        player.close()
+        assertTrue(player.awaitFollowsEnded(1_000))
+    }
+
+    @Test
+    fun `closing waits for the file's follow, which a stop ends (#753)`() = runBlocking {
+        assumeTrue("libmpv not installed", LibMpv.available)
+        val file = clip(6)
+        assumeTrue("ffmpeg not installed", file != null)
+        val player = EmbeddedMpv.create(preferGpu = false)
+        try {
+            player.load(file!!.absolutePath, "Test", start = null, options = listOf("--ao=null", "--hwdec=no"), headers = emptyMap())
+            val ending = async { player.follow(intervalMs = 0) {} }
+            withTimeout(15_000) { while (player.position < 0.5) { kotlinx.coroutines.delay(50); flushUi() } }
+            assertFalse("still following while it plays", player.awaitFollowsEnded(200))
+            player.stop()
+            assertTrue(player.awaitFollowsEnded(10_000))
+            assertFalse(ending.await().reachedEnd)
+        } finally {
+            player.close()
+        }
+    }
+
+    @Test
+    fun `extra options - no- prefixes work, startup-only ones are applied, unknown ones are named (#761)`() = runBlocking {
+        assumeTrue("libmpv not installed", LibMpv.available)
+        val file = clip(4)
+        assumeTrue("ffmpeg not installed", file != null)
+        val extra = listOf("--no-audio", "--no-such-option=1", "--vo=null", "--demuxer-max-bytes=20MiB")
+        EmbeddedMpv.create(preferGpu = false, startupOptions = extra).use { player ->
+            val refused = player.load(file!!.absolutePath, "Test", null, listOf("--ao=null", "--hwdec=no") + extra, emptyMap())
+            // The picture still goes to Fetch's window, and the option that would move it is named.
+            assertEquals(setOf("--no-such-option=1", "--vo=null"), refused.toSet())
+            withTimeout(15_000) { while (player.frame() == null) { kotlinx.coroutines.delay(50); flushUi() } }
+            assertEquals("no", player.property("aid"))
+        }
+    }
+
+    @Test
+    fun `a player opens at the volume and mute it is given (#760)`() = runBlocking {
+        assumeTrue("libmpv not installed", LibMpv.available)
+        EmbeddedMpv.create(preferGpu = false).use { player ->
+            player.restoreVolume(35.0, muted = true)
+            assertEquals(35.0, player.volume, 0.0)
+            assertTrue(player.muted)
+            assertEquals(35.0, player.property("volume")!!.toDouble(), 0.01)
+            assertEquals("yes", player.property("mute"))
         }
     }
 

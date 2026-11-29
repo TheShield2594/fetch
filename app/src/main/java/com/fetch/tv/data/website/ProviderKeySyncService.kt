@@ -20,8 +20,9 @@ import javax.inject.Singleton
  * that readable, and these encrypted.
  *
  * The TV has no TMDB key setting of its own, so one a computer saved is left on the website as
- * it is. The IntroDB key is one for the whole TV rather than per profile: it syncs with
- * whichever profile the pass is for, like the other two.
+ * it is. The IntroDB key is one for the whole TV rather than per profile, so it syncs with the
+ * primary profile only ([providerKeyNamesFor]): synced with whichever profile was active, a
+ * profile switch would copy one profile's key over another's on the website.
  *
  * A pass is for one profile from start to finish. It reads and writes that profile's own
  * settings by its id, never "the active profile's", so switching profiles while it runs can
@@ -51,12 +52,13 @@ class ProviderKeySyncService @Inject constructor(
     /** Merges the active profile's keys with the website's and applies the result to that profile. */
     suspend fun syncActiveProfile() {
         val slot = profileManager.activeProfileId.value
+        val names = providerKeyNamesFor(slot)
         websiteSync.get().syncProviderKeys(
             slot = slot,
-            names = TV_PROVIDER_KEY_NAMES,
-            local = { keysOf(slot) },
+            names = names,
+            local = { keysOf(slot).filterKeys { it in names } },
             apply = { read, merged ->
-                TV_PROVIDER_KEY_NAMES.forEach { name ->
+                names.forEach { name ->
                     val was = read[name].orEmpty()
                     val now = merged[name].orEmpty()
                     if (was == now) return@forEach
@@ -80,6 +82,17 @@ class ProviderKeySyncService @Inject constructor(
 
 /** The keys the TV has a setting for. */
 internal val TV_PROVIDER_KEY_NAMES = listOf(FetchProviderKeys.MDBLIST, FetchProviderKeys.ANIME_SKIP, FetchProviderKeys.INTRODB)
+
+/** The TV's primary profile, whose keys on the website the TV-wide IntroDB key is kept with. */
+private const val PRIMARY_PROFILE_SLOT = 1
+
+/**
+ * The keys a sync pass for the profile in [slot] reads and writes. The per-profile ones for every
+ * profile; the TV-wide IntroDB key for the primary profile only, so no other profile's pass can
+ * send it to, or take it from, that profile's keys on the website.
+ */
+internal fun providerKeyNamesFor(slot: Int): List<String> =
+    if (slot == PRIMARY_PROFILE_SLOT) TV_PROVIDER_KEY_NAMES else TV_PROVIDER_KEY_NAMES - FetchProviderKeys.INTRODB
 
 /** The TV's keys by name; a blank one is left out. */
 internal fun providerKeysOf(mdbListApiKey: String, animeSkipClientId: String, introDbApiKey: String): Map<String, String> = buildMap {

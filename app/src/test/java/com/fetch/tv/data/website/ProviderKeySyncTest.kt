@@ -99,6 +99,24 @@ class ProviderKeySyncTest {
     }
 
     @Test
+    fun `the TV-wide IntroDB key syncs with the primary profile only`() {
+        assertEquals(TV_PROVIDER_KEY_NAMES, providerKeyNamesFor(1))
+        assertEquals(listOf("mdblist_api_key", "animeskip_client_id"), providerKeyNamesFor(2))
+
+        // A pass for another profile neither takes that profile's IntroDB key nor removes it.
+        val kid = WebsiteSlottedProfile(slot = 2, id = "website-2", name = "Kid")
+        coEvery { client.profiles() } returns listOf(profile, kid)
+        coEvery { client.providerKeys("website-2", any()) } returns
+            WebsiteProviderKeys(mapOf("introdb_api_key" to "kids-own", "mdblist_api_key" to "old"), version = 2)
+        var applied: Map<String, String>? = null
+        runBlocking {
+            service().syncProviderKeys(2, providerKeyNamesFor(2), local = { mapOf("mdblist_api_key" to "new") }, apply = { _, merged -> applied = merged })
+        }
+        assertEquals(mapOf("mdblist_api_key" to "old"), applied)
+        coVerify(exactly = 0) { client.putProviderKeys(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `the TV's keys are read by name, blank ones left out`() {
         assertEquals(
             mapOf("mdblist_api_key" to "m", "introdb_api_key" to "idb_1"),

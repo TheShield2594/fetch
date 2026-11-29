@@ -258,6 +258,9 @@ data class BufferSettings(
         const val DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 3_000
         const val DEFAULT_TARGET_BUFFER_SIZE_MB: Int = 50
         const val DEFAULT_BACK_BUFFER_DURATION_MS = 0
+        /** Store clamps, which the settings sliders take their ranges from. */
+        const val MAX_BUFFER_FOR_PLAYBACK_MS = 30_000
+        const val MAX_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 60_000
     }
 }
 
@@ -1965,8 +1968,8 @@ class PlayerSettingsDataStore @Inject constructor(
             prefs[maxBufferMsKey] = ms.coerceIn(currentMin, maxLimit)
         }
     }
-    suspend fun setBufferForPlaybackMs(ms: Int) { store(profileManager.currentProfileId()).edit { it[bufferForPlaybackMsKey] = ms.coerceIn(1_000, 30_000) } }
-    suspend fun setBufferForPlaybackAfterRebufferMs(ms: Int) { store(profileManager.currentProfileId()).edit { it[bufferForPlaybackAfterRebufferMsKey] = ms.coerceIn(1_000, 60_000) } }
+    suspend fun setBufferForPlaybackMs(ms: Int) { store(profileManager.currentProfileId()).edit { it[bufferForPlaybackMsKey] = ms.coerceIn(1_000, BufferSettings.MAX_BUFFER_FOR_PLAYBACK_MS) } }
+    suspend fun setBufferForPlaybackAfterRebufferMs(ms: Int) { store(profileManager.currentProfileId()).edit { it[bufferForPlaybackAfterRebufferMsKey] = ms.coerceIn(1_000, BufferSettings.MAX_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS) } }
     suspend fun setBufferTargetSizeMb(mb: Int) { store(profileManager.currentProfileId()).edit { it[targetBufferSizeMbKey] = mb.coerceAtLeast(0) } }
     suspend fun setBufferBackBufferDurationMs(ms: Int) {
         store(profileManager.currentProfileId()).edit { prefs ->
@@ -1998,13 +2001,10 @@ class PlayerSettingsDataStore @Inject constructor(
                 prefs[targetBufferSizeMbKey] = BufferSettings.DEFAULT_TARGET_BUFFER_SIZE_MB
                 prefs[backBufferDurationMsKey] = BufferSettings.DEFAULT_BACK_BUFFER_DURATION_MS
                 prefs[allowLargeTargetBufferKey] = false
-                prefs[bufferBudgetManagedKey] = true
+                prefs[bufferBudgetManagedKey] = PlayerSettings.DEFAULT_BUFFER_BUDGET_MANAGED
             }
-            // VOD cache is grouped with the playback buffer section in the UI
-            // (both extend seek-back smoothness), so reset its values here too.
-            prefs[vodCacheEnabledKey] = PlayerSettings.DEFAULT_VOD_CACHE_ENABLED
-            prefs[vodCacheSizeModeKey] = PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MODE.name
-            prefs[vodCacheSizeMbKey] = PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MB
+            // Only the rows above the button, as its confirmation says: the Disk Cache rows sit
+            // below it and keep their values.
         }
     }
 

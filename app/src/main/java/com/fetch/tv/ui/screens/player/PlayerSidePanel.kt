@@ -27,6 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fetch.tv.ui.theme.FetchTheme
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 
 /** Two-column panels (Audio's tracks beside its options, the subtitle style grid) need this much. */
 internal val PlayerSidePanelWidth = 640.dp
@@ -122,3 +126,13 @@ internal fun Modifier.playerSidePanelFocusTrap(open: Boolean): Modifier {
         }
         .focusGroup()
 }
+
+/**
+ * A pick in a player list (a track, an option, a mode chip, a colour): TalkBack reads it as a
+ * radio button and says whether it is the one in use, instead of the fill colour alone (#739).
+ */
+internal fun Modifier.playerChoiceSemantics(selected: Boolean, role: Role = Role.RadioButton): Modifier =
+    semantics {
+        this.selected = selected
+        this.role = role
+    }

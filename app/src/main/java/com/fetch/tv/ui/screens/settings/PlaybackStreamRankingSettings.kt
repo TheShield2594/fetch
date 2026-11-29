@@ -32,7 +32,7 @@ private val RankingResolutionChoices = listOf(
 
 private val RankingSizeChoicesGb = listOf<Double?>(null, 5.0, 10.0, 15.0, 25.0, 40.0, 60.0)
 
-private val RankingCodecChoices = listOf<VideoCodec?>(null, VideoCodec.HEVC, VideoCodec.AV1, VideoCodec.AVC)
+private val RankingCodecChoices = listOf(VideoCodec.HEVC, VideoCodec.AV1, VideoCodec.AVC)
 
 private val RankingMinSizeChoicesGb = listOf<Double?>(null, 0.5, 1.0, 2.0, 5.0, 10.0)
 
@@ -78,7 +78,8 @@ internal fun PlaybackStreamRankingRows(
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_codec),
         subtitle = null,
-        value = rules.preferredCodecs.firstOrNull().displayLabel(),
+        // The whole ranked list: desktop and the phone hub can set more than one.
+        value = rules.preferredCodecs.joinToString(", ") { it.label }.ifEmpty { stringResource(R.string.ranking_any) },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_CODEC) }
     )
     SettingsActionRow(
@@ -146,6 +147,18 @@ internal fun PlaybackStreamRankingRows(
         value = rules.minSizeGb.sizeLabel(),
         onClick = { onOpenDialog(PlaybackDialog.RANKING_MIN_SIZE) }
     )
+    rankingConflicts(rules).forEach { conflict ->
+        SettingsNote(
+            text = stringResource(
+                when (conflict) {
+                    RankingConflict.QUALITY -> R.string.ranking_conflict_quality
+                    RankingConflict.MIN_SIZE -> R.string.ranking_conflict_size
+                    RankingConflict.PREFERRED_SIZE -> R.string.ranking_conflict_preferred_size
+                }
+            ),
+            tone = SettingsNoteTone.Warning
+        )
+    }
     SettingsActionRow(
         title = stringResource(R.string.ranking_excluded_languages),
         subtitle = stringResource(R.string.ranking_excluded_languages_sub),
@@ -212,7 +225,8 @@ internal fun StreamRankingSettingsDialog(
     when (dialog) {
         PlaybackDialog.RANKING_PREFERRED_RESOLUTION -> SettingsSingleChoiceDialog(
             title = stringResource(R.string.ranking_preferred_quality),
-            options = RankingResolutionChoices.map { SettingsPickerOption(it, it.displayLabel()) },
+            options = RankingResolutionChoices.withStored(rules.preferredResolution)
+                .map { SettingsPickerOption(it, it.displayLabel()) },
             selectedValue = rules.preferredResolution,
             onOptionSelected = { save(rules.copy(preferredResolution = it)) },
             onDismiss = onDismiss,
@@ -221,33 +235,31 @@ internal fun StreamRankingSettingsDialog(
         )
         PlaybackDialog.RANKING_MAX_RESOLUTION -> SettingsSingleChoiceDialog(
             title = stringResource(R.string.ranking_max_quality),
-            options = RankingResolutionChoices.map { SettingsPickerOption(it, it.displayLabel()) },
+            options = RankingResolutionChoices.withStored(rules.maxResolution)
+                .map { SettingsPickerOption(it, it.displayLabel()) },
             selectedValue = rules.maxResolution,
             onOptionSelected = { save(rules.copy(maxResolution = it)) },
             onDismiss = onDismiss,
             width = 420.dp,
             maxHeight = 380.dp
         )
-        PlaybackDialog.RANKING_PREFERRED_CODEC -> {
-            val options = RankingCodecChoices.map { codec ->
-                SettingsPickerOption(codec?.name ?: ANY, codec.displayLabel())
-            }
-            SettingsSingleChoiceDialog(
-                title = stringResource(R.string.ranking_preferred_codec),
-                options = options,
-                selectedValue = rules.preferredCodecs.firstOrNull()?.name ?: ANY,
-                onOptionSelected = { key ->
-                    val codec = VideoCodec.entries.firstOrNull { it.name == key }
-                    save(rules.copy(preferredCodecs = listOfNotNull(codec)))
-                },
-                onDismiss = onDismiss,
-                width = 420.dp,
-                maxHeight = 340.dp
-            )
-        }
+        // A ranked list, as on desktop: it used to be collapsed to its first codec on save.
+        PlaybackDialog.RANKING_PREFERRED_CODEC -> SettingsMultiChoiceDialog(
+            title = stringResource(R.string.ranking_preferred_codec),
+            subtitle = stringResource(R.string.ranking_preferred_codec_sub),
+            options = rankingChoicesWithStored(RankingCodecChoices, rules.preferredCodecs)
+                .map { SettingsPickerOption(it, it.label) },
+            selectedValues = rules.preferredCodecs,
+            onValuesSelected = { save(rules.copy(preferredCodecs = it)) },
+            onDismiss = onDismiss,
+            width = 420.dp,
+            maxHeight = 380.dp,
+            ordered = true
+        )
         PlaybackDialog.RANKING_MIN_SIZE -> SettingsSingleChoiceDialog(
             title = stringResource(R.string.ranking_min_size),
-            options = RankingMinSizeChoicesGb.map { gb -> SettingsPickerOption(gb?.toString() ?: ANY, gb.sizeLabel()) },
+            options = RankingMinSizeChoicesGb.withStored(rules.minSizeGb)
+                .map { gb -> SettingsPickerOption(gb?.toString() ?: ANY, gb.sizeLabel()) },
             selectedValue = rules.minSizeGb?.toString() ?: ANY,
             onOptionSelected = { key -> save(rules.copy(minSizeGb = key.toDoubleOrNull())) },
             onDismiss = onDismiss,
@@ -265,7 +277,9 @@ internal fun StreamRankingSettingsDialog(
                 onValuesSelected = { values ->
                     save(if (preferred) rules.copy(preferredLanguages = values) else rules.copy(excludedLanguages = values.toSet()))
                 },
-                onDismiss = onDismiss
+                onDismiss = onDismiss,
+                // The ranker scores preferred languages by list position: keep the order picked.
+                ordered = preferred
             )
         }
         PlaybackDialog.RANKING_EXCLUDED_SOURCES -> SettingsMultiChoiceDialog(
@@ -312,7 +326,8 @@ internal fun StreamRankingSettingsDialog(
         PlaybackDialog.RANKING_MAX_SIZE -> {
             val isCap = dialog == PlaybackDialog.RANKING_MAX_SIZE
             val current = if (isCap) rules.maxSizeGb else rules.preferredMaxSizeGb
-            val options = RankingSizeChoicesGb.map { gb -> SettingsPickerOption(gb?.toString() ?: ANY, gb.sizeLabel()) }
+            val options = RankingSizeChoicesGb.withStored(current)
+                .map { gb -> SettingsPickerOption(gb?.toString() ?: ANY, gb.sizeLabel()) }
             SettingsSingleChoiceDialog(
                 title = stringResource(if (isCap) R.string.ranking_max_size else R.string.ranking_preferred_size),
                 options = options,
@@ -332,13 +347,35 @@ internal fun StreamRankingSettingsDialog(
 
 private const val ANY = "any"
 
+/**
+ * [choices] plus a stored value they don't list (576p, or a size set on desktop), so the picker
+ * opens with it selected instead of with nothing selected.
+ */
+internal fun <T> List<T>.withStored(stored: T): List<T> = if (stored in this) this else this + stored
+
+/** [choices] plus any stored values they don't list, so saving keeps them. */
+internal fun <T> rankingChoicesWithStored(choices: List<T>, stored: List<T>): List<T> =
+    choices + stored.filter { it !in choices }.distinct()
+
+internal enum class RankingConflict { QUALITY, MIN_SIZE, PREFERRED_SIZE }
+
+/** Contradictory rule pairs the settings warn about; none is fixed silently. */
+internal fun rankingConflicts(rules: StreamRankingRules): List<RankingConflict> = buildList {
+    val preferred = rules.preferredResolution
+    val max = rules.maxResolution
+    if (preferred != StreamResolution.UNKNOWN && max != StreamResolution.UNKNOWN && preferred.height > max.height) {
+        add(RankingConflict.QUALITY)
+    }
+    val minSize = rules.minSizeGb
+    val maxSize = rules.maxSizeGb
+    if (minSize != null && maxSize != null && minSize > maxSize) add(RankingConflict.MIN_SIZE)
+    val preferredSize = rules.preferredMaxSizeGb
+    if (maxSize != null && preferredSize != null && preferredSize > maxSize) add(RankingConflict.PREFERRED_SIZE)
+}
+
 @Composable
 private fun StreamResolution.displayLabel(): String =
     if (this == StreamResolution.UNKNOWN) stringResource(R.string.ranking_any) else label
-
-@Composable
-private fun VideoCodec?.displayLabel(): String =
-    this?.label?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.ranking_any)
 
 @Composable
 private fun Double?.sizeLabel(): String = when {

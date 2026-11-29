@@ -37,7 +37,9 @@ internal object PlayerSubtitleUtils {
         }
 
         if (containsAny("spanish", "espanol", "español", "castellano")) {
-            if (containsAny("latin", "latino", "latinoamerica", "latinoamericano", "lat am", "latam", "es 419", "es419", "la", "(419)")) {
+            // "la" only as a whole word: "castellano" contains "la" and is Castilian, not Latin American (#721).
+            val hasLaWord = tokenized.split(' ', '(', ')', '[', ']', ',').any { it == "la" }
+            if (hasLaWord || containsAny("latin", "latino", "latinoamerica", "latinoamericano", "lat am", "latam", "es 419", "es419", "(419)")) {
                 return "es-419"
             }
             return "es"
@@ -139,6 +141,17 @@ internal object PlayerSubtitleUtils {
             return baseLang
         }
 
+        // Chinese: detect Simplified vs Traditional from script tags in the title (#721).
+        if (baseLang == "zh") {
+            // Latin tags must be whole words ("chs" must not hit inside another word); CJK tags are substrings.
+            fun hasTag(tag: String) = if (tag.all { it.code < 128 }) containsWholeWord(haystack, tag) else haystack.contains(tag)
+            val hasTraditional = TRADITIONAL_CHINESE_TAGS.any(::hasTag)
+            val hasSimplified = SIMPLIFIED_CHINESE_TAGS.any(::hasTag)
+            if (hasTraditional && !hasSimplified) return "zh-tw"
+            if (hasSimplified && !hasTraditional) return "zh-cn"
+            return baseLang
+        }
+
         if (baseLang == "ms" || baseLang == "msa" || baseLang == "may") {
             val hasIndonesian = INDONESIAN_TAGS.any { haystack.contains(it) }
             if (hasIndonesian) return "id"
@@ -161,9 +174,63 @@ internal object PlayerSubtitleUtils {
     internal val CASTILIAN_TAGS = listOf(
         "es-es", "es_es", "castilian", "castellano", "spain", "españa", "espana", "iberian"
     )
+    internal val SIMPLIFIED_CHINESE_TAGS = listOf(
+        "hans", "chs", "simplified", "简", "簡體", "簡体", "zh-cn", "zh_cn"
+    )
+    internal val TRADITIONAL_CHINESE_TAGS = listOf(
+        "hant", "cht", "traditional", "繁", "zh-tw", "zh_tw", "zh-hk", "zh_hk", "big5"
+    )
+
+    /** A track or addon language tag that says nothing about the language (missing, `und`, ...). */
+    fun isUndeterminedLanguageTag(language: String?): Boolean {
+        val code = language?.trim()?.lowercase().orEmpty()
+        return code.isEmpty() || code in UNDETERMINED_LANGUAGE_TAGS
+    }
+
+    private val UNDETERMINED_LANGUAGE_TAGS = setOf("und", "unk", "unknown", "mul", "mis", "zxx", "none")
+
+    /** True when [needle] occurs in [haystack] as a whole word (not inside a longer word or token). */
+    fun containsWholeWord(haystack: String, needle: String): Boolean {
+        if (needle.isBlank()) return false
+        var searchFrom = 0
+        while (searchFrom <= haystack.length - needle.length) {
+            val matchIndex = haystack.indexOf(needle, startIndex = searchFrom)
+            if (matchIndex < 0) return false
+            val before = matchIndex - 1
+            val after = matchIndex + needle.length
+            val startsAtBoundary = before < 0 || !haystack[before].isLetterOrDigit()
+            val endsAtBoundary = after >= haystack.length || !haystack[after].isLetterOrDigit()
+            if (startsAtBoundary && endsAtBoundary) return true
+            searchFrom = matchIndex + 1
+        }
+        return false
+    }
+
     internal val INDONESIAN_TAGS = listOf(
         "indonesia", "indonesian", "bahasa indonesia"
     )
+
+    /**
+     * Whether a track's codec / MIME names ASS or SSA: Media3 `text/x-ssa`, Matroska `S_TEXT/ASS`,
+     * mpv `ass`, or the "SSA" label the track list shows. Comma-separated codec lists are split.
+     * Matching whole tokens only, so a title or codec like "Classic" or "bass" never counts (#718).
+     */
+    fun isAssCodec(codec: String?): Boolean {
+        if (codec.isNullOrBlank()) return false
+        return codec.split(',').any { part ->
+            val token = part.trim().lowercase()
+            token == "ass" || token == "ssa" ||
+                token == MimeTypes.TEXT_SSA ||
+                token == "s_text/ass" || token == "s_text/ssa" ||
+                token.endsWith("/x-ssa") || token.endsWith("/x-ass")
+        }
+    }
+
+    /** Whether a subtitle URL's path (not its host or query) ends in `.ass` / `.ssa` (#718). */
+    fun isAssSubtitleUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return mimeTypeFromUrl(url) == MimeTypes.TEXT_SSA
+    }
 
     fun mimeTypeFromUrl(url: String): String {
         val normalizedPath = url

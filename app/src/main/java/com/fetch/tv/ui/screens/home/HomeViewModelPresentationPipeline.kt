@@ -17,6 +17,7 @@ import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.TmdbSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -422,22 +423,28 @@ internal fun HomeViewModel.requestTrailerPreviewPipeline(
     // Resolve fallbackYtId from catalog item if not provided
     val resolvedFallbackYtId = fallbackYtId ?: findCatalogItemById(itemId)?.trailerYtIds?.firstOrNull()
 
-    // Always bump version — only the latest request (highest version) will proceed after debounce
+    // Only the focused item's lookup proceeds after the debounce; a job whose item lost focus
+    // treats itself as stale.
     activeTrailerPreviewItemId = itemId
-    trailerPreviewRequestVersion++
-    val requestVersion = trailerPreviewRequestVersion
 
     if (trailerPreviewNegativeCache.contains(itemId)) return
     if (trailerPreviewUrlsState.containsKey(itemId)) return
-    if (!trailerPreviewLoadingIds.add(itemId)) return
 
-    trailerPreviewJob?.cancel()
+    // In-flight work is keyed by the job itself, not by a loading-id set. A cancelled job can
+    // sit in a blocking OkHttp call for seconds after focus moved on, and its id used to stay
+    // "loading" for that long: an A -> B -> A flick hit the early return, B's job then exited as
+    // stale, and nothing resolved A until focus changed again (#746). A cancelled job is never
+    // active, so only a live lookup for this same item is reused.
+    val inFlight = trailerPreviewJob
+    if (isTrailerPreviewLookupReusable(inFlight, trailerPreviewJobItemId, itemId)) return
+    inFlight?.cancel()
+
+    trailerPreviewJobItemId = itemId
     trailerPreviewJob = viewModelScope.launch(Dispatchers.IO) {
         // Debounce: wait for focus to settle before hitting network
         delay(180)
 
-        // Only the LATEST request proceeds — all earlier ones are stale
-        if (trailerPreviewRequestVersion != requestVersion) {
+        if (activeTrailerPreviewItemId != itemId) {
             return@launch
         }
 
@@ -495,14 +502,16 @@ internal fun HomeViewModel.requestTrailerPreviewPipeline(
                 }
             }
         }
-    }.also { job ->
-        // Released on completion rather than in the body's finally: a focus that moves on
-        // during the debounce cancels this job before it is dispatched, and a body that never
-        // runs never reaches its finally, which left the id stuck in the loading set and the
-        // title without a trailer for the rest of the session (#810).
-        job.invokeOnCompletion { trailerPreviewLoadingIds.remove(itemId) }
     }
 }
+
+/**
+ * Whether a trailer preview request for [itemId] can ride on [inFlight] instead of starting a
+ * new lookup: only while that job is still active (not cancelled or finished) and was started
+ * for the same item.
+ */
+internal fun isTrailerPreviewLookupReusable(inFlight: Job?, inFlightItemId: String?, itemId: String): Boolean =
+    inFlight?.isActive == true && inFlightItemId == itemId
 
 /**
  * What an external meta prefetch produced. A failed fetch must be distinguishable from an addon
@@ -950,10 +959,9 @@ private fun HomeViewModel.updateCatalogItemWithMeta(itemId: String, meta: Meta) 
     // Only retry if this item is currently focused — avoid prefetching trailers for adjacent items.
     if (incomingTrailerYtIds.isNotEmpty() && !trailerPreviewUrlsState.containsKey(itemId) && activeTrailerPreviewItemId == itemId) {
         trailerPreviewNegativeCache.remove(itemId)
-        trailerPreviewLoadingIds.remove(itemId)
-        // Bump version so any in-flight pipeline for this item treats itself as stale
-        // and won't overwrite the retry result with a negative cache entry.
-        trailerPreviewRequestVersion++
+        // Cancel any in-flight lookup for this item so it can't overwrite the retry result
+        // with a negative cache entry, and so the retry starts a fresh lookup with the new ids.
+        trailerPreviewJob?.cancel()
         val currentItem = findCatalogItemById(itemId) ?: return
         requestTrailerPreviewPipeline(currentItem)
     }

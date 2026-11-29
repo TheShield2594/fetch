@@ -55,6 +55,26 @@ class ProgramBuilderTest {
         assertEquals("wn_tt1", watchNextId("tt1", 2, null))
     }
 
+    @Test
+    fun `the content id is read back out of a watch next id`() {
+        assertEquals("tt1", watchNextContentIdOf(watchNextId("tt1", 2, 3)))
+        assertEquals("tt1", watchNextContentIdOf(watchNextId("tt1", null, null)))
+        assertEquals("tmdb_99_x", watchNextContentIdOf(watchNextId("tmdb_99_x", 1, 10)))
+        assertEquals("tt1_series", watchNextContentIdOf("wn_tt1_series"))
+        assertEquals(null, watchNextContentIdOf("other_tt1"))
+        assertEquals(null, watchNextContentIdOf("wn_"))
+    }
+
+    @Test
+    fun `only rows the user removed from the launcher are dismissed`() {
+        val rows = listOf(
+            WatchNextRow(rowId = 1, internalId = "wn_tt1_s1e2", browsable = false),
+            WatchNextRow(rowId = 2, internalId = "wn_tt2", browsable = true),
+            WatchNextRow(rowId = 3, internalId = "wn_tt3", browsable = false)
+        )
+        assertEquals(setOf("tt1", "tt3"), removedWatchNextContentIds(rows))
+    }
+
     private fun progress(
         contentType: String,
         season: Int?,

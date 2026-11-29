@@ -274,15 +274,18 @@ internal fun PlayerRuntimeController.maybeRunAutomaticSubtitleSync(
             }
 
             if (chosenSubtitle.url != selectedUrl) {
+                // Shown in place of the selected one, but not the user's choice: it is picked on
+                // timing fit alone, so it must not overwrite their saved subtitle (#723).
                 _uiState.update {
                     it.copy(
                         selectedAddonSubtitle = chosenSubtitle,
                         selectedSubtitleTrackIndex = -1,
                     )
                 }
-                rememberAddonSubtitleSelection(chosenSubtitle)
             }
-            setSubtitleDelayMs(targetMs = 0, showOverlay = false)
+            // Kept timing keeps the user's manual delay too; a retimed file already carries the
+            // whole correction, so its delay starts from zero (#723).
+            if (withinToleranceMs == null) setSubtitleDelayMs(targetMs = 0, showOverlay = false)
             AutoSyncSyncedSubtitle.mark(chosenSubtitle.url)
         } catch (cancel: CancellationException) {
             throw cancel
@@ -395,16 +398,19 @@ private fun PlayerRuntimeController.runMpvAutomaticSubtitleSync(
             }
 
             if (chosenSubtitle.url != selectedUrl) {
+                // Not the user's choice: do not overwrite their saved subtitle (#723).
                 _uiState.update {
                     it.copy(
                         selectedAddonSubtitle = chosenSubtitle,
                         selectedSubtitleTrackIndex = -1,
                     )
                 }
-                rememberAddonSubtitleSelection(chosenSubtitle)
             }
-            if (!withinTolerance) updateMpvAvailableTracks()
-            setSubtitleDelayMs(targetMs = 0, showOverlay = false)
+            if (!withinTolerance) {
+                updateMpvAvailableTracks()
+                // Only a retimed copy resets the delay; kept timing keeps the manual delay (#723).
+                setSubtitleDelayMs(targetMs = 0, showOverlay = false)
+            }
             AutoSyncSyncedSubtitle.mark(chosenSubtitle.url)
             Log.d(
                 PlayerRuntimeController.TAG,

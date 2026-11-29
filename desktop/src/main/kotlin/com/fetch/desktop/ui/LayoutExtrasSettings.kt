@@ -309,11 +309,18 @@ fun HomeCatalogsList(state: AppState) {
                     val pinned = key in s.pinnedCatalogs
                     val custom = l.customCatalogTitles[row.tvKey()]
                     if (renaming == key) {
-                        LayoutTextRow("Rename", "Leave empty for the catalog's own name (${row.title(s.showCatalogType)}).", custom.orEmpty(), width = 300.dp) { title ->
+                        // Enter, a blur or Esc ends the rename, changed or not; Esc keeps the old name (#892).
+                        LayoutTextRow(
+                            "Rename",
+                            "Leave empty for the catalog's own name (${row.title(s.showCatalogType)}).",
+                            custom.orEmpty(),
+                            width = 300.dp,
+                            autoFocus = true,
+                            onFinish = { renaming = null }
+                        ) { title ->
                             state.updateLayout { p ->
                                 p.copy(customCatalogTitles = if (title.isBlank()) p.customCatalogTitles - row.tvKey() else p.customCatalogTitles + (row.tvKey() to title))
                             }
-                            renaming = null
                         }
                     } else {
                         SettingsRow(
@@ -366,25 +373,19 @@ private fun RowButtons(movable: Boolean, index: Int, size: Int, move: (Int) -> U
     }
 }
 
-/** A text setting saved when the field loses focus or Enter is pressed. */
+/**
+ * A text setting saved when the field loses focus or Enter is pressed ([SettingsTextField]).
+ * [onFinish] runs after Enter, a blur or Esc whether or not the text changed (Rename ends with it).
+ */
 @Composable
-fun LayoutTextRow(title: String, description: String?, value: String, width: Dp = 320.dp, onChange: (String) -> Unit) {
-    var text by remember(value) { mutableStateOf(value) }
-    SettingsRow(title, description) {
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
-            singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-            cursorBrush = SolidColor(FetchPalette.Accent),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (text.trim() != value) onChange(text.trim()) }),
-            modifier = Modifier
-                .width(width)
-                .clip(RoundedCornerShape(8.dp))
-                .background(FetchPalette.Background)
-                .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 9.dp)
-                .onFocusChanged { focus -> if (!focus.isFocused && text.trim() != value) onChange(text.trim()) }
-        )
-    }
+fun LayoutTextRow(
+    title: String,
+    description: String?,
+    value: String,
+    width: Dp = 320.dp,
+    autoFocus: Boolean = false,
+    onFinish: (() -> Unit)? = null,
+    onChange: (String) -> Unit
+) {
+    SettingsRow(title, description) { SettingsTextField(value, onChange, width = width, autoFocus = autoFocus, onFinish = onFinish) }
 }

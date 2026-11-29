@@ -43,6 +43,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
@@ -108,6 +110,10 @@ internal fun ColorSelectionDialog(
     colors: List<Color>,
     selectedColor: Color,
     showTransparentOption: Boolean = false,
+    /** Lowest opacity Apply can save; text colours pass 10 so subtitles can't be saved invisible. */
+    minAlphaPercent: Int = 0,
+    /** A sample of the colour as it will be used, drawn above the swatches. */
+    preview: (@Composable (Color) -> Unit)? = null,
     onColorSelected: (Color) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -121,7 +127,9 @@ internal fun ColorSelectionDialog(
         .let { if (it >= 0) it else 0 }
     val colorListState = rememberLazyListState(initialFirstVisibleItemIndex = focusedColorIndex)
     var currentChipColor by remember { mutableStateOf(initialChip) }
-    var alphaPercent by remember { mutableIntStateOf((selectedColor.alpha * 100f).roundToInt().coerceIn(0, 100)) }
+    var alphaPercent by remember {
+        mutableIntStateOf((selectedColor.alpha * 100f).roundToInt().coerceIn(minAlphaPercent, 100))
+    }
 
     FetchDialog(
         onDismiss = onDismiss,
@@ -133,6 +141,10 @@ internal fun ColorSelectionDialog(
                 .fillMaxWidth()
                 .heightIn(max = 360.dp)
         ) {
+            if (preview != null) {
+                preview(currentChipColor.copy(alpha = alphaPercent / 100f))
+                Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
+            }
             val firstColorFocusRequester = remember { FocusRequester() }
             LazyRow(
                 state = colorListState,
@@ -151,11 +163,15 @@ internal fun ColorSelectionDialog(
                         color = color,
                         isSelected = color.toArgb() == currentChipColor.toArgb(),
                         isTransparent = color.alpha == 0f,
+                        contentDescription = colorOptionDescription(color),
                         onClick = {
+                            alphaPercent = colorChipAlphaPercent(
+                                chip = color,
+                                currentChip = currentChipColor,
+                                currentAlphaPercent = alphaPercent,
+                                minAlphaPercent = minAlphaPercent
+                            )
                             currentChipColor = color
-                            if (color.alpha < 1f) {
-                                alphaPercent = (color.alpha * 100f).roundToInt().coerceIn(0, 100)
-                            }
                         },
                         modifier = if (index == focusedColorIndex) {
                             Modifier.focusRequester(focusRequester)
@@ -186,7 +202,7 @@ internal fun ColorSelectionDialog(
                     modifier = Modifier.width(70.dp)
                 )
                 Card(
-                    onClick = { alphaPercent = (alphaPercent - 10).coerceAtLeast(0) },
+                    onClick = { alphaPercent = (alphaPercent - 10).coerceAtLeast(minAlphaPercent) },
                     colors = CardDefaults.colors(
                         containerColor = FetchTheme.colors.BackgroundElevated,
                         contentColor = FetchTheme.colors.TextPrimary,
@@ -272,10 +288,45 @@ internal fun ColorSelectionDialog(
     }
 }
 
+/**
+ * The opacity after picking [chip]: a translucent chip brings its own opacity, an opaque one
+ * starts at 100%. Re-picking the chip already selected keeps the opacity the user set, so the
+ * opacity row stays a separate, explicit step. Before, an opaque chip kept the carried-over
+ * opacity, so Black picked over the default transparent background saved black at 0% (#883).
+ */
+internal fun colorChipAlphaPercent(
+    chip: Color,
+    currentChip: Color,
+    currentAlphaPercent: Int,
+    minAlphaPercent: Int = 0
+): Int {
+    val percent = if (chip.toArgb() == currentChip.toArgb()) {
+        currentAlphaPercent
+    } else {
+        (chip.alpha * 100f).roundToInt()
+    }
+    return percent.coerceIn(minAlphaPercent, 100)
+}
+
+@Composable
+private fun colorOptionDescription(color: Color): String =
+    if (color.alpha == 0f) {
+        stringResource(R.string.cd_color_transparent)
+    } else {
+        val rgb = String.format(java.util.Locale.ROOT, "#%06X", color.toArgb() and 0xFFFFFF)
+        val alpha = (color.alpha * 100f).roundToInt()
+        if (alpha < 100) {
+            stringResource(R.string.cd_color_swatch_translucent, rgb, alpha)
+        } else {
+            stringResource(R.string.cd_color_swatch, rgb)
+        }
+    }
+
 @Composable
 private fun ColorOption(
     color: Color,
     isSelected: Boolean,
+    contentDescription: String,
     modifier: Modifier = Modifier,
     isTransparent: Boolean = false,
     onClick: () -> Unit,
@@ -287,6 +338,7 @@ private fun ColorOption(
         modifier = Modifier
             .size(FetchTheme.spacing.xxxl)
             .then(modifier)
+            .semantics { this.contentDescription = contentDescription }
             .onFocusChanged { isFocused = it.isFocused },
         colors = CardDefaults.colors(
             containerColor = Color.Transparent

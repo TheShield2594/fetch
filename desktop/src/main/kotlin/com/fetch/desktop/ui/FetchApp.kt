@@ -171,6 +171,8 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                         state.openSection(Screen.Settings())
                         true
                     }
+                    // A settings text field takes Escape itself: it puts its saved text back (#892).
+                    event.key == Key.Escape && SettingsTextFocus.active -> false
                     // Escape goes back, like Back on the TV remote. Backspace too on a title page,
                     // where there is no text field to type in.
                     (event.key == Key.Escape || (event.key == Key.Backspace && state.screen is Screen.Detail)) &&

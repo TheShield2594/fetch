@@ -280,8 +280,12 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                         // A player started paused (#706) never plays or moves; at 0:00 a loaded
                         // file (known duration, not waiting on the cache) is ready all the same.
                         val readyWhilePaused = userPausedManually && !view.isPausedForCacheNow()
-                        firstFrameReady = view.isPositionFromRequestedMedia() &&
-                            (pos > 0L || ((playingNow && !cacheBuffering) || readyWhilePaused) && playerDuration > 0L)
+                        firstFrameReady = view.isPositionFromRequestedMedia() && isMpvFirstFrameReady(
+                            playbackRestarted = mpvPlaybackRestartSeen,
+                            playingUnbuffered = playingNow && !cacheBuffering,
+                            readyWhilePaused = readyWhilePaused,
+                            durationMs = playerDuration
+                        )
                         if (firstFrameReady) {
                             hasRenderedFirstFrame = true
                             onCurrentStreamFirstFrame()
@@ -448,6 +452,18 @@ private const val EXO_BACKGROUND_IDLE_TICK_MS = 2_000L
  * keep-open pause at the end of the file, so on its own it is not buffering
  * (TheShield2594/fetch#732): only an unpaused core that is idle before the end is.
  */
+/**
+ * Whether mpv shows the current file's first frame. Not `time-pos > 0`: with `start=+X` mpv reports
+ * the resume point as soon as the file opens, before anything decodes (#730). playback-restart comes
+ * once the first frame is up; a playing core that is not idle (or a paused, loaded one) is there too.
+ */
+internal fun isMpvFirstFrameReady(
+    playbackRestarted: Boolean,
+    playingUnbuffered: Boolean,
+    readyWhilePaused: Boolean,
+    durationMs: Long
+): Boolean = playbackRestarted || ((playingUnbuffered || readyWhilePaused) && durationMs > 0L)
+
 internal fun isMpvBuffering(
     pausedForCache: Boolean,
     coreIdle: Boolean,
@@ -1018,14 +1034,7 @@ fun PlayerRuntimeController.scheduleHideControls() {
     hideControlsJob = scope.launch {
         // A screen reader needs longer to read a control out than a glance takes.
         delay(com.fetch.tv.ui.theme.controlsAutoHideDelayMs(controlsAutoHideMsSetting, com.fetch.tv.ui.theme.isScreenReaderOn(context)))
-        if (_uiState.value.isPlaying && !_uiState.value.showAudioOverlay &&
-            !_uiState.value.showSubtitleOverlay &&
-            !_uiState.value.showSpeedDialog && !_uiState.value.showMoreDialog &&
-            _uiState.value.choiceDialog == null &&
-            !_uiState.value.showSubtitleDelayOverlay &&
-            !_uiState.value.showSubtitleTimingDialog &&
-            !_uiState.value.showEpisodesPanel && !_uiState.value.showSourcesPanel &&
-            !_uiState.value.showStreamInfoOverlay) {
+        if (_uiState.value.isPlaying && !_uiState.value.hasOpenOverlay) {
             _uiState.update { it.copy(showControls = false) }
         }
     }
@@ -1125,11 +1134,7 @@ internal fun PlayerRuntimeController.schedulePauseOverlay() {
     pauseOverlayJob = scope.launch {
         delay(pauseOverlayDelayMs)
         val s = _uiState.value
-        val anyPanelOpen = s.showSubtitleOverlay ||
-            s.showSpeedDialog || s.showMoreDialog || s.choiceDialog != null || s.showEpisodesPanel ||
-            s.showSourcesPanel || s.showAudioOverlay || s.showStreamInfoOverlay ||
-            s.showSubtitleTimingDialog || s.showSubtitleDelayOverlay
-        if (!s.isPlaying && s.pauseOverlayEnabled && s.error == null && !anyPanelOpen) {
+        if (!s.isPlaying && s.pauseOverlayEnabled && s.error == null && !s.hasOpenOverlay) {
             _uiState.update { it.copy(showPauseOverlay = true, showControls = false) }
         }
     }
@@ -1301,6 +1306,8 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         PlayerEvent.OnGoLive -> {
             pendingPreviewSeekPosition = null
             seekToLiveEdge()
+            // The engine's own distance from the edge is measured again once it lands (#714).
+            liveEdgeTracker.reset()
             if (_uiState.value.isPlaying.not()) onEvent(PlayerEvent.OnPlay)
             showControlsTemporarily()
         }
@@ -1566,6 +1573,9 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         }
         PlayerEvent.OnShowSubtitleDelayOverlay -> {
             showSubtitleDelayOverlay()
+        }
+        PlayerEvent.OnRetryAddonSubtitles -> {
+            fetchAddonSubtitles()
         }
         PlayerEvent.OnHideSubtitleDelayOverlay -> {
             hideSubtitleDelayOverlay()

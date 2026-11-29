@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextStyle
 import com.fetch.tv.R
+import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -489,23 +490,24 @@ private fun StreamAutoPlayProviderSelectionDialog(
     onSelectionSaved: (Set<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
+    // Starts from every stored name, including addons that are disabled right now and so are not
+    // listed: saving keeps them instead of silently dropping them (#887).
     var selected by remember(selectedItems, items) {
-        mutableStateOf(selectedItems.intersect(items.toSet()))
+        mutableStateOf(selectedItems)
     }
     val focusRequester = remember { FocusRequester() }
     val focusedItem = remember(selectedItems, items) {
         items.firstOrNull { it in selectedItems }
     }
+    val listedSelection = selected.intersect(items.toSet())
 
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        focusRequester.requestFocusAfterFrames()
     }
 
+    // Back discards, as every other multi-select does; Save commits.
     FetchDialog(
-        onDismiss = {
-            onSelectionSaved(selected)
-            onDismiss()
-        },
+        onDismiss = onDismiss,
         title = title,
         width = 560.dp,
         suppressFirstKeyUp = false
@@ -522,7 +524,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
                     .fillMaxWidth()
                     .then(if (focusedItem == null) Modifier.focusRequester(focusRequester) else Modifier),
                 colors = CardDefaults.colors(
-                    containerColor = if (selected.isEmpty()) FetchTheme.colors.FocusBackground else FetchTheme.colors.BackgroundCard,
+                    containerColor = if (listedSelection.isEmpty()) FetchTheme.colors.FocusBackground else FetchTheme.colors.BackgroundCard,
                     focusedContainerColor = FetchTheme.colors.FocusBackground
                 ),
                 border = settingsOptionCardBorder(),
@@ -541,7 +543,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f)
                     )
-                    if (selected.isEmpty()) {
+                    if (listedSelection.isEmpty()) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = stringResource(R.string.cd_selected),
@@ -612,6 +614,20 @@ private fun StreamAutoPlayProviderSelectionDialog(
                         }
                     }
                 }
+            }
+            SettingsDialogActionRow {
+                SettingsDialogActionButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = onDismiss
+                )
+                SettingsDialogActionButton(
+                    text = stringResource(R.string.action_save),
+                    onClick = {
+                        onSelectionSaved(selected)
+                        onDismiss()
+                    },
+                    primary = true
+                )
             }
         }
     }

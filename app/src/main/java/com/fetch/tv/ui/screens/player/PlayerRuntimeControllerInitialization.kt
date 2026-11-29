@@ -90,7 +90,7 @@ import java.net.SocketTimeoutException
 import androidx.media3.common.Tracks
 
 
-private const val MPV_AFR_SETTLE_DELAY_MS = 2_000L
+private const val AFR_SETTLE_DELAY_MS = 2_000L
 private const val PLAYER_RELEASE_TIMEOUT_MS = 3000L
 /**
  * Pause between releasing a previous ExoPlayer and building its replacement (stream switch,
@@ -163,10 +163,18 @@ internal fun PlayerRuntimeController.initializePlayer(
     }
     mpvMediaLoadPrepared = false
     val afrPreflightToken = afrPreflightGate.token()
+    // A re-init without an explicit engine stays on the one this playback was switched to (#696).
+    val reusingFailoverEngine = overrideInternalPlayerEngine == null &&
+        runtimeInternalPlayerEngineOverride != null && !runtimeInternalPlayerEngineOverrideIsManual
+    if (overrideInternalPlayerEngine != null) {
+        runtimeInternalPlayerEngineOverride = overrideInternalPlayerEngine
+    }
+    val engineOverride = runtimeInternalPlayerEngineOverride
 
     scope.launch {
         try {
-            if (allowEngineFailover) {
+            // A retry on the failover engine must not fail back to the engine that already failed.
+            if (allowEngineFailover && !reusingFailoverEngine) {
                 startupEngineFailoverTriggered = false
             }
             autoSubtitleSelected = false
@@ -182,7 +190,7 @@ internal fun PlayerRuntimeController.initializePlayer(
             if (!applyPcmFallbackOnStartup) {
                 hasTriedAudioPcmFallback = false
             }
-            mpvDelayStartAfterAfrSwitch = false
+            delayStartAfterAfrSwitch = false
             playerInitializationStartedAtMs = System.currentTimeMillis()
             // Reset per playback; only the ExoPlayer custom-buffer path sets a real value.
             effectiveBackBufferDurationMs = 0
@@ -213,14 +221,13 @@ internal fun PlayerRuntimeController.initializePlayer(
                 playerSettings.mpvHi10pGnextSoftwareFallbackEnabled
             mpvHardwareDecodeModeSetting = playerSettings.mpvHardwareDecodeMode
             applyMpvBufferSettings(playerSettings)
-            var effectiveInternalPlayerEngine = overrideInternalPlayerEngine ?: playerSettings.internalPlayerEngine
+            var effectiveInternalPlayerEngine = engineOverride ?: playerSettings.internalPlayerEngine
             if (effectiveInternalPlayerEngine == InternalPlayerEngine.AUTO) {
                 effectiveInternalPlayerEngine = resolveAutoInternalPlayerEngine()
             }
-            runtimeInternalPlayerEngineOverride = overrideInternalPlayerEngine
-            if (overrideInternalPlayerEngine == null && playerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO) {
+            if (engineOverride == null && playerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO) {
                 resolvedAutoPlayerEngine = effectiveInternalPlayerEngine
-            } else if (overrideInternalPlayerEngine != null) {
+            } else if (engineOverride != null) {
                 resolvedAutoPlayerEngine = null
             }
             currentInternalPlayerEngine = effectiveInternalPlayerEngine
@@ -280,9 +287,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
                     // A switch or release during the preflight replaced this start-up.
                     if (!afrPreflightGate.isCurrent(afrPreflightToken)) return@launch
-                    if (mpvDelayStartAfterAfrSwitch) {
-                        Log.d(PlayerRuntimeController.TAG, "AFR display mode switched; delaying MPV start by ${MPV_AFR_SETTLE_DELAY_MS}ms")
-                        delay(MPV_AFR_SETTLE_DELAY_MS)
+                    if (delayStartAfterAfrSwitch) {
+                        Log.d(PlayerRuntimeController.TAG, "AFR display mode switched; delaying MPV start by ${AFR_SETTLE_DELAY_MS}ms")
+                        delay(AFR_SETTLE_DELAY_MS)
                     }
                     setLoadingStatus(
                         phase = "mpv_buffering",
@@ -675,6 +682,13 @@ internal fun PlayerRuntimeController.initializePlayer(
             }
 
             if (!afrPreflightGate.isCurrent(afrPreflightToken)) return@launch
+            // As on mpv: a TV blanks for a moment after the mode switch, and starting into it
+            // loses the opening audio and video (#736).
+            if (delayStartAfterAfrSwitch) {
+                Log.d(PlayerRuntimeController.TAG, "AFR display mode switched; delaying ExoPlayer start by ${AFR_SETTLE_DELAY_MS}ms")
+                delay(AFR_SETTLE_DELAY_MS)
+                if (!afrPreflightGate.isCurrent(afrPreflightToken)) return@launch
+            }
 
             // ── Libass Setup (From 0.5.7-beta/Left) ──
             requestedUseLibassByUser = playerSettings.useLibass

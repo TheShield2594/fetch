@@ -467,6 +467,17 @@ internal fun SettingsScreen(
         onOpenPageHandled()
     }
 
+    // Switching experience mode replaces the page the switch was on, taking the focused row with
+    // it; ask for the new page's entry target, as entering a page does (#887).
+    var lastEssentialMode by remember { mutableStateOf(isEssentialMode) }
+    LaunchedEffect(isEssentialMode) {
+        if (lastEssentialMode == isEssentialMode) return@LaunchedEffect
+        lastEssentialMode = isEssentialMode
+        allowDetailAutofocus = true
+        pendingContentFocusCategory = selectedCategory
+        pendingContentFocusRequestId += 1L
+    }
+
     LaunchedEffect(Unit) {
         // Categories such as addons open a destination of their own, so Settings leaves
         // composition and comes back with nothing asking for the options pane: the rail is simply
@@ -925,7 +936,7 @@ private fun SettingsPageContent(
         SettingsCategory.ACCOUNT -> AccountSettingsInline(
             initialFocusRequester = pageFocusRequester
         )
-        SettingsCategory.DEBUG -> DebugSettingsContent()
+        SettingsCategory.DEBUG -> DebugSettingsContent(initialFocusRequester = pageFocusRequester)
         else -> Unit
     }
 }

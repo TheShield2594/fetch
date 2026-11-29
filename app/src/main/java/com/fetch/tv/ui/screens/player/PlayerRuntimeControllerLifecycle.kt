@@ -75,6 +75,9 @@ internal fun PlayerRuntimeController.releasePlayer(
     hideSubtitleDelayOverlayJob?.cancel()
     subtitleAutoSyncLoadJob?.cancel()
     cancelAutomaticSubtitleSync() // AutoSync hook
+    // The rebuilt player re-attaches the raw subtitle, so its startup run must be allowed again (#723).
+    com.fetch.tv.ui.screens.player.autosync.AutoSyncPreferences.releaseStartupRun(hashCode())
+    failedAutoAddonSubtitleUrls.clear()
     stopSidecarAddonSubtitle(clearView = true)
     subtitleTimingRefreshJob?.cancel()
     subtitleTimingRefreshJob = null

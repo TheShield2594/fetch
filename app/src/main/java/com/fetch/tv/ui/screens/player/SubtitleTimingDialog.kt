@@ -2,6 +2,7 @@
 
 package com.fetch.tv.ui.screens.player
 
+import com.fetch.tv.ui.util.contentTextDirection
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.compose.foundation.background
@@ -453,9 +454,11 @@ private fun CueRow(
                 modifier = Modifier.width(72.dp)
             )
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                val previewText = sanitizeCuePreviewText(cue.text)
                 Text(
-                    text = sanitizeCuePreviewText(cue.text),
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = previewText,
+                    // The row stays LTR (timestamp first), but each cue reads in its own direction.
+                    style = MaterialTheme.typography.bodyLarge.copy(textDirection = previewText.contentTextDirection()),
                     color = if (isFocused) focusedTextColor else FetchTheme.colors.Player.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

@@ -594,6 +594,7 @@ private fun PlaybackNavHost(
                     }
                 },
                 onStreamSelected = { playbackInfo ->
+                    playbackInfo.markIfLiveChannel()
                     val streamUrl = playbackInfo.url
                     streamUrl?.let { url ->
                         navController.navigate(
@@ -636,6 +637,7 @@ private fun PlaybackNavHost(
                 },
                 onNavigateToAddons = { navController.navigate(Screen.AddonManager.route) },
                 onAutoPlayResolved = { playbackInfo ->
+                    playbackInfo.markIfLiveChannel()
                     val autoPlayUrl = playbackInfo.url
                     autoPlayUrl?.let { url ->
                         navController.navigate(
@@ -1642,3 +1644,11 @@ private fun PlaybackNavHost(
 
 /** Saved-state key on the Settings entry naming the [com.fetch.tv.ui.screens.settings.SettingsCategory] to open. */
 private const val SETTINGS_OPEN_PAGE_KEY = "settings_open_page"
+
+/**
+ * A live channel is marked before every hand-off to the player, wherever it was opened from
+ * (#750), so it never gets a resume point or a Continue Watching entry.
+ */
+private fun com.fetch.tv.ui.screens.stream.StreamPlaybackInfo.markIfLiveChannel() {
+    com.fetch.tv.core.livetv.LiveTvChannels.markIfLiveChannel(contentType, contentId, videoId, season, episode)
+}

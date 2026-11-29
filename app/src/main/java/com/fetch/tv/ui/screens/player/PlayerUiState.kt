@@ -153,6 +153,8 @@ data class PlayerUiState(
     // Addon subtitles
     val addonSubtitles: List<Subtitle> = emptyList(),
     val isLoadingAddonSubtitles: Boolean = false,
+    /** The last addon-subtitle fetch failed; the subtitle panel offers a retry (#715). */
+    val addonSubtitlesFailed: Boolean = false,
     /** URL of the addon subtitle mpv is still downloading after a pick; its row shows a spinner. */
     val loadingAddonSubtitleUrl: String? = null,
     val selectedAddonSubtitle: Subtitle? = null,
@@ -262,7 +264,9 @@ data class PlayerUiState(
     val aspectRatioIndicatorText: String = "",
     // Stream info overlay
     val streamInfoData: StreamInfoData? = null,
-    val isLive: Boolean = false
+    val isLive: Boolean = false,
+    /** A live stream with a seekable (DVR) window, so seeking shows where it lands (#714). */
+    val isLiveSeekable: Boolean = false
 ) {
     val showAudioOverlay: Boolean get() = activeOverlay == PlayerOverlay.AUDIO
     val showSubtitleOverlay: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLES
@@ -277,6 +281,13 @@ data class PlayerUiState(
 
     /** A side panel or dialog has the keys: anything open except the More row and stream info. */
     val isPanelOpen: Boolean get() = activeOverlay?.isPanel == true
+
+    /**
+     * Something is open over playback (any [PlayerOverlay], the More row and stream info
+     * included, or a choice dialog). The controls stay up and the pause overlay waits while it
+     * is; derived from [activeOverlay] so a new overlay cannot be left out (#710).
+     */
+    val hasOpenOverlay: Boolean get() = activeOverlay != null || choiceDialog != null
 
     /** Subtitle style to render with, after applying the HDR override for the current video. */
     val effectiveSubtitleStyle: SubtitleStyleSettings
@@ -304,8 +315,15 @@ data class PlaybackTimelineState(
     /** True for live windows (Live TV / live HLS), not VOD HLS. */
     val isLive: Boolean = false,
     /** Wall-clock time spent playing the current live stream. */
-    val watchedDurationMs: Long = 0L
-)
+    val watchedDurationMs: Long = 0L,
+    /** [isLive] with a seekable (DVR) window (#714). */
+    val isLiveSeekable: Boolean = false,
+    /** The live edge of a DVR window, in [currentPosition]'s scale; 0 while unknown (#714). */
+    val liveEdgeMs: Long = 0L
+) {
+    /** How far behind the live edge playback is; 0 at the edge or when it isn't known. */
+    val behindLiveMs: Long get() = LivePlaybackUiPolicy.behindLiveMs(currentPosition, liveEdgeMs)
+}
 
 data class TrackInfo(
     val index: Int,
@@ -380,6 +398,7 @@ sealed class PlayerEvent {
     data object OnCaptureSubtitleAutoSyncTime : PlayerEvent()
     data class OnApplySubtitleAutoSyncCue(val cueStartTimeMs: Long) : PlayerEvent()
     data object OnShowSubtitleDelayOverlay : PlayerEvent()
+    data object OnRetryAddonSubtitles : PlayerEvent()
     data object OnHideSubtitleDelayOverlay : PlayerEvent()
     data class OnAdjustSubtitleDelay(val deltaMs: Int, val showOverlay: Boolean = true) : PlayerEvent()
     data class OnResetSubtitleDelay(val showOverlay: Boolean = true) : PlayerEvent()

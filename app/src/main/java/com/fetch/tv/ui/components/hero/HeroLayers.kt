@@ -204,6 +204,9 @@ internal fun ModernHeroMediaLayer(
                     trailerAudioUrl = audioUrlVal,
                     isPlaying = true,
                     onEnded = onTrailerEnded,
+                    // A link that fails to play ends the trailer: the backdrop shows again
+                    // instead of a black hero (#745).
+                    onError = { onTrailerEnded() },
                     onFirstFrameRendered = onFirstFrameRendered,
                     muted = mutedVal,
                     cropToFill = com.fetch.tv.ui.components.LocalTrailerCropToFill.current,

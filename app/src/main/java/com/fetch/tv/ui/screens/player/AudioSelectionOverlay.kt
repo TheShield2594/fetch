@@ -312,6 +312,7 @@ private fun AudioTrackCard(
     Card(
         onClick = onClick,
         modifier = Modifier
+            .playerChoiceSemantics(selected = isSelected)
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .focusProperties { right = rightFocusRequester },

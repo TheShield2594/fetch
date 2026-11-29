@@ -49,6 +49,7 @@ class MediaServersViewModel @Inject constructor(
 
     private val mutableSignIn = MutableStateFlow(ServerSignInState())
     val signIn: StateFlow<ServerSignInState> = mutableSignIn.asStateFlow()
+    private var connectJob: Job? = null
 
     private val mutableLink = MutableStateFlow(ServerLinkState())
     val link: StateFlow<ServerLinkState> = mutableLink.asStateFlow()
@@ -76,7 +77,7 @@ class MediaServersViewModel @Inject constructor(
     ) {
         if (mutableSignIn.value.connecting) return
         mutableSignIn.value = ServerSignInState(connecting = true)
-        viewModelScope.launch {
+        connectJob = viewModelScope.launch {
             try {
                 val connection = repository.connect(provider, address, username.trim(), password)
                 mutableSignIn.value = ServerSignInState()
@@ -90,6 +91,16 @@ class MediaServersViewModel @Inject constructor(
                 mutableSignIn.value = ServerSignInState(error = ServerFailure.FAILED)
             }
         }
+    }
+
+    /**
+     * Stops a sign-in still trying to reach the server, so Cancel and Back work while connecting:
+     * a wrong address used to hold the dialog open for the whole network timeout (#887).
+     */
+    fun cancelConnect() {
+        connectJob?.cancel()
+        connectJob = null
+        mutableSignIn.value = ServerSignInState()
     }
 
     /** Shows a new code and waits for it to be approved; one reachable server is added right away. */

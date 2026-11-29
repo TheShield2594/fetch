@@ -26,6 +26,25 @@ import androidx.annotation.VisibleForTesting
 
 import java.nio.ByteBuffer
 
+/**
+ * The HTTP status in [error]'s cause chain that an expired or revoked signed link answers with:
+ * 401/403/404/410, which the player treats as fatal. Null for anything else (#734).
+ */
+internal fun expiredLinkResponseCode(error: Throwable): Int? {
+    var cause: Throwable? = error
+    var depth = 0
+    while (cause != null && depth < 6) {
+        if (cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode in EXPIRED_LINK_RESPONSE_CODES) {
+            return cause.responseCode
+        }
+        cause = cause.cause
+        depth++
+    }
+    return null
+}
+
+private val EXPIRED_LINK_RESPONSE_CODES = setOf(401, 403, 404, 410)
+
 @UnstableApi
 internal class ParallelRangeDataSource(
     private val upstreamFactory: OkHttpDataSource.Factory,
@@ -156,6 +175,24 @@ internal class ParallelRangeDataSource(
         ) {
             @Volatile var resolvedUri: Uri? = null
             @Volatile var totalLength: Long = -1L
+
+            /**
+             * Drops [deadUri], the redirect target a chunk just got an expired-link status from, so
+             * the next request goes to [requestUri] and follows its redirect to a fresh link (#734).
+             * False when there is nothing to re-resolve: no redirect, or [deadUri] was the request.
+             */
+            @Synchronized
+            fun dropResolvedUri(deadUri: Uri): Boolean {
+                if (deadUri == requestUri) return false
+                if (resolvedUri == deadUri) resolvedUri = null
+                return true
+            }
+
+            /** Records the redirect target a chunk request reached once [dropResolvedUri] cleared it. */
+            @Synchronized
+            fun adoptResolvedUriIfCleared(uri: Uri?) {
+                if (resolvedUri == null && uri != null) resolvedUri = uri
+            }
             val futures = ConcurrentHashMap<Long, CompletableFuture<DownloadedChunk>>()
             val lastTouch = ConcurrentHashMap<Long, Long>()
             val abandoned = AtomicBoolean(false)
@@ -923,6 +960,9 @@ internal class ParallelRangeDataSource(
                         }
                     }
                 }
+                // The link is dead for every chunk: a re-prepare must not warm-attach to this
+                // session and its URL, it starts a new one that probes the request URL again (#734).
+                if (expiredLinkResponseCode(e) != null) activeSession.abandoned.set(true)
                 throw IOException("Failed to download chunk $chunkIndex", e)
             }
             currentChunkIndex = chunkIndex
@@ -1192,15 +1232,34 @@ internal class ParallelRangeDataSource(
 
     private fun downloadChunk(activeSession: ChunkSession, chunkIndex: Long, future: CompletableFuture<*>): DownloadedChunk {
         var lastException: Exception? = null
-        for (attempt in 0..1) {
+        var attempts = 2
+        var reResolved = false
+        var attempt = 0
+        while (attempt < attempts) {
 
             if (future.isDone || future.isCancelled || activeSession.abandoned.get()) throw IOException("Cancelled")
+            val usedUri = activeSession.resolvedUri ?: activeSession.requestUri
             try {
                 return downloadChunkOnce(activeSession, chunkIndex, future)
             } catch (e: Exception) {
 
                 if (activeSession.abandoned.get() || future.isCancelled) throw IOException("Session abandoned or cancelled")
                 lastException = e
+
+                // A signed link that expired (a long pause) answers 401/403/404/410: ask the
+                // original URL again, once, for a fresh redirect instead of retrying the dead one.
+                val expiredCode = expiredLinkResponseCode(e)
+                if (expiredCode != null) {
+                    if (!reResolved && activeSession.dropResolvedUri(usedUri)) {
+                        reResolved = true
+                        attempts = attempt + 2
+                        attempt++
+                        Log.w(TAG, "Chunk $chunkIndex got HTTP $expiredCode from the resolved link; re-resolving ${activeSession.requestUri.host}")
+                        continue
+                    }
+                    // Re-asking the same dead URL cannot help.
+                    break
+                }
 
                 if (e is StalledChunkException) {
                     return downloadChunkWithStallRestart(activeSession, chunkIndex, future, e)
@@ -1221,8 +1280,9 @@ internal class ParallelRangeDataSource(
                     }
                 }
             }
+            attempt++
         }
-        throw IOException("Failed to download chunk $chunkIndex after 2 attempts", lastException)
+        throw IOException("Failed to download chunk $chunkIndex after retrying", lastException)
     }
 
     private fun downloadChunkOnce(activeSession: ChunkSession, chunkIndex: Long, future: CompletableFuture<*>, allowStallRestart: Boolean = true): DownloadedChunk {
@@ -1249,6 +1309,7 @@ internal class ParallelRangeDataSource(
             if (future.isCancelled || activeSession.abandoned.get()) throw IOException("Cancelled")
             Log.d(TAG, "Starting chunk download: idx=$chunkIndex, range=$start-$end")
             ds.open(spec)
+            activeSession.adoptResolvedUriIfCleared(ds.uri)
 
             val expectedBytes = if (sessionLength > 0L) end - start else -1L
             val chunk = readIntoChunk(activeSession, chunkIndex, ds, future, expectedBytes, allowStallRestart)

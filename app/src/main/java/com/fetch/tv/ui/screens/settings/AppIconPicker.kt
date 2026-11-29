@@ -50,11 +50,13 @@ import com.fetch.tv.ui.theme.FetchTheme
 internal fun AppIconPickerDialog(
     state: AppIconSettingsState,
     onSelected: (AppIconOption) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** The option to focus on open: the one just picked when its confirmation was cancelled. */
+    focusOption: AppIconOption = state.selected
 ) {
     val selectedFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(state.selected) {
+    LaunchedEffect(focusOption) {
         selectedFocusRequester.requestFocusAfterFrames()
     }
 
@@ -93,7 +95,7 @@ internal fun AppIconPickerDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .then(
-                                    if (state.selected == option) {
+                                    if (focusOption == option) {
                                         Modifier.focusRequester(selectedFocusRequester)
                                     } else {
                                         Modifier
@@ -113,10 +115,11 @@ internal fun AppIconChangeConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val confirmFocusRequester = remember { FocusRequester() }
+    // Confirming closes the app, so the safe choice, Cancel, takes the initial focus (#887).
+    val cancelFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        confirmFocusRequester.requestFocusAfterFrames()
+        cancelFocusRequester.requestFocusAfterFrames()
     }
 
     FetchDialog(
@@ -134,7 +137,9 @@ internal fun AppIconChangeConfirmationDialog(
         ) {
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(cancelFocusRequester),
                 colors = ButtonDefaults.colors(
                     containerColor = FetchTheme.colors.BackgroundCard,
                     contentColor = FetchTheme.colors.TextPrimary
@@ -144,15 +149,14 @@ internal fun AppIconChangeConfirmationDialog(
             }
             Button(
                 onClick = onConfirm,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(confirmFocusRequester),
+                modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.colors(
                     containerColor = FetchTheme.colors.BackgroundCard,
                     contentColor = FetchTheme.colors.TextPrimary
                 )
             ) {
-                Text(stringResource(android.R.string.ok))
+                // Says what it does: the system "OK" hid that this closes the app.
+                Text(stringResource(R.string.appearance_app_icon_confirmation_action))
             }
         }
     }

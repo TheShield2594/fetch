@@ -1,6 +1,18 @@
 package com.fetch.tv.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shadow
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import com.fetch.tv.ui.theme.FetchTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
@@ -32,6 +44,33 @@ private val subtitleOutlineColors = listOf(
     FetchPrimitives.neutral750,
     Color.White
 )
+
+/** Text can't be saved fully transparent: 0% gives invisible subtitles with no hint why. */
+private const val SUBTITLE_TEXT_MIN_ALPHA_PERCENT = 10
+
+/** A sample line over a video-dark backdrop, so a colour and its opacity show before Apply. */
+@Composable
+private fun SubtitleColorPreview(text: Color, background: Color, outline: Color? = null) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(FetchTheme.radii.sm))
+            .background(FetchPrimitives.neutral750)
+            .padding(vertical = FetchTheme.spacing.md)
+    ) {
+        Text(
+            text = stringResource(R.string.sub_color_preview_sample),
+            style = MaterialTheme.typography.titleMedium.copy(
+                shadow = outline?.let { Shadow(color = it, blurRadius = 4f) }
+            ),
+            color = text,
+            modifier = Modifier
+                .background(background)
+                .padding(horizontal = FetchTheme.spacing.sm, vertical = FetchTheme.spacing.xs)
+        )
+    }
+}
 
 @Composable
 internal fun PlaybackSubtitlesSection(
@@ -286,6 +325,8 @@ internal fun SubtitleSettingsDialogs(
             title = stringResource(R.string.sub_text_color),
             colors = subtitleColors,
             selectedColor = Color(style.textColor),
+            minAlphaPercent = SUBTITLE_TEXT_MIN_ALPHA_PERCENT,
+            preview = { color -> SubtitleColorPreview(text = color, background = Color(style.backgroundColor)) },
             onColorSelected = { color ->
                 onUpdate { setSubtitleTextColor(color.toArgb()) }
                 onDismiss()
@@ -297,6 +338,7 @@ internal fun SubtitleSettingsDialogs(
             colors = subtitleBackgroundColors,
             selectedColor = Color(style.backgroundColor),
             showTransparentOption = true,
+            preview = { color -> SubtitleColorPreview(text = Color(style.textColor), background = color) },
             onColorSelected = { color ->
                 onUpdate { setSubtitleBackgroundColor(color.toArgb()) }
                 onDismiss()
@@ -307,6 +349,9 @@ internal fun SubtitleSettingsDialogs(
             title = stringResource(R.string.sub_outline_color),
             colors = subtitleOutlineColors,
             selectedColor = Color(style.outlineColor),
+            preview = { color ->
+                SubtitleColorPreview(text = Color(style.textColor), background = Color(style.backgroundColor), outline = color)
+            },
             onColorSelected = { color ->
                 onUpdate { setSubtitleOutlineColor(color.toArgb()) }
                 onDismiss()
@@ -317,6 +362,8 @@ internal fun SubtitleSettingsDialogs(
             title = stringResource(R.string.sub_hdr_text_color),
             colors = subtitleColors,
             selectedColor = Color(style.hdrTextColor),
+            minAlphaPercent = SUBTITLE_TEXT_MIN_ALPHA_PERCENT,
+            preview = { color -> SubtitleColorPreview(text = color, background = Color(style.backgroundColor)) },
             onColorSelected = { color ->
                 onUpdate { setSubtitleHdrTextColor(color.toArgb()) }
                 onDismiss()

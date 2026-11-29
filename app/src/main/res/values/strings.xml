@@ -373,6 +373,7 @@
     <string name="prefer_next_time_language">%1$s audio</string>
     <string name="prefer_next_time_size">Files up to %1$d GB</string>
     <string name="prefer_next_time_not_now">Not now</string>
+    <string name="prefer_next_time_hint">Press Up to choose</string>
     <string name="prefer_next_time_saved">Best match will prefer: %1$s</string>
     <string name="best_match_excluded">Not auto-played: %1$s</string>
     <string name="stream_hold_for_options">Hold OK for Best match options</string>
@@ -471,7 +472,8 @@
     <string name="appearance_app_icon_picker_title">Choose App Icon &amp; Banner</string>
     <string name="appearance_app_icon_picker_subtitle">Each style includes a matching square icon and TV banner</string>
     <string name="appearance_app_icon_confirmation_title">Change App Icon?</string>
-    <string name="appearance_app_icon_confirmation_message">Changing to %1$s will close Fetch. The TV banner may require a device restart before it updates. Select OK to continue.</string>
+    <string name="appearance_app_icon_confirmation_message">Changing to %1$s will close Fetch. The TV banner may require a device restart before it updates.</string>
+    <string name="appearance_app_icon_confirmation_action">Change and close Fetch</string>
     <string name="appearance_app_icon_change_failed">The icon and banner could not be changed. Please try again.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Arctic Blue</string>
@@ -482,6 +484,7 @@
     <string name="appearance_font_and_language">Font and Language</string>
     <string name="appearance_font_and_language_subtitle">Choose the typeface and locale used throughout the app</string>
     <string name="cd_selected">Selected</string>
+    <string name="cd_selected_rank">Selected, choice %1$d</string>
     <string name="cd_card_options">Options</string>
 
     <string name="about_title">About</string>
@@ -693,6 +696,10 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_apply">Apply</string>
     <string name="sub_opacity">Opacity</string>
+    <string name="sub_color_preview_sample">Sample subtitle line</string>
+    <string name="cd_color_transparent">Transparent</string>
+    <string name="cd_color_swatch">Color %1$s</string>
+    <string name="cd_color_swatch_translucent">Color %1$s at %2$d%% opacity</string>
     <string name="action_none">None</string>
     <string name="action_back">Back</string>
     <string name="action_close">Close</string>
@@ -1114,6 +1121,8 @@
     <string name="layout_custom_poster_title">Custom Poster Source</string>
     <string name="layout_custom_poster_description">Provide a poster URL pattern from an external service. If a placeholder has no value for a given title, the original poster is used instead.</string>
     <string name="layout_custom_poster_clear">Clear</string>
+    <string name="layout_custom_poster_clear_confirm_title">Clear custom posters?</string>
+    <string name="layout_custom_poster_clear_confirm_message">The poster URL pattern and the screens it applies to are removed. You can’t undo this.</string>
     <string name="layout_custom_poster_active">✓ Custom poster source active</string>
     <string name="layout_custom_poster_qr">Configure via Phone</string>
     <string name="custom_poster_qr_instruction">Scan the QR code with your phone to paste a poster URL pattern</string>
@@ -1672,6 +1681,8 @@
     <string name="player_queue_cleared">Cleared the queue</string>
     <string name="player_live_watched">LIVE  %1$s</string>
     <string name="player_go_live">Go live</string>
+    <string name="player_live_behind">%1$s behind live</string>
+    <string name="player_live_at_edge">Live</string>
     <string name="player_via">via %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1767,6 +1778,11 @@
     <string name="subtitle_dialog_title">Subtitles</string>
     <string name="subtitle_loading_addon">Loading subtitles from addons\u2026</string>
     <string name="subtitle_no_addon">No addon subtitles available</string>
+    <string name="subtitle_addon_load_failed">Couldn\'t load addon subtitles</string>
+    <string name="subtitle_addon_retry">Retry</string>
+    <string name="subtitle_addon_selection_failed">Couldn\'t load that subtitle. Pick it again to retry.</string>
+    <string name="subtitle_all_languages">All languages (%1$d)</string>
+    <string name="subtitle_style_locked_ass">This subtitle brings its own style. Only Delay applies.</string>
     <string name="subtitle_reset_defaults">Reset Defaults</string>
     <string name="subtitle_tab_languages">Languages</string>
     <string name="subtitle_tab_delay">Delay</string>
@@ -2783,6 +2799,10 @@
     <string name="ranking_drop_undecodable">Skip streams this device can’t decode</string>
     <string name="ranking_drop_undecodable_sub">Based on the decoders, HDR formats and resolution this device reports</string>
     <string name="ranking_any">Any</string>
+    <string name="ranking_preferred_codec_sub">First choice highest</string>
+    <string name="ranking_conflict_quality">Preferred quality is above the maximum quality, so it is never reached.</string>
+    <string name="ranking_conflict_size">The minimum file size is above the maximum file size, so no file can match.</string>
+    <string name="ranking_conflict_preferred_size">Preferred file size is above the maximum file size.</string>
     <string name="ranking_no_limit">No limit</string>
     <string name="ranking_size_gb">%1$d GB</string>
     <string name="ranking_min_size">Minimum file size</string>
@@ -2922,6 +2942,11 @@
     <string name="playback_net_fetch_performance_mode">ExoPlayer Native Memory</string>
     <string name="playback_net_fetch_performance_mode_sub">Enable native off-heap allocator and scrubbing optimizations.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">This feature is not supported by your device.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Turn on ExoPlayer Native Memory?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Turn off ExoPlayer Native Memory?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Your buffer and network settings are replaced with this mode’s defaults. You can’t undo this.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Turn on</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Turn off</string>
     <string name="playback_buffer_custom">Custom Playback Buffers</string>
     <string name="playback_buffer_custom_sub">Override Media3’s default buffering with the values below. When off, the player uses Media3’s stock buffer durations and target size.</string>
     <string name="playback_buffer_header">Buffer</string>
@@ -2936,6 +2961,7 @@
     <string name="playback_buffer_after_rebuffer">Buffer After Rebuffer</string>
     <string name="playback_buffer_after_rebuffer_sub">How much content to buffer after playback stalls due to buffering. Higher values reduce repeated buffering interruptions.</string>
     <string name="playback_buffer_back">Back Buffer Duration</string>
+    <string name="playback_buffer_back_disabled_by_cache">Off while VOD Disk Cache is on: the disk cache keeps already-played content instead.</string>
     <string name="playback_buffer_back_sub">How much already-played content to keep in memory. Enables fast backward seeking without re-downloading. Set to 0 to disable and save memory.</string>
     <string name="playback_buffer_back_reserve">Reserves ~%1$dMB on top of Target Buffer. Raising Max Buffer Duration shrinks this without losing back-buffer time.</string>
     <string name="playback_buffer_managed">Managed Memory Budget</string>
@@ -3034,6 +3060,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Estimated memory usage: %1$d / %2$d MB</string>
+    <string name="playback_memory_status_safe">Within budget</string>
+    <string name="playback_memory_status_warning">Above the safe limit</string>
+    <string name="playback_memory_status_danger">Too high for this device</string>
     <string name="profile_default_name">Profile %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB Collection %1$d</string>

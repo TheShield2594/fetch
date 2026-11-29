@@ -458,6 +458,11 @@ fun ContentCard(
                             trailerFirstFrameRendered = false
                             isBackdropExpanded = false
                         },
+                        // A link that fails to play ends the preview, back to the artwork (#745).
+                        onError = {
+                            trailerFirstFrameRendered = false
+                            isBackdropExpanded = false
+                        },
                         onFirstFrameRendered = {
                             trailerFirstFrameRendered = true
                         },

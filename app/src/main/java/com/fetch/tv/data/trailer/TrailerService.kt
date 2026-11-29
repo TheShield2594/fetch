@@ -456,6 +456,17 @@ class TrailerService(
     }
 
     /**
+     * Forgets every cached source that plays [videoUrl]. Called when playback of it failed (an
+     * expired or refused link), so the next request resolves a fresh link instead of handing the
+     * dead one back until its cache entry times out (#745).
+     */
+    fun invalidatePlaybackSource(videoUrl: String) {
+        if (videoUrl.isBlank()) return
+        cache.entries.removeIf { it.value.videoUrl == videoUrl }
+        youtubeSourceCache.entries.removeIf { it.value.playbackSource.videoUrl == videoUrl }
+    }
+
+    /**
      * Extracts the YouTube URL expiration timestamp from the `/expire/EPOCH/` path segment.
      */
     private fun extractUrlExpireInstant(source: TrailerPlaybackSource): Instant? {

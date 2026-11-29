@@ -2,7 +2,6 @@ package com.fetch.tv.ui.screens.settings
 
 import com.fetch.tv.ui.theme.FetchTheme
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,18 +16,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fetch.tv.R
 import com.fetch.tv.ui.screens.addon.QrCodeOverlay
+import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 
 @Composable
 fun LayoutSettingsContent(
@@ -39,16 +41,22 @@ fun LayoutSettingsContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val streamBadgeUiState by viewModel.streamBadgeUiState.collectAsStateWithLifecycle()
     val customPosterQrState by viewModel.customPosterQrState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val sections = visibleLayoutSections(
         essentialMode = essentialMode,
         focusedPosterHasOptions = uiState.focusedPosterHasOptions()
     )
     var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // The rows that open the QR views: focus goes back to them when a view closes.
+    val streamBadgeConfigureFocusRequester = remember { FocusRequester() }
+    val customPosterConfigureFocusRequester = remember { FocusRequester() }
+    var restoreFocusTo by remember { mutableStateOf<FocusRequester?>(null) }
+    val qrViewOpen = streamBadgeUiState.isQrModeActive || customPosterQrState.isActive
 
-    LaunchedEffect(streamBadgeUiState.serverError) {
-        val error = streamBadgeUiState.serverError ?: return@LaunchedEffect
-        Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(qrViewOpen, restoreFocusTo) {
+        val target = restoreFocusTo ?: return@LaunchedEffect
+        if (qrViewOpen) return@LaunchedEffect
+        target.requestFocusAfterFrames(frames = 1)
+        restoreFocusTo = null
     }
 
     Column(
@@ -116,6 +124,9 @@ fun LayoutSettingsContent(
                                     section = section,
                                     uiState = uiState,
                                     streamBadgeUiState = streamBadgeUiState,
+                                    customPosterQrState = customPosterQrState,
+                                    streamBadgeConfigureFocusRequester = streamBadgeConfigureFocusRequester,
+                                    customPosterConfigureFocusRequester = customPosterConfigureFocusRequester,
                                     viewModel = viewModel
                                 )
                             }
@@ -126,22 +137,35 @@ fun LayoutSettingsContent(
             }
         }
 
-        if (streamBadgeUiState.isQrModeActive) {
+    }
+
+    // Over the whole screen in a focusable popup, as the addon manager shows it: laid out in
+    // the page column, the scrim covered only part of the pane and the rail stayed focusable.
+    if (streamBadgeUiState.isQrModeActive) {
+        Popup(properties = PopupProperties(focusable = true)) {
             QrCodeOverlay(
                 qrBitmap = streamBadgeUiState.qrCodeBitmap,
                 serverUrl = streamBadgeUiState.serverUrl,
                 instruction = stringResource(R.string.stream_badge_qr_instruction),
-                onClose = viewModel::stopStreamBadgeQrMode,
+                onClose = {
+                    restoreFocusTo = streamBadgeConfigureFocusRequester
+                    viewModel.stopStreamBadgeQrMode()
+                },
                 qrSize = 168.dp
             )
         }
+    }
 
-        if (customPosterQrState.isActive) {
+    if (customPosterQrState.isActive) {
+        Popup(properties = PopupProperties(focusable = true)) {
             QrCodeOverlay(
                 qrBitmap = customPosterQrState.qrCodeBitmap,
                 serverUrl = customPosterQrState.serverUrl,
                 instruction = stringResource(R.string.custom_poster_qr_instruction),
-                onClose = viewModel::stopCustomPosterQrMode,
+                onClose = {
+                    restoreFocusTo = customPosterConfigureFocusRequester
+                    viewModel.stopCustomPosterQrMode()
+                },
                 qrSize = 168.dp
             )
         }
@@ -153,6 +177,9 @@ private fun LayoutSectionContent(
     section: LayoutSection,
     uiState: LayoutSettingsUiState,
     streamBadgeUiState: StreamBadgeSettingsUiState,
+    customPosterQrState: CustomPosterQrState,
+    streamBadgeConfigureFocusRequester: FocusRequester,
+    customPosterConfigureFocusRequester: FocusRequester,
     viewModel: LayoutSettingsViewModel
 ) {
     val onEvent: (LayoutSettingsEvent) -> Unit = viewModel::onEvent
@@ -166,7 +193,9 @@ private fun LayoutSectionContent(
         LayoutSection.CUSTOM_POSTERS -> LayoutCustomPosterSection(
             uiState = uiState,
             onEvent = onEvent,
-            onConfigureViaPhone = viewModel::startCustomPosterQrMode
+            onConfigureViaPhone = viewModel::startCustomPosterQrMode,
+            configureError = customPosterQrState.serverError,
+            configureFocusRequester = customPosterConfigureFocusRequester
         )
         LayoutSection.DETAIL_PAGE -> LayoutDetailPageSection(uiState, onEvent)
         LayoutSection.STREAMS -> LayoutStreamsSection(
@@ -174,7 +203,8 @@ private fun LayoutSectionContent(
             onShowFileSizeBadgesChange = viewModel::setShowFileSizeBadges,
             onShowAddonLogoChange = viewModel::setShowAddonLogo,
             onBadgePlacementSelected = viewModel::setStreamBadgePlacement,
-            onConfigureBadges = viewModel::startStreamBadgeQrMode
+            onConfigureBadges = viewModel::startStreamBadgeQrMode,
+            configureFocusRequester = streamBadgeConfigureFocusRequester
         )
     }
 }

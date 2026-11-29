@@ -210,34 +210,57 @@ class LiveTvRepository @Inject constructor(
             .flatten()
     }
 
+    /**
+     * Every channel of an addon catalog (#749): pages through it with `skip` until a page adds
+     * nothing new or [MAX_ADDON_CHANNELS] is reached, since an IPTV addon can list hundreds of
+     * channels. Ids are de-duplicated across pages, so the guide's keys stay unique. A failed
+     * first page is an error; a failed later page keeps what already loaded.
+     */
     private suspend fun addonChannels(source: LiveTvSource.AddonCatalog): List<LiveTvChannel> {
         val addon = source.addon
         val catalog = source.catalog
-        val result = catalogRepository.getCatalog(
-            addonBaseUrl = addon.baseUrl,
-            addonId = addon.id,
-            addonName = addon.displayName,
-            catalogId = catalog.id,
-            catalogName = catalog.name,
-            type = catalog.apiType,
-            supportsSkip = catalog.extra.any { it.name.equals("skip", ignoreCase = true) },
-            skipStep = catalog.pageSize ?: DEFAULT_PAGE_SIZE
-        ).first { it !is NetworkResult.Loading }
-        val row = when (result) {
-            is NetworkResult.Success -> result.data
-            is NetworkResult.Error -> throw IllegalStateException(result.message)
-            NetworkResult.Loading -> return emptyList()
+        val supportsSkip = catalog.extra.any { it.name.equals("skip", ignoreCase = true) }
+        val pageSize = catalog.pageSize ?: DEFAULT_PAGE_SIZE
+        val channels = LinkedHashMap<String, LiveTvChannel>()
+        var skip = 0
+        var firstPage = true
+        while (true) {
+            val result = catalogRepository.getCatalog(
+                addonBaseUrl = addon.baseUrl,
+                addonId = addon.id,
+                addonName = addon.displayName,
+                catalogId = catalog.id,
+                catalogName = catalog.name,
+                type = catalog.apiType,
+                skip = skip,
+                skipStep = pageSize,
+                supportsSkip = supportsSkip
+            ).first { it !is NetworkResult.Loading }
+            val row = when (result) {
+                is NetworkResult.Success -> result.data
+                is NetworkResult.Error -> if (firstPage) throw IllegalStateException(result.message) else break
+                NetworkResult.Loading -> break
+            }
+            firstPage = false
+            val before = channels.size
+            for (item in row.items) {
+                if (channels.size >= MAX_ADDON_CHANNELS) break
+                if (item.id.isBlank() || item.id in channels) continue
+                channels[item.id] = LiveTvChannel(
+                    sourceKey = source.key,
+                    videoId = item.id,
+                    type = item.rawType.ifBlank { catalog.apiType },
+                    name = item.name,
+                    logo = item.logo ?: item.poster,
+                    description = item.description
+                )
+            }
+            val more = supportsSkip && row.hasMore && row.nextSkip > skip &&
+                channels.size > before && channels.size < MAX_ADDON_CHANNELS
+            if (!more) break
+            skip = row.nextSkip
         }
-        return row.items.map { item ->
-            LiveTvChannel(
-                sourceKey = source.key,
-                videoId = item.id,
-                type = item.rawType.ifBlank { catalog.apiType },
-                name = item.name,
-                logo = item.logo ?: item.poster,
-                description = item.description
-            )
-        }
+        return channels.values.toList()
     }
 
     companion object {
@@ -246,6 +269,8 @@ class LiveTvRepository @Inject constructor(
         /** The Stremio type of live TV, and what a server channel is opened as. */
         const val LIVE_TYPE = "tv"
         private const val DEFAULT_PAGE_SIZE = 100
+        /** How many channels an addon catalog is paged up to (#749). */
+        internal const val MAX_ADDON_CHANNELS = 2_000
         private const val SERVER_PROBE_TIMEOUT_MS = 8_000L
         private const val RECORDINGS_LIMIT = 30
 

@@ -31,12 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.Border
@@ -77,12 +79,19 @@ fun LiveTvScreen(
     viewModel: LiveTvViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // The "now" marker moves on its own; the window itself is set when a source loads.
+    // The "now" marker moves on its own, and the guide moves on to the next half hour once the
+    // one it starts on has passed (#748), on resume (back from the player, say) or while showing.
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    LifecycleResumeEffect(viewModel) {
+        nowMs = System.currentTimeMillis()
+        viewModel.refreshGuideIfStale(nowMs)
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(viewModel) {
         while (true) {
             delay(30_000L)
             nowMs = System.currentTimeMillis()
+            viewModel.refreshGuideIfStale(nowMs)
         }
     }
 
@@ -132,6 +141,7 @@ fun LiveTvScreen(
                         onPlayChannel(channel)
                     },
                     onRetry = { state.selectedKey?.let(viewModel::select) },
+                    onRetryGuide = viewModel::retryGuide,
                     onPlayRecording = onPlayRecording,
                     modifier = Modifier.weight(1f)
                 )
@@ -146,6 +156,7 @@ private fun LiveTvGuide(
     nowMs: Long,
     onPlayChannel: (LiveTvChannel) -> Unit,
     onRetry: () -> Unit,
+    onRetryGuide: () -> Unit,
     onPlayRecording: (LiveTvRecording) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -170,6 +181,25 @@ private fun LiveTvGuide(
                 verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs),
                 contentPadding = PaddingValues(bottom = FetchTheme.spacing.xl)
             ) {
+                if (state.guideFailed) {
+                    item(key = "guide-failed") {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.live_tv_guide_failed),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = FetchTheme.colors.TextSecondary
+                            )
+                            FetchChip(
+                                label = stringResource(R.string.action_retry),
+                                selected = false,
+                                onClick = onRetryGuide
+                            )
+                        }
+                    }
+                }
                 item(key = "ruler") {
                     TimeRuler(state.windowStartMs, nowMs, gridWidth, dpPerMs)
                 }
@@ -196,7 +226,7 @@ private fun LiveTvGuide(
 
 @Composable
 private fun TimeRuler(windowStartMs: Long, nowMs: Long, gridWidth: Dp, dpPerMs: Float) {
-    val format = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
+    val format = rememberGuideTimeFormat()
     Row(Modifier.fillMaxWidth().height(LiveTvGuideTokens.rulerHeight)) {
         Spacer(Modifier.width(CHANNEL_COLUMN_WIDTH + FetchTheme.spacing.sm))
         Box(Modifier.width(gridWidth).fillMaxHeight()) {
@@ -279,7 +309,7 @@ private fun ChannelRow(
                 }
             } else {
                 val windowEnd = windowStartMs + LiveTvGuideWindow.WIDTH_MS
-                val format = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
+                val format = rememberGuideTimeFormat()
                 programs.forEach { program ->
                     val start = program.startMs.coerceAtLeast(windowStartMs)
                     val end = program.endMs.coerceAtMost(windowEnd)
@@ -307,6 +337,13 @@ private fun ChannelRow(
             }
         }
     }
+}
+
+/** Guide times in the system's 12- or 24-hour clock, not just the locale's (#748). */
+@Composable
+private fun rememberGuideTimeFormat(): DateFormat {
+    val context = LocalContext.current
+    return remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
 }
 
 @Composable

@@ -1136,7 +1136,7 @@ private fun audioTrackMatchesLanguage(track: TrackInfo, target: String): Boolean
     )
 }
 
-private fun trackMatchesLanguage(
+internal fun trackMatchesLanguage(
     name: String?,
     language: String?,
     trackId: String?,
@@ -1144,35 +1144,41 @@ private fun trackMatchesLanguage(
 ): Boolean {
     if (PlayerSubtitleUtils.matchesLanguageCode(language, target)) return true
     val normalizedTarget = PlayerSubtitleUtils.normalizeLanguageCode(target)
+    if (!PlayerSubtitleUtils.isUndeterminedLanguageTag(language)) {
+        // A real language tag is trusted over the title: "English (HI)" is not Hindi and
+        // "English DTS-ES" is not Spanish (#721). Only the Chinese script variant is read from
+        // the title, since "chi" tracks often carry "CHS" / "繁體" there.
+        return (normalizedTarget == "zh-cn" || normalizedTarget == "zh-tw") &&
+            PlayerSubtitleUtils.detectTrackLanguageVariant(language, name, trackId) == normalizedTarget
+    }
+    // Untagged track: match whole language names only, never a bare code inside the title.
+    return trackTitleNamesLanguage(listOfNotNull(name, trackId).joinToString(" "), target)
+}
+
+/**
+ * Whether an untagged track's title names [target]: the title reads as that language
+ * ("Spanish", "Português (Brasil)", "ENG"), or contains its display name as a whole word.
+ */
+private fun trackTitleNamesLanguage(title: String, target: String): Boolean {
+    if (title.isBlank()) return false
+    // Only a title that resolves to a known language counts ("HE-AAC" must not read as Hebrew).
+    val rawTitle = title.trim().lowercase(Locale.ROOT).replace('_', '-')
+    val normalizedTitle = PlayerSubtitleUtils.normalizeLanguageCode(title)
+    val titleIsLanguage = normalizedTitle != rawTitle ||
+        (rawTitle.length in 2..3 && rawTitle.all { it.isLetter() })
+    if (titleIsLanguage && PlayerSubtitleUtils.matchesLanguageCode(normalizedTitle, target)) return true
     val targetName = languageCodeToName(target).lowercase(Locale.ROOT)
-    val haystack = listOfNotNull(name, language, trackId)
-        .joinToString(" ")
-        .lowercase(Locale.ROOT)
-    return languageCodeAppearsInHaystack(haystack, normalizedTarget) ||
-        (targetName.isNotBlank() && haystack.contains(targetName))
+    return targetName.isNotBlank() &&
+        targetName != target.lowercase(Locale.ROOT) &&
+        languageCodeAppearsInHaystack(title.lowercase(Locale.ROOT), targetName)
 }
 
 internal fun PlayerRuntimeController.selectedAudioMatchesResolvedPreferredAudio(track: TrackInfo): Boolean {
     return mpvPreferredAudioLanguages.any { target -> audioTrackMatchesLanguage(track, target) }
 }
 
-private fun languageCodeAppearsInHaystack(haystack: String, normalizedTarget: String): Boolean {
-    if (normalizedTarget.isBlank()) return false
-    var searchFrom = 0
-    while (searchFrom <= haystack.length - normalizedTarget.length) {
-        val matchIndex = haystack.indexOf(normalizedTarget, startIndex = searchFrom)
-        if (matchIndex < 0) return false
-
-        val before = matchIndex - 1
-        val after = matchIndex + normalizedTarget.length
-        val startsAtBoundary = before < 0 || !haystack[before].isLetterOrDigit()
-        val endsAtBoundary = after >= haystack.length || !haystack[after].isLetterOrDigit()
-        if (startsAtBoundary && endsAtBoundary) return true
-
-        searchFrom = matchIndex + 1
-    }
-    return false
-}
+private fun languageCodeAppearsInHaystack(haystack: String, normalizedTarget: String): Boolean =
+    PlayerSubtitleUtils.containsWholeWord(haystack, normalizedTarget)
 
 private fun subtitleTrackMatchesSelectedAudioLanguage(
     subtitleTrack: TrackInfo,
@@ -1190,7 +1196,7 @@ private fun subtitleTrackMatchesSelectedAudioLanguage(
         selectedAudioTrack.language,
         selectedAudioTrack.trackId
     ).joinToString(" ").lowercase(Locale.ROOT)
-    return !subtitleLanguageName.isNullOrBlank() && audioHaystack.contains(subtitleLanguageName)
+    return !subtitleLanguageName.isNullOrBlank() && languageCodeAppearsInHaystack(audioHaystack, subtitleLanguageName)
 }
 
 internal fun selectedAudioTrackForSubtitleMatching(state: PlayerUiState): TrackInfo? {
@@ -1203,13 +1209,11 @@ internal fun selectedAudioLanguageTarget(track: TrackInfo): String? {
         ?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) }
         ?.let { return it }
 
-    val haystack = listOfNotNull(track.name, track.trackId)
-        .joinToString(" ")
-        .lowercase(Locale.ROOT)
+    // Untagged audio: read the language from the title, by whole names only, so
+    // "English DTS-ES 6.1" is English rather than Spanish (#721).
+    val title = listOfNotNull(track.name, track.trackId).joinToString(" ")
     return AVAILABLE_SUBTITLE_LANGUAGES.firstOrNull { language ->
-        val code = language.code.lowercase(Locale.ROOT)
-        val name = languageCodeToName(language.code).lowercase(Locale.ROOT)
-        languageCodeAppearsInHaystack(haystack, code) || (name.isNotBlank() && haystack.contains(name))
+        trackTitleNamesLanguage(title, language.code)
     }?.code
 }
 
@@ -1229,13 +1233,15 @@ internal fun List<Subtitle>.firstFullSubtitleFor(target: String): Subtitle? = fi
 
 private fun addonSubtitleMatchesLanguage(subtitle: Subtitle, target: String): Boolean {
     if (PlayerSubtitleUtils.matchesLanguageCode(subtitle.lang, target)) return true
+    // A real language tag is trusted; the id/url/addon-name fallback is only for untagged subtitles (#721).
+    if (!PlayerSubtitleUtils.isUndeterminedLanguageTag(subtitle.lang)) return false
     val normalizedTarget = PlayerSubtitleUtils.normalizeLanguageCode(target)
     val targetName = languageCodeToName(target).lowercase(Locale.ROOT)
     val haystack = listOf(subtitle.lang, subtitle.id, subtitle.url, subtitle.addonName)
         .joinToString(" ")
         .lowercase(Locale.ROOT)
     return languageCodeAppearsInHaystack(haystack, normalizedTarget) ||
-        (targetName.isNotBlank() && haystack.contains(targetName))
+        (targetName.isNotBlank() && languageCodeAppearsInHaystack(haystack, targetName))
 }
 
 private fun addonSubtitleMatchesSelectedAudioLanguage(
@@ -1254,7 +1260,7 @@ private fun addonSubtitleMatchesSelectedAudioLanguage(
         selectedAudioTrack.language,
         selectedAudioTrack.trackId
     ).joinToString(" ").lowercase(Locale.ROOT)
-    return !subtitleLanguageName.isNullOrBlank() && audioHaystack.contains(subtitleLanguageName)
+    return !subtitleLanguageName.isNullOrBlank() && languageCodeAppearsInHaystack(audioHaystack, subtitleLanguageName)
 }
 
 internal fun PlayerRuntimeController.findBrazilianPortugueseInGenericPtTracks(
@@ -1402,7 +1408,14 @@ internal fun PlayerRuntimeController.tryAutoSelectPreferredSubtitleFromAvailable
         Log.d(PlayerRuntimeController.TAG, "AUTO_SUB stop: server is burning in a subtitle")
         return
     }
-    val state = _uiState.value
+    // Addon subtitles that already failed on this stream are not picked again (#716).
+    val state = _uiState.value.let { current ->
+        if (failedAutoAddonSubtitleUrls.isEmpty()) {
+            current
+        } else {
+            current.copy(addonSubtitles = current.addonSubtitles.filterNot { it.url in failedAutoAddonSubtitleUrls })
+        }
+    }
     val preferredTargets = subtitleLanguageTargets()
     val primaryTarget = preferredTargets.firstOrNull()
 

@@ -94,4 +94,16 @@ internal object AutoSyncPreferences {
             return true
         }
     }
+
+    /**
+     * Forgets [sessionKey]'s startup run when its player is released, so a rebuild of the same
+     * stream (error recovery, libass switch, Dolby Vision fallback) can sync again (#723).
+     */
+    fun releaseStartupRun(sessionKey: Int) {
+        synchronized(lock) {
+            if (lastStartupSessionKey != sessionKey) return
+            lastStartupSessionKey = null
+            lastStartupPlaybackKey = null
+        }
+    }
 }

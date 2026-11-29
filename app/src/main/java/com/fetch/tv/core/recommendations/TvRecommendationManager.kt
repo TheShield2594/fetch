@@ -30,7 +30,8 @@ class TvRecommendationManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val programBuilder: ProgramBuilder,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
-    private val launcherExposureGate: LauncherExposureGate
+    private val launcherExposureGate: LauncherExposureGate,
+    private val watchNextDismissals: WatchNextDismissals
 ) {
 
     private val mutex = Mutex()
@@ -93,9 +94,16 @@ class TvRecommendationManager @Inject constructor(
             withContext(Dispatchers.IO) {
                 try {
                     val posterPattern = recommendationPosterPattern()
-                    val decorated = published.withCustomPosterArt(posterPattern)
+                    val existingRows = programBuilder.getAllWatchNextRows()
+                    // A row the user removed from the launcher stays with browsable = 0. Remember
+                    // the title and stop publishing it until it is played again in Fetch (#738).
+                    watchNextDismissals.addAll(removedWatchNextContentIds(existingRows))
+                    val dismissed = watchNextDismissals.all()
+                    val decorated = published
+                        .filter { it.contentId !in dismissed }
+                        .withCustomPosterArt(posterPattern)
                     val currentInternalIds = decorated.map { programBuilder.watchNextId(it) }.toSet()
-                    val existingInternalIds = programBuilder.getAllWatchNextInternalIds()
+                    val existingInternalIds = existingRows.mapTo(mutableSetOf()) { it.internalId }
 
                     // Remove only stale programs that are no longer in CW
                     (existingInternalIds - currentInternalIds).forEach { staleId ->
@@ -180,6 +188,11 @@ class TvRecommendationManager @Inject constructor(
                 }
                 val decorated = progress.withCustomPosterArt(recommendationPosterPattern())
                 val id = programBuilder.watchNextId(decorated)
+                // Playing a title again in Fetch is what brings back a row the user removed
+                // from the launcher (#738).
+                if (watchNextDismissals.remove(decorated.contentId)) {
+                    syncedFingerprints.remove(id)
+                }
                 val newFingerprint = ProgramFingerprint(
                     title = decorated.name,
                     position = decorated.position,
@@ -205,8 +218,12 @@ class TvRecommendationManager @Inject constructor(
                 }
 
                 val program = programBuilder.buildWatchNextProgram(decorated)
-                programBuilder.upsertWatchNextProgram(program, id)
+                programBuilder.upsertWatchNextProgram(program, id, replaceRemoved = true)
                 syncedFingerprints[id] = newFingerprint
+                // One row per title: the previous episode's row goes when the next one goes up,
+                // instead of both showing until the next full sync prunes it.
+                programBuilder.removeWatchNextByContentId(decorated.contentId, exceptInternalId = id)
+                    .forEach { syncedFingerprints.remove(it) }
             } catch (e: Exception) {
                 Log.w(TAG, "updateSingleWatchNextProgram failed", e)
             }

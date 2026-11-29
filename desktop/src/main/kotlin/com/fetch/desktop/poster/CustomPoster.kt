@@ -12,12 +12,12 @@ enum class CustomPosterScreen(val key: String, val label: String) {
     LIBRARY("library", "Library"),
     SEARCH("search", "Search"),
     DETAILS("details", "Details screen"),
-    /** The TV's launcher rows; kept so a synced choice survives, not shown here. */
-    TV_RECOMMENDATIONS("tv_recommendations", "TV recommendations");
+    /** The TV's launcher rows (Watch Next): offered here as on the TV, as the setting syncs to it. */
+    TV_RECOMMENDATIONS("tv_recommendations", "TV recommendations (on the TV)");
 
     companion object {
-        /** The screens the desktop has. */
-        val shown: List<CustomPosterScreen> = entries - TV_RECOMMENDATIONS
+        /** The screens "Apply to" offers: the TV's seven (#894), so none is changed here unseen. */
+        val shown: List<CustomPosterScreen> = entries
 
         /**
          * The stored screens after "Apply to" picks [picked] of [shown], from [stored] (null: every

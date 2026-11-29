@@ -112,15 +112,21 @@ private fun PasswordSignInDialog(state: AppState, kind: ServerKind, onDone: () -
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val busy = state.servers.signingIn
+    // Enter in any field signs in, as the button does (#892).
+    val signIn = {
+        if (!busy && address.isNotBlank() && user.isNotBlank()) {
+            state.servers.signIn(kind, address.trim(), user.trim(), password) { ok -> if (ok) onDone() }
+        }
+    }
     AlertDialog(
         onDismissRequest = { if (!busy) onDone() },
         containerColor = FetchPalette.SurfaceRaised,
         title = { Text(tr("Add %1\$s", kind.label), color = Color.White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(420.dp)) {
-                DialogField(tr("Server address"), address, { address = it }, placeholder = "http://192.168.1.10:8096", modifier = Modifier.focusRequester(focus))
-                DialogField(tr("User name"), user, { user = it })
-                DialogField(tr("Password"), password, { password = it }, secret = true)
+                DialogField(tr("Server address"), address, { address = it }, placeholder = "http://192.168.1.10:8096", modifier = Modifier.focusRequester(focus), onEnter = signIn)
+                DialogField(tr("User name"), user, { user = it }, onEnter = signIn)
+                DialogField(tr("Password"), password, { password = it }, secret = true, onEnter = signIn)
                 state.servers.signInError?.let { Text(it, color = FetchPalette.Error, fontSize = 14.sp) }
                 if (busy) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -131,9 +137,7 @@ private fun PasswordSignInDialog(state: AppState, kind: ServerKind, onDone: () -
             }
         },
         confirmButton = {
-            PrimaryButton("Sign in", icon = null, enabled = !busy && address.isNotBlank() && user.isNotBlank(), onClick = {
-                state.servers.signIn(kind, address.trim(), user.trim(), password) { ok -> if (ok) onDone() }
-            })
+            PrimaryButton("Sign in", icon = null, enabled = !busy && address.isNotBlank() && user.isNotBlank(), onClick = signIn)
         },
         dismissButton = { SecondaryButton("Cancel", onClick = onDone, enabled = !busy) }
     )
@@ -146,7 +150,8 @@ private fun DialogField(
     onChange: (String) -> Unit,
     placeholder: String = "",
     secret: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEnter: () -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = FetchPalette.TextSecondary, fontSize = 13.sp)
@@ -166,6 +171,7 @@ private fun DialogField(
             },
             modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
                 .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
+                .onEnterKey(onEnter)
         )
     }
 }

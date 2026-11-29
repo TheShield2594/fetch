@@ -9,6 +9,7 @@
     <string name="live_tv_no_channels">Ta vir trenutno nima kanalov.</string>
     <string name="live_tv_on_now">V živo</string>
     <string name="live_tv_recordings">Posnetki</string>
+    <string name="live_tv_guide_failed">Programskega vodnika ni bilo mogoče naložiti.</string>
     <string name="player_go_live">V živo</string>
     <string name="layout_live_tv">TV v živo</string>
     <string name="layout_live_tv_sub">Prikaži TV v živo v stranski vrstici, z vodnikom po kanalih v živo.</string>

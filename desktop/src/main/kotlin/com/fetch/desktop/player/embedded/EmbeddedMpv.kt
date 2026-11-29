@@ -184,6 +184,9 @@ class EmbeddedMpv private constructor(
     /** Whether the file [load] started has loaded, so a late subtitle goes straight to mpv. */
     private var fileLoaded = false
     private val subtitleLock = Any()
+    /** `sub-add` requests mpv hasn't answered yet, by reply id, each held as its file and flags. */
+    private val subAddsInFlight = java.util.concurrent.ConcurrentHashMap<Long, String>()
+    private val nextReplyId = java.util.concurrent.atomic.AtomicLong(0)
     /** The link [load] last opened, for a clearer message when it fails (yt-dlp missing). */
     @Volatile private var loadedUrl: String? = null
 
@@ -387,16 +390,37 @@ class EmbeddedMpv private constructor(
         if (urls.isEmpty()) return
         synchronized(subtitleLock) {
             if (fileLoaded) {
-                urls.forEach { command("sub-add", it, "auto") }
+                urls.forEach { subAdd(it, "auto") }
             } else {
                 pendingSubtitles = pendingSubtitles + urls
             }
         }
     }
 
-    /** Adds a subtitle file (an addon's) and shows it. */
+    /**
+     * Adds a subtitle file (an addon's) and shows it. Asynchronous (#756): mpv fetches an http
+     * file inside `sub-add`, which used to freeze the window until a slow addon answered. The
+     * track appears (and is selected) through `track-list` once mpv has it; picking the same file
+     * again while it is still being fetched is ignored.
+     */
     fun addSubtitle(url: String, title: String?, lang: String?) {
-        command("sub-add", url, "select", title ?: lang ?: "Addon", lang ?: "")
+        subAdd(url, "select", title ?: lang ?: "Addon", lang ?: "")
+    }
+
+    /**
+     * `sub-add [url] [args]` without waiting for mpv to fetch the file (#756): on the UI thread
+     * that froze the window, on the event thread it held up positions, auto-skip and Up Next.
+     */
+    private fun subAdd(url: String, vararg args: String) {
+        val id = nextReplyId.incrementAndGet()
+        val key = (listOf(url) + args).joinToString("\u0000")
+        // The same request already on its way (a second click on a slow addon's subtitle): one is enough.
+        synchronized(subAddsInFlight) {
+            if (key in subAddsInFlight.values) return
+            subAddsInFlight[id] = key
+        }
+        val result = native(-1) { mpv.mpv_command_async(ctx, id, StringArray(arrayOf("sub-add", url, *args))) }
+        if (result < 0) subAddsInFlight.remove(id)
     }
 
     /** How the picture fills the view: properties from [com.fetch.desktop.player.MpvArgs.fitProperties]. */
@@ -526,9 +550,10 @@ class EmbeddedMpv private constructor(
                         fileLoaded = true
                         val subtitles = pendingSubtitles
                         pendingSubtitles = emptyList()
-                        subtitles.forEach { command("sub-add", it, "auto") }
+                        subtitles.forEach { subAdd(it, "auto") }
                     }
                 }
+                LibMpv.EVENT_COMMAND_REPLY -> subAddsInFlight.remove(event.reply_userdata)
                 LibMpv.EVENT_PLAYBACK_RESTART -> ui { buffering = false }
                 LibMpv.EVENT_END_FILE -> {
                     val end = event.data?.let { MpvEventEndFile(it) }

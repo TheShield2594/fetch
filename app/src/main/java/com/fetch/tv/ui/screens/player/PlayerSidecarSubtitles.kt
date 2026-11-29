@@ -7,6 +7,8 @@ package com.fetch.tv.ui.screens.player
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.widget.Toast
+import kotlinx.coroutines.flow.update
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -165,6 +167,7 @@ internal fun PlayerRuntimeController.startSidecarAddonSubtitle(
                     view.setTag(R.id.player_view_sidecar_generation_tag, null)
                     view.setCues(emptyList())
                 }
+                onAddonSubtitleAttachFailed(subtitle)
                 return@launch
             }
 
@@ -196,9 +199,31 @@ internal fun PlayerRuntimeController.startSidecarAddonSubtitle(
                 view.setCues(emptyList())
             }
             // Intentionally no attachAddonSubtitleViaMediaReload — keeps A/V buffer intact.
+            // An AutoSync-fed body failing is AutoSync's to handle: it retries the plain download.
+            if (rawBodyLoader == null) onAddonSubtitleAttachFailed(subtitle)
         }
     }
     return true
+}
+
+private val addonSubtitleFailureToastHandler = Handler(Looper.getMainLooper())
+
+/**
+ * [subtitle] could not be downloaded, parsed or attached (#716). It no longer shows as selected,
+ * so the panel drops its mark and picking it again retries; the user is told. When it was picked
+ * automatically, auto-selection moves on to the next matching subtitle.
+ */
+internal fun PlayerRuntimeController.onAddonSubtitleAttachFailed(subtitle: Subtitle) {
+    if (_uiState.value.selectedAddonSubtitle?.url == subtitle.url) {
+        _uiState.update { it.copy(selectedAddonSubtitle = null) }
+    }
+    addonSubtitleFailureToastHandler.post {
+        Toast.makeText(context, context.getString(R.string.subtitle_addon_selection_failed), Toast.LENGTH_SHORT).show()
+    }
+    if (!isUserExplicitSubtitleSelection && failedAutoAddonSubtitleUrls.add(subtitle.url)) {
+        autoSubtitleSelected = false
+        tryAutoSelectPreferredSubtitleFromAvailableTracks()
+    }
 }
 
 /** Identifies one attachment of [url]; changes whenever the sidecar restarts or stops. */

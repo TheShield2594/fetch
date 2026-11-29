@@ -87,6 +87,7 @@ fun ThemeSettingsContent(
     var showCustomThemeDialog by remember { mutableStateOf(false) }
     var restoreCustomThemeFocus by remember { mutableStateOf(false) }
     var appIconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
+    var lastPickedAppIcon by remember { mutableStateOf<AppIconOption?>(null) }
     var pendingLanguageRestart by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
@@ -187,9 +188,11 @@ fun ThemeSettingsContent(
                                         viewModel.onEvent(ThemeSettingsEvent.SelectTheme(theme))
                                     }
                                 },
+                                // The chip selected now, not the one selected on entry, so coming
+                                // back to the page lands on the current theme (#887).
                                 modifier = if (
                                     uiState.themesLoaded &&
-                                    theme == initialTheme &&
+                                    theme == uiState.selectedTheme &&
                                     initialFocusRequester != null
                                 ) {
                                     Modifier.focusRequester(initialFocusRequester)
@@ -355,13 +358,17 @@ fun ThemeSettingsContent(
             onSelected = { option ->
                 viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
                 if (option != appIconState.selected) {
+                    lastPickedAppIcon = option
                     appIconConfirmation = option
                 }
             },
             onDismiss = {
                 viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
+                lastPickedAppIcon = null
                 showAppIconDialog = false
-            }
+            },
+            // Cancelling the confirmation re-opens the picker on the icon just chosen, not the old one.
+            focusOption = lastPickedAppIcon ?: appIconState.selected
         )
     }
 

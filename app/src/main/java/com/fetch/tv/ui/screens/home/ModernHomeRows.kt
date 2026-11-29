@@ -126,6 +126,8 @@ import com.fetch.tv.ui.components.continueWatchingUsesEpisodeThumbnails
 import com.fetch.tv.ui.components.MonochromePosterPlaceholder
 import com.fetch.tv.ui.components.TrailerPlayer
 import com.fetch.tv.ui.components.WatchedMarker
+import com.fetch.tv.ui.components.fetchReadyDot
+import com.fetch.tv.ui.theme.FetchContentColors
 import com.fetch.tv.ui.components.placeholderCardShimmer
 import com.fetch.tv.ui.components.LightweightCard
 import com.fetch.tv.ui.components.rememberPlaceholderShimmerOffsetState
@@ -1443,12 +1445,24 @@ private fun ModernCarouselCard(
             } else {
                 item.title
             },
-            stateDescription = if (isWatched) stringResource(R.string.episodes_cd_watched) else null
+            stateDescription = listOfNotNull(
+                stringResource(R.string.episodes_cd_watched).takeIf { isWatched },
+                stringResource(R.string.library_card_ready).takeIf { isReady }
+            ).joinToString(", ").ifBlank { null }
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(cardShape)
+                    // The dot "Ready tonight" points to: this title starts at once (#796).
+                    .fetchReadyDot(
+                        visible = isReady,
+                        diameter = FetchTheme.spacing.sm,
+                        inset = FetchTheme.spacing.sm,
+                        ringWidth = FetchTheme.strokes.hairline,
+                        color = FetchContentColors.readyDot,
+                        ringColor = FetchTheme.colors.Scrim
+                    )
             ) {
                 val drawsBottomScrim = hasLandscapeLogo || showsFallbackTitle
                 val mediaLayerModifier = remember(drawsBottomScrim) {
@@ -1543,6 +1557,9 @@ private fun ModernCarouselCard(
                                 trailerAudioUrl = trailerPreviewAudioUrl,
                                 isPlaying = true,
                                 onEnded = onTrailerEnded,
+                                // A link that fails to play ends the preview, back to the
+                                // artwork instead of a black card (#745).
+                                onError = { onTrailerEnded() },
                                 onFirstFrameRendered = { trailerFirstFrameRendered = true },
                                 muted = focusedPosterBackdropTrailerMuted,
                                 cropToFill = com.fetch.tv.ui.components.LocalTrailerCropToFill.current,

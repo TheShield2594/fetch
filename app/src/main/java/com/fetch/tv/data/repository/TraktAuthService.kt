@@ -35,6 +35,8 @@ sealed interface TraktTokenPollResult {
     data class SlowDown(val pollIntervalSeconds: Int) : TraktTokenPollResult
     data class Approved(val username: String?) : TraktTokenPollResult
     data class Failed(val reason: String) : TraktTokenPollResult
+    /** The poll never reached Trakt; the device code is still good, so the caller may poll again. */
+    data class NetworkError(val reason: String) : TraktTokenPollResult
 }
 
 @Singleton
@@ -234,7 +236,7 @@ class TraktAuthService @Inject constructor(
                 )
             )
         } catch (e: IOException) {
-            return TraktTokenPollResult.Failed(context.getString(R.string.trakt_error_network_will_retry))
+            return TraktTokenPollResult.NetworkError(context.getString(R.string.trakt_error_network_will_retry))
         }
 
         val tokenBody = response.body()

@@ -113,12 +113,16 @@ class LayoutExtrasLogicTest {
     @Test
     fun `apply to keeps the TV's recommendation rows and goes back to every screen (#894)`() {
         val tv = CustomPosterScreen.TV_RECOMMENDATIONS.key
+        // Offered as on the TV, so it is never changed here without being seen.
+        assertEquals(CustomPosterScreen.entries, CustomPosterScreen.shown)
         val withoutHome = CustomPosterScreen.shown - CustomPosterScreen.HOME
         val first = CustomPosterScreen.applyTo(null, withoutHome)
-        assertEquals(withoutHome.map { it.key }.toSet() + tv, first)
+        assertEquals(withoutHome.map { it.key }.toSet(), first)
+        assertEquals(true, first?.contains(tv))
         assertNull(CustomPosterScreen.applyTo(first, CustomPosterScreen.shown))
-        // Turned off on the TV: stays off, so every desktop screen isn't "all".
-        val tvOff = setOf("home", "library")
-        assertEquals(CustomPosterScreen.shown.map { it.key }.toSet(), CustomPosterScreen.applyTo(tvOff, CustomPosterScreen.shown))
+        // Turned off for the TV's rows only: just that one is off.
+        val tvOff = CustomPosterScreen.applyTo(null, CustomPosterScreen.shown - CustomPosterScreen.TV_RECOMMENDATIONS)
+        assertEquals(CustomPosterScreen.entries.map { it.key }.toSet() - tv, tvOff)
+        assertEquals(emptySet<String>(), CustomPosterScreen.applyTo(tvOff, emptyList()))
     }
 }

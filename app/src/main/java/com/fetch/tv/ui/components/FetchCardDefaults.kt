@@ -9,11 +9,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.tv.material3.Border
 import com.fetch.tv.ui.theme.FetchComponents
 import com.fetch.tv.ui.theme.FetchStrokes
@@ -70,3 +73,26 @@ fun Modifier.fetchCardProgress(progress: Float, fillColor: Color): Modifier = th
             }
         }
     }
+
+/**
+ * Home's ready dot: a [color] dot in the card's top start corner, ringed in [ringColor] so it
+ * reads over bright artwork, on a title whose Best match is saved and fresh, so it starts at once.
+ * Drawn over the content rather than composed, like [fetchCardProgress]. The card states "Ready"
+ * for TalkBack itself.
+ */
+fun Modifier.fetchReadyDot(
+    visible: Boolean,
+    diameter: Dp,
+    inset: Dp,
+    ringWidth: Dp,
+    color: Color,
+    ringColor: Color
+): Modifier = if (!visible) this else drawWithContent {
+    drawContent()
+    val radius = diameter.toPx() / 2f
+    val offset = inset.toPx() + radius
+    val x = if (layoutDirection == LayoutDirection.Rtl) size.width - offset else offset
+    val center = Offset(x, offset)
+    drawCircle(color = ringColor, radius = radius + ringWidth.toPx(), center = center)
+    drawCircle(color = color, radius = radius, center = center)
+}

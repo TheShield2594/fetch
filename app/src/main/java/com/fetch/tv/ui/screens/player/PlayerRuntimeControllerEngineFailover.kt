@@ -41,6 +41,7 @@ internal fun PlayerRuntimeController.maybeAutoSwitchInternalPlayerOnStartupError
 
     val switchingToMpv = targetEngine == InternalPlayerEngine.MVP_PLAYER
     pendingMpvHardRestartOnNextAttach = switchingToMpv
+    runtimeInternalPlayerEngineOverrideIsManual = false
     releasePlayer(flushPlaybackState = false)
     initializePlayer(
         url = currentStreamUrl,
@@ -93,6 +94,7 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(targetEngine: 
     val switchingToMpv = targetEngine == InternalPlayerEngine.MVP_PLAYER
     pendingMpvHardRestartOnNextAttach = switchingToMpv
 
+    runtimeInternalPlayerEngineOverrideIsManual = true
     releasePlayer(flushPlaybackState = true)
     initializePlayer(
         url = currentStreamUrl,
@@ -631,4 +633,14 @@ private fun PlayerRuntimeController.findAddonSubtitleByTrackIdOrLanguage(
         }
     }
     return null
+}
+
+/**
+ * A new source starts on the user's own player again unless they switched engines by hand: a startup
+ * failover's engine was chosen for the stream that failed (#696). An episode switch keeps it, since it
+ * reuses the running player and the next episode is usually the same release.
+ */
+internal fun PlayerRuntimeController.clearFailoverEngineOverrideForNewStream() {
+    if (runtimeInternalPlayerEngineOverrideIsManual) return
+    runtimeInternalPlayerEngineOverride = null
 }

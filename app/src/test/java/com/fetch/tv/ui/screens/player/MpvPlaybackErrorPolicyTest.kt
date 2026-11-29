@@ -168,6 +168,51 @@ class MpvPlaybackErrorPolicyTest {
     }
 
     @Test
+    fun watchdog_slowFirstByteWaitsForTheOpenClockNotTheStallClock() {
+        // #731: no file-loaded and no demuxer-cache-duration yet, so there is no cache to watch.
+        val beforeOpen = advance(MpvStartupWatchdogPolicy.openTicksLimit - 1, demuxerOpen = false)
+        assertEquals(MpvStartupWatchdogPolicy.Action.Continue, beforeOpen.action)
+        assertEquals(0, beforeOpen.counters.stallTicks)
+        assertEquals(0, beforeOpen.counters.absoluteTicks)
+
+        val neverOpened = advance(MpvStartupWatchdogPolicy.openTicksLimit, demuxerOpen = false)
+        assertEquals(MpvStartupWatchdogPolicy.Action.StallTimeout, neverOpened.action)
+    }
+
+    @Test
+    fun watchdog_stallAndAbsoluteClocksStartAtTheOpen() {
+        var counters = advance(MpvStartupWatchdogPolicy.openTicksLimit - 1, demuxerOpen = false).counters
+        var step = MpvStartupWatchdogPolicy.Step(MpvStartupWatchdogPolicy.Action.Continue, counters)
+        var ticksAfterOpen = 0
+        while (step.action == MpvStartupWatchdogPolicy.Action.Continue) {
+            step = MpvStartupWatchdogPolicy.step(
+                MpvStartupWatchdogPolicy.Input(
+                    enabled = true,
+                    waitingForSurface = false,
+                    idleActive = false,
+                    cacheProgressing = false,
+                    counters = counters
+                )
+            )
+            counters = step.counters
+            ticksAfterOpen++
+        }
+        assertEquals(MpvStartupWatchdogPolicy.Action.StallTimeout, step.action)
+        assertEquals(MpvStartupWatchdogPolicy.stallTicksLimit, ticksAfterOpen)
+    }
+
+    @Test
+    fun watchdog_fullForwardCacheHoldsTheStallClock() {
+        val full = advance(MpvStartupWatchdogPolicy.absoluteTicksLimit - 1, cacheFull = true)
+        assertEquals(MpvStartupWatchdogPolicy.Action.Continue, full.action)
+        assertEquals(0, full.counters.stallTicks)
+
+        // Still no first frame with everything buffered past the absolute clock: stuck.
+        val stuck = advance(MpvStartupWatchdogPolicy.absoluteTicksLimit, cacheFull = true)
+        assertEquals(MpvStartupWatchdogPolicy.Action.AbsoluteTimeout, stuck.action)
+    }
+
+    @Test
     fun watchdog_pauseClearsAccumulatedTicks() {
         val partial = advance(10)
         val paused = MpvStartupWatchdogPolicy.step(
@@ -422,6 +467,8 @@ class MpvPlaybackErrorPolicyTest {
         waitingForSurface: Boolean = false,
         idleActive: Boolean = false,
         cacheProgressing: Boolean = false,
+        demuxerOpen: Boolean = true,
+        cacheFull: Boolean = false,
     ): MpvStartupWatchdogPolicy.Step {
         var counters = MpvStartupWatchdogPolicy.Counters()
         var step = MpvStartupWatchdogPolicy.Step(MpvStartupWatchdogPolicy.Action.Continue, counters)
@@ -432,7 +479,9 @@ class MpvPlaybackErrorPolicyTest {
                     waitingForSurface = waitingForSurface,
                     idleActive = idleActive,
                     cacheProgressing = cacheProgressing,
-                    counters = counters
+                    counters = counters,
+                    demuxerOpen = demuxerOpen,
+                    cacheFull = cacheFull
                 )
             )
             counters = step.counters

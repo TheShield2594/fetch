@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -85,6 +87,70 @@ private val TileShapes = listOf(
 )
 
 /**
+ * The Home folders editor's drafts (#892): the folder row being edited and the folder open in
+ * it, each with the version it started from. [AppState] keeps them, so a rail click, a settings
+ * search, another page or Esc doesn't lose them; Back steps out one level ([back]) and asks
+ * first when that level has changes.
+ */
+class CollectionEditorDrafts {
+    /** The folder row as it was when its editor opened (a new one, unsaved); null with no editor open. */
+    var original by mutableStateOf<Collection?>(null)
+        private set
+    var draft by mutableStateOf<Collection?>(null)
+    var folderOriginal by mutableStateOf<CollectionFolder?>(null)
+        private set
+    var folder by mutableStateOf<CollectionFolder?>(null)
+    /** Set while "Discard changes?" is asked: what Discard does. */
+    var confirmDiscard by mutableStateOf<(() -> Unit)?>(null)
+
+    val isOpen: Boolean get() = draft != null
+    val rowChanged: Boolean get() = draft != null && draft != original
+    val folderChanged: Boolean get() = folder != null && folder != folderOriginal
+
+    fun open(collection: Collection) {
+        closeFolder()
+        original = collection
+        draft = collection
+    }
+
+    fun openFolder(initial: CollectionFolder) {
+        folderOriginal = initial
+        folder = initial
+    }
+
+    fun closeFolder() {
+        folderOriginal = null
+        folder = null
+    }
+
+    fun close() {
+        closeFolder()
+        original = null
+        draft = null
+        confirmDiscard = null
+    }
+
+    /**
+     * Back from the editor (its arrow, Cancel, Esc): out of the folder, else out of the folder
+     * row, asking first when that level has unsaved changes. False when no editor is open.
+     */
+    fun back(): Boolean {
+        when {
+            folder != null -> if (folderChanged) confirmDiscard = { closeFolder() } else closeFolder()
+            draft != null -> if (rowChanged) confirmDiscard = { close() } else close()
+            else -> return false
+        }
+        return true
+    }
+}
+
+/** A local `var` read and written through [get] and [set] (an editor's field kept in [CollectionEditorDrafts]). */
+private class DraftSlot<T>(private val get: () -> T, private val set: (T) -> Unit) {
+    operator fun getValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>): T = get()
+    operator fun setValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>, value: T) = set(value)
+}
+
+/**
  * Settings › Content & Discovery › Collections, as the TV's Collections screen: make, edit,
  * reorder, pin and delete collections, and import or export them as the TV's JSON. Editing one
  * opens its editor in place.
@@ -92,15 +158,25 @@ private val TileShapes = listOf(
 @Composable
 fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
     val collections = state.collections
-    var editing by remember { mutableStateOf<Collection?>(null) }
+    val drafts = state.collectionDrafts
     var deleting by remember { mutableStateOf<Collection?>(null) }
     var importing by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
 
-    editing?.let { draft ->
-        CollectionEditor(state, draft, onDone = { saved ->
-            if (saved != null) collections.save(saved)
-            editing = null
+    drafts.confirmDiscard?.let { discard ->
+        AlertDialog(
+            onDismissRequest = { drafts.confirmDiscard = null },
+            containerColor = FetchPalette.SurfaceRaised,
+            title = { Text(tr("Discard changes?"), color = Color.White) },
+            text = { Text(tr("Your changes here haven't been saved."), color = FetchPalette.TextSecondary) },
+            confirmButton = { PrimaryButton("Discard", icon = null, onClick = { drafts.confirmDiscard = null; discard() }) },
+            dismissButton = { SecondaryButton("Keep editing", onClick = { drafts.confirmDiscard = null }) }
+        )
+    }
+    if (drafts.isOpen) {
+        CollectionEditor(state, drafts, onSave = { saved ->
+            collections.save(saved)
+            drafts.close()
         })
         return
     }
@@ -108,7 +184,7 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
     SettingsHeader(tr("Home folders"), onBack) {
         SecondaryButton("Import", onClick = { importing = true })
         if (collections.collections.isNotEmpty()) SecondaryButton("Export", onClick = { exporting = true })
-        PrimaryButton("New folder row", icon = FetchIcons.Add, onClick = { editing = CollectionEditing.newCollection(collections.newId()) })
+        PrimaryButton("New folder row", icon = FetchIcons.Add, onClick = { drafts.open(CollectionEditing.newCollection(collections.newId())) })
     }
     Text(
         "Home folders are rows of folders on Home; each folder opens a page of catalogs, TMDB, Trakt and your lists. " +
@@ -127,13 +203,13 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
                         ViewModes.first { it.value == c.viewMode }.label,
                         "Pinned to the top of Home".takeIf { c.pinToTop }
                     ).joinToString(" · "),
-                    onClick = { editing = c }
+                    onClick = { drafts.open(c) }
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { collections.move(c.id, -1) }, size = 34.dp, enabled = i > 0)
                         CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { collections.move(c.id, 1) }, size = 34.dp, enabled = i < collections.collections.lastIndex)
                         SecondaryButton(if (c.pinToTop) "Unpin" else "Pin to top", onClick = { collections.setPinned(c.id, !c.pinToTop) })
-                        SecondaryButton("Edit", onClick = { editing = c })
+                        SecondaryButton("Edit", onClick = { drafts.open(c) })
                         CircleIconButton(FetchIcons.Delete, "Delete", onClick = { deleting = c }, size = 34.dp)
                     }
                 }
@@ -157,7 +233,15 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
 
 @Composable
 private fun SettingsHeader(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Each level (the list, a folder row, a folder) opens at its header, where its Save/Cancel
+    // are, not at the scroll position the level before it had (#892).
+    val top = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { runCatching { top.bringIntoView() } }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.bringIntoViewRequester(top)
+    ) {
         CircleIconButton(FetchIcons.Back, "Back", onClick = onBack, size = 40.dp)
         Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         actions()
@@ -201,7 +285,7 @@ private fun ExportDialog(json: String, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("The TV's format: import it on a TV, the website or another computer."), color = FetchPalette.TextSecondary)
-                CollectionField(json, "", onChange = {}, singleLine = false, minHeight = 220, maxHeight = 360)
+                CollectionField(json, "", onChange = {}, singleLine = false, minHeight = 220, maxHeight = 360, readOnly = true)
             }
         },
         confirmButton = { PrimaryButton("Copy", icon = null, onClick = { clipboard.setText(AnnotatedString(json)); onDismiss() }) },
@@ -212,26 +296,25 @@ private fun ExportDialog(json: String, onDismiss: () -> Unit) {
 // --- Editing a collection ---
 
 @Composable
-private fun CollectionEditor(state: AppState, initial: Collection, onDone: (Collection?) -> Unit) {
-    var draft by remember(initial.id) { mutableStateOf(initial) }
-    var editingFolder by remember { mutableStateOf<CollectionFolder?>(null) }
+private fun CollectionEditor(state: AppState, drafts: CollectionEditorDrafts, onSave: (Collection) -> Unit) {
+    val initial = drafts.original ?: return
+    var draft by DraftSlot({ drafts.draft ?: initial }, { drafts.draft = it })
     var deletingFolder by remember { mutableStateOf<CollectionFolder?>(null) }
     val isNew = state.collections.find(initial.id) == null
 
-    editingFolder?.let { folder ->
-        FolderEditor(state, folder, onDone = { saved ->
-            if (saved != null) {
-                val index = draft.folders.indexOfFirst { it.id == saved.id }
-                draft = draft.copy(folders = if (index >= 0) draft.folders.toMutableList().also { it[index] = saved } else draft.folders + saved)
-            }
-            editingFolder = null
+    drafts.folderOriginal?.let { folder ->
+        FolderEditor(state, drafts, folder, onSave = { saved ->
+            val index = draft.folders.indexOfFirst { it.id == saved.id }
+            draft = draft.copy(folders = if (index >= 0) draft.folders.toMutableList().also { it[index] = saved } else draft.folders + saved)
+            drafts.closeFolder()
         })
         return
     }
 
-    SettingsHeader(if (isNew) tr("New folder row") else tr("Edit folder row"), onBack = { onDone(null) }) {
-        SecondaryButton("Cancel", onClick = { onDone(null) })
-        PrimaryButton("Save", icon = null, enabled = draft.folders.isNotEmpty(), onClick = { onDone(CollectionEditing.cleanCollection(draft)) })
+    // Back and Cancel ask first when there are changes (#892).
+    SettingsHeader(if (isNew) tr("New folder row") else tr("Edit folder row"), onBack = { drafts.back() }) {
+        SecondaryButton("Cancel", onClick = { drafts.back() })
+        PrimaryButton("Save", icon = null, enabled = draft.folders.isNotEmpty(), onClick = { onSave(CollectionEditing.cleanCollection(draft)) })
     }
     if (draft.folders.isEmpty()) Text(tr("Add a folder to save this folder row."), color = FetchPalette.TextMuted)
     SettingsSection("Folder row") {
@@ -247,19 +330,19 @@ private fun CollectionEditor(state: AppState, initial: Collection, onDone: (Coll
                 title = folder.title.ifBlank { "Untitled" },
                 description = folder.sources.joinToString(" · ") { CollectionSourceResolver.label(it, state.addons.toList()).first }
                     .ifBlank { "No sources" },
-                onClick = { editingFolder = folder }
+                onClick = { drafts.openFolder(folder) }
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     MiniTile(folder)
                     CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { draft = draft.copy(folders = CollectionEditing.move(draft.folders, i, -1)) }, size = 34.dp, enabled = i > 0)
                     CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { draft = draft.copy(folders = CollectionEditing.move(draft.folders, i, 1)) }, size = 34.dp, enabled = i < draft.folders.lastIndex)
-                    SecondaryButton("Edit", onClick = { editingFolder = folder })
+                    SecondaryButton("Edit", onClick = { drafts.openFolder(folder) })
                     CircleIconButton(FetchIcons.Delete, "Delete", onClick = { deletingFolder = folder }, size = 34.dp)
                 }
             }
         }
         SettingsRow("Add folder", "A tile on the row, opening a page of sources.", onClick = {
-            editingFolder = CollectionEditing.newFolder(state.collections.newId())
+            drafts.openFolder(CollectionEditing.newFolder(state.collections.newId()))
         }) { Icon(FetchIcons.Add, contentDescription = null, tint = FetchPalette.TextSecondary) }
     }
     deletingFolder?.let { f ->
@@ -294,13 +377,14 @@ private enum class CoverKind(val label: String) { IMAGE("Image"), EMOJI("Emoji")
 private enum class SourcePicker { CATALOG, TMDB, TRAKT, LOCAL, WEBSITE }
 
 @Composable
-private fun FolderEditor(state: AppState, initial: CollectionFolder, onDone: (CollectionFolder?) -> Unit) {
-    var folder by remember(initial.id) { mutableStateOf(initial) }
+private fun FolderEditor(state: AppState, drafts: CollectionEditorDrafts, initial: CollectionFolder, onSave: (CollectionFolder) -> Unit) {
+    var folder by DraftSlot({ drafts.folder ?: initial }, { drafts.folder = it })
+    // From the draft, so coming back to a kept draft shows its cover kind.
     var cover by remember(initial.id) {
         mutableStateOf(
             when {
-                !initial.coverImageUrl.isNullOrBlank() -> CoverKind.IMAGE
-                !initial.coverEmoji.isNullOrBlank() -> CoverKind.EMOJI
+                !folder.coverImageUrl.isNullOrBlank() -> CoverKind.IMAGE
+                !folder.coverEmoji.isNullOrBlank() -> CoverKind.EMOJI
                 else -> CoverKind.NONE
             }
         )
@@ -309,9 +393,9 @@ private fun FolderEditor(state: AppState, initial: CollectionFolder, onDone: (Co
     val catalogs = remember(state.activeAddons) { CollectionEditing.pickableCatalogs(state.activeAddons) }
     val isNew = folder.sources.isEmpty() && initial.title.isBlank()
 
-    SettingsHeader(if (isNew) tr("New folder") else tr("Edit folder"), onBack = { onDone(null) }) {
-        SecondaryButton("Cancel", onClick = { onDone(null) })
-        PrimaryButton("Done", icon = null, enabled = folder.sources.isNotEmpty(), onClick = { onDone(CollectionEditing.cleanFolder(folder)) })
+    SettingsHeader(if (isNew) tr("New folder") else tr("Edit folder"), onBack = { drafts.back() }) {
+        SecondaryButton("Cancel", onClick = { drafts.back() })
+        PrimaryButton("Done", icon = null, enabled = folder.sources.isNotEmpty(), onClick = { onSave(CollectionEditing.cleanFolder(folder)) })
     }
     Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
         FolderTile(CollectionEditing.cleanFolder(folder), onClick = {})
@@ -643,23 +727,25 @@ private fun TmdbPickerDialog(state: AppState, onAdd: (List<CollectionSource>, St
         } else {
             val searchable = type in setOf(TmdbCollectionSourceType.COMPANY, TmdbCollectionSourceType.COLLECTION, TmdbCollectionSourceType.PERSON, TmdbCollectionSourceType.DIRECTOR)
             if (searchable) {
+                val search = {
+                    if (query.isNotBlank() && !busy) scope.launch {
+                        busy = true
+                        error = null
+                        hits = runCatching {
+                            when (type) {
+                                TmdbCollectionSourceType.COMPANY -> tmdb.searchCompanies(query)
+                                TmdbCollectionSourceType.COLLECTION -> tmdb.searchCollections(query, language)
+                                else -> tmdb.searchPeople(query, language)
+                            }
+                        }.getOrElse { error = it.message; emptyList() }
+                        if (hits.isEmpty() && error == null) error = "Nothing found."
+                        busy = false
+                    }
+                    Unit
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { CollectionField(query, tr("Search TMDB"), onChange = { query = it }) }
-                    SecondaryButton("Search", enabled = query.isNotBlank() && !busy, onClick = {
-                        scope.launch {
-                            busy = true
-                            error = null
-                            hits = runCatching {
-                                when (type) {
-                                    TmdbCollectionSourceType.COMPANY -> tmdb.searchCompanies(query)
-                                    TmdbCollectionSourceType.COLLECTION -> tmdb.searchCollections(query, language)
-                                    else -> tmdb.searchPeople(query, language)
-                                }
-                            }.getOrElse { error = it.message; emptyList() }
-                            if (hits.isEmpty() && error == null) error = "Nothing found."
-                            busy = false
-                        }
-                    })
+                    Box(Modifier.weight(1f)) { CollectionField(query, tr("Search TMDB"), onChange = { query = it }, onEnter = search) }
+                    SecondaryButton("Search", enabled = query.isNotBlank() && !busy, onClick = search)
                 }
                 hits.take(12).forEach { hit ->
                     SearchHitRow(hit.name, hit.subtitle, hit.image) { add(type, hit.id, hit.name) }
@@ -734,8 +820,8 @@ private fun DiscoverFilters(tmdb: TmdbCollectionSources, language: String, media
         Box(Modifier.weight(1f)) { CollectionField(filters.releaseDateLte.orEmpty(), tr("Released until (YYYY-MM-DD)"), onChange = { onChange(filters.copy(releaseDateLte = it.trim().ifBlank { null })) }) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f)) { NumberField(filters.voteAverageGte?.toString(), tr("Rating at least (0–10)")) { onChange(filters.copy(voteAverageGte = it?.toDoubleOrNull())) } }
-        Box(Modifier.weight(1f)) { NumberField(filters.voteAverageLte?.toString(), tr("Rating at most")) { onChange(filters.copy(voteAverageLte = it?.toDoubleOrNull())) } }
+        Box(Modifier.weight(1f)) { NumberField(filters.voteAverageGte?.toString(), tr("Rating at least (0–10)"), decimal = true) { onChange(filters.copy(voteAverageGte = it?.toDoubleOrNull())) } }
+        Box(Modifier.weight(1f)) { NumberField(filters.voteAverageLte?.toString(), tr("Rating at most"), decimal = true) { onChange(filters.copy(voteAverageLte = it?.toDoubleOrNull())) } }
         Box(Modifier.weight(1f)) { NumberField(filters.voteCountGte?.toString(), tr("Votes at least")) { onChange(filters.copy(voteCountGte = it?.toIntOrNull())) } }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -747,10 +833,12 @@ private fun DiscoverFilters(tmdb: TmdbCollectionSources, language: String, media
     val chosen = ids(filters.withKeywords)
     if (chosen.isNotEmpty()) Text(tr("Keyword ids: %1\$s", chosen.joinToString(", ")), color = FetchPalette.TextMuted, fontSize = 13.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { CollectionField(keywordQuery, tr("Search keywords (\"time travel\")"), onChange = { keywordQuery = it }) }
-        SecondaryButton("Search", enabled = keywordQuery.isNotBlank(), onClick = {
-            scope.launch { keywordHits = runCatching { tmdb.searchKeywords(keywordQuery) }.getOrDefault(emptyList()) }
-        })
+        val searchKeywords = {
+            if (keywordQuery.isNotBlank()) scope.launch { keywordHits = runCatching { tmdb.searchKeywords(keywordQuery) }.getOrDefault(emptyList()) }
+            Unit
+        }
+        Box(Modifier.weight(1f)) { CollectionField(keywordQuery, tr("Search keywords (\"time travel\")"), onChange = { keywordQuery = it }, onEnter = searchKeywords) }
+        SecondaryButton("Search", enabled = keywordQuery.isNotBlank(), onClick = searchKeywords)
         if (chosen.isNotEmpty()) SecondaryButton("Clear", onClick = { onChange(filters.copy(withKeywords = null)) })
     }
     if (keywordHits.isNotEmpty()) {
@@ -810,17 +898,19 @@ private fun TraktPickerDialog(state: AppState, onAdd: (List<CollectionSource>, S
             mine.forEach { list -> SearchHitRow(list.name, list.itemCount?.let { "$it titles" }, null) { add(list.id, list.name, null) } }
         }
         Text(tr("PUBLIC LISTS"), style = OverlineStyle, color = FetchPalette.TextMuted, modifier = Modifier.padding(top = 6.dp))
+        val search = {
+            if (query.isNotBlank() && !busy) scope.launch {
+                busy = true
+                error = null
+                hits = runCatching { state.tracking.withTraktPublic { searchLists(it, query) }.orEmpty() }.getOrElse { error = it.message; emptyList() }
+                if (hits.isEmpty() && error == null) error = "No lists found."
+                busy = false
+            }
+            Unit
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { CollectionField(query, tr("Search Trakt lists"), onChange = { query = it }) }
-            SecondaryButton("Search", enabled = query.isNotBlank() && !busy, onClick = {
-                scope.launch {
-                    busy = true
-                    error = null
-                    hits = runCatching { state.tracking.withTraktPublic { searchLists(it, query) }.orEmpty() }.getOrElse { error = it.message; emptyList() }
-                    if (hits.isEmpty() && error == null) error = "No lists found."
-                    busy = false
-                }
-            })
+            Box(Modifier.weight(1f)) { CollectionField(query, tr("Search Trakt lists"), onChange = { query = it }, onEnter = search) }
+            SecondaryButton("Search", enabled = query.isNotBlank() && !busy, onClick = search)
         }
         hits.forEach { list ->
             SearchHitRow(list.name, listOfNotNull(list.owner?.let { "by $it" }, list.itemCount?.let { "$it titles" }).joinToString(" · "), list.cover) {
@@ -854,21 +944,47 @@ private fun LabeledField(label: String, value: String, placeholder: String, onCh
     }
 }
 
+/**
+ * What a number filter keeps of [raw] (#892): digits, and for a [decimal] one point at most, so
+ * "7..5" can't be typed only to be cleared without a word.
+ */
+internal fun numberFilterInput(raw: String, decimal: Boolean): String {
+    var point = false
+    return raw.filter { c ->
+        when {
+            c.isDigit() -> true
+            c == '.' && decimal && !point -> true.also { point = true }
+            else -> false
+        }
+    }
+}
+
 @Composable
-private fun NumberField(value: String?, placeholder: String, onChange: (String?) -> Unit) {
+private fun NumberField(value: String?, placeholder: String, decimal: Boolean = false, onChange: (String?) -> Unit) {
     var text by remember { mutableStateOf(value.orEmpty()) }
     CollectionField(text, placeholder, onChange = { raw ->
-        text = raw.filter { it.isDigit() || it == '.' }
+        text = numberFilterInput(raw, decimal)
         onChange(text.ifBlank { null })
     })
 }
 
+/** [onEnter] runs on Enter in a one-line field (a search); [readOnly] for text to copy (Export). */
 @Composable
-private fun CollectionField(value: String, placeholder: String, onChange: (String) -> Unit, singleLine: Boolean = true, minHeight: Int = 0, maxHeight: Int = 0) {
+private fun CollectionField(
+    value: String,
+    placeholder: String,
+    onChange: (String) -> Unit,
+    singleLine: Boolean = true,
+    minHeight: Int = 0,
+    maxHeight: Int = 0,
+    readOnly: Boolean = false,
+    onEnter: (() -> Unit)? = null
+) {
     BasicTextField(
         value = value,
         onValueChange = onChange,
         singleLine = singleLine,
+        readOnly = readOnly,
         textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
         cursorBrush = SolidColor(FetchPalette.Accent),
         decorationBox = { field ->
@@ -881,5 +997,6 @@ private fun CollectionField(value: String, placeholder: String, onChange: (Strin
             .then(if (minHeight > 0) Modifier.heightIn(min = minHeight.dp, max = if (maxHeight > 0) maxHeight.dp else 400.dp) else Modifier)
             .clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
             .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
+            .then(if (onEnter != null) Modifier.onEnterKey(onEnter) else Modifier)
     )
 }

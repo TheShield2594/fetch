@@ -389,9 +389,11 @@ class MetaDetailsViewModel @Inject constructor(
             MetaDetailsEvent.OnPlayButtonFocused -> handlePlayButtonFocused()
             MetaDetailsEvent.OnTrailerButtonClick -> handleTrailerButtonClick()
             MetaDetailsEvent.OnTrailerEnded -> handleTrailerEnded()
+            MetaDetailsEvent.OnTrailerPlaybackFailed -> handleTrailerPlaybackFailed()
             is MetaDetailsEvent.OnSharedTrailerSelected -> handleSharedTrailerSelected(event.trailer)
             MetaDetailsEvent.OnDismissSharedTrailer -> dismissSharedTrailerOverlay()
             MetaDetailsEvent.OnRetrySharedTrailer -> retrySharedTrailer()
+            MetaDetailsEvent.OnSharedTrailerPlaybackFailed -> handleSharedTrailerPlaybackFailed()
             MetaDetailsEvent.OnToggleMovieWatched -> toggleMovieWatched()
             is MetaDetailsEvent.OnToggleEpisodeWatched -> toggleEpisodeWatched(event.video)
             is MetaDetailsEvent.OnMarkSeasonWatched -> markSeasonWatched(event.season)
@@ -3118,6 +3120,22 @@ class MetaDetailsViewModel @Inject constructor(
         )
     }
 
+    /**
+     * The hero trailer's link failed to play (#745). Fall back to the backdrop rather than leave a
+     * black screen, say so when the user had asked for the trailer, and resolve a fresh link so
+     * the Trailer button works again.
+     */
+    private fun handleTrailerPlaybackFailed() {
+        val state = _uiState.value
+        val userStarted = state.isTrailerPlaying && state.showTrailerControls
+        handleTrailerEnded()
+        state.trailerUrl?.let(trailerService::invalidatePlaybackSource)
+        if (userStarted) {
+            showMessage(localizedContext.getString(R.string.detail_trailer_error), isError = true)
+        }
+        fetchTrailerUrl()
+    }
+
     private fun handleTrailerEnded() {
         trailerHasPlayed = true
         isPlayButtonFocused = false
@@ -3207,6 +3225,24 @@ class MetaDetailsViewModel @Inject constructor(
             val intent = Intent(Intent.ACTION_VIEW, url.toUri())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
+        }
+    }
+
+    /**
+     * The trailers-row overlay's link failed to play (#745): show the overlay's error with Retry,
+     * and forget the link so Retry resolves a fresh one.
+     */
+    private fun handleSharedTrailerPlaybackFailed() {
+        val state = _uiState.value
+        if (!state.isSharedTrailerOverlayVisible) return
+        state.sharedTrailerUrl?.let(trailerService::invalidatePlaybackSource)
+        _uiState.update {
+            it.copy(
+                isSharedTrailerLoading = false,
+                sharedTrailerUrl = null,
+                sharedTrailerAudioUrl = null,
+                sharedTrailerErrorMessage = localizedContext.getString(R.string.detail_trailer_error)
+            )
         }
     }
 

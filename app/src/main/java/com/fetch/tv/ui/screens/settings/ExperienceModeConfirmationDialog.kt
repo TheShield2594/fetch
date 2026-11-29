@@ -19,6 +19,7 @@ import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.domain.model.ExperienceMode
 import com.fetch.tv.ui.components.FetchDialog
+import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 
 @Composable
 internal fun ExperienceModeConfirmationDialog(
@@ -29,8 +30,9 @@ internal fun ExperienceModeConfirmationDialog(
     val isEssential = targetMode == ExperienceMode.ESSENTIAL
     val confirmFocusRequester = remember { FocusRequester() }
 
+    // The dialog is another window: wait for its content to attach, as the other dialogs do.
     LaunchedEffect(Unit) {
-        confirmFocusRequester.requestFocus()
+        confirmFocusRequester.requestFocusAfterFrames()
     }
 
     FetchDialog(

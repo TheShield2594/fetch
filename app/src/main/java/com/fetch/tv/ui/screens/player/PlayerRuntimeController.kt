@@ -337,6 +337,7 @@ class PlayerRuntimeController(
     val seekPreview: StateFlow<SeekPreviewState> = _seekPreview.asStateFlow()
 
     internal val liveWatchClock = LivePlaybackWatchClock()
+    internal val liveEdgeTracker = LiveEdgeTracker()
     internal var livePlaybackLatched: Boolean = false
 
     internal fun updatePlaybackTimeline(
@@ -344,10 +345,13 @@ class PlayerRuntimeController(
         duration: Long = _playbackTimeline.value.duration,
         bufferedPosition: Long = _playbackTimeline.value.bufferedPosition,
         isLive: Boolean = _playbackTimeline.value.isLive,
-        watchedDurationMs: Long = _playbackTimeline.value.watchedDurationMs
+        watchedDurationMs: Long = _playbackTimeline.value.watchedDurationMs,
+        isLiveSeekable: Boolean = _playbackTimeline.value.isLiveSeekable,
+        liveEdgeMs: Long = _playbackTimeline.value.liveEdgeMs
     ) {
-        if (_uiState.value.isLive != isLive) {
-            _uiState.update { it.copy(isLive = isLive) }
+        val liveSeekable = isLive && isLiveSeekable
+        if (_uiState.value.isLive != isLive || _uiState.value.isLiveSeekable != liveSeekable) {
+            _uiState.update { it.copy(isLive = isLive, isLiveSeekable = liveSeekable) }
         }
         _playbackTimeline.update {
             it.copy(
@@ -355,7 +359,9 @@ class PlayerRuntimeController(
                 duration = duration.coerceAtLeast(0L),
                 bufferedPosition = bufferedPosition.coerceAtLeast(0L),
                 isLive = isLive,
-                watchedDurationMs = watchedDurationMs.coerceAtLeast(0L)
+                watchedDurationMs = watchedDurationMs.coerceAtLeast(0L),
+                isLiveSeekable = liveSeekable,
+                liveEdgeMs = if (liveSeekable) liveEdgeMs.coerceAtLeast(0L) else 0L
             )
         }
     }
@@ -382,21 +388,38 @@ class PlayerRuntimeController(
             isPlaying = isPlaying,
             nowElapsedMs = android.os.SystemClock.elapsedRealtime()
         )
+        // A live stream the player can seek in has a DVR window: find its edge so the controls
+        // can say how far behind live playback is (#714).
+        val liveSeekable = isLive && duration > 0L && isCurrentPlaybackSeekable()
+        val liveEdge = if (liveSeekable) {
+            liveEdgeTracker.liveEdgeMs(
+                positionMs = currentPosition,
+                durationMs = duration,
+                isPlaying = isPlaying,
+                measure = pendingPreviewSeekPosition == null
+            )
+        } else {
+            liveEdgeTracker.reset()
+            0L
+        }
         updatePlaybackTimeline(
             currentPosition = currentPosition,
             duration = duration,
             bufferedPosition = bufferedPosition,
             isLive = isLive,
-            watchedDurationMs = watched
+            watchedDurationMs = watched,
+            isLiveSeekable = liveSeekable,
+            liveEdgeMs = liveEdge
         )
     }
 
     internal fun resetPlaybackTimeline() {
         livePlaybackLatched = false
         liveWatchClock.reset()
+        liveEdgeTracker.reset()
         pendingPreviewSeekPosition = null
-        if (_uiState.value.isLive) {
-            _uiState.update { it.copy(isLive = false) }
+        if (_uiState.value.isLive || _uiState.value.isLiveSeekable) {
+            _uiState.update { it.copy(isLive = false, isLiveSeekable = false) }
         }
         _playbackTimeline.value = PlaybackTimelineState()
     }
@@ -586,6 +609,8 @@ class PlayerRuntimeController(
     // must not bring the button back for a moment.
     internal var skippedIntervalKey: String? = null
     internal var autoSubtitleSelected: Boolean = false
+    /** Addon subtitles that failed to load on this stream; auto-selection skips them (#716). */
+    internal val failedAutoAddonSubtitleUrls: MutableSet<String> = mutableSetOf()
     internal var isUserExplicitSubtitleSelection: Boolean = false
     internal var lastSubtitlePreferredLanguage: String? = null
     internal var lastSubtitleSecondaryLanguage: String? = null
@@ -620,7 +645,14 @@ class PlayerRuntimeController(
     internal var midPlaybackRecovery: MidPlaybackRecovery? = null
     /** The error left on screen when the sources panel was opened from it, shown again if nothing is picked. */
     internal var errorBeforeSourcesPanel: String? = null
+    /**
+     * The engine this playback runs on instead of the settings one, kept across every re-init
+     * (retries, crash recovery, track rebuilds) so they stay on it (#696). A startup failover's
+     * choice belongs to the stream that failed and is dropped for a new source; a manual
+     * switch is the user's and stays for the session.
+     */
     internal var runtimeInternalPlayerEngineOverride: InternalPlayerEngine? = null
+    internal var runtimeInternalPlayerEngineOverrideIsManual: Boolean = false
     internal var resolvedAutoPlayerEngine: InternalPlayerEngine? = null
     internal var currentInternalPlayerEngine: InternalPlayerEngine = InternalPlayerEngine.EXOPLAYER
     internal var streamAutoPlayModeSetting: StreamAutoPlayMode = StreamAutoPlayMode.MANUAL
@@ -688,18 +720,23 @@ class PlayerRuntimeController(
     internal var mpvIdleActiveTicks: Int = 0
     internal var mpvStartupStallTicks: Int = 0
     internal var mpvStartupAbsoluteTicks: Int = 0
+    internal var mpvStartupOpenTicks: Int = 0
     internal var mpvLastDemuxerCacheSec: Double = 0.0
     /** Mid-playback stall clock (#697): see [MpvMidPlaybackStallPolicy]. */
     internal var mpvMidEarlyEofTicks: Int = 0
     internal var mpvMidCacheStallTicks: Int = 0
     internal var mpvMidLastDemuxerCacheSec: Double = 0.0
     internal var mpvActivePlaylistEntryId: Long? = null
+    /** mpv sent playback-restart for the current file: its first frame is up (#730). */
+    internal var mpvPlaybackRestartSeen: Boolean = false
+    /** mpv sent file-loaded for the current file, so the startup stall clock can run (#731). */
+    internal var mpvFileLoadedSeen: Boolean = false
     internal var mpvLastFileError: String? = null
     internal var mpvErrorRecoveryArmed: Boolean = false
     internal var mpvStableProgressResetJob: Job? = null
     @Volatile internal var mpvLastErrorLogLine: String? = null
     internal val mpvErrorHandlingInProgress = AtomicBoolean(false)
-    internal var mpvDelayStartAfterAfrSwitch: Boolean = false
+    internal var delayStartAfterAfrSwitch: Boolean = false
     internal var pauseOverlayJob: Job? = null
     /** From the player settings (#776); the defaults until they load. */
     internal var pauseOverlayDelayMs = PlayerSettings.DEFAULT_PAUSE_OVERLAY_DELAY_SECONDS * 1_000L

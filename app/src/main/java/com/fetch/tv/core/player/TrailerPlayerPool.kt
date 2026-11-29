@@ -128,15 +128,40 @@ class TrailerPlayerPool @Inject constructor(
                 player.clearMediaItems()
             }
         }
+        currentOwner = null
         _isTrailerPlaying.value = false
     }
 
     /**
-     * Stops [player] only if it is still the pool's live instance. A caller holding an instance
-     * released by [yield] must not stop the fresh one another caller has since acquired.
+     * Stops [player] only if it is still the pool's live instance and [owner] holds it (or no one
+     * does). A caller holding an instance released by [yield] must not stop the fresh one another
+     * caller has since acquired, and a composable that isn't playing must not stop a trailer
+     * another one started on the shared player (#744).
      */
-    fun stop(player: ExoPlayer) {
-        if (player === _player) stop()
+    fun stop(player: ExoPlayer, owner: Any) {
+        if (player !== _player) return
+        if (isOwnedByOther(player, owner)) return
+        stop()
+    }
+
+    // Which caller's trailer the shared player holds. Set and read on Main; cleared by [yield]
+    // too, which a memory trim may call from elsewhere.
+    @Volatile
+    private var currentOwner: Any? = null
+
+    /**
+     * Marks [owner] as the caller whose trailer [player] now plays. Several TrailerPlayers can be
+     * composed at once (the detail backdrop and the trailers-row overlay) and all hold this one
+     * player; only the owner may pause, stop or reconfigure it.
+     */
+    fun claim(player: ExoPlayer, owner: Any) {
+        if (player === _player) currentOwner = owner
+    }
+
+    /** Whether [player] is the live instance and currently plays a trailer for someone else. */
+    fun isOwnedByOther(player: ExoPlayer, owner: Any): Boolean {
+        val holder = currentOwner
+        return player === _player && holder != null && holder !== owner
     }
 
     /**
@@ -160,6 +185,7 @@ class TrailerPlayerPool @Inject constructor(
                 runCatching { player.release() }
             }
             _player = null
+            currentOwner = null
         }
     }
 

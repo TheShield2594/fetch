@@ -62,6 +62,17 @@ class PostPlayRecommendationStateTest {
     }
 
     @Test
+    fun `every open overlay blocks the recommendation, the queue panel included`() {
+        PlayerOverlay.entries.forEach { overlay ->
+            assertTrue(
+                overlay.name,
+                PlayerUiState(activeOverlay = overlay).blocksPostPlayRecommendation(SeekPreviewState())
+            )
+        }
+        assertFalse(PlayerUiState().blocksPostPlayRecommendation(SeekPreviewState()))
+    }
+
+    @Test
     fun `post play returns to player only while its window is available`() {
         val state = PostPlayRecommendationUiState(isVisible = true)
         val returned = state.returnToPlayer()

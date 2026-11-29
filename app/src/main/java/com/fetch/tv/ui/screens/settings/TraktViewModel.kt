@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** Network errors in a row (between good polls) before Trakt sign-in stops waiting. */
+private const val MAX_POLL_NETWORK_FAILURES = 5
+
 enum class TraktConnectionMode {
     DISCONNECTED,
     AWAITING_APPROVAL,
@@ -310,11 +313,11 @@ class TraktViewModel @Inject constructor(
         }
         lastMode = mode
 
+        // The poll loop ends itself: pollDeviceToken writes the store (token saved, device flow
+        // cleared) before it returns, so cancelling here lost the approved, denied or expired
+        // result it was about to report (#882). Cancel and Disconnect cancel the job directly.
         if (mode == TraktConnectionMode.AWAITING_APPROVAL) {
             startPollingIfNeeded(force = false)
-        } else {
-            pollJob?.cancel()
-            pollJob = null
         }
     }
 
@@ -359,9 +362,15 @@ class TraktViewModel @Inject constructor(
         pollJob?.cancel()
         pollJob = viewModelScope.launch {
             _uiState.update { it.copy(isPolling = true, errorMessage = null) }
+            var networkFailures = 0
 
             while (true) {
                 val state = traktAuthService.getCurrentAuthState()
+                if (state.deviceCode.isNullOrBlank()) {
+                    // Ended elsewhere (connected from the phone hub, cancelled, signed out).
+                    _uiState.update { it.copy(isPolling = false) }
+                    break
+                }
                 val expiresAt = state.expiresAt
                 if (expiresAt != null && System.currentTimeMillis() >= expiresAt) {
                     _uiState.update {
@@ -375,7 +384,9 @@ class TraktViewModel @Inject constructor(
                     break
                 }
 
-                when (val poll = traktAuthService.pollDeviceToken()) {
+                val poll = traktAuthService.pollDeviceToken()
+                if (poll !is TraktTokenPollResult.NetworkError) networkFailures = 0
+                when (poll) {
                     TraktTokenPollResult.Pending -> {
                         _uiState.update {
                             it.copy(
@@ -441,6 +452,23 @@ class TraktViewModel @Inject constructor(
                             )
                         }
                         break
+                    }
+
+                    is TraktTokenPollResult.NetworkError -> {
+                        // A network blip: the code is still good, so keep polling, as the
+                        // message promises. Only a run of them ends the wait.
+                        networkFailures++
+                        if (networkFailures >= MAX_POLL_NETWORK_FAILURES) {
+                            _uiState.update {
+                                it.copy(
+                                    isPolling = false,
+                                    errorMessage = context.getString(R.string.trakt_error_network_retry),
+                                    statusMessage = null
+                                )
+                            }
+                            break
+                        }
+                        _uiState.update { it.copy(isPolling = true, statusMessage = poll.reason) }
                     }
 
                     is TraktTokenPollResult.Failed -> {

@@ -532,64 +532,68 @@ private fun ModernHomeRoute(
         viewModel.runReadyCheck(readyCheckItems)
     }
     val shownBestMatches = if (uiState.kidsHome) emptyMap() else cachedBestMatches
-    // No Home card draws the ready dot (both cards ignore isReady), so Home no longer runs a
-    // readiness ticker or provides LocalReadyBestMatchKeys for it (TheShield2594/fetch#826).
-    // "Ready tonight" keeps its own timer in the presentation pipeline, and the ready check above
-    // still runs because that row reads what it saves.
+    // The keys Home's cards draw the ready dot for, the one "Ready tonight" says marks them
+    // elsewhere on Home (#796). Re-read on the view model's readiness timer so a pick past its
+    // window loses its dot; a kids Home shows nothing about sources.
+    val readyBestMatchKeys by remember(viewModel) { viewModel.readyBestMatchKeys }
+        .collectAsStateWithLifecycle(initialValue = emptySet())
+    val shownReadyKeys = if (uiState.kidsHome) emptySet() else readyBestMatchKeys
     val pendingCwRemoval by viewModel.pendingContinueWatchingRemoval.collectAsStateWithLifecycle()
-    ModernHomeContent(
-        uiState = uiState,
-        pendingContinueWatchingRemoval = pendingCwRemoval,
-        onUndoRemoveContinueWatching = remember(viewModel) {
-            { viewModel.onEvent(HomeEvent.OnUndoRemoveContinueWatching) }
-        },
-        cachedBestMatches = shownBestMatches,
-        queuedVideoIds = queuedVideoIds,
-        onToggleQueue = remember(viewModel) { { item: ContinueWatchingItem -> viewModel.toggleQueued(item) } },
-        modernPresentation = modernPresentation,
-        focusState = focusState,
-        scrollToTopTrigger = scrollToTopTrigger,
-        enrichingItemId = enrichingItemId,
-        enrichedPreviews = enrichedPreviews,
-        failedEnrichmentIds = failedEnrichmentIds,
-        trailerPreviewUrls = viewModel.trailerPreviewUrls,
-        trailerPreviewAudioUrls = viewModel.trailerPreviewAudioUrls,
-        onNavigateToDetail = onNavigateToDetail,
-        onContinueWatchingClick = onContinueWatchingClick,
-        onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginning,
-        onContinueWatchingPlayManually = onContinueWatchingPlayManually,
-        showContinueWatchingManualPlayOption = showContinueWatchingManualPlayOption,
-        onRequestTrailerPreview = requestTrailerPreview,
-        onLoadMoreCatalog = loadMoreCatalog,
-        onRemoveContinueWatching = removeContinueWatching,
-        isCatalogItemWatched = isCatalogItemWatched,
-        onCatalogItemLongPress = onCatalogItemLongPress,
-        onCatalogItemPlay = onCatalogItemPlay,
-        showHoldHint = showHoldHint && !uiState.kidsHome,
-        onContentFilterSelected = remember(viewModel) { { filter: HomeContentFilter -> viewModel.setHomeContentFilter(filter) } },
-        onNavigateToFolderDetail = onNavigateToFolderDetail,
-        onSeeAllRow = onSeeAllRow,
-        onYouTubeVideoClick = remember(viewModel, onOpenYouTube) {
-            { video: com.fetch.tv.data.youtube.YouTubeVideo ->
-                viewModel.youTubeRow.play(video)
-                onOpenYouTube()
+    androidx.compose.runtime.CompositionLocalProvider(LocalReadyBestMatchKeys provides shownReadyKeys) {
+        ModernHomeContent(
+            uiState = uiState,
+            pendingContinueWatchingRemoval = pendingCwRemoval,
+            onUndoRemoveContinueWatching = remember(viewModel) {
+                { viewModel.onEvent(HomeEvent.OnUndoRemoveContinueWatching) }
+            },
+            cachedBestMatches = shownBestMatches,
+            queuedVideoIds = queuedVideoIds,
+            onToggleQueue = remember(viewModel) { { item: ContinueWatchingItem -> viewModel.toggleQueued(item) } },
+            modernPresentation = modernPresentation,
+            focusState = focusState,
+            scrollToTopTrigger = scrollToTopTrigger,
+            enrichingItemId = enrichingItemId,
+            enrichedPreviews = enrichedPreviews,
+            failedEnrichmentIds = failedEnrichmentIds,
+            trailerPreviewUrls = viewModel.trailerPreviewUrls,
+            trailerPreviewAudioUrls = viewModel.trailerPreviewAudioUrls,
+            onNavigateToDetail = onNavigateToDetail,
+            onContinueWatchingClick = onContinueWatchingClick,
+            onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginning,
+            onContinueWatchingPlayManually = onContinueWatchingPlayManually,
+            showContinueWatchingManualPlayOption = showContinueWatchingManualPlayOption,
+            onRequestTrailerPreview = requestTrailerPreview,
+            onLoadMoreCatalog = loadMoreCatalog,
+            onRemoveContinueWatching = removeContinueWatching,
+            isCatalogItemWatched = isCatalogItemWatched,
+            onCatalogItemLongPress = onCatalogItemLongPress,
+            onCatalogItemPlay = onCatalogItemPlay,
+            showHoldHint = showHoldHint && !uiState.kidsHome,
+            onContentFilterSelected = remember(viewModel) { { filter: HomeContentFilter -> viewModel.setHomeContentFilter(filter) } },
+            onNavigateToFolderDetail = onNavigateToFolderDetail,
+            onSeeAllRow = onSeeAllRow,
+            onYouTubeVideoClick = remember(viewModel, onOpenYouTube) {
+                { video: com.fetch.tv.data.youtube.YouTubeVideo ->
+                    viewModel.youTubeRow.play(video)
+                    onOpenYouTube()
+                }
+            },
+            onItemFocus = remember(viewModel, onCardFocused) {
+                { item ->
+                    viewModel.onItemFocus(item)
+                    onCardFocused()
+                }
+            },
+            onPreloadAdjacentItem = preloadAdjacentItem,
+            onSaveFocusState = saveModernFocusState,
+            onFocusedRowKeyChanged = remember(viewModel) {
+                { key: String? -> viewModel.setLiveFocusedRowKey(key) }
+            },
+            onRequestLazyCatalogLoad = remember(viewModel) {
+                { catalogKey: String -> viewModel.requestLazyCatalogLoad(catalogKey) }
             }
-        },
-        onItemFocus = remember(viewModel, onCardFocused) {
-            { item ->
-                viewModel.onItemFocus(item)
-                onCardFocused()
-            }
-        },
-        onPreloadAdjacentItem = preloadAdjacentItem,
-        onSaveFocusState = saveModernFocusState,
-        onFocusedRowKeyChanged = remember(viewModel) {
-            { key: String? -> viewModel.setLiveFocusedRowKey(key) }
-        },
-        onRequestLazyCatalogLoad = remember(viewModel) {
-            { catalogKey: String -> viewModel.requestLazyCatalogLoad(catalogKey) }
-        }
-    )
+        )
+    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

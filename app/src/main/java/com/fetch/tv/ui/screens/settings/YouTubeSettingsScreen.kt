@@ -58,6 +58,18 @@ fun YouTubeSettingsContent(
     val context = LocalContext.current
     val signedInToast = stringResource(R.string.youtube_signed_in_toast)
     val signedIn = state.mode == YouTubeConnectionMode.SIGNED_IN
+    // Signing in or out swaps the whole list, removing the focused row; focus then goes to the
+    // first row of the new list (#887). Holds the signed-in state to wait for.
+    val accountRowFocusRequester = remember { FocusRequester() }
+    val signInRowFocusRequester = remember { FocusRequester() }
+    var focusWhenSignedIn by remember { mutableStateOf<Boolean?>(null) }
+
+    LaunchedEffect(signedIn, showSignInDialog, focusWhenSignedIn) {
+        val target = focusWhenSignedIn ?: return@LaunchedEffect
+        if (showSignInDialog || signedIn != target) return@LaunchedEffect
+        (if (target) accountRowFocusRequester else signInRowFocusRequester).requestFocusAfterFrames()
+        focusWhenSignedIn = null
+    }
 
     LaunchedEffect(signedInCount) {
         if (signedInCount > 0 && showSignInDialog) {
@@ -101,7 +113,7 @@ fun YouTubeSettingsContent(
                                     viewModel.loadAccounts()
                                 },
                                 leadingRawIconRes = R.raw.youtube_logo,
-                                modifier = focusModifier
+                                modifier = focusModifier.focusRequester(accountRowFocusRequester)
                             )
                         }
                         item(key = "youtube_sponsor_block") {
@@ -196,7 +208,10 @@ fun YouTubeSettingsContent(
                             SettingsActionRow(
                                 title = stringResource(R.string.youtube_sign_out_title),
                                 subtitle = stringResource(R.string.youtube_sign_out_subtitle),
-                                onClick = viewModel::onSignOutClick,
+                                onClick = {
+                                    focusWhenSignedIn = false
+                                    viewModel.onSignOutClick()
+                                },
                                 enabled = !state.isLoading,
                                 leadingIcon = Icons.AutoMirrored.Filled.Logout
                             )
@@ -207,11 +222,12 @@ fun YouTubeSettingsContent(
                                 title = stringResource(R.string.youtube_sign_in_title),
                                 subtitle = stringResource(R.string.youtube_sign_in_subtitle),
                                 onClick = {
+                                    focusWhenSignedIn = true
                                     showSignInDialog = true
                                     if (state.mode == YouTubeConnectionMode.SIGNED_OUT) viewModel.onSignInClick()
                                 },
                                 leadingRawIconRes = R.raw.youtube_logo,
-                                modifier = focusModifier
+                                modifier = focusModifier.focusRequester(signInRowFocusRequester)
                             )
                         }
                     }
@@ -234,6 +250,7 @@ fun YouTubeSettingsContent(
                 viewModel.onAccountSelected(account)
                 showChannelPicker = false
             },
+            onRetry = viewModel::loadAccounts,
             onDismiss = { showChannelPicker = false }
         )
     }
@@ -252,6 +269,8 @@ fun YouTubeSettingsContent(
             onStartSignIn = viewModel::onSignInClick,
             onRetryPolling = viewModel::onRetryPolling,
             onDismiss = {
+                // Cancelled: the sign-in row is still there, so focus goes back to it.
+                focusWhenSignedIn = false
                 showSignInDialog = false
                 viewModel.onCancelSignIn()
             }
@@ -264,9 +283,11 @@ fun YouTubeSettingsContent(
 private fun YouTubeChannelPickerDialog(
     state: YouTubeSettingsUiState,
     onSelect: (YouTubeAccount) -> Unit,
+    onRetry: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val firstFocus = remember { FocusRequester() }
+    val retryFocus = remember { FocusRequester() }
     FetchDialog(
         onDismiss = onDismiss,
         title = stringResource(R.string.youtube_channel_picker_title),
@@ -277,7 +298,23 @@ private fun YouTubeChannelPickerDialog(
             state.isLoadingAccounts -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 LoadingIndicator(modifier = Modifier.size(28.dp))
             }
-            state.accounts.isEmpty() -> SettingsNote(text = stringResource(R.string.youtube_channel_picker_failed))
+            // A failed or empty load: Retry and Close, so the dialog has something to focus.
+            state.accounts.isEmpty() -> {
+                SettingsNote(text = stringResource(R.string.youtube_channel_picker_failed))
+                SettingsDialogActionRow {
+                    SettingsDialogActionButton(
+                        text = stringResource(R.string.action_close),
+                        onClick = onDismiss
+                    )
+                    SettingsDialogActionButton(
+                        text = stringResource(R.string.action_retry),
+                        onClick = onRetry,
+                        modifier = Modifier.focusRequester(retryFocus),
+                        primary = true
+                    )
+                }
+                LaunchedEffect(Unit) { retryFocus.requestFocusAfterFrames() }
+            }
             else -> {
                 LazyColumn(
                     // Fits under FetchDialog's 492dp cap with the padding, title and subtitle at 1.3x text.

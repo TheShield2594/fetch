@@ -62,12 +62,14 @@ internal fun PlaybackBufferNetworkSection(
     )
     if (confirmPerformanceModeToggle) {
         val enable = !settings.fetchPerformanceModeEnabled
+        // A dialog title, not a row: kept out of the settings search index.
+        val confirmTitle = stringResource(
+            if (enable) R.string.playback_net_fetch_performance_mode_confirm_on
+            else R.string.playback_net_fetch_performance_mode_confirm_off
+        )
         FetchDialog(
             onDismiss = { confirmPerformanceModeToggle = false },
-            title = stringResource(
-                if (enable) R.string.playback_net_fetch_performance_mode_confirm_on
-                else R.string.playback_net_fetch_performance_mode_confirm_off
-            ),
+            title = confirmTitle,
             subtitle = stringResource(R.string.playback_net_fetch_performance_mode_confirm_message)
         ) {
             SettingsDialogActionRow {

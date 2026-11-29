@@ -1,9 +1,8 @@
-package com.fetch.tv.ui.screens.search
+package com.fetch.tv.ui.screens.discover
 
 import android.content.Context
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
-import com.fetch.tv.data.local.SearchHistoryDataStore
 import com.fetch.tv.data.local.WatchedSeriesStateHolder
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogDescriptor
@@ -40,7 +39,7 @@ import org.junit.Test
  * ever arrive below it (#843): a page landing never moves what is already on screen.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class SearchViewModelDiscoverSortTest {
+class DiscoverViewModelSortTest {
 
     private val mainDispatcher = StandardTestDispatcher()
 
@@ -57,81 +56,81 @@ class SearchViewModelDiscoverSortTest {
     @Test
     fun `a sort loads a full batch before it orders the grid`() = runTest(mainDispatcher) {
         val viewModel = newViewModel(PagedCatalog(pageSize = 50, pages = 10))
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        assertEquals(DiscoverSort.CATALOG, viewModel.uiState.value.discoverFilters.sort)
+        assertEquals(DiscoverSort.CATALOG, viewModel.uiState.value.filters.sort)
 
-        viewModel.onEvent(SearchEvent.SelectDiscoverSort(DiscoverSort.RATING))
+        viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.RATING))
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals(300, state.discoverSortedTitleCount)
-        assertEquals(300, state.discoverResults.size)
-        val ratings = state.discoverResults.map { it.imdbRating ?: 0f }
+        assertEquals(300, state.sortedTitleCount)
+        assertEquals(300, state.results.size)
+        val ratings = state.results.map { it.imdbRating ?: 0f }
         assertEquals(ratings.sortedDescending(), ratings)
-        assertTrue(state.discoverHasMore)
-        assertFalse(state.discoverLoading || state.discoverLoadingMore)
+        assertTrue(state.hasMore)
+        assertFalse(state.loading || state.loadingMore)
     }
 
     @Test
     fun `load more appends a sorted batch below and leaves the first in place`() = runTest(mainDispatcher) {
         val viewModel = newViewModel(PagedCatalog(pageSize = 50, pages = 10))
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.SelectDiscoverSort(DiscoverSort.RATING))
+        viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.RATING))
         advanceUntilIdle()
-        val firstBatch = viewModel.uiState.value.discoverResults.map { it.id }
+        val firstBatch = viewModel.uiState.value.results.map { it.id }
 
-        viewModel.onEvent(SearchEvent.LoadNextDiscoverResults)
+        viewModel.onEvent(DiscoverEvent.LoadNextResults)
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals(500, state.discoverSortedTitleCount)
-        assertEquals(firstBatch, state.discoverResults.take(firstBatch.size).map { it.id })
-        val secondBatch = state.discoverResults.drop(firstBatch.size).map { it.imdbRating ?: 0f }
+        assertEquals(500, state.sortedTitleCount)
+        assertEquals(firstBatch, state.results.take(firstBatch.size).map { it.id })
+        val secondBatch = state.results.drop(firstBatch.size).map { it.imdbRating ?: 0f }
         assertEquals(200, secondBatch.size)
         assertEquals(secondBatch.sortedDescending(), secondBatch)
-        assertFalse(state.discoverHasMore)
+        assertFalse(state.hasMore)
     }
 
     @Test
     fun `back to catalog order shows everything loaded in catalog order`() = runTest(mainDispatcher) {
         val viewModel = newViewModel(PagedCatalog(pageSize = 50, pages = 10))
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.SelectDiscoverSort(DiscoverSort.TITLE))
+        viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.TITLE))
         advanceUntilIdle()
 
-        viewModel.onEvent(SearchEvent.SelectDiscoverSort(DiscoverSort.CATALOG))
+        viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.CATALOG))
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals(0, state.discoverSortedTitleCount)
-        assertEquals((0 until state.discoverResults.size).map { "tt$it" }, state.discoverResults.map { it.id })
+        assertEquals(0, state.sortedTitleCount)
+        assertEquals((0 until state.results.size).map { "tt$it" }, state.results.map { it.id })
     }
 
     @Test
     fun `a round larger than a batch keeps the rest for the next batch`() = runTest(mainDispatcher) {
         // One page of 400 titles: more than a batch arrives at once.
         val viewModel = newViewModel(PagedCatalog(pageSize = 400, pages = 1))
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.SelectDiscoverSort(DiscoverSort.RATING))
+        viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.RATING))
         advanceUntilIdle()
 
         val first = viewModel.uiState.value
-        assertEquals(300, first.discoverSortedTitleCount)
-        assertEquals(300, first.discoverResults.size)
-        assertTrue("the last 100 titles wait for Load more", first.discoverHasMore)
+        assertEquals(300, first.sortedTitleCount)
+        assertEquals(300, first.results.size)
+        assertTrue("the last 100 titles wait for Load more", first.hasMore)
 
-        viewModel.onEvent(SearchEvent.LoadNextDiscoverResults)
+        viewModel.onEvent(DiscoverEvent.LoadNextResults)
         advanceUntilIdle()
 
         val second = viewModel.uiState.value
-        assertEquals(400, second.discoverSortedTitleCount)
-        assertEquals(first.discoverResults.map { it.id }, second.discoverResults.take(300).map { it.id })
-        assertEquals(400, second.discoverResults.size)
-        assertFalse(second.discoverHasMore)
+        assertEquals(400, second.sortedTitleCount)
+        assertEquals(first.results.map { it.id }, second.results.take(300).map { it.id })
+        assertEquals(400, second.results.size)
+        assertFalse(second.hasMore)
     }
 
     @Test
@@ -139,32 +138,32 @@ class SearchViewModelDiscoverSortTest {
         // Small pages close each sorted batch early, at the round limit, so both batches are partial.
         val watchedMovies = MutableStateFlow(emptySet<String>())
         val viewModel = newViewModel(PagedCatalog(pageSize = 10, pages = 100), watchedMovies)
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.ToggleDiscoverHideWatched)
+        viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
         advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.SelectDiscoverSort(DiscoverSort.RATING))
+        viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.RATING))
         advanceUntilIdle()
-        val firstBatchSize = viewModel.uiState.value.discoverResults.size
+        val firstBatchSize = viewModel.uiState.value.results.size
         assertTrue("the first batch should be partial, got $firstBatchSize", firstBatchSize in 1 until 300)
-        viewModel.onEvent(SearchEvent.LoadNextDiscoverResults)
+        viewModel.onEvent(DiscoverEvent.LoadNextResults)
         advanceUntilIdle()
         val before = viewModel.uiState.value
-        assertTrue("a second batch should follow", before.discoverResults.size > firstBatchSize)
+        assertTrue("a second batch should follow", before.results.size > firstBatchSize)
 
         // Watching a title from the first batch drops just that title; nothing from the second
         // batch moves up into the first, as one merged re-sort would do.
-        val watched = before.discoverResults[firstBatchSize / 2].id
+        val watched = before.results[firstBatchSize / 2].id
         watchedMovies.value = setOf(watched)
         advanceUntilIdle()
         val after = viewModel.uiState.value
-        assertEquals(before.discoverResults.map { it.id } - watched, after.discoverResults.map { it.id })
-        assertEquals(before.discoverSortedTitleCount, after.discoverSortedTitleCount)
+        assertEquals(before.results.map { it.id } - watched, after.results.map { it.id })
+        assertEquals(before.sortedTitleCount, after.sortedTitleCount)
 
         // Marking it unwatched puts it back where it was.
         watchedMovies.value = emptySet()
         advanceUntilIdle()
-        assertEquals(before.discoverResults.map { it.id }, viewModel.uiState.value.discoverResults.map { it.id })
+        assertEquals(before.results.map { it.id }, viewModel.uiState.value.results.map { it.id })
     }
 
     /** One browsable catalog: [pages] pages of [pageSize] titles, with ratings in no order. */
@@ -232,7 +231,7 @@ class SearchViewModelDiscoverSortTest {
     private fun newViewModel(
         repository: CatalogRepository,
         watchedMovies: Flow<Set<String>> = flowOf(emptySet())
-    ): SearchViewModel {
+    ): DiscoverViewModel {
         val addon = Addon(
             id = "addon",
             name = "Addon",
@@ -248,14 +247,8 @@ class SearchViewModelDiscoverSortTest {
         val layoutPreferences = mockk<LayoutPreferenceDataStore>()
         every { layoutPreferences.posterCardWidthDp } returns flowOf(126)
         every { layoutPreferences.posterLabelsEnabled } returns flowOf(true)
-        every { layoutPreferences.catalogAddonNameEnabled } returns flowOf(true)
         every { layoutPreferences.posterCardCornerRadiusDp } returns flowOf(12)
-        every { layoutPreferences.catalogTypeSuffixEnabled } returns flowOf(true)
-        every { layoutPreferences.searchSystemKeyboard } returns flowOf(false)
         every { layoutPreferences.hideUnreleasedContent } returns flowOf(false)
-
-        val history = mockk<SearchHistoryDataStore>(relaxed = true)
-        every { history.recentSearches } returns flowOf(emptyList())
 
         val watchProgress = mockk<WatchProgressRepository>()
         every { watchProgress.observeWatchedMovieIds() } returns watchedMovies
@@ -263,23 +256,20 @@ class SearchViewModelDiscoverSortTest {
         val watchedSeries = mockk<WatchedSeriesStateHolder>()
         every { watchedSeries.fullyWatchedSeriesIds } returns MutableStateFlow(emptySet())
 
-        return SearchViewModel(
+        return DiscoverViewModel(
             addonRepository = SingleAddonRepository(addon),
             catalogRepository = repository,
+            serverCatalog = mockk { every { searchAddons } returns flowOf(emptyList()) },
             metaRepository = mockk(relaxed = true),
             discoverSelectionDataStore = mockk(relaxed = true),
             layoutPreferenceDataStore = layoutPreferences,
-            searchHistoryDataStore = history,
             watchProgressRepository = watchProgress,
             watchedSeriesStateHolder = watchedSeries,
             posterOptions = mockk<PosterOptionsController>(relaxed = true),
-            serverCatalog = mockk { every { searchAddons } returns flowOf(emptyList()) },
             parentalControls = com.fetch.tv.unrestrictedParentalControls(),
-            remoteCommandBus = com.fetch.tv.core.remote.RemoteCommandBus(),
-            context = mockk<Context>(relaxed = true),
-            peopleSearch = mockk { io.mockk.coEvery { search(any()) } returns emptyList() },
             libraryRepository = mockk { every { libraryItems } returns flowOf(emptyList()) },
-            titleVisibility = com.fetch.tv.unfilteredTitleVisibility()
+            titleVisibility = com.fetch.tv.unfilteredTitleVisibility(),
+            context = mockk<Context>(relaxed = true)
         )
     }
 }

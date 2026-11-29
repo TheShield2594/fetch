@@ -8,8 +8,10 @@ import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.ui.screens.detail.MetaDetailsUiState
 import com.fetch.tv.ui.screens.detail.withoutNotInterested
+import com.fetch.tv.ui.screens.discover.DiscoverUiState
 import com.fetch.tv.ui.screens.search.SearchUiState
 import com.fetch.tv.ui.screens.search.withoutNotInterested
+import com.fetch.tv.ui.screens.discover.withoutNotInterested
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -93,21 +95,32 @@ class TitleVisibilityTest {
     }
 
     @Test
-    fun `search leaves not interested titles out of addon rows and Discover but not server rows`() {
+    fun `search leaves not interested titles out of addon rows but not server rows`() {
         val state = SearchUiState(
             catalogRows = listOf(
                 row(preview("tt1"), preview("tt2")),
                 row(preview("tt1"), addonId = "server.c123"),
                 // A row the filter empties goes once it has no more pages (#789).
                 row(preview("tt1")).copy(hasMore = false)
-            ),
-            discoverResults = listOf(preview("tt1"), preview("tt3"))
+            )
         )
 
         val filtered = state.withoutNotInterested(visibility(hideWatched = true, movies = setOf("tt2")))
 
         assertEquals(listOf(listOf("tt2"), listOf("tt1")), filtered.catalogRows.map { r -> r.items.map { it.id } })
-        assertEquals(listOf("tt3"), filtered.discoverResults.map { it.id })
+    }
+
+    @Test
+    fun `Discover leaves not interested titles out of the grid and the Trending shelf`() {
+        val state = DiscoverUiState(
+            results = listOf(preview("tt1"), preview("tt3")),
+            trending = row(preview("tt1"), preview("tt4"))
+        )
+
+        val filtered = state.withoutNotInterested(visibility(hideWatched = true, movies = setOf("tt2")))
+
+        assertEquals(listOf("tt3"), filtered.results.map { it.id })
+        assertEquals(listOf("tt4"), filtered.trending?.items?.map { it.id })
     }
 
     @Test

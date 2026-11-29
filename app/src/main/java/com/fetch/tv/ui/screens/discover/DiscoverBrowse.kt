@@ -1,4 +1,4 @@
-package com.fetch.tv.ui.screens.search
+package com.fetch.tv.ui.screens.discover
 
 import com.fetch.tv.domain.model.MetaPreview
 import java.util.Locale

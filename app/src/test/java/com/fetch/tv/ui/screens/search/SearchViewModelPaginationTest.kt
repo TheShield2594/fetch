@@ -221,7 +221,6 @@ class SearchViewModelPaginationTest {
             addonRepository = SingleAddonRepository(addon),
             catalogRepository = repository,
             metaRepository = mockk(relaxed = true),
-            discoverSelectionDataStore = mockk(relaxed = true),
             layoutPreferenceDataStore = layoutPreferences,
             searchHistoryDataStore = history,
             watchProgressRepository = watchProgress,

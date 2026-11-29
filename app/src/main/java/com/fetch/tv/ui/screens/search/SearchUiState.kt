@@ -4,7 +4,6 @@ import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
 import androidx.compose.runtime.Immutable
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogRow
-import com.fetch.tv.domain.model.MetaPreview
 
 internal const val MIN_SEARCH_QUERY_LENGTH = 2
 
@@ -23,37 +22,6 @@ data class SearchUiState(
     val error: String? = null,
     val catalogRows: List<CatalogRow> = emptyList(),
     val installedAddons: List<Addon> = emptyList(),
-    val discoverInitialized: Boolean = false,
-    val discoverLoading: Boolean = false,
-    val discoverLoadingMore: Boolean = false,
-    val discoverCatalogs: List<DiscoverCatalog> = emptyList(),
-    val selectedDiscoverType: String = "movie",
-    val selectedDiscoverGenre: String? = null,
-    /** Year, rating and sort, applied to the merged catalog items on the device. */
-    val discoverFilters: DiscoverFilters = DiscoverFilters(),
-    /** How many catalogs the current Discover results are merged from. */
-    val discoverSourceCount: Int = 0,
-    /** Merged, filtered and sorted results across every catalog of the selected type. */
-    val discoverResults: List<MetaPreview> = emptyList(),
-    /** At least one catalog can still page further. */
-    val discoverHasMore: Boolean = true,
-    /** Every catalog failed on the first page; shown with a Retry instead of "No content". */
-    val discoverError: String? = null,
-    /**
-     * Scroll paging has stopped asking on its own: the last page failed everywhere, or several
-     * pages in a row added nothing that passes the filters. A Load more cell resumes it, so an
-     * offline grid or a narrow filter doesn't page through every catalog in a tight loop.
-     */
-    val discoverPagingPaused: Boolean = false,
-    /** Under a Rating, Newest or Title sort: how many loaded titles the sort covers (#843). */
-    val discoverSortedTitleCount: Int = 0,
-    /** Catalogs being browsed whose titles came with no ratings, left out by a Rating filter (#864). */
-    val discoverUnratedSourceCount: Int = 0,
-    /**
-     * The Trending shelf over the grid (#858): the first page of the selected type's popular or
-     * trending catalog, null while there is none for the type. Its title is the catalog's name.
-     */
-    val discoverTrending: com.fetch.tv.domain.model.CatalogRow? = null,
     val posterLabelsEnabled: Boolean = true,
     val catalogAddonNameEnabled: Boolean = true,
     val catalogTypeSuffixEnabled: Boolean = true,
@@ -73,23 +41,3 @@ data class SearchUiState(
     /** Whether the library has anything in it, so "In my library" is worth offering. */
     val hasLibraryItems: Boolean = false
 )
-
-@Immutable
-data class DiscoverCatalog(
-    val addonId: String,
-    val addonName: String,
-    val addonBaseUrl: String,
-    val catalogId: String,
-    val catalogName: String,
-    val type: String,
-    val genres: List<String>,
-    val supportsSkip: Boolean,
-    val skipStep: Int,
-    /** The catalog can't be browsed without a genre, so Discover only asks it for a genre it lists. */
-    val genreRequired: Boolean = false,
-    /** Genre sent when [genreRequired] and none is chosen: the manifest default, else the first option. */
-    val defaultGenre: String? = null,
-    /** Values for any other required extras, sent with every request. */
-    val requiredExtraArgs: Map<String, String> = emptyMap()
-)
-

@@ -5,9 +5,9 @@ import com.fetch.tv.domain.model.CatalogExtra
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
-import com.fetch.tv.ui.screens.search.DiscoverFilters
-import com.fetch.tv.ui.screens.search.DiscoverSort
-import com.fetch.tv.ui.screens.search.DiscoverYearRange
+import com.fetch.tv.ui.screens.discover.DiscoverFilters
+import com.fetch.tv.ui.screens.discover.DiscoverSort
+import com.fetch.tv.ui.screens.discover.DiscoverYearRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue

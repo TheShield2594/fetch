@@ -1034,14 +1034,7 @@ fun PlayerRuntimeController.scheduleHideControls() {
     hideControlsJob = scope.launch {
         // A screen reader needs longer to read a control out than a glance takes.
         delay(com.fetch.tv.ui.theme.controlsAutoHideDelayMs(controlsAutoHideMsSetting, com.fetch.tv.ui.theme.isScreenReaderOn(context)))
-        if (_uiState.value.isPlaying && !_uiState.value.showAudioOverlay &&
-            !_uiState.value.showSubtitleOverlay &&
-            !_uiState.value.showSpeedDialog && !_uiState.value.showMoreDialog &&
-            _uiState.value.choiceDialog == null &&
-            !_uiState.value.showSubtitleDelayOverlay &&
-            !_uiState.value.showSubtitleTimingDialog &&
-            !_uiState.value.showEpisodesPanel && !_uiState.value.showSourcesPanel &&
-            !_uiState.value.showStreamInfoOverlay) {
+        if (_uiState.value.isPlaying && !_uiState.value.hasOpenOverlay) {
             _uiState.update { it.copy(showControls = false) }
         }
     }
@@ -1141,11 +1134,7 @@ internal fun PlayerRuntimeController.schedulePauseOverlay() {
     pauseOverlayJob = scope.launch {
         delay(pauseOverlayDelayMs)
         val s = _uiState.value
-        val anyPanelOpen = s.showSubtitleOverlay ||
-            s.showSpeedDialog || s.showMoreDialog || s.choiceDialog != null || s.showEpisodesPanel ||
-            s.showSourcesPanel || s.showAudioOverlay || s.showStreamInfoOverlay ||
-            s.showSubtitleTimingDialog || s.showSubtitleDelayOverlay
-        if (!s.isPlaying && s.pauseOverlayEnabled && s.error == null && !anyPanelOpen) {
+        if (!s.isPlaying && s.pauseOverlayEnabled && s.error == null && !s.hasOpenOverlay) {
             _uiState.update { it.copy(showPauseOverlay = true, showControls = false) }
         }
     }

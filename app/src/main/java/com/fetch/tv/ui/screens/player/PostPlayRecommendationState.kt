@@ -77,15 +77,7 @@ internal fun PostPlayRecommendationUiState.returnToPlayer(): PostPlayRecommendat
 internal fun PlayerUiState.blocksPostPlayRecommendation(seekPreview: SeekPreviewState): Boolean {
     return seekPreview.pendingPreviewSeekPosition != null ||
         showPauseOverlay ||
-        showStreamInfoOverlay ||
-        showEpisodesPanel ||
-        showSourcesPanel ||
-        showAudioOverlay ||
-        showSubtitleOverlay ||
-        showSubtitleDelayOverlay ||
-        showSubtitleTimingDialog ||
-        showSpeedDialog ||
-        showMoreDialog
+        hasOpenOverlay
 }
 
 internal const val POST_PLAY_RECOMMENDATION_PREFETCH_PROGRESS = 0.9f

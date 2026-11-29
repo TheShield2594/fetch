@@ -47,6 +47,7 @@ internal fun PlayerRuntimeController.markCurrentVideoStartedInQueue() {
 }
 
 internal fun PlayerRuntimeController.showQueuePanel() {
+    hideControlsJob?.cancel()
     _uiState.update {
         it.copy(
             activeOverlay = PlayerOverlay.QUEUE,

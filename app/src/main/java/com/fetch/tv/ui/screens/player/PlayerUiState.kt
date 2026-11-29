@@ -282,6 +282,13 @@ data class PlayerUiState(
     /** A side panel or dialog has the keys: anything open except the More row and stream info. */
     val isPanelOpen: Boolean get() = activeOverlay?.isPanel == true
 
+    /**
+     * Something is open over playback (any [PlayerOverlay], the More row and stream info
+     * included, or a choice dialog). The controls stay up and the pause overlay waits while it
+     * is; derived from [activeOverlay] so a new overlay cannot be left out (#710).
+     */
+    val hasOpenOverlay: Boolean get() = activeOverlay != null || choiceDialog != null
+
     /** Subtitle style to render with, after applying the HDR override for the current video. */
     val effectiveSubtitleStyle: SubtitleStyleSettings
         get() = subtitleStyle.forVideo(isHdrVideo)

@@ -828,6 +828,8 @@ class AppState(
             return
         }
         val current = screen
+        // An open Home folders editor steps out one level, asking first when it has changes (#892).
+        if (current.editsCollections() && collectionDrafts.back()) return
         if (backStack.isEmpty() && current is Screen.Settings && current.page.parent != null) {
             show(Screen.Settings(current.page.parent))
             return
@@ -837,7 +839,17 @@ class AppState(
 
     val canGoBack: Boolean
         get() = sourcesPanelOpen || backStack.isNotEmpty() ||
-            (screen as? Screen.Settings)?.page?.parent != null
+            (screen as? Screen.Settings)?.page?.parent != null ||
+            (screen.editsCollections() && collectionDrafts.isOpen)
+
+    /**
+     * The Home folders editor's drafts (#892), kept here rather than in the page so leaving it
+     * (a rail click, a search, another page) doesn't lose them.
+     */
+    val collectionDrafts = com.fetch.desktop.ui.CollectionEditorDrafts()
+
+    private fun Screen.editsCollections(): Boolean =
+        this is Screen.Settings && page == SettingsPage.COLLECTIONS
 
     fun openSection(section: Screen) {
         backStack.clear()

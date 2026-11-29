@@ -147,7 +147,8 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
                     AddonsScreen(state)
                 }
                 else -> {
-                    val scroll = rememberScrollState()
+                    // One scroll position per page (#892): another page opens at its top.
+                    val scroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
                     ScrollbarBox(scroll, Modifier.fillMaxSize()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(28.dp),
@@ -625,26 +626,10 @@ private fun SkipSegmentsPage(state: AppState) {
     }
 }
 
-/** A free-text setting, saved when the field loses focus. */
+/** A free-text setting, saved on Enter or when the field loses focus ([SettingsTextField]). */
 @Composable
 private fun TextRow(title: String, description: String?, value: String, onChange: (String) -> Unit) {
-    var text by remember(value) { mutableStateOf(value) }
-    SettingsRow(title, description) {
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
-            singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-            cursorBrush = SolidColor(FetchPalette.Accent),
-            modifier = Modifier
-                .width(320.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(FetchPalette.Background)
-                .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 9.dp)
-                .onFocusChanged { focus -> if (!focus.isFocused && text.trim() != value) onChange(text.trim()) }
-        )
-    }
+    SettingsRow(title, description) { SettingsTextField(value, onChange) }
 }
 
 // --- Playback › Stream Selection ---
@@ -781,30 +766,14 @@ private fun StreamSelectionPage(state: AppState) {
     }
 }
 
-/** A comma-separated list, saved when the field loses focus. */
+/** A comma-separated list, saved on Enter or when the field loses focus ([SettingsTextField]). */
 @Composable
 private fun TextListRow(title: String, values: List<String>, onChange: (List<String>) -> Unit) {
-    var text by remember(values) { mutableStateOf(values.joinToString(", ")) }
     SettingsRow(title, "Comma-separated, any case.") {
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
-            singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-            cursorBrush = SolidColor(FetchPalette.Accent),
-            modifier = Modifier
-                .width(280.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(FetchPalette.Background)
-                .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 9.dp)
-                .onFocusChanged { focus ->
-                    if (!focus.isFocused) {
-                        val parsed = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-                        if (parsed != values) onChange(parsed)
-                    }
-                }
-        )
+        SettingsTextField(values.joinToString(", "), width = 280.dp, onCommit = { text ->
+            val parsed = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (parsed != values) onChange(parsed)
+        })
     }
 }
 

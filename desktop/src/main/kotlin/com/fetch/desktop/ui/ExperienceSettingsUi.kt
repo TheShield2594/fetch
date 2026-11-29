@@ -239,24 +239,8 @@ fun EssentialAboutPage(state: AppState) {
     }
 }
 
-/** A free-text setting, saved when the field loses focus. */
+/** A free-text setting, saved on Enter or when the field loses focus ([SettingsTextField]). */
 @Composable
 internal fun SettingsTextRow(title: String, description: String?, value: String, onChange: (String) -> Unit) {
-    var text by remember(value) { mutableStateOf(value) }
-    SettingsRow(title, description) {
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
-            singleLine = true,
-            textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 15.sp),
-            cursorBrush = SolidColor(FetchPalette.Accent),
-            modifier = Modifier
-                .width(320.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(FetchPalette.Background)
-                .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 9.dp)
-                .onFocusChanged { focus -> if (!focus.isFocused && text.trim() != value) onChange(text.trim()) }
-        )
-    }
+    SettingsRow(title, description) { SettingsTextField(value, onChange) }
 }

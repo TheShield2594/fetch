@@ -47,7 +47,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, placeholder: String, secret: Boolean = false, width: Int = 420) {
+private fun Field(value: String, onChange: (String) -> Unit, placeholder: String, secret: Boolean = false, width: Int = 420, onEnter: () -> Unit = {}) {
     BasicTextField(
         value = value,
         onValueChange = onChange,
@@ -63,6 +63,7 @@ private fun Field(value: String, onChange: (String) -> Unit, placeholder: String
         },
         modifier = Modifier.width(width.dp).clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
             .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
+            .onEnterKey(onEnter)
     )
 }
 
@@ -159,12 +160,15 @@ fun FetchWebsiteSection(state: AppState) {
                         tr("Enter the address you open your Fetch website at, such as fetch.example.com or 192.168.1.25:7002."),
                         color = FetchPalette.TextSecondary
                     )
-                    Field(address, { address = it }, "fetch.example.com")
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PrimaryButton("Continue", icon = null, enabled = address.isNotBlank(), onClick = {
+                    val continuePairing = {
+                        if (address.isNotBlank()) {
                             manual = true
                             website.startPairing(address, onPaired = onPaired)
-                        })
+                        }
+                    }
+                    Field(address, { address = it }, "fetch.example.com", onEnter = continuePairing)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PrimaryButton("Continue", icon = null, enabled = address.isNotBlank(), onClick = continuePairing)
                         SecondaryButton("Use a code instead", onClick = {
                             manual = false
                             website.startHubPairing(onPaired)
@@ -284,7 +288,7 @@ fun WebsiteProfileUnlock(slot: Int, onUnlocked: () -> Unit) {
         }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 16.dp)) {
-        Field(pin, { pin = it.take(8) }, "PIN", secret = true, width = 220)
+        Field(pin, { pin = it.take(8) }, "PIN", secret = true, width = 220, onEnter = { if (pin.length >= 4 && !busy) unlock() })
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton("Unlock", icon = null, enabled = pin.length >= 4 && !busy, onClick = { unlock() })
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)

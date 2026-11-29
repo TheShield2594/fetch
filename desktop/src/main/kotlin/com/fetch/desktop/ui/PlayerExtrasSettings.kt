@@ -268,27 +268,8 @@ private val TRAILER_DELAYS = listOf(2, 3, 5, 7, 10, 15, 20, 30)
 private fun List<DropdownOption<Int>>.withCurrentInt(current: Int): List<DropdownOption<Int>> =
     if (any { it.value == current }) this else (this + DropdownOption(current, "$current")).sortedBy { it.value }
 
-/** A text setting shown masked, saved when Enter is pressed or the field loses focus. */
+/** A text setting shown masked, saved when Enter is pressed or the field loses focus ([SettingsTextField]). */
 @Composable
 private fun SecretTextRow(title: String, description: String?, value: String, onSave: (String) -> Unit) {
-    var text by remember(value) { mutableStateOf(value) }
-    SettingsRow(title, description) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-                cursorBrush = SolidColor(FetchPalette.Accent),
-                modifier = Modifier
-                    .width(260.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(FetchPalette.Background)
-                    .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 12.dp, vertical = 9.dp)
-            )
-            SecondaryButton("Save", onClick = { onSave(text.trim()) }, enabled = text.trim() != value)
-        }
-    }
+    SettingsRow(title, description) { SettingsTextField(value, onSave, width = 260.dp, masked = true) }
 }

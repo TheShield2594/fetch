@@ -350,13 +350,14 @@ fun ProfilesSettingsPage(state: AppState) {
 /** One step of a PIN flow: check a PIN, then run [then]; or create a new one (enter, confirm). */
 sealed interface PinStep {
     data class Unlock(val profile: DesktopProfile, val heading: String, val support: String?, val then: () -> Unit) : PinStep
-    data class Create(val profile: DesktopProfile) : PinStep
+    /** [mismatch]: the confirmation didn't match, so this is the second try (#892). */
+    data class Create(val profile: DesktopProfile, val mismatch: Boolean = false) : PinStep
     data class Confirm(val profile: DesktopProfile, val first: String) : PinStep
 }
 
 @Composable
 fun PinFlow(profiles: ProfilesState, step: PinStep, onStep: (PinStep?) -> Unit) {
-    var error by remember(step) { mutableStateOf<String?>(null) }
+    var error by remember(step) { mutableStateOf((step as? PinStep.Create)?.takeIf { it.mismatch }?.let { tr("The PINs didn't match. Enter a new PIN again.") }) }
     val scope = rememberCoroutineScope()
     when (step) {
         is PinStep.Unlock -> PinDialog(step.heading, step.support, error, onDismiss = { onStep(null) }) { entered ->
@@ -386,7 +387,7 @@ fun PinFlow(profiles: ProfilesState, step: PinStep, onStep: (PinStep?) -> Unit) 
                 profiles.setPin(step.profile, entered)
                 onStep(null)
             } else {
-                onStep(PinStep.Create(step.profile))
+                onStep(PinStep.Create(step.profile, mismatch = true))
             }
         }
     }
@@ -417,7 +418,7 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
                         .clip(RoundedCornerShape(10.dp)).background(FetchPalette.Background)
                         .border(1.dp, FetchPalette.Outline, RoundedCornerShape(10.dp)).padding(14.dp)
                         .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown && event.key == Key.Enter && value.length >= 4) {
+                            if (event.type == KeyEventType.KeyDown && TextCommit.isEnter(event.key) && value.length >= 4) {
                                 onSubmit(value)
                                 value = ""
                                 true

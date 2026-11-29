@@ -1,8 +1,11 @@
 package com.fetch.desktop.ui
 
 import com.fetch.desktop.SettingsPage
+import com.fetch.desktop.TrackingService
 import com.fetch.desktop.data.ExperiencePolicy
 import com.fetch.desktop.skip.SegmentType
+import com.fetch.desktop.youtube.label
+import com.fetch.tv.data.youtube.SponsorBlockCategory
 import com.fetch.tv.domain.model.ExperienceMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,13 +49,72 @@ class SettingsSearchIndexTest {
         }
     }
 
+    /**
+     * The composables that show a title search can light up ([settingsRowHighlighted]): rows,
+     * the helpers that make one from their first argument, sections and page headers.
+     */
+    private val titled = listOf(
+        "SettingsRow", "SettingsToggle", "SettingsChoice", "SettingsTextRow", "TextRow", "TextListRow", "SecretTextRow",
+        "LayoutTextRow", "SettingsSection", "PageHeader", "SubPageHeader", "SettingsHeader"
+    )
+
+    /**
+     * The UI's sources, without search's own files: the index names every title, so with it in
+     * the scan every title would be found.
+     */
+    private val sources: String by lazy {
+        File("src/main/kotlin").walkTopDown()
+            .filter { it.extension == "kt" && it.name != "SettingsSearchIndex.kt" && it.name != "SettingsSearchUi.kt" }
+            .joinToString("\n") { it.readText() }
+    }
+
+    /** The literal titles [names] are called with, `Name("Title"`, `Name(tr("Title")` or `Name(if (…) "A" else "B"`. */
+    private fun titlesPassedTo(names: List<String>): Set<String> {
+        val fn = names.joinToString("|")
+        val lit = "(?:tr\\()?\"((?:[^\"\\\\]|\\\\.)*)\""
+        val plain = Regex("\\b(?:$fn)\\(\\s*(?:title\\s*=\\s*)?$lit")
+        val either = Regex("\\b(?:$fn)\\(\\s*(?:title\\s*=\\s*)?if \\((?:[^()]|\\([^()]*\\))*\\)\\s*$lit\\)?\\s*else\\s*$lit")
+        val found = plain.findAll(sources).map { it.groupValues[1] } +
+            either.findAll(sources).flatMap { sequenceOf(it.groupValues[1], it.groupValues[2]) }
+        return found.map { it.replace("\\\"", "\"").replace("\\$", "$") }.toSet()
+    }
+
+    /** Titles of rows built from a list rather than written out: the index builds these from the same list. */
+    private val builtTitles: Set<String> =
+        SegmentType.autoSkippable.map { autoSkipTitle(it).first }.toSet() +
+            TrackingService.entries.map { it.label } +
+            SponsorBlockCategory.entries.map { c -> c.label.replaceFirstChar { it.titlecase() } }
+
+    private fun staleTitles(index: List<SettingsSearchEntry>): List<String> {
+        val shown = titlesPassedTo(titled) + builtTitles
+        return index.map { it.title }.distinct().filter { it !in shown }
+    }
+
     @Test
-    fun `every indexed title is a row the app shows`() {
-        val sources = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
-        val built = SegmentType.entries.map { "Skip ${it.label.lowercase()}" }.toSet()
-        val stale = settingsSearchIndex.map { it.title }.distinct()
-            .filter { it !in built && "\"$it\"" !in sources && "\"${it.replace("\"", "\\\"")}\"" !in sources }
-        assertTrue("index titles no page shows: $stale", stale.isEmpty())
+    fun `the row helpers the check reads are still the ones the pages use`() {
+        val missing = titled.filter { !Regex("fun (?:<[^>]+>\\s*)?$it\\(").containsMatchIn(sources) }
+        assertTrue("no longer declared: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun `every indexed title is a row, section or header the app shows`() {
+        val stale = staleTitles(settingsSearchIndex)
+        assertTrue("index titles no row, section or header shows: $stale", stale.isEmpty())
+    }
+
+    @Test
+    fun `the title check catches a stale entry`() {
+        // The old names of renamed rows, a row that never was, and buttons (which can't light up).
+        val stale = listOf("Addon timeout", "Skip intro", "Server address", "Install", "Add Jellyfin", "No such setting")
+        val found = staleTitles(stale.map { SettingsSearchEntry(it, SettingsPage.PLAYER) })
+        assertEquals(stale, found)
+    }
+
+    @Test
+    fun `every indexed section is a section the app shows`() {
+        val sections = titlesPassedTo(listOf("SettingsSection"))
+        val stale = settingsSearchIndex.mapNotNull { it.section }.distinct().filter { it !in sections }
+        assertTrue("index sections no page shows: $stale", stale.isEmpty())
     }
 
     @Test

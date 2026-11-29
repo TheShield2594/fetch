@@ -170,7 +170,8 @@ fun <T> FilterDropdown(
 /** A page heading with an optional line under it, as at the top of Library and Discover. */
 @Composable
 fun PageHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
+    // A settings page's header lights up when search opened the page by it.
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier.settingsHighlight(settingsRowHighlighted(title))) {
         Text(tr(title), style = MaterialTheme.typography.headlineLarge, color = Color.White)
         if (subtitle != null) Text(tr(subtitle), color = FetchPalette.TextSecondary)
     }
@@ -224,7 +225,14 @@ fun LazyGridScope.fullWidthItem(key: Any, content: @Composable () -> Unit) {
 /** A titled block of settings rows. */
 @Composable
 fun SettingsSection(title: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier.fillMaxWidth()) {
+    // The section search opened by its title scrolls into view and lights up, as a row does.
+    val highlighted = title != null && settingsRowHighlighted(title)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth()
+            .then(if (highlighted) Modifier.clip(RoundedCornerShape(14.dp)) else Modifier)
+            .settingsHighlight(highlighted)
+    ) {
         if (title != null) {
             Text(tr(title).uppercase(), style = OverlineStyle, color = FetchPalette.TextMuted, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
         }

@@ -271,7 +271,7 @@ internal fun SubPageHeader(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier
+        modifier = modifier.settingsHighlight(settingsRowHighlighted(title))
     ) {
         CircleIconButton(FetchIcons.Back, "Back", onClick = onBack, size = 40.dp)
         Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.weight(1f, fill = false))

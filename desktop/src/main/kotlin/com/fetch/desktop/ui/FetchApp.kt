@@ -106,6 +106,16 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
         }
     }
 
+    // A settings search ends with Settings (#891): however Settings is opened again (the sidebar,
+    // Ctrl+, or a link from another screen), it opens on a page, not on the old results.
+    val inSettings = state.screen is Screen.Settings
+    LaunchedEffect(inSettings) {
+        if (!inSettings) {
+            SettingsSearchState.query = ""
+            SettingsSearchState.highlight = null
+        }
+    }
+
     // The accent follows Settings › Appearance.
     val theme = state.settings.appTheme
     val appearance = state.settings.appearance
@@ -168,6 +178,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                         true
                     }
                     event.isCtrlPressed && event.key == Key.Comma -> {
+                        SettingsSearchState.query = ""
                         state.openSection(Screen.Settings())
                         true
                     }
@@ -242,6 +253,8 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                             })
                         }
                         add(SidebarItem(tr("Settings"), FetchIcons.Settings, state.screen is Screen.Settings) {
+                            // Also from within Settings: the sidebar entry opens a page, not old results.
+                            SettingsSearchState.query = ""
                             state.openSection(Screen.Settings())
                         })
                     },

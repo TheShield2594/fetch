@@ -240,7 +240,7 @@ private fun SettingsHeader(title: String, onBack: () -> Unit, actions: @Composab
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.bringIntoViewRequester(top)
+        modifier = Modifier.bringIntoViewRequester(top).settingsHighlight(settingsRowHighlighted(title))
     ) {
         CircleIconButton(FetchIcons.Back, "Back", onClick = onBack, size = 40.dp)
         Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)

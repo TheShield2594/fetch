@@ -5,6 +5,10 @@ const prismaMock = {
   kV: { findMany: vi.fn(), update: vi.fn() },
   traktToken: { findMany: vi.fn(), update: vi.fn() },
   profileConnection: { findMany: vi.fn(async () => []), update: vi.fn() },
+  profileDocument: {
+    findMany: vi.fn(async (): Promise<{ profileId: string; document: unknown }[]> => []),
+    update: vi.fn<(args: { where: unknown; data: { document: { sealed: string } } }) => Promise<object>>(async () => ({})),
+  },
   notificationChannel: { findMany: vi.fn(), update: vi.fn() },
   profileAddon: { findMany: vi.fn(), update: vi.fn() },
   account: { findMany: vi.fn(async (): Promise<{ username: string; totpSecret: string | null }[]> => []) },
@@ -34,6 +38,7 @@ beforeEach(() => {
   prismaMock.traktToken.findMany.mockResolvedValue([]);
   prismaMock.notificationChannel.findMany.mockResolvedValue([]);
   prismaMock.profileConnection.findMany.mockResolvedValue([]);
+  prismaMock.profileDocument.findMany.mockResolvedValue([]);
   prismaMock.profileAddon.findMany.mockResolvedValue([]);
   prismaMock.account.findMany.mockResolvedValue([]);
   for (const model of [prismaMock.kV, prismaMock.traktToken, prismaMock.notificationChannel, prismaMock.profileAddon]) {
@@ -70,6 +75,26 @@ describe("encryptStoredSecrets", () => {
     const channelWrite = first(prismaMock.notificationChannel.update.mock.calls, "prismaMock.notificationChannel.update call")[0];
     expect(channelWrite.where).toEqual({ id: "chan-1" });
     expect(decryptSecret(SECRET_CONTEXT.notificationChannelToken, channelWrite.data.token)).toBe("gotify-plain");
+  });
+
+  it("seals a profile's synced API keys that were saved before this server had a key", async () => {
+    prismaMock.profileDocument.findMany.mockResolvedValue([
+      { profileId: "p1", document: { sealed: JSON.stringify({ tmdb_api_key: "plain-key" }) } },
+    ]);
+
+    const sweep = await run();
+
+    expect(sweep.encrypted).toBe(1);
+    const call = prismaMock.profileDocument.update.mock.calls[0]![0];
+    expect(call.where).toEqual({ profileId_kind: { profileId: "p1", kind: "provider-keys" } });
+    expect(call.data.document.sealed).toMatch(/^cgy1\./);
+    expect(JSON.stringify(call.data)).not.toContain("plain-key");
+
+    // Sealed now: the next start leaves it alone.
+    prismaMock.profileDocument.update.mockClear();
+    prismaMock.profileDocument.findMany.mockResolvedValue([{ profileId: "p1", document: call.data.document }]);
+    expect((await run()).encrypted).toBe(0);
+    expect(prismaMock.profileDocument.update).not.toHaveBeenCalled();
   });
 
   it("leaves already-encrypted rows alone, so a restart isn't a rewrite", async () => {

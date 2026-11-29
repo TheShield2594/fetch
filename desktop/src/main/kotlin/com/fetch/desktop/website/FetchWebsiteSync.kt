@@ -6,6 +6,7 @@ import com.fetch.desktop.addons.SyncHomeCatalogPayload
 import com.fetch.desktop.collections.CollectionsRemote
 import com.fetch.desktop.data.DesktopProfile
 import com.fetch.desktop.data.ProfileLimits
+import com.fetch.desktop.sync.ProviderKeySync
 import com.fetch.desktop.sync.RemoteAddon
 import com.fetch.desktop.sync.RemoteProfile
 import com.fetch.desktop.sync.RemoteSharedSettings
@@ -151,6 +152,40 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         }
     }
 
+    // --- API keys ---
+
+    /**
+     * Merges this computer's API keys for the profile in [slot] with the website's
+     * ([ProviderKeySync.merge]) and saves the result there when it differs. [local] is read again
+     * for each attempt; [base] gives what the last sync with that website profile left (by its
+     * id, so another account's profile never inherits it). Null when there is nothing to do: no
+     * website profile in the slot, a locked one, or a website from before it kept keys.
+     */
+    suspend fun syncProviderKeys(slot: Int, local: () -> Map<String, String>, base: (profileId: String) -> Map<String, String>?): ProviderKeySyncResult? {
+        val remote = website.profileFor(slot) ?: return null
+        val token = website.profileToken(remote.id)
+        val lastSynced = base(remote.id)
+        repeat(2) { attempt ->
+            val current = try {
+                unlessLocked { client.providerKeys(remote.id, token) } ?: return null
+            } catch (e: FetchWebsiteException) {
+                // 404: an older website. 403: one that doesn't take this sign-in for keys.
+                if (e.status == 404 || e.status == 403) return null
+                throw e
+            }
+            val read = local()
+            val merged = ProviderKeySync.merge(read, current.keys, lastSynced, current.readable)
+            if (!merged.push) return ProviderKeySyncResult(remote.id, read, merged)
+            try {
+                client.putProviderKeys(remote.id, token, merged.remote, current.version)
+                return ProviderKeySyncResult(remote.id, read, merged)
+            } catch (e: FetchWebsiteException) {
+                if (e.status != 412 || attempt == 1) throw e
+            }
+        }
+        return null
+    }
+
     // --- Home layout ---
 
     /**
@@ -252,6 +287,13 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         const val FLAVOR = "desktop"
     }
 }
+
+/**
+ * What a key sync left: the website profile it was for, the keys this computer had when they were
+ * merged ([read]), and the merge. A key that isn't [read]'s any more was changed here meanwhile
+ * and keeps its newer value; [merged]'s base still says what the website holds, so it goes up next.
+ */
+data class ProviderKeySyncResult(val profileId: String, val read: Map<String, String>, val merged: com.fetch.tv.data.website.FetchProviderKeys.Merged)
 
 /**
  * Translations between the website's profiles, addons and Home rows and the TV's sync shapes

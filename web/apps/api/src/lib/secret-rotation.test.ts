@@ -17,6 +17,7 @@ const tx = {
   notificationChannel: model(),
   profileAddon: model(),
   profileConnection: model(),
+  profileDocument: model(),
   account: model(),
 };
 const prismaMock = { $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)) };
@@ -38,6 +39,19 @@ beforeEach(() => {
 });
 
 describe("rotateStoredSecrets (#638)", () => {
+  it("moves a profile's synced API keys to the new key, leaving its version alone", async () => {
+    const context = SECRET_CONTEXT.profileProviderKeys;
+    tx.profileDocument.findMany.mockResolvedValue([
+      { profileId: "p1", kind: "provider-keys", version: 3, document: { sealed: under(OLD, context, '{"tmdb_api_key":"k"}') } },
+    ]);
+    expect(await rotateStoredSecrets(OLD, NEW)).toEqual({ reencrypted: 1 });
+    const call = tx.profileDocument.update.mock.calls[0]![0];
+    expect(call.where).toEqual({ profileId_kind: { profileId: "p1", kind: "provider-keys" } });
+    const data = call.data as { document: { sealed: string }; version?: number };
+    expect(data.version).toBeUndefined();
+    expect(decryptSecretUnder(NEW, context, data.document.sealed)).toBe('{"tmdb_api_key":"k"}');
+  });
+
   it("re-encrypts every column from the old root to the new one", async () => {
     tx.kV.findMany.mockResolvedValue([{ key: "tmdb:apiKey", value: under(OLD, kvSecretContext("tmdb:apiKey"), "tmdb") }]);
     tx.traktToken.findMany.mockResolvedValue([

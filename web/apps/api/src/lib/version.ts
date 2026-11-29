@@ -43,6 +43,7 @@ export const FEATURES = [
   "calendar",
   "stats",
   "sync-report",
+  "provider-keys",
 ] as const;
 
 /** The header a TV sends with its build's version on every request. */

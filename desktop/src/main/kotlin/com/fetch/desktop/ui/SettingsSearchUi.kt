@@ -37,6 +37,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -64,6 +65,16 @@ object SettingsSearchState {
     var highlight by mutableStateOf<Pair<SettingsPage, String>?>(null)
     var focusRequests by mutableIntStateOf(0)
         private set
+
+    /** Whether the search field has keyboard focus, for Down to go into the results. */
+    var fieldFocused by mutableStateOf(false)
+        internal set
+
+    /** The first search result's row, focused by Down from the field. */
+    val firstResult = FocusRequester()
+
+    /** Opens the first search result (Enter in the field); null while there is none. */
+    internal var openFirst: (() -> Unit)? = null
 
     /** Ctrl+F while in Settings. */
     fun requestFocus() {
@@ -113,6 +124,7 @@ internal fun SettingsSearchField(modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(10.dp))
             .background(FetchPalette.Background)
             .border(1.dp, if (query.isNotEmpty()) FetchPalette.Accent else FetchPalette.Outline, RoundedCornerShape(10.dp))
+            .fetchFocusRing(SettingsSearchState.fieldFocused, RoundedCornerShape(10.dp))
             .height(40.dp)
             .padding(horizontal = 10.dp)
     ) {
@@ -129,12 +141,21 @@ internal fun SettingsSearchField(modifier: Modifier = Modifier) {
                     field()
                 }
             },
-            modifier = Modifier.weight(1f).focusRequester(focus).onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && SettingsSearchState.query.isNotEmpty()) {
-                    SettingsSearchState.query = ""
-                    true
-                } else false
-            }
+            modifier = Modifier.weight(1f).focusRequester(focus)
+                .onFocusChanged { SettingsSearchState.fieldFocused = it.isFocused }
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when {
+                        event.key == Key.Escape && SettingsSearchState.query.isNotEmpty() -> {
+                            SettingsSearchState.query = ""
+                            true
+                        }
+                        // Enter opens the first result, without a trip to the mouse.
+                        (event.key == Key.Enter || event.key == Key.NumPadEnter) && SettingsSearchState.query.isNotBlank() ->
+                            SettingsSearchState.openFirst?.let { it(); true } ?: false
+                        else -> false
+                    }
+                }
         )
     }
 }
@@ -143,16 +164,24 @@ internal fun SettingsSearchField(modifier: Modifier = Modifier) {
 @Composable
 internal fun SettingsSearchResults(state: AppState, results: List<SettingsSearchEntry>) {
     PageHeader("Search", subtitle = if (results.isEmpty()) "No settings match “${SettingsSearchState.query.trim()}”." else null)
+    androidx.compose.runtime.DisposableEffect(results.firstOrNull()) {
+        SettingsSearchState.openFirst = results.firstOrNull()?.let { first -> { SettingsSearchState.open(state, first) } }
+        onDispose { SettingsSearchState.openFirst = null }
+    }
     if (results.isEmpty()) return
     SettingsSection(null) {
-        results.forEach { entry ->
-            SearchResultRow(entry, onClick = { SettingsSearchState.open(state, entry) })
+        results.forEachIndexed { index, entry ->
+            SearchResultRow(
+                entry,
+                onClick = { SettingsSearchState.open(state, entry) },
+                modifier = if (index == 0) Modifier.focusRequester(SettingsSearchState.firstResult) else Modifier
+            )
         }
     }
 }
 
 @Composable
-private fun SearchResultRow(entry: SettingsSearchEntry, onClick: () -> Unit) {
+private fun SearchResultRow(entry: SettingsSearchEntry, onClick: () -> Unit, modifier: Modifier = Modifier) {
     // Not a SettingsRow, so a result never lights up as a search target itself.
     val where = listOfNotNull(entry.page.railPage.group, entry.page.railPage.label, entry.page.label.takeIf { entry.page.parent != null }, entry.section)
         .distinct()
@@ -161,9 +190,10 @@ private fun SearchResultRow(entry: SettingsSearchEntry, onClick: () -> Unit) {
     val hovered by interaction.collectIsHoveredAsState()
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(if (hovered) Color.White.copy(alpha = 0.05f) else Color.Transparent)
+            .fetchFocusRing(interaction, RoundedCornerShape(12.dp))
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)

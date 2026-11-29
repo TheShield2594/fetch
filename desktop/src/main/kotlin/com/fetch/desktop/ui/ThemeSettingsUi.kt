@@ -171,6 +171,7 @@ private fun ThemeSwatch(theme: AppTheme, selected: Boolean, colors: CustomThemeC
                 },
                 shape
             )
+            .fetchFocusRing(interaction, shape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)

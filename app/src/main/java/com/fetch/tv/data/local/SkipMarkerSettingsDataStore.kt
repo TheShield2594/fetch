@@ -69,4 +69,16 @@ class SkipMarkerSettingsDataStore @Inject constructor(
     suspend fun setIntroDbApiKey(key: String) {
         store.edit { it[introDbApiKeyKey] = key.trim() }
     }
+
+    /** Sets the IntroDB key to [key] if it is still [expected], in one edit (key sync). False when it had changed. */
+    suspend fun replaceIntroDbApiKey(expected: String, key: String): Boolean {
+        var replaced = false
+        store.edit { prefs ->
+            if (prefs[introDbApiKeyKey].orEmpty().trim() == expected.trim()) {
+                prefs[introDbApiKeyKey] = key.trim()
+                replaced = true
+            }
+        }
+        return replaced
+    }
 }

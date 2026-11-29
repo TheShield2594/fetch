@@ -49,4 +49,14 @@ class TrackingStoreTest {
         assertEquals(true, creds.traktAvailable)
         assertEquals(false, TrackingCredentials.from(Properties()) { null }.simklAvailable)
     }
+
+    @Test
+    fun `Trakt needs only a client id, and takes its redirect URI from the build`() {
+        val creds = TrackingCredentials.from(Properties()) { mapOf("TRAKT_CLIENT_ID" to "id", "TRAKT_REDIRECT_URI" to "https://example.test/cb")[it] }
+        assertEquals("", creds.traktClientSecret)
+        assertEquals(true, creds.traktAvailable)
+        assertEquals("https://example.test/cb", creds.traktRedirectUri)
+        assertEquals(false, TrackingCredentials.from(Properties()) { null }.traktAvailable)
+        assertEquals("urn:ietf:wg:oauth:2.0:oob", TrackingCredentials.from(Properties()) { null }.traktRedirectUri)
+    }
 }

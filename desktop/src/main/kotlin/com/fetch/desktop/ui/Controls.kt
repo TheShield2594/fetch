@@ -35,6 +35,19 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,11 +81,17 @@ fun <T> FilterDropdown(
     modifier: Modifier = Modifier,
     placeholder: String = "Select",
     /** Off for labels that mustn't be translated, such as each language in its own name. */
-    translateOptions: Boolean = true
+    translateOptions: Boolean = true,
+    /**
+     * Whether the menu is open, for a row that opens it itself ([SettingsChoice]): the row is
+     * then the one keyboard stop, and the pill inside it isn't a second.
+     */
+    openState: MutableState<Boolean>? = null
 ) {
     val shownLabel = tr(label)
     val optionLabel: (DropdownOption<T>) -> String = { if (translateOptions) tr(it.label) else it.label }
-    var open by remember { mutableStateOf(false) }
+    val ownOpen = remember { mutableStateOf(false) }
+    var open by openState ?: ownOpen
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val current = options.firstOrNull { it.value == selected }?.let(optionLabel) ?: tr(placeholder)
@@ -84,7 +103,9 @@ fun <T> FilterDropdown(
                 .clip(RoundedCornerShape(50))
                 .background(if (hovered || open) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f))
                 .border(1.dp, if (open) Color.White else Color.Transparent, RoundedCornerShape(50))
+                .fetchFocusRing(interaction, RoundedCornerShape(50))
                 .hoverable(interaction)
+                .focusProperties { canFocus = openState == null }
                 .clickable(interactionSource = interaction, indication = null) { open = true }
                 .pointerHoverIcon(PointerIcon.Hand)
                 .padding(start = 16.dp, end = 10.dp, top = 9.dp, bottom = 9.dp)
@@ -93,15 +114,42 @@ fun <T> FilterDropdown(
             Text(current, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Icon(FetchIcons.ArrowDown, contentDescription = null, tint = FetchPalette.TextSecondary, modifier = Modifier.size(18.dp))
         }
+        // One per option, so the menu can open on the current value and typing can jump to one.
+        val items = remember(options.size) { List(options.size) { FocusRequester() } }
+        val labels = options.map(optionLabel)
+        var typed by remember { mutableStateOf("") }
+        var typedAt by remember { mutableStateOf(0L) }
+        var at by remember { mutableStateOf(-1) }
+        LaunchedEffect(open) {
+            if (!open) return@LaunchedEffect
+            typed = ""
+            at = options.indexOfFirst { it.value == selected }
+            // Once the menu is laid out: a long list (years) opens at the value it has.
+            withFrameNanos { }
+            items.getOrNull(at)?.let { runCatching { it.requestFocus() } }
+        }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
             containerColor = FetchPalette.SurfaceRaised,
-            modifier = Modifier.heightIn(max = 420.dp)
+            modifier = Modifier.heightIn(max = 420.dp).onPreviewKeyEvent { event ->
+                // Type-ahead: letters and digits jump to the first option that starts with them.
+                val char = event.utf16CodePoint.takeIf { event.isPlainKeyDown() && it > 0 }?.toChar()
+                if (char == null || !char.isLetterOrDigit()) return@onPreviewKeyEvent false
+                val now = System.currentTimeMillis()
+                typed = if (now - typedAt > 900) char.toString() else typed + char
+                typedAt = now
+                typeAheadMatch(labels, typed, at)?.let { index ->
+                    at = index
+                    runCatching { items[index].requestFocus() }
+                }
+                true
+            }
         ) {
-            options.forEach { option ->
+            options.forEachIndexed { index, option ->
                 val isSelected = option.value == selected
                 DropdownMenuItem(
+                    modifier = Modifier.focusRequester(items[index]).onFocusChanged { if (it.isFocused) at = index },
                     text = {
                         Text(
                             optionLabel(option),
@@ -192,6 +240,8 @@ fun SettingsRow(
     title: String,
     description: String? = null,
     onClick: (() -> Unit)? = null,
+    /** Keys for the focused row, before Settings' own arrows: a choice row's Left and Right. True when used. */
+    onKey: ((KeyEvent) -> Boolean)? = null,
     trailing: @Composable () -> Unit = {}
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -205,7 +255,9 @@ fun SettingsRow(
             .fillMaxWidth()
             .settingsHighlight(highlighted)
             .background(if (hovered && onClick != null) Color.White.copy(alpha = 0.05f) else Color.Transparent)
+            .fetchFocusRing(interaction, RoundedCornerShape(12.dp))
             .hoverable(interaction)
+            .then(if (onKey != null) Modifier.onKeyEvent(onKey) else Modifier)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -230,6 +282,8 @@ fun SettingsToggle(title: String, description: String? = null, checked: Boolean,
         Switch(
             checked = checked,
             onCheckedChange = onChange,
+            // The row is the keyboard stop; the switch inside it would be a second for one setting.
+            modifier = Modifier.focusProperties { canFocus = false },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = FetchPalette.OnAccent,
                 checkedTrackColor = FetchPalette.Accent,
@@ -251,8 +305,29 @@ fun <T> SettingsChoice(
     translateOptions: Boolean = true,
     onSelect: (T) -> Unit
 ) {
-    SettingsRow(title, description) {
-        FilterDropdown(label = "", selected = selected, options = options, onSelect = onSelect, translateOptions = translateOptions)
+    // The row is the keyboard stop: Enter opens the menu, Left and Right step through the values
+    // as on the TV app. At either end the arrow is left alone, so Left goes on to the rail.
+    val open = remember { mutableStateOf(false) }
+    SettingsRow(
+        title,
+        description,
+        onClick = { open.value = true },
+        onKey = { event ->
+            val step = when {
+                !event.isPlainKeyDown() -> 0
+                event.key == Key.DirectionLeft -> -1
+                event.key == Key.DirectionRight -> 1
+                else -> 0
+            }
+            val next = options.getOrNull(options.indexOfFirst { it.value == selected } + step)
+            if (step == 0 || next == null || options.none { it.value == selected }) false
+            else {
+                onSelect(next.value)
+                true
+            }
+        }
+    ) {
+        FilterDropdown(label = "", selected = selected, options = options, onSelect = onSelect, translateOptions = translateOptions, openState = open)
     }
 }
 
@@ -289,6 +364,7 @@ fun <T> ChipPicker(
                             else -> Color.White.copy(alpha = 0.07f)
                         }
                     )
+                    .fetchFocusRing(interaction, RoundedCornerShape(50))
                     .hoverable(interaction)
                     .clickable(interactionSource = interaction, indication = null) {
                         onChange(if (on) selected - option.value else selected + option.value)

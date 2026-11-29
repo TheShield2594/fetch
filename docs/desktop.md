@@ -80,6 +80,7 @@ Everything is kept in `$XDG_CONFIG_HOME/fetch` (normally `~/.config/fetch`):
 | `youtube.json` | Per profile: YouTube searches and where each video stopped |
 | `parental-titles.json` | Titles hidden from or always allowed on each profile |
 | `website.json` | The Fetch website sign-in (owner-readable only), for the whole app |
+| `synced-keys.json` | Per profile: a fingerprint of each API key as the last sync with the Fetch website left it (no key itself) |
 | `addon-health.json` | Each addon's recent response times and failures (Addons › Addon health) |
 
 These are the main profile's. Every other profile keeps its own copies in `profiles/<id>/`
@@ -157,8 +158,9 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Watching (resumed by percentage), watched history and watchlist (a Library source). Add to
   library also adds to the Trakt watchlist and Simkl Plan to Watch; removing only removes from
   Trakt, since Simkl's remove also clears that title's history there. Builds need the TV app's
-  client IDs: `TRAKT_CLIENT_ID`, `TRAKT_CLIENT_SECRET` and `SIMKL_CLIENT_ID` from the environment
-  (the release workflow passes the repository secrets) or the root `local.properties`.
+  client IDs: `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI` and `SIMKL_CLIENT_ID` from the environment
+  (the release workflow passes the repository secrets) or the root `local.properties`. As on TV,
+  `TRAKT_CLIENT_SECRET` is only for older Trakt apps that have one; new apps get none.
 - **Media servers** (Settings › Content & Discovery › Media servers): Jellyfin and Emby with
   address, user name and password; Plex with a code at plex.tv/link, adding every server on the
   account. Your copies of a title or episode (matched by IMDb id) are listed as sources and,
@@ -217,8 +219,9 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   TV the sync is incremental (MDBList's last activities, then the journal of history changes
   since the last sync), shows and seasons dropped on MDBList stay out of Continue Watching, and
   titles without an IMDb id are matched by their TMDB, TVDB, Trakt or MDBList id. Its
-  lists sort by provider order, added and release (MDBList's own orders). The API key stays on
-  this computer.
+  lists sort by provider order, added and release (MDBList's own orders). The API key syncs
+  through the Fetch website while paired (see Fetch website below); the account sign-in stays
+  on this computer.
 - **Ratings from TMDB**: a profile's rating limit uses the addon's certificate, else TMDB's
   (picked by country as the TV app does), cached for 30 days. Builds read `TMDB_API_KEY`; you
   can enter your own key in Settings › TMDB.
@@ -267,7 +270,12 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   can decode; the JVM has no JavaScript engine and adding one is a new dependency, and yt-dlp
   dropped OAuth sign-in in 2024 (Google blocks the TV client's tokens there), so the device-code
   token can't be handed to it either. Off by default: videos play signed out, as on TV.
-- **Player settings** passed to mpv: fullscreen, hardware decoding, extra mpv options; preferred
+- **Player settings** passed to mpv: fullscreen (Start in fullscreen applies to the built-in
+  player too, and leaving it puts the window back as it was, maximized included), hardware
+  decoding, extra mpv options (in the built-in player `--no-x` works as mpv's command line
+  reads it, options that only count before mpv starts are given then, and Fetch names any it
+  didn't take; the ones that make it the built-in player, such as `--vo`, are refused). The
+  built-in player opens at the volume and mute it was last closed with. Preferred
   audio language and passthrough; subtitle language, when to show them, size and background,
   and subtitles from your addons (such as OpenSubtitles) added as subtitle files.
 - **Up Next**: the next episode's best match starts at the TV's next-episode threshold
@@ -306,7 +314,13 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Home catalogs to pin or hide rows), Appearance (the TV app's color themes: Fetch, White, Ocean, Emerald, Amber and Custom), Layout (Continue
   Watching, catalog type and addon name on rows, poster labels, Discover location) and About.
   Ctrl+, opens them. **Search settings** (the field atop the rail, or Ctrl+F in Settings) finds
-  any setting by name or a word such as "dolby" and opens its page with the row lit up.
+  any setting by name or a word such as "dolby" and opens its page with the row lit up; from the
+  field, Enter opens the first result and Down goes into the list.
+  **From the keyboard**, as with the TV's remote: Up and Down move between rows, Left goes to
+  the rail and Right into the page, Enter activates, and Left and Right step a choice row's
+  value. Tab works too, with one stop per row. The focused control wears the TV app's focus
+  ring, which shows once Tab or an arrow is used and goes at the next click. An open menu starts
+  on the current value and typing jumps to the option that starts with it.
 - **First run**, as on TV: a fresh install opens a wizard (Server, Sources, Metadata,
   Experience), each step skippable, with Fetch website pairing, an addon link field, media
   servers, TMDB, the MDBList key and Trakt or Simkl right on the step. Existing installs skip it;
@@ -339,9 +353,17 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Catalog order (also on Home catalogs) moves Home's catalogs one by one and hides them, synced
   with the TV through the Fetch website.
 - **Fetch website** (Settings › Account): pair this computer with your Fetch website by a code
-  (or its QR code) confirmed there; Fetch notices when the website revokes it. While paired,
+  (or its QR code) confirmed there; Fetch notices when the website revokes it. Nothing is
+  contacted until you press Pair with a Fetch website (or enter the address), an unconfirmed
+  code stops when you leave the page, and the page shows when it last synced or why it failed. While paired,
   profiles, addons, settings, Home rows and collections sync with it, and it can be a tracking
-  service for watch progress and history.
+  service for watch progress and history. The API keys typed into Settings (your TMDB key, the
+  MDBList key, the Anime-Skip client id and the IntroDB key) sync too, with your other computers
+  and with the TV app (which has all but the TMDB key), so a new device has them once it pairs: the website keeps them encrypted, apart from the settings, and gives them
+  only to paired devices (`/profiles/:id/provider-keys`, a website newer than 0.6.1; an older
+  website is skipped). A key changed or cleared on one computer changes on the others at their
+  next sync. Trakt, Simkl, MDBList-account and media-server sign-ins are not synced: connect
+  them once per computer.
 - **Built-in player panels**, as on TV: Audio and Subtitles (tracks, delay, any addon subtitle
   added on demand), Sources (switch mid-playback, keeping the position) and Episodes; playback
   speed (`[` `]`), picture fit (Fit, Crop, Stretch, Zoom), stream info (I), an Up Next card

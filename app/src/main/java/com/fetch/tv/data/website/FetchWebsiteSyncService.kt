@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -43,6 +44,9 @@ private const val TAG = "FetchWebsiteSync"
 private const val PROFILE_TOKEN_TTL_MS = 11L * 60 * 60 * 1000
 /** The parent's profile, which has no kids rules. */
 private const val PRIMARY_SLOT = 1
+
+/** How long after the last change to an API key it is sent, so a key being typed goes up once. */
+private const val KEY_PUSH_DELAY_MS = 2_000L
 
 /**
  * The Fetch website's side of sync, for a TV signed in to one by pairing. It is reached
@@ -77,7 +81,8 @@ class FetchWebsiteSyncService @Inject constructor(
     private val collectionSync: dagger.Lazy<CollectionSyncService>,
     private val addonRepository: dagger.Lazy<AddonRepositoryImpl>,
     private val homeCatalogSync: dagger.Lazy<HomeCatalogSettingsSyncService>,
-    private val profileSettingsSync: dagger.Lazy<ProfileSettingsSyncService>
+    private val profileSettingsSync: dagger.Lazy<ProfileSettingsSyncService>,
+    private val providerKeySync: dagger.Lazy<ProviderKeySyncService>
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
@@ -176,7 +181,7 @@ class FetchWebsiteSyncService @Inject constructor(
 
     /**
      * The active profile's collections, addons, then its Home rows (which name the addons'
-     * catalogs and the collections), then its settings. Each goes through the TV's own sync
+     * catalogs and the collections), then its settings and its API keys. Each goes through the TV's own sync
      * service, which decides what is applied and what is kept back while applying.
      */
     private suspend fun pullActiveProfileState() {
@@ -186,7 +191,8 @@ class FetchWebsiteSyncService @Inject constructor(
             runSuspendCatching { pullCollections() },
             runSuspendCatching { pullAddons() },
             runSuspendCatching { homeCatalogSync.get().pullFromRemote().getOrThrow() },
-            runSuspendCatching { profileSettingsSync.get().pullCurrentProfileFromRemote().getOrThrow() }
+            runSuspendCatching { profileSettingsSync.get().pullCurrentProfileFromRemote().getOrThrow() },
+            runSuspendCatching { providerKeySync.get().syncActiveProfile() }
         ).mapNotNull { it.exceptionOrNull() }
         failures.drop(1).forEach { Log.w(TAG, "Website sync step failed", it) }
         failures.firstOrNull()?.let { throw it }
@@ -730,8 +736,80 @@ class FetchWebsiteSyncService @Inject constructor(
         return null
     }
 
+    // ─── API keys ───
+
+    /**
+     * Merges this TV's API keys for the profile in [slot] with the website's
+     * ([FetchProviderKeys.merge]), saves the result there when it differs, has [apply] put it on
+     * this TV, and remembers it as the base for the next merge. [local] is read again for each
+     * attempt, and [apply] is given that reading beside the merged keys, so it can leave alone a
+     * key that was changed here while the save was on its way: the base then says what the
+     * website holds, and the next pass sends the newer one. Does nothing when the profile is locked and not unlocked here, or the website is
+     * from before it kept keys.
+     *
+     * A save that races another device's (a 412) is merged again on the newer keys; a second in a
+     * row is thrown, and the next pass tries again from the same base.
+     */
+    suspend fun syncProviderKeys(
+        slot: Int,
+        names: Collection<String>,
+        local: suspend () -> Map<String, String>,
+        apply: suspend (read: Map<String, String>, merged: Map<String, String>) -> Unit
+    ) {
+        val remote = remoteFor(slot) ?: return
+        val token = profileToken(remote.id)
+        val base = providerKeysBase(remote.id)
+        repeat(2) { attempt ->
+            val current = try {
+                client.providerKeys(remote.id, token)
+            } catch (error: FetchWebsiteException) {
+                // 404: an older website. 403: one that doesn't take this sign-in for keys.
+                if (error.code == "profile_verification_required" || error.status == 404 || error.status == 403) return
+                throw error
+            }
+            val read = local()
+            val merged = FetchProviderKeys.merge(read, current.keys, base, names, current.readable)
+            if (merged.push) {
+                try {
+                    client.putProviderKeys(remote.id, token, merged.remote, current.version)
+                } catch (error: FetchWebsiteException) {
+                    if (error.status != 412 || attempt == 1) throw error
+                    return@repeat
+                }
+            }
+            apply(read, merged.local)
+            store.saveProviderKeysBase(remote.id, JsonObject(merged.base.mapValues { JsonPrimitive(it.value) }).toString())
+            return
+        }
+    }
+
+    /** The fingerprints last agreed on with the website for [websiteProfileId]; null before the first sync. */
+    private fun providerKeysBase(websiteProfileId: String): Map<String, String>? = runCatching {
+        val stored = json.parseToJsonElement(store.providerKeysBase(websiteProfileId) ?: return null) as JsonObject
+        stored.mapValues { (it.value as JsonPrimitive).content }
+    }.getOrNull()
+
+    private var keysWatchJob: Job? = null
+
+    /** A key typed or cleared on this TV goes to the website a moment later, for the profile's other devices. */
+    private fun ensureWatchingKeys() {
+        if (keysWatchJob?.isActive == true) return
+        keysWatchJob = scope.launch {
+            providerKeySync.get().localChanges.collectLatest {
+                // The last keystroke of a key being typed, not each one.
+                delay(KEY_PUSH_DELAY_MS)
+                if (!store.isPaired) return@collectLatest
+                syncMutex.withLock {
+                    runSuspendCatching { providerKeySync.get().syncActiveProfile() }
+                        .onFailure { Log.w(TAG, "Couldn't sync this TV's API keys", it) }
+                }
+            }
+        }
+    }
+
     /** Pulls the new profile's collections, addons, Home rows and settings whenever the active profile changes. */
     private fun ensureWatching() {
+        ensureWatchingKeys()
         if (watchJob?.isActive == true) return
         watchJob = scope.launch {
             profileManager.activeProfileId.drop(1).collect {

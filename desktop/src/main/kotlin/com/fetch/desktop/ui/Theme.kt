@@ -43,6 +43,13 @@ object FetchPalette {
     /** The Custom theme's accent, from its colours. */
     val CustomAccent: Color get() = customAccent(appearance.customColors)
 
+    /** The keyboard focus ring: the TV app's near-white (`neutral100`), white with Increase contrast. */
+    val FocusRing: Color get() = if (HighContrast) Color.White else Color(0xFFF5F5F5)
+
+    /** Appearance › Increase contrast. */
+    val HighContrast: Boolean get() = highContrastState.value
+    private val highContrastState = mutableStateOf(false)
+
     /** The theme's accent. Reading it in composition follows theme changes. */
     val Accent: Color get() = accentState.value
     /** The accent sunk into the background, for the selected sidebar tile. */
@@ -59,6 +66,7 @@ object FetchPalette {
     /** Appearance's contrast, AMOLED, Custom theme colours and font. */
     fun setAppearance(appearance: com.fetch.desktop.data.AppearanceSettings) {
         this.appearance = appearance
+        highContrastState.value = appearance.highContrast
         fontState.value = appearance.appFont
         setTheme(theme)
     }

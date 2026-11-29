@@ -528,6 +528,14 @@ class AppState(
 
     var accountSyncing by mutableStateOf(false)
 
+    /** When the last sync with the Fetch website finished without an error, for Settings › Account. */
+    var accountSyncedAt: Long? by mutableStateOf(null)
+        private set
+
+    /** Why the last sync with the Fetch website failed; null once one works. */
+    var accountSyncError: String? by mutableStateOf(null)
+        private set
+
     /** The sync running now (or last run), so closing the window can wait for it. */
     private var syncJob: Job? = null
 
@@ -569,7 +577,7 @@ class AppState(
     private var websiteHome: com.fetch.desktop.addons.SyncHomeCatalogPayload? = null
 
     /**
-     * Profiles, this profile's addons, Home layout, settings (Tracking's among them) and
+     * Profiles, this profile's addons, Home layout, settings (Tracking's among them), API keys and
      * collections with the Fetch website, as the TV's FetchWebsiteSyncService does, then tells the
      * website how it went. Each is merged by the [SyncMerge] rules.
      */
@@ -582,6 +590,7 @@ class AppState(
                 syncWebsiteAddons(web)
                 pullWebsiteHomeLayout(web)
                 pullWebsiteSettings(web)
+                syncWebsiteKeys(web)
                 try {
                     collections.sync(web.collections(profile.id))
                 } catch (_: com.fetch.desktop.website.WebsiteProfileLockedException) {
@@ -596,6 +605,12 @@ class AppState(
             e
         }
         if (signedIn) web.report(error)
+        // Signed out by the website mid-sync is neither: Settings › Account says so itself.
+        if (error != null) accountSyncError = error.message ?: error.javaClass.simpleName
+        else if (signedIn) {
+            accountSyncError = null
+            accountSyncedAt = System.currentTimeMillis()
+        }
     }
 
     /**
@@ -868,6 +883,38 @@ class AppState(
 
     // --- Fetch website: settings, addons, profiles ---
 
+    /** What the last key sync left, so the next can tell a key changed here from one changed elsewhere. */
+    private val providerKeyBase = com.fetch.desktop.sync.ProviderKeyBaseStore(File(profileDir(profile), "synced-keys.json"))
+    private val providerKeyMutex = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * The API keys typed into Settings (TMDB, MDBList, Anime-Skip, IntroDB) follow the profile:
+     * the website's fill in what this computer lacks, and one changed or cleared here goes there
+     * ([com.fetch.desktop.sync.ProviderKeySync.merge]). A website from before it kept keys is skipped.
+     */
+    private suspend fun syncWebsiteKeys(web: com.fetch.desktop.website.FetchWebsiteSync) {
+        val server = website?.session?.serverUrl ?: return
+        providerKeyMutex.lock()
+        try {
+            val keys = { com.fetch.desktop.sync.ProviderKeySync.keysOf(settings) }
+            val scope = { id: String -> com.fetch.desktop.sync.ProviderKeyBaseStore.scope(server, id) }
+            val result = web.syncProviderKeys(profile.id, keys) { id -> providerKeyBase.load(scope(id)) } ?: return
+            // A key typed while the save was on its way keeps its newer value, and goes up next.
+            val after = com.fetch.desktop.sync.ProviderKeySync.afterSync(keys(), result.read, result.merged.local)
+            if (after != keys()) {
+                applyingFromServer = true
+                try {
+                    updateSettings { com.fetch.desktop.sync.ProviderKeySync.applyTo(it, after) }
+                } finally {
+                    applyingFromServer = false
+                }
+            }
+            providerKeyBase.save(scope(result.profileId), result.merged.base)
+        } finally {
+            providerKeyMutex.unlock()
+        }
+    }
+
     private var applyingFromServer = false
     private var settingsBeforePush: DesktopSettings? = null
     private var settingsPushJob: Job? = null
@@ -882,8 +929,20 @@ class AppState(
             delay(2_000)
             val from = settingsBeforePush ?: return@launch
             settingsBeforePush = null
-            val diff = settings.toRemoteSharedSettings().changedFrom(from.toRemoteSharedSettings()) ?: return@launch
-            runCatching { web.pushSharedSettings(profile.id, diff) }
+            val keysChanged = com.fetch.desktop.sync.ProviderKeySync.keysOf(settings) != com.fetch.desktop.sync.ProviderKeySync.keysOf(from)
+            settings.toRemoteSharedSettings().changedFrom(from.toRemoteSharedSettings())?.let { diff ->
+                runCatching { web.pushSharedSettings(profile.id, diff) }
+            }
+            // A key typed or cleared here goes to the website for the profile's other devices.
+            if (keysChanged) {
+                try {
+                    syncWebsiteKeys(web)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The next sync tries again: the change is still "newer here" until one succeeds.
+                }
+            }
         }
     }
 
@@ -2341,15 +2400,38 @@ class AppState(
     var playerSession: PlayerSession? by mutableStateOf(null)
         private set
 
+    /** The refused extra options last reported, so each episode of a binge doesn't say it again. */
+    private var refusedMpvOptionsReported: Set<String> = emptySet()
+
+    /**
+     * Says which of Settings › Player › Extra mpv options the built-in player didn't take (#761),
+     * once per set of them. Options Fetch adds itself aren't the user's to fix and aren't named.
+     */
+    private fun reportRefusedMpvOptions(refused: List<String>) {
+        val own = MpvArgs.splitArgs(settings.player.extraMpvArgs).toSet()
+        val theirs = refused.filter { it in own }.toSet()
+        if (theirs.isEmpty() || theirs == refusedMpvOptionsReported) return
+        refusedMpvOptionsReported = theirs
+        message = "The built-in player didn't take these extra mpv options: ${theirs.joinToString(" ")}"
+    }
+
     /** Closes the built-in player; the position up to now is saved as it stops. */
     fun closePlayer() {
         val session = playerSession ?: return
         playerSession = null
+        // The next player opens at this volume, muted or not (#760). Kept on this computer.
+        val volume = session.mpv.volume
+        val muted = session.mpv.muted
+        if (volume != settings.player.volume || muted != settings.player.muted) {
+            updateSettings { it.copy(player = it.player.copy(volume = volume, muted = muted)) }
+        }
         extras.playerClosed()
         session.mpv.stop()
         scope.launch {
-            // Let the stop reach Continue Watching, then free libmpv.
-            delay(1_500)
+            // The stop ends the file's follow, which hands the last position to Continue Watching;
+            // libmpv is freed once it has, not after a fixed wait. Anything still holding the
+            // session afterwards (a marker being sent) finds it closed and does nothing (#753).
+            session.mpv.awaitFollowsEnded()
             withContext(Dispatchers.IO) { session.mpv.close() }
         }
     }
@@ -2368,8 +2450,14 @@ class AppState(
         playerSession?.let { return it }
         val starting = sessionStarting ?: scope.async {
             try {
-                PlayerSession(EmbeddedMpv.createOffThread(preferGpu = settings.player.builtInGpu))
-                    .also { playerSession = it }
+                val mpv = EmbeddedMpv.createOffThread(
+                    preferGpu = settings.player.builtInGpu,
+                    // Also given at each load; some only count before mpv starts (#761).
+                    startupOptions = MpvArgs.splitArgs(settings.player.extraMpvArgs)
+                )
+                // The volume and mute the last player closed with (#760).
+                mpv.restoreVolume(settings.player.volume, settings.player.muted)
+                PlayerSession(mpv).also { playerSession = it }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -2421,7 +2509,8 @@ class AppState(
         session.nextEpisode?.let { extras.seedNextEpisode(target, it) }
         extras.startGuide(target)
         val load = ++session.loads
-        session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty())
+        val refused = session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty())
+        reportRefusedMpvOptions(refused)
         if (session.loads == 1 && settings.player.videoFit != VideoFit.FIT) setFit(settings.player.videoFit)
         val watch = PositionWatch(session, target, load)
         val skipper = java.util.concurrent.atomic.AtomicReference(

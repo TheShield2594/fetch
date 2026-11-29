@@ -76,6 +76,33 @@ import java.awt.image.BufferedImage
 /** The window, so the player can go fullscreen. */
 val LocalWindowState = staticCompositionLocalOf<WindowState?> { null }
 
+/**
+ * The player's fullscreen on [window]: remembers how the window was placed before, so leaving
+ * fullscreen puts a maximized window back maximized instead of floating (#760).
+ */
+class PlayerFullscreen(private val window: WindowState?) {
+    private var before: WindowPlacement? = null
+
+    val active: Boolean get() = window?.placement == WindowPlacement.Fullscreen
+
+    fun enter() {
+        val w = window ?: return
+        if (w.placement == WindowPlacement.Fullscreen) return
+        before = w.placement
+        w.placement = WindowPlacement.Fullscreen
+    }
+
+    /** Back to the placement [enter] found; nothing when the window isn't fullscreen. */
+    fun exit() {
+        val w = window ?: return
+        if (w.placement != WindowPlacement.Fullscreen) return
+        w.placement = before ?: WindowPlacement.Floating
+        before = null
+    }
+
+    fun toggle() = if (active) exit() else enter()
+}
+
 /** An invisible cursor, for while the controls are hidden. */
 private val HiddenCursor: PointerIcon by lazy {
     PointerIcon(Toolkit.getDefaultToolkit().createCustomCursor(BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB), Point(0, 0), "hidden"))
@@ -106,16 +133,16 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
         lastActivity = System.currentTimeMillis()
         controlsVisible = true
     }
-    fun toggleFullscreen() {
-        val w = window ?: return
-        w.placement = if (w.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
-    }
-    fun leave() {
-        if (window?.placement == WindowPlacement.Fullscreen) window.placement = WindowPlacement.Floating
-        state.closePlayer()
-    }
+    val fullscreen = remember(window) { PlayerFullscreen(window) }
+    fun toggleFullscreen() = fullscreen.toggle()
+    fun leave() = state.closePlayer()
 
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // "Start in fullscreen", as mpv's own window does with --fs (#761).
+    LaunchedEffect(fullscreen) { if (state.settings.player.fullscreen) fullscreen.enter() }
+    // However the player closes (Esc, the end of the file, "still watching?", a trailer or video
+    // ending), the window goes back to what it was, maximized included (#760).
+    DisposableEffect(fullscreen) { onDispose { fullscreen.exit() } }
     // The display stays on while a file plays, and may blank again once it's paused or closed (#755).
     // A live stream has no duration, so a moving position counts as playing too.
     val keepAwake = !mpv.paused && (mpv.duration > 0 || mpv.position > 0) && mpv.error == null

@@ -32,6 +32,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -179,6 +180,13 @@ data class WebsiteHomeLayout(val rows: List<WebsiteHomeRow> = emptyList(), val v
 /** The TV's settings blob as the website keeps it, with its version for `If-Match`. */
 @Serializable
 data class WebsiteTvSettings(val settings: JsonObject = JsonObject(emptyMap()), val version: Int = 0)
+
+/**
+ * A profile's API keys as the website keeps them, by name, with their version for `If-Match`.
+ * [readable] is false when the website couldn't decrypt what it holds.
+ */
+@Serializable
+data class WebsiteProviderKeys(val keys: Map<String, String> = emptyMap(), val readable: Boolean = true, val version: Int = 0)
 
 /** The website answered with an error; [code] is its machine-readable reason when it gave one. */
 class FetchWebsiteException(
@@ -385,6 +393,19 @@ class FetchWebsiteClient(
         return json.decodeFromString(
             WebsiteTvSettings.serializer(),
             authedText("profiles/$profileId/settings/tv", "PUT", body, profileToken = profileToken, ifMatch = version)
+        )
+    }
+
+    /** The profile's API keys (`/profiles/:id/provider-keys`), which only a paired device can read. */
+    suspend fun providerKeys(profileId: String, profileToken: String?): WebsiteProviderKeys =
+        json.decodeFromString(WebsiteProviderKeys.serializer(), authedText("profiles/$profileId/provider-keys", profileToken = profileToken))
+
+    /** Saves the profile's API keys as the next version after [version]; a 412 means they changed since. */
+    suspend fun putProviderKeys(profileId: String, profileToken: String?, keys: Map<String, String>, version: Int): WebsiteProviderKeys {
+        val body = buildJsonObject { put("keys", JsonObject(keys.mapValues { JsonPrimitive(it.value) })) }.toString()
+        return json.decodeFromString(
+            WebsiteProviderKeys.serializer(),
+            authedText("profiles/$profileId/provider-keys", "PUT", body, profileToken = profileToken, ifMatch = version)
         )
     }
 
@@ -650,7 +671,17 @@ class FetchWebsiteState(
     /** Profile tokens by website profile id, with when each stops being trusted here. */
     private val profileTokens = ConcurrentHashMap<String, Pair<String, Long>>()
 
-    // Pairing outlives the Settings page it starts on: leaving the page mid-code must not cancel it.
+    /**
+     * Settings › Account while signed out: the address is being typed, in place of a code from
+     * the pairing hub. Kept here with [typedAddress] so leaving the page mid-entry loses neither.
+     */
+    var manualEntry by mutableStateOf(false)
+
+    /** The address typed so far on Settings › Account. */
+    var typedAddress by mutableStateOf(file.lastServerUrl.orEmpty())
+
+    // Pairing runs here, not in the page's scope, so recomposing the page doesn't restart it;
+    // the page stops it when it is left ([leavePairingPage]).
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var pairingJob: Job? = null
 
@@ -680,9 +711,22 @@ class FetchWebsiteState(
     }
 
     fun cancelPairing() {
+        // The cancelled job stays the recorded one: it then still counts as the owner while it
+        // unwinds, unless a replacement has started, whose code it must not hide ([ownsPairing]).
         pairingJob?.cancel()
-        pairingJob = null
         resetPairing()
+    }
+
+    /**
+     * Settings › Account was left: a pairing still waiting for its code to be confirmed stops,
+     * so nothing keeps asking the hub or the website once the page is gone. One whose code was
+     * already confirmed finishes signing in, and a failure or expiry is forgotten.
+     */
+    fun leavePairingPage() {
+        when (pairing) {
+            is WebsitePairing.Connecting, is WebsitePairing.Paired -> Unit
+            else -> cancelPairing()
+        }
     }
 
     /**
@@ -837,9 +881,16 @@ class FetchWebsiteState(
         if (session != null) runCatching { client.checkSession() }
     }
 
+    /**
+     * The website refused this computer's token. [pairing] goes back to the start with the
+     * session: left at Paired, Settings › Account showed "Signed in as …" and nothing to pair
+     * again with until the app restarted.
+     */
     private fun markSignedOutByWebsite() {
         save(file.copy(session = null, signedOutByWebsite = true))
         forgetProfiles()
+        pairingJob?.cancel()
+        resetPairing()
     }
 
     private fun forgetProfiles() {

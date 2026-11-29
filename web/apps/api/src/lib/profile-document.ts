@@ -3,8 +3,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 
 /**
- * Per-profile JSON documents that the website stores for the TV: its settings
- * and its Home row order.
+ * Per-profile JSON documents that the website stores for the TV: its settings,
+ * its Home row order, and the API keys its devices share (encrypted; see
+ * lib/provider-keys.ts).
  *
  * Every write replaces the whole document and has to say which version it was
  * based on, through `If-Match`. A TV that pulled version 3, and a browser that
@@ -13,7 +14,7 @@ import { prisma } from "./prisma.js";
  * "there is no document yet", so the first write sends `If-Match: "0"`.
  */
 
-export type ProfileDocumentKind = "tv-settings" | "home-layout" | "addon-list";
+export type ProfileDocumentKind = "tv-settings" | "home-layout" | "addon-list" | "provider-keys";
 
 export type StoredDocument = {
   document: Prisma.JsonValue;

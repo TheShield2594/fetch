@@ -72,7 +72,7 @@ sync too. The columns are still called `imdbId`.
 | `ProfileSettingsSyncService` | `/profiles/:id/settings/tv`, TV → Appearance, Layout, Playback, Subtitles, Streams, Content and metadata | None — the TV uses it when paired |
 | `HomeCatalogSettingsSyncService` | `/profiles/:id/home-layout`, TV → Home rows | None — the TV uses it when paired |
 | `CollectionSyncService` | `/collections`, plus a `fetch` source for the website's own lists | None — the TV uses it when paired (#95) |
-| Provider credentials | Trakt, TMDB, OMDb, RPDB keys | Not synced; they stay on the device |
+| Provider credentials | `/profiles/:id/provider-keys`: the API keys typed into a device (TMDB, MDBList, Anime-Skip, IntroDB), encrypted and given only to paired devices | None — the TV (`data/website/ProviderKeySyncService.kt`: MDBList and Anime-Skip per profile, and the TV-wide IntroDB key with the primary profile) and the desktop app (`desktop/…/sync/ProviderKeySync.kt`, which also has a TMDB key) sync them with one merge (`shared/…/data/website/FetchProviderKeys.kt`). Sign-ins (Trakt, Simkl, media servers) stay on each device: devices sharing one refresh token would sign each other out |
 | Episode queue (#48) | Rides in the settings blob (`EpisodeQueueStore.FEATURE`), so `/profiles/:id/settings/tv` | None |
 
 ## Auth

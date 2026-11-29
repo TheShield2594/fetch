@@ -718,6 +718,7 @@ Every credential Fetch stores on your behalf is encrypted in the database with A
 | ntfy / Gotify / webhook tokens | `NotificationChannel.token` |
 | Notification channel URLs (a Discord or generic webhook URL is its own secret, as is an ntfy topic) | `NotificationChannel.url` |
 | Stremio add-on manifest URLs, which often carry a debrid or account key in the path | `ProfileAddon.manifestUrl` |
+| The API keys a profile's paired devices share (a TMDB, MDBList, Anime-Skip or IntroDB key typed into the desktop app) | `ProfileDocument` (`provider-keys`) |
 | A profile's own connections: Simkl, MDBList, Plex, Jellyfin and Emby sign-ins | `ProfileConnection.credentials` |
 | TMDB, OMDB and RPDB API keys | `KV` |
 | AI provider config, including its `Authorization` header (one per account) | `KV` |

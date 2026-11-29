@@ -417,6 +417,7 @@ private fun EmojiPicks(selected: String?, onPick: (String) -> Unit) {
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (emoji == selected) FetchPalette.Accent else if (hovered) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                    .fetchFocusRing(interaction, RoundedCornerShape(8.dp))
                     .hoverable(interaction)
                     .clickable(interactionSource = interaction, indication = null) { onPick(emoji) }
                     .pointerHoverIcon(PointerIcon.Hand),
@@ -454,6 +455,7 @@ private fun CheckRow(label: String, detail: String?, on: Boolean, onClick: () ->
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
             .background(if (hovered) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+            .fetchFocusRing(interaction, RoundedCornerShape(8.dp))
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)

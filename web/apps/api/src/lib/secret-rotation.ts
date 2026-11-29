@@ -1,4 +1,5 @@
 import { prisma } from "./prisma.js";
+import { sealedProviderKeys } from "./provider-keys.js";
 import {
   SECRET_CONTEXT,
   decryptSecretUnder,
@@ -112,6 +113,21 @@ export const rotateStoredSecrets = async (oldRoot: string, newRoot: string): Pro
         );
         if (credentials !== null) {
           writes.push(() => tx.profileConnection.update({ where: { id: connection.id }, data: { credentials } }));
+        }
+      }
+
+      for (const document of await tx.profileDocument.findMany({ where: { kind: "provider-keys" } })) {
+        const stored = sealedProviderKeys(document.document);
+        if (stored === null) continue;
+        const sealed = reencrypt(SECRET_CONTEXT.profileProviderKeys, "A profile's synced API keys", stored);
+        if (sealed !== null) {
+          // The version stays: nothing a device would merge has changed.
+          writes.push(() =>
+            tx.profileDocument.update({
+              where: { profileId_kind: { profileId: document.profileId, kind: "provider-keys" } },
+              data: { document: { sealed } },
+            })
+          );
         }
       }
 

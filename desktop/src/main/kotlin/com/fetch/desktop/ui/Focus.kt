@@ -1,0 +1,144 @@
+package com.fetch.desktop.ui
+
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+
+/**
+ * Whether focus is being moved with the keyboard (#889). The focus ring shows only then: a click
+ * also focuses what it lands on, and a ring following the mouse around would be noise.
+ * [trackKeyboardFocus] at the window's root keeps it up to date.
+ */
+object KeyboardFocus {
+    var visible by mutableStateOf(false)
+        internal set
+
+    private val focusKeys = setOf(Key.Tab, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+
+    /** Tab and the arrows: the keys that say "I am finding my way with the keyboard". */
+    fun movesFocus(key: Key): Boolean = key in focusKeys
+}
+
+/** Shows focus rings from the first Tab or arrow key, and hides them again at the next click. */
+fun Modifier.trackKeyboardFocus(): Modifier = this
+    .onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown && KeyboardFocus.movesFocus(event.key)) KeyboardFocus.visible = true
+        false
+    }
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) KeyboardFocus.visible = false
+            }
+        }
+    }
+
+/** The ring's width: the TV app's 2 dp, 3 dp with Increase contrast. */
+val FocusRingWidth: Dp get() = if (FetchPalette.HighContrast) 3.dp else 2.dp
+
+/**
+ * The focus ring every control draws while it has keyboard focus: the TV app's near-white ring
+ * just inside the control's [shape], with a dark hairline inside that so it still reads on a
+ * light fill (a selected chip, a white accent). Drawn over the content, so nothing moves.
+ *
+ * [interaction] is the one the control's `clickable` reports focus to.
+ */
+@Composable
+fun Modifier.fetchFocusRing(interaction: InteractionSource, shape: Shape = RoundedCornerShape(10.dp)): Modifier {
+    val focused by interaction.collectIsFocusedAsState()
+    return fetchFocusRing(focused, shape)
+}
+
+/** [fetchFocusRing] for a control that tracks focus itself (a text field's `onFocusChanged`). */
+fun Modifier.fetchFocusRing(focused: Boolean, shape: Shape = RoundedCornerShape(10.dp)): Modifier {
+    if (!focused || !KeyboardFocus.visible) return this
+    val ring = FetchPalette.FocusRing
+    val width = FocusRingWidth
+    return drawWithContent {
+        drawContent()
+        val w = width.toPx()
+        val hairline = 1.dp.toPx()
+        fun stroke(color: Color, strokeWidth: Float, from: Float) {
+            val by = from + strokeWidth / 2
+            if (size.width <= by * 2 || size.height <= by * 2) return
+            inset(by) {
+                drawOutline(shape.createOutline(Size(size.width, size.height), LayoutDirection.Ltr, this), color, style = Stroke(strokeWidth))
+            }
+        }
+        stroke(ring, w, 0f)
+        stroke(Color.Black.copy(alpha = 0.55f), hairline, w)
+    }
+}
+
+/**
+ * Arrow keys in Settings, as on the TV app (#889): Up and Down move between rows, Left goes
+ * towards the rail and Right into the page.
+ *
+ * Up and Down are taken before the focused control sees them, so a text field or a slider in a
+ * row doesn't hold focus in the column. Left and Right are taken only when the control didn't
+ * want them: a text field moves its cursor, a slider its thumb, and a choice row steps its value.
+ */
+fun Modifier.settingsArrowKeys(focus: FocusManager): Modifier = this
+    .onPreviewKeyEvent { event ->
+        if (!event.isPlainKeyDown()) return@onPreviewKeyEvent false
+        when (event.key) {
+            Key.DirectionUp -> focus.moveFocus(FocusDirection.Up)
+            Key.DirectionDown -> focus.moveFocus(FocusDirection.Down)
+            else -> false
+        }
+    }
+    .onKeyEvent { event ->
+        if (!event.isPlainKeyDown()) return@onKeyEvent false
+        when (event.key) {
+            Key.DirectionLeft -> focus.moveFocus(FocusDirection.Left)
+            Key.DirectionRight -> focus.moveFocus(FocusDirection.Right)
+            else -> false
+        }
+    }
+
+/** A key going down with no Ctrl, Alt or Meta held, which belong to shortcuts. */
+internal fun KeyEvent.isPlainKeyDown(): Boolean = type == KeyEventType.KeyDown && !isCtrlPressed && !isAltPressed && !isMetaPressed
+
+/**
+ * Where typing [typed] in an open menu should land: the first of [labels] that starts with it,
+ * ignoring case; else, for a repeated letter ("ss"), the next label starting with that letter
+ * after [from]. Null when nothing matches.
+ */
+internal fun typeAheadMatch(labels: List<String>, typed: String, from: Int): Int? {
+    if (typed.isEmpty()) return null
+    labels.indexOfFirst { it.startsWith(typed, ignoreCase = true) }.takeIf { it >= 0 }?.let { return it }
+    if (typed.toSet().size != 1) return null
+    val letter = typed.take(1)
+    val matches = labels.indices.filter { labels[it].startsWith(letter, ignoreCase = true) }
+    return matches.firstOrNull { it > from } ?: matches.firstOrNull()
+}

@@ -123,6 +123,20 @@ class EmbeddedMpv private constructor(
     private var renderCtx: Pointer? = null
     private val frameReady = Semaphore(0)
     @Volatile private var running = true
+
+    /**
+     * Guards [ctx] against use after [close] frees it (#753). Every native call made for a caller
+     * ([set], [command], [getString]) holds this shared and checks [closed] under it; [close]
+     * takes it exclusively before `mpv_terminate_destroy`. A coroutine that kept the player past
+     * its close (a marker being sent, Auto Sync unwinding) then does nothing, where it used to
+     * call into freed memory and take the JVM down.
+     */
+    private val handleLock = java.util.concurrent.locks.ReentrantReadWriteLock()
+    @Volatile private var closed = false
+    private val closeStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Follows of this player that haven't returned yet; see [awaitFollowsEnded]. */
+    private val activeFollows = java.util.concurrent.atomic.AtomicInteger()
     private val updateCallback = LibMpv.UpdateCallback { frameReady.release() }
 
     // Frames: rendered into `back`, shown from `front`, the third one waits.
@@ -268,27 +282,33 @@ class EmbeddedMpv private constructor(
 
     /**
      * Plays [url]. [options] are the same mpv options the external player gets
-     * ("--alang=en,eng", "--sub-file=…"); [start] is mpv's --start ("754" or "42%").
+     * ("--alang=en,eng", "--sub-file=…", "--no-audio"); [start] is mpv's --start ("754" or "42%").
+     *
+     * Returns the options mpv refused, as they were written, so the caller can say so (#761): an
+     * option it doesn't know, or one that can only be given before it starts and wasn't
+     * ([create]'s `startupOptions`).
      */
-    fun load(url: String, title: String, start: String?, options: List<String>, headers: Map<String, String>) {
+    fun load(url: String, title: String, start: String?, options: List<String>, headers: Map<String, String>): List<String> {
         error = null
         buffering = true
         hasVideo = false
         loadedUrl = url
         val subtitles = mutableListOf<String>()
         val setNow = HashSet<String>()
-        fun setOption(name: String, value: String) {
+        val rejected = mutableListOf<String>()
+        fun setOption(name: String, value: String, written: String) {
             // The configured value (options/), not the live property, which reflects the playing file.
             if (name !in optionDefaults) optionDefaults[name] = getString("options/$name")
             setNow += name
-            set(name, value)
+            // Taken when mpv started and not changeable since: already in effect, not refused.
+            if (trySet(name, value) < 0 && (name to value) !in startupApplied) rejected += written
         }
         options.forEach { option ->
-            val body = option.removePrefix("--")
-            val name = body.substringBefore('=')
-            val value = if ('=' in body) body.substringAfter('=') else "yes"
+            val (name, value) = parseOption(option)
             when (name) {
                 "fs" -> Unit // the window, not mpv, goes fullscreen
+                // Changing one of these mid-run would take the picture out of Fetch's window.
+                in RESERVED_OPTIONS -> rejected += option
                 "sub-file" -> subtitles += value
                 // Decoded frames go straight to the GPU only with an X11 display for VA-API;
                 // otherwise (and for the software renderer) they come back to memory.
@@ -298,9 +318,10 @@ class EmbeddedMpv private constructor(
                         value == "no" -> "no"
                         gl?.x11Display != null -> value
                         else -> "auto-copy-safe"
-                    }
+                    },
+                    option
                 )
-                else -> setOption(name, value)
+                else -> setOption(name, value, option)
             }
         }
         (lastLoadOptions - setNow).forEach { name -> set(name, optionDefaults[name] ?: "") }
@@ -323,6 +344,25 @@ class EmbeddedMpv private constructor(
             val count = getString("playlist-count")?.toIntOrNull() ?: 0
             loadEntryId = if (count > 0) getString("playlist/${count - 1}/id")?.toLongOrNull() ?: 0L else 0L
         }
+        return (startupRejected + rejected).distinct()
+    }
+
+    /** Options (name and value) given to [create] that mpv took before it started; [load] doesn't count those refused. */
+    private var startupApplied: Set<Pair<String, String>> = emptySet()
+
+    /** Options given to [create] that mpv refused, as written; reported with each [load]'s. */
+    private var startupRejected: List<String> = emptyList()
+
+    /**
+     * The volume and mute to open with (the ones the last player closed with, #760). Called on
+     * the UI thread: [volume] and [muted] read right away, before mpv reports them back.
+     */
+    fun restoreVolume(volume: Double, muted: Boolean) {
+        val level = volume.coerceIn(0.0, 130.0)
+        set("volume", level.toString())
+        set("mute", if (muted) "yes" else "no")
+        this.volume = level
+        this.muted = muted
     }
 
     fun togglePause() = set("pause", if (paused) "no" else "yes")
@@ -417,6 +457,7 @@ class EmbeddedMpv private constructor(
         onSample: (MpvProgress.Sample) -> Unit
     ): MpvProgress.Ending {
         val done = ending ?: return MpvProgress.Ending(null, false)
+        activeFollows.incrementAndGet()
         var lastEmit = 0L
         var last: MpvProgress.Sample? = null
         lateinit var handler: (Double) -> Unit
@@ -441,13 +482,23 @@ class EmbeddedMpv private constructor(
         // Installed under the same lock as the cleanup below, so an older follow's cleanup can't drop it.
         synchronized(followLock) { this.onPosition = handler }
         val reachedEnd = try {
-            done.await()
+            // The last sample is handed over before this follow counts as ended ([awaitFollowsEnded]).
+            done.await().also { last?.let(onSample) }
         } finally {
             // Only this follow's own handler: the next file's follow may have put its own in already.
             synchronized(followLock) { if (this.onPosition === handler) this.onPosition = null }
+            activeFollows.decrementAndGet()
         }
-        return MpvProgress.Ending(last?.also(onSample), reachedEnd)
+        return MpvProgress.Ending(last, reachedEnd)
     }
+
+    /**
+     * Waits until no [follow] of this player is still running, so the last position has been
+     * handed over before the player is closed; false when [timeoutMs] passed first. Closing is
+     * safe either way: this only replaces a fixed wait.
+     */
+    suspend fun awaitFollowsEnded(timeoutMs: Long = 10_000): Boolean =
+        kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { while (activeFollows.get() > 0) kotlinx.coroutines.delay(20) } != null
 
     @Volatile private var currentDuration = 0.0
 
@@ -603,17 +654,32 @@ class EmbeddedMpv private constructor(
 
     // --- Helpers ---
 
-    private fun set(name: String, value: String) {
-        mpv.mpv_set_property_string(ctx, name, value)
+    /** Runs [call] on the live handle, or returns [whenClosed] once [close] has begun; see [handleLock]. */
+    private inline fun <T> native(whenClosed: T, call: () -> T): T {
+        if (closed) return whenClosed
+        val lock = handleLock.readLock()
+        lock.lock()
+        try {
+            return if (closed) whenClosed else call()
+        } finally {
+            lock.unlock()
+        }
     }
+
+    private fun set(name: String, value: String) {
+        trySet(name, value)
+    }
+
+    /** [set] with mpv's error code: negative when it refused, 0 after [close]. */
+    private fun trySet(name: String, value: String): Int = native(0) { mpv.mpv_set_property_string(ctx, name, value) }
 
     private fun command(vararg args: String) {
-        mpv.mpv_command(ctx, StringArray(args))
+        native(0) { mpv.mpv_command(ctx, StringArray(args)) }
     }
 
-    private fun getString(name: String): String? {
-        val p = mpv.mpv_get_property_string(ctx, name) ?: return null
-        return try {
+    private fun getString(name: String): String? = native(null) {
+        val p = mpv.mpv_get_property_string(ctx, name) ?: return@native null
+        try {
             p.getString(0, "UTF-8")
         } finally {
             mpv.mpv_free(p)
@@ -661,15 +727,28 @@ class EmbeddedMpv private constructor(
     }
 
     override fun close() {
-        if (!running && renderCtx == null) return
+        // Once only. Not "nothing left running": after mpv's own shutdown event the threads have
+        // ended but libmpv still has to be destroyed (#753).
+        if (!closeStarted.compareAndSet(false, true)) return
         ending?.complete(false)
+        // From here no caller's native call starts; one already inside libmpv holds the lock below.
+        closed = true
         if (!stopThreads()) {
             // Freeing libmpv or the bitmaps under a thread that still uses them would crash the
             // app; leaking this player's memory is the lesser harm.
             System.err.println("Fetch: the player's threads didn't stop; leaving libmpv running")
             return
         }
-        mpv.mpv_terminate_destroy(ctx)
+        val lock = handleLock.writeLock()
+        if (!lock.tryLock(5, TimeUnit.SECONDS)) {
+            System.err.println("Fetch: a call into libmpv didn't return; leaving libmpv running")
+            return
+        }
+        try {
+            mpv.mpv_terminate_destroy(ctx)
+        } finally {
+            lock.unlock()
+        }
         synchronized(frameLock) {
             listOfNotNull(front, back, spare).distinct().forEach { it.close() }
             front = null
@@ -686,12 +765,12 @@ class EmbeddedMpv private constructor(
          * dropped with its threads and GL context still running; the cancellation is then rethrown.
          * Failures to start are thrown as from [create].
          */
-        suspend fun createOffThread(preferGpu: Boolean = true): EmbeddedMpv {
+        suspend fun createOffThread(preferGpu: Boolean = true, startupOptions: List<String> = emptyList()): EmbeddedMpv {
             // Held outside withContext: switching back to the caller's dispatcher is itself
             // cancellable, and would drop the result even though the block ran to the end.
             var created: EmbeddedMpv? = null
             try {
-                withContext(NonCancellable + Dispatchers.IO) { created = create(preferGpu = preferGpu) }
+                withContext(NonCancellable + Dispatchers.IO) { created = create(preferGpu = preferGpu, startupOptions = startupOptions) }
                 currentCoroutineContext().ensureActive()
             } catch (e: CancellationException) {
                 created?.let { player -> thread(name = "embedded-mpv-close", isDaemon = true) { runCatching { player.close() } } }
@@ -706,8 +785,12 @@ class EmbeddedMpv private constructor(
          *
          * [preferGpu] draws with OpenGL when a graphics card is available; [allowSoftwareGl] also
          * accepts a CPU-only OpenGL driver, for tests on machines without a GPU.
+         *
+         * [startupOptions] are the user's extra mpv options, given here as well as to [load]
+         * because some can only be set before mpv starts (#761). The ones this player depends on
+         * ([RESERVED_OPTIONS]) are not theirs to change and count as refused.
          */
-        fun create(preferGpu: Boolean = true, allowSoftwareGl: Boolean = false): EmbeddedMpv {
+        fun create(preferGpu: Boolean = true, allowSoftwareGl: Boolean = false, startupOptions: List<String> = emptyList()): EmbeddedMpv {
             val lib = LibMpv.instance ?: error("libmpv isn't installed (on Debian and Ubuntu: sudo apt install libmpv2)")
             // libmpv refuses to start unless numbers are formatted the C way.
             runCatching { LibC.instance.setlocale(LibC.LC_NUMERIC, "C") }
@@ -723,6 +806,18 @@ class EmbeddedMpv private constructor(
                 "hwdec" to "auto-copy-safe",
                 "osd-level" to "1"
             ).forEach { (k, v) -> lib.mpv_set_option_string(ctx, k, v) }
+            val applied = mutableSetOf<Pair<String, String>>()
+            val refused = mutableListOf<String>()
+            startupOptions.forEach { option ->
+                val (name, value) = parseOption(option)
+                when {
+                    name in LOAD_ONLY_OPTIONS -> Unit
+                    name in RESERVED_OPTIONS -> refused += option
+                    lib.mpv_set_option_string(ctx, name, value) >= 0 -> applied += name to value
+                    // Not refused yet: load tries it as a property, and reports it if that fails too.
+                    else -> Unit
+                }
+            }
             // FETCH_MPV_DEBUG=1 prints mpv's log, for reporting playback problems.
             if (!System.getenv("FETCH_MPV_DEBUG").isNullOrBlank()) {
                 lib.mpv_set_option_string(ctx, "terminal", "yes")
@@ -734,6 +829,8 @@ class EmbeddedMpv private constructor(
                 error("libmpv couldn't start: ${lib.mpv_error_string(rc)}")
             }
             val player = EmbeddedMpv(lib, ctx, preferGpu, allowSoftwareGl)
+            player.startupApplied = applied
+            player.startupRejected = refused
             try {
                 player.start()
             } catch (e: Throwable) {
@@ -743,6 +840,23 @@ class EmbeddedMpv private constructor(
             }
             return player
         }
+
+        /**
+         * An mpv command-line option as a name and value: `--alang=en` is `alang` = `en`, a bare
+         * `--fs` is `fs` = `yes`, and `--no-audio` is `audio` = `no` (there is no `no-audio`
+         * property, so it used to be dropped without a word, #761).
+         */
+        internal fun parseOption(option: String): Pair<String, String> {
+            val body = option.trim().removePrefix("--")
+            if ('=' in body) return body.substringBefore('=') to body.substringAfter('=')
+            return if (body.startsWith("no-") && body.length > 3) body.removePrefix("no-") to "no" else body to "yes"
+        }
+
+        /** What makes this the built-in player: the picture drawn into Fetch's window, with Fetch's controls and keys. */
+        internal val RESERVED_OPTIONS = setOf("vo", "wid", "idle", "keep-open", "osc", "input-default-bindings", "input-vo-keyboard")
+
+        /** Handled by [load] itself, never given to mpv as they are. */
+        private val LOAD_ONLY_OPTIONS = setOf("fs", "sub-file", "start")
 
         /** The side of the frames rendered while the window is minimized. */
         private const val HIDDEN_SIZE = 16

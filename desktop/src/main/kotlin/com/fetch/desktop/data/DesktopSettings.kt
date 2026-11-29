@@ -247,8 +247,9 @@ data class PlayerSettings(
     val cacheMb: Int? = null,
     /** Show the Skip button for intros and credits that aren't skipped automatically. */
     val skipButton: Boolean = true,
-    /** "Up next" prompt: how many seconds before the end of an episode it appears. */
-    val upNextPromptSeconds: Int = 30,
+    /** The built-in player's volume (0–130) and mute as it was last closed, so the next one opens the same (#760). This computer only. */
+    val volume: Double = 100.0,
+    val muted: Boolean = false,
     /** "Are you still watching?" after this many episodes in a row ([stillWatchingEpisodes]). */
     val stillWatching: Boolean = false,
     val stillWatchingEpisodes: Int = 3,
@@ -256,6 +257,6 @@ data class PlayerSettings(
     val pauseOverlay: Boolean = true,
     /** Skip Segments › IntroDB server: a server of your own instead of api.introdb.app. */
     val introDbUrl: String? = null,
-    /** Skip Segments › IntroDB API key: lets the player's Mark button send markers to IntroDB. Kept on this computer, as on TV. */
+    /** Skip Segments › IntroDB API key: lets the player's Mark button send markers to IntroDB. Not in the settings blob; synced as a key ([com.fetch.desktop.sync.ProviderKeySync]). */
     val introDbApiKey: String? = null
 )

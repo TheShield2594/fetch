@@ -128,6 +128,7 @@ fun PrimaryButton(
             .clip(RoundedCornerShape(50))
             .background(container)
             .then(if (hovered && enabled) Modifier.border(2.dp, Color.White, RoundedCornerShape(50)) else Modifier)
+            .fetchFocusRing(interaction, RoundedCornerShape(50))
             .hoverable(interaction)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
             .handCursor()
@@ -168,6 +169,7 @@ fun SecondaryButton(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(if (hovered && enabled) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.12f))
+            .fetchFocusRing(interaction, RoundedCornerShape(50))
             .hoverable(interaction)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
             .handCursor()
@@ -197,6 +199,7 @@ fun CircleIconButton(
             .size(size)
             .clip(CircleShape)
             .background(if (hovered && enabled) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.55f))
+            .fetchFocusRing(interaction, CircleShape)
             .hoverable(interaction)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
             .handCursor()

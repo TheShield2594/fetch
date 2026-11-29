@@ -269,6 +269,76 @@ class FetchWebsiteSyncTest {
         assertEquals("false", features["layout_settings"]!!.jsonObject["poster_labels_enabled"]!!.jsonObject["value"]!!.jsonPrimitive.content)
     }
 
+    // --- API keys ---
+
+    private fun keysFake(stored: String, onPut: (okhttp3.Request) -> Pair<Int, String> = { 200 to """{"keys":{},"version":9}""" }) = FakeHttp { request ->
+        when (request.url.encodedPath) {
+            "/devices/me/profiles" -> 200 to profilesJson
+            "/profiles/p-main/provider-keys" -> if (request.method == "GET") 200 to stored else onPut(request)
+            else -> 404 to "{}"
+        }
+    }
+
+    @Test
+    fun `a new computer takes the website's API keys and sends nothing`() = runBlocking {
+        val fake = keysFake("""{"keys":{"tmdb_api_key":"t","mdblist_api_key":"m","tv_only_key":"x"},"readable":true,"version":2}""")
+        val merged = paired(fake).sync.syncProviderKeys(1, { emptyMap() }) { null }!!.merged
+        assertEquals(mapOf("tmdb_api_key" to "t", "mdblist_api_key" to "m"), merged.local)
+        assertTrue(fake.sent.none { it.request.method == "PUT" })
+    }
+
+    @Test
+    fun `a key typed here is saved on the website beside the keys only a TV has`() = runBlocking {
+        val fake = keysFake("""{"keys":{"tv_only_key":"x"},"readable":true,"version":2}""")
+        val merged = paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }) { emptyMap() }!!.merged
+        assertEquals(mapOf("tmdb_api_key" to "mine"), merged.local)
+        val put = fake.sent.single { it.request.method == "PUT" }
+        assertEquals("\"2\"", put.request.header("If-Match"))
+        assertEquals(json("""{"keys":{"tv_only_key":"x","tmdb_api_key":"mine"}}"""), json(put.body))
+    }
+
+    @Test
+    fun `a save that races another device merges again on the newer keys`() = runBlocking {
+        var gets = 0
+        var puts = 0
+        val fake = FakeHttp { request ->
+            when (request.url.encodedPath) {
+                "/devices/me/profiles" -> 200 to profilesJson
+                "/profiles/p-main/provider-keys" -> when {
+                    request.method == "GET" && ++gets == 1 -> 200 to """{"keys":{},"version":3}"""
+                    request.method == "GET" -> 200 to """{"keys":{"mdblist_api_key":"theirs"},"version":4}"""
+                    ++puts == 1 -> 412 to """{"code":"version_conflict","version":4}"""
+                    else -> 200 to """{"keys":{},"version":5}"""
+                }
+                else -> 404 to "{}"
+            }
+        }
+        val merged = paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }) { emptyMap() }!!.merged
+        assertEquals(mapOf("tmdb_api_key" to "mine", "mdblist_api_key" to "theirs"), merged.local)
+        val sent = fake.sent.filter { it.request.method == "PUT" }
+        assertEquals(listOf("\"3\"", "\"4\""), sent.map { it.request.header("If-Match") })
+        assertEquals(json("""{"keys":{"tmdb_api_key":"mine","mdblist_api_key":"theirs"}}"""), json(sent.last().body))
+    }
+
+    @Test
+    fun `the last-synced keys are looked up for the website profile the sync is for`() = runBlocking {
+        val fake = keysFake("""{"keys":{},"readable":true,"version":2}""")
+        val asked = mutableListOf<String>()
+        val result = paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }) { id -> asked += id; null }!!
+        assertEquals(listOf("p-main"), asked)
+        assertEquals("p-main", result.profileId)
+        assertEquals(mapOf("tmdb_api_key" to "mine"), result.read)
+    }
+
+    @Test
+    fun `a website from before it kept API keys is left alone`() = runBlocking {
+        val fake = FakeHttp { request ->
+            if (request.url.encodedPath == "/devices/me/profiles") 200 to profilesJson else 404 to """{"error":"Not found"}"""
+        }
+        assertNull(paired(fake).sync.syncProviderKeys(1, { mapOf("tmdb_api_key" to "mine") }) { null })
+        assertTrue(fake.sent.none { it.request.method == "PUT" })
+    }
+
     @Test
     fun `a Home layout the website never had is given this computer's`() = runBlocking {
         val fake = FakeHttp { request ->

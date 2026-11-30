@@ -31,12 +31,25 @@ import com.fetch.desktop.servers.ServerKind
 fun MediaServersPage(state: AppState, header: Boolean = true) {
     val servers = state.servers
     var adding by remember { mutableStateOf<ServerKind?>(null) }
+    // One Add button, in the header as on every Settings sub-page (#895), picking the kind.
+    val add: @Composable () -> Unit = {
+        AddMenuButton(
+            "Add server",
+            listOf(
+                "Jellyfin" to { adding = ServerKind.JELLYFIN },
+                "Emby" to { adding = ServerKind.EMBY },
+                "Plex" to servers::startPlexLink
+            )
+        )
+    }
     if (header) {
-        SubPageHeader(tr("Media servers"), onBack = state::back)
+        SubPageHeader(tr("Media servers"), onBack = state::back, fillTitle = true, actions = add)
         Text(tr("Your Jellyfin, Emby and Plex files as sources, ranked first, and your libraries on Home."), color = FetchPalette.TextSecondary)
+    } else {
+        Row { add() }
     }
     if (servers.accounts.isEmpty()) {
-        Text(tr("No servers yet. Add one below."), color = FetchPalette.TextMuted)
+        Text(tr("No servers yet."), color = FetchPalette.TextMuted)
     }
     servers.accounts.forEach { account ->
         SettingsSection(null) {
@@ -70,11 +83,6 @@ fun MediaServersPage(state: AppState, header: Boolean = true) {
                 }
             ) { kbps -> state.updateSettings { it.copy(player = it.player.copy(serverMaxBitrateKbps = kbps)) } }
         }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SecondaryButton("Add Jellyfin", icon = FetchIcons.Add, onClick = { adding = ServerKind.JELLYFIN })
-        SecondaryButton("Add Emby", icon = FetchIcons.Add, onClick = { adding = ServerKind.EMBY })
-        SecondaryButton("Add Plex", icon = FetchIcons.Add, onClick = servers::startPlexLink)
     }
 
     adding?.let { kind ->

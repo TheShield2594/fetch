@@ -28,6 +28,7 @@ import com.fetch.desktop.deeplink.LinkRegistration
 import com.fetch.desktop.deeplink.SingleInstance
 import com.fetch.desktop.i18n.I18n
 import com.fetch.desktop.ui.FetchApp
+import com.fetch.desktop.ui.LocalAwtWindow
 import com.fetch.desktop.ui.LocalWindowState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -108,6 +109,7 @@ fun main(args: Array<String>) {
             // Arabic and Hebrew lay the app out right to left, as Android does on TV.
             CompositionLocalProvider(
                 LocalWindowState provides windowState,
+                LocalAwtWindow provides window,
                 LocalLayoutDirection provides if (I18n.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) { FetchApp() }
         }

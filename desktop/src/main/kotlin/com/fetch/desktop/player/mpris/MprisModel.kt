@@ -158,13 +158,24 @@ object MprisModel {
      * [afterSec], at [rate] while [playing]. A jump of more than [toleranceSec] either way is a
      * seek, for the Seeked signal.
      */
+    /** How long a seek asked over the bus may take to land before Seeked reports it anyway. */
+    const val ASKED_SEEK_TIMEOUT_MS = 3_000L
+
+    /**
+     * The start of a seek asked with no known position, from the first sample after it
+     * ([positionSec], [elapsedMs] later): where the player was then, less what it has played
+     * since. A seek that had already landed by then is reported at the timeout instead.
+     */
+    fun startFromSample(positionSec: Double, elapsedMs: Long, playing: Boolean, rate: Double): Double =
+        positionSec - if (playing) elapsedMs.coerceAtLeast(0) / 1000.0 * rate.coerceAtLeast(0.0) else 0.0
+
     /**
      * Whether a seek asked for over the bus from [fromSec] to [targetSec] can be reported with
      * Seeked: the position has got there (allowing for play since it was asked) and is nearer
      * the target than where it started, so a seek of a fraction of a second isn't taken as
      * landed before it moves; or [timeoutMs] has passed and it is reported where it is.
-     * [fromSec] is null when the position wasn't known when it was asked: then only a position
-     * within 0.1 s of the target counts.
+     * [fromSec] is null when the position wasn't known when it was asked: then only the timeout
+     * counts, until [startFromSample] gives it a start.
      */
     fun askedSeekDue(
         fromSec: Double?,
@@ -173,16 +184,17 @@ object MprisModel {
         elapsedMs: Long,
         playing: Boolean,
         rate: Double,
-        timeoutMs: Long = 3_000
+        timeoutMs: Long = ASKED_SEEK_TIMEOUT_MS
     ): Boolean {
         if (elapsedMs >= timeoutMs) return true
         if (targetSec.isNaN()) return false
         val played = if (playing) elapsedMs.coerceAtLeast(0) / 1000.0 * rate.coerceAtLeast(0.0) else 0.0
         val toTarget = kotlin.math.abs(positionSec - (targetSec + played))
         if (toTarget > 0.5) return false
-        // With no start to compare with, only a position at the target itself; otherwise the
-        // timeout reports it where the player is.
-        if (fromSec == null) return toTarget <= 0.1
+        // With no start to compare with, nothing tells a landed seek from one that hasn't moved:
+        // the service takes its first sample as the start ([startFromSample]) or the timeout
+        // reports it where the player is.
+        if (fromSec == null) return false
         return toTarget < kotlin.math.abs(positionSec - (fromSec + played)) || targetSec == fromSec
     }
 

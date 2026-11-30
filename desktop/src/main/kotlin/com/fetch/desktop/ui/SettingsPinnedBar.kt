@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -68,5 +69,28 @@ internal fun PinnedBar(bar: SettingsPinnedBar, modifier: Modifier = Modifier) {
             modifier = Modifier.padding(horizontal = PageGutter, vertical = 14.dp).widthIn(max = 880.dp).fillMaxWidth(),
             content = content
         )
+    }
+}
+
+/**
+ * A page's one Add button when there's more than one kind to add (#895): the primary button,
+ * opening a menu of the kinds. [options] are labels (translated here) and what each does.
+ */
+@Composable
+internal fun AddMenuButton(label: String, options: List<Pair<String, () -> Unit>>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        PrimaryButton(label, icon = FetchIcons.Add, onClick = { open = true })
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceRaised) {
+            options.forEach { (text, action) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { androidx.compose.material3.Text(com.fetch.desktop.i18n.tr(text), color = FetchPalette.TextPrimary) },
+                    onClick = {
+                        open = false
+                        action()
+                    }
+                )
+            }
+        }
     }
 }

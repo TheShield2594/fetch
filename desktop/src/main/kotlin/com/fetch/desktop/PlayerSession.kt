@@ -64,6 +64,8 @@ class PlayerSession(val mpv: EmbeddedMpv) {
     @Volatile var creditsOfLoad: Pair<Int, java.util.concurrent.atomic.AtomicReference<Long?>>? = null
     /** The user said no to Up Next for this episode. */
     var upNextDismissed by mutableStateOf(false)
+    /** Where this file resumed from, for the player's Start over (#763); null when it started at the top. */
+    var resumedFromSec: Double? by mutableStateOf(null)
     var panel: PlayerPanel? by mutableStateOf(null)
     var addonSubtitles by mutableStateOf<List<AddonSubtitle>?>(null)
     var addonSubtitlesLoading by mutableStateOf(false)

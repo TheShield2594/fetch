@@ -291,7 +291,8 @@ fun ProfilesSettingsPage(state: AppState) {
     }
     if (onMain) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SecondaryButton("Add profile", onClick = { creating = true }, icon = FetchIcons.Add, enabled = !profiles.file.isFull)
+            // A top-level page has no header row for it: its Add is the primary button under the list (#895).
+            PrimaryButton("Add profile", onClick = { creating = true }, icon = FetchIcons.Add, enabled = !profiles.file.isFull)
             if (profiles.profiles.size > 1) SecondaryButton("Switch profile", onClick = profiles::switchProfile)
         }
     } else {

@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,9 +38,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.DragData
+import androidx.compose.ui.draganddrop.dragData
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -68,13 +78,67 @@ import com.fetch.desktop.PlayerPanel
 import com.fetch.desktop.PlayerSession
 import com.fetch.desktop.data.VideoFit
 import kotlinx.coroutines.delay
-import java.awt.Cursor
 import java.awt.Point
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
 
 /** The window, so the player can go fullscreen. */
 val LocalWindowState = staticCompositionLocalOf<WindowState?> { null }
+
+/** The AWT window itself, for keeping it on top (#763). */
+val LocalAwtWindow = staticCompositionLocalOf<java.awt.Window?> { null }
+
+/**
+ * The mini player (#763): the window shrinks to a corner of the screen and stays above other
+ * windows; leaving puts its size, place and placement back.
+ */
+class PlayerMiniWindow(private val window: WindowState?, private val awt: java.awt.Window?) {
+    private var before: Triple<WindowPlacement, androidx.compose.ui.unit.DpSize, androidx.compose.ui.window.WindowPosition>? = null
+
+    var active by mutableStateOf(false)
+        private set
+
+    fun enter() {
+        val w = window ?: return
+        if (active) return
+        before = Triple(w.placement, w.size, w.position)
+        w.placement = WindowPlacement.Floating
+        w.size = MiniSize
+        // The bottom-right corner of the screen the window is on, inside its usable area.
+        val bounds = awt?.graphicsConfiguration?.let { config ->
+            val insets = Toolkit.getDefaultToolkit().getScreenInsets(config)
+            val b = config.bounds
+            java.awt.Rectangle(b.x + insets.left, b.y + insets.top, b.width - insets.left - insets.right, b.height - insets.top - insets.bottom)
+        }
+        if (bounds != null) {
+            val scale = awt.graphicsConfiguration.defaultTransform.scaleX.takeIf { it > 0 } ?: 1.0
+            val x = bounds.x / scale + bounds.width / scale - MiniSize.width.value - 24
+            val y = bounds.y / scale + bounds.height / scale - MiniSize.height.value - 24
+            w.position = androidx.compose.ui.window.WindowPosition(x.toInt().dp, y.toInt().dp)
+        }
+        awt?.isAlwaysOnTop = true
+        active = true
+    }
+
+    fun exit() {
+        val w = window ?: return
+        if (!active) return
+        awt?.isAlwaysOnTop = false
+        before?.let { (placement, size, position) ->
+            w.size = size
+            w.position = position
+            w.placement = placement
+        }
+        before = null
+        active = false
+    }
+
+    fun toggle() = if (active) exit() else enter()
+
+    companion object {
+        val MiniSize = androidx.compose.ui.unit.DpSize(480.dp, 300.dp)
+    }
+}
 
 /**
  * The player's fullscreen on [window]: remembers how the window was placed before, so leaving
@@ -116,10 +180,14 @@ private val HiddenCursor: PointerIcon by lazy {
  * back at the top, a seek bar, play/pause, ±10 s, audio and subtitle tracks, volume and
  * fullscreen at the bottom, and a Skip button for intros and credits.
  *
- * Keys: Space or K play/pause, ←/→ (J/L) 10 s, ↑/↓ volume, M mute, F fullscreen, Esc leaves
- * fullscreen, then the player. Media keys, where the system passes them to the window: play/pause,
- * play, pause, stop (leaves), next episode, fast-forward/rewind 10 s. Mouse: click play/pause,
- * double-click fullscreen, wheel volume.
+ * Keys ([PlayerKeys], listed by `?` in the player and in docs/desktop.md, #763): Space or K
+ * play/pause, ←/→ (J/L) 10 s, Shift+←/→ 1 s, `,`/`.` a frame, 0–9 a tenth of the length,
+ * Home/End, ↑/↓ volume, M mute, [ ] speed, hold S for 2×, C/V subtitles, A audio, F fullscreen,
+ * Esc closes a panel, leaves fullscreen, then the player. With Ctrl, Alt or Meta held a key is
+ * left alone, and holding a key repeats only seeks, volume and frame steps. Media keys, where the
+ * system passes them to the window: play/pause, play, pause, stop (leaves), next episode,
+ * fast-forward/rewind 10 s. Mouse: click play/pause (or closes an open panel), double-click
+ * fullscreen, wheel volume; the seek bar shows the time under the pointer and seeks while dragged.
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -131,13 +199,59 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     var controlsVisible by remember { mutableStateOf(true) }
     var lastActivity by remember { mutableStateOf(System.currentTimeMillis()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
+    // Keys show a note over the picture rather than the whole control bar (#763).
+    val toast = remember { PlayerToast() }
+    val dropTarget = remember(mpv) {
+        object : DragAndDropTarget {
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                val files = (event.dragData() as? DragData.FilesList)?.readFiles().orEmpty()
+                val subtitles = PlayerDrops.subtitlePaths(files)
+                subtitles.forEach { path -> mpv.addSubtitle(path, java.io.File(path).nameWithoutExtension, null) }
+                toast.show(
+                    when {
+                        subtitles.isEmpty() -> tr("Only subtitle files can be dropped here")
+                        subtitles.size == 1 -> tr("Subtitles: %1\$s", java.io.File(subtitles.first()).name)
+                        else -> tr("%1\$d subtitle files added", subtitles.size)
+                    }
+                )
+                return subtitles.isNotEmpty()
+            }
+        }
+    }
+    // When the last live seek went to mpv while the seek bar is dragged (#763).
+    var lastScrubSeekMs by remember { mutableStateOf(0L) }
     val focus = remember { FocusRequester() }
+    var helpOpen by remember { mutableStateOf(false) }
+    val held = remember { HeldKeys() }
+    // The speed to go back to when S is let go; null while S isn't held.
+    var heldSpeed by remember { mutableStateOf<Double?>(null) }
+    // The pointer is on the control bar: the controls stay (#763).
+    var overControls by remember { mutableStateOf(false) }
+    // A regular file's chapters, for marks on the seek bar and the hover time (#763). YouTube's
+    // come from its own extras.
+    var fileChapters by remember(mpv) { mutableStateOf(emptyList<com.fetch.tv.data.youtube.YouTubeChapter>()) }
+    LaunchedEffect(mpv, mpv.fileOpened, mpv.duration > 0) {
+        fileChapters = if (mpv.fileOpened && session.youTube == null) {
+            com.fetch.desktop.youtube.YouTubeChapters.fromMpv(mpv.property("chapter-list"))
+        } else emptyList()
+    }
     val poke = {
         lastActivity = System.currentTimeMillis()
         controlsVisible = true
     }
     val fullscreen = remember(window) { PlayerFullscreen(window) }
-    fun toggleFullscreen() = fullscreen.toggle()
+    val awtWindow = LocalAwtWindow.current
+    val mini = remember(window, awtWindow) { PlayerMiniWindow(window, awtWindow) }
+    fun toggleFullscreen() {
+        if (mini.active) mini.exit()
+        fullscreen.toggle()
+    }
+    fun toggleMini() {
+        if (fullscreen.active) fullscreen.exit()
+        mini.toggle()
+    }
+    // Elapsed or remaining, by a click on the time (#763).
+    var showRemaining by remember { mutableStateOf(false) }
     fun leave() = state.closePlayer()
 
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -151,7 +265,6 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     }
     // Held ←/→ scrub faster (#764).
     val scrub = remember { com.fetch.desktop.playback.ScrubRamp() }
-    fun scrubBy(forward: Boolean) = controls.seekBy(scrub.press(forward, System.currentTimeMillis()))
     val sleepPrompt = state.sleepTimer.promptSecondsLeft
     val live = com.fetch.desktop.playback.LivePlayback.isLive(mpv.duration, mpv.playbackStarted, session.target?.contentType)
     val canSeek = com.fetch.desktop.playback.LivePlayback.canSeek(live, mpv.seekable, mpv.duration)
@@ -160,6 +273,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     // However the player closes (Esc, the end of the file, "still watching?", a trailer or video
     // ending), the window goes back to what it was, maximized included (#760).
     DisposableEffect(fullscreen) { onDispose { fullscreen.exit() } }
+    // The mini player is the player's: closing it gives the window back (#763).
+    DisposableEffect(mini) { onDispose { mini.exit() } }
     // The display stays on while a file plays, and may blank again once it's paused or closed (#755).
     // A live stream has no duration, so a moving position counts as playing too.
     val keepAwake = !mpv.paused && (mpv.duration > 0 || mpv.position > 0) && mpv.error == null
@@ -175,7 +290,9 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     val pauseOverlay = state.settings.player.pauseOverlay
     // Any side panel, the player's or YouTube's own (which keeps its panel apart).
     val panelOpen = session.panel != null || session.youTube?.panel != null
-    LaunchedEffect(lastActivity, mpv.paused, pauseOverlay, panelOpen) {
+    LaunchedEffect(lastActivity, mpv.paused, pauseOverlay, panelOpen, overControls) {
+        // The pointer resting on the control bar keeps it (#763).
+        if (overControls) return@LaunchedEffect
         if (!mpv.paused) {
             delay(3_000)
             controlsVisible = false
@@ -194,15 +311,30 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
             .focusable()
             .onPointerEvent(PointerEventType.Move) { poke() }
             .pointerHoverIcon(if (controlsVisible) PointerIcon.Default else HiddenCursor)
+            .onFocusChanged { if (!it.hasFocus) held.clear() }
+            // Subtitle files dropped on the player are added and shown (#763).
+            .dragAndDropTarget(
+                shouldStartDragAndDrop = { it.dragData() is DragData.FilesList },
+                target = dropTarget
+            )
             .onKeyEvent { event ->
+                val press = PlayerKeys.map(event.key, event.isShiftPressed, event.isCtrlPressed, event.isAltPressed, event.isMetaPressed)
                 if (event.type == KeyEventType.KeyUp) {
+                    held.release(event.key)
                     if (event.key in ScrubKeys) scrub.release()
+                    // Hold S: back to the speed before it (#763).
+                    if (event.key == Key.S) heldSpeed?.let { speed ->
+                        controls.changeSpeed(speed)
+                        heldSpeed = null
+                        toast.show(tr("Speed %1\$s", tr(speedLabel(speed))))
+                    }
                     return@onKeyEvent false
                 }
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                poke()
+                val isRepeat = held.press(event.key)
                 // "Are you still watching?" from the sleep timer takes the keys while it's up.
                 if (sleepPrompt != null) {
+                    if (isRepeat) return@onKeyEvent true
                     when (event.key) {
                         Key.Enter, Key.NumPadEnter, Key.Spacebar -> state.answerSleepTimer(keepWatching = true)
                         Key.Escape -> state.answerSleepTimer(keepWatching = false)
@@ -210,35 +342,117 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                     }
                     return@onKeyEvent true
                 }
-                when (event.key) {
-                    Key.Spacebar, Key.K, Key.MediaPlayPause -> controls.togglePause()
-                    Key.MediaPlay -> if (mpv.paused) controls.togglePause()
-                    Key.MediaPause -> if (!mpv.paused) controls.togglePause()
-                    Key.MediaStop -> leave()
-                    Key.MediaNext -> if (session.nextEpisode != null) state.playNextNow() else return@onKeyEvent false
-                    Key.MediaFastForward -> controls.seekBy(10.0)
-                    Key.MediaRewind -> controls.seekBy(-10.0)
-                    Key.I -> session.showInfo = !session.showInfo
-                    Key.N -> if (session.nextEpisode != null) state.playNextNow() else return@onKeyEvent false
-                    Key.Z -> mpv.changeSubtitleDelay(mpv.subtitleDelay - 0.1)
-                    Key.X -> mpv.changeSubtitleDelay(mpv.subtitleDelay + 0.1)
-                    Key.LeftBracket -> controls.changeSpeed(previousSpeed(controls.speed))
-                    Key.RightBracket -> controls.changeSpeed(nextSpeed(controls.speed))
-                    Key.Backspace -> controls.changeSpeed(1.0)
-                    Key.DirectionLeft, Key.J -> if (canSeek) scrubBy(forward = false)
-                    Key.DirectionRight, Key.L -> if (canSeek) scrubBy(forward = true)
-                    Key.DirectionUp -> mpv.changeVolume(mpv.volume + 5)
-                    Key.DirectionDown -> mpv.changeVolume(mpv.volume - 5)
-                    Key.M -> mpv.toggleMute()
-                    Key.F -> toggleFullscreen()
-                    Key.Escape -> when {
+                press ?: return@onKeyEvent false
+                // A held key repeats only what's meant to repeat; the rest is still the player's.
+                if (!PlayerKeys.accepts(press, isRepeat)) return@onKeyEvent true
+                if (helpOpen && press.action != PlayerKeyAction.HELP && press.action != PlayerKeyAction.BACK) helpOpen = false
+                fun seekNote(delta: Double) {
+                    val to = (mpv.position + delta).coerceIn(0.0, mpv.duration.coerceAtLeast(0.0))
+                    toast.show("${if (delta < 0) "−" else "+"}${formatSeconds(kotlin.math.abs(delta))} · ${clock(to)}")
+                }
+                fun seekBy(delta: Double) {
+                    controls.seekBy(delta)
+                    seekNote(delta)
+                }
+                fun seekTo(to: Double, label: String? = null) {
+                    controls.seekTo(to)
+                    toast.show(listOfNotNull(label, clock(to)).joinToString(" · "))
+                }
+                fun volumeBy(delta: Int) {
+                    val to = (mpv.volume + delta).coerceIn(0.0, MaxVolume.toDouble())
+                    mpv.changeVolume(to)
+                    toast.show(tr("Volume %1\$s%%", to.toInt()))
+                }
+                fun speed(to: Double) {
+                    controls.changeSpeed(to)
+                    toast.show(tr("Speed %1\$s", tr(speedLabel(to))))
+                }
+                when (press.action) {
+                    PlayerKeyAction.TOGGLE_PAUSE -> controls.togglePause()
+                    PlayerKeyAction.PLAY -> if (mpv.paused) controls.togglePause()
+                    PlayerKeyAction.PAUSE -> if (!mpv.paused) controls.togglePause()
+                    PlayerKeyAction.STOP -> leave()
+                    PlayerKeyAction.NEXT_EPISODE -> if (session.nextEpisode != null) state.playNextNow() else return@onKeyEvent false
+                    PlayerKeyAction.MEDIA_FAST_FORWARD -> if (canSeek) seekBy(10.0)
+                    PlayerKeyAction.MEDIA_REWIND -> if (canSeek) seekBy(-10.0)
+                    PlayerKeyAction.SEEK_BACK -> if (canSeek) seekBy(scrub.press(false, System.currentTimeMillis()))
+                    PlayerKeyAction.SEEK_FORWARD -> if (canSeek) seekBy(scrub.press(true, System.currentTimeMillis()))
+                    PlayerKeyAction.FINE_BACK -> if (canSeek) seekBy(-PlayerKeys.FINE_SEEK_SEC)
+                    PlayerKeyAction.FINE_FORWARD -> if (canSeek) seekBy(PlayerKeys.FINE_SEEK_SEC)
+                    // mpv's frame steps pause first, as its own , and . do.
+                    PlayerKeyAction.FRAME_BACK -> if (canSeek) {
+                        mpv.runCommand("frame-back-step")
+                        toast.show(tr("Previous frame"))
+                    }
+                    PlayerKeyAction.FRAME_FORWARD -> {
+                        mpv.runCommand("frame-step")
+                        toast.show(tr("Next frame"))
+                    }
+                    PlayerKeyAction.SEEK_PERCENT -> if (canSeek) seekTo(PlayerKeys.percentTarget(press.tenths, mpv.duration), "${press.tenths * 10}%")
+                    PlayerKeyAction.SEEK_START -> if (canSeek) seekTo(0.0, tr("Start"))
+                    PlayerKeyAction.SEEK_END -> if (canSeek) seekTo(PlayerKeys.endTarget(mpv.duration), tr("End"))
+                    PlayerKeyAction.VOLUME_UP -> volumeBy(5)
+                    PlayerKeyAction.VOLUME_DOWN -> volumeBy(-5)
+                    PlayerKeyAction.MUTE -> {
+                        toast.show(if (mpv.muted) tr("Sound on") else tr("Muted"))
+                        mpv.toggleMute()
+                    }
+                    PlayerKeyAction.FULLSCREEN -> toggleFullscreen()
+                    PlayerKeyAction.INFO -> session.showInfo = !session.showInfo
+                    PlayerKeyAction.SUBTITLE_DELAY_DOWN, PlayerKeyAction.SUBTITLE_DELAY_UP -> {
+                        val to = mpv.subtitleDelay + if (press.action == PlayerKeyAction.SUBTITLE_DELAY_UP) 0.1 else -0.1
+                        mpv.changeSubtitleDelay(to)
+                        toast.show(tr("Subtitle delay %1\$s s", "%+.1f".format(java.util.Locale.ROOT, to)))
+                    }
+                    PlayerKeyAction.SPEED_DOWN -> speed(previousSpeed(controls.speed))
+                    PlayerKeyAction.SPEED_UP -> speed(nextSpeed(controls.speed))
+                    PlayerKeyAction.SPEED_RESET -> speed(1.0)
+                    PlayerKeyAction.HOLD_FAST -> if (!live && heldSpeed == null) {
+                        heldSpeed = controls.speed
+                        controls.changeSpeed(PlayerKeys.HOLD_SPEED)
+                        toast.show(tr("%1\$s while S is held", speedLabel(PlayerKeys.HOLD_SPEED)))
+                    }
+                    PlayerKeyAction.CYCLE_SUBTITLE -> {
+                        val subs = mpv.tracks.filter { it.type == "sub" }
+                        if (subs.isEmpty()) toast.show(tr("No subtitles")) else {
+                            val next = nextInCycle(subs, subs.firstOrNull { it.selected }, withOff = true)
+                            mpv.selectSubtitle(next?.id)
+                            toast.show(tr("Subtitles: %1\$s", next?.label ?: tr("Off")))
+                        }
+                    }
+                    PlayerKeyAction.TOGGLE_SUBTITLES -> {
+                        val visible = mpv.property("sub-visibility") != "no"
+                        mpv.setProperty("sub-visibility", if (visible) "no" else "yes")
+                        toast.show(if (visible) tr("Subtitles hidden") else tr("Subtitles shown"))
+                    }
+                    PlayerKeyAction.CYCLE_AUDIO -> {
+                        val audio = mpv.tracks.filter { it.type == "audio" }
+                        if (audio.size < 2) toast.show(tr("No other audio track")) else {
+                            val next = nextInCycle(audio, audio.firstOrNull { it.selected }, withOff = false) ?: audio.first()
+                            mpv.selectAudio(next.id)
+                            toast.show(tr("Audio: %1\$s", next.label))
+                        }
+                    }
+                    PlayerKeyAction.SCREENSHOT -> {
+                        val folder = PlayerScreenshots.folder()
+                        val file = java.io.File(folder, PlayerScreenshots.fileName(session.title, mpv.position))
+                        if (folder.isDirectory || folder.mkdirs()) {
+                            mpv.runCommand("screenshot-to-file", file.absolutePath, "video")
+                            toast.show(tr("Screenshot saved to %1\$s", file.parentFile.absolutePath.replace(System.getProperty("user.home"), "~")))
+                        } else {
+                            toast.show(tr("Couldn't save the screenshot"))
+                        }
+                    }
+                    PlayerKeyAction.HELP -> helpOpen = !helpOpen
+                    PlayerKeyAction.BACK -> when {
+                        helpOpen -> helpOpen = false
                         closeExtraPanels(session) -> Unit
                         state.extras.queuePanelOpen -> state.extras.queuePanelOpen = false
                         session.panel != null -> session.panel = null
                         window?.placement == WindowPlacement.Fullscreen -> toggleFullscreen()
+                        mini.active -> mini.exit()
                         else -> leave()
                     }
-                    else -> return@onKeyEvent false
                 }
                 true
             }
@@ -259,15 +473,24 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                     },
                     onClick = {
                         poke()
-                        controls.togglePause()
+                        // With a side panel open, a click on the picture closes it rather than
+                        // pausing (#763).
+                        when {
+                            helpOpen -> helpOpen = false
+                            closeExtraPanels(session) -> Unit
+                            state.extras.queuePanelOpen -> state.extras.queuePanelOpen = false
+                            session.panel != null -> session.panel = null
+                            else -> controls.togglePause()
+                        }
                     }
                 )
                 .onPointerEvent(PointerEventType.Scroll) { event ->
                     val dy = event.changes.firstOrNull()?.scrollDelta?.y ?: return@onPointerEvent
                     if (dy == 0f) return@onPointerEvent
-                    poke()
-                    // Wheel up is a negative delta: louder.
-                    mpv.changeVolume(mpv.volume + if (dy < 0f) 5 else -5)
+                    // Wheel up is a negative delta: louder. A note rather than the controls (#763).
+                    val to = (mpv.volume + if (dy < 0f) 5 else -5).coerceIn(0.0, MaxVolume.toDouble())
+                    mpv.changeVolume(to)
+                    toast.show(tr("Volume %1\$s%%", to.toInt()))
                     event.changes.forEach { it.consume() }
                 }
         ) {
@@ -324,25 +547,37 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                     Text(session.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 // Bottom: seek bar and buttons.
+                // Resting the pointer here keeps the controls up (#763).
+                DisposableEffect(Unit) { onDispose { overControls = false } }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .onPointerEvent(PointerEventType.Enter) { overControls = true }
+                        .onPointerEvent(PointerEventType.Exit) { overControls = false }
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
                         .padding(horizontal = 32.dp, vertical = 20.dp)
                 ) {
                     val duration = mpv.duration.coerceAtLeast(0.0)
                     val shown = seeking ?: mpv.position.toFloat()
                     // A live stream has no length to seek in: a Live label instead of a bar of length zero (#764).
-                    if (canSeek) YouTubeSeekBar(session, duration) {
+                    if (canSeek) YouTubeSeekBar(session, duration, fileChapters) {
                     Slider(
                         value = shown.coerceIn(0f, duration.toFloat().coerceAtLeast(0.01f)),
                         onValueChange = {
                             poke()
                             seeking = it
+                            // The picture follows while dragging: a keyframe seek every so often,
+                            // then the exact one on release (#763).
+                            val now = System.currentTimeMillis()
+                            if (now - lastScrubSeekMs >= ScrubSeekEveryMs) {
+                                lastScrubSeekMs = now
+                                mpv.runCommand("seek", "%.3f".format(java.util.Locale.ROOT, it.toDouble()), "absolute+keyframes")
+                            }
                         },
                         onValueChangeFinished = {
                             seeking?.let { controls.seekTo(it.toDouble()) }
                             seeking = null
+                            lastScrubSeekMs = 0L
                         },
                         valueRange = 0f..duration.toFloat().coerceAtLeast(0.01f),
                         // Mouse only: focused, it would take the arrow keys from the player's seek.
@@ -365,11 +600,21 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                             if (mpv.position > 0) Text(clock(mpv.position), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
                         } else {
                             Text(
-                                "${clock(shown.toDouble())} / ${clock(duration)}",
+                                if (showRemaining) "−${clock(duration - shown)} / ${clock(duration)}" else "${clock(shown.toDouble())} / ${clock(duration)}",
                                 color = Color.White,
                                 fontSize = 15.sp,
                                 modifier = Modifier.padding(start = 8.dp)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showRemaining = !showRemaining }
                             )
+                            // Resumed: back to the start, for the first minute after (#763).
+                            val resumedFrom = session.resumedFromSec
+                            if (canSeek && resumedFrom != null && mpv.position < resumedFrom + 60) {
+                                SecondaryButton("Start over", icon = FetchIcons.Replay10, onClick = {
+                                    controls.seekTo(0.0)
+                                    session.resumedFromSec = null
+                                })
+                            }
                         }
                         Spacer(Modifier.weight(1f))
                         CircleIconButton(if (mpv.muted) FetchIcons.VolumeOff else FetchIcons.VolumeUp, "Mute", onClick = mpv::toggleMute)
@@ -381,6 +626,9 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                             modifier = Modifier.width(120.dp).focusProperties { canFocus = false },
                             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.3f))
                         )
+                        if (awtWindow != null) {
+                            SecondaryButton(if (mini.active) "Full size" else "Mini player", onClick = ::toggleMini)
+                        }
                         CircleIconButton(FetchIcons.Fullscreen, "Fullscreen", onClick = ::toggleFullscreen)
                     }
                     Row(
@@ -421,6 +669,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
             }
         }
 
+        // What a key just did (#763).
+        PlayerToastView(toast, Modifier.align(Alignment.TopCenter).padding(top = 96.dp))
         YouTubePlayerLayer(state, session, controlsShown)
         session.panel?.let { panel ->
             PlayerSidePanel(state, session, panel, Modifier.align(Alignment.CenterEnd))
@@ -435,6 +685,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
         mpv.failure?.takeIf { session.panel == null }?.let { failure ->
             PlayerErrorOverlay(state, session, failure, onClose = ::leave)
         }
+        if (helpOpen) ShortcutHelpOverlay(onClose = { helpOpen = false })
         sleepPrompt?.let { seconds ->
             SleepTimerPrompt(
                 secondsLeft = seconds,
@@ -445,6 +696,13 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
         }
     }
 }
+
+/** How often dragging the seek bar moves the picture (#763). */
+private const val ScrubSeekEveryMs = 120L
+
+/** A seek's size for its note: "10 s", "1 s", "1:30". */
+internal fun formatSeconds(seconds: Double): String =
+    if (seconds >= 60) clock(seconds) else "${"%.0f".format(java.util.Locale.ROOT, seconds)} s"
 
 /** The keys that scrub; letting one go starts the next press from the first step. */
 private val ScrubKeys = setOf(Key.DirectionLeft, Key.DirectionRight, Key.J, Key.L)

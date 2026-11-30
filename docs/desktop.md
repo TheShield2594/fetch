@@ -194,7 +194,19 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   app's badges on each source.
 - **Built-in player (beta)**: libmpv inside Fetch's window, with Fetch's own controls over the
   picture: seek bar, ±10 s, audio and subtitle tracks, volume, fullscreen, a Skip button for
-  intros and credits, Up Next in the same player, and keys (Space, ←/→, ↑/↓, M, F, Esc). It draws
+  intros and credits, Up Next in the same player, and keys (`?` in the player lists them all).
+  The seek bar shows the time and chapter under the pointer (with mpv's chapters for a file, and
+  YouTube's storyboard) and moves the picture while dragged; a click on the time switches to the
+  time left. Keys show a short note (volume, seek, speed, track) rather than the whole control
+  bar, and only seeks, volume and frame steps repeat while held. Keys with Ctrl, Alt or Meta are
+  left to the app. Space/K play/pause, ←/→ (J/L) 10 s, Shift+←/→ 1 s, `,`/`.` a frame, 0–9 a tenth
+  of the length, Home/End, ↑/↓ volume, M mute, `[`/`]`/Backspace speed, hold S for 2×, C next
+  subtitle, V subtitles on/off, A next audio track, Z/X subtitle delay, N next episode, F
+  fullscreen, I stream info, Shift+S a screenshot to `~/Pictures/Fetch`, Esc closes a panel, then
+  fullscreen, then the player. A click on the picture closes an open panel before it pauses, and
+  the controls stay while the pointer rests on them. Also: Start over for the first minute after
+  resuming, a mini player (a small window kept above the others), the audio output in the Audio
+  panel, and subtitle files dropped on the player (#763). It draws
   with the graphics card: mpv's OpenGL renderer (scaling, HDR tone mapping, VA-API decoding on
   X11) runs in an offscreen EGL context at the window's size, and the finished frame is read into
   the bitmap Compose draws. Where there's no EGL/OpenGL, or only a CPU one (Mesa's llvmpipe,

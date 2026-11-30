@@ -156,7 +156,7 @@ open class StreamAutoPlaySelection(private val isPlayable: (Stream) -> Boolean) 
      */
     private fun regexFilter(regexPattern: String): ((Stream) -> Boolean)? {
         val pattern = regexPattern.trim().takeIf { it.isNotEmpty() } ?: return null
-        if (pattern.length > RegexGuard.MAX_PATTERN_LENGTH) return null
+        if (!RegexGuard.isAcceptable(pattern)) return null
         val userRegex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: return null
         val exclusionWords = LEADING_EXCLUSION.find(pattern)
             ?.groupValues?.get(1)

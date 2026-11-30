@@ -604,6 +604,20 @@ describe("ProfileSettings adding", () => {
       expect(sheet.getByRole("button", { name: "Save changes" })).toBeDisabled();
     });
 
+    it("doesn't let an empty bedtime block saving once the kids profile is turned off", async () => {
+      const user = userEvent.setup();
+      getProfiles.mockResolvedValue({ profiles: [ALEX, KIDS_KID] });
+      updateProfile.mockResolvedValue({ profile: KIDS_KID });
+      await renderSettings();
+
+      const sheet = await openSheet(user, "Kid");
+      await user.click(sheet.getByRole("switch", { name: "Bedtime" }));
+      fireEvent.change(sheet.getByLabelText("Until"), { target: { value: "20:00" } });
+      await user.click(sheet.getByRole("switch", { name: /kids profile/i }));
+
+      expect(sheet.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    });
+
     it("leaves a TV's rules alone when they weren't changed here", async () => {
       const user = userEvent.setup();
       getProfiles.mockResolvedValue({ profiles: [ALEX, KIDS_KID] });

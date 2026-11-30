@@ -56,7 +56,9 @@ else
     fi
 fi
 
-if [[ "$version" != "$current_name" ]] && (( 10#$new_code <= 10#$current_code )); then
+# A new version needs a higher code; re-running for the version already set may keep the code, but
+# never lower it.
+if (( 10#$new_code < 10#$current_code )) || { [[ "$version" != "$current_name" ]] && (( 10#$new_code == 10#$current_code )); }; then
     echo "versionCode $new_code doesn't go up from $current_code. Pass one explicitly: scripts/set-version.sh $version <versionCode>" >&2
     exit 1
 fi

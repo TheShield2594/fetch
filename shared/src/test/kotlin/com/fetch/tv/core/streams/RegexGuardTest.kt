@@ -32,7 +32,7 @@ class RegexGuardTest {
     }
 
     @Test
-    fun `a badge pattern that runs away is switched off and the others still match`() {
+    fun `a badge pattern shaped to run away is refused and the others still match`() {
         val rules = StreamBadgeRules(
             imports = listOf(
                 StreamBadgeImport(
@@ -60,8 +60,10 @@ class RegexGuardTest {
             addonLogo = null
         )
 
+        // Refused before compiling, which is what protects Android: its native regex engine never
+        // reads the deadline-guarded input, so the time budget can't stop it there.
+        assertEquals(listOf("HDR"), filters.map { it.name })
         assertEquals(listOf("HDR"), StreamBadgeMatcher.matchedNames(stream, filters))
-        assertTrue(filters.first { it.name == "Bad" }.timedOut)
     }
 
     @Test
@@ -78,5 +80,31 @@ class RegexGuardTest {
             )
         )
         assertTrue(StreamBadgeMatcher.compile(rules).isEmpty())
+    }
+
+    @Test
+    fun `spots repetition nested around an unbounded quantifier`() {
+        for (bad in listOf("(a+)+", "(a+)+\$", "(.*a){30}x", "((ab)*)+", "(?:\\w+\\s?)*\$", "(x[a-z]*){2,}")) {
+            assertTrue(bad, RegexGuard.hasNestedRepetition(bad))
+        }
+    }
+
+    @Test
+    fun `leaves ordinary badge and auto-play patterns alone`() {
+        val fine = listOf(
+            "^(?!.*\\b(cam|ts|hdcam)\\b).*\$",
+            "(?i)\\b(?:dv|dovi|dolby[ ._-]?vision)\\b",
+            "(?i)2160p|4k",
+            "(?:hdr10\\+|hdr10plus)",
+            "(a+)?",
+            "(\\d{3,4}p)+",
+            "[(+*]{2}",
+            "\\Q(a+)+\\E",
+            "(?i)\\bWEB[ .-]?DL\\b.*",
+        )
+        for (pattern in fine) {
+            assertTrue(pattern, !RegexGuard.hasNestedRepetition(pattern))
+            assertTrue(pattern, RegexGuard.isAcceptable(pattern))
+        }
     }
 }

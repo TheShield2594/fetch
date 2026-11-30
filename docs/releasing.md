@@ -72,8 +72,11 @@ version, by one run of the Release workflow. 1.9.7 was the first; the website wa
      changelog section;
    - builds and attaches the desktop packages.
 
-   If the APKs or the images fail, nothing is published, so a version never exists for one and
-   not the other. Fix it and run the workflow again with the same tag.
+   If the APKs fail, nothing is published. If the images fail part-way, the images pushed before
+   the failure stay in the registry under the version, but there is no GitHub release or tag yet.
+   Either way, fix it and run the workflow again with the same tag from the same commit: the rerun
+   pushes the remaining images (and the same ones again) before publishing the release. Once the
+   tag exists, a run for it from any other commit is refused.
 
 ## Desktop packages
 

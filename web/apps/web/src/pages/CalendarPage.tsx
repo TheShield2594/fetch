@@ -456,6 +456,7 @@ export function CalendarPage() {
     return map;
   }, [entries]);
 
+  const lastAgendaDay = agendaDays - 1;
   const buckets = useMemo(() => {
     // By local day, then by time within it: the order the API sent is by
     // dated day, and an instant can move an entry across midnight.
@@ -467,7 +468,9 @@ export function CalendarPage() {
       // An entry dated today whose instant was yesterday evening here has
       // already aired; the agenda is what is still to come.
       const diff = dayDiff(date, today);
-      if (diff < 0) continue;
+      // The request runs a day past the range (see `agendaWindow`) so an entry that moves across
+      // midnight here isn't lost; what lands past the range's last day isn't shown.
+      if (diff < 0 || diff > lastAgendaDay) continue;
       const label = bucketFor(diff);
       let bucket = result[result.length - 1];
       if (!bucket || bucket.label !== label) {
@@ -480,7 +483,7 @@ export function CalendarPage() {
       else bucket.days.push({ date, label: longDate(date), entries: [entry] });
     }
     return result;
-  }, [entries, today]);
+  }, [entries, today, lastAgendaDay]);
 
   const monthWeeks = useMemo(() => {
     const first = monthCursor;

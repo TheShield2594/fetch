@@ -176,15 +176,21 @@ export function StatsPage() {
   // years back was otherwise unreachable here (#1134). The last six stay listed
   // whatever the answer, so the picker works before it lands or if it fails.
   const [historyYears, setHistoryYears] = useState<number[]>([]);
+  const [historyYearsFailed, setHistoryYearsFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
     Promise.resolve()
       .then(() => api.getWatchHistoryMonths())
       .then((months) => {
         if (cancelled) return;
+        setHistoryYearsFailed(false);
         setHistoryYears(months.map((m) => Number(m.month.slice(0, 4))).filter((y) => Number.isInteger(y) && y > 1900));
       })
-      .catch(() => {});
+      // The recent years stay listed either way; this only says older ones may be missing, and
+      // keeps whatever an earlier answer listed.
+      .catch(() => {
+        if (!cancelled) setHistoryYearsFailed(true);
+      });
     return () => { cancelled = true; };
   }, [yearReload]);
   const yearOptions = useMemo(() => {
@@ -198,6 +204,20 @@ export function StatsPage() {
 
   // "Stats", as the navigation calls it.
   const header = <PageHeader title="Stats" className="" />;
+
+  // Over figures already on screen, populated or empty: a refresh that failed says so with Retry,
+  // which also asks for the year list again.
+  const refreshBanner = refreshError ? (
+    <LoadErrorBanner
+      className=""
+      message={`Couldn't refresh your stats: ${refreshError}`}
+      onRetry={() => {
+        setRefreshError(null);
+        setYearReload((n) => n + 1);
+        void load();
+      }}
+    />
+  ) : null;
 
   if (error) {
     return (
@@ -247,6 +267,7 @@ export function StatsPage() {
     return (
       <PageFrame width="reading" className="space-y-6">
         {header}
+        {refreshBanner}
         <EmptyState
           title="Nothing watched yet"
           action={<Link to="/search" className={EMPTY_STATE_ACTION}>Find something to watch &rarr;</Link>}
@@ -286,16 +307,7 @@ export function StatsPage() {
           The page is a record of a year of watching, so it opens on the year
           and on the picker that changes it. That picker used to sit beside the
           last block on the page, below everything it didn't affect. */}
-      {refreshError && (
-        <LoadErrorBanner
-          className=""
-          message={`Couldn't refresh your stats: ${refreshError}`}
-          onRetry={() => {
-            setRefreshError(null);
-            void load();
-          }}
-        />
-      )}
+      {refreshBanner}
       <section aria-labelledby="stats-year" className="space-y-6">
         <PageHeader
           title="Stats"
@@ -313,6 +325,19 @@ export function StatsPage() {
           </SelectField>
           }
         />
+
+        {historyYearsFailed && (
+          <p role="status" className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+            Couldn&apos;t check for older years with history; only recent years are listed.
+            <button
+              type="button"
+              className="font-medium text-accent-text underline-offset-2 hover:underline"
+              onClick={() => setYearReload((n) => n + 1)}
+            >
+              Retry
+            </button>
+          </p>
+        )}
 
         <div>
           <h2 id="stats-year" className={KICKER} style={{ color: "var(--text-mute)" }}>{year} in review</h2>

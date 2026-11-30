@@ -197,13 +197,16 @@ object StreamBadgeRulesParser {
 object StreamBadgeMatcher {
     fun compile(rules: StreamBadgeRules): List<CompiledStreamBadgeFilter> {
         if (!rules.hasImport) return emptyList()
-        return rules.normalized().imports.filter { it.isActive }.flatMap { import ->
-            import.filters.mapNotNull { filter ->
+        // Lazily, so the cap stops compiling at MAX_BADGE_FILTERS rather than compiling every
+        // filter of a huge import and then throwing most of them away.
+        return rules.normalized().imports.asSequence().filter { it.isActive }.flatMap { import ->
+            import.filters.asSequence().mapNotNull { filter ->
                 if (!filter.isEnabled || filter.name.isBlank() || filter.pattern.isBlank()) {
                     return@mapNotNull null
                 }
-                // Third-party patterns: an absurdly long one is refused rather than compiled.
-                if (filter.pattern.length > RegexGuard.MAX_PATTERN_LENGTH) return@mapNotNull null
+                // Third-party patterns: a very long one, or one shaped for catastrophic
+                // backtracking, is refused rather than compiled (see RegexGuard).
+                if (!RegexGuard.isAcceptable(filter.pattern)) return@mapNotNull null
                 val pattern = runCatching {
                     Pattern.compile(filter.pattern)
                 }.getOrNull() ?: return@mapNotNull null
@@ -224,7 +227,7 @@ object StreamBadgeMatcher {
                     literalHint = extractLiteralHint(filter.pattern)
                 )
             }
-        }.take(RegexGuard.MAX_BADGE_FILTERS)
+        }.take(RegexGuard.MAX_BADGE_FILTERS).toList()
     }
 
     private fun extractLiteralHint(pattern: String): String? {

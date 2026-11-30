@@ -68,9 +68,22 @@ jobs:
             echo "::error::The website's packages aren't at $version. Run scripts/set-version.sh $version and commit."
             exit 1
           fi
-          if ! grep -q "^## \[$version\]" web/CHANGELOG.md; then
+          # Literally, as the notes step below reads it: a regex would let 2.0.0-beta.1 match a
+          # [2.0.0-beta11] heading and then publish without the website's notes.
+          if ! awk -v h="## [$version]" 'index($0, h) == 1 { found = 1 } END { exit !found }' web/CHANGELOG.md; then
             echo "::error::web/CHANGELOG.md has no [$version] section. Close [Unreleased] as [$version] - YYYY-MM-DD."
             exit 1
+          fi
+          # A tag that already exists must point at this commit: otherwise a run from a later
+          # commit would publish its images under a version whose tag (and APKs) are another
+          # commit's, and image tags are meant never to move. A missing tag is a first run; the
+          # same commit is a retry.
+          git fetch --quiet --tags origin
+          if tagged="$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}")"; then
+            if [ "$tagged" != "$(git rev-parse HEAD)" ]; then
+              echo "::error::$TAG already exists at ${tagged:0:12}, not this commit ($(git rev-parse --short=12 HEAD)). Run the release from $TAG, or release a new version."
+              exit 1
+            fi
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 

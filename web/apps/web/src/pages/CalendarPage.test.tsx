@@ -137,6 +137,16 @@ describe("CalendarPage agenda", () => {
     expect(screen.getAllByRole("button", { name: /, S2 E\d/ })).toHaveLength(4);
   });
 
+  it("shows only the range picked, though it asks a day past it", async () => {
+    getCalendar.mockResolvedValue({
+      calendar: [film("Arrival", daysFromToday(13)), film("Dune", daysFromToday(14))],
+    });
+    renderPage("/calendar?days=14");
+
+    expect(await screen.findByRole("button", { name: /arrival, film release/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /dune, film release/i })).not.toBeInTheDocument();
+  });
+
   it("puts a watchlisted film on its release date", async () => {
     getCalendar.mockResolvedValue({ calendar: [film("Arrival", daysFromToday(10))] });
     renderPage();

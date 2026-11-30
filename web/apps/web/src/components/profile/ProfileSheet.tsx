@@ -826,7 +826,10 @@ export function ProfileSheet({
   const hasBedtime = draft.rules.bedtimeStartMinute !== null && draft.rules.bedtimeEndMinute !== null;
   // A bedtime that starts when it ends is an empty window: saved, it would
   // look set and never apply (#1150).
-  const bedtimeEmpty = hasBedtime && draft.rules.bedtimeStartMinute === draft.rules.bedtimeEndMinute;
+  // Only while the rules apply: turned off, a kids profile's rules aren't saved, so they mustn't
+  // block saving.
+  const bedtimeEmpty =
+    draft.parental.isKidsProfile && hasBedtime && draft.rules.bedtimeStartMinute === draft.rules.bedtimeEndMinute;
 
   return (
     <div className="fixed inset-0 z-[150]" role="presentation">

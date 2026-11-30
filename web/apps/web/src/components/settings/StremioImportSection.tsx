@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, ExternalLink, Loader2 } from "lucide-react";
 import { api, type StremioImportState } from "../../api";
 
@@ -37,23 +37,32 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
   // 8×): one dropped request used to stop polling for good, leaving a spinner
   // that never ended (#1153).
   const [failedPolls, setFailedPolls] = useState(0);
+  // "Check again" and the timer can both be in flight. Each check is numbered, and an answer is
+  // used only if no later-started check has already answered, so a stale "importing" can't
+  // replace a "done" that arrived first.
+  const pollSeq = useRef(0);
+  const appliedSeq = useRef(0);
+  const poll = useCallback(async () => {
+    const seq = ++pollSeq.current;
+    try {
+      const next = await api.pollStremioImport();
+      if (seq < appliedSeq.current) return;
+      appliedSeq.current = seq;
+      setError(null);
+      setFailedPolls(0);
+      setState(next);
+    } catch (err) {
+      if (seq < appliedSeq.current) return;
+      appliedSeq.current = seq;
+      setError(err instanceof Error ? err.message : "Could not reach the server.");
+      setFailedPolls((n) => n + 1);
+    }
+  }, []);
   useEffect(() => {
     if (!active) return;
-    const timer = window.setTimeout(() => {
-      api
-        .pollStremioImport()
-        .then((next) => {
-          setError(null);
-          setFailedPolls(0);
-          setState(next);
-        })
-        .catch((err: unknown) => {
-          setError(err instanceof Error ? err.message : "Could not reach the server.");
-          setFailedPolls((n) => n + 1);
-        });
-    }, POLL_MS * 2 ** Math.min(failedPolls, 3));
+    const timer = window.setTimeout(() => void poll(), POLL_MS * 2 ** Math.min(failedPolls, 3));
     return () => window.clearTimeout(timer);
-  }, [active, state, failedPolls]);
+  }, [active, state, failedPolls, poll]);
 
   const start = async () => {
     setBusy(true);
@@ -67,16 +76,7 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
     }
   };
 
-  const checkNow = async () => {
-    try {
-      const next = await api.pollStremioImport();
-      setError(null);
-      setFailedPolls(0);
-      setState(next);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not reach the server.");
-    }
-  };
+  const checkNow = poll;
 
   const cancel = async () => {
     setState(await api.cancelStremioImport().catch(() => ({ state: "idle" }) as StremioImportState));

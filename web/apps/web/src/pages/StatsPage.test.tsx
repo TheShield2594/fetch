@@ -304,6 +304,34 @@ describe("StatsPage — a refresh that fails", () => {
     getWatchHistoryMonths.mockResolvedValue([]);
   });
 
+  it("says a refresh failed on a profile with nothing watched yet, too", async () => {
+    getWatchStats.mockResolvedValue(noHistory);
+    renderPage();
+    await screen.findByText("Nothing watched yet");
+
+    getWatchStats.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => {
+      titleClose.current?.({ wrote: true });
+    });
+
+    expect(await screen.findByText(/couldn't refresh your stats/i)).toBeInTheDocument();
+    expect(screen.getByText("Nothing watched yet")).toBeInTheDocument();
+  });
+
+  it("says older years couldn't be listed, and asks again on Retry", async () => {
+    getWatchHistoryMonths
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce([{ month: "2009-06", events: 2 }]);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+    await waitFor(() =>
+      expect(Array.from((screen.getByLabelText("Year in review: year") as HTMLSelectElement).options).map((o) => o.value)).toContain("2009")
+    );
+    expect(screen.queryByText(/older years with history/i)).not.toBeInTheDocument();
+  });
+
   it("keeps the figures on screen and says the refresh failed, with Retry", async () => {
     renderPage();
     const picker = await screen.findByLabelText("Year in review: year");

@@ -216,6 +216,18 @@ describe("CalendarPage agenda", () => {
     expect(screen.queryByText(/what happens in severance/i)).not.toBeInTheDocument();
   });
 
+  it("shows a failed first load with Retry, not \"Nothing coming up\"", async () => {
+    getCalendar.mockRejectedValueOnce(new Error("Server unavailable"));
+    renderPage();
+
+    expect(await screen.findByText("Server unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing coming up")).not.toBeInTheDocument();
+
+    getCalendar.mockResolvedValueOnce({ calendar: [] });
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Nothing coming up")).toBeInTheDocument();
+  });
+
   it("asks from the reader's own date, not the server's UTC midnight", async () => {
     renderPage();
     await waitFor(() => expect(getCalendar).toHaveBeenCalled());

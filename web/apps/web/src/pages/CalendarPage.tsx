@@ -6,6 +6,8 @@ import { useTitlePanel } from "../components/media-detail/titlePanel";
 import { Poster } from "../components/Poster";
 import { LandscapeCard } from "../components/LandscapeCard";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
+import { LoadErrorBanner } from "../components/LoadErrorBanner";
+import { SectionError } from "../components/SectionError";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -505,6 +507,7 @@ export function CalendarPage() {
   }, [monthKey]);
 
   const handleSelect = (entry: CalendarEntry) => openTitle(toSearchResult(entry));
+  const retry = () => void load(queryDays, queryStart);
   const monthTitle = monthCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const thumbsPerCell = compact ? MONTH_CELL_THUMBS_COMPACT : MONTH_CELL_THUMBS;
   let cardIndex = 0;
@@ -516,8 +519,12 @@ export function CalendarPage() {
         actions={<SegmentedControl label="Calendar view" options={VIEW_OPTIONS} value={view} onChange={setView} className="w-44" />}
       />
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-rose-500/5 border border-rose-500/20 px-4 py-3 text-danger text-sm">{error}</p>
+      {/* A failure over entries still on screen (the cache, or a month that
+          loaded) is a banner above them. A failed agenda with nothing to show
+          is the error card below, in place of "Nothing coming up", which would
+          claim an empty calendar it never read (#1126). */}
+      {error && !(view === "agenda" && buckets.length === 0) && (
+        <LoadErrorBanner className="" message={error} onRetry={retry} />
       )}
 
       {view === "agenda" ? (
@@ -539,6 +546,8 @@ export function CalendarPage() {
                 ))}
               </div>
             </div>
+          ) : buckets.length === 0 && error ? (
+            <SectionError variant="page" message={error} onRetry={retry} />
           ) : buckets.length === 0 ? (
             <EmptyState
               title="Nothing coming up"

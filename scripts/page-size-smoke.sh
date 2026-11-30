@@ -29,17 +29,32 @@ timeout --kill-after=1m 20m ./gradlew --no-daemon :app:connectedDebugAndroidTest
 adb install -r "$release_apk"
 adb logcat -c
 adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null
-sleep 20
 
-log="$(adb logcat -d)"
-if ! adb shell pidof "$package" >/dev/null; then
-  echo "$log" | tail -200
-  echo "::error::$package is not running 20 s after launch"
+# The app's process id, taken as soon as it appears, so its own log lines can still be found if
+# it dies before the check below. Other apps' crashes on the emulator don't count.
+pid=""
+for _ in $(seq 1 20); do
+  pid="$(adb shell pidof "$package" | tr -d '\r' || true)"
+  [ -n "$pid" ] && break
+  sleep 0.5
+done
+if [ -z "$pid" ]; then
+  adb logcat -d | tail -200
+  echo "::error::$package did not start"
   exit 1
 fi
-if echo "$log" | grep -E "dlopen failed|UnsatisfiedLinkError|FATAL EXCEPTION" | grep -q .; then
-  echo "$log" | grep -E -B5 -A30 "dlopen failed|UnsatisfiedLinkError|FATAL EXCEPTION"
-  echo "::error::Native library or crash errors in logcat after launching the release APK"
+sleep 20
+
+app_log="$(adb logcat -d --pid="$pid")"
+errors='dlopen failed|UnsatisfiedLinkError|FATAL EXCEPTION'
+if echo "$app_log" | grep -E -q "$errors"; then
+  echo "$app_log" | grep -E -B5 -A30 "$errors"
+  echo "::error::Native library or crash errors from $package (pid $pid) after launch"
+  exit 1
+fi
+if [ "$(adb shell pidof "$package" | tr -d '\r' || true)" != "$pid" ]; then
+  adb logcat -d | tail -200
+  echo "::error::$package (pid $pid) is not running 20 s after launch"
   exit 1
 fi
 echo "Release APK started and kept running on $actual_page_size-byte pages."

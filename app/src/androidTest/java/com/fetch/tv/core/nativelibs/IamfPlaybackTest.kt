@@ -1,5 +1,6 @@
 package com.fetch.tv.core.nativelibs
 
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
@@ -11,6 +12,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertNull
@@ -46,6 +48,12 @@ class IamfPlaybackTest {
         var decoderName: String? = null
         var renderedBuffers = 0
         lateinit var player: ExoPlayer
+        // The sample is in the test APK's assets, not the app's, so asset:/// (which reads the
+        // target context's assets) can't open it. Copy it out and play the file.
+        val sample = File(context.cacheDir, "sample_iamf.mp4")
+        instrumentation.context.assets.open("media/sample_iamf.mp4").use { input ->
+            sample.outputStream().use { input.copyTo(it) }
+        }
 
         val main = Handler(Looper.getMainLooper())
         main.post {
@@ -75,7 +83,7 @@ class IamfPlaybackTest {
                     ended.countDown()
                 }
             })
-            player.setMediaItem(MediaItem.fromUri("asset:///media/sample_iamf.mp4"))
+            player.setMediaItem(MediaItem.fromUri(Uri.fromFile(sample)))
             player.volume = 0f
             player.prepare()
             player.play()
@@ -83,6 +91,7 @@ class IamfPlaybackTest {
 
         val finished = ended.await(PLAYBACK_TIMEOUT_S, TimeUnit.SECONDS)
         instrumentation.runOnMainSync { player.release() }
+        sample.delete()
 
         assertNull("Playback failed: ${error?.errorCodeName}", error)
         assertTrue("Playback did not end within ${PLAYBACK_TIMEOUT_S}s", finished)

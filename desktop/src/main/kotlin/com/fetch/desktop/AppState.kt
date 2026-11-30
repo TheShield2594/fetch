@@ -2293,6 +2293,7 @@ class AppState(
                     onClientMessage = upNext::onClientMessage,
                     onCommands = mpris::connected,
                     onPause = mpris::paused,
+                    onLevel = mpris::level,
                     onSample = onSample
                 )
             } finally {

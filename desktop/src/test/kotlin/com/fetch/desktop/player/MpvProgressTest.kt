@@ -104,7 +104,9 @@ class MpvProgressTest {
                 received.append(String(buffer.array(), 0, buffer.position()))
                 val events = listOf(
                     """{"event":"property-change","id":3,"name":"pause","data":true}""",
-                    """{"event":"property-change","id":3,"name":"pause","data":false}"""
+                    """{"event":"property-change","id":3,"name":"pause","data":false}""",
+                    """{"event":"property-change","id":4,"name":"volume","data":50.0}""",
+                    """{"event":"property-change","id":5,"name":"speed","data":2.0}"""
                 ).joinToString("\n", postfix = "\n")
                 client.write(ByteBuffer.wrap(events.toByteArray()))
             }
@@ -113,17 +115,21 @@ class MpvProgressTest {
         val process = ProcessBuilder("sleep", "10").start()
         try {
             val pauses = mutableListOf<Boolean>()
+            val levels = mutableListOf<Pair<String, Double>>()
             withContext(Dispatchers.IO) {
                 MpvProgress.followToEnd(
                     socket, process,
                     onCommands = { send -> send(listOf("""{"command":["cycle","pause"]}""")) },
-                    onPause = { pauses += it }
+                    onPause = { pauses += it },
+                    onLevel = { name, value -> levels += name to value }
                 ) {}
             }
             fakeMpv.join()
             assertTrue(received.toString(), "\"observe_property\",3,\"pause\"" in received)
             assertTrue(received.toString(), "[\"cycle\",\"pause\"]" in received)
             assertEquals(listOf(true, false), pauses)
+            assertTrue(received.toString(), "\"observe_property\",4,\"volume\"" in received && "\"observe_property\",5,\"speed\"" in received)
+            assertEquals(listOf("volume" to 50.0, "speed" to 2.0), levels)
         } finally {
             process.destroy()
         }

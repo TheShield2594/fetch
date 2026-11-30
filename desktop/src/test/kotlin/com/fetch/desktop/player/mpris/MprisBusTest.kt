@@ -17,7 +17,12 @@ class MprisBusTest {
 
     private fun gdbus(vararg args: String): String {
         val process = ProcessBuilder(listOf("gdbus", "call", "--session") + args).redirectErrorStream(true).start()
-        process.waitFor(5, TimeUnit.SECONDS)
+        if (!process.waitFor(5, TimeUnit.SECONDS)) {
+            // Reading would wait for an end of output that never comes.
+            process.destroyForcibly()
+            process.inputStream.close()
+            throw AssertionError("gdbus ${args.joinToString(" ")} timed out")
+        }
         return process.inputStream.bufferedReader().readText().trim()
     }
 

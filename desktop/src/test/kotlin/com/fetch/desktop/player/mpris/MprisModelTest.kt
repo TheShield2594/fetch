@@ -131,6 +131,20 @@ class MprisModelTest {
     }
 
     @Test
+    fun `seek and set position do nothing when CanSeek is false`() {
+        val id = MprisModel.trackId("k")
+        val unknownLength = NowPlaying("k", "T", durationSec = 0.0)
+        val live = NowPlaying("k", "T", durationSec = 100.0, canSeek = false)
+        listOf(null, unknownLength, live).forEach { now ->
+            assertEquals(false, MprisModel.playerProperties(now)["CanSeek"])
+            assertEquals(false, MprisModel.canSeek(now))
+        }
+        assertNull(MprisModel.setPositionTarget(id, unknownLength, 30_000_000))
+        assertNull(MprisModel.setPositionTarget(id, live, 30_000_000))
+        assertEquals(true, MprisModel.canSeek(NowPlaying("k", "T", durationSec = 100.0)))
+    }
+
+    @Test
     fun `a seek is a jump the playing time doesn't explain`() {
         assertFalse(MprisModel.isSeek(10.0, 11.0, 1_000, playing = true, rate = 1.0))
         assertFalse(MprisModel.isSeek(10.0, 12.0, 1_000, playing = true, rate = 2.0))

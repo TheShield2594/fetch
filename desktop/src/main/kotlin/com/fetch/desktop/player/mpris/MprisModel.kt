@@ -120,7 +120,7 @@ object MprisModel {
         put("CanGoPrevious", false)
         put("CanPlay", now != null)
         put("CanPause", now != null)
-        put("CanSeek", now != null && now.canSeek && now.durationSec > 0)
+        put("CanSeek", canSeek(now))
         put("CanControl", true)
     }
 
@@ -143,8 +143,11 @@ object MprisModel {
      * Where `SetPosition(trackId, position)` goes, in seconds, or null when the spec says to
      * ignore it: another track's id, a position before the start or past the end.
      */
+    /** Whether Seek and SetPosition act on [now]: the same answer as the CanSeek property. */
+    fun canSeek(now: NowPlaying?): Boolean = now != null && now.canSeek && now.durationSec > 0
+
     fun setPositionTarget(requestedTrackId: String, now: NowPlaying?, positionUs: Long): Double? {
-        if (now == null || requestedTrackId != trackId(now.trackKey)) return null
+        if (now == null || !canSeek(now) || requestedTrackId != trackId(now.trackKey)) return null
         if (positionUs < 0) return null
         if (now.durationSec > 0 && positionUs > micros(now.durationSec)) return null
         return positionUs / 1_000_000.0

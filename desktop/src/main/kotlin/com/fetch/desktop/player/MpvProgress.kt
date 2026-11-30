@@ -57,6 +57,8 @@ object MpvProgress {
         onCommands: (send: (List<String>) -> Unit) -> Unit = {},
         /** mpv's `pause` as it changes, for the desktop's "now playing" (#762). */
         onPause: (Boolean) -> Unit = {},
+        /** mpv's `volume` (in %) and `speed` as they change, for the desktop's "now playing" (#762). */
+        onLevel: (property: String, value: Double) -> Unit = { _, _ -> },
         onSample: (Sample) -> Unit
     ): Ending {
         // mpv creates the socket shortly after it starts.
@@ -77,7 +79,9 @@ object MpvProgress {
                 connected.use { channel ->
                     val commands = """{"command":["observe_property",1,"time-pos"]}""" + "\n" +
                         """{"command":["observe_property",2,"duration"]}""" + "\n" +
-                        """{"command":["observe_property",3,"pause"]}""" + "\n"
+                        """{"command":["observe_property",3,"pause"]}""" + "\n" +
+                        """{"command":["observe_property",4,"volume"]}""" + "\n" +
+                        """{"command":["observe_property",5,"speed"]}""" + "\n"
                     // Writes come from this thread and from onConnected's callers: one at a time.
                     fun send(lines: List<String>) {
                         if (lines.isEmpty() || !channel.isOpen) return
@@ -106,6 +110,7 @@ object MpvProgress {
                         }
                         val value = event["data"]?.let { runCatching { it.jsonPrimitive.doubleOrNull }.getOrNull() }
                         when (event["name"]?.jsonPrimitive?.content) {
+                            "volume", "speed" -> if (value != null) onLevel(event["name"]!!.jsonPrimitive.content, value)
                             "time-pos" -> if (value != null) {
                                 position = value
                                 onPosition(value)?.let { seek ->

@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 /**
  * A bar pinned to the bottom of the Settings page (#956), so an editor's Save and Cancel stay in
  * reach however far down its form is scrolled. A page fills it with [PinnedActions]; Settings
- * draws it over the bottom of the page and leaves room for it below the last row.
+ * draws it below the scrolling page.
  */
 @Stable
 internal class SettingsPinnedBar {
@@ -35,9 +35,6 @@ internal class SettingsPinnedBar {
 
 /** The bar of the Settings page being shown; null outside Settings. */
 internal val LocalSettingsPinnedBar = staticCompositionLocalOf<SettingsPinnedBar?> { null }
-
-/** The room a page leaves below its last row while the bar shows. */
-internal val PinnedBarHeight = 76.dp
 
 /**
  * Puts [content] (Cancel, Save…) in the pinned bar while this is in the composition. Outside
@@ -63,7 +60,7 @@ internal fun PinnedActions(content: @Composable RowScope.() -> Unit) {
 @Composable
 internal fun PinnedBar(bar: SettingsPinnedBar, modifier: Modifier = Modifier) {
     val content = bar.content ?: return
-    Column(modifier.fillMaxWidth().background(FetchPalette.Background.copy(alpha = 0.96f))) {
+    Column(modifier.fillMaxWidth().background(FetchPalette.Background)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(FetchPalette.Outline))
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),

@@ -47,6 +47,8 @@ object Mpris {
     /** The position last read and when, for Seeked. */
     private var lastPositionSec: Double? = null
     private var lastPositionAtMs = 0L
+    /** A Seek or SetPosition came over the bus: the next check reports Seeked (MPRIS asks for one). */
+    private val seekAsked = AtomicBoolean(false)
     /** The bus couldn't be reached for this playback: not tried again until the next [open]. */
     private var gaveUp = false
     private var reportedFailure = false
@@ -73,8 +75,11 @@ object Mpris {
     /** Starts the entry for a new playback, which replaces any earlier one. */
     fun open(controls: MprisControls): Handle {
         val handle = Handle(controls)
-        current = handle
-        onWorker { gaveUp = false }
+        // On the worker, so an earlier playback's close() can't clear this one after the check.
+        onWorker {
+            current = handle
+            gaveUp = false
+        }
         return handle
     }
 
@@ -124,7 +129,10 @@ object Mpris {
         val at = System.currentTimeMillis()
         val before = lastPositionSec
         val playing = MprisModel.playbackStatus(now) == "Playing"
-        if (before != null && MprisModel.isSeek(before, position, at - lastPositionAtMs, playing, now.rate)) {
+        // A seek asked for over the bus is always reported, however small; others when the
+        // position jumps from where it should be.
+        val asked = seekAsked.getAndSet(false)
+        if (before != null && (asked || MprisModel.isSeek(before, position, at - lastPositionAtMs, playing, now.rate))) {
             bus.signal(MediaPlayer2Player.Seeked(MprisModel.OBJECT_PATH, MprisModel.micros(position)))
         }
         lastPositionSec = position
@@ -220,14 +228,16 @@ object Mpris {
 
         override fun Seek(Offset: Long) {
             val handle = current ?: return
-            if (handle.now?.canSeek == false) return
+            if (!MprisModel.canSeek(handle.now)) return
             handle.controls.seekBy(Offset / 1_000_000.0)
+            seekAsked.set(true)
         }
 
         override fun SetPosition(TrackId: DBusPath, Position: Long) {
             val handle = current ?: return
             val to = MprisModel.setPositionTarget(TrackId.path, handle.now, Position) ?: return
             handle.controls.seekTo(to)
+            seekAsked.set(true)
         }
 
         override fun OpenUri(Uri: String) {}

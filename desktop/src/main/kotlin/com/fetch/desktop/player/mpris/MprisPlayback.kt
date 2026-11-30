@@ -73,6 +73,8 @@ class ExternalMpris(private val target: PlaybackTarget?, private val label: Stri
     @Volatile private var position = 0.0
     @Volatile private var duration = 0.0
     @Volatile private var paused = false
+    @Volatile private var volume: Double? = null
+    @Volatile private var rate = 1.0
     private val trackKey = "${target?.videoId ?: label}#${System.nanoTime()}"
 
     private val handle = Mpris.open(object : MprisControls {
@@ -106,11 +108,21 @@ class ExternalMpris(private val target: PlaybackTarget?, private val label: Stri
         publish()
     }
 
+    /** mpv's `volume` (percent; MPRIS reads 50 as 0.5) or `speed` changed. */
+    fun level(property: String, value: Double) {
+        when (property) {
+            "volume" -> volume = value / 100.0
+            "speed" -> rate = value
+            else -> return
+        }
+        publish()
+    }
+
     fun close() = handle.close()
 
     private fun publish() {
         if (send == null) return
-        handle.update(MprisModel.nowPlaying(trackKey, target, label, duration, paused))
+        handle.update(MprisModel.nowPlaying(trackKey, target, label, duration, paused, rate = rate, volume = volume))
     }
 
     private fun command(json: String) {

@@ -128,21 +128,22 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
                     val scroll = remember(page) { ScrollState(0) }
                     // An editor's Save and Cancel, pinned below the page (#956).
                     val pinned = remember(page) { SettingsPinnedBar() }
-                    Box(Modifier.fillMaxSize()) {
-                        ScrollbarBox(scroll, Modifier.fillMaxSize()) {
+                    // The bar sits below the scrolling page, not over it, so a row that takes
+                    // focus is scrolled into view above the bar.
+                    Column(Modifier.fillMaxSize()) {
+                        ScrollbarBox(scroll, Modifier.weight(1f).fillMaxWidth()) {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(28.dp),
                                 modifier = Modifier
                                     .verticalScroll(scroll)
-                                    .padding(horizontal = PageGutter)
-                                    .padding(top = 40.dp, bottom = if (pinned.content != null) 40.dp + PinnedBarHeight else 40.dp)
+                                    .padding(horizontal = PageGutter, vertical = 40.dp)
                                     .widthIn(max = 880.dp)
                                     .fillMaxWidth()
                             ) {
                                 CompositionLocalProvider(LocalSettingsPinnedBar provides pinned) { SettingsPageContent(state, page, essential) }
                             }
                         }
-                        PinnedBar(pinned, Modifier.align(Alignment.BottomStart))
+                        PinnedBar(pinned)
                     }
                 }
             }

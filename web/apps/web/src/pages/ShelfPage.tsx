@@ -22,6 +22,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ShelfStarter } from "../components/ShelfStarter";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { useCachedState } from "../hooks/useCachedState";
+import { allFresh } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { useMarkNextEpisode } from "../hooks/useMarkNextEpisode";
 import { WatchDateModal } from "../components/media-detail/WatchDateModal";
@@ -77,6 +78,23 @@ const PROGRESS_CACHE_KEY = "dash:progress";
 const SHELF_ITEMS_CACHE_KEY = "shelf:items";
 const PLAYBACK_CACHE_KEY = "shelf:playback";
 const LISTS_CACHE_KEY = "shelf:lists";
+/** Shared with Discover, which asks the same question. */
+const CHECKIN_CACHE_KEY = "dash:checkin";
+/** Under `dash:` so a watch logged anywhere drops it (`invalidatedCachePrefixes`). */
+const LAST_EVENT_CACHE_KEY = "dash:last-event";
+/**
+ * Everything the opening load answers. All fresh and the mount asks for none
+ * of it again (#976) — coming back to the Shelf from another page a few seconds
+ * later costs no requests.
+ */
+const OPENING_LOAD_KEYS = [
+  SHELF_ITEMS_CACHE_KEY,
+  LISTS_CACHE_KEY,
+  PROGRESS_CACHE_KEY,
+  PLAYBACK_CACHE_KEY,
+  CHECKIN_CACHE_KEY,
+  LAST_EVENT_CACHE_KEY,
+] as const;
 
 /* ─── The filter row ───────────────────────────────────────── */
 
@@ -226,8 +244,8 @@ export function ShelfPage() {
   const [ratings, setRatings] = useState<ReadonlyMap<string, number> | null>(null);
   const [progress, setProgress] = useCachedState<SeriesProgress[]>(PROGRESS_CACHE_KEY, []);
   const [playback, setPlayback] = useCachedState<PlaybackProgress[]>(PLAYBACK_CACHE_KEY, []);
-  const [checkin, setCheckin] = useState<CheckIn | null>(null);
-  const [lastEvent, setLastEvent] = useState<WatchEvent | null>(null);
+  const [checkin, setCheckin] = useCachedState<CheckIn | null>(CHECKIN_CACHE_KEY, null);
+  const [lastEvent, setLastEvent] = useCachedState<WatchEvent | null>(LAST_EVENT_CACHE_KEY, null);
 
   const [loading, setLoading] = useState(!itemsMeta.hadCachedValue);
   const [error, setError] = useState<string | null>(null);
@@ -277,9 +295,10 @@ export function ShelfPage() {
     } finally {
       if (loadAbortRef.current === controller) setLoading(false);
     }
-  }, [setItems, setLists, setProgress, setPlayback]);
+  }, [setItems, setLists, setProgress, setPlayback, setCheckin, setLastEvent]);
 
   useEffect(() => {
+    if (allFresh(OPENING_LOAD_KEYS)) return;
     void load();
     return () => loadAbortRef.current?.abort();
   }, [load]);

@@ -446,7 +446,12 @@ export function invalidatedCachePrefixes(path: string): string[] | null {
   // than from this cache. Watch progress, history, stats and the calendar are
   // all independent of it — none of the write paths in `routes/lists.ts` touch
   // a watch row.
-  if (under("/lists")) return ["lists:", "shelf:"];
+  //
+  // Discover's watchlist rail is a copy of one list's items under its own key,
+  // and now that a fresh cache skips the mount's refetch (#976) it has to be
+  // dropped with them — or a title added here would be missing from the rail
+  // on a return visit within the freshness window.
+  if (under("/lists")) return ["lists:", "shelf:", "dash:watchlist"];
 
   // A rating shows up in the "top rated" section of the detailed stats, which
   // the stats page and Discover each cache under their own key. It is not

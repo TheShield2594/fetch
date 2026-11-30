@@ -196,8 +196,21 @@ describe("request error reporting", () => {
 
     const err = await api.getLists().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect((err as ApiError).message).toBe("Too many requests. Try again in a moment.");
+    expect((err as ApiError).message).toBe("Slow down — too many requests in a short time. Try again in a moment.");
     expect((err as ApiError).status).toBe(429);
+  });
+
+  it("says how long to wait on a 429 that carries Retry-After", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ statusCode: 429, error: "Too Many Requests", message: "Rate limit exceeded" }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "12" },
+      })
+    );
+
+    const err = await api.getLists().catch((e: unknown) => e);
+    expect((err as ApiError).message).toBe("Slow down — too many requests in a short time. Try again in 12 seconds.");
+    expect((err as ApiError).retryAfterSec).toBe(12);
   });
 
   it("uses Fastify's message when the error field is only the reason phrase", async () => {
@@ -556,9 +569,10 @@ describe("API response cache on sign-out", () => {
  */
 describe("memory cache invalidation after a mutation", () => {
   it("keeps a write inside the domain it can reach", () => {
-    // Two prefixes rather than one: the Shelf's grid is the union of every
-    // list, cached under its own key, so adding a title has to move both.
-    expect(invalidatedCachePrefixes("/lists/watchlist/items")).toEqual(["lists:", "shelf:"]);
+    // More than one prefix: the Shelf's grid is the union of every list, and
+    // Discover's watchlist rail a copy of one, each cached under its own key,
+    // so adding a title has to move all of them.
+    expect(invalidatedCachePrefixes("/lists/watchlist/items")).toEqual(["lists:", "shelf:", "dash:watchlist"]);
     expect(invalidatedCachePrefixes("/ratings")).toEqual(["stats:", "dash:"]);
   });
 

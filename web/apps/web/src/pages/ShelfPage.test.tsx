@@ -126,6 +126,36 @@ beforeEach(() => {
 });
 
 describe("ShelfPage", () => {
+  // #976: every mount used to refetch everything, so touring the app spent the
+  // API's rate limit on answers already on screen.
+  it("does not ask again on a return visit while what it has is fresh", async () => {
+    getListItems.mockResolvedValue({ items: [item("tt1", "Understudy")] });
+    const first = renderShelf();
+    expect(await screen.findByText("Understudy")).toBeInTheDocument();
+    first.unmount();
+    const callsAfterFirstVisit = getLists.mock.calls.length;
+    const progressCalls = getSeriesProgress.mock.calls.length;
+
+    renderShelf();
+    expect(await screen.findByText("Understudy")).toBeInTheDocument();
+    expect(getLists).toHaveBeenCalledTimes(callsAfterFirstVisit);
+    expect(getSeriesProgress).toHaveBeenCalledTimes(progressCalls);
+  });
+
+  it("asks again once a write has dropped part of what it holds", async () => {
+    const { invalidate } = await import("../utils/dataCache");
+    const first = renderShelf();
+    await waitFor(() => expect(getSeriesProgress).toHaveBeenCalled());
+    await screen.findByText("Nothing on the shelf yet");
+    first.unmount();
+    const progressCalls = getSeriesProgress.mock.calls.length;
+
+    // What logging a watch does (`invalidatedCachePrefixes`).
+    invalidate("dash:");
+    renderShelf();
+    await waitFor(() => expect(getSeriesProgress).toHaveBeenCalledTimes(progressCalls + 1));
+  });
+
   it("puts shows and films in one grid rather than separate destinations", async () => {
     getListItems.mockResolvedValue({
       items: [item("tt1", "Understudy"), item("tt2", "Cold Harbour", { type: "series" })],
@@ -399,7 +429,8 @@ describe("ShelfPage", () => {
     getLists.mockRejectedValueOnce(new ApiError("Too Many Requests", 429));
     renderShelf();
 
-    expect(await screen.findByText("Couldn't load your shelf. Try again in a moment.")).toBeInTheDocument();
+    // #976: a rate limit says to slow down, not that the shelf failed to load.
+    expect(await screen.findByText("Slow down — too many requests in a short time. Try again in a moment.")).toBeInTheDocument();
     expect(screen.queryByText("Too Many Requests")).toBeNull();
     expect(screen.queryByText("Nothing on the shelf yet")).toBeNull();
     expect(screen.queryByText(/0 titles/)).toBeNull();

@@ -94,6 +94,23 @@ export function isFresh(key: string, freshMs = DEFAULT_FRESH_MS): boolean {
   return !!entry && Date.now() - entry.at <= freshMs;
 }
 
+/**
+ * Whether every one of `keys` was written within `freshMs` — the test a page
+ * runs on mount to decide it already has what it opens with (#976).
+ *
+ * Every page used to refetch everything on every mount, so touring the app
+ * spent the API's rate limit on answers already on screen. A page that skips
+ * its load on a fresh cache still refetches when it is told to (a Retry, the
+ * title panel closing), and a write anywhere drops the keys it touches
+ * (`invalidatedCachePrefixes`), so a mutation is never hidden behind this.
+ *
+ * All or nothing: a page whose answers arrive together paints them together,
+ * and one key missing means the load runs for all of them.
+ */
+export function allFresh(keys: readonly string[], freshMs = DEFAULT_FRESH_MS): boolean {
+  return keys.length > 0 && keys.every((key) => isFresh(key, freshMs));
+}
+
 export function writeCache(key: string, value: unknown): void {
   entries.set(scopedKey(key), { value, at: Date.now() });
   notify(key);

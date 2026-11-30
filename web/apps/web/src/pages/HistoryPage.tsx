@@ -232,6 +232,10 @@ export function HistoryPage() {
    */
   const generation = useRef(0);
   const [reloadToken, setReloadToken] = useState(0);
+  const lastReloadTokenRef = useRef(reloadToken);
+  const { isFresh: firstPageFresh } = firstPageMeta;
+  const cachedFirstPageRef = useRef(cachedFirstPage);
+  cachedFirstPageRef.current = cachedFirstPage;
 
   // Where the next page starts, counted from the rows on screen rather than
   // tracked alongside them. A delete removes the row here *and* on the server,
@@ -256,6 +260,17 @@ export function HistoryPage() {
     // it was. Kept until the new first page landed, they sat under the new
     // list's rows — and stayed there if that request failed.
     setExtraPages([]);
+    // The unfiltered first page, answered moments ago — by this page or by the
+    // nav link's warm-up — is not asked again on arrival (#976). A Retry or an
+    // Undo bumps `reloadToken` and always asks.
+    const askedAgain = reloadToken !== lastReloadTokenRef.current;
+    lastReloadTokenRef.current = reloadToken;
+    if (!narrowed && !askedAgain && firstPageFresh()) {
+      setHasMore(!isLastPage(cachedFirstPageRef.current));
+      setLoading(false);
+      setError(null);
+      return;
+    }
     setLoading(true);
     (async () => {
       try {
@@ -277,7 +292,7 @@ export function HistoryPage() {
     // `loadPage` in the same render.
     // `reloadToken` is what Retry bumps: the first page has no loader of its own
     // to call, so asking again means asking this effect to run again.
-  }, [loadPage, setFirstPage, narrowed, reloadToken]);
+  }, [loadPage, setFirstPage, narrowed, reloadToken, firstPageFresh]);
 
   const loadMore = useCallback(async () => {
     const token = generation.current;

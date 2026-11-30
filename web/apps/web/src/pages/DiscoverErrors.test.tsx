@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
@@ -83,10 +83,18 @@ describe("Discover when the core load fails", () => {
     expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
     first.unmount();
 
+    // Past the freshness window, so the return visit asks again (#976) —
+    // within it the page would not ask at all.
+    const later = Date.now() + 31_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
     getSeriesProgress.mockRejectedValue(new ApiError("Too Many Requests", 429));
     render(discover());
 
-    expect(await screen.findByText("Couldn't load Discover. Try again in a moment.")).toBeInTheDocument();
+    // A rate limit says to slow down, not that Discover is broken.
+    expect(
+      await screen.findByText("Slow down — too many requests in a short time. Try again in a moment.")
+    ).toBeInTheDocument();
+    clock.mockRestore();
     expect(screen.getAllByText("Severance")).not.toHaveLength(0);
     expect(screen.queryByText("Unable to connect to the API")).toBeNull();
   });
@@ -154,5 +162,32 @@ describe("Discover's trending rail", () => {
 
     expect(await screen.findByRole("button", { name: "Open details for Arrival" })).toBeInTheDocument();
     expect(screen.queryByText("Trending needs a TMDB API key to fetch content.")).toBeNull();
+  });
+});
+
+// #976: a page tour used to refetch every section on every mount.
+describe("Discover on a return visit", () => {
+  it("asks for nothing it read moments ago", async () => {
+    const first = render(discover());
+    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    await waitFor(() => expect(api.getAiConfig).toHaveBeenCalled());
+    await waitFor(() => expect(api.getCalendar).toHaveBeenCalled());
+    first.unmount();
+
+    const mocks = [
+      api.getSeriesProgress,
+      api.getWatchHistory,
+      api.getCheckin,
+      api.getNowPlaying,
+      api.getTrending,
+      api.getLists,
+      api.getCalendar,
+      api.getAiConfig,
+    ].map((fn) => vi.mocked(fn));
+    const before = mocks.map((fn) => fn.mock.calls.length);
+
+    render(discover());
+    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    expect(mocks.map((fn) => fn.mock.calls.length)).toEqual(before);
   });
 });

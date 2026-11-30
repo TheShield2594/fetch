@@ -414,9 +414,20 @@ export function CalendarPage() {
 
   // `today` is a dependency for the agenda, whose window starts today and so
   // moves at midnight without the range changing.
+  //
+  // A window answered moments ago — by this page, or by the nav link's warm-up
+  // (utils/routePrefetch) — is not asked again (#976).
+  const { isFresh: entriesFresh } = entriesMeta;
   useEffect(() => {
+    if (entriesFresh()) {
+      // Supersede anything still in flight for a window just left.
+      latestLoad.current++;
+      setLoading(false);
+      setError(null);
+      return;
+    }
     void load(queryDays, queryStart);
-  }, [queryDays, queryStart, today, load]);
+  }, [queryDays, queryStart, today, load, entriesFresh]);
 
   // The day list belongs to one month cell; leaving that grid — by paging
   // months or switching view — leaves it behind too.

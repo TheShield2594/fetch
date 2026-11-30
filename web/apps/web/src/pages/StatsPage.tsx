@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Award, BarChart3, Film, Flame, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { api, type DetailedWatchStats, type SearchResult, type WatchStats, type YearInReviewStats } from "../api";
 import { useCachedState } from "../hooks/useCachedState";
+import { allFresh } from "../utils/dataCache";
 import { seriesBar, seriesMax } from "../utils/monthlyBars";
 import { SECTION_TITLE, KICKER } from "../components/typography";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
@@ -121,7 +122,11 @@ export function StatsPage() {
   // Cancelled on unmount so a response can't land under whoever is signed in by
   // the time it arrives — leaving a page is as much a reason to drop the answer
   // as switching profile is.
+  //
+  // Not asked at all when both answers are moments old (#976): a watch or a
+  // rating anywhere drops them, so fresh here means current.
   useEffect(() => {
+    if (allFresh(["stats:summary", "stats:detailed"])) return;
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();

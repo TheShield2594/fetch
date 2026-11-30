@@ -24,6 +24,12 @@ export type DiscoverSection<T> = {
   /** Fetch, then apply — unless a newer call has started in the meantime. */
   load: () => Promise<void>;
   /**
+   * `load`, unless the cached value is recent enough to stand (#976). For the
+   * mount effect: an explicit refresh — Retry, the title panel closing — calls
+   * `load` and always asks.
+   */
+  loadIfStale: () => Promise<void>;
+  /**
    * Marks whatever is in flight as superseded and returns the token of the run
    * that replaces it, for a caller that has to coordinate two sections at once.
    * Pass the token back to `isCurrent` to ask whether that run is still newest.
@@ -105,5 +111,15 @@ export function useDiscoverSection<TValue, TFetched = TValue>(
     // `set` is useCachedState's setter, memoised on the key.
   }, [key, set]);
 
-  return { value, loading, failed, load, claim, isCurrent, setLoading, setFailed, set };
+  const { isFresh } = meta;
+  const loadIfStale = useCallback(async () => {
+    if (isFresh()) {
+      setLoading(false);
+      setFailed(false);
+      return;
+    }
+    await load();
+  }, [isFresh, load]);
+
+  return { value, loading, failed, load, loadIfStale, claim, isCurrent, setLoading, setFailed, set };
 }

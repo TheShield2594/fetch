@@ -660,10 +660,13 @@ describe("HistoryPage binges, days and finding things", () => {
     );
     expect(screen.getByText(/From the end of March 2025/)).toBeInTheDocument();
 
+    // Back to the latest watches, which were read moments ago: shown from the
+    // cache rather than asked for again (#976).
+    const callsBefore = getWatchHistory.mock.calls.length;
     await user.click(screen.getByRole("button", { name: "Back to latest" }));
-    await waitFor(() =>
-      expect(getWatchHistory).toHaveBeenLastCalledWith(25, 0, expect.objectContaining({ before: undefined }))
-    );
+    expect(await screen.findByText("Alien")).toBeInTheDocument();
+    expect(screen.queryByText(/From the end of March 2025/)).toBeNull();
+    expect(getWatchHistory).toHaveBeenCalledTimes(callsBefore);
   });
 
   it("opens at the month a link names — which is how Stats gets here", async () => {

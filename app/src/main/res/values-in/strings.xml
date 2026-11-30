@@ -1024,6 +1024,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Pertahankan antar sesi: AKTIF</string>
     <string name="audio_mix_persist_off">Pertahankan antar sesi: NONAKTIF</string>
+    <string name="audio_night_mode">Mode malam</string>
+    <string name="audio_night_mode_sub">Menyeimbangkan adegan keras dan pelan agar dialog tetap jelas dan ledakan tidak terlalu keras. Juga ada di panel Audio pemutar.</string>
+    <string name="audio_night_mode_on">Mode malam: AKTIF</string>
+    <string name="audio_night_mode_off">Mode malam: NONAKTIF</string>
+    <string name="audio_night_mode_help">Adegan keras lebih pelan, dialog lebih jelas</string>
     <string name="audio_mix_range">Rentang: %1$d dB hingga %2$d dB</string>
     <string name="audio_mix_range_saved">Rentang: %1$d dB hingga %2$d dB (disimpan)</string>
     <string name="audio_mix_unavailable">Amplifikasi tidak tersedia di perangkat ini</string>

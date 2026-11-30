@@ -1002,6 +1002,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Zachovať medzi reláciami: ZAP</string>
     <string name="audio_mix_persist_off">Zachovať medzi reláciami: VYP</string>
+    <string name="audio_night_mode">Nočný režim</string>
+    <string name="audio_night_mode_sub">Vyrovnáva hlasné a tiché scény, aby dialógy zostali zrozumiteľné a výbuchy tichšie. Nájdete ho aj v paneli Zvuk v prehrávači.</string>
+    <string name="audio_night_mode_on">Nočný režim: ZAP</string>
+    <string name="audio_night_mode_off">Nočný režim: VYP</string>
+    <string name="audio_night_mode_help">Tichšie hlasné scény, zrozumiteľnejšie dialógy</string>
     <string name="audio_mix_range">Rozsah: %1$d dB až %2$d dB</string>
     <string name="audio_mix_range_saved">Rozsah: %1$d dB až %2$d dB (uložené)</string>
     <string name="audio_mix_unavailable">Zosilnenie nie je na tomto zariadení dostupné</string>

@@ -999,6 +999,11 @@
     <string name="audio_mix_value_db">%1$d டிபி</string>
     <string name="audio_mix_persist_on">அமர்வுகளுக்கு இடையில் நினைவில் வை: இயக்கு</string>
     <string name="audio_mix_persist_off">அமர்வுகளுக்கு இடையில் நினைவில் வை: நிறுத்து</string>
+    <string name="audio_night_mode">இரவு பயன்முறை</string>
+    <string name="audio_night_mode_sub">சத்தமான மற்றும் அமைதியான காட்சிகளைச் சமன் செய்து, உரையாடல் தெளிவாகவும் வெடிப்புச் சத்தம் குறைவாகவும் இருக்கச் செய்கிறது. பிளேயரின் ஆடியோ பேனலிலும் உள்ளது.</string>
+    <string name="audio_night_mode_on">இரவு பயன்முறை: இயக்கு</string>
+    <string name="audio_night_mode_off">இரவு பயன்முறை: நிறுத்து</string>
+    <string name="audio_night_mode_help">சத்தமான காட்சிகள் மென்மையாக, உரையாடல் தெளிவாக</string>
     <string name="audio_mix_range">வரம்பு: %1$d டிபி முதல் %2$d டிபி வரை</string>
     <string name="audio_mix_range_saved">வரம்பு: %1$d டிபி முதல் %2$d டிபி வரை (சேமிக்கப்பட்டது)</string>
     <string name="audio_mix_unavailable">இந்த சாதனத்தில் ஒலி வலுப்படுத்தல் கிடைக்காது</string>

@@ -1035,6 +1035,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Запазване между сесиите: ВКЛ</string>
     <string name="audio_mix_persist_off">Запазване между сесиите: ИЗКЛ</string>
+    <string name="audio_night_mode">Нощен режим</string>
+    <string name="audio_night_mode_sub">Изравнява силните и тихите сцени, така че диалогът да остава ясен, а експлозиите – по-тихи. Има го и в панела „Аудио“ на плейъра.</string>
+    <string name="audio_night_mode_on">Нощен режим: ВКЛ</string>
+    <string name="audio_night_mode_off">Нощен режим: ИЗКЛ</string>
+    <string name="audio_night_mode_help">По-тихи силни сцени, по-ясен диалог</string>
     <string name="audio_mix_range">Диапазон: %1$d dB до %2$d dB</string>
     <string name="audio_mix_range_saved">Диапазон: %1$d dB до %2$d dB (запазено)</string>
     <string name="audio_mix_unavailable">Усилването не е налично на това устройство</string>

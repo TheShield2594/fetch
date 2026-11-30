@@ -1245,6 +1245,11 @@
   <string name="audio_mix_value_db">%1$d dB</string>
   <string name="audio_mix_persist_on">Διατήρηση μεταξύ συνεδριών: ΕΝΕΡΓΟ</string>
   <string name="audio_mix_persist_off">Διατήρηση μεταξύ συνεδριών: ΑΠΕΝΕΡΓΟ</string>
+    <string name="audio_night_mode">Νυχτερινή λειτουργία</string>
+    <string name="audio_night_mode_sub">Εξισορροπεί τις δυνατές και τις ήσυχες σκηνές, ώστε οι διάλογοι να ακούγονται καθαρά και οι εκρήξεις να μένουν χαμηλά. Υπάρχει και στο πλαίσιο Ήχος της αναπαραγωγής.</string>
+    <string name="audio_night_mode_on">Νυχτερινή λειτουργία: ΕΝΕΡΓΟ</string>
+    <string name="audio_night_mode_off">Νυχτερινή λειτουργία: ΑΠΕΝΕΡΓΟ</string>
+    <string name="audio_night_mode_help">Πιο ήπιες δυνατές σκηνές, πιο καθαροί διάλογοι</string>
   <string name="audio_mix_range">Εύρος: %1$d dB έως %2$d dB</string>
   <string name="audio_mix_range_saved">Εύρος: %1$d dB έως %2$d dB (αποθηκευμένο)</string>
   <string name="audio_mix_unavailable">Η ενίσχυση δεν είναι διαθέσιμη σε αυτή τη συσκευή</string>

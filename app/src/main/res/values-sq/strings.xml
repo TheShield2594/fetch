@@ -1049,6 +1049,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Ruaj midis sesioneve: AKTIV</string>
     <string name="audio_mix_persist_off">Ruaj midis sesioneve: JOAKTIV</string>
+    <string name="audio_night_mode">Modaliteti i natës</string>
+    <string name="audio_night_mode_sub">Barazon skenat e zhurmshme dhe të qeta që dialogu të mbetet i qartë dhe shpërthimet të mos jenë shumë të forta. Gjendet edhe te paneli Audio i luajtësit.</string>
+    <string name="audio_night_mode_on">Modaliteti i natës: AKTIV</string>
+    <string name="audio_night_mode_off">Modaliteti i natës: JOAKTIV</string>
+    <string name="audio_night_mode_help">Skena të zhurmshme më të buta, dialog më i qartë</string>
     <string name="audio_mix_range">Diapazoni: %1$d dB deri %2$d dB</string>
     <string name="audio_mix_range_saved">Diapazoni: %1$d dB deri %2$d dB (ruajtur)</string>
     <string name="audio_mix_unavailable">Përforcimi nuk është i disponueshëm në këtë pajisje</string>

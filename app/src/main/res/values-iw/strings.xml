@@ -1340,6 +1340,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">שמירה בין הפעלות: פועל</string>
     <string name="audio_mix_persist_off">שמירה בין הפעלות: כבוי</string>
+    <string name="audio_night_mode">מצב לילה</string>
+    <string name="audio_night_mode_sub">מאזן בין סצנות רועשות לשקטות כדי שהדיאלוג יישאר ברור והפיצוצים יישארו נמוכים. זמין גם בחלונית השמע בנגן.</string>
+    <string name="audio_night_mode_on">מצב לילה: פועל</string>
+    <string name="audio_night_mode_off">מצב לילה: כבוי</string>
+    <string name="audio_night_mode_help">סצנות רועשות שקטות יותר, דיאלוג ברור יותר</string>
     <string name="audio_mix_range">טווח: %1$d dB עד %2$d dB</string>
     <string name="audio_mix_range_saved">טווח: %1$d dB עד %2$d dB (שמור)</string>
     <string name="audio_mix_unavailable">הגברה אינה זמינה במכשיר זה</string>

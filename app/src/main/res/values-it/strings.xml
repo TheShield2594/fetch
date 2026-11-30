@@ -1177,6 +1177,11 @@
 <string name="audio_mix_value_db">%1$d dB</string>
 <string name="audio_mix_persist_on">Mantieni tra le sessioni: ATTIVO</string>
 <string name="audio_mix_persist_off">Mantieni tra le sessioni: DISATTIVO</string>
+    <string name="audio_night_mode">Modalità notte</string>
+    <string name="audio_night_mode_sub">Bilancia le scene forti e quelle silenziose, così i dialoghi restano chiari e le esplosioni non esagerano. Disponibile anche nel pannello Audio del lettore.</string>
+    <string name="audio_night_mode_on">Modalità notte: ATTIVO</string>
+    <string name="audio_night_mode_off">Modalità notte: DISATTIVO</string>
+    <string name="audio_night_mode_help">Scene forti più morbide, dialoghi più chiari</string>
 <string name="audio_mix_range">Intervallo: da %1$d dB a %2$d dB</string>
 <string name="audio_mix_range_saved">Intervallo: da %1$d dB a %2$d dB (salvato)</string>
 <string name="audio_mix_unavailable">L\'amplificazione non è disponibile su questo dispositivo</string>

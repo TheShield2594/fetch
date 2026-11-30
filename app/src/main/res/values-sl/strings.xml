@@ -945,6 +945,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Ohrani med sejami: VKLOPLJENO</string>
     <string name="audio_mix_persist_off">Ohrani med sejami: IZKLOPLJENO</string>
+    <string name="audio_night_mode">Nočni način</string>
+    <string name="audio_night_mode_sub">Izenači glasne in tihe prizore, da dialog ostane jasen, eksplozije pa tišje. Na voljo tudi na plošči Zvok v predvajalniku.</string>
+    <string name="audio_night_mode_on">Nočni način: VKLOPLJENO</string>
+    <string name="audio_night_mode_off">Nočni način: IZKLOPLJENO</string>
+    <string name="audio_night_mode_help">Tišji glasni prizori, jasnejši dialog</string>
     <string name="audio_mix_range">Razpon: od %1$d dB do %2$d dB</string>
     <string name="audio_mix_range_saved">Razpon: od %1$d dB do %2$d dB (shranjeno)</string>
     <string name="audio_mix_unavailable">Ojačitev na tej napravi ni na voljo</string>													 

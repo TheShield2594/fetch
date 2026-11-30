@@ -640,6 +640,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Bestå mellom sesjoner: PÅ</string>
     <string name="audio_mix_persist_off">Bestå mellom sesjoner: AV</string>
+    <string name="audio_night_mode">Nattmodus</string>
+    <string name="audio_night_mode_sub">Jevner ut høye og stille scener slik at dialogen er tydelig og eksplosjoner holdes nede. Finnes også i Lyd-panelet i avspilleren.</string>
+    <string name="audio_night_mode_on">Nattmodus: PÅ</string>
+    <string name="audio_night_mode_off">Nattmodus: AV</string>
+    <string name="audio_night_mode_help">Dempede høye scener, tydeligere dialog</string>
     <string name="audio_mix_range">Område: %1$d dB til %2$d dB</string>
     <string name="audio_mix_range_saved">Område: %1$d dB til %2$d dB (lagret)</string>
     <string name="audio_mix_unavailable">Forsterkning er ikke tilgjengelig på denne enheten</string>

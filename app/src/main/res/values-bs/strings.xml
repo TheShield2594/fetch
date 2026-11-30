@@ -743,6 +743,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Sačuvaj za idući put: UKLJUČENO</string>
     <string name="audio_mix_persist_off">Sačuvaj za idući put: ISKLJUČENO</string>
+    <string name="audio_night_mode">Noćni način</string>
+    <string name="audio_night_mode_sub">Ujednačava glasne i tihe scene kako bi dijalog ostao jasan, a eksplozije tiše. Dostupno i na panelu Zvuk u plejeru.</string>
+    <string name="audio_night_mode_on">Noćni način: UKLJUČENO</string>
+    <string name="audio_night_mode_off">Noćni način: ISKLJUČENO</string>
+    <string name="audio_night_mode_help">Tiše glasne scene, jasniji dijalog</string>
     <string name="audio_mix_range">Raspon: %1$d dB do %2$d dB</string>
     <string name="audio_mix_range_saved">Raspon: %1$d dB do %2$d dB (sačuvano)</string>
     <string name="audio_mix_unavailable">Pojačanje nije dostupno na ovom uređaju</string>

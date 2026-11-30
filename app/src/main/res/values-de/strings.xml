@@ -1006,6 +1006,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Zwischen Sitzungen speichern: EIN</string>
     <string name="audio_mix_persist_off">Zwischen Sitzungen speichern: AUS</string>
+    <string name="audio_night_mode">Nachtmodus</string>
+    <string name="audio_night_mode_sub">Gleicht laute und leise Szenen an, damit Dialoge verständlich bleiben und Explosionen nicht zu laut werden. Auch im Audio-Bereich des Players.</string>
+    <string name="audio_night_mode_on">Nachtmodus: EIN</string>
+    <string name="audio_night_mode_off">Nachtmodus: AUS</string>
+    <string name="audio_night_mode_help">Leisere laute Szenen, klarere Dialoge</string>
     <string name="audio_mix_range">Bereich: %1$d dB bis %2$d dB</string>
     <string name="audio_mix_range_saved">Bereich: %1$d dB bis %2$d dB (gespeichert)</string>
     <string name="audio_mix_unavailable">Verstärkung ist auf diesem Gerät nicht verfügbar</string>

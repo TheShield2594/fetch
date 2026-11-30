@@ -1210,6 +1210,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Persistir entre sessões: ATIVADO</string>
     <string name="audio_mix_persist_off">Persistir entre sessões: DESATIVADO</string>
+    <string name="audio_night_mode">Modo noturno</string>
+    <string name="audio_night_mode_sub">Equilibra cenas altas e baixas para que os diálogos fiquem claros e as explosões não fiquem altas demais. Também no painel Áudio do player.</string>
+    <string name="audio_night_mode_on">Modo noturno: ATIVADO</string>
+    <string name="audio_night_mode_off">Modo noturno: DESATIVADO</string>
+    <string name="audio_night_mode_help">Cenas altas mais suaves, diálogos mais claros</string>
     <string name="audio_mix_range">Faixa: %1$d dB a %2$d dB</string>
     <string name="audio_mix_range_saved">Faixa: %1$d dB a %2$d dB (salvo)</string>
     <string name="audio_mix_unavailable">Amplificação não disponível neste dispositivo</string>

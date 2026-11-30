@@ -581,6 +581,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Spara mellan sessioner: PÅ</string>
     <string name="audio_mix_persist_off">Spara mellan sessioner: AV</string>
+    <string name="audio_night_mode">Nattläge</string>
+    <string name="audio_night_mode_sub">Jämnar ut höga och tysta scener så att dialogen hörs tydligt och explosioner hålls nere. Finns även i spelarens Ljud-panel.</string>
+    <string name="audio_night_mode_on">Nattläge: PÅ</string>
+    <string name="audio_night_mode_off">Nattläge: AV</string>
+    <string name="audio_night_mode_help">Dämpade höga scener, tydligare dialog</string>
     <string name="audio_mix_range">Intervall: %1$d dB till %2$d dB</string>
     <string name="audio_mix_range_saved">Intervall: %1$d dB till %2$d dB (sparat)</string>
     <string name="audio_mix_unavailable">Förstärkning är inte tillgänglig på denna enhet</string>

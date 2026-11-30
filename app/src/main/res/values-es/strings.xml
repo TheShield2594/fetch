@@ -1259,6 +1259,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Persistir entre sesiones: ACTIVADO</string>
     <string name="audio_mix_persist_off">Persistir entre sesiones: DESACTIVADO</string>
+    <string name="audio_night_mode">Modo nocturno</string>
+    <string name="audio_night_mode_sub">Equilibra las escenas fuertes y las suaves para que los diálogos se oigan claros y las explosiones no suban demasiado. También está en el panel Audio del reproductor.</string>
+    <string name="audio_night_mode_on">Modo nocturno: ACTIVADO</string>
+    <string name="audio_night_mode_off">Modo nocturno: DESACTIVADO</string>
+    <string name="audio_night_mode_help">Escenas fuertes más suaves, diálogos más claros</string>
     <string name="audio_mix_range">Rango: %1$d dB a %2$d dB</string>
     <string name="audio_mix_range_saved">Rango: %1$d dB a %2$d dB (guardado)</string>
     <string name="audio_mix_unavailable">La amplificación no está disponible en este dispositivo</string>

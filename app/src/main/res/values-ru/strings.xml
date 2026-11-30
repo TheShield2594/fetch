@@ -852,6 +852,11 @@
     <string name="audio_mix_value_db">%1$d дБ</string>
     <string name="audio_mix_persist_on">Сохранять между сессиями: ВКЛ</string>
     <string name="audio_mix_persist_off">Сохранять между сессиями: ВЫКЛ</string>
+    <string name="audio_night_mode">Ночной режим</string>
+    <string name="audio_night_mode_sub">Выравнивает громкие и тихие сцены, чтобы диалоги оставались разборчивыми, а взрывы — не слишком громкими. Также в панели «Звук» плеера.</string>
+    <string name="audio_night_mode_on">Ночной режим: ВКЛ</string>
+    <string name="audio_night_mode_off">Ночной режим: ВЫКЛ</string>
+    <string name="audio_night_mode_help">Тише громкие сцены, разборчивее диалоги</string>
     <string name="audio_mix_range">Диапазон: от %1$d дБ до %2$d дБ</string>
     <string name="audio_mix_range_saved">Диапазон: от %1$d дБ до %2$d дБ (сохранено)</string>
     <string name="audio_mix_unavailable">Усиление недоступно на этом устройстве</string>

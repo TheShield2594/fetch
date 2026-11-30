@@ -911,6 +911,11 @@
     <string name="audio_mix_label">Wzmocnienie (PCM)</string>
     <string name="audio_mix_persist_on">Zachowaj między sesjami: WŁ</string>
     <string name="audio_mix_persist_off">Zachowaj między sesjami: WYŁ</string>
+    <string name="audio_night_mode">Tryb nocny</string>
+    <string name="audio_night_mode_sub">Wyrównuje głośne i ciche sceny, aby dialogi były wyraźne, a wybuchy nie za głośne. Dostępny też w panelu Dźwięk odtwarzacza.</string>
+    <string name="audio_night_mode_on">Tryb nocny: WŁ</string>
+    <string name="audio_night_mode_off">Tryb nocny: WYŁ</string>
+    <string name="audio_night_mode_help">Cichsze głośne sceny, wyraźniejsze dialogi</string>
     <string name="audio_mix_range">Zakres: %1$d dB do %2$d dB</string>
     <string name="audio_mix_range_saved">Zakres: %1$d dB do %2$d dB (zapisano)</string>
     <string name="audio_mix_unavailable">Wzmocnienie nie jest dostępne na tym urządzeniu</string>

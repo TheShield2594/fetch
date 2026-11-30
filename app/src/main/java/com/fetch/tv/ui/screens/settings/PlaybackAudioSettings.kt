@@ -57,6 +57,13 @@ internal fun PlaybackAudioSection(
         onToggle = { onUpdate { setRememberAudioDelayPerDevice(!settings.rememberAudioDelayPerDevice) } },
         enabled = enabled
     )
+    SettingsToggleRow(
+        title = stringResource(R.string.audio_night_mode),
+        subtitle = stringResource(R.string.audio_night_mode_sub),
+        checked = settings.nightModeEnabled,
+        onToggle = { onUpdate { setNightModeEnabled(!settings.nightModeEnabled) } },
+        enabled = enabled
+    )
 
     if (!isExoEngine) return
 

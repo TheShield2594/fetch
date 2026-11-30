@@ -322,6 +322,8 @@ data class PlayerSettings(
     val centerMixLevelDb: Int = 0,
     val persistAudioAmplification: Boolean = false,
     val rememberAudioDelayPerDevice: Boolean = true,
+    /** Night mode (#633): an RMS compressor and a limiter on the player's PCM output. */
+    val nightModeEnabled: Boolean = false,
     val preferredAudioLanguage: String = AudioLanguageOption.DEVICE,
     val secondaryPreferredAudioLanguage: String? = null,
     val loadingOverlayEnabled: Boolean = true,
@@ -683,6 +685,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val centerMixLevelDbKey = intPreferencesKey("center_mix_level_db")
     private val persistAudioAmplificationKey = booleanPreferencesKey("persist_audio_amplification")
     private val rememberAudioDelayPerDeviceKey = booleanPreferencesKey("remember_audio_delay_per_device")
+    private val nightModeEnabledKey = booleanPreferencesKey("night_mode_enabled")
     private val preferredAudioLanguageKey = stringPreferencesKey("preferred_audio_language")
     private val secondaryPreferredAudioLanguageKey = stringPreferencesKey("secondary_preferred_audio_language")
     private val loadingOverlayEnabledKey = booleanPreferencesKey("loading_overlay_enabled")
@@ -1136,6 +1139,7 @@ class PlayerSettingsDataStore @Inject constructor(
                 ),
                 persistAudioAmplification = prefs[persistAudioAmplificationKey] ?: false,
                 rememberAudioDelayPerDevice = prefs[rememberAudioDelayPerDeviceKey] ?: true,
+                nightModeEnabled = prefs[nightModeEnabledKey] ?: false,
                 preferredAudioLanguage = normalizeSelectableLanguageCode(
                     prefs[preferredAudioLanguageKey] ?: AudioLanguageOption.DEVICE
                 ),
@@ -1459,6 +1463,12 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setRememberAudioDelayPerDevice(enabled: Boolean) {
         store(profileManager.currentProfileId()).edit { prefs ->
             prefs[rememberAudioDelayPerDeviceKey] = enabled
+        }
+    }
+
+    suspend fun setNightModeEnabled(enabled: Boolean) {
+        store(profileManager.currentProfileId()).edit { prefs ->
+            prefs[nightModeEnabledKey] = enabled
         }
     }
 

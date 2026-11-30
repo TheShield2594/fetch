@@ -124,6 +124,10 @@ class PlaybackSettingsViewModel @Inject constructor(
         playerSettingsDataStore.setRememberAudioDelayPerDevice(enabled)
     }
 
+    suspend fun setNightModeEnabled(enabled: Boolean) {
+        playerSettingsDataStore.setNightModeEnabled(enabled)
+    }
+
     suspend fun setPreferredAudioLanguage(language: String) {
         playerSettingsDataStore.setPreferredAudioLanguage(language, profileManager.currentProfileId())
     }

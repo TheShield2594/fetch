@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeLayoutSettings } from "./HomeLayoutSettings";
@@ -70,15 +70,60 @@ describe("HomeLayoutSettings", () => {
     expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
   });
 
-  it("says when the layout changed elsewhere, and reloads on request", async () => {
-    saveHomeLayout.mockRejectedValue(new ApiError("changed", 412, "version_conflict"));
+  it("merges its edits onto a layout the TV saved in between", async () => {
+    saveHomeLayout.mockRejectedValueOnce(new ApiError("changed", 412, "version_conflict"));
+    saveHomeLayout.mockImplementationOnce(async (_profileId, rows) => ({
+      rows: rows.map((r) => ({ ...ROWS.find((x) => x.key === r.key)!, hidden: r.hidden })),
+      version: 5,
+      updatedAt: null,
+    }));
     await renderLayout();
+    // Meanwhile the TV hid Popular.
+    getHomeLayout.mockResolvedValue({ rows: [ROWS[0]!, { ...ROWS[1]!, hidden: true }, ROWS[2]!], version: 4, updatedAt: null });
+
     await userEvent.click(screen.getByRole("button", { name: "Move Watchlist up" }));
     await userEvent.click(screen.getByRole("button", { name: /Save layout/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("changed on another device");
 
-    await userEvent.click(screen.getByRole("button", { name: "Load the latest" }));
-    expect(getHomeLayout).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(saveHomeLayout).toHaveBeenCalledTimes(2));
+    expect(saveHomeLayout.mock.calls[1]).toEqual([
+      PROFILE.id,
+      [
+        { key: "builtin:continue_watching", hidden: false, title: "Continue Watching" },
+        { key: "list:l1", hidden: false, title: "Watchlist" },
+        { key: "addon:com.cinemeta:movie:top", hidden: true, title: "Popular" },
+      ],
+      4,
+    ]);
+    expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
+  });
+
+  it("asks when the same row changed on both sides, keeping the edits until then", async () => {
+    saveHomeLayout.mockRejectedValueOnce(new ApiError("changed", 412, "version_conflict"));
+    saveHomeLayout.mockImplementationOnce(async (_profileId, rows) => ({
+      rows: rows.map((r) => ({ ...ROWS.find((x) => x.key === r.key)!, hidden: r.hidden })),
+      version: 5,
+      updatedAt: null,
+    }));
+    await renderLayout();
+    // Meanwhile the TV moved Watchlist to the top.
+    getHomeLayout.mockResolvedValue({ rows: [ROWS[2]!, ROWS[0]!, ROWS[1]!], version: 4, updatedAt: null });
+
+    await userEvent.click(screen.getByRole("button", { name: "Move Popular up" }));
+    await userEvent.click(screen.getByRole("button", { name: /Save layout/ }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The order of the rows");
+    expect(saveHomeLayout).toHaveBeenCalledTimes(1);
+    expect(within(screen.getByRole("list", { name: "Home rows" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      expect.stringContaining("Popular"),
+      expect.stringContaining("Continue Watching"),
+      expect.stringContaining("Watchlist"),
+    ]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Take theirs" }));
+    await waitFor(() => expect(saveHomeLayout).toHaveBeenCalledTimes(2));
+    expect(saveHomeLayout.mock.calls[1]![1].map((r) => r.key)).toEqual(["list:l1", "builtin:continue_watching", "addon:com.cinemeta:movie:top"]);
+    expect(saveHomeLayout.mock.calls[1]![2]).toBe(4);
   });
 
   it("marks a row it can't reach but keeps it", async () => {

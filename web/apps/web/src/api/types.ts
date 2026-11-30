@@ -485,7 +485,8 @@ export type Collection = {
   [key: string]: unknown;
 };
 
-export type CollectionsDocument = { collections: Collection[]; updatedAt: string | null };
+/** `version` is what a save names in `If-Match`; 0 before the first save. */
+export type CollectionsDocument = { collections: Collection[]; updatedAt: string | null; version: number };
 
 export type ScrobbleSession = {
   id: string;

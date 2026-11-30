@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { P2002 } from "../lib/test-fixtures/prisma-errors.js";
+import { P2002, recordNotFound } from "../lib/test-fixtures/prisma-errors.js";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 
 const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
@@ -9,7 +9,7 @@ const headers = { "x-profile-id": PROFILE_ID };
 
 const prismaMock = {
   profile: { findUnique: vi.fn(), findMany: vi.fn() },
-  profileCollections: { findUnique: vi.fn(), upsert: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+  profileCollections: { findUnique: vi.fn(), upsert: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   list: { findFirst: vi.fn() },
 };
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -75,23 +75,55 @@ describe("collections routes", () => {
     );
   });
 
-  it("refuses to overwrite a newer save when the client says what it last read", async () => {
-    prismaMock.profileCollections.findUnique.mockResolvedValue({
-      collections: [collection],
-      updatedAt: new Date("2026-10-26T10:00:00Z"),
-    });
-    const app = await buildApp();
+  describe("with the older baseUpdatedAt guard", () => {
+    const put = async (baseUpdatedAt: unknown, collections: unknown[] = []) =>
+      (await buildApp()).inject({ method: "PUT", url: "/collections", headers, payload: { collections, baseUpdatedAt } });
 
-    const response = await app.inject({
-      method: "PUT",
-      url: "/collections",
-      headers,
-      payload: { collections: [], baseUpdatedAt: "2026-10-25T10:00:00.000Z" },
+    it("refuses to overwrite a newer save, checking and writing in one statement", async () => {
+      prismaMock.profileCollections.update.mockRejectedValue(recordNotFound());
+      prismaMock.profileCollections.findUnique.mockResolvedValue({
+        collections: [collection],
+        updatedAt: new Date("2026-10-26T10:00:00Z"),
+        version: 4,
+      });
+
+      const response = await put("2026-10-25T10:00:00.000Z");
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: "collections_conflict", updatedAt: "2026-10-26T10:00:00.000Z", version: 4 });
+      expect(prismaMock.profileCollections.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { profileId: PROFILE_ID, updatedAt: new Date("2026-10-25T10:00:00.000Z") } })
+      );
+      expect(prismaMock.profileCollections.upsert).not.toHaveBeenCalled();
     });
 
-    expect(response.statusCode).toBe(409);
-    expect(response.json()).toMatchObject({ code: "collections_conflict", updatedAt: "2026-10-26T10:00:00.000Z" });
-    expect(prismaMock.profileCollections.upsert).not.toHaveBeenCalled();
+    it("saves the next version while the stamp is still the stored one", async () => {
+      prismaMock.profileCollections.update.mockResolvedValue({ version: 5 });
+
+      const response = await put("2026-10-26T10:00:00.000Z", [collection]);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ collections: [collection], version: 5 });
+      expect(prismaMock.profileCollections.update).toHaveBeenCalledWith({
+        where: { profileId: PROFILE_ID, updatedAt: new Date("2026-10-26T10:00:00.000Z") },
+        data: { collections: [collection], updatedAt: expect.any(Date), version: { increment: 1 } },
+        select: { version: true },
+      });
+      expect(prismaMock.profileCollections.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("creates the first save for a null stamp, and refuses a second one", async () => {
+      prismaMock.profileCollections.create.mockResolvedValueOnce({});
+      expect((await put(null)).json().version).toBe(1);
+
+      prismaMock.profileCollections.create.mockRejectedValueOnce(P2002);
+      prismaMock.profileCollections.findUnique.mockResolvedValue({ collections: [], updatedAt: new Date(), version: 1 });
+      expect((await put(null)).statusCode).toBe(409);
+    });
+
+    it("rejects a stamp that isn't a date", async () => {
+      expect((await put("yesterday")).statusCode).toBe(400);
+    });
   });
 
   describe("with If-Match", () => {

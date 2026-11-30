@@ -1,8 +1,7 @@
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AlertCircle, Eye, FolderPlus, Loader2, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
 import {
   api,
-  ApiError,
   type CatalogList,
   type CatalogMeta,
   type Collection,
@@ -30,6 +29,9 @@ import {
   TMDB_NETWORKS,
   TMDB_SOURCE_LABELS,
 } from "../../utils/collections";
+import { ConflictNotice } from "./ConflictNotice";
+import { mergeCollections } from "./merge";
+import { useVersionedDocument } from "./useVersionedDocument";
 import { ReorderControls, inputClass, inputStyle, labelClass, labelStyle, moveItem, rowClass, rowStyle, useDragReorder } from "./reorder";
 
 /*
@@ -841,66 +843,44 @@ function FolderRowEditor({
 export function HomeFoldersSettings() {
   const { profile } = useProfile();
   const profileId = profile?.id ?? null;
-  const [saved, setSaved] = useState<Collection[] | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Collection[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lists, setLists] = useState<CatalogList[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const [saving, setSaving] = useState(false);
   const { showToast } = useToast();
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
-
-  const load = useCallback(async () => {
-    setLoadError(null);
-    try {
+  const {
+    doc: draft,
+    loading,
+    loadError,
+    saving,
+    saveError,
+    dirty,
+    conflict,
+    change: setDraft,
+    save,
+    reload,
+    discard,
+    resolveConflict,
+  } = useVersionedDocument<Collection[]>({
+    // Per profile: switching profile is switching whose Home this is.
+    resetKey: profileId,
+    initial: [],
+    load: async () => {
       const [doc, { lists: fetched }] = await Promise.all([api.getCollections(), api.getLists()]);
-      setSaved(doc.collections);
-      setDraft(doc.collections);
-      setUpdatedAt(doc.updatedAt);
-      setSelectedId((current) => (current && doc.collections.some((c) => c.id === current) ? current : doc.collections[0]?.id ?? null));
       setLists(fetched.filter((list) => list.kind === "custom"));
-      setConflict(false);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load Home folders.");
-    }
-  }, []);
-
-  // Per profile: switching profile is switching whose Home this is.
-  useEffect(() => { void load(); }, [load, profileId]);
-
-  const dirty = saved !== null && JSON.stringify(saved) !== JSON.stringify(draft);
-  const selected = draft.find((c) => c.id === selectedId) ?? null;
+      return { doc: doc.collections, version: doc.version };
+    },
+    save: async (collections, version) => {
+      const doc = await api.saveCollections(collections, version);
+      return { doc: doc.collections, version: doc.version };
+    },
+    merge: mergeCollections,
+    loadErrorMessage: "Could not load Home folders.",
+    saveErrorMessage: "Could not save Home folders.",
+    onSaved: () => showToast("Home folders saved"),
+  });
+  // The open row, or the first one when it has gone (a discard, a reload, a merge).
+  const selected = draft.find((c) => c.id === selectedId) ?? draft[0] ?? null;
   const moveRow = (from: number, to: number) => setDraft((d) => moveItem(d, from, to));
   const { rowProps, dragOverIndex } = useDragReorder(moveRow);
-
-  // A row added since the last save goes with the discard; if it was the one
-  // open, the editor would otherwise show the empty state beside a full list.
-  const discard = () => {
-    if (!saved) return;
-    setDraft(saved);
-    if (!saved.some((c) => c.id === selectedId)) setSelectedId(saved[0]?.id ?? null);
-  };
-
-  const save = async () => {
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const doc = await api.saveCollections(draft, updatedAt);
-      setSaved(doc.collections);
-      setDraft(doc.collections);
-      setUpdatedAt(doc.updatedAt);
-      showToast("Home folders saved");
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "collections_conflict") setConflict(true);
-      else setSaveError(err instanceof Error ? err.message : "Could not save Home folders.");
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const addRow = () => {
     const created = newCollection();
@@ -916,9 +896,11 @@ export function HomeFoldersSettings() {
       action: {
         label: "Undo",
         onAction: () => {
-          const next = [...draftRef.current];
-          next.splice(Math.min(index, next.length), 0, row);
-          setDraft(next);
+          setDraft((current) => {
+            const next = [...current];
+            next.splice(Math.min(index, next.length), 0, row);
+            return next;
+          });
           setSelectedId(row.id);
         },
       },
@@ -929,12 +911,12 @@ export function HomeFoldersSettings() {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
         <AlertCircle size={16} /> {loadError}
-        <button type="button" onClick={() => void load()} className="btn-secondary btn-sm">Try again</button>
+        <button type="button" onClick={reload} className="btn-secondary btn-sm">Try again</button>
       </div>
     );
   }
 
-  if (saved === null) {
+  if (loading) {
     return (
       <div aria-busy="true" aria-label="Loading Home folders" className="space-y-3">
         <div className="skeleton h-9 w-1/2 rounded-xl" />
@@ -952,19 +934,19 @@ export function HomeFoldersSettings() {
       </p>
 
       {conflict && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border-strong)", color: "var(--text)" }}>
-          <AlertCircle size={16} className="text-danger" />
-          These Home folders were changed on a TV since you opened them. Reload to start from the latest — your
-          edits here will be lost.
-          <button type="button" onClick={() => void load()} className="btn-secondary btn-sm">Reload</button>
-        </div>
+        <ConflictNotice
+          subject="These Home folders were"
+          labels={conflict.labels}
+          disabled={saving}
+          onResolve={(prefer) => void resolveConflict(prefer)}
+        />
       )}
       {saveError && <p role="alert" className="flex items-center gap-1.5 text-sm text-danger"><AlertCircle size={14} /> {saveError}</p>}
 
       <div className="space-y-4">
         <ol aria-label="Folder rows" className="space-y-1.5">
           {draft.map((row, index) => {
-            const current = row.id === selectedId;
+            const current = row.id === selected?.id;
             const label = row.title || "Untitled folder row";
             return (
               <li

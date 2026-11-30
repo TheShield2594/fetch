@@ -1,0 +1,202 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { sameValue, type MergePrefer, type MergeResult } from "./merge";
+import { errorMessage, isVersionConflict } from "./reorder";
+
+/** A document as the server has it: its content and the version a save names in `If-Match`. */
+export type VersionedDocument<T> = { doc: T; version: number };
+
+export type VersionedDocumentOptions<T> = {
+  /** Changing it loads the document again: the profile whose document this is. */
+  resetKey: unknown;
+  /** False while there's nothing to load (no profile yet). */
+  enabled?: boolean;
+  /** What the form shows before the first load. */
+  initial: T;
+  load: () => Promise<VersionedDocument<T>>;
+  save: (doc: T, version: number) => Promise<VersionedDocument<T>>;
+  /** Three-way merge of this person's edits onto what is stored now; see `./merge.ts`. */
+  merge: (base: T, mine: T, theirs: T, prefer: MergePrefer) => MergeResult<T>;
+  loadErrorMessage: string;
+  saveErrorMessage: string;
+  /** After each save that went through. */
+  onSaved?: () => void;
+};
+
+/** Both sides changed the same things; this person picks which to keep. */
+export type VersionedDocumentConflict = { labels: string[] };
+
+/** A save that keeps meeting newer versions gives up after this many merges, rather than loop. */
+const MAX_MERGES = 3;
+
+type Pending<T> = { base: T; theirs: T; version: number; labels: string[] };
+
+/**
+ * Load, edit and save one versioned document the TV also writes — TV
+ * settings, the Home layout, Home folders.
+ *
+ * A save that meets a newer version (a 412) doesn't throw the edits away: it
+ * loads what is stored now, puts back the changes made here since loading
+ * (`merge`), and saves that. Only when both sides changed the same thing does
+ * it stop and ask, through `conflict`: `resolveConflict("mine")` keeps the
+ * edits made here, `"theirs"` keeps what the other device saved for those
+ * things; either way every other edit made here goes through, and it saves.
+ */
+export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
+  const { resetKey, enabled = true, initial } = options;
+  const opts = useRef(options);
+  useLayoutEffect(() => {
+    opts.current = options;
+  });
+
+  const [doc, setDocState] = useState<T>(initial);
+  const [base, setBaseState] = useState<T>(initial);
+  const [version, setVersionState] = useState(0);
+  const docRef = useRef(doc);
+  const baseRef = useRef(base);
+  const versionRef = useRef(version);
+  /** Bumped whenever the document is replaced from the server, for fields that keep their own text. */
+  const [loadedAt, setLoadedAt] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, setPending] = useState<Pending<T> | null>(null);
+
+  const setDoc = useCallback((next: T) => {
+    docRef.current = next;
+    setDocState(next);
+  }, []);
+
+  /** The document as stored at `nextVersion`, and what the form shows. */
+  const settle = useCallback(
+    (stored: T, nextVersion: number, shown: T = stored) => {
+      baseRef.current = stored;
+      versionRef.current = nextVersion;
+      setBaseState(stored);
+      setVersionState(nextVersion);
+      setDoc(shown);
+      setLoadedAt((n) => n + 1);
+    },
+    [setDoc]
+  );
+
+  // Setting state only once the request settles, so mounting starts the
+  // request without an extra render; `loading` starts true for the same reason.
+  const [reloadToken, setReloadToken] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    // A newer load (another profile, or a reload) supersedes this one.
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await opts.current.load();
+        if (cancelled) return;
+        settle(result.doc, result.version);
+        setLoadError(null);
+      } catch (err) {
+        if (cancelled) return;
+        setLoadError(errorMessage(err, opts.current.loadErrorMessage));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, resetKey, reloadToken, settle]);
+
+  /** Back to what is stored now, from the server: drops unsaved edits. */
+  const reload = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    setPending(null);
+    setSaveError(null);
+    setReloadToken((n) => n + 1);
+  }, []);
+
+  /** Back to what was loaded, without asking the server. */
+  const discard = useCallback(() => {
+    setPending(null);
+    setSaveError(null);
+    setDoc(baseRef.current);
+    setLoadedAt((n) => n + 1);
+  }, [setDoc]);
+
+  const change = useCallback(
+    (next: T | ((current: T) => T)) => {
+      setDoc(typeof next === "function" ? (next as (current: T) => T)(docRef.current) : next);
+      setSaved(false);
+    },
+    [setDoc]
+  );
+
+  const save = useCallback(async () => {
+    setSaving(true);
+    setSaveError(null);
+    setPending(null);
+    setSaved(false);
+    try {
+      for (let merges = 0; ; merges++) {
+        const mine = docRef.current;
+        try {
+          const result = await opts.current.save(mine, versionRef.current);
+          settle(result.doc, result.version);
+          setSaved(true);
+          opts.current.onSaved?.();
+          return;
+        } catch (err) {
+          if (!isVersionConflict(err)) throw err;
+          if (merges >= MAX_MERGES) {
+            throw new Error("These kept changing on another device while saving. Your edits are still here: try saving again.", {
+              cause: err,
+            });
+          }
+        }
+        // Someone else saved first: start from theirs, with the edits made here on top.
+        const latest = await opts.current.load();
+        const { merged, conflicts } = opts.current.merge(baseRef.current, mine, latest.doc, "theirs");
+        if (conflicts.length > 0) {
+          // Keep the form as it is until this person picks.
+          setPending({ base: baseRef.current, theirs: latest.doc, version: latest.version, labels: conflicts });
+          return;
+        }
+        settle(latest.doc, latest.version, merged);
+      }
+    } catch (err) {
+      setSaveError(errorMessage(err, opts.current.saveErrorMessage));
+    } finally {
+      setSaving(false);
+    }
+  }, [settle]);
+
+  const resolveConflict = useCallback(
+    async (prefer: MergePrefer) => {
+      if (!pending) return;
+      // Edits made while the question was up count as this person's too.
+      const { merged } = opts.current.merge(pending.base, docRef.current, pending.theirs, prefer);
+      setPending(null);
+      settle(pending.theirs, pending.version, merged);
+      await save();
+    },
+    [pending, save, settle]
+  );
+
+  return {
+    doc,
+    version,
+    loadedAt,
+    loading,
+    loadError,
+    saving,
+    saveError,
+    saved,
+    dirty: !sameValue(doc, base),
+    conflict: pending ? ({ labels: pending.labels } satisfies VersionedDocumentConflict) : null,
+    change,
+    save,
+    reload,
+    discard,
+    resolveConflict,
+  };
+}

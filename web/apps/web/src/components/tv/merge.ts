@@ -1,0 +1,272 @@
+/**
+ * Three-way merges for the documents the TV and the website both edit: TV
+ * settings, the Home layout and Home folders.
+ *
+ * Each document is versioned as a whole, and the TV saves it 1.5 s after any
+ * change (its episode queue and hidden titles live in the same document as its
+ * settings), so a save from here often meets a 412 while someone is watching.
+ * Rather than drop the edits, the website reloads the document, puts back the
+ * keys this person changed since they loaded it — `base` — and saves again.
+ * Only a key that changed on both sides, to different values, is a conflict;
+ * the TV does the same key-by-key merge on its side
+ * (`FetchWebsiteTvMappings.kt`).
+ *
+ * Every merge here is pure: `prefer` picks the side a conflicting key takes,
+ * "theirs" (what is stored now) or "mine" (this person's edit), and the
+ * conflicts come back as short labels to show them.
+ */
+
+import {
+  RANKING_RULES_KEY,
+  TV_SETTING_GROUPS,
+  type TvSettingsDocument,
+} from "@fetch/shared/tv-settings";
+import type { Collection, HomeRow } from "../../api";
+
+export type MergePrefer = "mine" | "theirs";
+export type MergeResult<T> = { merged: T; conflicts: string[] };
+
+/** JSON with object keys sorted, so two equal values compare equal whatever order their keys were written in. */
+const canonical = (value: unknown): string | undefined =>
+  JSON.stringify(value, (_key, val: unknown) =>
+    val && typeof val === "object" && !Array.isArray(val)
+      ? Object.fromEntries(Object.entries(val as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : val
+  );
+
+/** Deep equality for JSON values; `undefined` stands for "absent". */
+export const sameValue = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);
+
+const read = (record: Record<string, unknown>, key: string): unknown => (Object.hasOwn(record, key) ? record[key] : undefined);
+
+/**
+ * The key-level merge every document below is flattened into. A key absent
+ * from a record is "not set"; removing one is a change like any other.
+ *
+ * Starts from `theirs` and puts back each key `mine` changed from `base`. A key
+ * `theirs` also changed, to something else, is a conflict: it takes `prefer`'s
+ * value and is listed.
+ */
+export function mergeKeys(
+  base: Record<string, unknown>,
+  mine: Record<string, unknown>,
+  theirs: Record<string, unknown>,
+  prefer: MergePrefer = "theirs"
+): MergeResult<Record<string, unknown>> {
+  const merged: Record<string, unknown> = { ...theirs };
+  const conflicts: string[] = [];
+  const put = (key: string, value: unknown) => {
+    if (value === undefined) delete merged[key];
+    else merged[key] = value;
+  };
+  for (const key of new Set([...Object.keys(base), ...Object.keys(mine)])) {
+    const b = read(base, key);
+    const m = read(mine, key);
+    const t = read(theirs, key);
+    if (sameValue(m, b)) continue; // Not mine to change: whatever is stored stands.
+    if (sameValue(t, b) || sameValue(t, m)) {
+      put(key, m);
+      continue;
+    }
+    conflicts.push(key);
+    if (prefer === "mine") put(key, m);
+  }
+  return { merged, conflicts };
+}
+
+/**
+ * The order of `keep` (the items the merged document holds), from three
+ * orders of item keys. A side "moved" items when the items it shares with the
+ * other two sit in a different order than in `base`; items only one side has
+ * (added, or removed by the other) don't count as moving. If both moved, to
+ * different orders, that's a conflict and `prefer` wins. Items the winning
+ * order lacks go in after the item they follow in the other one.
+ */
+export function mergeOrder(
+  base: string[],
+  mine: string[],
+  theirs: string[],
+  keep: string[],
+  prefer: MergePrefer = "theirs"
+): { order: string[]; conflict: boolean } {
+  const inAll = new Set(base.filter((key) => mine.includes(key) && theirs.includes(key)));
+  const shared = (order: string[]) => order.filter((key) => inAll.has(key));
+  const mineMoved = !sameValue(shared(mine), shared(base));
+  const theirsMoved = !sameValue(shared(theirs), shared(base));
+  const conflict = mineMoved && theirsMoved && !sameValue(shared(mine), shared(theirs));
+  const useMine = conflict ? prefer === "mine" : mineMoved;
+  const [primary, secondary] = useMine ? [mine, theirs] : [theirs, mine];
+
+  const wanted = new Set(keep);
+  const order = primary.filter((key) => wanted.has(key));
+  const placed = new Set(order);
+  const insertAfterPredecessor = (from: string[], key: string) => {
+    const at = from.indexOf(key);
+    for (let i = at - 1; i >= 0; i--) {
+      const index = order.indexOf(from[i]!);
+      if (index >= 0) {
+        order.splice(index + 1, 0, key);
+        return;
+      }
+    }
+    order.splice(at < 0 ? order.length : 0, 0, key);
+  };
+  for (const from of [secondary, keep]) {
+    for (const key of from) {
+      if (!wanted.has(key) || placed.has(key)) continue;
+      insertAfterPredecessor(from, key);
+      placed.add(key);
+    }
+  }
+  return { order, conflict };
+}
+
+// ─── TV settings ───
+
+const SEP = "\u0000";
+const FEATURE = `f${SEP}`;
+const TOP = `t${SEP}`;
+
+const flattenTvSettings = (document: TvSettingsDocument): Record<string, unknown> => {
+  const keys: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(document)) {
+    if (name === "features" && value && typeof value === "object" && !Array.isArray(value)) {
+      for (const [feature, prefs] of Object.entries(value as Record<string, unknown>)) {
+        if (!prefs || typeof prefs !== "object" || Array.isArray(prefs)) {
+          keys[`${FEATURE}${feature}`] = prefs;
+          continue;
+        }
+        for (const [key, pref] of Object.entries(prefs as Record<string, unknown>)) {
+          keys[`${FEATURE}${feature}${SEP}${key}`] = pref;
+        }
+      }
+    } else {
+      keys[`${TOP}${name}`] = value;
+    }
+  }
+  return keys;
+};
+
+const unflattenTvSettings = (keys: Record<string, unknown>, theirs: TvSettingsDocument): TvSettingsDocument => {
+  const document: TvSettingsDocument = {};
+  // A feature stored with no keys yet stays, as it was stored.
+  const features: Record<string, Record<string, unknown>> = {};
+  const theirsFeatures = theirs.features;
+  if (theirsFeatures && typeof theirsFeatures === "object") {
+    for (const [feature, prefs] of Object.entries(theirsFeatures)) {
+      if (prefs && typeof prefs === "object" && !Array.isArray(prefs) && Object.keys(prefs).length === 0) features[feature] = {};
+    }
+  }
+  let hasFeatures = theirsFeatures !== undefined;
+  for (const [flat, value] of Object.entries(keys)) {
+    if (flat.startsWith(TOP)) {
+      document[flat.slice(TOP.length)] = value;
+      continue;
+    }
+    hasFeatures = true;
+    const [feature, key] = flat.slice(FEATURE.length).split(SEP) as [string, string | undefined];
+    if (key === undefined) {
+      (features as Record<string, unknown>)[feature] = value;
+      continue;
+    }
+    (features[feature] ??= {})[key] = value;
+  }
+  if (hasFeatures) document.features = features as NonNullable<TvSettingsDocument["features"]>;
+  return document;
+};
+
+const TV_FIELD_LABELS = new Map<string, string>(
+  TV_SETTING_GROUPS.flatMap((group) => group.fields.map((field) => [`${field.feature}${SEP}${field.key}`, field.label] as const))
+);
+
+const tvSettingLabel = (flat: string): string => {
+  if (flat.startsWith(TOP)) return flat.slice(TOP.length);
+  const path = flat.slice(FEATURE.length);
+  if (path.endsWith(`${SEP}${RANKING_RULES_KEY}`)) return "Best match ranking";
+  return TV_FIELD_LABELS.get(path) ?? path.split(SEP).join(".");
+};
+
+/** TV settings, merged key by key within each feature, as the TV merges them. */
+export function mergeTvSettings(
+  base: TvSettingsDocument,
+  mine: TvSettingsDocument,
+  theirs: TvSettingsDocument,
+  prefer: MergePrefer = "theirs"
+): MergeResult<TvSettingsDocument> {
+  const { merged, conflicts } = mergeKeys(flattenTvSettings(base), flattenTvSettings(mine), flattenTvSettings(theirs), prefer);
+  return { merged: unflattenTvSettings(merged, theirs), conflicts: conflicts.map(tvSettingLabel) };
+}
+
+// ─── Home layout ───
+
+const flattenRows = (rows: HomeRow[]): Record<string, unknown> =>
+  Object.fromEntries(rows.flatMap((row) => [[`hidden${SEP}${row.key}`, row.hidden], [`title${SEP}${row.key}`, row.title]]));
+
+/**
+ * The Home layout: whether each row is shown and what it's called merge per
+ * row, and the order as one decision. The rows are the ones stored now — the
+ * server lists every row the profile's addons and lists provide, so a row
+ * that has gone since this person loaded the page goes with it.
+ */
+export function mergeHomeLayout(
+  base: HomeRow[],
+  mine: HomeRow[],
+  theirs: HomeRow[],
+  prefer: MergePrefer = "theirs"
+): MergeResult<HomeRow[]> {
+  const { merged, conflicts } = mergeKeys(flattenRows(base), flattenRows(mine), flattenRows(theirs), prefer);
+  const keys = (rows: HomeRow[]) => rows.map((row) => row.key);
+  const { order, conflict } = mergeOrder(keys(base), keys(mine), keys(theirs), keys(theirs), prefer);
+  const byKey = new Map(theirs.map((row) => [row.key, row]));
+  const rows = order.map((key) => {
+    const row = byKey.get(key)!;
+    const hidden = read(merged, `hidden${SEP}${key}`);
+    const title = read(merged, `title${SEP}${key}`);
+    return {
+      ...row,
+      hidden: typeof hidden === "boolean" ? hidden : row.hidden,
+      title: typeof title === "string" ? title : row.title,
+    };
+  });
+  const titleOf = (key: string) => byKey.get(key)?.title ?? mine.find((row) => row.key === key)?.title ?? key;
+  const labels = [
+    ...(conflict ? ["The order of the rows"] : []),
+    ...new Set(
+      conflicts.map((flat) => {
+        const [what, key] = flat.split(SEP) as [string, string];
+        return what === "hidden" ? `Whether ${titleOf(key)} is shown` : `The name of ${titleOf(key)}`;
+      })
+    ),
+  ];
+  return { merged: rows, conflicts: labels };
+}
+
+// ─── Home folders ───
+
+const flattenCollections = (collections: Collection[]): Record<string, unknown> =>
+  Object.fromEntries(collections.map((collection) => [collection.id, collection]));
+
+/**
+ * Home folders, merged one folder row at a time: a row added, removed or
+ * edited on one side only is taken from that side; one edited on both, or
+ * edited on one and removed on the other, is a conflict. The order of the rows
+ * is one decision.
+ */
+export function mergeCollections(
+  base: Collection[],
+  mine: Collection[],
+  theirs: Collection[],
+  prefer: MergePrefer = "theirs"
+): MergeResult<Collection[]> {
+  const { merged, conflicts } = mergeKeys(flattenCollections(base), flattenCollections(mine), flattenCollections(theirs), prefer);
+  const ids = (collections: Collection[]) => collections.map((collection) => collection.id);
+  const { order, conflict } = mergeOrder(ids(base), ids(mine), ids(theirs), Object.keys(merged), prefer);
+  const titleOf = (id: string) => {
+    const row = [mine, theirs, base].map((side) => side.find((c) => c.id === id)).find(Boolean);
+    return row?.title ? `The folder row "${row.title}"` : "An untitled folder row";
+  };
+  return {
+    merged: order.map((id) => merged[id] as Collection),
+    conflicts: [...(conflict ? ["The order of the folder rows"] : []), ...conflicts.map(titleOf)],
+  };
+}

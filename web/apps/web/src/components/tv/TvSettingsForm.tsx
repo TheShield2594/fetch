@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { AlertCircle, Check, Loader2, RotateCcw } from "lucide-react";
 import {
   EXPERIENCE_FEATURE,
@@ -25,7 +25,10 @@ import {
 import { api } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
 import { SelectField } from "../SelectField";
-import { errorMessage, inputClass, inputStyle, isVersionConflict, labelClass, labelStyle } from "./reorder";
+import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
+import { ConflictNotice } from "./ConflictNotice";
+import { mergeTvSettings } from "./merge";
+import { useVersionedDocument } from "./useVersionedDocument";
 
 const groupHeading = "text-xs font-semibold uppercase tracking-wide";
 const switchRow =
@@ -508,82 +511,40 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
   const { profile } = useProfile();
   const profileId = profile?.id ?? null;
 
-  const [document, setDocument] = useState<TvSettingsDocument>({});
-  const [version, setVersion] = useState(0);
-  const [loadedAt, setLoadedAt] = useState(0);
-  const [dirty, setDirty] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const {
+    doc: document,
+    version,
+    loadedAt,
+    loading,
+    loadError,
+    saving,
+    saveError,
+    saved,
+    dirty,
+    conflict,
+    change,
+    save,
+    reload,
+    resolveConflict,
+  } = useVersionedDocument<TvSettingsDocument>({
+    resetKey: profileId,
+    enabled: profileId !== null,
+    initial: {},
+    load: async () => {
+      const result = await api.getTvSettings(profileId!);
+      return { doc: result.settings, version: result.version };
+    },
+    save: async (settings, at) => {
+      const result = await api.saveTvSettings(profileId!, settings, at);
+      return { doc: result.settings, version: result.version };
+    },
+    merge: mergeTvSettings,
+    loadErrorMessage: "Couldn't load the TV's settings.",
+    saveErrorMessage: "Couldn't save the TV's settings.",
+  });
   /** Null until the person picks: then it follows the TV's mode. */
   const [showAdvancedChoice, setShowAdvancedChoice] = useState<boolean | null>(null);
   const advancedId = useId();
-
-  // Inline rather than a shared `load()`, and setting state only once the
-  // request settles, so mounting starts the request without an extra render;
-  // `loading` starts true for the same reason.
-  const [reloadToken, setReloadToken] = useState(0);
-  useEffect(() => {
-    if (!profileId) return;
-    // A newer load (another profile, or a reload) supersedes this one.
-    let cancelled = false;
-    void (async () => {
-      try {
-        const result = await api.getTvSettings(profileId);
-        if (cancelled) return;
-        setDocument(result.settings);
-        setVersion(result.version);
-        setDirty(false);
-        // Remounts the keyword fields, which keep their own text, onto the new rules.
-        setLoadedAt((n) => n + 1);
-        setLoadError(null);
-      } catch (err) {
-        if (cancelled) return;
-        setLoadError(errorMessage(err, "Couldn't load the TV's settings."));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId, reloadToken]);
-
-  /** Back to what is saved: after a conflict, or to throw away unsaved changes. */
-  const reload = () => {
-    setLoading(true);
-    setConflict(false);
-    setSaveError(null);
-    setReloadToken((n) => n + 1);
-  };
-
-  const change = (next: TvSettingsDocument) => {
-    setDocument(next);
-    setDirty(true);
-    setSaved(false);
-  };
-
-  const save = async () => {
-    if (!profileId) return;
-    setSaving(true);
-    setSaveError(null);
-    setConflict(false);
-    try {
-      const result = await api.saveTvSettings(profileId, document, version);
-      setDocument(result.settings);
-      setVersion(result.version);
-      setDirty(false);
-      setSaved(true);
-    } catch (err) {
-      if (isVersionConflict(err)) setConflict(true);
-      else setSaveError(errorMessage(err, "Couldn't save the TV's settings."));
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const tvMode = readTvValue(document, EXPERIENCE_FEATURE, "mode");
   const showAdvanced = showAdvancedChoice ?? tvMode === "ADVANCED";
@@ -717,12 +678,12 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
       </div>
 
       {conflict && (
-        <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
-          <AlertCircle size={16} /> These settings were changed on another device since you opened them.
-          <button type="button" onClick={reload} className="btn-secondary btn-sm">
-            Load the latest
-          </button>
-        </p>
+        <ConflictNotice
+          subject="These settings were"
+          labels={conflict.labels}
+          disabled={saving}
+          onResolve={(prefer) => void resolveConflict(prefer)}
+        />
       )}
       {saveError && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">

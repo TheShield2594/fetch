@@ -33,6 +33,24 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          # release-metadata.sh walks app/build.gradle.kts's history to find the previous bump.
+          fetch-depth: 0
+
+      # The in-app updater compares release tags with versionName, so a tag that doesn't match it
+      # (a typo'd v1.5.1 on a 1.5.0 build) would be offered forever, or be a downgrade (#355).
+      # release-metadata.sh also refuses a versionCode that doesn't go up from the previous bump.
+      - name: Check the tag matches versionName
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          metadata="$(bash scripts/release-metadata.sh HEAD)"
+          echo "$metadata"
+          version="$(printf '%s\n' "$metadata" | sed -n 's/^version=//p')"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag \"$TAG\" doesn't match versionName $version in app/build.gradle.kts; expected \"v$version\"."
+            exit 1
+          fi
 
       - uses: actions/setup-java@v6
         with:
@@ -101,7 +119,9 @@ jobs:
               echo "::warning::Secret $key is not set; that integration will be unavailable in this build."
             fi
           done
-          ./gradlew --no-daemon :app:assembleRelease
+          # Releases are run by hand from any ref, so the unit tests run here too rather
+          # than trusting that CI passed on it (#354).
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
 
       # A release whose native libraries won't load on 16 KB-page devices doesn't ship (#663).
       - name: Check 16 KB page alignment

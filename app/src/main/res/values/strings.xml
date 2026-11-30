@@ -3288,9 +3288,9 @@
     <string name="player_next_source_trying">That stream didn\'t play. Trying %1$s…</string>
     <string name="resume_choice_title">Resume from where?</string>
     <string name="resume_choice_this_device">%1$s · this TV</string>
-    <string name="resume_choice_other">%1$s · %2$s</string>
-    <string name="resume_choice_origin_trakt">Trakt</string>
-    <string name="resume_choice_origin_simkl">Simkl</string>
+    <string name="resume_choice_other" translatable="false">%1$s · %2$s</string>
+    <string name="resume_choice_origin_trakt" translatable="false">Trakt</string>
+    <string name="resume_choice_origin_simkl" translatable="false">Simkl</string>
     <string name="resume_choice_origin_server">Media server</string>
     <string name="resume_choice_origin_other">Another device</string>
     <string name="player_waiting_for_network">Waiting for network…</string>

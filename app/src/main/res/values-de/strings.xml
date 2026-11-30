@@ -1802,6 +1802,11 @@
     <string name="theme_color_fetch">Fetch</string>
     <string name="best_match_cached">Im Cache</string>
     <string name="prefer_next_time_title">Nächstes Mal bevorzugen?</string>
+    <string name="resume_choice_title">Wo fortsetzen?</string>
+    <string name="resume_choice_this_device">%1$s · dieser Fernseher</string>
+    <string name="resume_choice_origin_server">Medienserver</string>
+    <string name="resume_choice_origin_other">Anderes Gerät</string>
+    <string name="player_waiting_for_network">Warte auf Netzwerk…</string>
     <string name="prefer_next_time_group">Gruppe %1$s</string>
     <string name="prefer_next_time_language">Audio: %1$s</string>
     <string name="prefer_next_time_size">Dateien bis %1$d GB</string>

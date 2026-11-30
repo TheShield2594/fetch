@@ -101,6 +101,9 @@ export function SeasonsSection({
   const [expanded, setExpanded] = useState<number | null>(null);
   const [episodesBySeason, setEpisodesBySeason] = useState<Record<number, EpisodeInfo[]>>({});
   const [episodesLoading, setEpisodesLoading] = useState<Record<number, boolean>>({});
+  // Seasons whose episode list failed to load: told apart from a season with no
+  // episodes, which is what a swallowed error used to read as (#1120).
+  const [episodesFailed, setEpisodesFailed] = useState<Record<number, boolean>>({});
   const [pendingEpisode, setPendingEpisode] = useState<Record<string, boolean>>({});
   const [pendingSeason, setPendingSeason] = useState<Record<number, boolean>>({});
   // A season is rated on its own terms — "season 4 was the weak one" is not the
@@ -147,6 +150,7 @@ export function SeasonsSection({
     setWatched(null);
     setExpanded(null);
     setEpisodesBySeason({});
+    setEpisodesFailed({});
     setEpisodesLoading({});
     setSeasonRatings({});
     setEpisodeRatings({});
@@ -238,12 +242,15 @@ export function SeasonsSection({
     if (episodesBySeason[seasonNumber] || episodesLoading[seasonNumber]) return;
     const requestImdbId = imdbId;
     setEpisodesLoading((p) => ({ ...p, [seasonNumber]: true }));
+    setEpisodesFailed((p) => ({ ...p, [seasonNumber]: false }));
     api.getSeasonEpisodes(imdbId, seasonNumber)
       .then((res) => {
         if (imdbIdRef.current !== requestImdbId) return;
         setEpisodesBySeason((c) => ({ ...c, [seasonNumber]: res.episodes }));
       })
-      .catch(() => { /* best-effort */ })
+      .catch(() => {
+        if (imdbIdRef.current === requestImdbId) setEpisodesFailed((p) => ({ ...p, [seasonNumber]: true }));
+      })
       .finally(() => {
         if (imdbIdRef.current === requestImdbId) setEpisodesLoading((p) => ({ ...p, [seasonNumber]: false }));
       });
@@ -610,6 +617,13 @@ export function SeasonsSection({
                     <div className="space-y-1.5 p-2">
                       {[1, 2, 3].map((i) => <div key={i} className="skeleton h-9 rounded-lg" />)}
                     </div>
+                  ) : episodesFailed[s.seasonNumber] && !episodes ? (
+                    <p role="alert" className="flex items-center justify-center gap-3 p-3 text-xs text-danger">
+                      Couldn&apos;t load the episodes.
+                      <button type="button" className="btn-secondary btn-sm" onClick={() => loadEpisodes(s.seasonNumber)}>
+                        Retry
+                      </button>
+                    </p>
                   ) : (episodes ?? []).length === 0 ? (
                     <p className="p-3 text-center text-xs" style={{ color: "var(--text-mute)" }}>No episode data</p>
                   ) : (

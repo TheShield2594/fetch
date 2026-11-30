@@ -18,14 +18,16 @@
     textarea { width: 100%; height: 7.5em; padding: 12px; border-radius: 10px; border: 1px solid var(--muted); background: transparent; color: inherit; font: 14px/1.4 ui-monospace, monospace; word-break: break-all; resize: none; }
     button { margin-top: 12px; width: 100%; padding: 14px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
     .error { color: var(--error); }
+    .brand { margin: 0 0 12px; color: var(--accent); font-weight: 800; letter-spacing: -0.02em; font-size: 1.1rem; }
     [hidden] { display: none; }
   </style>
 </head>
 <body>
 <main>
+  <p class="brand" aria-label="Fetch">Fetch</p>
   <section id="ok" hidden>
     <h1>Almost done</h1>
-    <p>Copy this code, go back to the Fetch page on your phone, and paste it under MyAnimeList. It only works for a few minutes.</p>
+    <p>Copy this code, go back to the Fetch page where you started signing in, and paste it under MyAnimeList. It only works for a few minutes.</p>
     <textarea id="code" readonly aria-label="Sign-in code"></textarea>
     <button id="copy" type="button">Copy code</button>
     <p id="copied" role="status" style="margin:12px 0 0"></p>
@@ -33,7 +35,7 @@
   <section id="failed" hidden>
     <h1>Sign-in didn’t finish</h1>
     <p class="error" id="reason"></p>
-    <p>Go back to the Fetch page on your phone and tap “Sign in to MyAnimeList” again.</p>
+    <p>Go back to the Fetch page where you started and choose “Sign in to MyAnimeList” again.</p>
   </section>
 </main>
 <script>
@@ -48,11 +50,22 @@
       var field = document.getElementById('code');
       field.value = code;
       document.getElementById('copy').addEventListener('click', function () {
-        var done = function () { document.getElementById('copied').textContent = 'Copied.'; };
+        var status = document.getElementById('copied');
+        var report = function (ok) {
+          status.className = ok ? '' : 'error';
+          status.textContent = ok ? 'Copied.' : 'Couldn’t copy. Select the code above and copy it by hand.';
+        };
+        // execCommand says whether it copied; "Copied." is only claimed when something did.
+        var fallback = function () {
+          field.focus(); field.select();
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          report(ok);
+        };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(code).then(done, function () { field.select(); document.execCommand('copy'); done(); });
+          navigator.clipboard.writeText(code).then(function () { report(true); }, fallback);
         } else {
-          field.select(); document.execCommand('copy'); done();
+          fallback();
         }
       });
       // Drop the code from the address bar and history once it is on screen.

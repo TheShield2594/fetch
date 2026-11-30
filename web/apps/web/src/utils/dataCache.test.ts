@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  allFresh,
   getCacheScope,
   invalidate,
   isFresh,
@@ -33,6 +34,18 @@ describe("dataCache", () => {
     // Usable but past its freshness window: show it, revalidate behind it.
     expect(isFresh("history", -1)).toBe(false);
     expect(readCache("history", 10_000)).toEqual([]);
+  });
+
+  it("calls a set of keys fresh only when every one of them is", () => {
+    writeCache("a", 1);
+    writeCache("b", 2);
+    expect(allFresh(["a", "b"])).toBe(true);
+    // One missing — never fetched, or dropped by a write — and the set isn't.
+    expect(allFresh(["a", "b", "c"])).toBe(false);
+    invalidate("b");
+    expect(allFresh(["a", "b"])).toBe(false);
+    // Nothing to vouch for is not fresh.
+    expect(allFresh([])).toBe(false);
   });
 
   it("notifies subscribers so two widgets on one key can't drift apart", () => {

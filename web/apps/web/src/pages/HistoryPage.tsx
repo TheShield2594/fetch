@@ -6,6 +6,8 @@ import { useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
+import { getCacheScope, isFresh, readCache, writeCacheForScope } from "../utils/dataCache";
+import { historyHasMoreCacheKey } from "../utils/routePrefetch";
 import { relogWatchEvent, watchEventLabel, watchEventTitle } from "../utils/watchEvents";
 import { KICKER } from "../components/typography";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
@@ -136,6 +138,17 @@ export function HistoryPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  /*
+   * Deletes sent but not yet answered. The row leaves the screen at once, but
+   * the server's list still has it until the delete lands, so an offset counted
+   * from the screen is one short of the server's: a page asked for in between
+   * starts a row early and repeats one, and once the delete lands the page
+   * after skips one. Paging waits for them to settle. The state re-arms the
+   * scroll sentinel when they do; the ref is what a sentinel callback from an
+   * earlier render reads.
+   */
+  const [pendingDeletes, setPendingDeletes] = useState(0);
+  const pendingDeletesRef = useRef(0);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -232,6 +245,21 @@ export function HistoryPage() {
    */
   const generation = useRef(0);
   const [reloadToken, setReloadToken] = useState(0);
+  const lastReloadTokenRef = useRef(reloadToken);
+  const { isFresh: firstPageFresh } = firstPageMeta;
+  /*
+   * Whether the server had more past the cached first page, kept beside it.
+   *
+   * Not inferred from the cached rows: a delete shortens the page here (24 of
+   * 25), and anything that writes that page back afterwards — a note edit —
+   * would make a full page read as the last one, leaving every older event
+   * unreachable. Only a page that came from the server writes this, so a key
+   * dropped by a write (`history:`) stays missing and the next mount asks.
+   */
+  const hasMoreKey = historyHasMoreCacheKey(typeFilter);
+  // Pinned like useCachedState's own scope: a page that lands after a profile
+  // switch must not be filed under the new one.
+  const cacheScopeRef = useRef(getCacheScope());
 
   // Where the next page starts, counted from the rows on screen rather than
   // tracked alongside them. A delete removes the row here *and* on the server,
@@ -256,6 +284,17 @@ export function HistoryPage() {
     // it was. Kept until the new first page landed, they sat under the new
     // list's rows — and stayed there if that request failed.
     setExtraPages([]);
+    // The unfiltered first page, answered moments ago — by this page or by the
+    // nav link's warm-up — is not asked again on arrival (#976). A Retry or an
+    // Undo bumps `reloadToken` and always asks.
+    const askedAgain = reloadToken !== lastReloadTokenRef.current;
+    lastReloadTokenRef.current = reloadToken;
+    if (!narrowed && !askedAgain && firstPageFresh() && isFresh(hasMoreKey)) {
+      setHasMore(readCache<boolean>(hasMoreKey) ?? true);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     setLoading(true);
     (async () => {
       try {
@@ -264,6 +303,7 @@ export function HistoryPage() {
           setFirstPage(page);
           setExtraPages([]);
           setHasMore(!isLastPage(page));
+          if (!narrowed) writeCacheForScope(cacheScopeRef.current, hasMoreKey, !isLastPage(page));
           setError(null);
         }
       } catch (err) {
@@ -277,15 +317,18 @@ export function HistoryPage() {
     // `loadPage` in the same render.
     // `reloadToken` is what Retry bumps: the first page has no loader of its own
     // to call, so asking again means asking this effect to run again.
-  }, [loadPage, setFirstPage, narrowed, reloadToken]);
+  }, [loadPage, setFirstPage, narrowed, reloadToken, firstPageFresh, hasMoreKey]);
 
   const loadMore = useCallback(async () => {
+    if (pendingDeletesRef.current > 0) return;
     const token = generation.current;
     setLoadingMore(true);
     try {
       const page = await loadPage(offset);
       if (generation.current !== token) return;
-      setExtraPages((prev) => [...prev, ...page]);
+      // Never the same row twice, whatever the server's numbering did meanwhile.
+      const onScreen = new Set(events.map((e) => e.id));
+      setExtraPages((prev) => [...prev, ...page.filter((e) => !onScreen.has(e.id))]);
       setHasMore(!isLastPage(page));
     } catch (err) {
       if (generation.current !== token) return;
@@ -296,11 +339,11 @@ export function HistoryPage() {
       // again against the list that replaced the one this was reading.
       setLoadingMore(false);
     }
-  }, [loadPage, offset]);
+  }, [loadPage, offset, events]);
 
   // Infinite scroll
   useEffect(() => {
-    if (!hasMore || loading) return;
+    if (!hasMore || loading || pendingDeletes > 0) return;
     const el = sentinelRef.current;
     if (!el) return;
     const observer = new IntersectionObserver((entries) => {
@@ -308,7 +351,7 @@ export function HistoryPage() {
     }, { rootMargin: "200px" });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore, loading, loadingMore, loadMore]);
+  }, [hasMore, loading, loadingMore, loadMore, pendingDeletes]);
 
   // A re-logged event can come back as one already on screen — the server folds
   // same-day identical plays into a single row's play count — so the insert is
@@ -358,6 +401,8 @@ export function HistoryPage() {
   // gating every removal.
   const handleDelete = async (event: WatchEvent) => {
     setDeletingId(event.id);
+    pendingDeletesRef.current += 1;
+    setPendingDeletes(pendingDeletesRef.current);
     const removedFrom = listKey;
     // The row can be in either list, so both are filtered.
     setFirstPage((prev) => prev.filter((e) => e.id !== event.id));
@@ -377,6 +422,8 @@ export function HistoryPage() {
       showToast(err instanceof Error ? err.message : "Failed to delete watch event", "error");
     } finally {
       setDeletingId(null);
+      pendingDeletesRef.current -= 1;
+      setPendingDeletes(pendingDeletesRef.current);
     }
   };
 

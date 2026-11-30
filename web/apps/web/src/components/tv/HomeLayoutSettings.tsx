@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
 import { AlertCircle, Check, Loader2, RotateCcw } from "lucide-react";
 import { api, type HomeRow } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
 import { StatusBadge } from "../settings/StatusBadge";
-import { ReorderControls, errorMessage, isVersionConflict, moveItem, rowClass, rowStyle, useDragReorder } from "./reorder";
+import { ReorderControls, moveItem, rowClass, rowStyle, useDragReorder } from "./reorder";
+import { ConflictNotice } from "./ConflictNotice";
+import { mergeHomeLayout } from "./merge";
+import { useVersionedDocument } from "./useVersionedDocument";
 
 const TYPE_LABELS: Record<string, string> = { movie: "Movies", series: "Series", anime: "Anime", tv: "TV", channel: "Channels" };
 
@@ -35,84 +37,44 @@ export function HomeLayoutSettings() {
   const { profile } = useProfile();
   const profileId = profile?.id ?? null;
 
-  const [rows, setRows] = useState<HomeRow[]>([]);
-  const [version, setVersion] = useState(0);
-  const [dirty, setDirty] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  // Inline rather than a shared `load()`, and setting state only once the
-  // request settles, so mounting starts the request without an extra render;
-  // `loading` starts true for the same reason.
-  const [reloadToken, setReloadToken] = useState(0);
-  useEffect(() => {
-    if (!profileId) return;
-    // A newer load (another profile, or a reload) supersedes this one.
-    let cancelled = false;
-    void (async () => {
-      try {
-        const layout = await api.getHomeLayout(profileId);
-        if (cancelled) return;
-        setRows(layout.rows);
-        setVersion(layout.version);
-        setDirty(false);
-        setLoadError(null);
-      } catch (err) {
-        if (cancelled) return;
-        setLoadError(errorMessage(err, "Couldn't load the Home layout."));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId, reloadToken]);
-
-  /** Back to what is saved: after a conflict, or to throw away unsaved changes. */
-  const reload = () => {
-    setLoading(true);
-    setConflict(false);
-    setSaveError(null);
-    setReloadToken((n) => n + 1);
-  };
-
-  const change = (next: HomeRow[]) => {
-    setRows(next);
-    setDirty(true);
-    setSaved(false);
-  };
-
-  const move = (from: number, to: number) => change(moveItem(rows, from, to));
-  const toggleHidden = (key: string) => change(rows.map((row) => (row.key === key ? { ...row, hidden: !row.hidden } : row)));
-  const { rowProps, dragOverIndex } = useDragReorder(move);
-
-  const save = async () => {
-    if (!profileId) return;
-    setSaving(true);
-    setSaveError(null);
-    setConflict(false);
-    try {
+  const {
+    doc: rows,
+    loading,
+    loadError,
+    saving,
+    saveError,
+    saved,
+    dirty,
+    conflict,
+    change,
+    save,
+    reload,
+    resolveConflict,
+  } = useVersionedDocument<HomeRow[]>({
+    resetKey: profileId,
+    enabled: profileId !== null,
+    initial: [],
+    load: async () => {
+      const layout = await api.getHomeLayout(profileId!);
+      return { doc: layout.rows, version: layout.version };
+    },
+    save: async (next, version) => {
       const layout = await api.saveHomeLayout(
-        profileId,
-        rows.map((row) => ({ key: row.key, hidden: row.hidden, title: row.title })),
+        profileId!,
+        next.map((row) => ({ key: row.key, hidden: row.hidden, title: row.title })),
         version
       );
-      setRows(layout.rows);
-      setVersion(layout.version);
-      setDirty(false);
-      setSaved(true);
-    } catch (err) {
-      if (isVersionConflict(err)) setConflict(true);
-      else setSaveError(errorMessage(err, "Couldn't save the Home layout."));
-    } finally {
-      setSaving(false);
-    }
-  };
+      return { doc: layout.rows, version: layout.version };
+    },
+    merge: mergeHomeLayout,
+    loadErrorMessage: "Couldn't load the Home layout.",
+    saveErrorMessage: "Couldn't save the Home layout.",
+  });
+
+  const move = (from: number, to: number) => change((current) => moveItem(current, from, to));
+  const toggleHidden = (key: string) =>
+    change((current) => current.map((row) => (row.key === key ? { ...row, hidden: !row.hidden } : row)));
+  const { rowProps, dragOverIndex } = useDragReorder(move);
 
   if (!profileId) {
     return (
@@ -208,12 +170,12 @@ export function HomeLayoutSettings() {
       </div>
 
       {conflict && (
-        <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
-          <AlertCircle size={16} /> This layout was changed on another device since you opened it.
-          <button type="button" onClick={reload} className="btn-secondary btn-sm">
-            Load the latest
-          </button>
-        </p>
+        <ConflictNotice
+          subject="This layout was"
+          labels={conflict.labels}
+          disabled={saving}
+          onResolve={(prefer) => void resolveConflict(prefer)}
+        />
       )}
       {saveError && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">

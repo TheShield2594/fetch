@@ -1049,9 +1049,11 @@ describe("lists routes", () => {
       );
     });
 
-    it("orders by the whole unique tuple so a page boundary inside tied timestamps is stable", async () => {
-      // An import stamps a whole batch with one addedAt; ordering on that alone
-      // would let a cursor repeat or skip the rows that tie.
+    it("pages in My order, then by the whole unique tuple so a page boundary inside a tie is stable", async () => {
+      // The list's own order comes first (clients show the rows as they come);
+      // an import stamps a whole batch with one addedAt, and never-arranged rows
+      // share a NULL position, so ordering on those alone would let a cursor
+      // repeat or skip the rows that tie.
       prismaMock.list.findFirst.mockResolvedValue(listRow());
       prismaMock.listItem.findMany.mockResolvedValue([]);
       const app = await buildApp();
@@ -1060,7 +1062,12 @@ describe("lists routes", () => {
 
       expect(prismaMock.listItem.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          orderBy: [{ addedAt: "desc" }, { type: "asc" }, { imdbId: "asc" }],
+          orderBy: [
+            { position: { sort: "asc", nulls: "last" } },
+            { addedAt: "desc" },
+            { type: "asc" },
+            { imdbId: "asc" },
+          ],
         })
       );
     });

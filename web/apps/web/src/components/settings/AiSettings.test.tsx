@@ -52,22 +52,89 @@ beforeEach(() => {
 });
 
 describe("AiSettings loading a stored config", () => {
-  it("recognises the provider from its endpoint and unwraps the stored key", async () => {
-    getAiConfig.mockResolvedValue({
-      configured: true,
-      lastGeneratedAt: null,
-      config: {
-        url: "https://api.groq.com/openai/v1/chat/completions",
-        headers: { Authorization: "Bearer gsk-secret" },
-        payload: { model: "llama-3.3-70b-versatile", max_tokens: 8000 },
-      },
-    });
+  // What GET /ai/config really returns: the key is redacted.
+  const storedGroq = {
+    configured: true,
+    lastGeneratedAt: null,
+    config: {
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      headers: { Authorization: "Bearer ****" },
+      payload: { model: "llama-3.3-70b-versatile", max_tokens: 8000 },
+    },
+  };
+
+  it("recognises the provider from its endpoint and shows the key as saved, not as ****", async () => {
+    getAiConfig.mockResolvedValue(storedGroq);
     await renderSettings();
 
     expect(field.provider()).toHaveValue("groq");
-    expect(field.key()).toHaveValue("gsk-secret");
+    expect(field.key()).toHaveValue("");
+    expect(field.key()).toHaveAttribute("placeholder", expect.stringMatching(/saved/i));
     expect(field.maxTokens()).toHaveValue(8000);
     expect(screen.getByText("Configured")).toBeInTheDocument();
+  });
+
+  it("saves a reloaded config unchanged as 'keep the saved key', not as a new key", async () => {
+    const user = userEvent.setup();
+    getAiConfig.mockResolvedValue(storedGroq);
+    await renderSettings();
+
+    await user.clear(field.model());
+    await user.type(field.model(), "llama-3.1-8b-instant");
+    await user.click(save());
+
+    await waitFor(() =>
+      expect(saveAiConfig).toHaveBeenCalledWith({
+        url: "https://api.groq.com/openai/v1/chat/completions",
+        headers: { Authorization: "Bearer ****" },
+        payload: { model: "llama-3.1-8b-instant", max_tokens: 8000 },
+      })
+    );
+    expect(screen.queryByText(/API key is required/)).not.toBeInTheDocument();
+  });
+
+  it("tests a reloaded config against the saved key", async () => {
+    const user = userEvent.setup();
+    getAiConfig.mockResolvedValue(storedGroq);
+    await renderSettings();
+
+    await user.click(screen.getByRole("button", { name: /test connection/i }));
+
+    await waitFor(() =>
+      expect(testAiConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ headers: { Authorization: "Bearer ****" } })
+      )
+    );
+  });
+
+  it("asks for the key again once the endpoint moves to another host", async () => {
+    // The saved key belongs to Groq; the server won't send it anywhere else.
+    const user = userEvent.setup();
+    getAiConfig.mockResolvedValue(storedGroq);
+    await renderSettings();
+
+    await user.selectOptions(field.provider(), "openai");
+    await user.click(save());
+
+    expect(await screen.findByText(/API key is required/)).toBeInTheDocument();
+    expect(saveAiConfig).not.toHaveBeenCalled();
+    expect(field.key()).toHaveAttribute("placeholder", "sk-…");
+  });
+
+  it("sends a newly pasted key in place of the saved one", async () => {
+    const user = userEvent.setup();
+    getAiConfig.mockResolvedValue(storedGroq);
+    await renderSettings();
+
+    await user.type(field.key(), "gsk-new");
+    await user.click(save());
+
+    await waitFor(() =>
+      expect(saveAiConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ headers: { Authorization: "Bearer gsk-new" } })
+      )
+    );
+    await waitFor(() => expect(field.key()).toHaveValue(""));
   });
 
   it("treats an endpoint it doesn't recognise as a custom one", async () => {
@@ -244,7 +311,7 @@ describe("AiSettings saving and testing", () => {
       lastGeneratedAt: null,
       config: {
         url: "https://api.groq.com/openai/v1/chat/completions",
-        headers: { Authorization: "Bearer gsk-secret" },
+        headers: { Authorization: "Bearer ****" },
         payload: { model: "llama-3.3-70b-versatile", max_tokens: 8000 },
       },
     });

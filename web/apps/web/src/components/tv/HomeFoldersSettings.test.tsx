@@ -48,14 +48,14 @@ const renderSection = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  getCollections.mockResolvedValue({ collections: [FROM_TV], updatedAt: "2026-10-26T10:00:00.000Z" });
+  getCollections.mockResolvedValue({ collections: [FROM_TV], updatedAt: "2026-10-26T10:00:00.000Z", version: 3 });
   vi.mocked(api.getLists).mockResolvedValue({
     lists: [
       { id: "w", name: "Watchlist", kind: "watchlist", itemCount: 3 },
       { id: LIST_ID, name: "Family night", kind: "custom", itemCount: 12 },
     ],
   });
-  saveCollections.mockImplementation(async (collections) => ({ collections, updatedAt: "2026-10-26T11:00:00.000Z" }));
+  saveCollections.mockImplementation(async (collections, version) => ({ collections, updatedAt: "2026-10-26T11:00:00.000Z", version: version + 1 }));
   previewCollectionSource.mockResolvedValue({ metas: [] });
 });
 
@@ -74,8 +74,8 @@ describe("HomeFoldersSettings", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(saveCollections).toHaveBeenCalled());
-    const [saved, base] = saveCollections.mock.calls[0]!;
-    expect(base).toBe("2026-10-26T10:00:00.000Z");
+    const [saved, version] = saveCollections.mock.calls[0]!;
+    expect(version).toBe(3);
     expect(saved[0]!.folders[0]).toEqual({
       ...FROM_TV.folders[0],
       sources: [{ provider: "fetch", listId: LIST_ID, title: "Family night", mediaType: "MOVIE" }],
@@ -111,23 +111,51 @@ describe("HomeFoldersSettings", () => {
     expect(screen.getByRole("list", { name: "Sources in Picks" })).toHaveTextContent("TMDB director: Christopher Nolan");
   });
 
-  it("offers a reload instead of overwriting a newer save from the TV", async () => {
+  it("puts its edits on top of a newer save from the TV and saves again", async () => {
     const user = userEvent.setup();
-    saveCollections.mockRejectedValue(new ApiError("changed", 409, "collections_conflict"));
+    const ADDED_ON_TV: Collection = { id: "c2", title: "Added on the TV", folders: [] };
+    saveCollections.mockRejectedValueOnce(new ApiError("changed", 412, "version_conflict"));
     await renderSection();
+    getCollections.mockResolvedValue({ collections: [FROM_TV, ADDED_ON_TV], updatedAt: "2026-10-26T10:30:00.000Z", version: 4 });
 
     await user.clear(screen.getByLabelText("Folder row title"));
     await user.type(screen.getByLabelText("Folder row title"), "Renamed");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByText(/changed on a TV since you opened them/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Reload" }));
-    await waitFor(() => expect(getCollections).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(saveCollections).toHaveBeenCalledTimes(2));
+    const [retried, version] = saveCollections.mock.calls[1]!;
+    expect(version).toBe(4);
+    expect(retried).toEqual([{ ...FROM_TV, title: "Renamed" }, ADDED_ON_TV]);
+    expect(screen.queryByText(/Pick which to keep/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the edits and asks when the TV changed the same folder row", async () => {
+    const user = userEvent.setup();
+    saveCollections.mockRejectedValueOnce(new ApiError("changed", 412, "version_conflict"));
+    await renderSection();
+    getCollections.mockResolvedValue({
+      collections: [{ ...FROM_TV, title: "Renamed on the TV" }],
+      updatedAt: "2026-10-26T10:30:00.000Z",
+      version: 4,
+    });
+
+    await user.clear(screen.getByLabelText("Folder row title"));
+    await user.type(screen.getByLabelText("Folder row title"), "Renamed");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    const alert = (await screen.findByText(/Pick which to keep/)).closest<HTMLElement>("[role=alert]")!;
+    expect(alert).toHaveTextContent('The folder row "Renamed"');
+    expect(screen.getByLabelText("Folder row title")).toHaveValue("Renamed");
+    expect(saveCollections).toHaveBeenCalledTimes(1);
+
+    await user.click(within(alert).getByRole("button", { name: "Keep mine" }));
+    await waitFor(() => expect(saveCollections).toHaveBeenCalledTimes(2));
+    expect(saveCollections.mock.calls[1]).toEqual([[{ ...FROM_TV, title: "Renamed" }], 4]);
   });
 
   it("starts a new folder row with a folder", async () => {
     const user = userEvent.setup();
-    getCollections.mockResolvedValue({ collections: [], updatedAt: null });
+    getCollections.mockResolvedValue({ collections: [], updatedAt: null, version: 0 });
     await renderSection();
 
     expect(screen.getByText("No folder rows yet")).toBeInTheDocument();
@@ -166,6 +194,7 @@ describe("HomeFoldersSettings", () => {
     getCollections.mockResolvedValue({
       collections: [{ ...FROM_TV, folders: [...FROM_TV.folders, { id: "f2", title: "Classics", sources: [] }] }],
       updatedAt: "2026-10-26T10:00:00.000Z",
+      version: 3,
     });
     await renderSection();
 
@@ -179,6 +208,7 @@ describe("HomeFoldersSettings", () => {
     getCollections.mockResolvedValue({
       collections: [{ ...FROM_TV, folders: [...FROM_TV.folders, { id: "f2", title: "Classics", sources: [] }] }],
       updatedAt: "2026-10-26T10:00:00.000Z",
+      version: 3,
     });
     await renderSection();
     const rows = within(screen.getByRole("list", { name: "Folders" })).getAllByRole("listitem").filter((li) => li.draggable);
@@ -212,6 +242,7 @@ describe("HomeFoldersSettings", () => {
         },
       ],
       updatedAt: "2026-10-26T10:00:00.000Z",
+      version: 3,
     });
     await renderSection();
 

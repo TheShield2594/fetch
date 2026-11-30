@@ -7,8 +7,9 @@
  *
  * The two documents (`settings/tv`, `home-layout`) are versioned: a save sends
  * the version it was loaded at as `If-Match`, and a 412 means someone else (a
- * TV, another browser) saved in between. Callers show that as "reload", never
- * retry blindly.
+ * TV, another browser) saved in between. Callers never retry blindly: they
+ * merge their edits onto what is stored now and retry that, asking only about
+ * keys changed on both sides (`components/tv/useVersionedDocument.ts`).
  */
 
 import type { TvSettingsDocument } from "@fetch/shared/tv-settings";

@@ -190,6 +190,7 @@ export function ProfileSettings() {
           isActive={activeProfile?.id === editingProfile.id}
           isPrimary={editingIndex === 0}
           isOnlyProfile={profiles.length === 1}
+          otherGrownUps={profiles.filter((p) => p.id !== editingProfile.id && !p.parental?.isKidsProfile).length}
           onUpdated={handleUpdated}
           onDeleted={handleDeleted}
           onSwitch={openSwitcher}

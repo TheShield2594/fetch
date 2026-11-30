@@ -42,6 +42,7 @@ import { everyInterval, parseIntervalSec } from "./lib/scheduler.js";
 import { bodyTooLargeMessage, isBodyTooLargeError, mbToBytes, parseMaxBodySizeMb } from "./lib/body-limit.js";
 import { isTmdbNotConfiguredError } from "./lib/tmdb-errors.js";
 import { isServiceRequest } from "./lib/service-request.js";
+import { browserRateLimitKey, isCredentialKey } from "./lib/rate-limit-key.js";
 import { isMdnsEnabled, mdnsConfigFromEnv, startMdnsAdvertiser, type MdnsAdvertiser } from "./lib/mdns.js";
 import { instrumentUpstreamFetch, recordRequest } from "./lib/metrics.js";
 import {
@@ -182,15 +183,33 @@ attachDatabaseLogging(app.log);
 // a leaked `API_TOKEN` or session token can't be used to drain the addon's
 // budget, and it needs no extra configuration on either side.
 
-const BROWSER_RATE_LIMIT_MAX = 200;
+//
+// Browsers are keyed on their own verified credential where they have one, so
+// a household behind one address is not one bucket (#976, lib/rate-limit-key.ts).
+// The address is the fallback — a first request, anything unauthenticated, and
+// every route with a limit of its own (sign-in, PINs, pairing), whose limits
+// bound guessing and stay keyed on the address.
+//
+// A page load is a few dozen requests, so the per-browser budget leaves room for
+// touring every page in a minute and still writing something. The address
+// budget is lower but no longer the old 200: several browsers' first requests
+// and any API_TOKEN script still share it.
+
+const BROWSER_RATE_LIMIT_MAX = 600;
+const ADDRESS_RATE_LIMIT_MAX = 300;
 const SERVICE_RATE_LIMIT_MAX = 1000;
 const SERVICE_RATE_LIMIT_KEY = "service:addon";
 
 app.register(rateLimit, {
   global: true,
-  max: (request) => (isServiceRequest(request) ? SERVICE_RATE_LIMIT_MAX : BROWSER_RATE_LIMIT_MAX),
+  max: (request, key) =>
+    isServiceRequest(request)
+      ? SERVICE_RATE_LIMIT_MAX
+      : isCredentialKey(key)
+        ? BROWSER_RATE_LIMIT_MAX
+        : ADDRESS_RATE_LIMIT_MAX,
   timeWindow: "1 minute",
-  keyGenerator: (request) => (isServiceRequest(request) ? SERVICE_RATE_LIMIT_KEY : request.ip),
+  keyGenerator: (request) => (isServiceRequest(request) ? SERVICE_RATE_LIMIT_KEY : browserRateLimitKey(request)),
 });
 
 // ─── Response caching and compression ───

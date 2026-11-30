@@ -20,6 +20,7 @@ import { api, ApiError, type CatalogList, type ListItemWithMeta, type MediaType,
 import { useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
+import { isFresh } from "../utils/dataCache";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
 import { useListMembership } from "../hooks/useListMembership";
 import { mergeByRelevance } from "../utils/mergeSearchResults";
@@ -1102,7 +1103,10 @@ export function ListsPage() {
   // Deliberately false even when the cache seeded `lists`: this flag gates
   // "that list doesn't exist", and a list deleted on another device is still
   // present in a stale cache. That message waits for the fresh response.
-  const [listsLoaded, setListsLoaded] = useState(false);
+  //
+  // The exception is a cache only moments old, which the mount then trusts
+  // instead of asking again (#976): a list deleted anywhere in this tab drops it.
+  const [listsLoaded, setListsLoaded] = useState(() => isFresh("lists:all"));
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -1145,6 +1149,7 @@ export function ListsPage() {
   }, [setLists]);
 
   useEffect(() => {
+    if (isFresh("lists:all")) return;
     const controller = new AbortController();
     void loadLists(controller.signal);
     return () => controller.abort();

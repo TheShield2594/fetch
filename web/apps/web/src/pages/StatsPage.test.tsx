@@ -133,6 +133,28 @@ describe("StatsPage — a profile with no history", () => {
     expect(screen.queryByText(/no badges earned yet/i)).not.toBeInTheDocument();
   });
 
+  // #976: a warm-up can land after the first render (no cached value, so the
+  // skeleton) and before the load effect, which then sees both keys fresh.
+  // Skipping there left the skeleton up for good.
+  it("does not stay on its skeleton when the cache fills between render and load", async () => {
+    const { writeCache } = await import("../utils/dataCache");
+    // Rendered after the page, so its render runs after the page's and before
+    // either's effects — the window the warm-up lands in.
+    function WarmUpLands() {
+      writeCache("stats:summary", noHistory);
+      writeCache("stats:detailed", detailed);
+      return null;
+    }
+    render(
+      <MemoryRouter>
+        <StatsPage />
+        <WarmUpLands />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/nothing watched yet/i)).toBeInTheDocument();
+  });
+
   // The empty state is about having watched nothing, not about the request
   // failing — a load error still has to report itself.
   it("reports a failed load instead", async () => {

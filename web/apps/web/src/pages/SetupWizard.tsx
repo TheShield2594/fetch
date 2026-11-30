@@ -1076,8 +1076,8 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
   }, [inviteCode, attempt]);
 
   const finish = () => {
-    // An invite link has done its job; the app's own routes take over.
-    if (inviteCode) window.history.replaceState(null, "", "/");
+    // Leaving an invite link for the app's own routes is App's job (through
+    // the router, which a history.replaceState here would leave behind).
     onComplete();
   };
 

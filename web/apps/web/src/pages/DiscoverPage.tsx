@@ -21,6 +21,7 @@ import { historyItemImdbId, watchEventTitle } from "../utils/watchEvents";
 import { timeUntil } from "../utils/timeAgo";
 import { loadErrorMessage } from "../utils/loadError";
 import { useCachedState } from "../hooks/useCachedState";
+import { allFresh, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { useListMembership } from "../hooks/useListMembership";
 import { useMarkNextEpisode } from "../hooks/useMarkNextEpisode";
@@ -97,6 +98,16 @@ function interleave<T>(a: T[], b: T[]): T[] {
   return out;
 }
 
+/**
+ * What the page opens with, cached under these keys. All of them fresh and the
+ * mount asks for none of them again (#976); see `allFresh`.
+ */
+const AI_CONFIG_CACHE_KEY = "dash:ai-config";
+/** Shared with the Shelf, which asks the same question. */
+const CHECKIN_CACHE_KEY = "dash:checkin";
+const NOW_PLAYING_CACHE_KEY = "dash:now-playing";
+const MAIN_LOAD_KEYS = ["dash:progress", "dash:history", CHECKIN_CACHE_KEY, NOW_PLAYING_CACHE_KEY] as const;
+
 export function DiscoverPage() {
   // Each section keeps its data in the shared cache, so leaving Discover and
   // coming back paints the same content in the first frame rather than
@@ -112,13 +123,20 @@ export function DiscoverPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [trendingNeedsTmdb, setTrendingNeedsTmdb] = useState(false);
-  const [aiActive, setAiActive] = useState(false);
-  const [aiLastGeneratedAt, setAiLastGeneratedAt] = useState<string | null>(null);
-  const [movieReasons, setMovieReasons] = useState<Record<string, string>>({});
-  const [seriesReasons, setSeriesReasons] = useState<Record<string, string>>({});
+  // Cached beside the sections they describe, so a return visit that skips
+  // its requests (the cache is fresh — see `allFresh`) still has the AI state,
+  // the "why this" lines, the check-in and what is playing.
+  const [aiConfig, setAiConfig] = useCachedState<{ configured: boolean; lastGeneratedAt: string | null }>(
+    AI_CONFIG_CACHE_KEY,
+    { configured: false, lastGeneratedAt: null }
+  );
+  const aiActive = aiConfig.configured;
+  const aiLastGeneratedAt = aiConfig.lastGeneratedAt;
+  const [movieReasons, setMovieReasons] = useCachedState<Record<string, string>>("dash:recs:movie:reasons", {});
+  const [seriesReasons, setSeriesReasons] = useCachedState<Record<string, string>>("dash:recs:series:reasons", {});
 
-  const [activeCheckin, setActiveCheckin] = useState<CheckIn | null>(null);
-  const [nowPlaying, setNowPlaying] = useState<ScrobbleSession[]>([]);
+  const [activeCheckin, setActiveCheckin] = useCachedState<CheckIn | null>(CHECKIN_CACHE_KEY, null);
+  const [nowPlaying, setNowPlaying] = useCachedState<ScrobbleSession[]>(NOW_PLAYING_CACHE_KEY, []);
 
   const { showToast } = useToast();
   const { setMembership, isPending } = useListMembership(showToast);
@@ -185,7 +203,7 @@ export function DiscoverPage() {
       apply: useCallback((res: AiRecommendationsResponse, set: (v: TrendingMeta[]) => void) => {
         set(res.metas ?? []);
         setMovieReasons(res.reasons ?? {});
-      }, []),
+      }, [setMovieReasons]),
     },
   );
 
@@ -197,7 +215,7 @@ export function DiscoverPage() {
       apply: useCallback((res: AiRecommendationsResponse, set: (v: TrendingMeta[]) => void) => {
         set(res.metas ?? []);
         setSeriesReasons(res.reasons ?? {});
-      }, []),
+      }, [setSeriesReasons]),
     },
   );
 
@@ -272,7 +290,7 @@ export function DiscoverPage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [setProgress, setHistory, setWatchedTitles]);
+  }, [setProgress, setHistory, setWatchedTitles, setActiveCheckin, setNowPlaying]);
 
   // A mark and its Undo each refresh, and the two can overlap: only the
   // newest refresh's answer is applied, so an older one landing late can't
@@ -335,8 +353,7 @@ export function DiscoverPage() {
     try {
       const configRes = await api.getAiConfig();
       if (superseded()) return;
-      setAiActive(configRes.configured);
-      setAiLastGeneratedAt(configRes.lastGeneratedAt ?? null);
+      setAiConfig({ configured: configRes.configured, lastGeneratedAt: configRes.lastGeneratedAt ?? null });
 
       if (!configRes.configured) {
         setMovieRecsLoading(false);
@@ -365,27 +382,66 @@ export function DiscoverPage() {
     setSeriesRecsLoading,
     setMovieRecsFailed,
     setSeriesRecsFailed,
+    setAiConfig,
   ]);
 
+  // The mount's version: nothing asked when the config — and, if AI is on,
+  // both rails and their reasons — were read moments ago.
+  const loadAiSectionIfStale = useCallback(async () => {
+    const railsFresh = allFresh([
+      "dash:recs:movie",
+      "dash:recs:series",
+      "dash:recs:movie:reasons",
+      "dash:recs:series:reasons",
+    ]);
+    const config = readCache<{ configured: boolean }>(AI_CONFIG_CACHE_KEY);
+    if (isFresh(AI_CONFIG_CACHE_KEY) && config && (!config.configured || railsFresh)) {
+      setMovieRecsLoading(false);
+      setSeriesRecsLoading(false);
+      return;
+    }
+    await loadAiSection();
+  }, [loadAiSection, setMovieRecsLoading, setSeriesRecsLoading]);
+
+  // On mount, each section asks only if what it has cached is no longer fresh
+  // (#976) — coming back to Discover a few seconds later costs no requests.
   const loadTrendingMovies = trendingMovies.load;
   const loadTrendingSeries = trendingSeries.load;
   const loadCalendar = calendar.load;
+  const loadTrendingMoviesIfStale = trendingMovies.loadIfStale;
+  const loadTrendingSeriesIfStale = trendingSeries.loadIfStale;
+  const loadWatchlistIfStale = watchlistSection.loadIfStale;
+  const loadCalendarIfStale = calendar.loadIfStale;
   useEffect(() => {
-    void loadTrendingMovies();
-    void loadTrendingSeries();
-    void loadWatchlist();
-    void loadAiSection();
-    void loadCalendar();
-  }, [profileId, loadTrendingMovies, loadTrendingSeries, loadWatchlist, loadAiSection, loadCalendar]);
+    void loadTrendingMoviesIfStale();
+    void loadTrendingSeriesIfStale();
+    void loadWatchlistIfStale();
+    void loadAiSectionIfStale();
+    void loadCalendarIfStale();
+  }, [
+    profileId,
+    loadTrendingMoviesIfStale,
+    loadTrendingSeriesIfStale,
+    loadWatchlistIfStale,
+    loadAiSectionIfStale,
+    loadCalendarIfStale,
+  ]);
 
   // Asked again whenever the newest watch changes, which is what it is about.
   const loadBecause = because.load;
+  const loadBecauseIfStale = because.loadIfStale;
   const seedId = seed?.imdbId ?? null;
+  // The cached rail is only good for the seed it was asked about. Its landing
+  // re-runs this with the two equal, which the freshness check then ends.
+  const becauseSeedId = because.value.seed?.imdbId ?? null;
   useEffect(() => {
-    if (seedId) void loadBecause();
-  }, [profileId, seedId, loadBecause]);
+    if (!seedId) return;
+    void (becauseSeedId === seedId ? loadBecauseIfStale() : loadBecause());
+  }, [profileId, seedId, becauseSeedId, loadBecause, loadBecauseIfStale]);
 
   useEffect(() => {
+    // Fresh means cached, so `loading` already started false.
+    if (allFresh(MAIN_LOAD_KEYS)) return;
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();

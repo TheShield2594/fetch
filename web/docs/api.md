@@ -205,11 +205,13 @@ row genuinely is not found. Another account's profile is a `404` the same way.
 - **Errors** are always `{ "error": "<human-readable message>" }`. Some also
   carry a `code` (`body_too_large`, `too_many_rows`) for cases where the fix is
   a specific config change.
-- **Rate limits** are 200 requests/minute per IP, and 1000/minute for the add-on
+- **Rate limits** are 600 requests/minute per signed-in browser, paired device
+  or access token (keyed on the credential once it has authenticated), 300/minute
+  per IP for everything else, and 1000/minute for the add-on
   service, which authenticates with a derived service token. Credential-taking
   routes (sign-in, sign-up, password changes, profile PIN verification, the
   Trakt OAuth pair) are
-  limited to 10/minute on top of that.
+  limited to 10/minute per IP on top of that, whatever credential they carry.
 - **Types** are `movie` and `series` almost everywhere. Watch events use `movie`
   and `episode`; tags additionally accept `episode`.
 - **IDs** are IMDb ids (`tt0111161`) for films and shows, or for a title

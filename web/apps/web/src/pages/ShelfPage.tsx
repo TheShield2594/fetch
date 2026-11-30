@@ -22,6 +22,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ShelfStarter } from "../components/ShelfStarter";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { useCachedState } from "../hooks/useCachedState";
+import { allFresh, invalidate } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { useMarkNextEpisode } from "../hooks/useMarkNextEpisode";
 import { WatchDateModal } from "../components/media-detail/WatchDateModal";
@@ -77,6 +78,23 @@ const PROGRESS_CACHE_KEY = "dash:progress";
 const SHELF_ITEMS_CACHE_KEY = "shelf:items";
 const PLAYBACK_CACHE_KEY = "shelf:playback";
 const LISTS_CACHE_KEY = "shelf:lists";
+/** Shared with Discover, which asks the same question. */
+const CHECKIN_CACHE_KEY = "dash:checkin";
+/** Under `dash:` so a watch logged anywhere drops it (`invalidatedCachePrefixes`). */
+const LAST_EVENT_CACHE_KEY = "dash:last-event";
+/**
+ * Everything the opening load answers. All fresh and the mount asks for none
+ * of it again (#976) — coming back to the Shelf from another page a few seconds
+ * later costs no requests.
+ */
+const OPENING_LOAD_KEYS = [
+  SHELF_ITEMS_CACHE_KEY,
+  LISTS_CACHE_KEY,
+  PROGRESS_CACHE_KEY,
+  PLAYBACK_CACHE_KEY,
+  CHECKIN_CACHE_KEY,
+  LAST_EVENT_CACHE_KEY,
+] as const;
 
 /* ─── The filter row ───────────────────────────────────────── */
 
@@ -120,18 +138,26 @@ function kindOptions(counts: Record<ShelfFilter, number>): SegmentedOption<Shelf
  * that route existed answers 404, and gets asked list by list as it used to be
  * — slower, but the page still fills.
  */
-async function getLibrary(signal: AbortSignal): Promise<ListItemWithMeta[]> {
+/** The library, and whether every list in it answered (`complete`). */
+async function getLibrary(signal: AbortSignal): Promise<{ items: ListItemWithMeta[]; complete: boolean }> {
   try {
-    return (await api.getAllListItems(signal)).items;
+    return { items: (await api.getAllListItems(signal)).items, complete: true };
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 404) throw err;
     const { lists } = await api.getLists(signal);
+    let complete = true;
     const pages = await Promise.all(
       lists.map((list) =>
-        api.getListItems(list.id, signal).then((res) => res.items).catch(() => [] as ListItemWithMeta[])
+        api
+          .getListItems(list.id, signal)
+          .then((res) => res.items)
+          .catch(() => {
+            complete = false;
+            return [] as ListItemWithMeta[];
+          })
       )
     );
-    return pages.flat();
+    return { items: pages.flat(), complete };
   }
 }
 
@@ -226,8 +252,8 @@ export function ShelfPage() {
   const [ratings, setRatings] = useState<ReadonlyMap<string, number> | null>(null);
   const [progress, setProgress] = useCachedState<SeriesProgress[]>(PROGRESS_CACHE_KEY, []);
   const [playback, setPlayback] = useCachedState<PlaybackProgress[]>(PLAYBACK_CACHE_KEY, []);
-  const [checkin, setCheckin] = useState<CheckIn | null>(null);
-  const [lastEvent, setLastEvent] = useState<WatchEvent | null>(null);
+  const [checkin, setCheckin] = useCachedState<CheckIn | null>(CHECKIN_CACHE_KEY, null);
+  const [lastEvent, setLastEvent] = useCachedState<WatchEvent | null>(LAST_EVENT_CACHE_KEY, null);
 
   const [loading, setLoading] = useState(!itemsMeta.hadCachedValue);
   const [error, setError] = useState<string | null>(null);
@@ -253,22 +279,41 @@ export function ShelfPage() {
       // many lists the profile has, since the library comes back as one answer.
       // Each one that isn't the shelf itself is allowed to fail on its own: a
       // broken check-in should cost the row its "42 min left", not the grid.
-      const [lists, items, progressRes, checkinRes, historyRes, playbackRes] = await Promise.all([
+      //
+      // A failure's stand-in (`[]`, no check-in) is shown but not kept as an
+      // answer: written through, it would make the key fresh, and the next
+      // mount within the window would skip the load (`OPENING_LOAD_KEYS`) and
+      // never ask the failed question again.
+      const failed: string[] = [];
+      const optional = <T,>(key: string, request: Promise<T>, fallback: T): Promise<T> =>
+        request.catch(() => {
+          failed.push(key);
+          return fallback;
+        });
+      const [lists, library, progressRes, checkinRes, historyRes, playbackRes] = await Promise.all([
         api.getLists(signal),
         getLibrary(signal),
-        api.getSeriesProgress(signal).catch(() => [] as SeriesProgress[]),
-        api.getCheckin(signal).catch(() => ({ checkin: null })),
-        api.getWatchHistory(1, 0, { signal }).catch(() => [] as WatchEvent[]),
-        api.getPlayback(signal).catch(() => ({ playback: [] as PlaybackProgress[] })),
+        optional(PROGRESS_CACHE_KEY, api.getSeriesProgress(signal), [] as SeriesProgress[]),
+        optional(CHECKIN_CACHE_KEY, api.getCheckin(signal), { checkin: null }),
+        optional(LAST_EVENT_CACHE_KEY, api.getWatchHistory(1, 0, { signal }), [] as WatchEvent[]),
+        optional(PLAYBACK_CACHE_KEY, api.getPlayback(signal), { playback: [] as PlaybackProgress[] }),
       ]);
 
       if (loadAbortRef.current !== controller) return;
       setLists(lists.lists);
-      setItems(items);
+      setItems(library.items);
+      // A list that failed is missing from what is shown; kept as a fresh
+      // answer, a return within the window would never ask for it again.
+      if (!library.complete) failed.push(SHELF_ITEMS_CACHE_KEY);
       setProgress(progressRes ?? []);
       setCheckin(checkinRes.checkin);
       setLastEvent(historyRes[0] ?? null);
       setPlayback(playbackRes.playback ?? []);
+      // The setters wrote the stand-ins through; drop those entries so the keys
+      // read as missing. What is on screen stays — an empty read is ignored by
+      // the subscribers (see useCachedState). Exact keys: none of these is a
+      // prefix of another cached key.
+      for (const key of failed) invalidate(key);
       setLoaded(true);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
@@ -277,9 +322,10 @@ export function ShelfPage() {
     } finally {
       if (loadAbortRef.current === controller) setLoading(false);
     }
-  }, [setItems, setLists, setProgress, setPlayback]);
+  }, [setItems, setLists, setProgress, setPlayback, setCheckin, setLastEvent]);
 
   useEffect(() => {
+    if (allFresh(OPENING_LOAD_KEYS)) return;
     void load();
     return () => loadAbortRef.current?.abort();
   }, [load]);

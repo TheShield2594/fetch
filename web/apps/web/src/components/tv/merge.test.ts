@@ -1,0 +1,204 @@
+import { describe, expect, it } from "vitest";
+import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
+import type { Collection, HomeRow } from "../../api";
+import { mergeCollections, mergeHomeLayout, mergeKeys, mergeOrder, mergeTvSettings, sameValue } from "./merge";
+
+describe("sameValue", () => {
+  it("ignores the order object keys were written in, but not array order", () => {
+    expect(sameValue({ a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1 })).toBe(true);
+    expect(sameValue([1, 2], [2, 1])).toBe(false);
+    expect(sameValue(undefined, undefined)).toBe(true);
+    expect(sameValue(undefined, null)).toBe(false);
+  });
+});
+
+describe("mergeKeys", () => {
+  const base = { a: 1, b: 1, c: 1 };
+
+  it("keeps their changes to keys I didn't touch and mine to keys they didn't", () => {
+    const { merged, conflicts } = mergeKeys(base, { ...base, a: 2 }, { ...base, b: 3, d: 4 });
+    expect(merged).toEqual({ a: 2, b: 3, c: 1, d: 4 });
+    expect(conflicts).toEqual([]);
+  });
+
+  it("removes a key I removed, and adds one I added", () => {
+    const { merged } = mergeKeys(base, { a: 1, b: 1, e: 5 }, { ...base, b: 2 });
+    expect(merged).toEqual({ a: 1, b: 2, e: 5 });
+  });
+
+  it("isn't a conflict when both sides made the same change", () => {
+    expect(mergeKeys(base, { ...base, a: 9 }, { ...base, a: 9 }).conflicts).toEqual([]);
+  });
+
+  it("reports a key both sides changed differently, taking the side asked for", () => {
+    const mine = { ...base, a: 2 };
+    const theirs = { ...base, a: 3 };
+    expect(mergeKeys(base, mine, theirs, "theirs")).toEqual({ merged: { ...base, a: 3 }, conflicts: ["a"] });
+    expect(mergeKeys(base, mine, theirs, "mine")).toEqual({ merged: { ...base, a: 2 }, conflicts: ["a"] });
+  });
+
+  it("treats removed on one side and changed on the other as a conflict", () => {
+    const { merged, conflicts } = mergeKeys(base, { b: 1, c: 1 }, { ...base, a: 7 }, "mine");
+    expect(conflicts).toEqual(["a"]);
+    expect(merged).toEqual({ b: 1, c: 1 });
+  });
+});
+
+describe("mergeOrder", () => {
+  const base = ["a", "b", "c"];
+
+  it("takes my order when only I moved things, with their new items after their neighbour", () => {
+    const { order, conflict } = mergeOrder(base, ["c", "a", "b"], ["a", "b", "d", "c"], ["a", "b", "c", "d"]);
+    expect(conflict).toBe(false);
+    expect(order).toEqual(["c", "a", "b", "d"]);
+  });
+
+  it("takes their order when only they moved things", () => {
+    expect(mergeOrder(base, base, ["b", "a", "c"], base)).toEqual({ order: ["b", "a", "c"], conflict: false });
+  });
+
+  it("doesn't count an item added or removed as a move", () => {
+    expect(mergeOrder(base, ["a", "c"], ["a", "b", "c", "d"], ["a", "c", "d"]).conflict).toBe(false);
+  });
+
+  it("is a conflict when both moved things differently", () => {
+    const mine = ["c", "a", "b"];
+    const theirs = ["b", "a", "c"];
+    expect(mergeOrder(base, mine, theirs, base, "theirs")).toEqual({ order: theirs, conflict: true });
+    expect(mergeOrder(base, mine, theirs, base, "mine")).toEqual({ order: mine, conflict: true });
+  });
+});
+
+describe("mergeTvSettings", () => {
+  const pref = (value: string) => ({ type: "string", value });
+  const base: TvSettingsDocument = {
+    version: 1,
+    features: { player_settings: { stream_auto_play_mode: pref("MANUAL"), subtitle_language: pref("en") } },
+    track_preference: { a: 1 },
+  };
+
+  it("keeps the TV's queue and other keys while putting my edited key back", () => {
+    const mine: TvSettingsDocument = {
+      ...base,
+      features: { player_settings: { ...base.features!.player_settings, stream_auto_play_mode: pref("BEST_MATCH") } },
+    };
+    const theirs: TvSettingsDocument = {
+      ...base,
+      features: {
+        player_settings: { ...base.features!.player_settings, subtitle_language: pref("fr") },
+        hidden_titles: {},
+      },
+      track_preference: { a: 2 },
+      episode_queue: ["x"],
+    };
+
+    const { merged, conflicts } = mergeTvSettings(base, mine, theirs);
+
+    expect(conflicts).toEqual([]);
+    expect(merged).toEqual({
+      version: 1,
+      features: {
+        player_settings: { stream_auto_play_mode: pref("BEST_MATCH"), subtitle_language: pref("fr") },
+        hidden_titles: {},
+      },
+      track_preference: { a: 2 },
+      episode_queue: ["x"],
+    });
+  });
+
+  it("names a setting both sides changed by its label", () => {
+    const at = (mode: string): TvSettingsDocument => ({
+      ...base,
+      features: { player_settings: { ...base.features!.player_settings, stream_auto_play_mode: pref(mode) } },
+    });
+    const result = mergeTvSettings(base, at("BEST_MATCH"), at("FIRST_STREAM"), "mine");
+    expect(result.conflicts).toEqual(["When you pick a title"]);
+    expect((result.merged.features!.player_settings as Record<string, unknown>).stream_auto_play_mode).toEqual(pref("BEST_MATCH"));
+  });
+
+  it("names a key it has no form for by its path", () => {
+    const at = (value: string): TvSettingsDocument => ({ ...base, features: { other: { thing: pref(value) } } });
+    expect(mergeTvSettings(at("a"), at("b"), at("c")).conflicts).toEqual(["other.thing"]);
+  });
+});
+
+describe("mergeHomeLayout", () => {
+  const row = (key: string, hidden = false): HomeRow => ({
+    key,
+    title: key.toUpperCase(),
+    hidden,
+    source: "builtin",
+    addonName: null,
+    type: null,
+    available: true,
+  });
+  const base = [row("a"), row("b"), row("c")];
+
+  it("merges a hide here with a move on the TV, and keeps a row the TV added", () => {
+    const mine = [row("a"), row("b", true), row("c")];
+    const theirs = [row("c"), row("a"), row("b"), row("d")];
+    const { merged, conflicts } = mergeHomeLayout(base, mine, theirs);
+    expect(conflicts).toEqual([]);
+    expect(merged.map((r) => [r.key, r.hidden])).toEqual([
+      ["c", false],
+      ["a", false],
+      ["b", true],
+      ["d", false],
+    ]);
+  });
+
+  it("drops a row that has gone since loading", () => {
+    const { merged } = mergeHomeLayout(base, [row("c"), row("a"), row("b")], [row("a"), row("c")]);
+    expect(merged.map((r) => r.key)).toEqual(["c", "a"]);
+  });
+
+  it("isn't a conflict when only one side changed whether a row shows, or both made the same change", () => {
+    const hiddenBase = [row("a", true), row("b")];
+    const { conflicts } = mergeHomeLayout(hiddenBase, [row("a", false), row("b")], [row("a", true), row("b", true)]);
+    expect(conflicts).toEqual([]);
+    const both = mergeHomeLayout(base, [row("a", true), row("b"), row("c")], [row("a"), row("b"), row("c")]);
+    expect(both.conflicts).toEqual([]);
+  });
+
+  it("isn't a conflict to hide or rename a row that has gone since loading", () => {
+    const renamed = { ...row("a", true), title: "Mine" };
+    const { merged, conflicts } = mergeHomeLayout(base, [renamed, row("b"), row("c")], [row("b"), row("c")]);
+    expect(conflicts).toEqual([]);
+    expect(merged.map((r) => r.key)).toEqual(["b", "c"]);
+  });
+
+  it("reports the order when both sides moved rows differently", () => {
+    const { conflicts } = mergeHomeLayout(base, [row("b"), row("a"), row("c")], [row("c"), row("b"), row("a")]);
+    expect(conflicts).toEqual(["The order of the rows"]);
+  });
+});
+
+describe("mergeCollections", () => {
+  const collection = (id: string, title = id): Collection => ({ id, title, folders: [] });
+  const base = [collection("a"), collection("b")];
+
+  it("keeps a row added here and one added on the TV", () => {
+    const { merged, conflicts } = mergeCollections(base, [...base, collection("mine")], [...base, collection("tv")]);
+    expect(conflicts).toEqual([]);
+    expect(merged.map((c) => c.id)).toEqual(["a", "b", "mine", "tv"]);
+  });
+
+  it("takes my edit to one row and the TV's to another", () => {
+    const { merged, conflicts } = mergeCollections(
+      base,
+      [collection("a", "Mine"), collection("b")],
+      [collection("a"), collection("b", "TV's")]
+    );
+    expect(conflicts).toEqual([]);
+    expect(merged).toEqual([collection("a", "Mine"), collection("b", "TV's")]);
+  });
+
+  it("reports a row edited on both sides by its title, or removed here and edited there", () => {
+    expect(mergeCollections(base, [collection("a", "Mine"), collection("b")], [collection("a", "TV's"), collection("b")]).conflicts).toEqual([
+      'The folder row "Mine"',
+    ]);
+    const removed = mergeCollections(base, [collection("b")], [collection("a", "TV's"), collection("b")], "mine");
+    expect(removed.conflicts).toEqual(['The folder row "TV\'s"']);
+    expect(removed.merged).toEqual([collection("b")]);
+  });
+});

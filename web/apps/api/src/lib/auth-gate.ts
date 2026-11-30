@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { verifyToken } from "./auth.js";
 import { isStremioSecretPath } from "./stremio-secret.js";
 import { isShareLinkPath } from "./share-keys.js";
+import { rememberVerifiedCredential } from "./rate-limit-key.js";
 
 /** The sign-in routes, which are how a browser gets a bearer token at all. */
 const SIGN_IN_PATHS = new Set(["/auth/status", "/auth/login", "/auth/login/totp", "/auth/register"]);
@@ -76,5 +77,8 @@ export const registerAuthGate = (app: FastifyInstance): void => {
     // returned it would be handing Fastify a reply where it expects a payload
     // stream. Fastify stops the lifecycle on its own once the reply is sent.
     await verifyToken(request, reply);
+    // Accepted: from the next request on, this credential is limited on a
+    // budget of its own rather than its address's (lib/rate-limit-key.ts).
+    if (!reply.sent && request.auth) rememberVerifiedCredential(request);
   });
 };

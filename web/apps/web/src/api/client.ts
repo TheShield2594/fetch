@@ -175,14 +175,39 @@ function isReasonPhrase(text: string, response: Response): boolean {
 }
 
 /**
+ * What a 429 says: that the app is asking too fast, and how long to wait.
+ *
+ * Said plainly rather than as a generic failure (#976). A rate limit is not
+ * the library being broken or the server being down — it is "slow down", and
+ * the one thing that fixes it is waiting, so the sentence says for how long
+ * when the server said so.
+ */
+export function rateLimitedMessage(retryAfterSec?: number | undefined): string {
+  const wait =
+    retryAfterSec === undefined || !Number.isFinite(retryAfterSec) || retryAfterSec <= 0
+      ? "a moment"
+      : retryAfterSec > 60
+        ? // A PIN lockout runs for minutes: round up, so the wait it names is never too short.
+          `${Math.ceil(retryAfterSec / 60)} minutes`
+        : retryAfterSec >= 45
+          ? "about a minute"
+          : `${Math.ceil(retryAfterSec)} second${Math.ceil(retryAfterSec) === 1 ? "" : "s"}`;
+  return `Slow down — too many requests in a short time. Try again in ${wait}.`;
+}
+
+/**
  * The sentence for a failed response: the API's own message when it wrote one
  * for a person, a plain sentence for the status otherwise.
  *
  * A 429 always gets the same sentence, whatever the server put in its body —
  * the rate limiter's wording names a window in a format meant for logs.
  */
-export function statusMessage(status: number, serverMessage?: string | undefined): string {
-  if (status === 429) return "Too many requests. Try again in a moment.";
+export function statusMessage(
+  status: number,
+  serverMessage?: string | undefined,
+  retryAfterSec?: number | undefined
+): string {
+  if (status === 429) return rateLimitedMessage(retryAfterSec);
   if (serverMessage) return serverMessage;
   if (status === 401) return "You're not signed in to this server. Reconnect in Settings.";
   if (status === 403) return "You don't have access to that.";
@@ -342,7 +367,7 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
     const message =
       errorCode === "parental_authority_required"
         ? PARENTAL_AUTHORITY_MESSAGE
-        : statusMessage(response.status, serverMessage);
+        : statusMessage(response.status, serverMessage, retryAfterSec);
     // A PIN-protected profile's access token is missing or expired. Drop the
     // stale profile selection and prompt the user to re-verify, rather than
     // leaving every page stuck on a 401.

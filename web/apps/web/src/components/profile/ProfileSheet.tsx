@@ -517,11 +517,13 @@ function PinSection({
 function DeleteSection({
   profile,
   isOnlyProfile,
+  isLastGrownUp,
   unlockPin,
   onDeleted,
 }: {
   profile: Profile;
   isOnlyProfile: boolean;
+  isLastGrownUp: boolean;
   unlockPin: string | null;
   onDeleted: (id: string) => void;
 }) {
@@ -601,6 +603,11 @@ function DeleteSection({
       {isOnlyProfile ? (
         <p className="text-sm" style={{ color: "var(--text-dim)" }}>
           {profile.name} is the only profile, and an account always keeps one. Add another to delete this one.
+        </p>
+      ) : isLastGrownUp ? (
+        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+          {profile.name} is the only grown-up profile. The kids profiles need one to manage them: add another
+          grown-up profile to delete this one.
         </p>
       ) : !reviewing ? (
         <button ref={deleteRef} type="button" onClick={openReview} className="btn-secondary btn-sm text-danger">
@@ -705,6 +712,7 @@ export function ProfileSheet({
   isActive,
   isPrimary,
   isOnlyProfile,
+  otherGrownUps,
   onUpdated,
   onDeleted,
   onSwitch,
@@ -715,6 +723,12 @@ export function ProfileSheet({
   /** The oldest profile: the one others can share addons with, so it can't share its own. */
   isPrimary: boolean;
   isOnlyProfile: boolean;
+  /**
+   * How many of the account's other profiles are grown-up (not kids)
+   * profiles. With none, this one can't become a kids profile or be deleted:
+   * nothing would be left to open Settings or lift a limit (#980).
+   */
+  otherGrownUps: number;
   onUpdated: (profile: Profile) => void;
   onDeleted: (id: string) => void;
   /** Open the switcher (to set a first PIN, which needs the profile itself). */
@@ -751,6 +765,10 @@ export function ProfileSheet({
 
   const setRules = (next: Partial<RulesDraft>) =>
     setDraft((d) => ({ ...d, rules: { ...d.rules, ...next } }));
+
+  // The account's only grown-up profile: kids mode would lock the account out
+  // of Settings, and the server refuses it.
+  const isLastGrownUp = otherGrownUps === 0 && !saved.parental?.isKidsProfile;
 
   const toggleKids = (isKidsProfile: boolean) =>
     setParental(isKidsProfile ? { isKidsProfile, ...KIDS_PRESET } : { isKidsProfile });
@@ -902,8 +920,18 @@ export function ProfileSheet({
             <SwitchRow
               checked={draft.parental.isKidsProfile}
               onChange={toggleKids}
+              disabled={isLastGrownUp && !draft.parental.isKidsProfile}
               label="Kids profile"
-              description="On the TV: titles up to parental guidance, unrated ones hidden, and addons and settings behind a grown-up's PIN."
+              description={
+                isLastGrownUp ? (
+                  <>
+                    {saved.name} is the only grown-up profile, so it can&apos;t be a kids profile: that would leave
+                    no one able to open Settings or lift a limit. Add a grown-up profile first.
+                  </>
+                ) : (
+                  "On the TV: titles up to parental guidance, unrated ones hidden, and addons and settings behind a grown-up's PIN."
+                )
+              }
             />
             <div>
               <label htmlFor={`${nameId}-rating`} className={LABEL} style={{ color: "var(--text)" }}>Highest rating allowed on the TV</label>
@@ -1093,6 +1121,7 @@ export function ProfileSheet({
           <DeleteSection
             profile={saved}
             isOnlyProfile={isOnlyProfile}
+            isLastGrownUp={isLastGrownUp}
             unlockPin={needsPin && unlock.trim() ? unlock : null}
             onDeleted={(id) => {
               onDeleted(id);

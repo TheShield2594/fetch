@@ -97,15 +97,30 @@ function detectProvider(url: string): Provider {
   return match?.id ?? "custom";
 }
 
+function originOf(url: string): string | null {
+  try {
+    return new URL(url.trim()).origin;
+  } catch {
+    return null;
+  }
+}
+
+// What the API sends back in place of a saved key, and what it reads as "keep
+// the saved key" on save and test (MASKED_AI_AUTHORIZATION in
+// apps/api/src/lib/ai.ts). The key itself never comes back to the browser.
+const SAVED_KEY_AUTHORIZATION = "Bearer ****";
+
 function buildConfig(
   provider: Provider,
   url: string,
   apiKey: string,
   model: string,
   maxTokens: number,
+  keySaved = false,
 ) {
   const headers: Record<string, string> = {};
   if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
+  else if (keySaved) headers.Authorization = SAVED_KEY_AUTHORIZATION;
   return {
     url: url.trim(),
     headers,
@@ -128,6 +143,14 @@ export function AiSettings() {
   const [provider, setProvider] = useState<Provider>("openai");
   const [url, setUrl] = useState(PROVIDERS[0].url);
   const [apiKey, setApiKey] = useState("");
+  // A key is stored on the server. The field stays empty (it is never sent
+  // back); left empty, save and test use the stored key.
+  const [savedKey, setSavedKey] = useState(false);
+  // Where the saved key belongs. The server only sends it there, so on any
+  // other endpoint (a provider switched to, a URL edited) it counts as unsaved
+  // and a key has to be pasted.
+  const [savedKeyUrl, setSavedKeyUrl] = useState("");
+  const keySaved = savedKey && originOf(url) !== null && originOf(url) === originOf(savedKeyUrl);
   const [model, setModel] = useState(PROVIDERS[0].model);
   const [maxTokens, setMaxTokens] = useState(DEFAULT_MAX_TOKENS);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -164,8 +187,12 @@ export function AiSettings() {
           const detected = detectProvider(cfg.url ?? "");
           setProvider(detected);
           setUrl(cfg.url ?? "");
-          const auth = cfg.headers?.Authorization ?? "";
-          setApiKey(auth.replace(/^Bearer\s+/i, ""));
+          const auth = Object.entries(cfg.headers ?? {}).find(
+            ([name]) => name.toLowerCase() === "authorization",
+          )?.[1];
+          setApiKey("");
+          setSavedKey(!!auth);
+          setSavedKeyUrl(cfg.url ?? "");
           setModel(cfg.payload?.model ?? "");
           setMaxTokens(cfg.payload?.max_tokens ?? DEFAULT_MAX_TOKENS);
           setAdvancedJson(JSON.stringify(res.config, null, 2));
@@ -210,7 +237,7 @@ export function AiSettings() {
     ) {
       errors.apiKey = "This looks like a placeholder key, not a real one";
     }
-    if (provider !== "ollama" && !apiKey.trim()) {
+    if (provider !== "ollama" && !apiKey.trim() && !keySaved) {
       errors.apiKey = "API key is required for this provider";
     }
     setFieldErrors(errors);
@@ -227,7 +254,7 @@ export function AiSettings() {
       }
     }
     if (!validate()) return null;
-    return buildConfig(provider, url, apiKey, model, maxTokens);
+    return buildConfig(provider, url, apiKey, model, maxTokens, keySaved);
   };
 
   const handleTest = async () => {
@@ -263,6 +290,15 @@ export function AiSettings() {
       await api.saveAiConfig(config);
       setConfigured(true);
       setSaved(true);
+      const headers = (config.headers ?? {}) as Record<string, unknown>;
+      if (Object.keys(headers).some((name) => name.toLowerCase() === "authorization")) {
+        // Saved: from now on it is the stored key, not one in the field.
+        setSavedKey(true);
+        setSavedKeyUrl(String(config.url ?? url));
+        setApiKey("");
+      } else {
+        setSavedKey(false);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save config");
     } finally {
@@ -278,6 +314,7 @@ export function AiSettings() {
       setConfigured(false);
       setUrl(PROVIDERS[0].url);
       setApiKey("");
+      setSavedKey(false);
       setModel(PROVIDERS[0].model);
       setMaxTokens(DEFAULT_MAX_TOKENS);
       setAdvancedJson("");
@@ -427,7 +464,9 @@ export function AiSettings() {
                 color: "var(--text)",
                 background: "var(--bg-1)",
               }}
-              placeholder="sk-…"
+              placeholder={keySaved ? "Saved. Paste a new key to replace it" : "sk-…"}
+              // Cleared when the save lands: a key typed meanwhile would go with it.
+              disabled={saving}
               autoComplete="off"
               aria-invalid={fieldErrors.apiKey ? true : undefined}
               aria-describedby={fieldErrors.apiKey ? "ai-key-error" : undefined}
@@ -512,7 +551,7 @@ export function AiSettings() {
         type="button"
         onClick={() => {
           if (!showAdvanced) {
-            const config = buildConfig(provider, url, apiKey, model, maxTokens);
+            const config = buildConfig(provider, url, apiKey, model, maxTokens, keySaved);
             setAdvancedJson(JSON.stringify(config, null, 2));
           }
           setShowAdvanced((v) => !v);
@@ -554,6 +593,12 @@ export function AiSettings() {
             aria-invalid={advancedJsonError ? true : undefined}
             aria-describedby={advancedJsonError ? "ai-advanced-json-error" : undefined}
           />
+          {keySaved && (
+            <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+              <code>{SAVED_KEY_AUTHORIZATION}</code> stands for your saved key and keeps it. Replace it with{" "}
+              <code>Bearer</code> and a new key to change it.
+            </p>
+          )}
           {advancedJsonError && (
             <p id="ai-advanced-json-error" role="alert" className="mt-1 text-xs text-danger">{advancedJsonError}</p>
           )}

@@ -39,6 +39,26 @@ export const loadSetupWizard = () => import("../pages/SetupWizard");
 export const loadDetailPanel = () => import("../components/media-detail/DetailPanel");
 export const loadCommandPalette = () => import("../components/CommandPalette");
 
+/**
+ * The agenda's cache key: its range *and* the day it starts on.
+ *
+ * The agenda is "the next N days from today", so the same range asked on
+ * another day is another question. Keyed on the range alone, a fresh entry
+ * from just before midnight answered for the day after, and the newly
+ * in-range last day was never asked for. Local day, as the page counts days.
+ */
+export function calendarAgendaCacheKey(days: number, today: Date = new Date()): string {
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  return `calendar:entries:${day}:${days}`;
+}
+
+/**
+ * Whether the server had more history past the cached first page under
+ * `history:events:<filter>` — kept beside the rows because the rows on screen
+ * can be edited locally (a delete) and stop saying so.
+ */
+export const historyHasMoreCacheKey = (filter: string): string => `history:more:${filter}`;
+
 // Warming the chunk only removes half the wait: the page still mounts with an
 // empty cache and starts its requests from zero. These fill the data cache under
 // the same keys the pages read, so arriving finds both the code and the answer
@@ -73,8 +93,10 @@ const ROUTE_DATA_WARMERS: Record<string, (scope: string) => Promise<void>> = {
   // page opens with. Pick another range and it fetches that one itself.
   "/calendar": async (scope) => {
     const { api } = await import("../api");
+    // The key is taken before the request, for the day the request is asked on.
+    const key = calendarAgendaCacheKey(30);
     const { calendar } = await api.getCalendar(30);
-    writeCacheForScope(scope, "calendar:entries:30", calendar ?? []);
+    writeCacheForScope(scope, key, calendar ?? []);
   },
   // Unfiltered, which is the filter the page opens with — hence the `:all`. Any
   // other filter is a different question with a key of its own, so warming this
@@ -90,7 +112,10 @@ const ROUTE_DATA_WARMERS: Record<string, (scope: string) => Promise<void>> = {
   // warm-up is supposed to overlap rather than stand behind.
   "/history": async (scope) => {
     const { api } = await import("../api");
-    writeCacheForScope(scope, "history:events:all", await api.getWatchHistory(HISTORY_PAGE_SIZE));
+    const page = await api.getWatchHistory(HISTORY_PAGE_SIZE);
+    writeCacheForScope(scope, "history:events:all", page);
+    // A raw server page, so its length still says whether more exist.
+    writeCacheForScope(scope, historyHasMoreCacheKey("all"), page.length >= HISTORY_PAGE_SIZE);
   },
   "/stats": async (scope) => {
     const { api } = await import("../api");
@@ -143,10 +168,11 @@ export function prefetchRoute(path: string): void {
 
 // The key whose freshness stands in for "this page already has what it opens
 // with". Hovering a page visited a moment ago should cost no request at all.
-const PRIMARY_DATA_KEY: Record<string, string> = {
+// A function where the key depends on the day it is asked.
+const PRIMARY_DATA_KEY: Record<string, string | (() => string)> = {
   "/discover": "dash:progress",
   "/lists": "lists:all",
-  "/calendar": "calendar:entries:30",
+  "/calendar": () => calendarAgendaCacheKey(30),
   "/history": "history:events:all",
   "/stats": "stats:summary",
 };
@@ -158,7 +184,8 @@ function warmRouteData(path: string): void {
   if (!warmer) return;
   if (warmersInFlight.has(path)) return;
   // A route with no primary key has nothing to call fresh, so it is warmed.
-  const dataKey = PRIMARY_DATA_KEY[path];
+  const primary = PRIMARY_DATA_KEY[path];
+  const dataKey = typeof primary === "function" ? primary() : primary;
   if (dataKey !== undefined && isFresh(dataKey)) return;
   // A hover shouldn't spend a request on a metered connection any more than the
   // idle pass should.

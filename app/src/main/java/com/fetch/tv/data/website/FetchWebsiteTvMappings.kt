@@ -2,9 +2,13 @@ package com.fetch.tv.data.website
 
 import com.fetch.tv.core.sync.SyncCatalogItem
 import com.fetch.tv.core.sync.SyncHomeCatalogPayload
+import com.fetch.tv.core.util.JsonThreeWayMerge
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * Translations between what the TV stores and what the Fetch website's addon, Home layout and
@@ -144,7 +148,8 @@ internal object FetchWebsiteTvMappings {
      * { type, value } } } }`), key by key:
      *
      * - a key this TV changed since the copy both sides last agreed on ([base]) takes the TV's
-     *   value, a removal included;
+     *   value, a removal included — except a JSON-document setting ([JSON_DOCUMENT_KEYS]) the
+     *   website changed too, which is merged field by field;
      * - every other key takes the website's, so an edit made there is kept;
      * - a feature this TV doesn't sync at all (absent from [local]) is the website's untouched,
      *   as is anything outside `features` — that is what lets a newer TV's settings survive an
@@ -204,11 +209,47 @@ internal object FetchWebsiteTvMappings {
                 } else if (!hasBase) {
                     localValue ?: remote[key]
                 } else if (localValue != base?.get(key)) {
-                    localValue
+                    if (key in JSON_DOCUMENT_KEYS && localValue != null && remote[key] != base?.get(key)) {
+                        mergeJsonDocument(base?.get(key), localValue, remote[key]) ?: localValue
+                    } else {
+                        localValue
+                    }
                 } else {
                     remote[key]
                 }
                 if (chosen != null) put(key, chosen)
             }
         }
+
+    /**
+     * String settings whose value is a whole JSON document. When both sides changed one since
+     * [mergeSettings]' base, the documents are merged field by field ([JsonThreeWayMerge]) rather
+     * than the TV's replacing the website's: a release group added here with "Prefer this next
+     * time" must not drop a ranking edit made on the website.
+     */
+    private val JSON_DOCUMENT_KEYS = setOf("stream_ranking_rules", "stream_badge_rules")
+
+    private const val STRING_TYPE = "string"
+
+    /**
+     * [local] and [remote] (`{ type: "string", value: "<json>" }`) merged against [base], which
+     * may be absent; null when either side isn't a JSON object in a string, so the caller keeps
+     * the TV's value as before.
+     */
+    private fun mergeJsonDocument(base: JsonElement?, local: JsonElement, remote: JsonElement?): JsonElement? {
+        fun document(entry: JsonElement?): JsonObject? {
+            val obj = entry as? JsonObject ?: return null
+            if ((obj["type"] as? JsonPrimitive)?.contentOrNull != STRING_TYPE) return null
+            val raw = (obj["value"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+            return runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+        }
+        val localDocument = document(local) ?: return null
+        val remoteDocument = document(remote) ?: return null
+        val baseDocument = if (base == null) null else document(base) ?: return null
+        val merged = JsonThreeWayMerge.merge(baseDocument, localDocument, remoteDocument) ?: return null
+        return buildJsonObject {
+            (local as JsonObject).forEach { (key, value) -> if (key != "value") put(key, value) }
+            put("value", JsonPrimitive(merged.toString()))
+        }
+    }
 }

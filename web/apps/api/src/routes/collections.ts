@@ -48,6 +48,39 @@ const writeCollectionsAtVersion = async (
   return count === 1 ? expected + 1 : null;
 };
 
+/**
+ * `writeCollectionsAtVersion` for the older `baseUpdatedAt` guard: stores
+ * `collections` only while `base` is still the stored `updatedAt` (null: while
+ * nothing is stored). Returns the new version, or null when `base` is stale.
+ */
+const writeCollectionsAtStamp = async (
+  profileId: string,
+  collections: Prisma.InputJsonValue,
+  base: Date | null,
+  updatedAt: Date
+): Promise<number | null> => {
+  if (base === null) {
+    try {
+      await prisma.profileCollections.create({ data: { profileId, collections, updatedAt, version: 1 } });
+      return 1;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return null;
+      throw error;
+    }
+  }
+  try {
+    const row = await prisma.profileCollections.update({
+      where: { profileId, updatedAt: base },
+      data: { collections, updatedAt, version: { increment: 1 } },
+      select: { version: true },
+    });
+    return row.version;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return null;
+    throw error;
+  }
+};
+
 const collectionsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -73,7 +106,9 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
   //
   // Without the header the save goes through whatever is stored, which is what
   // an app from before versions existed still sends. `baseUpdatedAt` is the
-  // older guard the website's own editor uses: a 409 on a mismatch.
+  // older guard the website's editor used before it sent `If-Match` (a cached
+  // older page may still): a 409 on a mismatch, checked in the same statement
+  // as the write.
   app.put<{ Body: unknown }>("/collections", async (request, reply) => {
     const body = (request.body ?? {}) as { collections?: unknown; baseUpdatedAt?: unknown };
     const result = validateCollections(body.collections);
@@ -106,17 +141,23 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
     }
 
     if (typeof body.baseUpdatedAt === "string" || body.baseUpdatedAt === null) {
-      const current = await prisma.profileCollections.findUnique({ where: { profileId } });
-      const currentStamp = current?.updatedAt.toISOString() ?? null;
-      if (currentStamp !== body.baseUpdatedAt) {
-        return reply.code(409).send({
-          error: "These collections were changed somewhere else. Reload to see the latest.",
-          code: "collections_conflict",
-          collections: (current?.collections as unknown[] | undefined) ?? [],
-          updatedAt: currentStamp,
-          version: current?.version ?? 0,
-        });
+      // The same one-statement check-and-write as `If-Match`, on the stamp
+      // instead of the version, so two saves from one stamp can't both win.
+      const base = body.baseUpdatedAt === null ? null : new Date(body.baseUpdatedAt);
+      if (base !== null && Number.isNaN(base.getTime())) {
+        return reply.code(400).send({ error: "baseUpdatedAt must be a timestamp" });
       }
+      const stored = await writeCollectionsAtStamp(profileId, collections, base, updatedAt);
+      if (stored !== null) return saved(stored);
+
+      const current = await prisma.profileCollections.findUnique({ where: { profileId } });
+      return reply.code(409).send({
+        error: "These collections were changed somewhere else. Reload to see the latest.",
+        code: "collections_conflict",
+        collections: (current?.collections as unknown[] | undefined) ?? [],
+        updatedAt: current?.updatedAt.toISOString() ?? null,
+        version: current?.version ?? 0,
+      });
     }
 
     const row = await prisma.profileCollections.upsert({

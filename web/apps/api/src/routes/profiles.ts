@@ -13,7 +13,10 @@ import {
   hasValidProfileToken,
   invalidateProfileCache,
   isActingAsProfile,
+  isLastGrownUpProfile,
   isSignedAddonRequestFor,
+  LAST_GROWN_UP_RESPONSE,
+  lockAccountForGrownUpCheck,
   mayEditProfile,
   loosensParentalLimits,
   ownsProfile,
@@ -173,6 +176,12 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
 
     // A profile made with API_TOKEN goes to the admin, who is the operator.
     const accountId = accountScope(request) ?? (await findAdminAccountId());
+    // A kids profile needs a grown-up beside it to manage it (#980): an
+    // account whose profiles are all kids profiles can't open Settings.
+    if (attributes.data.isKidsProfile === true) {
+      const grownUps = await prisma.profile.count({ where: { accountId, isKidsProfile: false } });
+      if (grownUps === 0) return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
+    }
     const profile = await prisma.profile.create({
       data: { name, pinHash, accountId, ...attributes.data, ...(kidsRules?.ok ? kidsRules.data : {}) },
       select: PROFILE_VIEW_SELECT,
@@ -343,6 +352,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     );
     if (written.status === "missing") return reply.code(404).send({ error: "Profile not found" });
     if (written.status === "forbidden") return reply.code(403).send(PARENTAL_AUTHORITY_RESPONSE);
+    if (written.status === "last_grown_up") return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
     if (written.status === "conflict") {
       return reply
         .code(409)
@@ -538,6 +548,13 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     if (profileCount === 1) {
       return reply.code(400).send({ error: "Cannot delete the last profile" });
     }
+    // Nor its last grown-up while kids profiles remain: they could never
+    // reach Settings, lift a limit or add a grown-up again (#980). Checked
+    // here to answer before asking for a PIN, and again in the delete's own
+    // transaction under the account lock, against a concurrent one.
+    if (await isLastGrownUpProfile(profile)) {
+      return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
+    }
 
     // Deleting a locked profile destroys everything it owns — every child model
     // cascades — so it needs at least the proof-of-PIN that changing that PIN
@@ -564,10 +581,23 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Its connections cascade; their sync state in KV is removed beside it.
-    await prisma.$transaction(async (tx) => {
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockAccountForGrownUpCheck(tx, profile.accountId);
+      // Read again under the locks: the row read above may have stopped being
+      // a kids profile since (a grown-up turning kids mode off doesn't take the
+      // account lock), and judged on that stale row a concurrent delete of the
+      // other grown-up could leave only kids profiles. Locked so it can't change
+      // between this read and the delete.
+      const [current] = await tx.$queryRaw<{ isKidsProfile: boolean }[]>`
+        SELECT "isKidsProfile" FROM "Profile" WHERE id = ${profile.id}::uuid FOR UPDATE`;
+      if (!current) return "missing" as const;
+      if (await isLastGrownUpProfile({ ...profile, isKidsProfile: current.isKidsProfile }, tx)) return false;
       await deleteProfileConnectionState(tx, [profile.id]);
       await tx.profile.delete({ where: { id: profile.id } });
+      return true;
     });
+    if (deleted === "missing") return reply.code(404).send({ error: "Profile not found" });
+    if (!deleted) return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
     resetTraktClient(profile.id);
     invalidateProfileCache();
 

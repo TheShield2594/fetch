@@ -32,12 +32,14 @@ export const collectionsApi = {
   getCollections() {
     return request<CollectionsDocument>("/collections");
   },
-  // `baseUpdatedAt` is what was last read; the server answers 409 rather than
-  // overwrite a save made on the TV in the meantime.
-  saveCollections(collections: Collection[], baseUpdatedAt: string | null) {
+  // `version` is the one last read, sent as `If-Match`: the server answers 412
+  // rather than overwrite a save made on the TV in the meantime, as it does for
+  // the TV's own saves.
+  saveCollections(collections: Collection[], version: number) {
     return request<CollectionsDocument>("/collections", {
       method: "PUT",
-      body: JSON.stringify({ collections, baseUpdatedAt }),
+      headers: { "If-Match": `"${version}"` },
+      body: JSON.stringify({ collections }),
     });
   },
   // Both go through the server: the site's Content-Security-Policy only lets

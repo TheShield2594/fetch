@@ -309,6 +309,44 @@ export const mayEditProfile = (request: FastifyRequest, profile: { id: string; p
   return verifyProfileToken(token, profile.id, profile.pinHash);
 };
 
+export const LAST_GROWN_UP_RESPONSE = {
+  error:
+    "Every account needs at least one grown-up profile: it is the one that can open Settings and change parental controls. Add another grown-up profile first.",
+  code: "last_grown_up_profile",
+} as const;
+
+/**
+ * Whether `profile` is its account's only grown-up (non-kids) profile.
+ * Turning it into a kids profile, or deleting it while kids profiles remain,
+ * would leave nothing that can lift a limit, open Settings or add a profile:
+ * only the operator's `API_TOKEN` could get the account back (#980).
+ */
+export const isLastGrownUpProfile = async (
+  profile: { id: string; accountId: string | null; isKidsProfile: boolean },
+  client: Pick<Prisma.TransactionClient, "profile"> = prisma
+): Promise<boolean> => {
+  if (profile.isKidsProfile) return false;
+  const others = await client.profile.count({
+    where: { accountId: profile.accountId, isKidsProfile: false, id: { not: profile.id } },
+  });
+  return others === 0;
+};
+
+/**
+ * Serializes the last-grown-up rule for one account: in `tx`, before counting
+ * its grown-ups and removing or demoting one. Two such writes at once (two
+ * grown-ups deleted, or both turned into kids profiles) could each count the
+ * other as the one left; with the account row locked the second waits and
+ * counts again. Lock order is account, then profile rows, wherever this is
+ * used. A legacy profile with no account has no row to lock.
+ */
+export const lockAccountForGrownUpCheck = async (
+  tx: Pick<Prisma.TransactionClient, "$executeRaw">,
+  accountId: string | null
+): Promise<void> => {
+  if (accountId) await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR UPDATE`;
+};
+
 export const PARENTAL_AUTHORITY_RESPONSE = {
   error: "Switch to a grown-up's profile to loosen parental controls or add a profile",
   code: "parental_authority_required",

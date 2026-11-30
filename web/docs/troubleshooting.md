@@ -248,9 +248,12 @@ Each of these is recorded in the account's Settings → Account → Recent activ
 
 ### "Too many requests"
 
-200 requests/minute per IP. Behind a reverse proxy without `TRUST_PROXY` set
-correctly, every client looks like the proxy and shares one budget — that's the
-usual cause of this appearing out of nowhere.
+Each signed-in browser (and each paired TV or access token) gets 600
+requests/minute of its own; anything not yet signed in shares 300/minute per IP.
+The app says "Slow down — too many requests…" when it hits either. Behind a
+reverse proxy without `TRUST_PROXY` set correctly, every client looks like the
+proxy, so the per-IP budget is shared by the whole household — that's the usual
+cause of this appearing out of nowhere.
 
 ## Installing as an app, offline and push
 

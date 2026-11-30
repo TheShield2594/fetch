@@ -13,7 +13,7 @@ vi.mock("../../api", async (importOriginal) => {
   return { ...actual, api: { getTvSettings: vi.fn(), saveTvSettings: vi.fn() } };
 });
 
-const { api } = await import("../../api");
+const { api, ApiError } = await import("../../api");
 const getTvSettings = vi.mocked(api.getTvSettings);
 const saveTvSettings = vi.mocked(api.saveTvSettings);
 
@@ -147,5 +147,63 @@ describe("TvSettingsForm", () => {
     const rules = (saveTvSettings.mock.calls[0]![1].features?.player_settings as Record<string, { value: string }>)
       .stream_ranking_rules!;
     expect(JSON.parse(rules.value).maxSizeGb).toBe(0.5);
+  });
+
+  describe("when the TV saved in between", () => {
+    const withPlayer = (player: Record<string, unknown>) => ({
+      ...STORED,
+      features: { ...STORED.features, player_settings: { ...STORED.features.player_settings, ...player } },
+    });
+
+    beforeEach(() => {
+      saveTvSettings.mockRejectedValueOnce(new ApiError("changed", 412, "version_conflict"));
+    });
+
+    it("puts the edited keys back onto the TV's document and saves again", async () => {
+      await renderForm();
+      // The TV pushed its episode queue and a key of its own.
+      getTvSettings.mockResolvedValue({
+        settings: { ...withPlayer({ a_setting_from_a_newer_tv: { type: "int", value: 9 } }), episode_queue: [1] },
+        version: 7,
+        updatedAt: null,
+      });
+
+      await userEvent.selectOptions(screen.getByLabelText("When you pick a title"), "BEST_MATCH");
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+
+      await waitFor(() => expect(saveTvSettings).toHaveBeenCalledTimes(2));
+      const [, settings, version] = saveTvSettings.mock.calls[1]!;
+      expect(version).toBe(7);
+      expect(settings.episode_queue).toEqual([1]);
+      const player = settings.features?.player_settings as Record<string, { value: unknown }>;
+      expect(player.stream_auto_play_mode?.value).toBe("BEST_MATCH");
+      expect(player.a_setting_from_a_newer_tv?.value).toBe(9);
+      expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
+    });
+
+    it("asks about a key changed on both sides, without losing the edit", async () => {
+      await renderForm();
+      getTvSettings.mockResolvedValue({
+        settings: withPlayer({ stream_auto_play_mode: { type: "string", value: "FIRST_STREAM" } }),
+        version: 7,
+        updatedAt: null,
+      });
+
+      await userEvent.selectOptions(screen.getByLabelText("When you pick a title"), "BEST_MATCH");
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("When you pick a title");
+      expect(screen.getByLabelText("When you pick a title")).toHaveValue("BEST_MATCH");
+      expect(saveTvSettings).toHaveBeenCalledTimes(1);
+
+      await userEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+      await waitFor(() => expect(saveTvSettings).toHaveBeenCalledTimes(2));
+      const [, settings, version] = saveTvSettings.mock.calls[1]!;
+      expect(version).toBe(7);
+      expect((settings.features?.player_settings as Record<string, { value: unknown }>).stream_auto_play_mode?.value).toBe(
+        "BEST_MATCH"
+      );
+    });
   });
 });

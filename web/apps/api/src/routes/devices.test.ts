@@ -33,6 +33,8 @@ const prismaMock = {
   // A device confirmed with API_TOKEN goes to the admin account; none exists here.
   account: { findFirst: vi.fn() },
   $transaction: vi.fn(),
+  // The row locks a guarded profile write takes inside its transaction.
+  $executeRaw: vi.fn(),
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -797,6 +799,23 @@ describe("device routes", () => {
       expect(prismaMock.deviceProfileSlot.create).toHaveBeenCalledWith({
         data: { deviceId: DEVICE_ID, slot: 4, profileId: SECOND_PROFILE_ID },
       });
+    });
+
+    it("won't create a kids profile in an account with no grown-up profile (#980)", async () => {
+      prismaMock.deviceProfileSlot.findUnique.mockResolvedValue(null);
+      prismaMock.profile.count.mockResolvedValue(0);
+      const app = await buildApp();
+
+      const response = await app.inject({
+        method: "PUT",
+        url: "/devices/me/profiles/4",
+        headers: asDevice,
+        payload: { name: "Kids", parental: { isKidsProfile: true } },
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json().code).toBe("last_grown_up_profile");
+      expect(prismaMock.profile.create).not.toHaveBeenCalled();
     });
 
     it("saves kids rules a TV changed later than the website's", async () => {

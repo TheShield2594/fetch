@@ -6,6 +6,7 @@ import { BrandMark, BrandWordmark } from "./BrandMark";
 import { healthDotClass } from "./settings/health";
 import { listTint, orderListsForRail, railSources } from "./sidebar-data";
 import { useCachedState } from "../hooks/useCachedState";
+import { isFresh } from "../utils/dataCache";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { useIsKidsProfile } from "../hooks/useProfile";
@@ -164,6 +165,8 @@ export function Sidebar({
 
   useEffect(() => {
     if (!railVisible) return;
+    // The Lists page or a nav-link warm-up answered this moments ago (#976).
+    if (isFresh("lists:all")) return;
     const controller = new AbortController();
     // Silent on failure: the rail is chrome, and a column of lists that failed
     // to load should be an absent section, not an error message parked beside

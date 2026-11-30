@@ -18,8 +18,8 @@ import javax.inject.Singleton
 
 /**
  * Fills a collection row from one of the active profile's lists on the Fetch website, the
- * source that lets a list made on the website become a row without Trakt. The whole list is
- * one page; lists are personal-sized.
+ * source that lets a list made on the website become a row without Trakt. The row follows the
+ * list's own order on the website, read a page at a time (see [FetchWebsiteClient.listMetas]).
  */
 @Singleton
 class FetchListSourceResolver @Inject constructor(

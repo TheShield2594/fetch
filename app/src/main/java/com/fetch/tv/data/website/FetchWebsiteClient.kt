@@ -473,18 +473,24 @@ class FetchWebsiteClient internal constructor(
         }
     }
 
-    /** A page of one of the profile's website lists, for a collection row. */
+    /**
+     * One type's titles from one of the profile's website lists, for a collection row, in the
+     * list's own order ("My order" on the website). Paged, so a list longer than one page is
+     * not cut off at it; up to [MAX_LIST_ROW_PAGES] pages.
+     */
     internal suspend fun listMetas(
         profileId: String,
         profileToken: String?,
         listId: String,
         type: String
-    ): List<WebsiteMeta> = authed(
-        "stremio/list/$listId?type=$type&limit=100&profileId=$profileId",
-        profileId = profileId,
-        profileToken = profileToken
-    ).use { response ->
-        json.decodeFromString(WebsiteMetasBody.serializer(), response.body?.string().orEmpty()).metas
+    ): List<WebsiteMeta> = pageBySkip<WebsiteMeta>(LIST_ROW_PAGE_SIZE, MAX_LIST_ROW_PAGES, key = { it.id }) { skip ->
+        authed(
+            "stremio/list/$listId?type=$type&limit=$LIST_ROW_PAGE_SIZE&skip=$skip&profileId=$profileId",
+            profileId = profileId,
+            profileToken = profileToken
+        ).use { response ->
+            json.decodeFromString(WebsiteMetasBody.serializer(), response.body?.string().orEmpty()).metas
+        }
     }
 
     // ─── Stats and calendar ───
@@ -604,6 +610,39 @@ class FetchWebsiteClient internal constructor(
         /** The website's largest list page; a list longer than [MAX_LIST_PAGES] of them is cut off. */
         private const val LIST_PAGE_SIZE = 500
         private const val MAX_LIST_PAGES = 20
+
+        /** The website's largest catalog page, and how many of them a list row reads at most. */
+        private const val LIST_ROW_PAGE_SIZE = 200
+        private const val MAX_LIST_ROW_PAGES = 10
+
+        /**
+         * Every item of an offset-paged collection: [fetchPage] is asked for the page starting at
+         * each skip in turn, until a short page, [maxPages] pages, or a page with nothing new.
+         * The last guards against a server that predates `skip` and answers every request with
+         * the first page: that page is kept once and the paging stops. Items are de-duplicated by
+         * [key], first occurrence kept, so a list edited between two requests repeats nothing.
+         */
+        internal suspend fun <T> pageBySkip(
+            pageSize: Int,
+            maxPages: Int,
+            key: (T) -> Any,
+            fetchPage: suspend (skip: Int) -> List<T>
+        ): List<T> {
+            val seen = HashSet<Any>()
+            val items = mutableListOf<T>()
+            for (page in 0 until maxPages) {
+                val batch = fetchPage(page * pageSize)
+                var added = 0
+                for (item in batch) {
+                    if (seen.add(key(item))) {
+                        items += item
+                        added += 1
+                    }
+                }
+                if (batch.size < pageSize || added == 0) break
+            }
+            return items
+        }
 
         /** The furthest ahead the website's calendar looks. */
         const val MAX_CALENDAR_DAYS = 90

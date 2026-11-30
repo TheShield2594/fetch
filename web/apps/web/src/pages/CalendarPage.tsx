@@ -16,6 +16,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
+import { calendarAgendaCacheKey } from "../utils/routePrefetch";
 import { SECTION_TITLE, KICKER, MICRO_LABEL } from "../components/typography";
 import {
   calendarEntryBadge,
@@ -378,9 +379,11 @@ export function CalendarPage() {
     view === "month" ? new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate() + 2 : agendaDays;
 
   // Keyed by the question, because seeding one window's answer into another's
-  // view would paint the wrong thing for a frame.
+  // view would paint the wrong thing for a frame. The agenda's question
+  // includes the day it starts on: across midnight the same range is a new
+  // window, and a fresh answer for yesterday's must not stand in for it.
   const [entries, setEntries, entriesMeta] = useCachedState<CalendarEntry[]>(
-    queryStart ? `calendar:entries:month:${queryStart}` : `calendar:entries:${queryDays}`,
+    queryStart ? `calendar:entries:month:${queryStart}` : calendarAgendaCacheKey(queryDays, today),
     []
   );
   const [loading, setLoading] = useState(!entriesMeta.hadCachedValue);
@@ -414,9 +417,20 @@ export function CalendarPage() {
 
   // `today` is a dependency for the agenda, whose window starts today and so
   // moves at midnight without the range changing.
+  //
+  // A window answered moments ago — by this page, or by the nav link's warm-up
+  // (utils/routePrefetch) — is not asked again (#976).
+  const { isFresh: entriesFresh } = entriesMeta;
   useEffect(() => {
+    if (entriesFresh()) {
+      // Supersede anything still in flight for a window just left.
+      latestLoad.current++;
+      setLoading(false);
+      setError(null);
+      return;
+    }
     void load(queryDays, queryStart);
-  }, [queryDays, queryStart, today, load]);
+  }, [queryDays, queryStart, today, load, entriesFresh]);
 
   // The day list belongs to one month cell; leaving that grid — by paging
   // months or switching view — leaves it behind too.

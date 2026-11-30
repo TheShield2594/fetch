@@ -22,12 +22,15 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -525,6 +528,197 @@ class DiscoverViewModelTest {
         assertNotNull(state.results.firstOrNull())
     }
 
+    // Catalog observation and rebuilds (review fixes)
+
+    @Test
+    fun `Retry after a failed addon read follows addon changes again, with one observer`() = runTest(mainDispatcher.dispatcher) {
+        var fail = true
+        var collectors = 0
+        val installed = MutableStateFlow(addonsOf(catalog("films")))
+        val addons = flow {
+            if (fail) throw IllegalStateException("database closed")
+            collectors++
+            try {
+                emitAll(installed)
+            } finally {
+                collectors--
+            }
+        }
+        val catalogs = FakeCatalogs()
+        val viewModel = newViewModel(catalogs, emptyList(), addons = addons)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.loading)
+
+        fail = false
+        viewModel.onEvent(DiscoverEvent.Retry)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.error)
+        assertEquals(1, viewModel.uiState.value.catalogs.size)
+        assertEquals(1, collectors)
+
+        // The observer is back: a later addon change is rebuilt.
+        installed.value = addonsOf(catalog("films"), catalog("more"))
+        advanceUntilIdle()
+        assertEquals(listOf("films", "more"), viewModel.uiState.value.catalogs.map { it.catalogId })
+        assertTrue(catalogs.requests("more") > 0)
+
+        // Retry with catalogs on screen doesn't start a second observer.
+        viewModel.onEvent(DiscoverEvent.Retry)
+        advanceUntilIdle()
+        assertEquals(1, collectors)
+    }
+
+    @Test
+    fun `an addon list that arrives during the first load is the one applied`() = runTest(mainDispatcher.dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val store = selectionStore(storedType = null)
+        coEvery { store.getSelectedType() } coAnswers {
+            gate.await()
+            null
+        }
+        val installed = MutableStateFlow(addonsOf(catalog("films")))
+        val catalogs = FakeCatalogs()
+        val viewModel = newViewModel(catalogs, emptyList(), selectionStore = store, addons = installed)
+        viewModel.ensureLoaded()
+        runCurrent()
+
+        // Still reading the stored selection when the list changes.
+        installed.value = addonsOf(catalog("films"), catalog("more"))
+        runCurrent()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("films", "more"), state.catalogs.map { it.catalogId })
+        assertEquals(2, state.sourceCount)
+        assertTrue(catalogs.requests("more") > 0)
+        assertFalse(state.loading)
+    }
+
+    @Test
+    fun `a stored type that can't be read opens on movies instead of loading forever`() = runTest(mainDispatcher.dispatcher) {
+        val store = selectionStore(storedType = null)
+        coEvery { store.getSelectedType() } throws java.io.IOException("disk")
+        val viewModel = newViewModel(
+            FakeCatalogs(),
+            listOf(catalog("shows", ContentType.SERIES), catalog("films", ContentType.MOVIE)),
+            selectionStore = store
+        )
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.initialized)
+        assertFalse(state.loading)
+        assertEquals("movie", state.selectedType)
+        assertTrue(state.results.isNotEmpty())
+    }
+
+    @Test
+    fun `a rebuild keeps live filters for the same type and uses the new type's saved ones after a type change`() =
+        runTest(mainDispatcher.dispatcher) {
+            val store = selectionStore(
+                storedType = null,
+                filtersByType = mapOf("series" to StoredDiscoverFilters(minRating = 7, genre = "Drama"))
+            )
+            val films = catalog("films", ContentType.MOVIE)
+            val shows = catalog("shows", ContentType.SERIES, genres = listOf("Drama"))
+            val installed = MutableStateFlow(addonsOf(films, shows))
+            val viewModel = newViewModel(FakeCatalogs(), emptyList(), selectionStore = store, addons = installed)
+            viewModel.ensureLoaded()
+            advanceUntilIdle()
+            val years = DiscoverYearRange(2020, 2029)
+            viewModel.onEvent(DiscoverEvent.SelectYearRange(years))
+            advanceUntilIdle()
+
+            // Same type: the filters on screen stay.
+            installed.value = addonsOf(films, catalog("more"), shows)
+            advanceUntilIdle()
+            assertEquals("movie", viewModel.uiState.value.selectedType)
+            assertEquals(DiscoverFilters(yearRange = years), viewModel.uiState.value.filters)
+
+            // The last movie catalogs removed: Series opens with what was saved for Series.
+            installed.value = addonsOf(shows)
+            advanceUntilIdle()
+            val state = viewModel.uiState.value
+            assertEquals("series", state.selectedType)
+            assertEquals(DiscoverFilters(minRating = 7), state.filters)
+            assertEquals("Drama", state.selectedGenre)
+        }
+
+    @Test
+    fun `a filter set while a type's saved filters are read is not overwritten`() = runTest(mainDispatcher.dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val store = selectionStore(storedType = null)
+        coEvery { store.getFilters("series") } coAnswers {
+            gate.await()
+            StoredDiscoverFilters(minRating = 7)
+        }
+        val viewModel = newViewModel(
+            FakeCatalogs(),
+            listOf(catalog("films", ContentType.MOVIE), catalog("shows", ContentType.SERIES)),
+            selectionStore = store
+        )
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+
+        viewModel.onEvent(DiscoverEvent.SelectType("series"))
+        runCurrent()
+        viewModel.onEvent(DiscoverEvent.SelectMinRating(5))
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("series", state.selectedType)
+        assertEquals(5, state.filters.minRating)
+        assertTrue(state.results.all { it.id.startsWith("shows-") })
+    }
+
+    @Test
+    fun `the Trending shelf goes when the last catalogs go, and comes back with them`() = runTest(mainDispatcher.dispatcher) {
+        val installed = MutableStateFlow(addonsOf(catalog("popular")))
+        val viewModel = newViewModel(FakeCatalogs(), emptyList(), addons = installed)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.trending)
+
+        installed.value = emptyList()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.catalogs.isEmpty())
+        assertNull(viewModel.uiState.value.trending)
+
+        installed.value = addonsOf(catalog("popular"))
+        advanceUntilIdle()
+        assertNotNull("its keys were cleared, so it loads again", viewModel.uiState.value.trending)
+    }
+
+    @Test
+    fun `a failed rebuild after a required argument changes does not page with the old one`() = runTest(mainDispatcher.dispatcher) {
+        val catalogs = FakeCatalogs()
+        val installed = MutableStateFlow(addonsOf(requiring("films", "region", "us")))
+        val viewModel = newViewModel(catalogs, emptyList(), addons = installed)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.results.isNotEmpty())
+        val before = catalogs.log.size
+
+        // Same catalog, now browsed for another region; the refetch fails everywhere.
+        catalogs.failAll = true
+        installed.value = addonsOf(requiring("films", "region", "uk"))
+        advanceUntilIdle()
+        assertNotNull("the old grid's cursors are not put back", viewModel.uiState.value.error)
+
+        catalogs.failAll = false
+        viewModel.onEvent(DiscoverEvent.LoadNextResults)
+        advanceUntilIdle()
+        val after = catalogs.log.drop(before)
+        assertTrue(after.isNotEmpty())
+        assertTrue(after.all { it.extraArgs["region"] == "uk" })
+        assertEquals(0, after.last().skip)
+    }
+
     // Fixture
 
     private class Request(val catalogId: String, val skip: Int, val extraArgs: Map<String, String>)
@@ -533,6 +727,8 @@ class DiscoverViewModelTest {
     private class FakeCatalogs : CatalogRepository {
         val log = mutableListOf<Request>()
         val pages = mutableMapOf<String, PageFn>()
+        /** While set, every catalog answers with an error. */
+        var failAll = false
         private val default = paged(pageSize = 50, pages = 10)
 
         fun requests(catalogId: String): Int = log.count { it.catalogId == catalogId }
@@ -553,18 +749,42 @@ class DiscoverViewModelTest {
         ): Flow<NetworkResult<CatalogRow>> = flow {
             emit(NetworkResult.Loading)
             log += Request(catalogId, skip, extraArgs)
-            emit((pages[catalogId] ?: default)(catalogId, skip))
+            emit(if (failAll) NetworkResult.Error("offline") else (pages[catalogId] ?: default)(catalogId, skip))
         }
     }
 
-    private class FixedAddonRepository(private val addons: List<Addon>) : AddonRepository {
-        override fun getInstalledAddons(): Flow<List<Addon>> = flowOf(addons)
+    private class FlowAddonRepository(private val addons: Flow<List<Addon>>) : AddonRepository {
+        override fun getInstalledAddons(): Flow<List<Addon>> = addons
         override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> = error("unused")
         override suspend fun addAddon(url: String) = error("unused")
         override suspend fun removeAddon(url: String) = error("unused")
         override suspend fun setAddonOrder(urls: List<String>) = error("unused")
         override suspend fun setAddonEnabled(url: String, enabled: Boolean) = error("unused")
     }
+
+    /** One addon at [BASE_URL] with [descriptors]; none at all when there are no descriptors. */
+    private fun addonsOf(vararg descriptors: CatalogDescriptor): List<Addon> =
+        if (descriptors.isEmpty()) emptyList() else listOf(
+            Addon(
+                id = "addon",
+                name = "Addon",
+                version = "1",
+                description = null,
+                logo = null,
+                baseUrl = BASE_URL,
+                catalogs = descriptors.toList(),
+                types = descriptors.map { it.type }.distinct(),
+                resources = emptyList()
+            )
+        )
+
+    /** A catalog that requires [name], with [value] as its only option. */
+    private fun requiring(id: String, name: String, value: String) = CatalogDescriptor(
+        type = ContentType.MOVIE,
+        id = id,
+        name = id,
+        extra = listOf(CatalogExtra(name = name, isRequired = true, options = listOf(value)))
+    )
 
     private fun catalog(id: String, type: ContentType = ContentType.MOVIE, genres: List<String>? = null) =
         CatalogDescriptor(
@@ -589,21 +809,11 @@ class DiscoverViewModelTest {
         descriptors: List<CatalogDescriptor>,
         storedType: String? = null,
         selectionStore: DiscoverSelectionDataStore = selectionStore(storedType),
-        watchedMovies: Flow<Set<String>> = flowOf(emptySet())
+        watchedMovies: Flow<Set<String>> = flowOf(emptySet()),
+        /** The installed addons as a flow, for tests that change them; [descriptors] otherwise. */
+        addons: Flow<List<Addon>>? = null
     ): DiscoverViewModel {
-        val addons = if (descriptors.isEmpty()) emptyList() else listOf(
-            Addon(
-                id = "addon",
-                name = "Addon",
-                version = "1",
-                description = null,
-                logo = null,
-                baseUrl = BASE_URL,
-                catalogs = descriptors,
-                types = descriptors.map { it.type }.distinct(),
-                resources = emptyList()
-            )
-        )
+        val installed = addons ?: flowOf(addonsOf(*descriptors.toTypedArray()))
         val layoutPreferences = mockk<LayoutPreferenceDataStore> {
             every { posterCardWidthDp } returns flowOf(126)
             every { posterLabelsEnabled } returns flowOf(true)
@@ -617,7 +827,7 @@ class DiscoverViewModelTest {
             every { fullyWatchedSeriesIds } returns MutableStateFlow(emptySet())
         }
         return DiscoverViewModel(
-            addonRepository = FixedAddonRepository(addons),
+            addonRepository = FlowAddonRepository(installed),
             catalogRepository = catalogs,
             serverCatalog = mockk { every { searchAddons } returns flowOf(emptyList()) },
             metaRepository = mockk(relaxed = true),

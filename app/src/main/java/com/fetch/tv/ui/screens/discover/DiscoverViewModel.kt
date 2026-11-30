@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -153,7 +152,15 @@ class DiscoverViewModel @Inject constructor(
 
     private var fetchJob: Job? = null
     private var filtersJob: Job? = null
+    /** The one observer of the browsable catalogs; Retry starts it again after a failed read. */
+    private var catalogsJob: Job? = null
     private var hideUnreleasedContent = false
+
+    /**
+     * Goes up on every change to the type, genre or filters, so a stored selection read in the
+     * background is applied only when nothing was changed while it was read.
+     */
+    private var selectionRevision = 0L
 
     /** Type and catalog the Trending shelf was last loaded for, so a filter change doesn't refetch it. */
     private var trendingKey: List<String>? = null
@@ -179,20 +186,6 @@ class DiscoverViewModel @Inject constructor(
         }
         viewModelScope.launch {
             watchedSeriesIds.drop(1).collect { refilterForWatched() }
-        }
-        // Addons or media-server catalogs installed, removed, enabled or reordered reach Discover
-        // without a restart (#845): a changed list of browsable catalogs is rebuilt and reloaded,
-        // keeping the type, genre and filters where they still apply.
-        viewModelScope.launch {
-            browsableAddons()
-                .map { addons -> buildCatalogs(addons) }
-                .distinctUntilChanged()
-                .catch { /* Keep what is on screen; Retry reads the addons again. */ }
-                .collectLatest { catalogs ->
-                    if (!paging.value.catalogsLoaded) return@collectLatest
-                    if (catalogs == _uiState.value.catalogs) return@collectLatest
-                    applyCatalogs(catalogs)
-                }
         }
         viewModelScope.launch {
             combine(
@@ -232,7 +225,7 @@ class DiscoverViewModel @Inject constructor(
         val state = _uiState.value
         if (state.loading) return
         if (!state.initialized) {
-            viewModelScope.launch { loadCatalogs() }
+            observeCatalogs()
             return
         }
         if (allowRefresh && resultsStale() && fetchJob?.isActive != true) {
@@ -258,8 +251,10 @@ class DiscoverViewModel @Inject constructor(
             DiscoverEvent.LoadNextResults -> loadNextResults()
             // With no catalogs (their load failed), Retry reads the addons again (#845).
             DiscoverEvent.Retry -> if (_uiState.value.catalogs.isEmpty()) {
-                if (!_uiState.value.loading) viewModelScope.launch { loadCatalogs() }
+                if (!_uiState.value.loading) observeCatalogs()
             } else {
+                // A failed addon read ended the observer; from now on it follows addon changes again.
+                if (catalogsJob?.isActive != true) observeCatalogs()
                 fetchContent(reset = true)
             }
         }
@@ -280,25 +275,41 @@ class DiscoverViewModel @Inject constructor(
             serverCatalog.searchAddons
         ) { installed, server -> installed + server }
 
-    private suspend fun loadCatalogs() {
-        _uiState.update { it.copy(loading = true, error = null) }
-        val addons = try {
-            browsableAddons().first()
-        } catch (error: CancellationException) {
-            _uiState.update { it.copy(loading = false) }
-            throw error
-        } catch (_: Exception) {
-            // A failed read is an error with Retry, not "no catalogs installed" (#845).
-            _uiState.update {
-                it.copy(
-                    initialized = true,
-                    loading = false,
-                    error = errorWithFix(R.string.search_error_load_addons_failed, R.string.error_state_fix_retry_soon)
-                )
+    /**
+     * Loads the catalogs and follows them from then on: addons or media-server catalogs installed,
+     * removed, enabled or reordered reach Discover without a restart (#845), keeping the type,
+     * genre and filters where they still apply. One observer runs at a time; starting it again
+     * (Retry) replaces the last. A list that arrives while the previous one is still being applied
+     * replaces it, so the newest list is the one that ends up on screen.
+     */
+    private fun observeCatalogs() {
+        catalogsJob?.cancel()
+        if (!paging.value.catalogsLoaded) _uiState.update { it.copy(loading = true, error = null) }
+        catalogsJob = viewModelScope.launch {
+            try {
+                browsableAddons()
+                    .map { addons -> buildCatalogs(addons) }
+                    .distinctUntilChanged()
+                    .collectLatest { catalogs ->
+                        if (paging.value.catalogsLoaded && catalogs == _uiState.value.catalogs) return@collectLatest
+                        applyCatalogs(catalogs)
+                    }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Once loaded, what is on screen stays and Retry starts the observer again. Before
+                // that, a failed read is an error with Retry, not "no catalogs installed".
+                if (!paging.value.catalogsLoaded) {
+                    _uiState.update {
+                        it.copy(
+                            initialized = true,
+                            loading = false,
+                            error = errorWithFix(R.string.search_error_load_addons_failed, R.string.error_state_fix_retry_soon)
+                        )
+                    }
+                }
             }
-            return
         }
-        applyCatalogs(buildCatalogs(addons))
     }
 
     private fun buildCatalogs(addons: List<Addon>): List<DiscoverCatalog> =
@@ -342,24 +353,33 @@ class DiscoverViewModel @Inject constructor(
     private suspend fun applyCatalogs(catalogs: List<DiscoverCatalog>) {
         val previousType = _uiState.value.selectedType
         val previousGenre = _uiState.value.selectedGenre
+        // A store that can't be read opens on the type on screen, else movies.
+        val preferredType = com.fetch.tv.core.util.runSuspendCatching {
+            discoverSelectionDataStore.getSelectedType()
+        }.getOrNull()
         val selectedType = resolveDiscoverType(
             types = discoverTypes(catalogs),
-            preferredType = discoverSelectionDataStore.getSelectedType(),
+            preferredType = preferredType,
             currentType = _uiState.value.selectedType
         ) ?: "movie"
-        // The filters and genre last used for this type on this profile (#851, #857), the first
-        // time Discover loads; the genre only when the catalogs still offer it.
+        // The filters and genre last used for this type on this profile (#851, #857): the first
+        // time Discover loads, and when a rebuild changes the type (the last catalog of the old
+        // type removed). A rebuild for the same type keeps the ones on screen. The genre only when
+        // the catalogs still offer it.
         val loadedBefore = paging.value.catalogsLoaded
         val stored = com.fetch.tv.core.util.runSuspendCatching { discoverSelectionDataStore.getFilters(selectedType) }.getOrNull()
-        val storedFilters = if (loadedBefore) {
+        val keepLive = loadedBefore && selectedType == _uiState.value.selectedType
+        val storedFilters = if (keepLive) {
             _uiState.value.filters
         } else {
             stored?.toDiscoverFilters() ?: DiscoverFilters()
         }
-        val keptGenre = (_uiState.value.selectedGenre ?: stored?.genre)?.takeIf { genre ->
-            discoverGenres(catalogs, selectedType).any { it.equals(genre, ignoreCase = true) }
+        val genre = if (keepLive) _uiState.value.selectedGenre ?: stored?.genre else stored?.genre
+        val keptGenre = genre?.takeIf { g ->
+            discoverGenres(catalogs, selectedType).any { it.equals(g, ignoreCase = true) }
         }
 
+        selectionRevision++
         _uiState.update {
             it.copy(
                 catalogs = catalogs,
@@ -389,11 +409,13 @@ class DiscoverViewModel @Inject constructor(
         val offered = discoverGenres(state.catalogs, type)
         fun offeredGenre(genre: String?) = genre?.takeIf { g -> offered.any { it.equals(g, ignoreCase = true) } }
         _uiState.update { it.copy(selectedType = type, selectedGenre = offeredGenre(state.selectedGenre)) }
+        val revision = ++selectionRevision
         filtersJob?.cancel()
         filtersJob = viewModelScope.launch {
-            discoverSelectionDataStore.setSelectedType(type)
+            com.fetch.tv.core.util.runSuspendCatching { discoverSelectionDataStore.setSelectedType(type) }
             val stored = com.fetch.tv.core.util.runSuspendCatching { discoverSelectionDataStore.getFilters(type) }.getOrNull()
-            if (stored != null && _uiState.value.selectedType == type) {
+            // A filter, genre or type picked while the store was read wins over what it holds.
+            if (stored != null && selectionRevision == revision) {
                 updatePaging { it.copy(unproductiveRounds = 0).withoutSortedBatches() }
                 _uiState.update { it.copy(filters = stored.toDiscoverFilters(), selectedGenre = offeredGenre(stored.genre)) }
             }
@@ -404,6 +426,7 @@ class DiscoverViewModel @Inject constructor(
     private fun selectGenre(genre: String?) {
         val normalized = genre?.takeIf { it.isNotBlank() }
         if (normalized == _uiState.value.selectedGenre) return
+        selectionRevision++
         _uiState.update { it.copy(selectedGenre = normalized) }
         saveFilters(_uiState.value.filters)
         fetchContent(reset = true)
@@ -425,6 +448,7 @@ class DiscoverViewModel @Inject constructor(
             updateFilters { DiscoverFilters() }
             return
         }
+        selectionRevision++
         updatePaging { it.copy(unproductiveRounds = 0).withoutSortedBatches() }
         _uiState.update { it.copy(selectedGenre = null, filters = DiscoverFilters(), sortedTitleCount = 0) }
         saveFilters(DiscoverFilters())
@@ -461,6 +485,7 @@ class DiscoverViewModel @Inject constructor(
         val current = _uiState.value.filters
         val next = transform(current)
         if (next == current) return
+        selectionRevision++
         val reset = updatePaging { it.copy(unproductiveRounds = 0).withoutSortedBatches() }
         saveFilters(next)
         val state = _uiState.value
@@ -576,7 +601,12 @@ class DiscoverViewModel @Inject constructor(
                         unratedSourceCount = 0
                     )
                 }
-                if (sources.isEmpty()) return@launch
+                if (sources.isEmpty()) {
+                    // Nothing to page, but the Trending shelf still follows the type: cleared, its
+                    // job and keys with it, when the type has no trending catalog any more.
+                    refreshTrending()
+                    return@launch
+                }
             }
 
             if (reset) refreshTrending(force = keepGrid)
@@ -676,6 +706,13 @@ class DiscoverViewModel @Inject constructor(
      * of one addon share its id, so the URL is part of it.
      */
     private fun DiscoverCatalog.sourceIdentity() = listOf(addonBaseUrl, addonId, type, catalogId)
+
+    /**
+     * What a cursor's requests depend on: the catalog, the arguments it is always browsed with and
+     * how it pages. A cursor saved for one declaration is wrong for another with the same identity.
+     */
+    private fun DiscoverCatalog.browseDeclaration(): List<Any?> =
+        sourceIdentity() + listOf(genreRequired, defaultGenre, requiredExtraArgs, supportsSkip, skipStep)
 
     /**
      * Puts back the paging state and grid a failed refetch replaced. Filters or Hide unreleased
@@ -795,11 +832,12 @@ class DiscoverViewModel @Inject constructor(
         val allFailed = successes == 0
         if (keptGrid != null) updatePaging { it.copy(refreshSnapshot = null) }
         // A refetch that failed everywhere keeps the grid it was refreshing (#845), but only for
-        // the same catalogs: after an addon change the old cursors could page a removed catalog,
-        // so a failed rebuild shows the error with Retry instead.
+        // the same catalogs, in the same order and browsed the same way: after an addon change the
+        // old cursors could page a removed catalog or send an outdated required argument, so a
+        // failed rebuild shows the error with Retry instead.
         if (keptGrid != null && allFailed &&
-            keptGrid.paging.cursors.mapTo(HashSet()) { it.catalog.sourceIdentity() } ==
-            cursors.mapTo(HashSet()) { it.catalog.sourceIdentity() }
+            keptGrid.paging.cursors.map { it.catalog.browseDeclaration() } ==
+            cursors.map { it.catalog.browseDeclaration() }
         ) {
             restoreSnapshot(keptGrid)
             return false

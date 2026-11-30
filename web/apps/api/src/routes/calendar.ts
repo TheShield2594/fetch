@@ -25,12 +25,14 @@ const calendarRoutes: FastifyPluginAsync = async (app) => {
 
   /*
    * `days` days from `start` (YYYY-MM-DD, default today), both ends inclusive.
-   * The window is at most 90 days long and starts no more than ~13 months
+   * The window is at most 92 days long — the website's longest agenda, 90 days,
+   * asked from the reader's yesterday with a day's margin at the far end — and
+   * starts no more than ~13 months
    * either side of today:
    * the month grid pages back through what has aired as well as forward.
    */
   app.get<{ Querystring: { days?: string; start?: string } }>("/calendar", async (request, reply) => {
-    const days = Math.min(Math.max(Number(request.query.days) || 30, 1), 90);
+    const days = Math.min(Math.max(Number(request.query.days) || 30, 1), 92);
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     let start = today;

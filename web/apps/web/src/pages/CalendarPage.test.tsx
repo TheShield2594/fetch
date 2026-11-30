@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEntry } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { CalendarPage } from "./CalendarPage";
+import { agendaWindow } from "../utils/calendarDate";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -215,12 +216,22 @@ describe("CalendarPage agenda", () => {
     expect(screen.queryByText(/what happens in severance/i)).not.toBeInTheDocument();
   });
 
+  it("asks from the reader's own date, not the server's UTC midnight", async () => {
+    renderPage();
+    await waitFor(() => expect(getCalendar).toHaveBeenCalled());
+
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const key = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+    expect(getCalendar).toHaveBeenCalledWith(32, key);
+  });
+
   it("keeps the range in the URL", async () => {
     const user = userEvent.setup();
     renderPage("/calendar?days=60");
 
     expect(await screen.findByRole("button", { name: "60 days" })).toHaveAttribute("aria-pressed", "true");
-    expect(getCalendar).toHaveBeenCalledWith(60, undefined);
+    expect(getCalendar).toHaveBeenCalledWith(62, agendaWindow(60).start);
 
     await user.click(screen.getByRole("button", { name: "14 days" }));
     expect(currentSearch()).toBe("?days=14");

@@ -97,9 +97,14 @@ export function UpcomingTimeline({
   // sorts by air date, but an entry's local day comes from its air instant
   // where one is known, and the two orders can disagree across a midnight.
   const byDay = new Map<string, { time: number; label: string; entries: CalendarEntry[] }>();
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   for (const entry of entries) {
     const day = calendarEntryDay(entry);
     const time = day.getTime();
+    // The window is asked for from the day before (so tonight is never lost to
+    // the server's UTC midnight); what aired before today here isn't upcoming.
+    if (time < startOfToday) continue;
     const key = Number.isNaN(time) ? "unknown" : day.toDateString();
     const group = byDay.get(key);
     if (group) group.entries.push(entry);

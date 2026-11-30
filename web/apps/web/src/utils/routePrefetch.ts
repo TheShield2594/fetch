@@ -95,7 +95,9 @@ const ROUTE_DATA_WARMERS: Record<string, (scope: string) => Promise<void>> = {
     const { api } = await import("../api");
     // The key is taken before the request, for the day the request is asked on.
     const key = calendarAgendaCacheKey(30);
-    const { calendar } = await api.getCalendar(30);
+    const { agendaWindow } = await import("./calendarDate");
+    const range = agendaWindow(30);
+    const { calendar } = await api.getCalendar(range.days, range.start);
     writeCacheForScope(scope, key, calendar ?? []);
   },
   // Unfiltered, which is the filter the page opens with — hence the `:all`. Any

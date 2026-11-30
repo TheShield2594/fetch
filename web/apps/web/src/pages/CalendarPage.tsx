@@ -17,6 +17,7 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
 import { calendarAgendaCacheKey } from "../utils/routePrefetch";
+import { agendaWindow } from "../utils/calendarDate";
 import { SECTION_TITLE, KICKER, MICRO_LABEL } from "../components/typography";
 import {
   calendarEntryBadge,
@@ -373,17 +374,21 @@ export function CalendarPage() {
   // 01:00 UTC belongs on the 1st for a reader in Europe — without the margin
   // neither month would show it. The grid draws only the month's own days.
   const monthKey = monthParam(monthCursor);
+  // The agenda sends the reader's own date too (see `agendaWindow`): left to
+  // the server, "today" began at UTC midnight and evening viewers west of UTC
+  // lost tonight's episodes.
+  const agenda = agendaWindow(agendaDays, today);
   const queryStart =
-    view === "month" ? dateKey(new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 0)) : undefined;
+    view === "month" ? dateKey(new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 0)) : agenda.start;
   const queryDays =
-    view === "month" ? new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate() + 2 : agendaDays;
+    view === "month" ? new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate() + 2 : agenda.days;
 
   // Keyed by the question, because seeding one window's answer into another's
   // view would paint the wrong thing for a frame. The agenda's question
   // includes the day it starts on: across midnight the same range is a new
   // window, and a fresh answer for yesterday's must not stand in for it.
   const [entries, setEntries, entriesMeta] = useCachedState<CalendarEntry[]>(
-    queryStart ? `calendar:entries:month:${queryStart}` : calendarAgendaCacheKey(queryDays, today),
+    view === "month" ? `calendar:entries:month:${queryStart}` : calendarAgendaCacheKey(agendaDays, today),
     []
   );
   const [loading, setLoading] = useState(!entriesMeta.hadCachedValue);

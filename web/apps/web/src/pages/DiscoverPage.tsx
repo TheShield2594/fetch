@@ -39,6 +39,7 @@ import { NowPlayingList } from "../components/discover/NowPlayingList";
 import { NowWatchingHero } from "../components/discover/NowWatchingHero";
 import { UpcomingTimeline } from "../components/discover/UpcomingTimeline";
 import { shelfEntryFromSeriesProgress } from "./shelf";
+import { agendaWindow } from "../utils/calendarDate";
 
 /*
  * Discover: things the viewer has not seen.
@@ -222,7 +223,11 @@ export function DiscoverPage() {
   const calendar = useDiscoverSection<CalendarEntry[], { calendar: CalendarEntry[] }>(
     "dash:calendar",
     [],
-    useCallback(() => api.getCalendar(14), []),
+    useCallback(() => {
+      // From the reader's own date, not the server's UTC midnight (#985).
+      const range = agendaWindow(14);
+      return api.getCalendar(range.days, range.start);
+    }, []),
     { apply: (res, set) => set(res.calendar ?? []) },
   );
 

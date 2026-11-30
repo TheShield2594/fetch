@@ -60,10 +60,15 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       # Everything is built before the emulator starts, so emulator time is test time.
-      - name: Build APKs
+      # Two Gradle runs, not one: R8, release lint and APK packaging running side by side exhaust
+      # the runner's heap. ci.yml builds the release APK in a job of its own for the same reason.
+      - name: Build debug and test APKs
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Build release APK
         env:
           CI_USE_DEBUG_SIGNING: "true"
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+        run: ./gradlew --no-daemon :app:assembleRelease
 
       # Audio stays on (no -noaudio): the IAMF test plays its sample through an AudioTrack.
       - name: Native smoke on ${{ matrix.page }} pages

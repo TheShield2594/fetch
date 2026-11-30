@@ -25,6 +25,7 @@ import {
   PASSWORD_INPUT_CLASS as INPUT_CLASS,
   PasswordField,
 } from "../components/PasswordField";
+import { formatCountdown, useCountdown } from "../hooks/useCountdown";
 
 type Step = "account" | "profile" | "tmdb" | "history" | "tv" | "done";
 
@@ -39,6 +40,32 @@ export const WIZARD_STEPS: Step[] = ["account", "profile", "tmdb", "history", "t
 export function previousStep(step: Step): Step | null {
   const index = WIZARD_STEPS.indexOf(step);
   return index > 0 ? (WIZARD_STEPS[index - 1] ?? null) : null;
+}
+
+/** When a sign-in failure is a lockout with a known wait, the moment it ends. */
+function lockoutEnd(err: unknown): number | null {
+  return err instanceof ApiError && err.status === 429 && err.retryAfterSec ? Date.now() + err.retryAfterSec * 1000 : null;
+}
+
+/**
+ * "Too many tries" with the time left, ticking, as the PIN prompt shows it, in
+ * place of a fixed "try again later" (#1160). Renders nothing, and calls
+ * `onExpired`, once the wait is over.
+ */
+function SignInLockout({ until, onExpired }: { until: number; onExpired: () => void }) {
+  const left = useCountdown(until);
+  useEffect(() => {
+    if (left === 0) onExpired();
+  }, [left, onExpired]);
+  if (left === 0) return null;
+  return (
+    <p role="status" className="flex items-center gap-2 text-sm text-danger">
+      <AlertCircle size={16} aria-hidden="true" />
+      <span>
+        Too many tries. Try again in <span className="font-semibold tabular-nums">{formatCountdown(left)}</span>.
+      </span>
+    </p>
+  );
 }
 
 function BackButton({ onBack }: { onBack: () => void }) {
@@ -195,6 +222,8 @@ function AccountStep({
   const [confirm, setConfirm] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const clearLockout = useCallback(() => setLockedUntil(null), []);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<AccountField, string>>>({});
   // Set once the password was right on an account with two-factor sign-in on:
   // the form then asks for the code instead.
@@ -255,6 +284,11 @@ function AccountStep({
       }
       onSignedIn(result, password);
     } catch (err) {
+      const lockedOutUntil = lockoutEnd(err);
+      if (lockedOutUntil !== null) {
+        setLockedUntil(lockedOutUntil);
+        return;
+      }
       if (mode === "bootstrap" && err instanceof ApiError && err.status === 401) {
         setError("That API token was rejected by the server. Double-check it and try again.");
       } else {
@@ -337,7 +371,8 @@ function AccountStep({
       {error && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}
-      <button type="submit" disabled={submitting} className="btn-primary btn-lg w-full">
+      {lockedUntil !== null && <SignInLockout key={lockedUntil} until={lockedUntil} onExpired={clearLockout} />}
+      <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
         {submitting ? <><Loader2 size={16} className="animate-spin" /> Working…</> : <>{copy.submit} <ArrowRight size={16} /></>}
       </button>
       {mode === "login" && (
@@ -373,6 +408,8 @@ function SecondFactorStep({
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const clearLockout = useCallback(() => setLockedUntil(null), []);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -397,6 +434,12 @@ function SecondFactorStep({
     } catch (err) {
       if (err instanceof ApiError && err.code === "totp_challenge_invalid") {
         onRestart("Sign-in timed out. Enter your password again.");
+        return;
+      }
+      const lockedOutUntil = lockoutEnd(err);
+      if (lockedOutUntil !== null) {
+        setLockedUntil(lockedOutUntil);
+        setValue("");
         return;
       }
       setError(err instanceof Error ? err.message : "Could not reach the Fetch server.");
@@ -438,7 +481,8 @@ function SecondFactorStep({
         />
         <FieldError id={`${id}-error`} message={error ?? undefined} />
       </div>
-      <button type="submit" disabled={submitting} className="btn-primary btn-lg w-full">
+      {lockedUntil !== null && <SignInLockout key={lockedUntil} until={lockedUntil} onExpired={clearLockout} />}
+      <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
         {submitting ? <><Loader2 size={16} className="animate-spin" /> Checking…</> : <>Sign in <ArrowRight size={16} /></>}
       </button>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

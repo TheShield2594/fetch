@@ -1279,6 +1279,7 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             updateSeekFeedback(originMs = playingPosition, targetMs = target, committed = false, stepMs = rampedStep)
             if (_uiState.value.showControls) {
                 showControlsTemporarily()
+                dropPreviewSeekIfNeverCommitted()
             } else {
                 showSeekOverlayUntilCommit()
             }

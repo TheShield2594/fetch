@@ -66,6 +66,19 @@ internal fun PlayerRuntimeController.showSeekOverlayUntilCommit() {
 }
 
 /**
+ * A preview seek made while the controls are showing (#954). The overlay path above drops a
+ * preview whose commit never comes; this path had no such fallback, so a lost key-up left the
+ * scrubber on the preview position. Each repeat of a held key restarts the wait.
+ */
+internal fun PlayerRuntimeController.dropPreviewSeekIfNeverCommitted() {
+    previewSeekFallbackJob?.cancel()
+    previewSeekFallbackJob = scope.launch {
+        delay(SEEK_PREVIEW_FALLBACK_HIDE_MS)
+        pendingPreviewSeekPosition = null
+    }
+}
+
+/**
  * Records where a seek is heading. Successive seeks keep the first one's origin, so the delta
  * adds up across presses. A pending preview keeps the feedback up; a committed seek clears it
  * [PlayerRuntimeController.seekFeedbackLingerMs] later, unless another seek comes first.
@@ -285,7 +298,8 @@ internal fun PlayerRuntimeController.rememberInternalSubtitleSelection(trackInde
     rememberedTrackPreference =
         basePreference
             .copy(subtitle = rememberedSelection)
-    persistTrackPreference()
+    persistTrackPreference(saveDelay = false)
+    restoreSubtitleDelayForSelectedSubtitle()
 }
 
 internal fun PlayerRuntimeController.disableSubtitles() {
@@ -703,7 +717,8 @@ internal fun PlayerRuntimeController.rememberAddonSubtitleSelection(subtitle: Su
     rememberedTrackPreference =
         basePreference
             .copy(subtitle = rememberedSelection)
-    persistTrackPreference()
+    persistTrackPreference(saveDelay = false)
+    restoreSubtitleDelayForSelectedSubtitle()
 }
 
 /**
@@ -724,7 +739,8 @@ internal fun PlayerRuntimeController.forgetFailedAddonSubtitlePick(failedUrl: St
     if (effectiveSubtitleSelectionForEngineSwitch?.selection == rememberedSubtitle) {
         effectiveSubtitleSelectionForEngineSwitch = null
     }
-    persistTrackPreference()
+    persistTrackPreference(saveDelay = false)
+    restoreSubtitleDelayForSelectedSubtitle()
 }
 
 private fun PlayerRuntimeController.currentTrackPreferenceForPersistence(): PlayerRuntimeController.TrackPreference =
@@ -767,8 +783,63 @@ internal fun subtitleDelayStorageKey(videoId: String?, release: String?): String
     else -> null
 }
 
+/**
+ * Where the delay for one subtitle of a stream is stored (#928): [streamKey] plus the subtitle's
+ * identity. An offset tuned for an add-on subtitle then stays with that file and is not applied
+ * to an embedded track, or another add-on subtitle, picked in the same session. Null when the
+ * stream has no key, or no subtitle choice is known; the stream's own key is used then.
+ */
+internal fun subtitleDelayTrackKey(
+    streamKey: String?,
+    selection: PlayerRuntimeController.RememberedSubtitleSelection?
+): String? {
+    if (streamKey == null) return null
+    val identity = when (selection) {
+        is PlayerRuntimeController.RememberedSubtitleSelection.Addon ->
+            "addon:" + selection.id.ifBlank { selection.url }
+        is PlayerRuntimeController.RememberedSubtitleSelection.Internal ->
+            "track:" + (selection.track.trackId?.takeIf { it.isNotBlank() }
+                ?: "${selection.track.language.orEmpty()}/${selection.track.name.orEmpty()}")
+        PlayerRuntimeController.RememberedSubtitleSelection.Disabled, null -> return null
+    }
+    // Hashed: an add-on subtitle id can be a whole URL, and this becomes a preference key name.
+    return "$streamKey|sub|${Integer.toHexString(identity.hashCode())}"
+}
+
+internal fun PlayerRuntimeController.subtitleDelayTrackKey(): String? =
+    subtitleDelayTrackKey(subtitleDelayStorageKey(), currentTrackPreferenceForPersistence().subtitle)
+
+/**
+ * The delay saved for this stream's chosen subtitle. A stream saved before delays were kept per
+ * subtitle has only the stream-level value, so that is the fallback when the player is prepared.
+ */
+internal suspend fun PlayerRuntimeController.loadSubtitleDelayForPreparation(): Int? {
+    val streamKey = subtitleDelayStorageKey() ?: return null
+    val trackKey = subtitleDelayTrackKey()
+    return (trackKey?.let { trackPreferenceDataStore.loadSubtitleDelayMs(it) }
+        ?: trackPreferenceDataStore.loadSubtitleDelayMs(streamKey)) ?: 0
+}
+
+/**
+ * After the subtitle choice changed (#928): applies the delay saved for the new subtitle, or none.
+ * The previous subtitle's offset must not carry over and then be saved under the new one.
+ */
+internal fun PlayerRuntimeController.restoreSubtitleDelayForSelectedSubtitle() {
+    val trackKey = subtitleDelayTrackKey() ?: return
+    scope.launch {
+        val savedDelayMs = trackPreferenceDataStore.loadSubtitleDelayMs(trackKey) ?: 0
+        // Another pick, or another stream, since the read started.
+        if (subtitleDelayTrackKey() != trackKey) return@launch
+        if (savedDelayMs == _uiState.value.subtitleDelayMs) return@launch
+        subtitleDelayUs.set(savedDelayMs.toLong() * 1000L)
+        if (isUsingMpvEngine()) mpvView?.setSubtitleDelayMs(savedDelayMs)
+        _uiState.update { it.copy(subtitleDelayMs = savedDelayMs) }
+        refreshActiveSubtitleTrackAfterTimingChange()
+    }
+}
+
 internal fun PlayerRuntimeController.persistSubtitleDelay() {
-    val key = subtitleDelayStorageKey() ?: return
+    val key = subtitleDelayTrackKey() ?: subtitleDelayStorageKey() ?: return
     val currentDelayMs = _uiState.value.subtitleDelayMs
     scope.launch {
         trackPreferenceDataStore.saveSubtitleDelayMs(key, currentDelayMs.takeIf { it != 0 })
@@ -790,9 +861,13 @@ internal fun PlayerRuntimeController.forgetRememberedSubtitleSelection() {
     persistTrackPreference()
 }
 
-internal fun PlayerRuntimeController.persistTrackPreference() {
+/**
+ * [saveDelay] is false when the subtitle choice itself just changed: the delay on screen was tuned
+ * for the previous subtitle and must not be saved under the new one (#928).
+ */
+internal fun PlayerRuntimeController.persistTrackPreference(saveDelay: Boolean = true) {
     // Saved before the contentId check: a delay is worth keeping even when the title has no id.
-    persistSubtitleDelay()
+    if (saveDelay) persistSubtitleDelay()
     val id = contentId ?: return
     // This session's picks layered over the preference as loaded, so a field the user did not
     // touch keeps its saved value (#1063, #691). Delay changes call persistSubtitleDelay() alone.

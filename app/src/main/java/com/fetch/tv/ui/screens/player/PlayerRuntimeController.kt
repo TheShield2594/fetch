@@ -438,6 +438,7 @@ class PlayerRuntimeController(
     internal var seekSourceLogJob: Job? = null
     internal var hideControlsJob: Job? = null
     internal var hideSeekOverlayJob: Job? = null
+    internal var previewSeekFallbackJob: Job? = null
     internal var seekFeedbackJob: Job? = null
     internal var watchProgressSaveJob: Job? = null
     internal var seekProgressSyncJob: Job? = null

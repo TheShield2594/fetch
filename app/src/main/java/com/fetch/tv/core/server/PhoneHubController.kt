@@ -145,6 +145,9 @@ data class PhoneHubState(
     }
 }
 
+/** As the TV sign-in dialog: this many network errors in a row end the wait for approval. */
+private const val TRAKT_POLL_MAX_NETWORK_FAILURES = 5
+
 /**
  * Owns the phone hub server. It starts when the "Configure from phone" screen opens. When
  * the screen closes the server stops, unless a phone has paired, in which case it keeps
@@ -508,10 +511,22 @@ class PhoneHubController @Inject constructor(
         trackerJob?.cancel()
         trackerJob = scope.launch {
             var interval = intervalSeconds.coerceAtLeast(1)
+            var networkFailures = 0
             while (true) {
                 delay(interval * 1_000L)
-                when (val poll = traktAuthService.pollDeviceToken()) {
+                val poll = traktAuthService.pollDeviceToken()
+                if (poll !is TraktTokenPollResult.NetworkError) networkFailures = 0
+                when (poll) {
                     TraktTokenPollResult.Pending -> Unit
+                    // A network blip leaves the code good, as in the TV dialog (#952): only a
+                    // run of them ends the wait.
+                    is TraktTokenPollResult.NetworkError -> {
+                        networkFailures++
+                        if (networkFailures >= TRAKT_POLL_MAX_NETWORK_FAILURES) {
+                            traktCode = null
+                            break
+                        }
+                    }
                     is TraktTokenPollResult.SlowDown -> interval = poll.pollIntervalSeconds.coerceAtLeast(interval + 1)
                     is TraktTokenPollResult.Approved -> {
                         traktCode = null

@@ -78,17 +78,24 @@ class HomeEnrichmentRepositoryBoundaryTest {
         awaitAtLeast(metaCalls, 1)
 
         reachable.set(true)
-        focusAndSettle(viewModel, item(otherId))
-        focusAndSettle(viewModel, item(itemId))
 
         // The failed lookup came back as a codeless Error, so the item was never marked prefetched
-        // and the focus gate let it through again.
-        awaitAtLeast(metaCalls, 2)
-        assertEquals(
-            "the resolved item should now be cached",
-            true,
-            itemId in viewModel.prefetchedExternalMetaIds
-        )
+        // and the focus gate lets it through again. One refocus is not always enough (#867): the
+        // failed lookup can still be in flight, in the repository's dedupe or the view model's
+        // in-flight set, and that focus then finishes without fetching. So refocus until the item
+        // is cached, waiting out anything in flight, and assert on that rather than a call count.
+        val resolved = runCatching {
+            withTimeout(15_000) {
+                while (itemId !in viewModel.prefetchedExternalMetaIds) {
+                    while (itemId in viewModel.externalMetaPrefetchInFlightIds) delay(25)
+                    focusAndSettle(viewModel, item(otherId))
+                    focusAndSettle(viewModel, item(itemId))
+                }
+            }
+        }.isSuccess
+
+        assertEquals("the resolved item should now be cached", true, resolved)
+        assertEquals("the lookup should have been made again", true, metaCalls.get() >= 2)
     }
 
     /**

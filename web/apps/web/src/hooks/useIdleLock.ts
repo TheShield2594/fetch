@@ -108,10 +108,14 @@ export function useIdleLock(enabled: boolean, onLock: () => void): void {
     };
     const markActive = () => {
       // Activity in a tab that has sat past the limit doesn't reopen it: the
-      // check runs first.
-      check();
+      // check runs first. While this tab's own last activity is inside the
+      // limit the check can't lock (the shared value only ever moves the
+      // latest activity later), so it is skipped: pointer moves, wheel and
+      // scroll fire many times a second and each check reads localStorage.
+      const now = Date.now();
+      if (now - lastActivity >= limitMs) check();
       if (locked) return;
-      lastActivity = Date.now();
+      lastActivity = now;
       if (lastActivity - lastShared >= SHARE_INTERVAL_MS) {
         lastShared = lastActivity;
         writeSharedActivity(lastActivity);

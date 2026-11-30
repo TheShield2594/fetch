@@ -173,7 +173,18 @@ export function Sidebar({
     // every page in the app. The Lists page reports its own failures.
     void api
       .getLists(controller.signal)
-      .then((res) => setLists(res.lists))
+      // The rail asks for the light summary (no covers), but the cache entry is
+      // the Lists page's too: keep the covers it already has rather than
+      // blanking them until that page fetches again.
+      .then((res) =>
+        setLists((previous) => {
+          const covers = new Map(previous.map((list) => [list.id, list.covers]));
+          return res.lists.map((list) => {
+            const kept = covers.get(list.id);
+            return kept?.length ? { ...list, covers: kept } : list;
+          });
+        })
+      )
       .catch(() => {});
     return () => controller.abort();
   }, [railVisible, setLists]);

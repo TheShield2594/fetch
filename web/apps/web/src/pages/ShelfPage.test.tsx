@@ -34,7 +34,20 @@ vi.mock("../api", async (importOriginal) => {
 // page that opens it.
 vi.mock("../components/MediaDetailPanel", async () => ({
   useDetailPanel: (await import("../components/media-detail/useDetailPanel")).useDetailPanel,
-  DetailPanel: ({ item }: { item: { name: string } }) => <p>Detail panel: {item.name}</p>,
+  DetailPanel: ({ item, onClose }: { item: { name: string }; onClose: () => void }) => (
+    <div>
+      <p>Detail panel: {item.name}</p>
+      <button type="button" onClick={onClose}>close panel</button>
+    </div>
+  ),
+}));
+
+// The client's count of writes sent, which tells the page whether a closing
+// panel changed anything. The API itself is mocked, so it is moved by hand.
+const writes = vi.hoisted(() => ({ count: 0 }));
+vi.mock("../api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/client")>()),
+  getWriteCount: () => writes.count,
 }));
 
 const { api } = await import("../api");
@@ -367,6 +380,27 @@ describe("ShelfPage", () => {
     }
   });
 
+  // #1100: closing a panel that only showed a title used to send all six of
+  // the page's opening requests again.
+  it("reloads on closing the panel only when the panel changed something", async () => {
+    const user = userEvent.setup();
+    getListItems.mockResolvedValue({ items: [item("tt1", "Understudy")] });
+    renderShelf();
+    await user.click(await screen.findByRole("button", { name: "Open details for Understudy" }));
+    await screen.findByText("Detail panel: Understudy");
+    const calls = getAllListItems.mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "close panel" }));
+    await waitFor(() => expect(screen.queryByText("Detail panel: Understudy")).toBeNull());
+    expect(getAllListItems.mock.calls.length).toBe(calls);
+
+    await user.click(screen.getByRole("button", { name: "Open details for Understudy" }));
+    await screen.findByText("Detail panel: Understudy");
+    writes.count += 1;
+    await user.click(screen.getByRole("button", { name: "close panel" }));
+    await waitFor(() => expect(getAllListItems.mock.calls.length).toBe(calls + 1));
+  });
+
   it("opens the media panel for a title", async () => {
     const user = userEvent.setup();
     getListItems.mockResolvedValue({ items: [item("tt1", "Understudy")] });
@@ -440,6 +474,41 @@ describe("ShelfPage", () => {
     expect(addToList).toHaveBeenCalledWith("wl", { type: "series", imdbId: "tt20", title: "Tidewater" });
     expect(await screen.findByRole("button", { name: "Tidewater is on your watchlist" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Show my shelf" })).toBeInTheDocument();
+  });
+
+  // #1100: a reload under the starter (a title added from its panel) used to
+  // find one title on the shelf and swap the starter out mid-pick.
+  it("keeps the starter through a reload until Show my shelf", async () => {
+    const user = userEvent.setup();
+    getLists.mockResolvedValue({ lists: [{ ...list("wl", "Watchlist"), kind: "watchlist", itemCount: 0 }] });
+    getTrending.mockImplementation((type) =>
+      Promise.resolve({
+        metas:
+          type === "movie"
+            ? [{ id: "tt10", type: "movie", name: "Lanterns", poster: "https://image.tmdb.org/t/p/w500/a.jpg", year: 2026 }]
+            : [{ id: "tt20", type: "series", name: "Tidewater", poster: "https://image.tmdb.org/t/p/w500/b.jpg", year: 2025 }],
+      })
+    );
+    renderShelf();
+    await screen.findByRole("heading", { name: "Start your shelf" });
+    await user.click(await screen.findByRole("button", { name: "Add Tidewater to your watchlist" }));
+    await screen.findByRole("button", { name: "Show my shelf" });
+
+    // Opening a title and adding it from the panel reloads the page on
+    // close; the shelf now answers with a title, and the starter stays up.
+    getListItems.mockResolvedValue({ items: [item("tt10", "Lanterns")] });
+    await user.click(screen.getByRole("button", { name: "View details for Lanterns" }));
+    await screen.findByText("Detail panel: Lanterns");
+    writes.count += 1;
+    const listCalls = getAllListItems.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "close panel" }));
+    await waitFor(() => expect(getAllListItems.mock.calls.length).toBeGreaterThan(listCalls));
+    await waitFor(() => expect(screen.queryByText("Detail panel: Lanterns")).toBeNull());
+    expect(screen.getByRole("heading", { name: "Start your shelf" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show my shelf" }));
+    expect(await screen.findByRole("button", { name: "Open details for Lanterns" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Start your shelf" })).toBeNull();
   });
 
   it("offers a retry when the shelf itself fails, rather than a blank page", async () => {

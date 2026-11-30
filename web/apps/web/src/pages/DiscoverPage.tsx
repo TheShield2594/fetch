@@ -314,7 +314,8 @@ export function DiscoverPage() {
   // The panel can mark episodes watched and change lists, which moves the rows
   // on this page.
   const loadWatchlist = watchlistSection.load;
-  useOnTitleClose(() => {
+  useOnTitleClose(({ wrote }) => {
+    if (!wrote) return;
     void refreshProgress();
     void loadWatchlist();
   });

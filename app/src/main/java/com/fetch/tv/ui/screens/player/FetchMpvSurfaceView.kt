@@ -44,6 +44,19 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
     // The surface mpv was last given through surfaceCreated(), until it is destroyed or mpv released.
     private var attachedSurface: android.view.Surface? = null
 
+    // Pause, buffering, end of file, seekability and duration as mpv last pushed them (#910),
+    // so the progress tick reads them without a JNI call each. See MpvObservedState.
+    private val observed = MpvObservedState()
+    private val observedStateRelay = object : MPV.EventObserver {
+        override fun eventProperty(property: String) = observed.onUnavailable(property)
+        override fun eventProperty(property: String, value: Boolean) = observed.onFlag(property, value)
+        override fun eventProperty(property: String, value: Double) = observed.onDouble(property, value)
+        override fun eventProperty(property: String, value: Long) = Unit
+        override fun eventProperty(property: String, value: String) = Unit
+        override fun eventProperty(property: String, value: MPVNode) = Unit
+        override fun event(eventId: Int, data: MPVNode) = Unit
+    }
+
     fun ensureInitialized() {
         if (initialized) return
         Utils.copyAssets(context)
@@ -205,13 +218,16 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
 
     fun isPlayingNow(): Boolean {
         if (!initialized) return false
-        return mpv.getPropertyBoolean("pause") == false
+        return observedFlag(MPV_PAUSE_PROPERTY) == false
     }
 
     fun isPausedForCacheNow(): Boolean {
         if (!initialized) return false
-        return mpv.getPropertyBoolean("paused-for-cache") == true
+        return observedFlag(MPV_PAUSED_FOR_CACHE_PROPERTY) == true
     }
+
+    private fun observedFlag(property: String): Boolean? =
+        observed.flag(property) { mpv.getPropertyBoolean(property) }
 
     fun demuxerCacheDurationSec(): Double = demuxerCacheDurationSecOrNull() ?: 0.0
 
@@ -237,7 +253,7 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
 
     fun isCoreIdleNow(): Boolean {
         if (!initialized) return false
-        return mpv.getPropertyBoolean("core-idle") == true
+        return observedFlag(MPV_CORE_IDLE_PROPERTY) == true
     }
 
     fun markMediaRequested(url: String) {
@@ -261,7 +277,7 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
 
     fun isEofReached(): Boolean {
         if (!initialized) return false
-        return mpv.getPropertyBoolean("eof-reached") == true
+        return observedFlag(MPV_EOF_REACHED_PROPERTY) == true
     }
 
     fun seekToMs(positionMs: Long) {
@@ -280,22 +296,24 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
 
     fun durationMs(): Long {
         if (!initialized) return 0L
-        // Same fallback as currentPositionMs(): builds without the /full sub-property report null.
-        val seconds = mpv.getPropertyDouble("duration/full")
-            ?: mpv.getPropertyDouble("duration")
-            ?: 0.0
+        // Observed as a double, which is the full value; /full only changes the string form.
+        // Before the first event, the same fallback as currentPositionMs(): builds without the
+        // /full sub-property report null.
+        val seconds = observed.double(MPV_DURATION_PROPERTY) {
+            mpv.getPropertyDouble("duration/full") ?: mpv.getPropertyDouble("duration")
+        } ?: 0.0
         return (seconds * 1000.0).roundToLong().coerceAtLeast(0L)
     }
 
     /** Live HLS/DASH in mpv is typically reported as not seekable. VOD HLS is seekable. */
     fun isLiveStreamNow(): Boolean {
         if (!initialized) return false
-        return mpv.getPropertyBoolean("seekable") == false
+        return observedFlag(MPV_SEEKABLE_PROPERTY) == false
     }
 
     fun isSeekableNow(): Boolean {
         if (!initialized) return false
-        return mpv.getPropertyBoolean("seekable") == true
+        return observedFlag(MPV_SEEKABLE_PROPERTY) == true
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -728,6 +746,7 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
     fun releasePlayer() {
         if (!initialized) return
         removeCallbacks(aspectReapplyRunnable)
+        runCatching { mpv.removeObserver(observedStateRelay) }
         runCatching { destroy() }
             .onFailure { Log.w(TAG, "Failed to destroy libmpv view cleanly: ${it.message}") }
         initialized = false
@@ -740,6 +759,7 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         requestedMediaUrl = null
         pathAtMediaRequest = null
         appliedHi10pGnextSoftwareFallback = null
+        observed.clear()
     }
 
     override fun initOptions() {
@@ -781,10 +801,21 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
     }
 
     override fun observeProperties() {
-        // Progress is polled by PlayerRuntimeController. Track-list changes are pushed so
-        // the poll can skip re-reading an unchanged track list.
+        // Position and the cache length change continuously and are polled by
+        // PlayerRuntimeController's tick. Track-list changes are pushed so the poll can skip
+        // re-reading an unchanged track list; the state that changes on events (pause,
+        // buffering, end of file, seekability, duration) is pushed into `observed` (#910).
         mpv.observeProperty(MPV_TRACK_LIST_PROPERTY, MPV.mpvFormat.MPV_FORMAT_NONE)
         mpv.observeProperty(MPV_CHAPTER_LIST_PROPERTY, MPV.mpvFormat.MPV_FORMAT_NONE)
+        observed.clear()
+        runCatching { mpv.removeObserver(observedStateRelay) }
+        mpv.addObserver(observedStateRelay)
+        for (property in MPV_OBSERVED_FLAG_PROPERTIES) {
+            mpv.observeProperty(property, MPV.mpvFormat.MPV_FORMAT_FLAG)
+        }
+        for (property in MPV_OBSERVED_DOUBLE_PROPERTIES) {
+            mpv.observeProperty(property, MPV.mpvFormat.MPV_FORMAT_DOUBLE)
+        }
     }
 
     /** The loaded file's chapters from mpv's `chapter-list`; empty when it has none. */

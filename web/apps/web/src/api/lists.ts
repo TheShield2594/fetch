@@ -16,8 +16,13 @@ import type {
 } from "./types";
 
 export const listsApi = {
-  getLists(signal?: AbortSignal) {
-    return request<{ lists: CatalogList[] }>("/lists", { signal });
+  /**
+   * Every list's id, name, kind and count. Only the lists index draws covers,
+   * and they cost the server a ranking of every item the profile has, so they
+   * come only when asked for; otherwise `covers` is empty.
+   */
+  getLists(signal?: AbortSignal, options?: { covers?: boolean }) {
+    return request<{ lists: CatalogList[] }>(options?.covers ? "/lists" : "/lists?fields=summary", { signal });
   },
   createList(name: string, description?: string) {
     return request<{ list: CatalogList }>("/lists", {
@@ -42,10 +47,16 @@ export const listsApi = {
     });
   },
   /** The list's manual order: `items` in the order they should appear. */
-  reorderList(listId: string, items: ListItemRef[]) {
+  /**
+   * The list's manual order. With `from`, `items` is only the stretch of the
+   * current order starting there, rearranged (a move); the rest stays put. A
+   * 409 then means the list changed underneath and should be reloaded.
+   */
+  reorderList(listId: string, items: ListItemRef[], from?: number) {
+    const refs = items.map(({ type, imdbId }) => ({ type, imdbId }));
     return request<void>(`/lists/${encodeURIComponent(listId)}/order`, {
       method: "PUT",
-      body: JSON.stringify({ items: items.map(({ type, imdbId }) => ({ type, imdbId })) }),
+      body: JSON.stringify(from === undefined ? { items: refs } : { items: refs, from }),
     });
   },
   /** Answers with the titles actually removed; ones already gone are skipped. */

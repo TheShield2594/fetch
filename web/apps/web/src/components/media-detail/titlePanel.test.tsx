@@ -44,6 +44,14 @@ vi.mock("../MediaDetailPanel", async () => {
   };
 });
 
+// The client's count of writes sent, which the close callback compares across
+// the time the panel was open. Moved by hand here rather than by real requests.
+const writes = vi.hoisted(() => ({ count: 0 }));
+vi.mock("../../api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/client")>()),
+  getWriteCount: () => writes.count,
+}));
+
 function title(imdbId: string, name: string, type: "movie" | "series" = "movie"): SearchResult {
   return {
     imdbId,
@@ -159,6 +167,27 @@ describe("title panel address", () => {
     await waitFor(() => expect(url()).toBe("/lists"));
     expect(screen.queryByText(/^Panel:/)).toBeNull();
     expect(onClosed).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the page whether anything was written while the panel was open", async () => {
+    const user = userEvent.setup();
+    renderAt("/lists");
+
+    // Looked, and closed: nothing for the page to reload.
+    await user.click(screen.getByRole("button", { name: "open Solaris" }));
+    await screen.findByText("Panel: Solaris");
+    onClosed.mockClear();
+    await user.click(screen.getByRole("button", { name: "close panel" }));
+    await waitFor(() => expect(onClosed).toHaveBeenCalledWith({ wrote: false }));
+
+    // A write before opening doesn't count; one while open does.
+    writes.count += 1;
+    await user.click(screen.getByRole("button", { name: "open Solaris" }));
+    await screen.findByText("Panel: Solaris");
+    writes.count += 1;
+    onClosed.mockClear();
+    await user.click(screen.getByRole("button", { name: "close panel" }));
+    await waitFor(() => expect(onClosed).toHaveBeenCalledWith({ wrote: true }));
   });
 
   it("shows the title a cold URL names, and closes it in place", async () => {

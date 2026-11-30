@@ -48,9 +48,9 @@ type ListItemCursor = { type: ListItemType; imdbId: string };
 // A description is a line or two on the list's card, not a document.
 const MAX_LIST_DESCRIPTION = 280;
 
-// How many titles one bulk remove or one reorder may name. A reorder names the
-// whole list, so its cap is the larger of the two; both are well past what the
-// web app can show at once.
+// How many titles one bulk remove or one reorder may name. A whole-list reorder
+// names every title, so its cap is the larger of the two; a list longer than
+// that is arranged with moves (`from`), which name only the stretch that moved.
 const MAX_BULK_REMOVE = 500;
 const MAX_REORDER_ITEMS = 5000;
 
@@ -163,7 +163,17 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(201).send({ list: { ...list, itemCount: 0 } });
   });
 
-  app.get("/lists", async (request) => {
+  // `?fields=summary` leaves out the covers: every title panel, the rail, the
+  // Search page and Home folders want only each list's id, name and kind, and
+  // the cover query ranks every item of every list the profile has. The lists
+  // index, the one page that draws covers, asks without it. A summary still
+  // carries `covers` (empty) so the shape is the same either way.
+  app.get<{ Querystring: { fields?: string } }>("/lists", async (request, reply) => {
+    const { fields } = request.query ?? {};
+    if (fields !== undefined && fields !== "summary") {
+      return reply.code(400).send({ error: "fields must be: summary" });
+    }
+    const withCovers = fields !== "summary";
     const [lists, coverRows] = await Promise.all([
       prisma.list.findMany({
         where: { profileId: request.profileId! },
@@ -176,7 +186,9 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       // "My order" shows). Titles still waiting on their metadata row have no
       // poster to give and are skipped, so a cover fills from the next ones.
       // The two enums are distinct Postgres types, hence the text casts.
-      prisma.$queryRaw<{ listId: string; poster: string }[]>(Prisma.sql`
+      !withCovers
+        ? Promise.resolve<{ listId: string; poster: string }[]>([])
+        : prisma.$queryRaw<{ listId: string; poster: string }[]>(Prisma.sql`
         SELECT ranked."listId", ranked.poster
         FROM (
           SELECT li."listId", m.poster,
@@ -388,17 +400,62 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // Items added after an arrangement get no position (POST below leaves it
   // NULL), so they land after the arranged ones, newest first, until the list
   // is arranged again.
+  // Every title of the list at its index in `ordered`, in one UPDATE. The
+  // values go as three arrays rather than a VALUES row per title: a bound
+  // parameter per value would hit Postgres's 65,535 limit on a large list.
+  const writePositions = (listId: string, ordered: readonly ListItemRef[]) =>
+    prisma.$executeRaw(Prisma.sql`
+      UPDATE "ListItem" li
+      SET position = v.position
+      FROM unnest(
+        ${ordered.map((ref) => ref.type)}::text[],
+        ${ordered.map((ref) => ref.imdbId)}::text[],
+        ${ordered.map((_, position) => position)}::int[]
+      ) AS v(type, "imdbId", position)
+      WHERE li."listId" = ${listId}::uuid
+        AND li.type::text = v.type
+        AND li."imdbId" = v."imdbId"
+    `);
+
   app.put<{ Params: { id: string }; Body: unknown }>("/lists/:id/order", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
     const refs = parseItemRefs(request.body, MAX_REORDER_ITEMS);
     if (typeof refs === "string") return reply.code(400).send({ error: refs });
+    const from = (request.body as { from?: unknown }).from;
+    if (from !== undefined && !(typeof from === "number" && Number.isInteger(from) && from >= 0)) {
+      return reply.code(400).send({ error: "from must be a non-negative integer" });
+    }
 
     const list = await prisma.list.findFirst({
       where: { id: request.params.id, profileId: request.profileId! },
     });
     if (!list) return reply.code(404).send({ error: "List not found" });
+
+    // `from` is a move rather than a whole order: `items` is the stretch of
+    // the current manual order starting at `from`, rearranged, and everything
+    // outside it stays where it is. A move only touches the titles between
+    // where one left and where it landed, so a list of any size saves with a
+    // body the size of the change rather than of the list.
+    if (typeof from === "number") {
+      const current = await prisma.listItem.findMany({
+        where: { listId: list.id },
+        orderBy: [{ position: { sort: "asc", nulls: "last" } }, ...LIST_ITEMS_ORDER_BY],
+        select: { type: true, imdbId: true },
+      });
+      const segment = current.slice(from, from + refs.length);
+      const keyOf = (ref: ListItemRef) => `${ref.type}:${ref.imdbId}`;
+      const segmentKeys = new Set(segment.map(keyOf));
+      if (segment.length !== refs.length || refs.some((ref) => !segmentKeys.has(keyOf(ref)))) {
+        // The list moved under the caller (another tab, a sync): its stretch
+        // no longer holds these titles, so the move has no single meaning.
+        return reply.code(409).send({ error: "The list changed; reload it and arrange again" });
+      }
+      const ordered = [...current.slice(0, from), ...refs, ...current.slice(from + refs.length)];
+      await writePositions(list.id, ordered);
+      return reply.code(204).send();
+    }
 
     const present = await prisma.listItem.findMany({
       where: { listId: list.id },

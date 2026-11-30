@@ -47,7 +47,7 @@ describe("request auth headers", () => {
 
     await api.getLists();
 
-    expect(first(fetchMock.mock.calls, "fetch call")[0]).toBe(`${runtimeConfig.getApiBase()}/lists`);
+    expect(first(fetchMock.mock.calls, "fetch call")[0]).toBe(`${runtimeConfig.getApiBase()}/lists?fields=summary`);
     expect(lastRequestInit().credentials).toBe("include");
     expect(lastHeaders()).not.toHaveProperty("Authorization");
     expect(lastHeaders()["X-Fetch-Client"]).toBe("web");

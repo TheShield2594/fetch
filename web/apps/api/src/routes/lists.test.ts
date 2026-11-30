@@ -212,6 +212,25 @@ describe("lists routes", () => {
       ]);
     });
 
+    it("skips the cover query for a summary", async () => {
+      prismaMock.list.findMany.mockResolvedValue([
+        { ...listRow({ kind: "custom", name: "Weekend" }), _count: { items: 5 } },
+      ]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/lists?fields=summary" });
+
+      expect(res.statusCode).toBe(200);
+      expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
+      expect(res.json().lists).toEqual([expect.objectContaining({ name: "Weekend", itemCount: 5, covers: [] })]);
+    });
+
+    it("refuses an unknown fields value", async () => {
+      const app = await buildApp();
+      const res = await app.inject({ method: "GET", url: "/lists?fields=everything" });
+      expect(res.statusCode).toBe(400);
+    });
+
     it("says which service a linked list is kept in step with", async () => {
       prismaMock.list.findMany.mockResolvedValue([
         {
@@ -464,6 +483,68 @@ describe("lists routes", () => {
 
       const res = await app.inject({ method: "PUT", url: `/lists/${LIST_ID}/order`, payload });
 
+      expect(res.statusCode).toBe(400);
+      expect(prismaMock.list.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("applies a move to the stretch it names and keeps the rest in place", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.listItem.findMany.mockResolvedValue([
+        { type: "movie", imdbId: "tt0" },
+        { type: "series", imdbId: "tt1" },
+        { type: "movie", imdbId: "tt2" },
+        { type: "movie", imdbId: "tt3" },
+      ]);
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "PUT",
+        url: `/lists/${LIST_ID}/order`,
+        payload: { items: order, from: 1 },
+      });
+
+      expect(res.statusCode).toBe(204);
+      expect(prismaMock.listItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ position: { sort: "asc", nulls: "last" } }, { addedAt: "desc" }, { type: "asc" }, { imdbId: "asc" }],
+        })
+      );
+      expect(prismaMock.listItem.updateMany).not.toHaveBeenCalled();
+      const [sql] = prismaMock.$executeRaw.mock.calls[0] as [{ values: unknown[] }];
+      expect(sql.values).toEqual([
+        ["movie", "movie", "series", "movie"],
+        ["tt0", "tt2", "tt1", "tt3"],
+        [0, 1, 2, 3],
+        LIST_ID,
+      ]);
+    });
+
+    it("refuses a move whose stretch no longer holds those titles", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.listItem.findMany.mockResolvedValue([
+        { type: "movie", imdbId: "tt2" },
+        { type: "movie", imdbId: "tt3" },
+        { type: "series", imdbId: "tt1" },
+      ]);
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "PUT",
+        url: `/lists/${LIST_ID}/order`,
+        payload: { items: order, from: 1 },
+      });
+
+      expect(res.statusCode).toBe(409);
+      expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it("rejects a from that isn't a non-negative integer", async () => {
+      const app = await buildApp();
+      const res = await app.inject({
+        method: "PUT",
+        url: `/lists/${LIST_ID}/order`,
+        payload: { items: order, from: -1 },
+      });
       expect(res.statusCode).toBe(400);
       expect(prismaMock.list.findFirst).not.toHaveBeenCalled();
     });

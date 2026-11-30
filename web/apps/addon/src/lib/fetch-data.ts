@@ -43,7 +43,8 @@ export const fetchAllLists = async (profile: ApiProfile): Promise<FetchList[]> =
   const cached = listsCache.get(cacheKey);
   if (cached && now < cached.expiry) return cached.data;
 
-  const payload = await apiGet("/lists", profile, parseListsResponse);
+  // The catalog needs only ids, names and kinds; the covers are the lists page's.
+  const payload = await apiGet("/lists?fields=summary", profile, parseListsResponse);
   cacheSet(listsCache, cacheKey, { data: payload.lists, expiry: now + LISTS_CACHE_TTL_MS });
   return payload.lists;
 };

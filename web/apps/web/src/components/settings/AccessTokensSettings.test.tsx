@@ -71,6 +71,23 @@ describe("AccessTokensSettings", () => {
     expect(screen.queryByLabelText("New access token")).not.toBeInTheDocument();
   });
 
+  it("keeps a new token's secret on screen when an older one of the same name is revoked", async () => {
+    const user = userEvent.setup();
+    getAccessTokens.mockResolvedValue({ tokens: [token({ id: "old" })] });
+    createAccessToken.mockResolvedValue({ token: "fpat_new", accessToken: token({ id: "new" }) });
+    render(<AccessTokensSettings />);
+
+    await user.type(await screen.findByLabelText("Name"), "Home Assistant");
+    await user.click(screen.getByRole("button", { name: /make a token/i }));
+    expect(await screen.findByLabelText("New access token")).toHaveValue("fpat_new");
+
+    // The older token is listed first.
+    await user.click(screen.getAllByRole("button", { name: "Revoke Home Assistant" })[0]!);
+
+    expect(revokeAccessToken).toHaveBeenCalledWith("old");
+    expect(screen.getByLabelText("New access token")).toHaveValue("fpat_new");
+  });
+
   it("says why a token couldn't be made", async () => {
     const user = userEvent.setup();
     createAccessToken.mockRejectedValue(new Error("An account can have at most 25 access tokens. Revoke one first."));

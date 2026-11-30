@@ -55,17 +55,18 @@ export const buildMetasFromIds = async (
 const sortMetasByName = <T extends { name: string }>(metas: T[]): T[] =>
   [...metas].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 
-// List catalogs sort by the metadata `name`, which lives on Metadata rather than
-// ListItem — so the sort (and therefore the `limit` slice) can only happen after
-// hydration, and every item in the list has to be hydrated to produce the
-// alphabetically-first page. That is a deliberate trade: keeping exact ordering
-// costs work proportional to list size.
+// The watchlist catalog sorts by the metadata `name`, which lives on Metadata
+// rather than ListItem — so the sort (and therefore the `limit` slice) can only
+// happen after hydration, and every item in the list has to be hydrated to
+// produce the alphabetically-first page. That is a deliberate trade: keeping
+// exact ordering costs work proportional to list size.
 //
-// This cap bounds that work. A list longer than the cap alphabetizes only its
-// most recently added items, which at personal-tracker scale (hundreds of items,
-// not thousands) never happens. It exists so a pathological list can't turn a
-// single Stremio catalog refresh — an unauthenticated route any client can hit
-// repeatedly — into thousands of metadata lookups plus a TMDB backfill burst.
+// This cap bounds that work. A watchlist longer than the cap alphabetizes only
+// its most recently added items, which at personal-tracker scale (hundreds of
+// items, not thousands) never happens. It exists so a pathological list can't
+// turn a single Stremio catalog refresh — an unauthenticated route any client
+// can hit repeatedly — into thousands of metadata lookups plus a TMDB backfill
+// burst. A custom list page is capped at it too.
 const CATALOG_SCAN_LIMIT = 1000;
 
 const fetchListItemIds = async (listId: string, type: StremioMetaType) => {
@@ -148,12 +149,31 @@ export const getContinueMetas = async (limit: number, profileId: string): Promis
     .filter((meta): meta is ContinueMetaPreview => Boolean(meta));
 };
 
+// A custom list is served in its own order — "My order" in the web app, the
+// order its cover, shared page and `GET /lists/:id/items` follow: arranged rows
+// by position, then the never-arranged ones newest first, then the rest of the
+// unique key so ties come back the same way every time. Unlike the watchlist's
+// alphabetical catalog, that order lives on ListItem, so the database can sort
+// and slice it and only the page served is hydrated.
+//
+// `skip` pages further into the list: the TV app asks for a long list's later
+// titles a page at a time.
 export const getCustomListMetas = async (
   listId: string,
   type: StremioMetaType,
-  limit: number
+  limit: number,
+  skip = 0
 ) => {
-  const ids = await fetchListItemIds(listId, type);
-  const metas = await buildMetasFromIds(ids, type);
-  return sortMetasByName(metas).slice(0, limit);
+  const listItems = await prisma.listItem.findMany({
+    where: { listId, type: type === "movie" ? ListItemType.movie : ListItemType.series },
+    select: { imdbId: true },
+    orderBy: [{ position: { sort: "asc", nulls: "last" } }, { addedAt: "desc" }, { imdbId: "asc" }],
+    take: Math.min(limit, CATALOG_SCAN_LIMIT),
+    ...(skip > 0 ? { skip } : {}),
+  });
+  // buildMetasFromIds answers in the order it is asked.
+  return buildMetasFromIds(
+    listItems.map((item) => item.imdbId),
+    type
+  );
 };

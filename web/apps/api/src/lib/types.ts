@@ -90,6 +90,17 @@ export const parseMetaType = (rawType: unknown): StremioMetaType | null => {
   return null;
 };
 
+// Past any list anyone keeps; a larger skip is clamped (to an empty page)
+// rather than handed to Postgres as an OFFSET past its integer range.
+const MAX_STREMIO_SKIP = 1_000_000;
+
+/** A catalog page's `skip`: 0 when absent, null (a 400) when not a non-negative integer. */
+export const parseCatalogSkip = (rawSkip: unknown): number | null => {
+  if (rawSkip === undefined) return 0;
+  if (typeof rawSkip !== "string" || !/^\d+$/.test(rawSkip)) return null;
+  return Math.min(Number(rawSkip), MAX_STREMIO_SKIP);
+};
+
 export const parseCatalogLimit = (rawLimit: unknown): number => {
   if (rawLimit === undefined) return DEFAULT_STREMIO_LIMIT;
   const parsed = Number(rawLimit);

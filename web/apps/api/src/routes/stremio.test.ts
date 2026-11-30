@@ -19,11 +19,15 @@ vi.mock("../lib/integration-owner.js", async () =>
 );
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
+const { getCustomListMetas } = vi.hoisted(() => ({
+  getCustomListMetas: vi.fn<(...args: unknown[]) => Promise<{ id: string }[]>>(async () => [{ id: "tt0000002" }]),
+}));
+
 vi.mock("../lib/stremio-helpers.js", () => ({
   getWatchlistMetas: async () => [{ id: "tt0000001" }],
   getRecentMetas: async () => [],
   getContinueMetas: async () => [],
-  getCustomListMetas: async () => [{ id: "tt0000002" }],
+  getCustomListMetas,
 }));
 
 // Profiles the fake `isProfileLocked` treats as PIN-protected. A request clears
@@ -271,6 +275,31 @@ describe("stremio routes — addon config is per profile", () => {
 describe("stremio routes — the list route is profile-scoped", () => {
   beforeEach(() => {
     resetMocks();
+  });
+
+  it("pages into the list from `skip`, and starts at the top without one", async () => {
+    const app = await buildApp();
+    prismaMock.list.findFirst.mockResolvedValue({ id: OWN_LIST_ID, kind: "custom" });
+
+    const first = await app.inject({ method: "GET", url: `/stremio/list/${OWN_LIST_ID}?type=movie&limit=100` });
+    const later = await app.inject({ method: "GET", url: `/stremio/list/${OWN_LIST_ID}?type=movie&limit=100&skip=200` });
+
+    expect(first.statusCode).toBe(200);
+    expect(later.statusCode).toBe(200);
+    expect(getCustomListMetas.mock.calls).toEqual([
+      [OWN_LIST_ID, "movie", 100, 0],
+      [OWN_LIST_ID, "movie", 100, 200],
+    ]);
+  });
+
+  it.each(["-1", "1.5", "abc", ""])("rejects skip=%j", async (skip) => {
+    const app = await buildApp();
+    prismaMock.list.findFirst.mockResolvedValue({ id: OWN_LIST_ID, kind: "custom" });
+
+    const response = await app.inject({ method: "GET", url: `/stremio/list/${OWN_LIST_ID}?type=movie&skip=${skip}` });
+
+    expect(response.statusCode).toBe(400);
+    expect(getCustomListMetas).not.toHaveBeenCalled();
   });
 
   it("looks the list up under the default profile when no profileId is given", async () => {

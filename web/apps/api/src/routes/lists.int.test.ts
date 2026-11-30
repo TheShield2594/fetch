@@ -140,3 +140,61 @@ describe("removing several titles at once", () => {
     expect(await prisma.listItem.count({ where: { listId: list.id } })).toBe(1);
   });
 });
+
+describe("paging a list's items", () => {
+  // Every page, followed by its cursor, until the route says there are no more.
+  const pageThrough = async (listId: string, limit: number): Promise<string[]> => {
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let guard = 0; guard < 50; guard += 1) {
+      const query = `limit=${limit}${cursor ? `&cursor=${cursor}` : ""}`;
+      const response = await app.inject({ method: "GET", url: `/lists/${listId}/items?${query}` });
+      expect(response.statusCode).toBe(200);
+      const body = response.json<{ items: { imdbId: string }[]; nextCursor?: string }>();
+      seen.push(...body.items.map((item) => item.imdbId));
+      if (!body.nextCursor) return seen;
+      cursor = body.nextCursor;
+    }
+    throw new Error("paging never ended");
+  };
+
+  it("comes back newest first while the list has never been arranged", async () => {
+    const list = await seedList(["tt1", "tt2", "tt3", "tt4", "tt5"]);
+
+    expect(await pageThrough(list.id, 2)).toEqual(["tt5", "tt4", "tt3", "tt2", "tt1"]);
+  });
+
+  it("follows My order, then the titles added since, with no page repeating or skipping one", async () => {
+    const list = await seedList(["tt1", "tt2", "tt3", "tt4", "tt5"]);
+    await app.inject({ method: "PUT", url: `/lists/${list.id}/order`, payload: { items: ["tt4", "tt1", "tt3"].map(ref) } });
+    // Two titles added after the arrangement, in one batch with one timestamp,
+    // the way an import stamps them — the tie a page boundary can land inside.
+    const batchAt = new Date("2026-02-01T00:00:00Z");
+    for (const imdbId of ["tt7", "tt6"]) {
+      await prisma.listItem.create({ data: { listId: list.id, type: "movie", imdbId, addedAt: batchAt } });
+    }
+
+    const expected = ["tt4", "tt1", "tt3", "tt6", "tt7", "tt5", "tt2"];
+    for (const limit of [1, 2, 3, 4]) {
+      expect(await pageThrough(list.id, limit)).toEqual(expected);
+    }
+    const whole = await app.inject({ method: "GET", url: `/lists/${list.id}/items` });
+    expect(whole.json<{ items: { imdbId: string }[] }>().items.map((item) => item.imdbId)).toEqual(expected);
+  });
+});
+
+describe("a list served as a catalog row", () => {
+  it("comes in My order, a page at a time", async () => {
+    const list = await seedList(["tt1", "tt2", "tt3", "tt4", "tt5"]);
+    await app.inject({ method: "PUT", url: `/lists/${list.id}/order`, payload: { items: ["tt2", "tt5"].map(ref) } });
+    const { getCustomListMetas } = await import("../lib/stremio-helpers.js");
+
+    const pages = [
+      await getCustomListMetas(list.id, "movie", 2, 0),
+      await getCustomListMetas(list.id, "movie", 2, 2),
+      await getCustomListMetas(list.id, "movie", 2, 4),
+    ];
+
+    expect(pages.map((page) => page.map((meta) => meta.id))).toEqual([["tt2", "tt5"], ["tt4", "tt3"], ["tt1"]]);
+  });
+});

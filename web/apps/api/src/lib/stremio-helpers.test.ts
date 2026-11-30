@@ -71,7 +71,9 @@ describe("list catalog helpers", () => {
     expect(metas.map((m) => m.name)).toEqual(["Alpha", "Mike"]);
   });
 
-  it("caps the custom-list scan the same way", async () => {
+  it("serves a custom list in its own order, not by name", async () => {
+    // The rows come back from the database already in My order; the names
+    // would sort them the other way round.
     seedList(["Bravo", "Alpha"]);
     const { getCustomListMetas } = await load();
 
@@ -79,7 +81,35 @@ describe("list catalog helpers", () => {
 
     const args = first(prismaMock.listItem.findMany.mock.calls, "prismaMock.listItem.findMany call")[0];
     expect(args.where).toEqual({ listId: "list-1", type: "series" });
-    expect(args.take).toBe(1000);
-    expect(metas.map((m) => m.name)).toEqual(["Alpha", "Bravo"]);
+    expect(args.orderBy).toEqual([
+      { position: { sort: "asc", nulls: "last" } },
+      { addedAt: "desc" },
+      { imdbId: "asc" },
+    ]);
+    expect(metas.map((m) => m.name)).toEqual(["Bravo", "Alpha"]);
+  });
+
+  it("lets the database take the custom-list page rather than hydrating the whole list", async () => {
+    seedList(["Bravo"]);
+    const { getCustomListMetas } = await load();
+
+    await getCustomListMetas("list-1", "movie", 20);
+    const small = first(prismaMock.listItem.findMany.mock.calls, "prismaMock.listItem.findMany call")[0];
+    expect(small.take).toBe(20);
+
+    prismaMock.listItem.findMany.mockClear();
+    await getCustomListMetas("list-1", "movie", 100_000);
+    const huge = first(prismaMock.listItem.findMany.mock.calls, "prismaMock.listItem.findMany call")[0];
+    expect(huge.take).toBe(1000);
+  });
+
+  it("skips into the custom list for a later page", async () => {
+    seedList(["Bravo"]);
+    const { getCustomListMetas } = await load();
+
+    await getCustomListMetas("list-1", "movie", 100, 200);
+    const args = first(prismaMock.listItem.findMany.mock.calls, "prismaMock.listItem.findMany call")[0];
+    expect(args.skip).toBe(200);
+    expect(args.take).toBe(100);
   });
 });

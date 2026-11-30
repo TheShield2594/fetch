@@ -1,5 +1,6 @@
 package com.fetch.tv.data.website
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -61,5 +62,65 @@ class FetchWebsiteClientTest {
     @Test
     fun `endpoints join without doubled slashes`() {
         assertEquals("http://h:7000/devices/me", FetchWebsiteClient.endpoint("http://h:7000/", "devices/me"))
+    }
+
+    @Test
+    fun `a list longer than one page is read page by page, in order`() = runBlocking {
+        val list = (1..450).map { "tt$it" }
+        val skips = mutableListOf<Int>()
+
+        val items = FetchWebsiteClient.pageBySkip<String>(200, 10, key = { it }) { skip ->
+            skips += skip
+            list.drop(skip).take(200)
+        }
+
+        assertEquals(list, items)
+        assertEquals(listOf(0, 200, 400), skips)
+    }
+
+    @Test
+    fun `a list that is exactly whole pages long ends on the empty page after them`() = runBlocking {
+        val list = (1..400).map { "tt$it" }
+
+        val items = FetchWebsiteClient.pageBySkip<String>(200, 10, key = { it }) { skip -> list.drop(skip).take(200) }
+
+        assertEquals(list, items)
+    }
+
+    @Test
+    fun `paging stops at the page cap`() = runBlocking {
+        var calls = 0
+
+        val items = FetchWebsiteClient.pageBySkip<Int>(2, 3, key = { it }) { skip ->
+            calls += 1
+            listOf(skip, skip + 1)
+        }
+
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), items)
+        assertEquals(3, calls)
+    }
+
+    @Test
+    fun `a server that ignores skip is read once, not repeated`() = runBlocking {
+        val firstPage = (1..200).map { "tt$it" }
+        var calls = 0
+
+        val items = FetchWebsiteClient.pageBySkip<String>(200, 10, key = { it }) {
+            calls += 1
+            firstPage
+        }
+
+        assertEquals(firstPage, items)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun `a title seen on an earlier page is not repeated`() = runBlocking {
+        // A title added at the top between two requests pushes the first page's last one onto the next.
+        val pages = mapOf(0 to listOf("a", "b"), 2 to listOf("b", "c"), 4 to listOf("d"))
+
+        val items = FetchWebsiteClient.pageBySkip<String>(2, 10, key = { it }) { skip -> pages.getValue(skip) }
+
+        assertEquals(listOf("a", "b", "c", "d"), items)
     }
 }

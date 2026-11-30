@@ -25,7 +25,7 @@ import {
   PROFILE_LOCKED_RESPONSE,
   resolveProfile,
 } from "../lib/profile.js";
-import { parseMetaType, parseCatalogLimit, UUID_V4_PATTERN } from "../lib/types.js";
+import { parseMetaType, parseCatalogLimit, parseCatalogSkip, UUID_V4_PATTERN } from "../lib/types.js";
 import type { StremioMetaPreview } from "../lib/types.js";
 import type { MetadataPayload } from "../tmdb.js";
 import {
@@ -124,7 +124,10 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
     return (await isProfileLocked(request, profileId)) ? null : profileId;
   };
 
-  app.get<{ Params: { listId: string }; Querystring: { type?: string; limit?: string; profileId?: string } }>(
+  app.get<{
+    Params: { listId: string };
+    Querystring: { type?: string; limit?: string; skip?: string; profileId?: string };
+  }>(
     "/stremio/list/:listId",
     async (request, reply) => {
       const type = parseMetaType(request.query.type);
@@ -151,7 +154,11 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const limit = parseCatalogLimit(request.query.limit);
-      return { metas: await getCustomListMetas(list.id, type, limit) };
+      // How far into the list (in its own order) this page starts: the TV app
+      // pages a list longer than one page this way.
+      const skip = parseCatalogSkip(request.query.skip);
+      if (skip === null) return reply.code(400).send({ error: "skip must be a non-negative integer" });
+      return { metas: await getCustomListMetas(list.id, type, limit, skip) };
     }
   );
 

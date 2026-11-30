@@ -25,12 +25,19 @@ import { listSharePath } from "./shared-lists.js";
 // would have handled anyway.
 const MAX_LIST_ITEMS_PAGE = 500;
 
-// `addedAt` alone is not a total order — a CSV or Trakt import stamps a whole
-// batch with the same timestamp — and a cursor over a non-total order either
-// repeats or skips the rows that tie. Falling back to the rest of the unique
-// tuple makes the order total, so a page boundary landing inside a tied batch
-// resumes at exactly the row it stopped on.
+// The list's own order — "My order" in the web app, and the order its cover and
+// shared page follow: arranged rows by position, then the never-arranged ones
+// newest first. Clients that page a list (the TV app, addons) show it in the
+// order it arrives, so this is the order they show.
+//
+// Neither `position` (NULL for every never-arranged row) nor `addedAt` (a CSV or
+// Trakt import stamps a whole batch with the same timestamp) is a total order,
+// and a cursor over a non-total order either repeats or skips the rows that
+// tie. Falling back to the rest of the unique tuple makes the order total, so a
+// page boundary landing inside a tied batch resumes at exactly the row it
+// stopped on.
 const LIST_ITEMS_ORDER_BY = [
+  { position: { sort: "asc", nulls: "last" } },
   { addedAt: "desc" },
   { type: "asc" },
   { imdbId: "asc" },

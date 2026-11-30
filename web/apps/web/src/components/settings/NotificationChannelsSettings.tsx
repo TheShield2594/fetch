@@ -380,6 +380,11 @@ export function NotificationChannelsSettings() {
               type="password"
               value={token}
               onChange={(e) => setToken(e.target.value)}
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              spellCheck={false}
               className={inputClass}
               style={inputStyle}
             />

@@ -118,9 +118,13 @@ function ApiKeyForm() {
               type={showKey ? "text" : "password"}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              spellCheck={false}
               placeholder="Paste your MDBList API key"
               aria-label="MDBList API key"
-              autoComplete="off"
               className="w-full rounded-xl border px-4 py-3 pr-20 text-sm field-control"
               style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
             />

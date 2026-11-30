@@ -98,6 +98,11 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
             type={showKey ? "text" : "password"}
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
+            autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            spellCheck={false}
             placeholder={status.configured ? "Paste a new TMDB API key" : "Paste your TMDB API key"}
             aria-label="TMDB API key"
             className="w-full rounded-xl border px-4 py-3 pr-20 text-sm field-control"

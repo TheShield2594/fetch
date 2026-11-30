@@ -182,7 +182,7 @@ internal fun LayoutStreamsSection(
     // Inline and kept until the next press, so every failed press is visible (no network, no
     // free port), unlike a toast shown once per distinct message.
     streamBadgeUiState.serverError?.let { error ->
-        SettingsNote(text = error, tone = SettingsNoteTone.Danger)
+        SettingsInlineMessage(text = error, tone = SettingsMessageTone.Failure)
     }
 
     SettingsSectionLabel(text = stringResource(R.string.settings_stream_display_section))

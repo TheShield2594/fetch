@@ -2,7 +2,9 @@
 
 package com.fetch.tv.ui.screens.settings
 
-import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import com.fetch.tv.ui.components.rememberSkeletonShimmer
+import com.fetch.tv.ui.components.skeletonShimmer
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -188,6 +190,8 @@ internal fun SettingsPageHeader(
 
 @Composable
 private fun SettingsPageLoading() {
+    // The app's skeleton shimmer, as on the Settings skeleton (#897); still under Reduce motion.
+    val shimmer = rememberSkeletonShimmer()
     val shape = RoundedCornerShape(SettingsPillRadius)
     Column(verticalArrangement = Arrangement.spacedBy(SettingsPageItemSpacing)) {
         repeat(SETTINGS_PAGE_PLACEHOLDER_ROWS) {
@@ -195,7 +199,8 @@ private fun SettingsPageLoading() {
                 Modifier
                     .fillMaxWidth()
                     .height(SettingsRowMinHeight)
-                    .background(FetchTheme.colors.BackgroundCard, shape)
+                    .clip(shape)
+                    .skeletonShimmer(shimmer)
             )
         }
     }

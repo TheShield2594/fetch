@@ -102,6 +102,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 import com.fetch.tv.ui.util.dpadRepeatThrottle
+import com.fetch.tv.ui.components.rememberSkeletonShimmer
+import com.fetch.tv.ui.components.skeletonShimmer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 internal data class SettingsSectionSpec(
     val category: SettingsCategory,
@@ -1073,50 +1076,65 @@ private fun Key.isDirection(): Boolean =
         this == Key.DirectionRight
 
 /**
- * The rail and a page's rows as plain shapes, while the experience mode and player settings load
- * (#897), so Settings opens on its layout rather than on an empty screen.
+ * The rail and a page's rows as placeholder shapes, while the experience mode and player settings
+ * load (#897), so Settings opens on its layout rather than on an empty screen. Laid out like the
+ * real screen (safe area, workspace inset, rail width) so nothing jumps when it arrives, and drawn
+ * with the app's skeleton shimmer, which holds still under Reduce motion.
  */
 @Composable
 private fun SettingsLoadingSkeleton() {
+    val shimmer = rememberSkeletonShimmer()
     val shape = RoundedCornerShape(SettingsPillRadius)
-    val fill = FetchTheme.colors.BackgroundCard
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(FetchTheme.colors.Background)
-            .padding(FetchTheme.spacing.xl),
-        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xl)
-    ) {
-        Column(
-            modifier = Modifier.width(FetchTheme.sizes.settings.railWidth),
-            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
-        ) {
-            repeat(SETTINGS_SKELETON_RAIL_ITEMS) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(SettingsRailItemHeight)
-                        .background(fill, shape)
-                )
-            }
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(0.4f)
-                    .height(FetchTheme.spacing.xl)
-                    .background(fill, shape)
+            .padding(
+                horizontal = FetchTheme.spacing.screen.horizontal,
+                vertical = FetchTheme.spacing.screen.vertical
             )
-            repeat(SETTINGS_SKELETON_ROWS) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(SettingsRowMinHeight)
-                        .background(FetchTheme.colors.BackgroundElevated, shape)
-                )
+            .clearAndSetSemantics { }
+    ) {
+        SettingsWorkspaceSurface(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.lg)
+            ) {
+                Column(
+                    modifier = Modifier.width(FetchTheme.sizes.settings.railWidth),
+                    verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
+                ) {
+                    repeat(SETTINGS_SKELETON_RAIL_ITEMS) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(SettingsRailItemHeight)
+                                .clip(shape)
+                                .skeletonShimmer(shimmer)
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(SETTINGS_SKELETON_TITLE_FRACTION)
+                            .height(FetchTheme.spacing.xl)
+                            .clip(shape)
+                            .skeletonShimmer(shimmer)
+                    )
+                    repeat(SETTINGS_SKELETON_ROWS) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(SettingsRowMinHeight)
+                                .clip(shape)
+                                .skeletonShimmer(shimmer)
+                        )
+                    }
+                }
             }
         }
     }
@@ -1127,3 +1145,4 @@ internal val LocalSettingsChildPages = compositionLocalOf<List<SettingsCategory>
 
 private const val SETTINGS_SKELETON_RAIL_ITEMS = 8
 private const val SETTINGS_SKELETON_ROWS = 6
+private const val SETTINGS_SKELETON_TITLE_FRACTION = 0.4f

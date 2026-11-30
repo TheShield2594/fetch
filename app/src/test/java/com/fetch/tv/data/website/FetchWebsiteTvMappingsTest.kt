@@ -4,6 +4,8 @@ import com.fetch.tv.core.sync.SyncCatalogItem
 import com.fetch.tv.core.sync.SyncHomeCatalogPayload
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -180,5 +182,76 @@ class FetchWebsiteTvMappingsTest {
         }
 
         assertEquals("\"k\"", value(merged, "mdblist_settings", "mdblist_api_key"))
+    }
+
+    private fun rulesBlob(feature: String, key: String, rules: String): JsonObject = buildJsonObject {
+        put("features", buildJsonObject {
+            put(feature, buildJsonObject {
+                put(key, buildJsonObject {
+                    put("type", JsonPrimitive("string"))
+                    put("value", JsonPrimitive(rules))
+                })
+            })
+        })
+    }
+
+    private fun rules(blob: JsonObject, feature: String, key: String): JsonObject {
+        val entry = ((blob["features"] as JsonObject)[feature] as JsonObject)[key] as JsonObject
+        assertEquals("\"string\"", entry["type"].toString())
+        return json.parseToJsonElement((entry["value"] as JsonPrimitive).content) as JsonObject
+    }
+
+    @Test
+    fun `a ranking edit on the website survives a release group preferred on the TV`() {
+        val key = "stream_ranking_rules"
+        val base = rulesBlob("player_settings", key, """{"preferredReleaseGroups":["A"]}""")
+        val local = rulesBlob("player_settings", key, """{"preferredReleaseGroups":["A","TVGROUP"]}""")
+        val remote = rulesBlob("player_settings", key, """{"preferredReleaseGroups":["A"],"maxResults":5,"preferHdr":false}""")
+
+        val merged = FetchWebsiteTvMappings.mergeSettings(base, local, remote)
+
+        assertEquals(
+            json.parseToJsonElement("""{"preferredReleaseGroups":["A","TVGROUP"],"maxResults":5,"preferHdr":false}"""),
+            rules(merged, "player_settings", key)
+        )
+    }
+
+    @Test
+    fun `badge rules changed on both sides merge by filter id`() {
+        val key = "stream_badge_rules"
+        val feature = "stream_badge_settings"
+        val base = rulesBlob(feature, key, """{"imports":[{"sourceUrl":"u","filters":[{"id":"1","isEnabled":true},{"id":"2","isEnabled":true}],"isActive":true}]}""")
+        val local = rulesBlob(feature, key, """{"imports":[{"sourceUrl":"u","filters":[{"id":"1","isEnabled":false},{"id":"2","isEnabled":true}],"isActive":true}]}""")
+        val remote = rulesBlob(feature, key, """{"imports":[{"sourceUrl":"u","filters":[{"id":"1","isEnabled":true},{"id":"2","isEnabled":false}],"isActive":true}]}""")
+
+        val merged = FetchWebsiteTvMappings.mergeSettings(base, local, remote)
+
+        assertEquals(
+            json.parseToJsonElement("""{"imports":[{"sourceUrl":"u","filters":[{"id":"1","isEnabled":false},{"id":"2","isEnabled":false}],"isActive":true}]}"""),
+            rules(merged, feature, key)
+        )
+    }
+
+    @Test
+    fun `rules that aren't JSON fall back to the TV's value`() {
+        val key = "stream_ranking_rules"
+        val base = rulesBlob("player_settings", key, """{"maxResults":0}""")
+        val local = rulesBlob("player_settings", key, """{"maxResults":3}""")
+        val remote = rulesBlob("player_settings", key, "not json")
+
+        val merged = FetchWebsiteTvMappings.mergeSettings(base, local, remote)
+
+        assertEquals(json.parseToJsonElement("""{"maxResults":3}"""), rules(merged, "player_settings", key))
+    }
+
+    @Test
+    fun `rules only the website changed are taken whole`() {
+        val key = "stream_ranking_rules"
+        val base = rulesBlob("player_settings", key, """{"maxResults":0}""")
+        val remote = rulesBlob("player_settings", key, """{"maxResults":5}""")
+
+        val merged = FetchWebsiteTvMappings.mergeSettings(base, base, remote)
+
+        assertEquals(remote, merged)
     }
 }

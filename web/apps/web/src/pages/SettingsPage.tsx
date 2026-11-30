@@ -273,6 +273,18 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     keywords: "calendar ical ics feed subscribe phone google apple outlook upcoming episodes release dates",
     content: <CalendarFeedSettings />,
   },
+  // Per profile, like the calendar feed: each profile has its own manifest URL
+  // and picks its own catalogs, and the API lets any member set theirs. It sat
+  // under the admin-only server group, so invited members couldn't reach it.
+  {
+    id: "addon",
+    group: "profile",
+    scope: "profile",
+    title: "Stremio addon",
+    icon: <Clapperboard size={20} />,
+    keywords: "stremio catalogs manifest install url",
+    content: <AddonSettings />,
+  },
   {
     id: "extras",
     group: "account",
@@ -311,16 +323,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     icon: <Activity size={20} />,
     keywords: "background jobs scheduled sync failures errors trakt scrobble",
     content: <JobStatusSettings />,
-  },
-  {
-    id: "addon",
-    adminOnly: true,
-    group: "server",
-    scope: "server",
-    title: "Stremio addon",
-    icon: <Clapperboard size={20} />,
-    keywords: "stremio catalogs manifest install url",
-    content: <AddonSettings />,
   },
   {
     id: "invites",

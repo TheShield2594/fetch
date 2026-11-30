@@ -94,7 +94,9 @@ describe("settings sections", () => {
 
   it("leaves out admin-only sections, opt-in ones, and what the server's environment answers", () => {
     const ids = (h: Parameters<typeof visibleSections>[0], o: Parameters<typeof visibleSections>[1]) => visibleSections(h, o).map((s) => s.id);
-    expect(ids({}, { isAdmin: false, showExtras: false })).not.toContain("addon");
+    expect(ids({}, { isAdmin: false, showExtras: false })).not.toContain("invites");
+    // Each profile has its own Stremio addon URL and catalogs (#1155).
+    expect(ids({}, { isAdmin: false, showExtras: false })).toContain("addon");
     expect(ids({}, { isAdmin: true, showExtras: false })).not.toContain("ai");
     expect(ids({ tmdb: { tone: "ok", label: "Key set (env)", setByServer: true } }, { isAdmin: true, showExtras: false })).not.toContain("tmdb");
   });
@@ -184,9 +186,9 @@ describe("SettingsPage", () => {
 
   it("falls back to the board for a section the account can't see", () => {
     signedIn.isAdmin = false;
-    renderAt("/settings?section=addon");
+    renderAt("/settings?section=invites");
 
-    expect(screen.queryByText("addon body")).not.toBeInTheDocument();
+    expect(screen.queryByText("invites body")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Status" })).toBeInTheDocument();
   });
 
@@ -312,10 +314,10 @@ describe("SettingsPage for an account that isn't the admin", () => {
     signedIn.isAdmin = false;
     renderAt();
 
-    for (const title of ["Account", "Language & region", "Profiles", "Notifications", "About", "Data", "Trakt", "Webhooks", "Media servers", "Simkl", "MDBList", "MDBList ratings"]) {
+    for (const title of ["Account", "Language & region", "Profiles", "Notifications", "About", "Data", "Trakt", "Webhooks", "Media servers", "Simkl", "MDBList", "MDBList ratings", "Stremio addon"]) {
       expect(within(nav()).getByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).toBeInTheDocument();
     }
-    for (const title of ["Sync status", "TMDB", "Invites & accounts", "Stremio addon"]) {
+    for (const title of ["Sync status", "TMDB", "Invites & accounts"]) {
       expect(within(nav()).queryByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).not.toBeInTheDocument();
     }
   });
@@ -324,8 +326,8 @@ describe("SettingsPage for an account that isn't the admin", () => {
     signedIn.isAdmin = false;
     renderAt();
 
-    await userEvent.type(searchBox(), "stremio");
+    await userEvent.type(searchBox(), "invite");
 
-    expect(within(nav()).queryByRole("link", { name: /Stremio/ })).not.toBeInTheDocument();
+    expect(within(nav()).queryByRole("link", { name: /Invites/ })).not.toBeInTheDocument();
   });
 });

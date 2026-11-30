@@ -33,6 +33,10 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
 
   const active = state.state === "waiting" || state.state === "importing";
 
+  // A failed check schedules the next one too, further apart each time (up to
+  // 8×): one dropped request used to stop polling for good, leaving a spinner
+  // that never ended (#1153).
+  const [failedPolls, setFailedPolls] = useState(0);
   useEffect(() => {
     if (!active) return;
     const timer = window.setTimeout(() => {
@@ -40,12 +44,16 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
         .pollStremioImport()
         .then((next) => {
           setError(null);
+          setFailedPolls(0);
           setState(next);
         })
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not reach the server."));
-    }, POLL_MS);
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : "Could not reach the server.");
+          setFailedPolls((n) => n + 1);
+        });
+    }, POLL_MS * 2 ** Math.min(failedPolls, 3));
     return () => window.clearTimeout(timer);
-  }, [active, state]);
+  }, [active, state, failedPolls]);
 
   const start = async () => {
     setBusy(true);
@@ -56,6 +64,17 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
       setError(err instanceof Error ? err.message : "Could not reach Stremio.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const checkNow = async () => {
+    try {
+      const next = await api.pollStremioImport();
+      setError(null);
+      setFailedPolls(0);
+      setState(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reach the server.");
     }
   };
 
@@ -96,9 +115,19 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
       )}
 
       {state.state === "importing" && (
-        <p className="flex items-center gap-2 text-sm" role="status" style={{ color: "var(--text-dim)" }}>
-          <Loader2 size={14} className="animate-spin" /> Importing your Stremio library…
-        </p>
+        <div className="space-y-2">
+          <p className="flex items-center gap-2 text-sm" role="status" style={{ color: "var(--text-dim)" }}>
+            <Loader2 size={14} className="animate-spin" /> Importing your Stremio library…
+          </p>
+          {/* The import runs on the server and can't be cancelled once under
+              way; while it can't be reached, this asks again now instead of
+              waiting out the backoff. */}
+          {error && (
+            <button type="button" onClick={() => void checkNow()} className="btn-secondary">
+              Check again
+            </button>
+          )}
+        </div>
       )}
 
       {state.state === "done" && (

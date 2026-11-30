@@ -131,6 +131,18 @@ class MprisModelTest {
     }
 
     @Test
+    fun `a seek asked over the bus is reported once it lands, however small, or after a timeout`() {
+        // Paused at 10 s, asked for 11 s: not yet while mpv is still at 10.
+        assertFalse(MprisModel.askedSeekDue(11.0, 10.0, elapsedMs = 400, playing = false, rate = 1.0))
+        assertTrue(MprisModel.askedSeekDue(11.0, 11.0, elapsedMs = 900, playing = false, rate = 1.0))
+        // Playing on from the target since it was asked.
+        assertTrue(MprisModel.askedSeekDue(30.0, 31.1, elapsedMs = 1_000, playing = true, rate = 1.0))
+        assertFalse(MprisModel.askedSeekDue(30.0, 120.0, elapsedMs = 1_000, playing = true, rate = 1.0))
+        // A seek that never lands is reported where the player is, after the timeout.
+        assertTrue(MprisModel.askedSeekDue(30.0, 120.0, elapsedMs = 3_000, playing = true, rate = 1.0))
+    }
+
+    @Test
     fun `seek and set position do nothing when CanSeek is false`() {
         val id = MprisModel.trackId("k")
         val unknownLength = NowPlaying("k", "T", durationSec = 0.0)

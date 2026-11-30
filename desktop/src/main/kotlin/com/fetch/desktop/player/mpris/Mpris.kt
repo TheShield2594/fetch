@@ -9,6 +9,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Fetch's MPRIS2 service (#762): `org.mpris.MediaPlayer2.fetch` on the session bus, so the
@@ -48,7 +49,14 @@ object Mpris {
     private var lastPositionSec: Double? = null
     private var lastPositionAtMs = 0L
     /** A Seek or SetPosition came over the bus: the next check reports Seeked (MPRIS asks for one). */
-    private val seekAsked = AtomicBoolean(false)
+    private val askedSeek = AtomicReference<AskedSeek?>(null)
+
+    /** Where a Seek or SetPosition over the bus is going, and when it was asked. */
+    private class AskedSeek(val targetSec: Double, val atMs: Long)
+
+    private fun askSeek(targetSec: Double) {
+        askedSeek.set(AskedSeek(targetSec.coerceAtLeast(0.0), System.currentTimeMillis()))
+    }
     /** The bus couldn't be reached for this playback: not tried again until the next [open]. */
     private var gaveUp = false
     private var reportedFailure = false
@@ -129,10 +137,18 @@ object Mpris {
         val at = System.currentTimeMillis()
         val before = lastPositionSec
         val playing = MprisModel.playbackStatus(now) == "Playing"
-        // A seek asked for over the bus is always reported, however small; others when the
-        // position jumps from where it should be.
-        val asked = seekAsked.getAndSet(false)
-        if (before != null && (asked || MprisModel.isSeek(before, position, at - lastPositionAtMs, playing, now.rate))) {
+        // A seek asked for over the bus is always reported, however small, once the player has
+        // got there (seeks land asynchronously) or after a few seconds at most, and whether or
+        // not there was a sample before it. Other seeks are reported when the position jumps
+        // from where it should be.
+        val asked = askedSeek.get()
+        val signal = if (asked != null) {
+            MprisModel.askedSeekDue(asked.targetSec, position, at - asked.atMs, playing, now.rate)
+                .also { due -> if (due) askedSeek.compareAndSet(asked, null) }
+        } else {
+            before != null && MprisModel.isSeek(before, position, at - lastPositionAtMs, playing, now.rate)
+        }
+        if (signal) {
             bus.signal(MediaPlayer2Player.Seeked(MprisModel.OBJECT_PATH, MprisModel.micros(position)))
         }
         lastPositionSec = position
@@ -229,15 +245,16 @@ object Mpris {
         override fun Seek(Offset: Long) {
             val handle = current ?: return
             if (!MprisModel.canSeek(handle.now)) return
+            val from = handle.controls.positionSec().takeIf { it.isFinite() } ?: 0.0
             handle.controls.seekBy(Offset / 1_000_000.0)
-            seekAsked.set(true)
+            askSeek(from + Offset / 1_000_000.0)
         }
 
         override fun SetPosition(TrackId: DBusPath, Position: Long) {
             val handle = current ?: return
             val to = MprisModel.setPositionTarget(TrackId.path, handle.now, Position) ?: return
             handle.controls.seekTo(to)
-            seekAsked.set(true)
+            askSeek(to)
         }
 
         override fun OpenUri(Uri: String) {}

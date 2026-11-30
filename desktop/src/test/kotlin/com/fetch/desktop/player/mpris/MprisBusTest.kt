@@ -114,6 +114,13 @@ class MprisBusTest {
                 waitFor("PropertiesChanged") { "PropertiesChanged" in heard }
                 assertTrue(heard.toString(), "'PlaybackStatus': <'Paused'>" in heard)
                 assertTrue("only what changed is sent", "xesam:title" !in heard.toString().substringAfter("PropertiesChanged"))
+                // A small seek while paused, landing a little after it was asked (as mpv's do):
+                // Seeked comes once the player is there, with where it landed.
+                heard.setLength(0)
+                mpris("${MprisModel.PLAYER_INTERFACE}.SetPosition", MprisModel.trackId(now.trackKey), "601000000")
+                Thread { Thread.sleep(1_200); position = 601.0 }.start()
+                waitFor("Seeked for the small seek") { "Seeked" in heard }
+                assertTrue(heard.toString(), "Seeked (int64 601000000,)" in heard)
             } finally {
                 monitor.destroy()
                 reader.join(1_000)

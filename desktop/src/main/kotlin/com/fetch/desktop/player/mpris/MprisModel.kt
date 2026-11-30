@@ -158,6 +158,15 @@ object MprisModel {
      * [afterSec], at [rate] while [playing]. A jump of more than [toleranceSec] either way is a
      * seek, for the Seeked signal.
      */
+    /**
+     * Whether a seek asked for over the bus to [targetSec] can be reported with Seeked: the
+     * position has got there (allowing for play since it was asked), or [timeoutMs] has passed
+     * and it is reported where it is.
+     */
+    fun askedSeekDue(targetSec: Double, positionSec: Double, elapsedMs: Long, playing: Boolean, rate: Double, timeoutMs: Long = 3_000): Boolean =
+        // Closer than isSeek's own tolerance, so a small seek isn't taken as landed before it moves.
+        elapsedMs >= timeoutMs || !isSeek(targetSec, positionSec, elapsedMs, playing, rate, toleranceSec = 0.5)
+
     fun isSeek(beforeSec: Double, afterSec: Double, elapsedMs: Long, playing: Boolean, rate: Double, toleranceSec: Double = 1.5): Boolean {
         val expected = beforeSec + if (playing) elapsedMs.coerceAtLeast(0) / 1000.0 * rate.coerceAtLeast(0.0) else 0.0
         return kotlin.math.abs(afterSec - expected) > toleranceSec

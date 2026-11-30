@@ -160,6 +160,13 @@ describe("mergeHomeLayout", () => {
     expect(both.conflicts).toEqual([]);
   });
 
+  it("isn't a conflict to hide or rename a row that has gone since loading", () => {
+    const renamed = { ...row("a", true), title: "Mine" };
+    const { merged, conflicts } = mergeHomeLayout(base, [renamed, row("b"), row("c")], [row("b"), row("c")]);
+    expect(conflicts).toEqual([]);
+    expect(merged.map((r) => r.key)).toEqual(["b", "c"]);
+  });
+
   it("reports the order when both sides moved rows differently", () => {
     const { conflicts } = mergeHomeLayout(base, [row("b"), row("a"), row("c")], [row("c"), row("b"), row("a")]);
     expect(conflicts).toEqual(["The order of the rows"]);

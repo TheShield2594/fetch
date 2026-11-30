@@ -16,6 +16,7 @@ import {
   isLastGrownUpProfile,
   isSignedAddonRequestFor,
   LAST_GROWN_UP_RESPONSE,
+  lockAccountForGrownUpCheck,
   mayEditProfile,
   loosensParentalLimits,
   ownsProfile,
@@ -548,7 +549,9 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "Cannot delete the last profile" });
     }
     // Nor its last grown-up while kids profiles remain: they could never
-    // reach Settings, lift a limit or add a grown-up again (#980).
+    // reach Settings, lift a limit or add a grown-up again (#980). Checked
+    // here to answer before asking for a PIN, and again in the delete's own
+    // transaction under the account lock, against a concurrent one.
     if (await isLastGrownUpProfile(profile)) {
       return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
     }
@@ -578,10 +581,14 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Its connections cascade; their sync state in KV is removed beside it.
-    await prisma.$transaction(async (tx) => {
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockAccountForGrownUpCheck(tx, profile.accountId);
+      if (await isLastGrownUpProfile(profile, tx)) return false;
       await deleteProfileConnectionState(tx, [profile.id]);
       await tx.profile.delete({ where: { id: profile.id } });
+      return true;
     });
+    if (!deleted) return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
     resetTraktClient(profile.id);
     invalidateProfileCache();
 

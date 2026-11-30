@@ -355,7 +355,8 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
   // admin's may point at a LAN or localhost address (lib/ssrf.ts): anyone
   // else's has to be a public endpoint.
 
-  const MISSING_KEY_ERROR = "No API key is saved yet: paste your key into the API key field";
+  const MISSING_KEY_ERROR =
+    "Paste your API key into the API key field: none is saved for this endpoint, and a saved key is only sent to the endpoint it was saved for";
 
   const PUBLIC_URL_ERROR =
     "config.url must be a public http(s) address: only the admin account can use an AI server on this network";
@@ -419,7 +420,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Saving the config as the page loaded it sends the redacted key back.
-    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, await getAiConfig(owner));
+    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, await getAiConfig(owner), cfg.url);
     if (!headers) {
       return reply.code(400).send({ error: MISSING_KEY_ERROR });
     }
@@ -490,7 +491,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Testing a saved config unchanged sends the redacted key: test the real one.
-    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, await getAiConfig(owner));
+    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, await getAiConfig(owner), cfg.url);
     if (!headers) return outboundFailure("misconfigured", MISSING_KEY_ERROR);
 
     const testConfig = {

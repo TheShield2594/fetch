@@ -88,16 +88,32 @@ export const MASKED_AI_AUTHORIZATION = "Bearer ****";
 export const isMaskedSecret = (value: unknown): boolean =>
   typeof value === "string" && /^(bearer\s+)?\*{3,}$/i.test(value.trim());
 
+const originOf = (url: string): string | null => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * The settings page gets the config back redacted, so a save or test of it
  * unchanged sends the mask, not the key. Put the stored value back for every
- * masked header. `null` when a header is masked but nothing is stored for it:
- * there is no key to keep, so the caller has to ask for one.
+ * masked header. `null` when a header is masked but nothing is stored for it,
+ * or when `url` is not on the stored endpoint's origin: a saved key is only
+ * ever sent where it was saved for, never to a provider or host it was
+ * switched to, so the caller has to ask for one.
  */
 export const restoreMaskedHeaders = (
   headers: Record<string, unknown>,
-  stored: AiProviderConfig | null
+  stored: AiProviderConfig | null,
+  url: string
 ): Record<string, string> | null => {
+  const masked = Object.values(headers).some(isMaskedSecret);
+  if (masked) {
+    const origin = originOf(url);
+    if (!stored || !origin || origin !== originOf(stored.url)) return null;
+  }
   const storedByName = new Map(
     Object.entries(stored?.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])
   );

@@ -218,6 +218,8 @@ export function mergeHomeLayout(
   const keys = (rows: HomeRow[]) => rows.map((row) => row.key);
   const { order, conflict } = mergeOrder(keys(base), keys(mine), keys(theirs), keys(theirs), prefer);
   const byKey = new Map(theirs.map((row) => [row.key, row]));
+  // A row stored no more is dropped whatever either side did to it, so an edit to it isn't a choice to ask about.
+  const kept = conflicts.filter((flat) => byKey.has(flat.split(SEP)[1]!));
   const rows = order.map((key) => {
     const row = byKey.get(key)!;
     const hidden = read(merged, `hidden${SEP}${key}`);
@@ -232,7 +234,7 @@ export function mergeHomeLayout(
   const labels = [
     ...(conflict ? ["The order of the rows"] : []),
     ...new Set(
-      conflicts.map((flat) => {
+      kept.map((flat) => {
         const [what, key] = flat.split(SEP) as [string, string];
         return what === "hidden" ? `Whether ${titleOf(key)} is shown` : `The name of ${titleOf(key)}`;
       })

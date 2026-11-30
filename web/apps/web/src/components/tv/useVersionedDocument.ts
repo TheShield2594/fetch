@@ -138,10 +138,15 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
     setSaved(false);
     try {
       for (let merges = 0; ; merges++) {
-        const mine = docRef.current;
+        const submitted = docRef.current;
         try {
-          const result = await opts.current.save(mine, versionRef.current);
-          settle(result.doc, result.version);
+          const result = await opts.current.save(submitted, versionRef.current);
+          // The form stays editable while saving: edits made since go on top of what was saved.
+          const current = docRef.current;
+          const shown = sameValue(current, submitted)
+            ? result.doc
+            : opts.current.merge(submitted, current, result.doc, "mine").merged;
+          settle(result.doc, result.version, shown);
           setSaved(true);
           opts.current.onSaved?.();
           return;
@@ -155,7 +160,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
         }
         // Someone else saved first: start from theirs, with the edits made here on top.
         const latest = await opts.current.load();
-        const { merged, conflicts } = opts.current.merge(baseRef.current, mine, latest.doc, "theirs");
+        // The draft as it is now, edits made during the request included.
+        const { merged, conflicts } = opts.current.merge(baseRef.current, docRef.current, latest.doc, "theirs");
         if (conflicts.length > 0) {
           // Keep the form as it is until this person picks.
           setPending({ base: baseRef.current, theirs: latest.doc, version: latest.version, labels: conflicts });

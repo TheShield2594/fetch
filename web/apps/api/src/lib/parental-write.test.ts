@@ -56,6 +56,7 @@ describe("writeProfileGuarded", () => {
           count: vi.fn().mockResolvedValue(otherGrownUps),
           update,
         },
+        $executeRaw: vi.fn(),
       } as unknown as Prisma.TransactionClient;
       return { client, update };
     };

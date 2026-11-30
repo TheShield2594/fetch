@@ -186,9 +186,12 @@ export function rateLimitedMessage(retryAfterSec?: number | undefined): string {
   const wait =
     retryAfterSec === undefined || !Number.isFinite(retryAfterSec) || retryAfterSec <= 0
       ? "a moment"
-      : retryAfterSec >= 45
-        ? "about a minute"
-        : `${Math.ceil(retryAfterSec)} second${Math.ceil(retryAfterSec) === 1 ? "" : "s"}`;
+      : retryAfterSec > 60
+        ? // A PIN lockout runs for minutes: round up, so the wait it names is never too short.
+          `${Math.ceil(retryAfterSec / 60)} minutes`
+        : retryAfterSec >= 45
+          ? "about a minute"
+          : `${Math.ceil(retryAfterSec)} second${Math.ceil(retryAfterSec) === 1 ? "" : "s"}`;
   return `Slow down — too many requests in a short time. Try again in ${wait}.`;
 }
 

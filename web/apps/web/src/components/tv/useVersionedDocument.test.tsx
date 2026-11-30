@@ -103,6 +103,69 @@ describe("useVersionedDocument", () => {
     expect(result.current.doc.a).toBe(2);
   });
 
+  it("keeps edits made while a save is in flight, on top of what was saved", async () => {
+    const load = vi.fn(async () => ({ doc: { a: 1, b: 1 }, version: 1 }));
+    let finish!: () => void;
+    const save = vi.fn(
+      (doc: Doc, version: number) =>
+        new Promise<VersionedDocument<Doc>>((resolve) => {
+          finish = () => resolve({ doc, version: version + 1 });
+        })
+    );
+    const { result } = setup(load, save);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.change({ a: 2, b: 1 }));
+    let saving!: Promise<void>;
+    act(() => {
+      saving = result.current.save();
+    });
+    act(() => result.current.change((d) => ({ ...d, b: 3 })));
+    await act(async () => {
+      finish();
+      await saving;
+    });
+
+    expect(save).toHaveBeenCalledWith({ a: 2, b: 1 }, 1);
+    expect(result.current.version).toBe(2);
+    expect(result.current.doc).toEqual({ a: 2, b: 3 });
+    expect(result.current.dirty).toBe(true);
+  });
+
+  it("merges edits made during a request that met a 412 into the retry", async () => {
+    const load = vi
+      .fn<() => Promise<VersionedDocument<Doc>>>()
+      .mockResolvedValueOnce({ doc: { a: 1, b: 1 }, version: 1 })
+      .mockResolvedValueOnce({ doc: { a: 1, b: 1, tv: true }, version: 2 });
+    let reject!: () => void;
+    const save = vi
+      .fn<(doc: Doc, version: number) => Promise<VersionedDocument<Doc>>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, rejectSave) => {
+            reject = () => rejectSave(conflictError());
+          })
+      )
+      .mockImplementation(async (doc, version) => ({ doc, version: version + 1 }));
+    const { result } = setup(load, save);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.change({ a: 2, b: 1 }));
+    let saving!: Promise<void>;
+    act(() => {
+      saving = result.current.save();
+    });
+    act(() => result.current.change((d) => ({ ...d, b: 3 })));
+    await act(async () => {
+      reject();
+      await saving;
+    });
+
+    expect(save.mock.calls[1]).toEqual([{ a: 2, b: 3, tv: true }, 2]);
+    expect(result.current.doc).toEqual({ a: 2, b: 3, tv: true });
+    expect(result.current.dirty).toBe(false);
+  });
+
   it("shows any other failure as it is", async () => {
     const { result } = setup(
       async () => ({ doc: {}, version: 0 }),

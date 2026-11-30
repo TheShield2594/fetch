@@ -97,6 +97,14 @@ function detectProvider(url: string): Provider {
   return match?.id ?? "custom";
 }
 
+function originOf(url: string): string | null {
+  try {
+    return new URL(url.trim()).origin;
+  } catch {
+    return null;
+  }
+}
+
 // What the API sends back in place of a saved key, and what it reads as "keep
 // the saved key" on save and test (MASKED_AI_AUTHORIZATION in
 // apps/api/src/lib/ai.ts). The key itself never comes back to the browser.
@@ -137,7 +145,12 @@ export function AiSettings() {
   const [apiKey, setApiKey] = useState("");
   // A key is stored on the server. The field stays empty (it is never sent
   // back); left empty, save and test use the stored key.
-  const [keySaved, setKeySaved] = useState(false);
+  const [savedKey, setSavedKey] = useState(false);
+  // Where the saved key belongs. The server only sends it there, so on any
+  // other endpoint (a provider switched to, a URL edited) it counts as unsaved
+  // and a key has to be pasted.
+  const [savedKeyUrl, setSavedKeyUrl] = useState("");
+  const keySaved = savedKey && originOf(url) !== null && originOf(url) === originOf(savedKeyUrl);
   const [model, setModel] = useState(PROVIDERS[0].model);
   const [maxTokens, setMaxTokens] = useState(DEFAULT_MAX_TOKENS);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -178,7 +191,8 @@ export function AiSettings() {
             ([name]) => name.toLowerCase() === "authorization",
           )?.[1];
           setApiKey("");
-          setKeySaved(!!auth);
+          setSavedKey(!!auth);
+          setSavedKeyUrl(cfg.url ?? "");
           setModel(cfg.payload?.model ?? "");
           setMaxTokens(cfg.payload?.max_tokens ?? DEFAULT_MAX_TOKENS);
           setAdvancedJson(JSON.stringify(res.config, null, 2));
@@ -279,10 +293,11 @@ export function AiSettings() {
       const headers = (config.headers ?? {}) as Record<string, unknown>;
       if (Object.keys(headers).some((name) => name.toLowerCase() === "authorization")) {
         // Saved: from now on it is the stored key, not one in the field.
-        setKeySaved(true);
+        setSavedKey(true);
+        setSavedKeyUrl(String(config.url ?? url));
         setApiKey("");
       } else {
-        setKeySaved(false);
+        setSavedKey(false);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save config");
@@ -299,7 +314,7 @@ export function AiSettings() {
       setConfigured(false);
       setUrl(PROVIDERS[0].url);
       setApiKey("");
-      setKeySaved(false);
+      setSavedKey(false);
       setModel(PROVIDERS[0].model);
       setMaxTokens(DEFAULT_MAX_TOKENS);
       setAdvancedJson("");
@@ -450,6 +465,8 @@ export function AiSettings() {
                 background: "var(--bg-1)",
               }}
               placeholder={keySaved ? "Saved. Paste a new key to replace it" : "sk-…"}
+              // Cleared when the save lands: a key typed meanwhile would go with it.
+              disabled={saving}
               autoComplete="off"
               aria-invalid={fieldErrors.apiKey ? true : undefined}
               aria-describedby={fieldErrors.apiKey ? "ai-key-error" : undefined}

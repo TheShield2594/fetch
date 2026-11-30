@@ -443,6 +443,24 @@ describe("ai routes", () => {
       expect(prismaMock.kV.upsert).not.toHaveBeenCalled();
     });
 
+    it("won't send a saved key to an endpoint it was not saved for", async () => {
+      // Switching the provider keeps the masked key in the form; reusing it
+      // would hand the saved key to the new host.
+      getAiConfig.mockResolvedValue(validConfig);
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/ai/config",
+        payload: {
+          config: { ...validConfig, url: "https://other.example.net/v1/chat/completions", headers: { Authorization: "Bearer ****" } },
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(prismaMock.kV.upsert).not.toHaveBeenCalled();
+    });
+
     it("stores a newly pasted key over the saved one", async () => {
       getAiConfig.mockResolvedValue(validConfig);
       const app = await buildApp();
@@ -583,6 +601,22 @@ describe("ai routes", () => {
       expect(res.json()).toEqual({ success: true });
       const init = first(fetchMock.mock.calls, "fetch call")[1] as RequestInit;
       expect((init.headers as Record<string, string>).Authorization).toBe("Bearer sk-test");
+    });
+
+    it("won't test a saved key against another endpoint", async () => {
+      getAiConfig.mockResolvedValue(validConfig);
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/ai/test",
+        payload: { config: { ...validConfig, url: "https://other.example.net/v1", headers: { Authorization: "Bearer ****" } } },
+      });
+
+      expect(res.json()).toMatchObject({ success: false, outcome: "misconfigured" });
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it("never reflects what the endpoint answered", async () => {

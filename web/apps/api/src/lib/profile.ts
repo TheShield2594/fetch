@@ -332,6 +332,21 @@ export const isLastGrownUpProfile = async (
   return others === 0;
 };
 
+/**
+ * Serializes the last-grown-up rule for one account: in `tx`, before counting
+ * its grown-ups and removing or demoting one. Two such writes at once (two
+ * grown-ups deleted, or both turned into kids profiles) could each count the
+ * other as the one left; with the account row locked the second waits and
+ * counts again. Lock order is account, then profile rows, wherever this is
+ * used. A legacy profile with no account has no row to lock.
+ */
+export const lockAccountForGrownUpCheck = async (
+  tx: Pick<Prisma.TransactionClient, "$executeRaw">,
+  accountId: string | null
+): Promise<void> => {
+  if (accountId) await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR UPDATE`;
+};
+
 export const PARENTAL_AUTHORITY_RESPONSE = {
   error: "Switch to a grown-up's profile to loosen parental controls or add a profile",
   code: "parental_authority_required",

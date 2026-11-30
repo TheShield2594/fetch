@@ -808,3 +808,15 @@ describe("sharing a GET that is already in flight", () => {
     expect((error as ApiError).retryAfterSec).toBe(298);
   });
 });
+
+describe("rateLimitedMessage", () => {
+  it("names a wait of over a minute in whole minutes, rounded up, never too short", async () => {
+    const { rateLimitedMessage } = await import("./api/client");
+    // A PIN lockout's retryAfterSec.
+    expect(rateLimitedMessage(297.4)).toBe("Slow down — too many requests in a short time. Try again in 5 minutes.");
+    expect(rateLimitedMessage(61)).toMatch(/Try again in 2 minutes\.$/);
+    expect(rateLimitedMessage(60)).toMatch(/Try again in about a minute\.$/);
+    expect(rateLimitedMessage(12)).toMatch(/Try again in 12 seconds\.$/);
+    expect(rateLimitedMessage(undefined)).toMatch(/Try again in a moment\.$/);
+  });
+});

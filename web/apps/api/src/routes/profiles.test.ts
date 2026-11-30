@@ -991,6 +991,29 @@ describe("profiles routes", () => {
         expect(prismaMock.profile.delete).not.toHaveBeenCalled();
       });
 
+      it("recounts under the account lock, so two grown-ups deleted at once can't both go", async () => {
+        household(null);
+        // Profiles in the account, then the other grown-ups as first counted,
+        // then again inside the delete's transaction, after a concurrent
+        // delete of the other grown-up committed.
+        prismaMock.profile.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+        const executeRaw = vi.fn();
+        prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof prismaMock) => unknown) =>
+          callback({ ...prismaMock, $executeRaw: executeRaw })
+        );
+        const app = await buildApp(SESSION);
+
+        const response = await app.inject({
+          method: "DELETE",
+          url: `/profiles/${PARENT_ID}`,
+          headers: { "x-profile-id": PARENT_ID },
+        });
+
+        expect(response.statusCode).toBe(409);
+        expect(executeRaw).toHaveBeenCalled();
+        expect(prismaMock.profile.delete).not.toHaveBeenCalled();
+      });
+
       it("refuses an account's first profile being a kids profile", async () => {
         household(null);
         prismaMock.profile.findMany.mockResolvedValue([]);

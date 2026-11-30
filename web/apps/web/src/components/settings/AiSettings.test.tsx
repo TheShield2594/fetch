@@ -107,6 +107,20 @@ describe("AiSettings loading a stored config", () => {
     );
   });
 
+  it("asks for the key again once the endpoint moves to another host", async () => {
+    // The saved key belongs to Groq; the server won't send it anywhere else.
+    const user = userEvent.setup();
+    getAiConfig.mockResolvedValue(storedGroq);
+    await renderSettings();
+
+    await user.selectOptions(field.provider(), "openai");
+    await user.click(save());
+
+    expect(await screen.findByText(/API key is required/)).toBeInTheDocument();
+    expect(saveAiConfig).not.toHaveBeenCalled();
+    expect(field.key()).toHaveAttribute("placeholder", "sk-…");
+  });
+
   it("sends a newly pasted key in place of the saved one", async () => {
     const user = userEvent.setup();
     getAiConfig.mockResolvedValue(storedGroq);

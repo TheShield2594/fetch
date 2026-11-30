@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import {
   isLastGrownUpProfile,
+  lockAccountForGrownUpCheck,
   loosensParentalLimits,
   withoutLoosenedLimits,
   type ParentalLimits,
@@ -74,6 +75,18 @@ export const writeProfileGuarded = async (
   let authority: boolean | undefined;
   const hasAuthority = async () => (authority ??= await options.checkAuthority());
 
+  // Turning kids mode on is checked against the account's other grown-ups
+  // (#980). The account row is locked first, before `checkAuthority` locks any
+  // profile row, so a concurrent delete or demotion in the same account waits
+  // here and then counts what this write left.
+  let accountId: string | null = null;
+  if (data.isKidsProfile === true) {
+    const row = await client.profile.findUnique({ where: { id: profileId }, select: { accountId: true } });
+    if (!row) return { status: "missing" };
+    accountId = row.accountId;
+    await lockAccountForGrownUpCheck(client, accountId);
+  }
+
   for (let attempt = 0; attempt < PARENTAL_WRITE_ATTEMPTS; attempt += 1) {
     const current =
       attempt === 0 && options.initial
@@ -90,9 +103,7 @@ export const writeProfileGuarded = async (
       skipped = trimmed.dropped;
     }
     if (next.isKidsProfile === true && !current.isKidsProfile) {
-      const row = await client.profile.findUnique({ where: { id: profileId }, select: { accountId: true } });
-      if (!row) return { status: "missing" };
-      if (await isLastGrownUpProfile({ id: profileId, accountId: row.accountId, isKidsProfile: false }, client)) {
+      if (await isLastGrownUpProfile({ id: profileId, accountId, isKidsProfile: false }, client)) {
         if (strict) return { status: "last_grown_up" };
         next = { ...next };
         delete next.isKidsProfile;

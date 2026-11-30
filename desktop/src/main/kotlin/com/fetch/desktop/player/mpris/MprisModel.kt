@@ -163,7 +163,8 @@ object MprisModel {
      * Seeked: the position has got there (allowing for play since it was asked) and is nearer
      * the target than where it started, so a seek of a fraction of a second isn't taken as
      * landed before it moves; or [timeoutMs] has passed and it is reported where it is.
-     * [fromSec] is null when the position wasn't known when it was asked.
+     * [fromSec] is null when the position wasn't known when it was asked: then only a position
+     * within 0.1 s of the target counts.
      */
     fun askedSeekDue(
         fromSec: Double?,
@@ -179,7 +180,9 @@ object MprisModel {
         val played = if (playing) elapsedMs.coerceAtLeast(0) / 1000.0 * rate.coerceAtLeast(0.0) else 0.0
         val toTarget = kotlin.math.abs(positionSec - (targetSec + played))
         if (toTarget > 0.5) return false
-        if (fromSec == null) return true
+        // With no start to compare with, only a position at the target itself; otherwise the
+        // timeout reports it where the player is.
+        if (fromSec == null) return toTarget <= 0.1
         return toTarget < kotlin.math.abs(positionSec - (fromSec + played)) || targetSec == fromSec
     }
 

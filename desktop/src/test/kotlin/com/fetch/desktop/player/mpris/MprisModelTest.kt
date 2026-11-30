@@ -140,6 +140,9 @@ class MprisModelTest {
         assertTrue(MprisModel.askedSeekDue(10.0, 10.2, 10.2, elapsedMs = 900, playing = false, rate = 1.0))
         // Without a sample when it was asked, it is reported once at the target.
         assertFalse(MprisModel.askedSeekDue(null, 10.2, 11.0, elapsedMs = 400, playing = false, rate = 1.0))
+        // ...and not at an old position near the target before the seek has moved.
+        assertFalse(MprisModel.askedSeekDue(null, 10.2, 10.0, elapsedMs = 400, playing = false, rate = 1.0))
+        assertTrue(MprisModel.askedSeekDue(null, 10.2, 10.0, elapsedMs = 3_000, playing = false, rate = 1.0))
         assertTrue(MprisModel.askedSeekDue(null, 10.2, 10.2, elapsedMs = 400, playing = false, rate = 1.0))
         // Playing on from the target since it was asked.
         assertTrue(MprisModel.askedSeekDue(10.0, 30.0, 31.1, elapsedMs = 1_000, playing = true, rate = 1.0))

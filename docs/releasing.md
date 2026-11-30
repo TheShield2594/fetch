@@ -46,19 +46,20 @@ the keystore outside GitHub: if it is lost, every user has to uninstall to move 
 ## Publishing a release
 
 The TV app, the desktop app and the website (its Docker images) are released together, under one
-version, by one run of the Release workflow.
+version, by one run of the Release workflow. 1.9.7 was the first; the website was on its own
+`0.x` line up to 0.6.1.
 
 1. Set the version for all of them, and close the website's changelog:
 
    ```bash
-   scripts/set-version.sh 2.0.0        # versionName, versionCode and every web package.json
+   scripts/set-version.sh 1.9.8        # versionName, versionCode and every web package.json
    ```
 
-   Then rename `## [Unreleased]` in `web/CHANGELOG.md` to `## [2.0.0] - YYYY-MM-DD` and open a
+   Then rename `## [Unreleased]` in `web/CHANGELOG.md` to `## [1.9.8] - YYYY-MM-DD` and open a
    fresh `[Unreleased]` above it. The script works out `versionCode` from the scheme above; pass
    it as a second argument when the scheme doesn't fit (a minor version of 10 or more).
 2. Commit and merge to `main`.
-3. Go to **Actions → Release → Run workflow**. Enter the tag (`v2.0.0`, or `v2.0.0-beta.1`), and
+3. Go to **Actions → Release → Run workflow**. Enter the tag (`v1.9.8`, or `v2.0.0-beta.1`), and
    tick "pre-release" for betas.
 4. The workflow:
    - checks the tag is `v<versionName>`, that `versionCode` went up, that the website's packages

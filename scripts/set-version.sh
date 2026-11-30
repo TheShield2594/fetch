@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sets the release version for the TV app, the desktop app and the website at once.
 #
-#   scripts/set-version.sh 2.0.0            # versionCode worked out from the previous one
+#   scripts/set-version.sh 1.9.8            # versionCode worked out from the previous one
 #   scripts/set-version.sh 2.0.0 2001       # or given outright
 #
 # They ship together: one run of the Release workflow builds the APKs, the desktop packages and

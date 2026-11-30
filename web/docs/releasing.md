@@ -26,10 +26,10 @@ unanswerable against a changelog with one open `[Unreleased]` heading.
 ## Cutting a release
 
 The website is released together with the TV and desktop apps, under the same
-version: `v2.0.0` is the APKs, the desktop packages and these images, built by
+version: `v1.9.7` is the APKs, the desktop packages and these images, built by
 one run of the Release workflow. Up to 0.6.1 the website had its own `0.x` line
-and `web-vX.Y.Z` tags; those tags and images stay where they are. The examples
-below use 2.0.0; use whatever the next shared version is.
+and `web-vX.Y.Z` tags; those tags and images stay where they are, and 1.9.7 is
+the first shared release. The examples below use 1.9.8.
 
 Everything happens on `main`, after the work being released is merged. The full
 checklist, the app's side included, is in the repository's
@@ -39,17 +39,17 @@ checklist, the app's side included, is in the repository's
    from the repository root:
 
    ```bash
-   scripts/set-version.sh 2.0.0
-   pnpm version:set --check 2.0.0   # from web/: asserts they agree
+   scripts/set-version.sh 1.9.8
+   pnpm version:set --check 1.9.8   # from web/: asserts they agree
    ```
 
-2. **Close the changelog.** Rename `## [Unreleased]` to `## [2.0.0] - YYYY-MM-DD`
+2. **Close the changelog.** Rename `## [Unreleased]` to `## [1.9.8] - YYYY-MM-DD`
    (UTC), open a fresh empty `[Unreleased]` above it, and add both link
    definitions at the bottom of the file:
 
    ```markdown
-   [Unreleased]: https://github.com/TheShield2594/fetch/compare/v2.0.0...HEAD
-   [2.0.0]: https://github.com/TheShield2594/fetch/compare/v1.9.6...v2.0.0
+   [Unreleased]: https://github.com/TheShield2594/fetch/compare/v1.9.8...HEAD
+   [1.9.8]: https://github.com/TheShield2594/fetch/compare/v1.9.7...v1.9.8
    ```
 
    The Release workflow refuses to start without this section: it is the
@@ -58,8 +58,8 @@ checklist, the app's side included, is in the repository's
 3. **Commit and push** the version bump and the changelog together, so the tag
    points at a commit that describes itself.
 
-4. **Run Actions → Release** with the tag `v2.0.0`. The image tag is the same,
-   `v` included: `FETCH_IMAGE_TAG=v2.0.0` is what a self-hoster will write.
+4. **Run Actions → Release** with the tag `v1.9.8`. The image tag is the same,
+   `v` included: `FETCH_IMAGE_TAG=v1.9.8` is what a self-hoster will write.
 
 5. **The GitHub release is written for you**, once the APKs and the images have
    all built: the APKs, generated notes, and this version's changelog section

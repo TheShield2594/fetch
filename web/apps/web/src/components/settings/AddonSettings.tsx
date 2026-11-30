@@ -6,6 +6,7 @@ import { Loader2, Check, AlertCircle, Copy, ExternalLink, Sparkles, RefreshCw, K
 import { ConfirmReview } from "../ConfirmReview";
 import { KICKER } from "../typography";
 import { ownAddonManifestUrl } from "../../utils/ownAddon";
+import { copyText } from "../../utils/copyText";
 
 /**
  * "Change this profile's addon URL": a new key for this profile alone, for a URL
@@ -126,7 +127,7 @@ function AddonManifestUrl({
     : `${runtimeConfig.getAddonBase()}/manifest.json`;
 
   const copy = () => {
-    navigator.clipboard.writeText(manifestUrl).then(() => {
+    copyText(manifestUrl).then(() => {
       setCopied(true);
     }).catch(() => {
       setCopyError(true);

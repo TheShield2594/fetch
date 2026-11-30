@@ -5,6 +5,7 @@ import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { encodeQr, qrSvgPath } from "../../utils/qrCode";
 import { ConfirmReview } from "../ConfirmReview";
 import { FIELD_LABEL_CLASS, PASSWORD_INPUT_CLASS, PasswordField } from "../PasswordField";
+import { copyText } from "../../utils/copyText";
 
 /** "Incorrect password" or "wrong code" for a 401, the server's own sentence otherwise. */
 const reauthError = (err: unknown, fallback: string) => {
@@ -68,6 +69,7 @@ function CodeField({
 /** The recovery codes, shown once, with ways to keep them. */
 function RecoveryCodes({ codes, username, onDone }: { codes: string[]; username: string | null; onDone: () => void }) {
   const [copied, setCopied] = useTransientFlag();
+  const [copyError, setCopyError] = useTransientFlag(3000);
   const text = codes.join("\n");
   const download = () => {
     const blob = new Blob(
@@ -97,7 +99,7 @@ function RecoveryCodes({ codes, username, onDone }: { codes: string[]; username:
           type="button"
           className="btn-secondary btn-sm"
           onClick={() => {
-            navigator.clipboard.writeText(text).then(() => setCopied(true), () => undefined);
+            copyText(text).then(() => setCopied(true), () => setCopyError(true));
           }}
         >
           {copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}
@@ -109,6 +111,7 @@ function RecoveryCodes({ codes, username, onDone }: { codes: string[]; username:
           I&apos;ve saved them
         </button>
       </div>
+      {copyError && <p role="alert" className="text-xs text-danger">Couldn&apos;t copy. Use Download, or select the codes and copy them by hand.</p>}
     </div>
   );
 }

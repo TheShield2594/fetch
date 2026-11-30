@@ -3,6 +3,7 @@ import { AlertCircle, Check, Copy, KeyRound, Loader2, Trash2 } from "lucide-reac
 import { api, type AccessToken } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
+import { copyText } from "../../utils/copyText";
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 
@@ -20,7 +21,7 @@ function NewToken({ name, token }: { name: string; token: string }) {
   const [copyError, setCopyError] = useTransientFlag(3000);
 
   const copy = () => {
-    navigator.clipboard.writeText(token).then(() => setCopied(true)).catch(() => setCopyError(true));
+    copyText(token).then(() => setCopied(true)).catch(() => setCopyError(true));
   };
 
   return (

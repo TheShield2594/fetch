@@ -360,7 +360,10 @@ export function ShelfPage() {
 
   // The panel can mark episodes watched and change lists, which moves the rows
   // on this page — and rate things, which moves the Library under "My rating".
-  useOnTitleClose(() => {
+  // Only then: a panel opened to read and closed again changed none of it, and
+  // the reload is every request the page opens with.
+  useOnTitleClose(({ wrote }) => {
+    if (!wrote) return;
     void load();
     setRatings(null);
   });
@@ -630,6 +633,23 @@ export function ShelfPage() {
   const failedEmpty = error != null && everything.length === 0;
   const nothingAtAll = !loading && !failedEmpty && everything.length === 0;
 
+  /*
+   * When the page opens on an empty shelf, "Start your shelf" stays until
+   * "Show my shelf". A reload underneath it — after adding from a title's
+   * panel, say — would otherwise find one title on the shelf and pull the
+   * starter away mid-pick. Judged once, on the first load that answers: a
+   * shelf emptied later (the last title removed, with an Undo on offer) is
+   * not a first run.
+   */
+  const [starterHeld, setStarterHeld] = useState(false);
+  const starterJudgedRef = useRef(false);
+  useEffect(() => {
+    if (!loaded || loading || starterJudgedRef.current) return;
+    starterJudgedRef.current = true;
+    if (nothingAtAll) setStarterHeld(true);
+  }, [loaded, loading, nothingAtAll]);
+  const showStarter = !failedEmpty && (nothingAtAll || starterHeld);
+
   return (
     <PageFrame>
       <PageHeader
@@ -639,7 +659,7 @@ export function ShelfPage() {
 
       {error && !failedEmpty && <LoadErrorBanner message={error} onRetry={() => void load()} />}
 
-      {!nothingAtAll && !failedEmpty && (
+      {!showStarter && !failedEmpty && (
         <SegmentedControl
           label="Filter the shelf by kind"
           options={kindOptions(counts)}
@@ -666,14 +686,15 @@ export function ShelfPage() {
         <div className="mt-6">
           <SectionError variant="page" message={error ?? ""} onRetry={() => void load()} />
         </div>
-      ) : loading && shelf.length === 0 && inProgress.length === 0 && continueWatching.length === 0 ? (
-        <ShelfSkeleton />
-      ) : nothingAtAll ? (
+      ) : showStarter ? (
         // Artwork first: this week's trending titles, each one tap from the
         // watchlist. Without a TMDB key there is none to show, and the plain
         // empty state says what to do instead.
         <ShelfStarter
-          onDone={() => void load()}
+          onDone={() => {
+            setStarterHeld(false);
+            void load();
+          }}
           fallback={
             <EmptyState
               title="Nothing on the shelf yet"
@@ -706,6 +727,8 @@ export function ShelfPage() {
             </p>
           }
         />
+      ) : loading && shelf.length === 0 && inProgress.length === 0 && continueWatching.length === 0 ? (
+        <ShelfSkeleton />
       ) : (
         // Fades in over the ghost it replaces rather than cutting to it.
         <div className="content-in mt-6 flex flex-col gap-7">

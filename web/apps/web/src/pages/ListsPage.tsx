@@ -108,14 +108,21 @@ function itemName(item: ListItemWithMeta): string {
 const itemKey = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
 
 // The server's own manual order (GET /lists covers use it too): arranged rows by
-// position, then the never-arranged ones newest first.
+// position, then the never-arranged ones newest first, ties (an import stamps a
+// batch with one time) by type and ID. A move is saved as a stretch of this
+// order, so it has to agree with the server's to the row.
+const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 function compareManual(a: ListItemWithMeta, b: ListItemWithMeta): number {
   const pa = a.position ?? null;
   const pb = b.position ?? null;
   if (pa !== null && pb !== null) return pa - pb;
   if (pa !== null) return -1;
   if (pb !== null) return 1;
-  return new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime();
+  return (
+    new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime() ||
+    byCodePoint(a.type, b.type) ||
+    byCodePoint(a.imdbId, b.imdbId)
+  );
 }
 
 function sortItems(items: readonly ListItemWithMeta[], sortBy: SortOption): ListItemWithMeta[] {
@@ -180,7 +187,8 @@ function AddItemModal({
   /** `type:imdbId` for everything already in the list, so results can say so. */
   existingKeys: Set<string>;
   onClose: () => void;
-  onAdded: () => void;
+  /** One title went in, with what the search knew about it. */
+  onAdded: (result: SearchResult) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<AddFilter>("all");
@@ -224,7 +232,7 @@ function AddItemModal({
     void membership
       .setMembership({ id: listId, name: listName }, { type: result.type, imdbId: result.imdbId, name: result.name }, true, markAdded)
       .then((added) => {
-        if (added) onAdded();
+        if (added) onAdded(result);
       });
   };
 
@@ -507,17 +515,20 @@ function ListView({
     setRenderLimit(RENDER_PAGE_SIZE);
   };
 
-  // Both paths that load items — the first load and the refetch after an add
-  // or an undo — go through here, and each cancels the one before it, so a slow
-  // response can never land on top of a newer one. Leaving the list (this view
-  // is keyed by it) aborts whatever is still out.
-  const loadItems = useCallback(async () => {
+  // Every path that loads items — the first load and the refetch after an undo
+  // or a link sync — goes through here, and each cancels the one before it, so
+  // a slow response can never land on top of a newer one. Leaving the list
+  // (this view is keyed by it) aborts whatever is still out.
+  //
+  // A refetch is `quiet`: the grid stays as it is until the answer lands, so
+  // it doesn't flash to skeletons and lose the scroll position.
+  const loadItems = useCallback(async ({ quiet = false }: { quiet?: boolean } = {}) => {
     itemsRequestRef.current?.abort();
     const controller = new AbortController();
     itemsRequestRef.current = controller;
     const { signal } = controller;
 
-    setLoadingItems(true);
+    if (!quiet) setLoadingItems(true);
     setError(null);
     try {
       const { items: loaded } = await api.getListItems(list.id, signal);
@@ -552,21 +563,27 @@ function ListView({
     return sortItems(matching, sortBy);
   }, [items, filterQuery, sortBy]);
 
+  // What the grid is a window onto: the arrangement while arranging (all of
+  // it, filter or not), the sorted and filtered titles otherwise. Arranging
+  // renders the same growing slice as browsing; a few thousand draggable
+  // cards at once is the cost the window exists to avoid.
+  const windowLength = draft ? draft.length : displayedItems.length;
+
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el || renderLimit >= displayedItems.length) return;
+    if (!el || renderLimit >= windowLength) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setRenderLimit((prev) => Math.min(prev + RENDER_PAGE_SIZE, displayedItems.length));
+          setRenderLimit((prev) => Math.min(prev + RENDER_PAGE_SIZE, windowLength));
         }
       },
       { rootMargin: "800px" }
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [renderLimit, displayedItems.length]);
+  }, [renderLimit, windowLength]);
 
   const visibleItems = displayedItems.slice(0, renderLimit);
 
@@ -602,20 +619,34 @@ function ListView({
   const saveOrder = async () => {
     if (!draft) return;
     const before = sortItems(items, "manual");
-    const changed = draft.some((item, index) => itemKey(item) !== itemKey(before[index] ?? item));
-    if (!changed) {
+    const differs = (index: number) => itemKey(draft[index]!) !== itemKey(before[index] ?? draft[index]!);
+    let first = 0;
+    while (first < draft.length && !differs(first)) first += 1;
+    if (first === draft.length) {
       setDraft(null);
       return;
     }
+    let last = draft.length - 1;
+    while (last > first && !differs(last)) last -= 1;
     setSavingOrder(true);
     try {
-      await api.reorderList(list.id, draft);
+      // Only the stretch that moved: the whole list would be thousands of
+      // titles for one drag, and past the server's cap on a large import.
+      await api.reorderList(list.id, draft.slice(first, last + 1), first);
       setItems(draft.map((item, position) => ({ ...item, position })));
       setDraft(null);
       showToast("Order saved", "success");
       // The cover on the index follows the order.
       void onListsChanged();
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        // Changed elsewhere since it loaded: what was arranged no longer
+        // lines up with it, so show the list as it is now.
+        setDraft(null);
+        void loadItems({ quiet: true });
+        showToast("This list changed elsewhere, so the order wasn't saved. Arrange it again.", "error");
+        return;
+      }
       showToast(`Couldn't save the order (${reasonOf(err, "unknown error")})`, "error");
     } finally {
       setSavingOrder(false);
@@ -664,7 +695,7 @@ function ListView({
       }
     }
     if (failed > 0) showToast(`Couldn't put back ${plural(failed, "title")}`, "error");
-    await Promise.all([loadItems(), onListsChanged()]);
+    await Promise.all([loadItems({ quiet: true }), onListsChanged()]);
   };
 
   const removeSelected = async () => {
@@ -910,7 +941,7 @@ function ListView({
         </EmptyState>
       ) : draft ? (
         <PosterGrid>
-          {draft.map((item, index) => {
+          {draft.slice(0, renderLimit).map((item, index) => {
             const name = itemName(item);
             return (
               <div
@@ -979,7 +1010,7 @@ function ListView({
           })}
         </PosterGrid>
       )}
-      {!loadingItems && !draft && renderLimit < displayedItems.length && <div ref={sentinelRef} className="h-4" />}
+      {!loadingItems && renderLimit < windowLength && <div ref={sentinelRef} className="h-4" />}
 
       {selecting && (
         <div
@@ -1059,7 +1090,7 @@ function ListView({
             onMessage={showToast}
             onChanged={() => {
               void onListsChanged();
-              void loadItems();
+              void loadItems({ quiet: true });
             }}
           />
         </div>
@@ -1071,8 +1102,28 @@ function ListView({
           listName={list.name}
           existingKeys={existingItemKeys}
           onClose={() => setShowAddModal(false)}
-          onAdded={() => {
-            void loadItems();
+          onAdded={(result) => {
+            // Into the grid from what the search already knows, rather than a
+            // refetch of the whole list per add: on a few thousand titles
+            // that was the whole list again each time. A new title has no
+            // place in an arranged order yet, so it sorts where the server
+            // would put it.
+            const added: ListItemWithMeta = {
+              listId: list.id,
+              type: result.type,
+              imdbId: result.imdbId,
+              addedAt: new Date().toISOString(),
+              position: null,
+              title: result.name,
+              metadata: {
+                name: result.name,
+                poster: result.poster,
+                year: result.year,
+                genres: result.genres,
+                rating: result.rating,
+              },
+            };
+            setItems((prev) => (prev.some((item) => itemKey(item) === itemKey(added)) ? prev : [...prev, added]));
             void onListsChanged();
           }}
         />
@@ -1130,7 +1181,7 @@ export function ListsPage() {
   const loadLists = useCallback(async (signal?: AbortSignal) => {
     setError(null);
     try {
-      const { lists: loaded } = await api.getLists(signal);
+      const { lists: loaded } = await api.getLists(signal, { covers: true });
       // `setLists` writes through to the shared cache, so a response that
       // outlives the page has to be dropped here rather than filed under
       // whichever profile is active when it lands.

@@ -141,7 +141,8 @@ export function StatsPage() {
   // The panel can log a watch or change a rating, and every figure here is
   // built from those. Closing it asks for all three again.
   const [yearReload, setYearReload] = useState(0);
-  useOnTitleClose(() => {
+  useOnTitleClose(({ wrote }) => {
+    if (!wrote) return;
     void load();
     setYearReload((n) => n + 1);
   });

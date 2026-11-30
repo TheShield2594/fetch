@@ -82,6 +82,27 @@ describe("useIdleLock", () => {
     expect(onLock).toHaveBeenCalledTimes(1);
   });
 
+  it("locks when the first activity comes after the limit, rather than reopening", () => {
+    setIdleLockMinutes(15);
+    const onLock = vi.fn();
+    renderHook(() => useIdleLock(true, onLock));
+
+    vi.setSystemTime(Date.now() + 20 * MINUTE);
+    act(() => { window.dispatchEvent(new Event("pointermove")); });
+    expect(onLock).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't read storage on every pointer move while active", () => {
+    setIdleLockMinutes(5);
+    renderHook(() => useIdleLock(true, vi.fn()));
+    const getItem = vi.spyOn(Storage.prototype, "getItem");
+    act(() => {
+      for (let i = 0; i < 50; i += 1) window.dispatchEvent(new Event("pointermove"));
+    });
+    expect(getItem).not.toHaveBeenCalled();
+    getItem.mockRestore();
+  });
+
   it("does nothing for a profile without a PIN", () => {
     setIdleLockMinutes(5);
     const onLock = vi.fn();

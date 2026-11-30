@@ -86,7 +86,7 @@ const ROUTE_DATA_WARMERS: Record<string, (scope: string) => Promise<void>> = {
   },
   "/lists": async (scope) => {
     const { api } = await import("../api");
-    const { lists } = await api.getLists();
+    const { lists } = await api.getLists(undefined, { covers: true });
     writeCacheForScope(scope, "lists:all", lists);
   },
   // 30 days is the calendar's default agenda range, so this is the answer the

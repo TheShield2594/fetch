@@ -81,6 +81,15 @@ export class OfflineWriteQueuedError extends Error {
  * - `Authorization` only while a pre-cookie token is waiting to be moved into
  *   a cookie (see `migrateLegacySession`).
  */
+/**
+ * How many writes (any request that isn't a GET) this tab has sent, whatever
+ * became of them. A page compares two readings to learn whether anything was
+ * changed in between — the title panel closing over a page that only needs to
+ * reload if the panel actually wrote something.
+ */
+let writeCount = 0;
+export const getWriteCount = (): number => writeCount;
+
 export const WEB_CLIENT_HEADERS = { "X-Fetch-Client": "web" } as const;
 
 const authHeaders = (hasBody: boolean) => {
@@ -301,6 +310,7 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
     clearTimeout(timeoutId);
     init?.signal?.removeEventListener("abort", onExternalAbort);
     if (method !== "GET") {
+      writeCount += 1;
       // Same over-invalidate-rather-than-serve-stale rule the service-worker
       // cache follows, applied to the in-memory one: a write can touch rows on
       // pages other than the one that issued it, and the cost of being wrong

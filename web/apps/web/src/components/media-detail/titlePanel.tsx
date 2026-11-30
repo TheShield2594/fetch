@@ -1,6 +1,7 @@
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, type ErrorInfo, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { MediaType, SearchResult } from "../../api";
+import { getWriteCount } from "../../api/client";
 import { useToast } from "../../hooks/useToast";
 import { DetailPanel, useDetailPanel } from "../MediaDetailPanel";
 import { captureException } from "../../sentry";
@@ -97,15 +98,20 @@ export function useTitlePanel(): TitlePanelApi {
  * from the panel moves the Discover page's progress rows. The panel used to be
  * that page's child and took an `onClose` prop; now it belongs to the shell and
  * the page listens instead.
+ *
+ * `wrote` says whether any write went out while the panel was open, so a page
+ * can skip its reload after someone only looked.
  */
-export function useOnTitleClose(onClose: () => void): void {
+export function useOnTitleClose(onClose: (closed: { wrote: boolean }) => void): void {
   const { current } = useTitlePanel();
   const open = current !== null;
   const wasOpen = useRef(open);
+  const writesAtOpen = useRef(getWriteCount());
   const callback = useRef(onClose);
   callback.current = onClose;
   useEffect(() => {
-    if (wasOpen.current && !open) callback.current();
+    if (!wasOpen.current && open) writesAtOpen.current = getWriteCount();
+    if (wasOpen.current && !open) callback.current({ wrote: getWriteCount() !== writesAtOpen.current });
     wasOpen.current = open;
   }, [open]);
 }

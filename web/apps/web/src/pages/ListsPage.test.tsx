@@ -297,39 +297,22 @@ describe("ListsPage add-item modal", () => {
     expect(dialog.queryByRole("button", { name: /Stale Movie/ })).not.toBeInTheDocument();
   });
 
-  // Every add refetches the whole list behind the modal, and that refetch used
-  // to run uncancelled — so it could land after the user had moved on and paint
-  // one list's items under another's name. Worse than a display fault: removing
-  // a row then sends a DELETE against the list on screen for an item that isn't
-  // in it.
-  it("drops an add's refetch when the list is switched before it lands", async () => {
+  // An add used to refetch the whole list behind the modal and swap the grid
+  // for skeletons while it did: on a list of a few thousand titles, every add
+  // downloaded all of them again and lost the scroll position.
+  it("puts an added title into the grid without refetching the list", async () => {
     const user = userEvent.setup();
-    let releaseRefetch: () => void = () => {};
-    const refetchPending = new Promise<void>((resolve) => { releaseRefetch = resolve; });
     const dialog = await openModal(user);
+    expect(getListItems).toHaveBeenCalledTimes(1);
 
-    // The refetch the add triggers hangs; everything after it resolves normally.
-    getListItems.mockImplementationOnce(async () => {
-      await refetchPending;
-      return { items: [itemIn(SCIFI, "Solaris"), itemIn(SCIFI, "Sunshine")] };
-    });
     await user.click(await dialog.findByRole("button", { name: /Sunshine/ }));
-    await waitFor(() => expect(getListItems).toHaveBeenCalledTimes(2));
-
+    await waitFor(() => expect(addToList).toHaveBeenCalled());
     await user.click(screen.getByRole("button", { name: "Close dialog" }));
-    // The dialog plays its exit before unmounting, so its search results are
-    // still in the document for a beat after the click.
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 1000 });
-    await user.click(screen.getByRole("button", { name: "All lists" }));
-    await user.click(await screen.findByRole("button", { name: /^watchlist/i }));
-    expect(await screen.findByText("Alien")).toBeInTheDocument();
 
-    releaseRefetch();
-    await refetchPending;
-
-    await waitFor(() => expect(screen.getByText("Alien")).toBeInTheDocument());
-    expect(screen.queryByText("Solaris")).not.toBeInTheDocument();
-    expect(screen.queryByText("Sunshine")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Open details for Sunshine" })).toBeInTheDocument();
+    expect(screen.getByText("Solaris")).toBeInTheDocument();
+    expect(getListItems).toHaveBeenCalledTimes(1);
   });
 
   it("searches only the chosen type once the filter narrows", async () => {
@@ -471,11 +454,12 @@ describe("ListsPage inside a list", () => {
     await user.click(screen.getByRole("button", { name: "Move Mirror up" }));
     await user.click(screen.getByRole("button", { name: "Save order" }));
 
-    expect(reorderList).toHaveBeenCalledWith(SCIFI.id, [
-      expect.objectContaining({ imdbId: "tt-solaris" }),
-      expect.objectContaining({ imdbId: "tt-mirror" }),
-      expect.objectContaining({ imdbId: "tt-stalker" }),
-    ]);
+    // Only the stretch that moved, from where it starts.
+    expect(reorderList).toHaveBeenCalledWith(
+      SCIFI.id,
+      [expect.objectContaining({ imdbId: "tt-mirror" }), expect.objectContaining({ imdbId: "tt-stalker" })],
+      1
+    );
     await waitFor(() =>
       expect(titlesInOrder()).toEqual(["Open details for Solaris", "Open details for Mirror", "Open details for Stalker"])
     );
@@ -496,11 +480,15 @@ describe("ListsPage inside a list", () => {
     fireEvent.drop(solaris, { dataTransfer });
     await user.click(screen.getByRole("button", { name: "Save order" }));
 
-    expect(reorderList).toHaveBeenCalledWith(SCIFI.id, [
-      expect.objectContaining({ imdbId: "tt-mirror" }),
-      expect.objectContaining({ imdbId: "tt-solaris" }),
-      expect.objectContaining({ imdbId: "tt-stalker" }),
-    ]);
+    expect(reorderList).toHaveBeenCalledWith(
+      SCIFI.id,
+      [
+        expect.objectContaining({ imdbId: "tt-mirror" }),
+        expect.objectContaining({ imdbId: "tt-solaris" }),
+        expect.objectContaining({ imdbId: "tt-stalker" }),
+      ],
+      0
+    );
   });
 
   it("follows the saved positions in My order", async () => {

@@ -262,6 +262,8 @@ class PlayerRuntimeController(
         nextSourceJob?.cancel()
         nextSourceJob = null
         releaseProcessWideReferences()
+        com.fetch.tv.core.memory.MemoryTrim.unregister(playbackMemoryTrimmable)
+        stopNetworkWatch()
         mediaSourceFactory.evictCachedSession()
         releasePlayer()
         playerSession.close()
@@ -567,6 +569,32 @@ class PlayerRuntimeController(
     internal var currentPlaybackBudgetMb: Int = com.fetch.tv.ui.screens.settings.MemoryBudget.budgetMb
     /** Back buffer (ms) the user configured, captured at build to restore once DV7 status is known. */
     internal var configuredBackBufferMs: Int = 0
+    /**
+     * Set once the system reported TRIM_MEMORY_RUNNING_CRITICAL while this controller played (#935).
+     * Kept for the rest of the title, so a rebuild or the first-frame DV7 resolution does not grow
+     * the back buffer again on a device already short of memory.
+     */
+    @Volatile
+    internal var playbackMemoryTrimmed: Boolean = false
+    /** Watches the default network while a stream is open, so a drop waits instead of failing (#934). */
+    internal val connectivityMonitor = com.fetch.tv.core.network.ConnectivityMonitor(context.applicationContext)
+    internal var networkWatchJob: Job? = null
+    /** Re-reads the network while waiting, in case a short drop never reached the callback. */
+    internal var networkRecheckJob: Job? = null
+    /** True from a network loss until it comes back; stalls and errors meanwhile are not failures. */
+    @Volatile
+    internal var waitingForNetwork: Boolean = false
+    /**
+     * Set when a playback error was held because the network was down: the position to reopen at
+     * once it is back (0 before the first frame). Null when nothing is held.
+     */
+    internal var networkHeldErrorPositionMs: Long? = null
+    /** Answers foreground memory pressure while a player is built; see [trimPlaybackMemory]. */
+    internal val playbackMemoryTrimmable = com.fetch.tv.core.memory.MemoryTrim.Trimmable { stage ->
+        if (stage == com.fetch.tv.core.memory.MemoryTrim.Stage.RUNNING_CRITICAL) {
+            scope.launch { trimPlaybackMemory() }
+        }
+    }
     internal var metaVideos: List<Video> = emptyList()
     internal var playbackShuffleState: com.fetch.tv.core.player.PlaybackShuffleState? = null
     internal var metaGenres: List<String> = emptyList()
@@ -764,6 +792,10 @@ class PlayerRuntimeController(
             }
         }
     internal var pendingResumeProgress: WatchProgress? = null
+    /** The title the resume prompt is about, so its answer is kept for the session (#937). */
+    internal var resumeChoiceKey: String? = null
+    /** This device's own progress offered by the resume prompt. */
+    internal var resumeChoiceDeviceProgress: WatchProgress? = null
     /**
      * Where the next player start should seek to (saved progress, a retry, an engine or source
      * switch), or null. Only the controller reads it, so it lives here rather than in

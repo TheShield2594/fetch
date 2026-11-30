@@ -188,8 +188,10 @@ data class SubtitleStyleSettings(
     /**
      * Take size, colours, edges and font from the system caption settings (Accessibility ›
      * Captions) when they are on, instead of the style below (#453). Position stays the app's.
+     * On until the user sets it or changes the app's own style (#936): it has no effect while
+     * captions are off in the system, so someone who set captions up there gets them by default.
      */
-    val useSystemCaptionStyle: Boolean = false,
+    val useSystemCaptionStyle: Boolean = true,
     val textColor: Int = Color.White.toArgb(),
     val backgroundColor: Int = Color.Transparent.toArgb(),
     val outlineEnabled: Boolean = true,
@@ -779,6 +781,17 @@ class PlayerSettingsDataStore @Inject constructor(
     private val subtitleOutlineEnabledKey = booleanPreferencesKey("subtitle_outline_enabled")
     private val subtitleUseSystemCaptionStyleKey = booleanPreferencesKey("subtitle_use_system_caption_style")
     private val subtitleOutlineColorKey = intPreferencesKey("subtitle_outline_color")
+    /** The app style the system caption style replaces; any of them set means the user styled subtitles. */
+    private val subtitleAppStyleKeys: List<Preferences.Key<*>> by lazy {
+        listOf(
+            subtitleSizeKey,
+            subtitleBoldKey,
+            subtitleTextColorKey,
+            subtitleBackgroundColorKey,
+            subtitleOutlineEnabledKey,
+            subtitleOutlineColorKey
+        )
+    }
     private val subtitleHdrStyleEnabledKey = booleanPreferencesKey("subtitle_hdr_style_enabled")
     private val subtitleHdrTextColorKey = intPreferencesKey("subtitle_hdr_text_color")
     private val subtitleHdrBrightnessKey = intPreferencesKey("subtitle_hdr_brightness")
@@ -1309,7 +1322,9 @@ class PlayerSettingsDataStore @Inject constructor(
                         size = prefs[subtitleSizeKey] ?: 100,
                         verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
                         bold = prefs[subtitleBoldKey] ?: false,
-                        useSystemCaptionStyle = prefs[subtitleUseSystemCaptionStyleKey] ?: false,
+                        // Unset follows the system until the app's own style was changed (#936).
+                        useSystemCaptionStyle = prefs[subtitleUseSystemCaptionStyleKey]
+                            ?: subtitleAppStyleKeys.none { it in prefs },
                         textColor = prefs[subtitleTextColorKey] ?: Color.White.toArgb(),
                         backgroundColor = prefs[subtitleBackgroundColorKey] ?: Color.Transparent.toArgb(),
                         outlineEnabled = prefs[subtitleOutlineEnabledKey] ?: true,

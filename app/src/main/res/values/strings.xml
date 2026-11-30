@@ -910,7 +910,7 @@
     <string name="sub_vertical_offset">Vertical offset</string>
     <string name="sub_bold">Bold</string>
     <string name="sub_use_system_caption_style">Use system caption style</string>
-    <string name="sub_use_system_caption_style_sub">Take size, colours and font from the TV’s caption settings when captions are on there (standard player). Position still follows the setting below.</string>
+    <string name="sub_use_system_caption_style_sub">Take size, colours and font from the TV’s caption settings when captions are on there. Position still follows the setting below.</string>
     <string name="sub_bold_sub">Use bold font weight for subtitles</string>
     <string name="sub_text_color">Text color</string>
     <string name="sub_bg_color">Background color</string>
@@ -3286,6 +3286,14 @@
     <string name="autoplay_next_source_on_failure_title">Try the next stream when one fails</string>
     <string name="autoplay_next_source_on_failure_sub">When a stream won\'t play in the built-in player, even after switching players, the next stream in the ranking plays instead of stopping on the error.</string>
     <string name="player_next_source_trying">That stream didn\'t play. Trying %1$s…</string>
+    <string name="resume_choice_title">Resume from where?</string>
+    <string name="resume_choice_this_device">%1$s · this TV</string>
+    <string name="resume_choice_other">%1$s · %2$s</string>
+    <string name="resume_choice_origin_trakt">Trakt</string>
+    <string name="resume_choice_origin_simkl">Simkl</string>
+    <string name="resume_choice_origin_server">Media server</string>
+    <string name="resume_choice_origin_other">Another device</string>
+    <string name="player_waiting_for_network">Waiting for network…</string>
     <string name="player_next_source_trying_generic">That stream didn\'t play. Trying the next one…</string>
     <string name="autoplay_start_early_sub">Plays the best stream so far as soon as it reaches your preferred quality, and is cached when you prefer cached streams. A slower addon may have had a better one. Peer-to-peer torrents never start early.</string>
     <string name="ready_check_sub">On Wi-Fi or Ethernet, asks your addons about up to 6 titles from Continue Watching and your Watchlist, each at most every 12 hours, so Home can mark the ones that start instantly.</string>

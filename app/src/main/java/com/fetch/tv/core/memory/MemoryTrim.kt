@@ -15,6 +15,12 @@ object MemoryTrim {
 
     /** How much to give back. Levels map from [ComponentCallbacks2] constants by [stageFor]. */
     enum class Stage {
+        /**
+         * The app is in the foreground (possibly mid playback) and the system is short of memory.
+         * Only the playing title's spare buffers answer this; holders of anything visible, such as
+         * the trailer pool, must ignore it.
+         */
+        RUNNING_CRITICAL,
         /** The UI is no longer visible: drop what only the visible UI needs (the trailer player). */
         UI_HIDDEN,
         /** The process is in the background LRU list: drop in-memory caches too. */
@@ -38,13 +44,15 @@ object MemoryTrim {
     /**
      * Maps a trim level to a [Stage], or null for levels that need nothing from us.
      *
-     * RUNNING_* levels arrive while the app is in the foreground (possibly mid playback), so
-     * nothing visible is released for them; Coil trims its own image memory cache for every level.
+     * RUNNING_* levels arrive while the app is in the foreground (possibly mid playback). Only
+     * RUNNING_CRITICAL maps to a stage, and only playback spares answer it; Coil trims its own image
+     * memory cache for every level.
      */
     @Suppress("DEPRECATION")
     fun stageFor(level: Int): Stage? = when {
         level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> Stage.BACKGROUND
         level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> Stage.UI_HIDDEN
+        level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> Stage.RUNNING_CRITICAL
         else -> null
     }
 

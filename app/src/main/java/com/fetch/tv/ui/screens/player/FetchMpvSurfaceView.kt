@@ -493,9 +493,11 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
 
     var subtitleLiftFraction: Double = 0.0
 
-    fun applySubtitleStyle(style: SubtitleStyleSettings) {
+    fun applySubtitleStyle(appStyle: SubtitleStyleSettings) {
         if (!initialized) return
         runCatching {
+            // The system caption style when the user follows it and captions are on there (#936).
+            val style = SystemCaptionStyle.resolveForMpv(context, appStyle)
             val scale = (style.size / 100.0).coerceIn(0.5, 3.0)
             val clampedOffset = style.verticalOffset.coerceIn(
                 SUBTITLE_VERTICAL_OFFSET_MIN,

@@ -162,6 +162,10 @@ internal fun PlayerRuntimeController.initializePlayer(
         return
     }
     mpvMediaLoadPrepared = false
+    // Give back spare playback memory if the system runs critically low mid-title (#935).
+    com.fetch.tv.core.memory.MemoryTrim.register(playbackMemoryTrimmable)
+    // Wait out a network drop instead of failing the stream (#934).
+    startNetworkWatch()
     val afrPreflightToken = afrPreflightGate.token()
     // A re-init without an explicit engine stays on the one this playback was switched to (#696).
     val reusingFailoverEngine = overrideInternalPlayerEngine == null &&
@@ -540,8 +544,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                 FetchExoPlayerPerformanceHelper.buildLoadControl(
                     context,
                     parallelOverheadMb,
-                    playbackBudgetMb = playbackBudgetMb.takeIf { capUserTarget || playerSettings.bufferBudgetManaged }
-                )
+                    playbackBudgetMb = playbackBudgetMb.takeIf { capUserTarget || playerSettings.bufferBudgetManaged },
+                    // This load control is fixed once built, so a trim can only shrink the next one (#935).
+                    dropBackBuffer = playbackMemoryTrimmed
+                ).also { if (playbackMemoryTrimmed) effectiveBackBufferDurationMs = 0 }
             } else if (playerSettings.bufferEngineEnabled) {
                 val bufferSettings = playerSettings.bufferSettings
                 // Managed (default) caps the buffer at the device budget; off uses Target Buffer Size.
@@ -564,6 +570,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                 // bound device, where the load control would hold it for the whole session.
                 configuredBackBufferMs = bufferSettings.backBufferDurationMs
                 val backBufferMsAtBuild = if (libdoviConversionActive && MemoryBudget.isLowRamTier) {
+                    0
+                } else if (playbackMemoryTrimmed) {
+                    // The system already ran critically low during this title (#935).
                     0
                 } else {
                     configuredBackBufferMs
@@ -1811,6 +1820,16 @@ private fun PlayerRuntimeController.exoPlayerListener(
                     return
                 }
 
+                // The network dropped: wait for it and reopen here, instead of burning the retries
+                // and moving to the next source over a stream that is fine (#934).
+                if (holdPlaybackErrorForNetwork(
+                        isNetworkError = PlayerNetworkWaitPolicy.isNetworkError(error.errorCode),
+                        positionMs = player.currentPosition.takeIf { hasRenderedFirstFrame }?.coerceAtLeast(0L) ?: 0L
+                    )
+                ) {
+                    return
+                }
+
                 // Error handlers: DV codec failures, audio decoder issues, codec state errors.
                 if (error.isDolbyVisionDecoderFailure() && !isMapDv7ToHevcActiveForCurrentPlayback) {
                     // Manual Convert-to-DV8.1 mode 2 failed to decode: try
@@ -2773,7 +2792,7 @@ private fun PlayerRuntimeController.recordFirstFrameDiagnostics(
         // A low memory device runs out of heap during DV7 conversion whatever the budget setting says,
         // so this guards the device rather than the budget.
         val keepZeroForDv7 = conversionSucceeded > 0L && MemoryBudget.isLowRamTier
-        val resolvedBackBufferMs = if (keepZeroForDv7) 0 else configuredBackBufferMs
+        val resolvedBackBufferMs = if (keepZeroForDv7 || playbackMemoryTrimmed) 0 else configuredBackBufferMs
         if (resolvedBackBufferMs != effectiveBackBufferDurationMs) {
             lc.setBackBufferDurationOverrideMs(resolvedBackBufferMs)
             effectiveBackBufferDurationMs = resolvedBackBufferMs

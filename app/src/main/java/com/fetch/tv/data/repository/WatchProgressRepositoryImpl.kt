@@ -416,6 +416,21 @@ class WatchProgressRepositoryImpl @Inject constructor(
             }
     }
 
+    override fun getDeviceProgress(
+        contentId: String,
+        season: Int?,
+        episode: Int?,
+        profileId: Int
+    ): Flow<WatchProgress?> {
+        val saved = if (season != null && episode != null) {
+            watchProgressPreferences.getEpisodeProgress(contentId, season, episode, profileId)
+        } else {
+            watchProgressPreferences.getProgress(contentId, profileId)
+                .map { progress -> progress?.takeIf { it.season == null && it.episode == null } }
+        }
+        return saved.map { progress -> progress?.takeIf { it.source == WatchProgress.SOURCE_LOCAL } }
+    }
+
     override fun getAllEpisodeProgress(contentId: String): Flow<Map<Pair<Int, Int>, WatchProgress>> {
         return profileManager.activeProfileId.flatMapLatest { profileId ->
             getAllEpisodeProgress(contentId, profileId)

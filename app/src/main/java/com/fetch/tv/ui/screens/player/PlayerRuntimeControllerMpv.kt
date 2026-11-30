@@ -121,11 +121,13 @@ internal fun PlayerRuntimeController.applyMpvBufferSettings(settings: com.fetch.
 internal fun PlayerRuntimeController.mpvDemuxerCacheLimits(): MpvDemuxerCachePolicy.Limits {
     val budgetMb = runCatching { com.fetch.tv.ui.screens.settings.MemoryBudget.playbackBudgetMb(context) }
         .getOrDefault(MpvDemuxerCachePolicy.MIN_TOTAL_MB)
-    return MpvDemuxerCachePolicy.limits(
+    val limits = MpvDemuxerCachePolicy.limits(
         userTargetMb = mpvUserBufferTargetMbSetting,
         playbackBudgetMb = budgetMb,
         allowAboveBudget = mpvAllowBufferAboveBudgetSetting
     )
+    // After a critical memory trim this title keeps no back cache (#935).
+    return if (playbackMemoryTrimmed) limits.copy(backMb = 0) else limits
 }
 
 internal fun PlayerRuntimeController.initializeMpvPlayer(

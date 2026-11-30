@@ -44,6 +44,18 @@ interface WatchProgressRepository {
     ): Flow<WatchProgress?> = getEpisodeProgress(contentId, season, episode)
     
     /**
+     * This device's own saved progress for a movie ([season] and [episode] null) or an episode,
+     * leaving out anything a tracker or media server synced in; null when this device has none.
+     * The player compares it with synced progress to offer both positions (#937).
+     */
+    fun getDeviceProgress(
+        contentId: String,
+        season: Int?,
+        episode: Int?,
+        profileId: Int
+    ): Flow<WatchProgress?> = kotlinx.coroutines.flow.flowOf(null)
+
+    /**
      * Get all episode progress for a series as a map of (season, episode) to progress
      */
     fun getAllEpisodeProgress(contentId: String): Flow<Map<Pair<Int, Int>, WatchProgress>>

@@ -496,6 +496,7 @@ internal fun PlayerRuntimeController.loadSavedProgressFor(season: Int?, episode:
 
     scope.launch {
         pendingResumeProgress = null
+        resetResumeChoice()
         _uiState.update { it.copy(resumedFromPosition = false) }
         val local = if (season != null && episode != null) {
             watchProgressRepository.getEpisodeProgress(
@@ -507,7 +508,10 @@ internal fun PlayerRuntimeController.loadSavedProgressFor(season: Int?, episode:
         } else {
             watchProgressRepository.getProgress(progressContentId, profileId).firstOrNull()
         }
-        val progress = newerServerProgress(local)
+        val progress = newerServerProgress(local)?.let { newest ->
+            // Synced progress far from this device's own: ask, or use this session's answer (#937).
+            resolveResumeChoice(newest, fromMediaServer = newest !== local, season = season, episode = episode)
+        }
 
         progress?.let { saved ->
 
@@ -544,6 +548,7 @@ internal suspend fun PlayerRuntimeController.loadSavedProgressSuspend(season: In
     val progressContentId = contentId ?: return
 
     pendingResumeProgress = null
+    resetResumeChoice()
     _uiState.update { it.copy(resumedFromPosition = false) }
     val local = if (season != null && episode != null) {
         watchProgressRepository.getEpisodeProgress(
@@ -555,7 +560,10 @@ internal suspend fun PlayerRuntimeController.loadSavedProgressSuspend(season: In
     } else {
         watchProgressRepository.getProgress(progressContentId, profileId).firstOrNull()
     }
-    val progress = newerServerProgress(local)
+    val progress = newerServerProgress(local)?.let { newest ->
+        // Synced progress far from this device's own: ask, or use this session's answer (#937).
+        resolveResumeChoice(newest, fromMediaServer = newest !== local, season = season, episode = episode)
+    }
 
     progress?.let { saved ->
         if (saved.isInProgress()) {
@@ -769,6 +777,8 @@ internal fun PlayerRuntimeController.cancelStallWatchdog() {
 /** Re-seeks past the buffered edge when bufferedPosition stops advancing during buffering. */
 internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
     if (stallWatchdogJob?.isActive == true) return
+    // A stall from a dropped network is waited out; the read restarts when it is back (#934).
+    if (waitingForNetwork) return
     val player = _exoPlayer ?: return
     if (player.playbackState != Player.STATE_BUFFERING) return
 
@@ -783,6 +793,7 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
                 // Buffering resolved on its own.
                 return@launch
             }
+            if (waitingForNetwork) return@launch
 
             val nowMs = System.currentTimeMillis()
             val bufferedNow = livePlayer.bufferedPosition

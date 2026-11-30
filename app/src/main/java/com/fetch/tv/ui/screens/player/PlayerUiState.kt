@@ -75,6 +75,8 @@ internal const val POST_PLAY_COUNTDOWN_TICK_MS = 1_000
 data class PlayerUiState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = true,
+    /** The network dropped mid-stream: playback waits for it instead of failing (#934). */
+    val waitingForNetwork: Boolean = false,
     val playbackEnded: Boolean = false,
     val pendingExitReason: PlayerExitReason? = null,
     /** Set while the "That's all for today" dialog is up. */
@@ -178,6 +180,8 @@ data class PlayerUiState(
     val showTimeRemaining: Boolean = false,
     /** This item started from saved progress, so "Start from beginning" is offered (#776). */
     val resumedFromPosition: Boolean = false,
+    /** Set while playback offers this device's resume position over a synced one (#937). */
+    val resumeChoice: ResumeChoicePrompt? = null,
     val episodeWatchProgressMap: Map<Pair<Int, Int>, WatchProgress> = emptyMap(),
     val watchedEpisodeKeys: Set<Pair<Int, Int>> = emptySet(),
     val showEpisodeStreams: Boolean = false,
@@ -389,6 +393,11 @@ sealed class PlayerEvent {
     data object OnToggleTimeRemaining : PlayerEvent()
     /** Back to 0:00 on a title that resumed part-way (#776). */
     data object OnStartFromBeginning : PlayerEvent()
+    /**
+     * The answer to the resume prompt (#937): true for this device's position, false for the
+     * synced one, null when it was dismissed unanswered.
+     */
+    data class OnResumeChoice(val useThisDevice: Boolean?) : PlayerEvent()
     /** The Auto / Off / On switch at the top of the subtitle panel (#771). */
     data class OnSetSubtitleMode(val mode: com.fetch.tv.data.local.SubtitleMode) : PlayerEvent()
     data class OnSelectAddonSubtitle(val subtitle: Subtitle) : PlayerEvent()

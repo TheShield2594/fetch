@@ -183,7 +183,7 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled
     )
     // The system style replaces these only while captions are on in the system settings;
-    // otherwise (and on the mpv engine) the app style below still applies. Position always does.
+    // otherwise the app style below still applies, on both engines. Position always does.
     val systemStyleApplies = com.fetch.tv.ui.screens.player.systemCaptionStyleApplies(
         androidx.compose.ui.platform.LocalContext.current,
         style

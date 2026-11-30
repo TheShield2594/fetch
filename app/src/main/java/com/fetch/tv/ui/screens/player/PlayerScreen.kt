@@ -289,7 +289,29 @@ fun PlayerScreen(
         kotlinx.coroutines.delay(PREFER_NEXT_TIME_VISIBLE_MS)
         dismissPreferNextTime()
     }
+    // "Resume from this TV or from Trakt?" (#937): offered like Prefer next time, Up reaches it.
+    var resumeChoiceFocused by remember { mutableStateOf(false) }
+    val resumeChoiceFocusRequester = remember { FocusRequester() }
+    val answerResumeChoice = { useThisDevice: Boolean? ->
+        val hadFocus = resumeChoiceFocused
+        resumeChoiceFocused = false
+        viewModel.onEvent(PlayerEvent.OnResumeChoice(useThisDevice))
+        if (hadFocus) runCatching { containerFocusRequester.requestFocus() }
+    }
+    // Counted from when playback is on screen, not while the stream still opens.
+    LaunchedEffect(uiState.resumeChoice, uiState.showLoadingOverlay) {
+        if (uiState.resumeChoice == null || uiState.showLoadingOverlay) return@LaunchedEffect
+        kotlinx.coroutines.delay(RESUME_CHOICE_VISIBLE_MS)
+        answerResumeChoice(null)
+    }
+    val resumeChoicePromptShown = uiState.resumeChoice != null &&
+        !uiState.showLoadingOverlay &&
+        !uiState.isPanelOpen &&
+        !uiState.showPauseOverlay &&
+        uiState.error == null
     val preferNextTimePromptShown = preferNextTimeSuggestions != null &&
+        // Both sit top right; the resume prompt matters more and is up first.
+        uiState.resumeChoice == null &&
         !uiState.isPanelOpen &&
         !uiState.showPauseOverlay &&
         uiState.error == null
@@ -400,6 +422,10 @@ fun PlayerScreen(
 
     val handleBackPress = handleBackPress@{
         if (externalHandoffInProgress) return@handleBackPress
+        if (resumeChoiceFocused) {
+            answerResumeChoice(null)
+            return@handleBackPress
+        }
         if (preferNextTimeFocused) {
             dismissPreferNextTime()
             return@handleBackPress
@@ -1071,6 +1097,10 @@ fun PlayerScreen(
                                 if (!uiState.showControls) {
                                     if (!firstPress) {
                                         // Held Up: the first event opened the details; don't go on to Sources.
+                                    } else if (resumeChoicePromptShown && !resumeChoiceFocused &&
+                                        runCatching { resumeChoiceFocusRequester.requestFocus() }.isSuccess
+                                    ) {
+                                        // Up reaches the resume prompt while it is offered (#937).
                                     } else if (preferNextTimePromptShown && !preferNextTimeFocused &&
                                         runCatching { preferNextTimeFocusRequester.requestFocus() }.isSuccess
                                     ) {
@@ -1438,7 +1468,8 @@ fun PlayerScreen(
         // of the entire PlayerScreen.
         PlayerBufferingIndicator(
             isBuffering = uiState.isBuffering && !postPlayRecommendationState.isVisible,
-            showLoadingOverlay = uiState.showLoadingOverlay
+            showLoadingOverlay = uiState.showLoadingOverlay,
+            waitingForNetwork = uiState.waitingForNetwork && uiState.error == null
         )
 
         // Error state
@@ -1553,6 +1584,21 @@ fun PlayerScreen(
                 }
                 .onFocusChanged { nextEpisodeCardHasFocus = it.hasFocus },
         )
+
+        val resumeChoice = uiState.resumeChoice
+        if (resumeChoice != null && resumeChoicePromptShown) {
+            ResumeChoicePromptCard(
+                prompt = resumeChoice,
+                focusRequester = resumeChoiceFocusRequester,
+                hasFocus = resumeChoiceFocused,
+                onChoose = { useThisDevice -> answerResumeChoice(useThisDevice) },
+                onFocusChanged = { resumeChoiceFocused = it },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = FetchTheme.spacing.xxl, end = FetchTheme.spacing.xxl)
+                    .zIndex(2.25f)
+            )
+        }
 
         val preferSuggestions = preferNextTimeSuggestions
         if (preferSuggestions != null && preferNextTimePromptShown) {
@@ -2049,6 +2095,12 @@ private fun MpvPlayerSurface(
         }
         mpvView.applySubtitleStyle(subtitleStyle)
     }
+
+    // mpv maps the system caption style itself (#936), so it re-reads it on the same changes.
+    val latestMpvSubtitleStyle by rememberUpdatedState(subtitleStyle)
+    SystemCaptionStyleWatcher {
+        mpvView.post { mpvView.applySubtitleStyle(latestMpvSubtitleStyle) }
+    }
 }
 
 @Composable
@@ -2214,23 +2266,12 @@ private fun ExoPlayerSurface(
         playerView.applySubtitleStyleIfNeeded(subtitleStyle, subtitleLiftPx)
     }
 
-    // A change in the system caption settings (on/off, style, size) re-applies the style, which
-    // otherwise only follows the app's own settings.
-    DisposableEffect(playerView) {
-        val captioning = playerView.context.getSystemService(android.content.Context.CAPTIONING_SERVICE)
-            as? android.view.accessibility.CaptioningManager
-        val listener = object : android.view.accessibility.CaptioningManager.CaptioningChangeListener() {
-            private fun reapply() {
-                playerView.post {
-                    playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, force = true)
-                }
-            }
-            override fun onEnabledChanged(enabled: Boolean) = reapply()
-            override fun onUserStyleChanged(userStyle: android.view.accessibility.CaptioningManager.CaptionStyle) = reapply()
-            override fun onFontScaleChanged(fontScale: Float) = reapply()
+    // A change in the system caption settings (on/off, style, size), live or while the app was in
+    // the background, re-applies the style, which otherwise only follows the app's own settings.
+    SystemCaptionStyleWatcher {
+        playerView.post {
+            playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, force = true)
         }
-        captioning?.addCaptioningChangeListener(listener)
-        onDispose { captioning?.removeCaptioningChangeListener(listener) }
     }
 }
 
@@ -3206,7 +3247,9 @@ private fun PlayerControlsProgressBarHost(
         bufferedPosition = playbackTimeline.bufferedPosition,
         seekSteps = seekSteps,
         skipSegments = skipSegments,
-        chapters = chapters
+        chapters = chapters,
+        // The bubble floats where the band labels sit, so they give way while it shows.
+        showSegmentLabels = seekFeedback == null
     )
 }
 
@@ -3482,7 +3525,9 @@ private fun ProgressBar(
     /** Chapter starts, drawn as ticks on the bar. */
     chapters: List<com.fetch.tv.core.player.Chapter> = emptyList(),
     /** False for a display-only bar (the seek overlay): it takes no focus and handles no keys. */
-    interactive: Boolean = true
+    interactive: Boolean = true,
+    /** Name the marked bands above the bar while it has focus (#946). */
+    showSegmentLabels: Boolean = true
 ) {
     val segments = remember(skipSegments, duration) { scrubberSegments(skipSegments, duration) }
     val chapterTicks = remember(chapters, duration) {
@@ -3671,6 +3716,13 @@ private fun ProgressBar(
                     color = FetchTheme.colors.Player.ScrimStrong
                 )
         )
+        // Hidden while Left/Right scrub, when the seek bubble floats in the same place.
+        if (showSegmentLabels && isFocused && !scrubbing && segments.isNotEmpty()) {
+            ScrubberSegmentLabels(
+                segments = segments,
+                liftAboveCenter = SEEK_BAR_FOCUSED_PLAYHEAD_RADIUS + FetchTheme.spacing.xs
+            )
+        }
     }
 }
 
@@ -3843,12 +3895,49 @@ private fun SeekFeedbackBubble(
 private fun segmentLabelRes(segments: List<SkipInterval>, positionMs: Long): Int? {
     val sec = positionMs / 1_000.0
     val segment = segments.firstOrNull { sec >= it.startTime && sec < it.endTime } ?: return null
-    return when (segment.type.lowercase()) {
-        "intro", "op", "mixed-op" -> R.string.auto_skip_intro
-        "recap" -> R.string.auto_skip_recap
-        "outro", "ed", "mixed-ed" -> R.string.auto_skip_outro
-        "credits", "movie-credits" -> R.string.auto_skip_movie_credits
-        else -> null
+    return ScrubberSegmentKind.of(segment.type)?.labelRes
+}
+
+/**
+ * Names each marked band ("Intro / Opening", "Recap"…) just above it while the seek bar has focus
+ * (#946). A label is drawn only over a band wide enough to hold it, so short bands stay plain.
+ * Takes no height: like the seek bubble, it is drawn above the bar it sits on.
+ */
+@Composable
+private fun ScrubberSegmentLabels(segments: List<ScrubberSegment>, liftAboveCenter: Dp) {
+    val labels = segments.map { stringResource(it.kind.labelRes) }
+    val liftPx = with(LocalDensity.current) { liftAboveCenter.roundToPx() }
+    Layout(
+        content = {
+            labels.forEach { label ->
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = FetchTheme.colors.Player.TextSecondary,
+                    maxLines = 1,
+                    // The bar already speaks its position; the bubble names the band a seek lands in.
+                    modifier = Modifier.clearAndSetSemantics { }
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        layout(width, 0) {
+            var nextFreeX = 0
+            placeables.forEachIndexed { index, placeable ->
+                val segment = segments[index]
+                val left = (segment.start * width).roundToInt()
+                val bandWidth = ((segment.end - segment.start) * width).roundToInt()
+                if (placeable.width > bandWidth) return@forEachIndexed
+                val x = left + (bandWidth - placeable.width) / 2
+                // Overlapping bands (an outro inside the credits) keep only the first label.
+                if (x < nextFreeX) return@forEachIndexed
+                placeable.place(x, -liftPx - placeable.height)
+                nextFreeX = x + placeable.width
+            }
+        }
     }
 }
 
@@ -4751,7 +4840,7 @@ private fun formatSpeedLabel(rate: Float): String = stringResource(
     if (rate % 1f == 0f) rate.toInt().toString() else rate.toString()
 )
 
-private fun formatTime(millis: Long): String {
+internal fun formatTime(millis: Long): String {
     if (millis <= 0) return "0:00"
 
     val hours = TimeUnit.MILLISECONDS.toHours(millis)
@@ -4778,8 +4867,33 @@ internal fun formatSubtitleDelay(delayMs: Int): String {
 @Composable
 private fun PlayerBufferingIndicator(
     isBuffering: Boolean,
-    showLoadingOverlay: Boolean
+    showLoadingOverlay: Boolean,
+    /** Says why it is waiting, when the network dropped (#934). */
+    waitingForNetwork: Boolean = false
 ) {
+    if (waitingForNetwork) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // The loading overlay draws its own spinner; only the reason is added over it.
+                if (!showLoadingOverlay) LoadingIndicator()
+                Text(
+                    text = stringResource(R.string.player_waiting_for_network),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = FetchTheme.colors.Player.TextPrimary,
+                    modifier = Modifier
+                        .padding(top = FetchTheme.spacing.md)
+                        .clip(RoundedCornerShape(FetchTheme.radii.sm))
+                        .background(FetchTheme.colors.Player.ScrimStrong)
+                        .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.xs)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
+        }
+        return
+    }
     if (!isBuffering || showLoadingOverlay) return
 
     Box(
@@ -4799,6 +4913,8 @@ private val SEEK_BAR_FOCUSED_PLAYHEAD_RADIUS = 10.dp
 private const val TRANSPORT_OVERLAY_FOCUS_HOLD_MS = 8_000L
 private const val PREFER_NEXT_TIME_DELAY_MS = 4_000L
 private const val PREFER_NEXT_TIME_VISIBLE_MS = 12_000L
+/** How long the resume prompt stays up unanswered; playback carries on at the synced position. */
+private const val RESUME_CHOICE_VISIBLE_MS = 20_000L
 private const val PREFER_NEXT_TIME_MAX_AGE_MS = 3 * 60_000L
 
 private fun isConfirmKey(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||

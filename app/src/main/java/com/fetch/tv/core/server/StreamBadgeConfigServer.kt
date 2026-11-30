@@ -3,6 +3,7 @@ package com.fetch.tv.core.server
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.fetch.tv.core.streams.RegexGuard
 import com.fetch.tv.core.streams.STREAM_BADGE_IMPORT_LIMIT
 import com.fetch.tv.core.streams.StreamBadgePlacement
 import com.fetch.tv.core.streams.StreamBadgeRules
@@ -10,6 +11,7 @@ import com.fetch.tv.core.streams.StreamBadgeRulesParser
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import fi.iki.elonen.NanoHTTPD
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
@@ -201,7 +203,23 @@ class StreamBadgeConfigServer(
             if (code !in 200..299) {
                 throw IllegalArgumentException(badgeImportFailedMessage())
             }
-            connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            // Badge packs are third-party and their URL is anyone's: read at most
+            // MAX_BADGE_IMPORT_BYTES rather than whatever the server sends (#1025).
+            if (connection.contentLengthLong > RegexGuard.MAX_BADGE_IMPORT_BYTES) {
+                throw IllegalArgumentException(badgeImportFailedMessage())
+            }
+            connection.inputStream.use { input ->
+                val limit = RegexGuard.MAX_BADGE_IMPORT_BYTES
+                val buffer = ByteArrayOutputStream()
+                val chunk = ByteArray(16 * 1024)
+                while (true) {
+                    val read = input.read(chunk)
+                    if (read < 0) break
+                    if (buffer.size() + read > limit) throw IllegalArgumentException(badgeImportFailedMessage())
+                    buffer.write(chunk, 0, read)
+                }
+                String(buffer.toByteArray(), StandardCharsets.UTF_8)
+            }
         } finally {
             connection.disconnect()
         }

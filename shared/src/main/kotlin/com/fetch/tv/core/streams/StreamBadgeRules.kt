@@ -202,6 +202,8 @@ object StreamBadgeMatcher {
                 if (!filter.isEnabled || filter.name.isBlank() || filter.pattern.isBlank()) {
                     return@mapNotNull null
                 }
+                // Third-party patterns: an absurdly long one is refused rather than compiled.
+                if (filter.pattern.length > RegexGuard.MAX_PATTERN_LENGTH) return@mapNotNull null
                 val pattern = runCatching {
                     Pattern.compile(filter.pattern)
                 }.getOrNull() ?: return@mapNotNull null
@@ -222,7 +224,7 @@ object StreamBadgeMatcher {
                     literalHint = extractLiteralHint(filter.pattern)
                 )
             }
-        }
+        }.take(RegexGuard.MAX_BADGE_FILTERS)
     }
 
     private fun extractLiteralHint(pattern: String): String? {
@@ -315,13 +317,22 @@ object StreamBadgeMatcher {
         filter: CompiledStreamBadgeFilter,
         candidates: List<String>
     ): Boolean {
+        if (filter.timedOut) return false
         val hint = filter.literalHint
         val matcher = filter.threadLocalMatcher.get() ?: return false
         for (candidate in candidates) {
             // Fast pre-screen: skip regex if the literal hint isn't present.
             if (hint != null && !containsIgnoreCase(candidate, hint)) continue
-            matcher.reset(candidate)
-            if (matcher.find()) return true
+            when (RegexGuard.find(matcher, candidate)) {
+                true -> return true
+                false -> Unit
+                // Runaway backtracking: switch the pattern off for every later stream instead of
+                // paying its budget again on each of them.
+                null -> {
+                    filter.timedOut = true
+                    return false
+                }
+            }
         }
         return false
     }
@@ -397,6 +408,13 @@ class CompiledStreamBadgeFilter(
     val threadLocalMatcher: ThreadLocal<Matcher> = ThreadLocal.withInitial {
         pattern.matcher("")
     }
+
+    /**
+     * Set once a match against this pattern has run past [RegexGuard.MATCH_BUDGET_NANOS]: the
+     * pattern is treated as matching nothing from then on, until the badges are compiled again.
+     */
+    @Volatile
+    var timedOut: Boolean = false
 }
 
 fun StreamBadge.dedupeKey(): String =

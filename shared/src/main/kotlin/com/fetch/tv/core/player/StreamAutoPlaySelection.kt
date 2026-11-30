@@ -1,5 +1,6 @@
 package com.fetch.tv.core.player
 
+import com.fetch.tv.core.streams.RegexGuard
 import com.fetch.tv.core.streams.ranking.DeviceDecodeCapabilities
 import com.fetch.tv.core.streams.ranking.RankedStream
 import com.fetch.tv.core.streams.ranking.StreamRanker
@@ -155,6 +156,7 @@ open class StreamAutoPlaySelection(private val isPlayable: (Stream) -> Boolean) 
      */
     private fun regexFilter(regexPattern: String): ((Stream) -> Boolean)? {
         val pattern = regexPattern.trim().takeIf { it.isNotEmpty() } ?: return null
+        if (pattern.length > RegexGuard.MAX_PATTERN_LENGTH) return null
         val userRegex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: return null
         val exclusionWords = LEADING_EXCLUSION.find(pattern)
             ?.groupValues?.get(1)
@@ -172,6 +174,9 @@ open class StreamAutoPlaySelection(private val isPlayable: (Stream) -> Boolean) 
                 )
             }.getOrNull()
         } else null
+        // Set once the pattern runs past its time budget on one stream (runaway backtracking): it
+        // then matches nothing, rather than stalling auto-play once per stream (#1025).
+        var timedOut = false
         return { stream ->
             val searchableText = buildString {
                 append(stream.addonName).append(' ')
@@ -180,8 +185,18 @@ open class StreamAutoPlaySelection(private val isPlayable: (Stream) -> Boolean) 
                 append(stream.description.orEmpty()).append(' ')
                 append(stream.getStreamUrl().orEmpty())
             }
-            userRegex.containsMatchIn(searchableText) &&
-                (excludeRegex == null || !excludeRegex.containsMatchIn(searchableText))
+            if (timedOut) {
+                false
+            } else {
+                when (RegexGuard.containsMatchIn(userRegex, searchableText)) {
+                    true -> excludeRegex == null || !excludeRegex.containsMatchIn(searchableText)
+                    false -> false
+                    null -> {
+                        timedOut = true
+                        false
+                    }
+                }
+            }
         }
     }
 

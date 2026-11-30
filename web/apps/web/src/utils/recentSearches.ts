@@ -21,17 +21,41 @@ export function loadRecentSearches(): string[] {
   }
 }
 
-/** Puts `query` first, dropping an earlier copy of it (case-insensitively), and returns the new list. */
+/**
+ * Puts `query` first and returns the new list. Drops an earlier copy of it
+ * (case-insensitively), and any entry that is a prefix of it.
+ *
+ * Search runs as you type, so "the", "the ma" and "the matr" each arrived here
+ * on the way to "the matrix" and pushed real searches out of the eight slots
+ * (#1122). A prefix is a search that was still being typed; and a query that is
+ * a prefix of the newest entry is that one being deleted back, not a new search.
+ */
 export function rememberSearch(query: string): string[] {
   const trimmed = query.trim();
-  if (!trimmed) return loadRecentSearches();
-  const next = [trimmed, ...loadRecentSearches().filter((q) => q.toLowerCase() !== trimmed.toLowerCase())].slice(0, LIMIT);
+  const current = loadRecentSearches();
+  if (!trimmed) return current;
+  const lower = trimmed.toLowerCase();
+  const newest = current[0]?.toLowerCase();
+  if (newest !== undefined && newest !== lower && newest.startsWith(lower)) return current;
+  const next = [trimmed, ...current.filter((q) => !lower.startsWith(q.toLowerCase()))].slice(0, LIMIT);
+  save(next);
+  return next;
+}
+
+/** Drops one entry (case-insensitively) and returns the new list. */
+export function forgetSearch(query: string): string[] {
+  const lower = query.trim().toLowerCase();
+  const next = loadRecentSearches().filter((q) => q.toLowerCase() !== lower);
+  save(next);
+  return next;
+}
+
+function save(list: string[]): void {
   try {
-    window.localStorage.setItem(key(), JSON.stringify(next));
+    window.localStorage.setItem(key(), JSON.stringify(list));
   } catch {
     // Private mode or a full quota: the list just isn't remembered.
   }
-  return next;
 }
 
 export function clearRecentSearches(): void {

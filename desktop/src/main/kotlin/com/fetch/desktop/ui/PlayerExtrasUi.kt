@@ -182,7 +182,7 @@ fun BoxScope.PlayerExtrasLayer(state: AppState, session: PlayerSession, controls
     AutoSyncEffect(state, session)
 
     // The Skip button (bottom left, as on TV), unless Up Next is up.
-    val upNext = session.upNextCountdown(mpv.position, mpv.duration) != null
+    val upNext = session.upNextCard(mpv.position, mpv.duration) != null
     // The Mark button needs an IntroDB key and a title IntroDB knows by IMDb id, as on TV.
     val introDbKey = p.introDbApiKey?.takeIf { it.isNotBlank() }
     LaunchedEffect(session.target, introDbKey != null) {

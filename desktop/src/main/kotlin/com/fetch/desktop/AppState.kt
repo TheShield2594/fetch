@@ -2529,18 +2529,22 @@ class AppState(
         if (!sameTitle) session.addonSubtitles = null
         session.upNextDismissed = false
         upNextCancelledFor = null
-        session.nextEpisode = target.video?.takeIf { settings.player.autoplayNextEpisode }
+        // Autoplay on or off: the card, the Next button and N offer the next episode; only
+        // autoplay starts it by itself (#764).
+        session.nextEpisode = target.video
             ?.let { WatchHistory.nextEpisode(target.episodes, it, progress.watched.toSet()) }?.takeIf { isAired(it) }
         val meta = detailMeta?.takeIf { it.id == target.contentId }
         session.description = (target.video?.overview ?: meta?.description)
         session.cast = meta?.cast.orEmpty()
         // The card (and with autoplay, the next episode) comes at the TV's threshold.
         session.upNextAt = { position, duration -> NextEpisodeRules.thresholdReached(position, duration, session.segments, settings.autoPlay) }
-        session.nextEpisode?.let { extras.seedNextEpisode(target, it) }
+        session.advancesAutomatically = { upNextAdvancesAutomatically() }
+        if (settings.player.autoplayNextEpisode) session.nextEpisode?.let { extras.seedNextEpisode(target, it) }
         extras.startGuide(target)
         val load = ++session.loads
         val refused = session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty())
         reportRefusedMpvOptions(refused)
+        watchForStalls(session, load)
         if (session.loads == 1 && settings.player.videoFit != VideoFit.FIT) setFit(settings.player.videoFit)
         val watch = PositionWatch(session, target, load)
         val skipper = java.util.concurrent.atomic.AtomicReference(
@@ -2610,7 +2614,7 @@ class AppState(
             }
             val next = session.nextEpisode
             if (next != null) {
-                if (ap.preloadNextEpisode && !preloaded && NextEpisodeRules.shouldPreload(position, duration, segments, ap, settings.addonTimeoutSeconds)) {
+                if (ap.preloadNextEpisode && settings.player.autoplayNextEpisode && !preloaded && NextEpisodeRules.shouldPreload(position, duration, segments, ap, settings.addonTimeoutSeconds)) {
                     preloaded = true
                     scope.launch { preloadEpisode(target, next) }
                 }
@@ -2628,7 +2632,7 @@ class AppState(
     /** Up Next at the threshold in the built-in player: the next episode starts now, as on TV. */
     private suspend fun upNextAtThreshold(session: PlayerSession, target: PlaybackTarget, load: Int) {
         if (playerSession !== session || session.loads != load || session.upNextDismissed) return
-        if (!settings.player.autoplayNextEpisode || upNextCancelledFor == target.videoId) return
+        if (!upNextAdvancesAutomatically() || upNextCancelledFor == target.videoId) return
         val video = target.video ?: return
         // The end of the file while the source is looked up or the countdown runs doesn't start
         // the next episode a second time (#757).
@@ -2667,10 +2671,14 @@ class AppState(
     private val failedSources = mutableSetOf<String>()
     private var failedFor: String? = null
 
-    /** The built-in player couldn't open [failed]: the next eligible source plays, from where it was. */
-    private fun tryNextSource(session: PlayerSession, target: PlaybackTarget, failed: Stream): Boolean {
+    /**
+     * The built-in player couldn't open [failed]: the next eligible source plays, from where it
+     * was ([start]). Automatic only with "next source on failure"; [manual] is the error screen's
+     * "Try next source" (#764).
+     */
+    private fun tryNextSource(session: PlayerSession, target: PlaybackTarget, failed: Stream, manual: Boolean = false, start: String? = null): Boolean {
         PlayedLink(target.videoId, failed, null).failed()
-        if (!settings.autoPlay.nextSourceOnFailure) return false
+        if (!manual && !settings.autoPlay.nextSourceOnFailure) return false
         if (failedFor != target.videoId) {
             failedFor = target.videoId
             failedSources.clear()
@@ -2678,9 +2686,125 @@ class AppState(
         failedSources += failed.stableKey()
         val candidates = session.sources.ifEmpty { sources?.takeIf { it.videoId == target.videoId }?.ranked.orEmpty() }
         val next = candidates.firstOrNull { it.isEligible && ExternalPlayer.canPlay(it.stream) && it.stream.stableKey() !in failedSources } ?: return false
-        message = "That source didn't open. Trying ${next.stream.addonName.ifBlank { "the next one" }}…"
-        launchPlayback(next.stream, session.title, target, builtIn = true, alternatives = candidates)
+        message = if (manual) "Trying ${next.stream.addonName.ifBlank { "the next source" }}…" else "That source didn't open. Trying ${next.stream.addonName.ifBlank { "the next one" }}…"
+        launchPlayback(next.stream, session.title, target, start = start, builtIn = true, alternatives = candidates)
         return true
+    }
+
+    // --- Built-in player: recovery (#764) ---
+
+    /** Where a failed file got to, for Retry and the next source; null when it never started. */
+    private fun PlayerSession.resumeAfterFailure(): String? =
+        mpv.position.takeIf { mpv.playbackStarted && it > 5 }?.toLong()?.toString()
+
+    /** Whether the error screen can retry: the player plays a title's source (not a trailer or YouTube). */
+    fun canRecoverPlayback(session: PlayerSession): Boolean = session.target != null && session.stream != null && session.youTube == null
+
+    /** The error screen's Retry: the same source again, from where it stopped. */
+    fun retryPlayback() {
+        val session = playerSession ?: return
+        val target = session.target ?: return
+        val stream = session.stream ?: return
+        session.panel = null
+        launchPlayback(stream, session.title, target, start = session.resumeAfterFailure(), builtIn = true, alternatives = session.sources)
+    }
+
+    /** The error screen's "Try next source": the next eligible one, from where it stopped; else the Sources panel. */
+    fun tryNextSourceNow() {
+        val session = playerSession ?: return
+        val target = session.target ?: return
+        val failed = session.stream ?: return
+        session.panel = null
+        if (!tryNextSource(session, target, failed, manual = true, start = session.resumeAfterFailure())) {
+            message = "No other source would play. Pick one from All sources."
+            session.panel = PlayerPanel.SOURCES
+        }
+    }
+
+    /**
+     * The first-frame and mid-file stall watchdogs for [load] (#764): a file that never starts,
+     * or sits in `paused-for-cache` with nothing arriving, stops with an error that offers Retry
+     * and the next source. A file that never started also moves on by itself when "next source
+     * on failure" is on, as one that won't open does.
+     */
+    private fun watchForStalls(session: PlayerSession, load: Int) {
+        session.watchdog.reset(System.currentTimeMillis())
+        fun current() = playerSession === session && session.loads == load
+        scope.launch {
+            while (current()) {
+                delay(com.fetch.desktop.player.PlaybackWatchdog.POLL_INTERVAL_MS)
+                if (!current()) return@launch
+                val mpv = session.mpv
+                if (mpv.failure != null) return@launch
+                val verdict = session.watchdog.step(
+                    com.fetch.desktop.player.PlaybackWatchdog.Sample(
+                        nowMs = System.currentTimeMillis(),
+                        started = mpv.playbackStarted,
+                        pausedForCache = mpv.pausedForCache,
+                        userPaused = mpv.paused,
+                        cacheSec = mpv.property("demuxer-cache-time")?.toDoubleOrNull()
+                    )
+                )
+                val kind = when (verdict) {
+                    com.fetch.desktop.player.PlaybackWatchdog.Verdict.OK -> continue
+                    com.fetch.desktop.player.PlaybackWatchdog.Verdict.NEVER_STARTED -> com.fetch.desktop.player.PlaybackErrorKind.NEVER_STARTED
+                    com.fetch.desktop.player.PlaybackWatchdog.Verdict.STALLED -> com.fetch.desktop.player.PlaybackErrorKind.STALLED
+                }
+                // The error first, so the end of the file that the stop brings is taken as a failure.
+                mpv.fail(com.fetch.desktop.player.PlaybackFailure.of(kind))
+                mpv.stop()
+                return@launch
+            }
+        }
+    }
+
+    // --- Built-in player: sleep timer (#764) ---
+
+    /** The sleep timer, the app's so it carries on into the next episode, as on TV. */
+    val sleepTimer = com.fetch.desktop.playback.SleepTimer()
+
+    /** Whether Up Next starts the next episode by itself: autoplay, and no "end of this title" sleep timer. */
+    private fun upNextAdvancesAutomatically(): Boolean =
+        com.fetch.desktop.playback.UpNextCardRules.advancesAutomatically(settings.player.autoplayNextEpisode, sleepTimer.stopsAtEndOfTitle)
+
+    /** The player's sleep timer menu. */
+    fun setSleepTimer(choice: com.fetch.desktop.playback.SleepTimerChoice?) {
+        sleepTimer.set(choice)
+        // Nothing follows this title now: an Up Next already counting down stops.
+        if (sleepTimer.stopsAtEndOfTitle && upNextAdvancing != null) cancelUpNext()
+    }
+
+    /** A player opened: a timer that ran out while nothing played doesn't stop it at once. */
+    fun sleepTimerPlayerOpened() = sleepTimer.clearIfExpired()
+
+    /** Once a second while the built-in player is open: the prompt when the time's up, the close when it goes unanswered. */
+    fun sleepTimerTick() {
+        val session = playerSession ?: return
+        when (sleepTimer.tick()) {
+            com.fetch.desktop.playback.SleepTimer.Tick.SHOW_PROMPT -> {
+                session.mpv.pause(true)
+                // An Up Next countdown would start the next episode behind the prompt.
+                session.upNextDismissed = true
+                session.panel = null
+            }
+            com.fetch.desktop.playback.SleepTimer.Tick.CLOSE -> closePlayer()
+            com.fetch.desktop.playback.SleepTimer.Tick.NOTHING -> Unit
+        }
+    }
+
+    /** The sleep timer's "Are you still watching?": keep watching, 15 more minutes, or stop. */
+    fun answerSleepTimer(keepWatching: Boolean, extend: Boolean = false) {
+        val session = playerSession
+        when {
+            !keepWatching -> {
+                sleepTimer.cancel()
+                closePlayer()
+                return
+            }
+            extend -> sleepTimer.extend()
+            else -> sleepTimer.keepWatching()
+        }
+        session?.mpv?.pause(false)
     }
 
     // --- Built-in player: switching and panels ---
@@ -2929,6 +3053,11 @@ class AppState(
      */
     private suspend fun playbackEnded(target: PlaybackTarget, ending: MpvProgress.Ending): Boolean {
         if (!ending.reachedEnd) return false
+        // The sleep timer's "end of this title": nothing plays next, and it's done (#764).
+        if (sleepTimer.stopsAtEndOfTitle && playerSession?.target?.videoId == target.videoId) {
+            sleepTimer.cancel()
+            return false
+        }
         // Up Next is already starting the next episode from the threshold: it carries on (#757).
         upNextAdvancing?.takeIf { it.videoId == target.videoId }?.let {
             it.fileEnded = true

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { AlertCircle, Loader2, Pencil, Plus, Users } from "lucide-react";
-import { api, type Profile } from "../../api";
+import { api, notifyServiceWorkerToInvalidateApiCache, runtimeConfig, type Profile } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
 import { useToast } from "../../hooks/useToast";
 import { ProfileAvatar } from "../ProfileAvatar";
@@ -105,9 +105,13 @@ export function ProfileSettings() {
     setEditing(null);
     showToast("Profile deleted");
     if (activeProfile?.id === id) {
-      // The profile we were using is gone — force re-selection instead of
-      // leaving every subsequent API call scoped to a now-nonexistent profile.
-      openSwitcher();
+      // The profile we were using is gone. Forget it and take the app back to
+      // the "Who's watching?" picker that can't be dismissed (the path a
+      // locked profile takes). The closable switcher left the deleted id in
+      // storage, so closing it had every request fail with "Profile not found".
+      runtimeConfig.clearProfileId();
+      void notifyServiceWorkerToInvalidateApiCache();
+      window.dispatchEvent(new Event("fetch:profile-locked"));
     }
   };
 

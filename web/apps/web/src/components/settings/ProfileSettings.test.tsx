@@ -487,17 +487,25 @@ describe("ProfileSettings deletion", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Edit Kid" })).not.toBeInTheDocument());
   });
 
-  it("reopens the switcher when the profile you were using is deleted", async () => {
+  it("forgets the profile you were using when it is deleted, and asks who's watching", async () => {
     const user = userEvent.setup();
     activeProfile = KID;
+    const { runtimeConfig } = await import("../../api");
+    const clearProfileId = vi.spyOn(runtimeConfig, "clearProfileId");
+    const locked = vi.fn();
+    window.addEventListener("fetch:profile-locked", locked);
     await renderSettings();
 
     const dialog = await startDelete(user, "Kid");
     await user.click(await within(dialog).findByRole("button", { name: "Delete permanently" }));
 
-    // Every request from here is scoped to a profile that no longer exists, so
-    // the app has to ask which one you are now.
-    await waitFor(() => expect(openSwitcher).toHaveBeenCalled());
+    // Every request from here would be scoped to a profile that no longer
+    // exists: the stored id goes, and the picker that can't be closed opens.
+    await waitFor(() => expect(locked).toHaveBeenCalled());
+    expect(clearProfileId).toHaveBeenCalled();
+    expect(openSwitcher).not.toHaveBeenCalled();
+    window.removeEventListener("fetch:profile-locked", locked);
+    clearProfileId.mockRestore();
   });
 
   it("reports a refusal that isn't about the PIN", async () => {

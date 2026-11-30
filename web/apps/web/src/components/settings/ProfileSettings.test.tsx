@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -589,6 +589,19 @@ describe("ProfileSettings adding", () => {
           },
         }))
       );
+    });
+
+    it("won't save a bedtime that ends when it starts", async () => {
+      const user = userEvent.setup();
+      getProfiles.mockResolvedValue({ profiles: [ALEX, KIDS_KID] });
+      await renderSettings();
+
+      const sheet = await openSheet(user, "Kid");
+      await user.click(sheet.getByRole("switch", { name: "Bedtime" }));
+      fireEvent.change(sheet.getByLabelText("Until"), { target: { value: "20:00" } });
+
+      expect(await sheet.findByText(/end at a different time than it starts/)).toBeInTheDocument();
+      expect(sheet.getByRole("button", { name: "Save changes" })).toBeDisabled();
     });
 
     it("leaves a TV's rules alone when they weren't changed here", async () => {

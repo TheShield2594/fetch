@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNotNull
@@ -72,6 +73,23 @@ class SimklSyncRepository @Inject constructor(
     /** [projection] with the profile it was loaded for (#905); nothing while a switch loads the next. */
     internal val projectionByProfile: Flow<Pair<Int, SimklSnapshotProjection>> =
         ownedProjection.map { (profileId, projection) -> profileId?.let { it to projection } }.filterNotNull()
+
+    /**
+     * The active profile's projection (#911). [projection] is reset for a new profile by the
+     * collector below, in this repository's own scope, so a reader that restarts on the same
+     * switch can subscribe first and be handed the previous profile's projection as the new
+     * one's. This flow is silent from the switch until the new profile's projection is loaded.
+     */
+    internal val activeProjection: Flow<SimklSnapshotProjection> =
+        combine(ownedProjection, profileManager.activeProfileId) { (owner, projection), active ->
+            projection.takeIf { owner == active }
+        }.filterNotNull()
+
+    /** The active profile's projection now; empty while a switch loads the next one. */
+    internal fun activeProjectionNow(): SimklSnapshotProjection {
+        val (owner, projection) = ownedProjection.value
+        return if (owner == profileManager.activeProfileId.value) projection else SimklSnapshotProjection.Empty
+    }
 
     init {
         scope.launch {

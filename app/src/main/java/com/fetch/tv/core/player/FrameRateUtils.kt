@@ -565,6 +565,7 @@ object FrameRateUtils {
 
     /** Tiny Range used only to pay cold debrid/CDN TTFB before the real head/tail probe. */
     internal const val AFR_CDN_WARMUP_MAX_BYTES = 262_144L // 256 KiB
+    internal const val AFR_MP4_TAIL_MAX_BYTES = 33_554_432L // 32 MiB
 
     // Coroutine cancellation cannot interrupt blocking OkHttp calls; the probe chain polls this
     // between stages and inside download loops so a cancelled preflight stops downloading.
@@ -918,8 +919,9 @@ object FrameRateUtils {
                     val tailStart = nextBoxOffset
 
                     val tailSizeBytes = contentLength - tailStart
-                    // Apply a safety limit (e.g. max 128 MB) to prevent excessive network usage
-                    val safeTailSizeBytes = tailSizeBytes.coerceAtMost(134_217_728L)
+                    // The tail holds the moov index, a few MB even for a long film. The limit was
+                    // 128 MB, all of which the player then downloaded again (#932).
+                    val safeTailSizeBytes = tailSizeBytes.coerceAtMost(AFR_MP4_TAIL_MAX_BYTES)
                     val tailRange = "bytes=$tailStart-${tailStart + safeTailSizeBytes - 1}"
                     val tailMaxBytes = safeTailSizeBytes + 65_536L
 

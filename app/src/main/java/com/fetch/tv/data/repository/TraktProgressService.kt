@@ -276,6 +276,22 @@ class TraktProgressService @Inject constructor(
     @Volatile
     private var continueWatchingWindowDays: Int = TraktSettingsDataStore.DEFAULT_CONTINUE_WATCHING_DAYS_CAP
 
+    /**
+     * The profile the retained state above was loaded for. It moves to a new profile only after
+     * [resetProfileScopedState] has cleared the previous one's data.
+     */
+    private val stateProfileId = MutableStateFlow(profileManager.activeProfileId.value)
+
+    /**
+     * False from a profile switch until the previous profile's state has been cleared (#911).
+     * The reset below runs in this service's own scope, so a reader that restarts on the same
+     * switch can subscribe first; readers gate on this so they are not handed the previous
+     * profile's progress as the new one's.
+     */
+    internal val stateBelongsToActiveProfile: Flow<Boolean> =
+        combine(stateProfileId, profileManager.activeProfileId) { owner, active -> owner == active }
+            .distinctUntilChanged()
+
     init {
         scope.launch {
             var isInitialEmission = true
@@ -290,6 +306,7 @@ class TraktProgressService @Inject constructor(
                         return@collectLatest
                     }
                     resetProfileScopedState()
+                    stateProfileId.value = it
                     refreshSignals.tryEmit(Unit)
                 }
         }

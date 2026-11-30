@@ -21,6 +21,16 @@ class ExternalPlayerIntentsTest {
     }
 
     @Test
+    fun `VLC builds are recognised by package, other players are not`() {
+        assertEquals(true, ExternalPlayerIntents.isVlcPackage("org.videolan.vlc"))
+        assertEquals(true, ExternalPlayerIntents.isVlcPackage("org.videolan.vlc.debug"))
+        assertEquals(false, ExternalPlayerIntents.isVlcPackage("com.mxtech.videoplayer.ad"))
+        assertEquals(false, ExternalPlayerIntents.isVlcPackage("com.mxtech.videoplayer.pro"))
+        assertEquals(false, ExternalPlayerIntents.isVlcPackage("is.xyz.mpv"))
+        assertEquals(false, ExternalPlayerIntents.isVlcPackage(null))
+    }
+
+    @Test
     fun `no headers extra when there are none`() {
         assertNull(ExternalPlayerIntents.headersExtra(null))
         assertNull(ExternalPlayerIntents.headersExtra(emptyMap()))

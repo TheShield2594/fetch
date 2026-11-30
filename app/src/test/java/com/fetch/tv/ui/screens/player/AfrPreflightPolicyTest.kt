@@ -235,4 +235,17 @@ class AfrPreflightPolicyTest {
         assertTrue(shouldSkipDuplicate(false, FrameRateSource.TRACK))
         assertTrue(shouldSkipDuplicate(true, FrameRateSource.PROBE))
     }
+
+    @Test
+    fun `a display with one mode is not probed, an unknown or multi-mode display is`() {
+        assertEquals(false, afrPreflightWorthRunning(1))
+        assertEquals(false, afrPreflightWorthRunning(0))
+        assertEquals(true, afrPreflightWorthRunning(2))
+        assertEquals(true, afrPreflightWorthRunning(null))
+    }
+
+    @Test
+    fun `the MP4 tail download is capped well below the old 128 MB`() {
+        assertEquals(32L * 1024L * 1024L, com.fetch.tv.core.player.FrameRateUtils.AFR_MP4_TAIL_MAX_BYTES)
+    }
 }

@@ -170,6 +170,8 @@ private fun PlayerRuntimeController.onMpvEndFile(data: MPVNode) {
     if (isStaleMpvEndFile(mpvActivePlaylistEntryId, event.playlistEntryId)) return
 
     mpvLastFileError = event.fileError
+    // A reload of the same request after this failure must reach mpv (#931).
+    mpvView?.onMediaLoadFailed()
     handleMpvPlaybackError(
         source = "end_file",
         mpvErrorCode = mpvErrorCodeForFileError(event.fileError)

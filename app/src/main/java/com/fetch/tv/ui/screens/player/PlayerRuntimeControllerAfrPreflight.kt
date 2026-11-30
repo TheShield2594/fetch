@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.player
 
 import android.util.Log
 import com.fetch.tv.core.player.FrameRateUtils
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.FrameRateMatchingMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,10 @@ internal const val AFR_PREFLIGHT_NEXTLIB_TIMEOUT_MS = 10_000L
 internal const val AFR_PREFLIGHT_FALLBACK_TIMEOUT_MS = 5_000L
 internal const val AFR_PREFLIGHT_TOTAL_TIMEOUT_MS = 15_000L
 internal const val AFR_PREFLIGHT_STAGE_HEAD_START_MS = 2_000L
+
+/** Whether a probe can change anything: false only when the display is known to have one mode. */
+internal fun afrPreflightWorthRunning(displayModeCount: Int?): Boolean =
+    displayModeCount == null || displayModeCount > 1
 
 private sealed interface ProbeEvent<out T> {
     class Settled<T>(val value: T?) : ProbeEvent<T>
@@ -143,6 +148,17 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
         Log.w(PlayerRuntimeController.TAG, "AFR preflight skipped: host activity unavailable")
         return
     }
+
+    // A display with a single mode has nothing to switch to, so the stream is not downloaded
+    // just to learn its frame rate (#932). Unknown (no display yet) still probes.
+    val displayModeCount = withContext(Dispatchers.Main) {
+        runSuspendCatching { activity.window?.decorView?.display?.supportedModes?.size }.getOrNull()
+    }
+    if (!afrPreflightWorthRunning(displayModeCount)) {
+        Log.d(PlayerRuntimeController.TAG, "AFR preflight skipped: the display has one mode")
+        return
+    }
+    if (isStale()) return
 
     if (afrProbeRunning || _uiState.value.detectedFrameRateSource != null) {
         Log.d(PlayerRuntimeController.TAG, "AFR preflight: already running or completed, skipping duplicate execution")

@@ -48,7 +48,8 @@ data class ExternalPlayerResult(
  * - mpv-android (vanilla is.xyz.mpv): position/duration (Int) only on a back-press; at EOF returns
  *   RESULT_OK with NO extras and no end_by (handled by the heuristic in [parseResult]).
  * - VLC: extra_position/extra_duration (Long ms), no end_by; duration is <= 0 for network streams
- *   (the tracker backfills it). Ignores our launch resume extras, so resume into VLC won't take.
+ *   (the tracker backfills it). Resume needs `position` as a Long, sent when VLC is the default
+ *   handler (#929).
  * - Vimu: position.
  * - NovaPlayer: returns nothing usable (RESULT_CANCELED + null intent) — cannot be supported here.
  */
@@ -56,7 +57,7 @@ class ExternalPlayerResultContract : ActivityResultContract<ExternalPlayerInput,
 
     override fun createIntent(context: Context, input: ExternalPlayerInput): Intent {
         // Do NOT add FLAG_ACTIVITY_NEW_TASK — it prevents receiving the result.
-        return ExternalPlayerIntents.build(input)
+        return ExternalPlayerIntents.build(context, input)
     }
 
     override fun parseResult(resultCode: Int, intent: Intent?): ExternalPlayerResult? {

@@ -31,11 +31,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import com.fetch.tv.core.sync.AddonSyncService
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -88,6 +90,13 @@ class AddonRepositoryImpl(
         private const val MANIFEST_CACHE_KEY = "manifests_v3"
         private val LEGACY_MANIFEST_CACHE_KEYS = listOf("manifests", "manifests_v2")
         private const val MANIFEST_SUFFIX = "/manifest.json"
+        private const val PREFERENCES_RETRY_BASE_DELAY_MS = 500L
+        private const val PREFERENCES_RETRY_MAX_DELAY_MS = 30_000L
+
+        /** 0.5 s, 1 s, 2 s ... capped at 30 s, for as long as the read keeps failing. */
+        internal fun preferencesRetryDelayMs(attempt: Long): Long =
+            (PREFERENCES_RETRY_BASE_DELAY_MS shl attempt.coerceIn(0L, 10L).toInt())
+                .coerceAtMost(PREFERENCES_RETRY_MAX_DELAY_MS)
         private const val MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000L 
     }
 
@@ -242,6 +251,17 @@ class AddonRepositoryImpl(
             preferences.addonEnabledStates,
             manifestCacheRevision
         ) { urls, names, enabledStates, _ -> Triple(urls, names, enabledStates) }
+        // A failed DataStore read throws through the combine. Without a retry it would end this
+        // collector for good: the StateFlow would keep its last list and never see another addon
+        // change until the app restarts (#873). Nothing is emitted while retrying, so the last
+        // good list stays on screen; an empty read is not substituted, as that would show the
+        // default addons in place of the installed ones.
+        .retryWhen { cause, attempt ->
+            if (cause !is IOException) return@retryWhen false
+            Log.w(TAG, "Addon preferences read failed; retrying (attempt ${attempt + 1})", cause)
+            delay(preferencesRetryDelayMs(attempt))
+            true
+        }
         .flatMapLatest { (urls, userNames, enabledStates) ->
             flow {
                 if (urls.isEmpty()) {

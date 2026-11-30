@@ -116,6 +116,15 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         scheduleAspectModeRefresh(resetRetryCount = true)
     }
 
+    /**
+     * The load of the current request failed, so the same request must be allowed through again
+     * (#931). Without this a retry of the same URL, headers and start position on a view that was
+     * not released would match [lastMediaRequestKey] and be dropped by [setMedia].
+     */
+    fun onMediaLoadFailed() {
+        lastMediaRequestKey = null
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) {
         super.surfaceCreated(holder)
         attachedSurface = holder.surface

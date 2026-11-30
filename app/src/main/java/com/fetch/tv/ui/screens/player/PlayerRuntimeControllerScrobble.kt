@@ -73,7 +73,8 @@ internal fun PlayerRuntimeController.preparePlaybackBeforeStart(
         subtitleDelayStorageKey()?.let { vid ->
             // Apply unconditionally: with no saved value the delay goes back
             // to 0, so an earlier episode's offset can't linger here.
-            val savedDelayMs = trackPreferenceDataStore.loadSubtitleDelayMs(vid) ?: 0
+            // The chosen subtitle's own delay when it has one (#928), else the stream's.
+            val savedDelayMs = loadSubtitleDelayForPreparation() ?: 0
             subtitleDelayUs.set(savedDelayMs.toLong() * 1000L)
             _uiState.update { it.copy(subtitleDelayMs = savedDelayMs) }
             if (isUsingMpvEngine()) mpvView?.setSubtitleDelayMs(savedDelayMs)

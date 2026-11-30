@@ -1,7 +1,9 @@
 package com.fetch.tv.core.player
 
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.core.net.toUri
 
 /**
@@ -11,7 +13,29 @@ import androidx.core.net.toUri
  */
 internal object ExternalPlayerIntents {
 
-    fun build(input: ExternalPlayerInput): Intent = Intent(Intent.ACTION_VIEW).apply {
+    /**
+     * The intent for the player that will open it (#929). One key can't carry two types, and VLC
+     * reads `position` as a Long and `subtitles_location` as a String where MX Player, Just Player
+     * and mpv read an Int and a Uri. So the default handler is looked up first and the extras are
+     * built for it; with no single default (the system chooser), the common set is sent.
+     */
+    fun build(context: Context, input: ExternalPlayerInput): Intent =
+        build(input, targetPackage = defaultHandlerPackage(context, build(input)))
+
+    /** The package that opens [intent] by default; null when the system would ask, or can't say. */
+    fun defaultHandlerPackage(context: Context, intent: Intent): String? = runCatching {
+        context.packageManager
+            .resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+            // "android" is the system chooser: no player has been chosen yet.
+            ?.takeIf { it != "android" && !it.contains("resolver", ignoreCase = true) }
+    }.getOrNull()
+
+    fun isVlcPackage(packageName: String?): Boolean =
+        packageName != null && packageName.startsWith("org.videolan.vlc")
+
+    fun build(input: ExternalPlayerInput, targetPackage: String? = null): Intent = Intent(Intent.ACTION_VIEW).apply {
+        val forVlc = isVlcPackage(targetPackage)
         setDataAndType(input.url.toUri(), "video/*")
 
         input.title?.let {
@@ -24,13 +48,17 @@ internal object ExternalPlayerIntents {
 
         // Resume position — supported by MX Player, VLC, Just Player, mpv-android, Vimu
         if (input.startFromBeginning) {
-            putExtra("position", 0)
+            if (forVlc) putExtra("position", 0L) else putExtra("position", 0)
             putExtra("extra_position", 0L)
             putExtra("startfrom", 0)
             putExtra("forceresume", false)
             putExtra("from_start", true)
         } else if (input.resumePositionMs > 0L) {
-            putExtra("position", input.resumePositionMs.toInt())  // MX Player / Just Player / mpv (Int ms)
+            if (forVlc) {
+                putExtra("position", input.resumePositionMs)          // VLC reads a Long
+            } else {
+                putExtra("position", input.resumePositionMs.toInt())  // MX Player / Just Player / mpv (Int ms)
+            }
             putExtra("extra_position", input.resumePositionMs)    // VLC (Long ms)
             putExtra("startfrom", input.resumePositionMs.toInt()) // Vimu Player (Int ms)
             putExtra("forceresume", true)                         // Vimu: enable resume for network streams
@@ -75,7 +103,12 @@ internal object ExternalPlayerIntents {
             putExtra("subtitle_name", subtitleNames)
 
             // VLC (single subtitle — use first one)
-            putExtra("subtitles_location", subtitleUris.first())
+            // VLC reads a String; the Uri form is kept for the common set, as before.
+            if (forVlc) {
+                putExtra("subtitles_location", subtitleUris.first().toString())
+            } else {
+                putExtra("subtitles_location", subtitleUris.first())
+            }
 
             // Vimu Player
             putExtra("forcedsrt", subs.first().url)

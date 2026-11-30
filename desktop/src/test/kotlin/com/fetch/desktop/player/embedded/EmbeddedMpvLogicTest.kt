@@ -70,9 +70,15 @@ class EmbeddedMpvLogicTest {
     @Test
     fun `a YouTube page without yt-dlp says what to install`() {
         val yt = "https://www.youtube.com/watch?v=abc"
-        assertEquals(YtDlp.MISSING_MESSAGE, EmbeddedMpv.failureMessage(yt, "loading failed") { false })
-        assertEquals("Couldn't play this source (loading failed)", EmbeddedMpv.failureMessage(yt, "loading failed") { true })
-        assertEquals("Couldn't play this source (loading failed)", EmbeddedMpv.failureMessage("https://cdn.example/a.mkv", "loading failed") { false })
+        val failed = com.fetch.desktop.player.PlaybackErrors.MPV_ERROR_LOADING_FAILED
+        assertEquals(YtDlp.MISSING_MESSAGE, com.fetch.desktop.player.PlaybackErrors.forEndFile(yt, failed, "loading failed") { false }.headline)
+        val withYtDlp = com.fetch.desktop.player.PlaybackErrors.forEndFile(yt, failed, "loading failed") { true }
+        assertEquals(com.fetch.desktop.player.PlaybackErrorKind.SERVER_UNAVAILABLE, withYtDlp.kind)
+        assertEquals("loading failed", withYtDlp.detail)
+        assertEquals(
+            com.fetch.desktop.player.PlaybackErrorKind.SERVER_UNAVAILABLE,
+            com.fetch.desktop.player.PlaybackErrors.forEndFile("https://cdn.example/a.mkv", failed, "loading failed") { false }.kind
+        )
     }
 
     @Test

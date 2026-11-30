@@ -53,7 +53,10 @@ class PlayerSession(val mpv: EmbeddedMpv) {
     var stream: Stream? by mutableStateOf(null)
     var sources by mutableStateOf<List<RankedStream>>(emptyList())
     var sourcesLoading by mutableStateOf(false)
-    /** The episode Up Next would play after this one, when autoplay is on. */
+    /**
+     * The aired episode after this one, autoplay on or off (#764): the card, the Next button and
+     * the N key offer it; only with autoplay does it start by itself.
+     */
     var nextEpisode: Video? by mutableStateOf(null)
     /** The load ([loads]) Up Next moved on from to the next episode: that file counts as finished. */
     @Volatile var upNextMovedOnFrom = 0
@@ -78,18 +81,31 @@ class PlayerSession(val mpv: EmbeddedMpv) {
     var youTube: com.fetch.desktop.youtube.YouTubePlayerExtras? by mutableStateOf(null)
 
     /**
-     * When the Up Next card shows: at the next-episode threshold the app set ([upNextAt], which
-     * also holds it back for a post-credits scene). Null when there's nothing next.
+     * The Up Next card: at the next-episode threshold the app set ([upNextAt], which also holds it
+     * back for a post-credits scene), counting down only when [advancesAutomatically]. Null when
+     * there's nothing next.
      */
-    fun upNextCountdown(position: Double, duration: Double): Int? {
-        if (nextEpisode == null || upNextDismissed) return null
+    fun upNextCard(position: Double, duration: Double): com.fetch.desktop.playback.UpNextCardRules.Card? {
         // From the next-episode threshold (Settings › Up Next), as on TV.
-        val threshold = upNextAt ?: return null
-        return if (threshold(position, duration)) (duration - position).toInt().coerceAtLeast(0) else null
+        val threshold = upNextAt
+        return com.fetch.desktop.playback.UpNextCardRules.card(
+            hasNext = nextEpisode != null,
+            dismissed = upNextDismissed,
+            thresholdReached = threshold != null && threshold(position, duration),
+            advancesAutomatically = advancesAutomatically(),
+            positionSec = position,
+            durationSec = duration
+        )
     }
 
     /** Whether the next-episode threshold is reached at (position, duration); set by the app. */
     var upNextAt: ((Double, Double) -> Boolean)? = null
+
+    /** Whether the next episode starts by itself (autoplay on, no "end of this title" sleep timer); set by the app. */
+    var advancesAutomatically: () -> Boolean = { false }
+
+    /** Watches for a file that never starts or stalls mid-file (#764); reset by each load. */
+    val watchdog = com.fetch.desktop.player.PlaybackWatchdog()
 }
 
 /** "Are you still watching?" before Up Next starts another episode. */

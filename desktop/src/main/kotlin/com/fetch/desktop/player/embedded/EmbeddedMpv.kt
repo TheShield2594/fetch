@@ -110,7 +110,22 @@ class EmbeddedMpv private constructor(
     /** Bumped for every new frame, so the picture redraws. */
     var frameVersion by mutableStateOf(0L)
         private set
-    var error: String? by mutableStateOf(null)
+    /** Why the file stopped, in the viewer's terms, with what to do (#764); null while all is well. */
+    var failure: com.fetch.desktop.player.PlaybackFailure? by mutableStateOf(null)
+        private set
+    /** [failure]'s headline, for the code that only needs to know something went wrong. */
+    val error: String? get() = failure?.headline
+    /** mpv is waiting on its cache (`paused-for-cache`), for the stall watchdog. */
+    var pausedForCache by mutableStateOf(false)
+        private set
+    /** The file [load] opened has started playing (mpv's first playback restart for it). */
+    var playbackStarted by mutableStateOf(false)
+        private set
+    /** The file [load] opened is open (FILE_LOADED): the loading overlay says "Starting stream…". */
+    var fileOpened by mutableStateOf(false)
+        private set
+    /** Whether mpv can seek in the file; false for most live streams. */
+    var seekable by mutableStateOf(true)
         private set
     /**
      * Whether the file has a picture (a video track, or cover art). False for an audio-only
@@ -223,6 +238,9 @@ class EmbeddedMpv private constructor(
         observe("sub-delay", LibMpv.FORMAT_DOUBLE)
         observe("dwidth", LibMpv.FORMAT_INT64)
         observe("dheight", LibMpv.FORMAT_INT64)
+        observe("seekable", LibMpv.FORMAT_FLAG)
+        // Warnings and errors only: the HTTP status behind "loading failed" (#764).
+        mpv.mpv_request_log_messages(ctx, "warn")
 
         eventThread = thread(name = "mpv-events", isDaemon = true) { eventLoop() }
         // The renderer is made on its own thread: an OpenGL context belongs to the thread that
@@ -240,7 +258,7 @@ class EmbeddedMpv private constructor(
                 renderLoop()
             } catch (e: Throwable) {
                 if (!System.getenv("FETCH_MPV_DEBUG").isNullOrBlank()) e.printStackTrace()
-                ui { error = "The player stopped drawing (${e.message})" }
+                ui { fail(com.fetch.desktop.player.PlaybackFailure.plain("The player stopped drawing", e.message)) }
             } finally {
                 renderCtx?.let { mpv.mpv_render_context_free(it) }
                 renderCtx = null
@@ -300,9 +318,15 @@ class EmbeddedMpv private constructor(
      * ([create]'s `startupOptions`).
      */
     fun load(url: String, title: String, start: String?, options: List<String>, headers: Map<String, String>): List<String> {
-        error = null
+        failure = null
         buffering = true
         hasVideo = false
+        pausedForCache = false
+        playbackStarted = false
+        fileOpened = false
+        startedThisLoad = false
+        lastPositionSec = -1.0
+        logHints = com.fetch.desktop.player.MpvLogHints()
         loadedUrl = url
         val subtitles = mutableListOf<String>()
         val setNow = HashSet<String>()
@@ -368,7 +392,7 @@ class EmbeddedMpv private constructor(
      * the UI thread: [volume] and [muted] read right away, before mpv reports them back.
      */
     fun restoreVolume(volume: Double, muted: Boolean) {
-        val level = volume.coerceIn(0.0, 130.0)
+        val level = volume.coerceIn(0.0, MAX_VOLUME)
         set("volume", level.toString())
         set("mute", if (muted) "yes" else "no")
         this.volume = level
@@ -379,7 +403,16 @@ class EmbeddedMpv private constructor(
     fun pause(value: Boolean) = set("pause", if (value) "yes" else "no")
     fun seekTo(seconds: Double) = command("seek", seconds.coerceAtLeast(0.0).toString(), "absolute")
     fun seekBy(seconds: Double) = command("seek", seconds.toString(), "relative")
-    fun changeVolume(value: Double) = set("volume", value.coerceIn(0.0, 130.0).toString())
+    fun changeVolume(value: Double) = set("volume", value.coerceIn(0.0, MAX_VOLUME).toString())
+
+    /**
+     * Gives up on the file with [failure] (the watchdogs, #764): the error screen replaces the
+     * spinner. Call on the UI thread; the caller stops the file if it should stop.
+     */
+    fun fail(failure: com.fetch.desktop.player.PlaybackFailure) {
+        this.failure = failure
+        buffering = false
+    }
     fun toggleMute() = set("mute", if (muted) "no" else "yes")
     fun selectAudio(id: String) = set("aid", id)
     /** A subtitle track id, or null for off. */
@@ -532,6 +565,12 @@ class EmbeddedMpv private constructor(
         kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { while (activeFollows.get() > 0) kotlinx.coroutines.delay(20) } != null
 
     @Volatile private var currentDuration = 0.0
+    /** The latest position of the file [load] opened, on the event thread; -1 before one. */
+    @Volatile private var lastPositionSec = -1.0
+    /** Whether the file [load] opened started playing, on the event thread (for an early end). */
+    @Volatile private var startedThisLoad = false
+    /** What mpv's log said about the file being opened (an HTTP status, a refused connection). */
+    @Volatile private var logHints = com.fetch.desktop.player.MpvLogHints()
 
     // --- Threads ---
 
@@ -562,26 +601,45 @@ class EmbeddedMpv private constructor(
                     synchronized(loadLock) {
                         if (!loadStarted) return@synchronized
                         fileLoaded = true
+                        ui { fileOpened = true }
                         val subtitles = pendingSubtitles
                         pendingSubtitles = emptyList()
                         subtitles.forEach { subAdd(it, "auto") }
                     }
                 }
                 LibMpv.EVENT_COMMAND_REPLY -> subAddsInFlight.remove(event.reply_userdata)
-                LibMpv.EVENT_PLAYBACK_RESTART -> ui { buffering = false }
+                LibMpv.EVENT_PLAYBACK_RESTART -> {
+                    // The replaced file's restart, before this load's START_FILE, isn't this one starting.
+                    val ours = synchronized(loadLock) { loadStarted }
+                    if (ours) startedThisLoad = true
+                    ui {
+                        buffering = false
+                        if (ours) playbackStarted = true
+                    }
+                }
+                LibMpv.EVENT_LOG_MESSAGE -> event.data?.let { MpvEventLogMessage(it) }?.text?.let { line ->
+                    val hints = com.fetch.desktop.player.MpvLogHints.parse(line)
+                    if (!hints.isEmpty) logHints = logHints.merge(hints)
+                }
                 LibMpv.EVENT_END_FILE -> {
                     val end = event.data?.let { MpvEventEndFile(it) }
                     synchronized(loadLock) {
                         if (!isCurrentEnd(loadEntryId, end?.playlist_entry_id, awaitingStart)) return@synchronized
-                        if (end?.reason == LibMpv.END_FILE_ERROR) {
-                            val message = failureMessage(loadedUrl, mpv.mpv_error_string(end.error))
-                            // Nothing is loading any more: the message replaces the spinner.
-                            ui {
-                                error = message
-                                buffering = false
+                        var reachedEnd = end?.reason == LibMpv.END_FILE_EOF
+                        val failed = when {
+                            end?.reason == LibMpv.END_FILE_ERROR ->
+                                com.fetch.desktop.player.PlaybackErrors.forEndFile(loadedUrl, end.error, mpv.mpv_error_string(end.error), logHints)
+                            // With keep-open off, a connection that drops mid-film "ends" the
+                            // file: well short of its length, that's a failure, not the end (#764).
+                            reachedEnd && com.fetch.desktop.player.PlaybackErrors.isEarlyEof(lastPositionSec, currentDuration, startedThisLoad) -> {
+                                reachedEnd = false
+                                com.fetch.desktop.player.PlaybackFailure.of(com.fetch.desktop.player.PlaybackErrorKind.CONNECTION_DROPPED)
                             }
+                            else -> null
                         }
-                        ending?.complete(end?.reason == LibMpv.END_FILE_EOF)
+                        // Nothing is loading any more: the message replaces the spinner.
+                        if (failed != null) ui { fail(failed) }
+                        ending?.complete(reachedEnd)
                     }
                 }
                 LibMpv.EVENT_PROPERTY_CHANGE -> event.data?.let { onProperty(MpvEventProperty(it)) }
@@ -593,6 +651,7 @@ class EmbeddedMpv private constructor(
         val data = p.data
         when (p.name) {
             "time-pos" -> data?.getDouble(0)?.let { pos ->
+                lastPositionSec = pos
                 onPosition?.invoke(pos)
                 ui { position = pos }
             }
@@ -601,7 +660,14 @@ class EmbeddedMpv private constructor(
                 ui { duration = d }
             }
             "pause" -> data?.getInt(0)?.let { v -> ui { paused = v != 0 } }
-            "paused-for-cache" -> data?.getInt(0)?.let { v -> ui { buffering = v != 0 } }
+            "paused-for-cache" -> data?.getInt(0)?.let { v ->
+                ui {
+                    pausedForCache = v != 0
+                    // Under an error nothing is loading: the spinner stays away (#764).
+                    if (failure == null) buffering = v != 0
+                }
+            }
+            "seekable" -> data?.getInt(0)?.let { v -> ui { seekable = v != 0 } }
             "volume" -> data?.getDouble(0)?.let { v -> ui { volume = v } }
             "mute" -> data?.getInt(0)?.let { v -> ui { muted = v != 0 } }
             "dwidth" -> data?.getLong(0)?.let { videoWidth = it.toInt(); frameReady.release() }
@@ -843,7 +909,8 @@ class EmbeddedMpv private constructor(
                 "input-vo-keyboard" to "no",
                 "terminal" to "no",
                 "hwdec" to "auto-copy-safe",
-                "osd-level" to "1"
+                "osd-level" to "1",
+                "volume-max" to MAX_VOLUME.toInt().toString()
             ).forEach { (k, v) -> lib.mpv_set_option_string(ctx, k, v) }
             val applied = mutableSetOf<Pair<String, String>>()
             val refused = mutableListOf<String>()
@@ -933,9 +1000,11 @@ class EmbeddedMpv private constructor(
         internal fun isStartOfLoad(currentEntry: Long, startedEntry: Long): Boolean =
             currentEntry == 0L || startedEntry == 0L || startedEntry == currentEntry
 
-        /** What the player shows when [url] won't open: why, or for YouTube without yt-dlp, what to install. */
-        internal fun failureMessage(url: String?, mpvError: String, ytDlpInstalled: () -> Boolean = YtDlp::installed): String =
-            YtDlp.missingFor(url, ytDlpInstalled) ?: "Couldn't play this source ($mpvError)"
+        /**
+         * The loudest the volume goes, in percent: past 100 mpv amplifies (in-player audio boost,
+         * #764), on top of Settings' volume boost.
+         */
+        const val MAX_VOLUME = 200.0
 
         private val trackJson = Json { ignoreUnknownKeys = true }
 

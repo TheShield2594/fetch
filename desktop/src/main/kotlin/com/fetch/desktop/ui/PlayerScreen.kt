@@ -141,6 +141,20 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     fun leave() = state.closePlayer()
 
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // The sleep timer, once a second while the player is open (#764).
+    LaunchedEffect(session) {
+        state.sleepTimerPlayerOpened()
+        while (true) {
+            delay(1_000)
+            state.sleepTimerTick()
+        }
+    }
+    // Held ←/→ scrub faster (#764).
+    val scrub = remember { com.fetch.desktop.playback.ScrubRamp() }
+    fun scrubBy(forward: Boolean) = controls.seekBy(scrub.press(forward, System.currentTimeMillis()))
+    val sleepPrompt = state.sleepTimer.promptSecondsLeft
+    val live = com.fetch.desktop.playback.LivePlayback.isLive(mpv.duration, mpv.playbackStarted, session.target?.contentType)
+    val canSeek = com.fetch.desktop.playback.LivePlayback.canSeek(live, mpv.seekable, mpv.duration)
     // "Start in fullscreen", as mpv's own window does with --fs (#761).
     LaunchedEffect(fullscreen) { if (state.settings.player.fullscreen) fullscreen.enter() }
     // However the player closes (Esc, the end of the file, "still watching?", a trailer or video
@@ -181,8 +195,21 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
             .onPointerEvent(PointerEventType.Move) { poke() }
             .pointerHoverIcon(if (controlsVisible) PointerIcon.Default else HiddenCursor)
             .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp) {
+                    if (event.key in ScrubKeys) scrub.release()
+                    return@onKeyEvent false
+                }
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 poke()
+                // "Are you still watching?" from the sleep timer takes the keys while it's up.
+                if (sleepPrompt != null) {
+                    when (event.key) {
+                        Key.Enter, Key.NumPadEnter, Key.Spacebar -> state.answerSleepTimer(keepWatching = true)
+                        Key.Escape -> state.answerSleepTimer(keepWatching = false)
+                        else -> return@onKeyEvent false
+                    }
+                    return@onKeyEvent true
+                }
                 when (event.key) {
                     Key.Spacebar, Key.K, Key.MediaPlayPause -> controls.togglePause()
                     Key.MediaPlay -> if (mpv.paused) controls.togglePause()
@@ -198,8 +225,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                     Key.LeftBracket -> controls.changeSpeed(previousSpeed(controls.speed))
                     Key.RightBracket -> controls.changeSpeed(nextSpeed(controls.speed))
                     Key.Backspace -> controls.changeSpeed(1.0)
-                    Key.DirectionLeft, Key.J -> controls.seekBy(-10.0)
-                    Key.DirectionRight, Key.L -> controls.seekBy(10.0)
+                    Key.DirectionLeft, Key.J -> if (canSeek) scrubBy(forward = false)
+                    Key.DirectionRight, Key.L -> if (canSeek) scrubBy(forward = true)
                     Key.DirectionUp -> mpv.changeVolume(mpv.volume + 5)
                     Key.DirectionDown -> mpv.changeVolume(mpv.volume - 5)
                     Key.M -> mpv.toggleMute()
@@ -257,24 +284,22 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
             )
         }
 
-        // Loading, or waiting for the first picture; never under an error, nor for sound alone.
-        if (mpv.error == null && (mpv.buffering || (mpv.hasVideo && mpv.frame() == null))) {
+        // Opening: the title's art and what the player is doing; buffering: the spinner. Never
+        // under an error (#764).
+        PlayerLoadingOverlay(session)
+        // Started, but the first picture isn't drawn yet; never for sound alone.
+        if (mpv.failure == null && mpv.playbackStarted && !mpv.buffering && mpv.hasVideo && mpv.frame() == null) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(56.dp), color = FetchPalette.Accent)
-        }
-        mpv.error?.let { error ->
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(tr(error), color = Color.White, fontSize = 18.sp)
-                SecondaryButton("Close", onClick = ::leave)
-            }
         }
 
         // Paused for a few seconds with the controls gone: what's on, as on TV.
         if (pauseOverlay) PauseOverlay(session, visible = mpv.paused && !controlsVisible && !panelOpen)
         if (session.showInfo) StreamInfoOverlay(session, Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 32.dp), footer = { StatsHudToggle(state) })
-        session.upNextCountdown(mpv.position, mpv.duration)?.let { seconds ->
+        session.upNextCard(mpv.position, mpv.duration)?.takeIf { mpv.failure == null }?.let { card ->
             UpNextCard(
                 session = session,
-                seconds = seconds,
+                seconds = card.secondsLeft,
+                countsDown = card.countsDown,
                 status = state.extras.upNextStatus,
                 onPlay = state::playNextNow,
                 onCancel = state::cancelUpNext,
@@ -307,8 +332,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                 ) {
                     val duration = mpv.duration.coerceAtLeast(0.0)
                     val shown = seeking ?: mpv.position.toFloat()
-                    // A YouTube video's SponsorBlock marks, chapters and storyboard frames ride on the bar.
-                    YouTubeSeekBar(session, duration) {
+                    // A live stream has no length to seek in: a Live label instead of a bar of length zero (#764).
+                    if (canSeek) YouTubeSeekBar(session, duration) {
                     Slider(
                         value = shown.coerceIn(0f, duration.toFloat().coerceAtLeast(0.01f)),
                         onValueChange = {
@@ -331,20 +356,28 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CircleIconButton(if (mpv.paused) FetchIcons.Play else FetchIcons.Pause, if (mpv.paused) "Play" else "Pause", onClick = controls::togglePause)
-                        CircleIconButton(FetchIcons.Replay10, "Back 10 seconds", onClick = { controls.seekBy(-10.0) })
-                        CircleIconButton(FetchIcons.Forward10, "Forward 10 seconds", onClick = { controls.seekBy(10.0) })
-                        Text(
-                            "${clock(shown.toDouble())} / ${clock(duration)}",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
+                        if (canSeek) {
+                            CircleIconButton(FetchIcons.Replay10, "Back 10 seconds", onClick = { controls.seekBy(-10.0) })
+                            CircleIconButton(FetchIcons.Forward10, "Forward 10 seconds", onClick = { controls.seekBy(10.0) })
+                        }
+                        if (live) {
+                            LiveBadge(Modifier.padding(start = 8.dp))
+                            if (mpv.position > 0) Text(clock(mpv.position), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+                        } else {
+                            Text(
+                                "${clock(shown.toDouble())} / ${clock(duration)}",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
                         Spacer(Modifier.weight(1f))
                         CircleIconButton(if (mpv.muted) FetchIcons.VolumeOff else FetchIcons.VolumeUp, "Mute", onClick = mpv::toggleMute)
+                        // Past 100 % amplifies, up to mpv's volume-max (in-player audio boost, #764).
                         Slider(
-                            value = mpv.volume.toFloat().coerceIn(0f, 130f),
+                            value = mpv.volume.toFloat().coerceIn(0f, MaxVolume),
                             onValueChange = { mpv.changeVolume(it.toDouble()) },
-                            valueRange = 0f..130f,
+                            valueRange = 0f..MaxVolume,
                             modifier = Modifier.width(120.dp).focusProperties { canFocus = false },
                             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.3f))
                         )
@@ -359,7 +392,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         if (session.nextEpisode != null) {
                             SecondaryButton("Next episode", onClick = state::playNextNow, icon = FetchIcons.ChevronRight)
                         }
-                        ValueMenu(tr("Speed"), speedLabel(controls.speed), Speeds.map { it to speedLabel(it) }, controls.speed) { controls.changeSpeed(it) }
+                        if (!live) ValueMenu(tr("Speed"), speedLabel(controls.speed), Speeds.map { it to speedLabel(it) }, controls.speed) { controls.changeSpeed(it) }
                         ValueMenu(tr("Picture"), tr(session.fit.label), VideoFit.entries.map { it to tr(it.label) }, session.fit) { state.setFit(it) }
                         YouTubePlayerButtons(session)
                         PlayerPanel.entries.filter { panelAvailable(session, it) }.forEach { panel ->
@@ -367,6 +400,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                                 session.panel = if (session.panel == panel) null else panel
                             })
                         }
+                        // Built-in player titles only (not a trailer or YouTube), as on TV's More row.
+                        if (session.target != null && session.youTube == null) SleepTimerButton(state, session)
                         SecondaryButton("Queue", icon = FetchIcons.List, onClick = {
                             session.panel = null
                             state.extras.queuePanelOpen = !state.extras.queuePanelOpen
@@ -396,6 +431,33 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
         state.stillWatching?.let { prompt ->
             StillWatchingOverlay(prompt.label, onContinue = { state.answerStillWatching(true) }, onStop = { state.answerStillWatching(false) })
         }
+        // What went wrong and the ways out (#764): over everything but the side panels' Sources.
+        mpv.failure?.takeIf { session.panel == null }?.let { failure ->
+            PlayerErrorOverlay(state, session, failure, onClose = ::leave)
+        }
+        sleepPrompt?.let { seconds ->
+            SleepTimerPrompt(
+                secondsLeft = seconds,
+                onKeepWatching = { state.answerSleepTimer(keepWatching = true) },
+                onExtend = { state.answerSleepTimer(keepWatching = true, extend = true) },
+                onStop = { state.answerSleepTimer(keepWatching = false) }
+            )
+        }
+    }
+}
+
+/** The keys that scrub; letting one go starts the next press from the first step. */
+private val ScrubKeys = setOf(Key.DirectionLeft, Key.DirectionRight, Key.J, Key.L)
+
+/** The volume slider's top: mpv's volume-max. */
+private val MaxVolume = com.fetch.desktop.player.embedded.EmbeddedMpv.MAX_VOLUME.toFloat()
+
+/** "Live" in place of the time on a live stream, as the TV's live label. */
+@Composable
+private fun LiveBadge(modifier: Modifier = Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
+        Box(Modifier.size(8.dp).background(Color(0xFFE53935), androidx.compose.foundation.shape.CircleShape))
+        Text(tr("Live").uppercase(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 

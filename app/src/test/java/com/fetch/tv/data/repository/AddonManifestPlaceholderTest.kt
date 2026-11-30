@@ -248,10 +248,11 @@ class AddonManifestPlaceholderTest {
         assertTrue("the read should have been attempted again", reads.get() >= 2)
 
         userSetNames.value = mapOf(addonUrl to "Renamed")
-        withTimeout(10_000) {
+        val renamed = withTimeout(10_000) {
             harness.repository.getInstalledAddons()
                 .first { list -> list.singleOrNull()?.displayName == "Renamed" }
         }
+        assertEquals("Renamed", renamed.single().displayName)
     }
 
     private fun newContext(): Context = mockk(relaxed = true)

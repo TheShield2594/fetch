@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.player
 
 import android.util.Log
 import com.fetch.tv.core.player.FrameRateUtils
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.FrameRateMatchingMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -151,7 +152,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
     // A display with a single mode has nothing to switch to, so the stream is not downloaded
     // just to learn its frame rate (#932). Unknown (no display yet) still probes.
     val displayModeCount = withContext(Dispatchers.Main) {
-        runCatching { activity.window?.decorView?.display?.supportedModes?.size }.getOrNull()
+        runSuspendCatching { activity.window?.decorView?.display?.supportedModes?.size }.getOrNull()
     }
     if (!afrPreflightWorthRunning(displayModeCount)) {
         Log.d(PlayerRuntimeController.TAG, "AFR preflight skipped: the display has one mode")

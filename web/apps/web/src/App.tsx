@@ -532,53 +532,61 @@ function AppShell({
         aria-label="Main content"
         // Bottom padding clears the floating tab bar (64px) and the gap it sits
         // in, so the last row of a grid isn't parked behind glass.
-        className={`safe-pl safe-pr mx-auto max-w-[1400px] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[60px] focus:outline-none [--gutter-l:1.25rem] [--gutter-r:1.25rem] sm:pb-10 sm:pt-[68px] sm:[--gutter-l:1.5rem] sm:[--gutter-r:1.5rem] transition-[padding] duration-base ${sidebarPad}`}
+        //
+        // Built like the header: the rail's width is reserved on this outer
+        // element, and the 1400px column, with its own gutter, sits inside it.
+        // The offset used to replace the gutter outright, so from `sm` up the
+        // page sat flush against the rail and 24px left of the header's search
+        // box, and above ~1640px the two centred differently (#1054).
+        className={`safe-pl pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[60px] focus:outline-none [--gutter-l:1.25rem] sm:pb-10 sm:pt-[68px] transition-[padding] duration-base ${sidebarPad}`}
       >
-        <OfflineBanner />
-        <InstallBanner />
-        {/* Keyed on the pathname so the entrance replays once per navigation.
-            The key also remounts the outgoing page, which `<Routes>` does on a
-            route change anyway — this only extends it to a same-element route
-            (Discover's own link), where a replay is still what's wanted. */}
-        <div key={location.pathname} className="route-enter">
-          {/* The second boundary, inside the shell. main.tsx's wraps the whole
-              tree, so before this one a render error on any page took the
-              header, sidebar and tab bar down with it and left the user with no
-              way to reach a page that still worked. This one contains the
-              damage to the content column.
+        <div className="safe-pr mx-auto max-w-[1400px] [--gutter-r:1.25rem] sm:pl-6 sm:[--gutter-r:1.5rem]">
+          <OfflineBanner />
+          <InstallBanner />
+          {/* Keyed on the pathname so the entrance replays once per navigation.
+              The key also remounts the outgoing page, which `<Routes>` does on a
+              route change anyway — this only extends it to a same-element route
+              (Discover's own link), where a replay is still what's wanted. */}
+          <div key={location.pathname} className="route-enter">
+            {/* The second boundary, inside the shell. main.tsx's wraps the whole
+                tree, so before this one a render error on any page took the
+                header, sidebar and tab bar down with it and left the user with no
+                way to reach a page that still worked. This one contains the
+                damage to the content column.
 
-              Keyed on the pathname so the fallback belongs to the route that
-              threw: without it, navigating away would carry the error state to
-              the next page. It wraps <Suspense> rather than sitting inside it,
-              so a lazy chunk that fails to load is caught here too. */}
-          <ErrorBoundary key={location.pathname} variant="page">
-            <Suspense fallback={<LoadingFallback />}>
-              <Routes key={profile?.id ?? runtimeConfig.getProfileId() ?? "default"}>
-                <Route path="/" element={<ShelfPage />} />
-                <Route path="/search" element={<SearchPage />} />
-                <Route path="/discover" element={<DiscoverPage />} />
-                <Route path="/lists" element={<ListsPage />} />
-                <Route path="/calendar" element={<CalendarPage />} />
-                <Route path="/history" element={<HistoryPage />} />
-                <Route path="/stats" element={<StatsPage />} />
-                {/* A kids profile is kept out of the account's settings, its
-                    data and device pairing; see KidsGate. */}
-                <Route path="/settings" element={<KidsGate title="Settings" reason="Settings are"><SettingsPage /></KidsGate>} />
-                <Route path="/profile" element={<ProfilePage />} />
-                {/* Everything about the TV: the TVs signed in, and what each
-                    profile has on them. Pairing and the account's TVs are kept
-                    from a kids profile as Settings is. */}
-                <Route path="/tv" element={<KidsGate title="TV" reason="Managing the TV is"><TvPage /></KidsGate>} />
-                {/* Collections became Home folders, on the TV page beside Home
-                    rows. Old links and bookmarks land there. */}
-                <Route path="/collections" element={<Navigate to="/tv?section=home-folders" replace />} />
-                {/* One place to manage profiles: Settings → Profile. */}
-                <Route path="/profiles" element={<Navigate to="/settings?section=profile" replace />} />
-                <Route path="/pair" element={<KidsGate title="Sign in a TV" reason="Signing in a TV is"><PairPage /></KidsGate>} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
-            </Suspense>
-          </ErrorBoundary>
+                Keyed on the pathname so the fallback belongs to the route that
+                threw: without it, navigating away would carry the error state to
+                the next page. It wraps <Suspense> rather than sitting inside it,
+                so a lazy chunk that fails to load is caught here too. */}
+            <ErrorBoundary key={location.pathname} variant="page">
+              <Suspense fallback={<LoadingFallback />}>
+                <Routes key={profile?.id ?? runtimeConfig.getProfileId() ?? "default"}>
+                  <Route path="/" element={<ShelfPage />} />
+                  <Route path="/search" element={<SearchPage />} />
+                  <Route path="/discover" element={<DiscoverPage />} />
+                  <Route path="/lists" element={<ListsPage />} />
+                  <Route path="/calendar" element={<CalendarPage />} />
+                  <Route path="/history" element={<HistoryPage />} />
+                  <Route path="/stats" element={<StatsPage />} />
+                  {/* A kids profile is kept out of the account's settings, its
+                      data and device pairing; see KidsGate. */}
+                  <Route path="/settings" element={<KidsGate title="Settings" reason="Settings are"><SettingsPage /></KidsGate>} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  {/* Everything about the TV: the TVs signed in, and what each
+                      profile has on them. Pairing and the account's TVs are kept
+                      from a kids profile as Settings is. */}
+                  <Route path="/tv" element={<KidsGate title="TV" reason="Managing the TV is"><TvPage /></KidsGate>} />
+                  {/* Collections became Home folders, on the TV page beside Home
+                      rows. Old links and bookmarks land there. */}
+                  <Route path="/collections" element={<Navigate to="/tv?section=home-folders" replace />} />
+                  {/* One place to manage profiles: Settings → Profile. */}
+                  <Route path="/profiles" element={<Navigate to="/settings?section=profile" replace />} />
+                  <Route path="/pair" element={<KidsGate title="Sign in a TV" reason="Signing in a TV is"><PairPage /></KidsGate>} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </Suspense>
+            </ErrorBoundary>
+          </div>
         </div>
       </main>
 

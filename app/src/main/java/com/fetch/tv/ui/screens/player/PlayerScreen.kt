@@ -2364,11 +2364,12 @@ private fun PlayerView.isAssOrSsaSubtitleSelected(): Boolean {
 }
 
 /**
- * Whether subtitles take the system caption style (#453): the user chose it and captions are on
- * in the system settings. Otherwise the app's own style applies.
+ * Whether subtitles take the system caption style (#453): the user chose it, captions are on in
+ * the system settings and no HDR override applies. Otherwise the app's own style applies.
  */
 internal fun systemCaptionStyleApplies(context: android.content.Context, style: SubtitleStyleSettings): Boolean {
-    if (!style.useSystemCaptionStyle) return false
+    // On HDR video the HDR override's dimmed colours win: the system style would be full brightness.
+    if (!style.useSystemCaptionStyle || style.hdrOverrideApplied) return false
     val captioning = context.getSystemService(android.content.Context.CAPTIONING_SERVICE)
         as? android.view.accessibility.CaptioningManager
     return captioning?.isEnabled == true
@@ -3717,7 +3718,8 @@ private fun ProgressBar(
                 )
         )
         // Hidden while Left/Right scrub, when the seek bubble floats in the same place.
-        if (showSegmentLabels && isFocused && !scrubbing && segments.isNotEmpty()) {
+        val labelsVisible = showSegmentLabels && isFocused && !scrubbing && segments.isNotEmpty()
+        if (labelsVisible) {
             ScrubberSegmentLabels(
                 segments = segments,
                 liftAboveCenter = SEEK_BAR_FOCUSED_PLAYHEAD_RADIUS + FetchTheme.spacing.xs

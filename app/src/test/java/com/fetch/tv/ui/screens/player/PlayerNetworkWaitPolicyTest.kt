@@ -16,6 +16,15 @@ class PlayerNetworkWaitPolicyTest {
     }
 
     @Test
+    fun otherIoCodesCountWhileTheNetworkIsDown() {
+        // A failure in the IO range is only held while Android reports no network, when an HTTP
+        // status or a missing file can't be told apart from the drop that caused it.
+        assertTrue(PlayerNetworkWaitPolicy.isNetworkError(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+        assertTrue(PlayerNetworkWaitPolicy.isNetworkError(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND))
+        assertTrue(PlayerNetworkWaitPolicy.isNetworkError(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE))
+    }
+
+    @Test
     fun parsingAndDecodingErrorsAreNot() {
         assertFalse(PlayerNetworkWaitPolicy.isNetworkError(PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED))
         assertFalse(PlayerNetworkWaitPolicy.isNetworkError(PlaybackException.ERROR_CODE_DECODING_FAILED))

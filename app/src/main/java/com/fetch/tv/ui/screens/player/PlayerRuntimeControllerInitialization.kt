@@ -615,7 +615,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                 ).also { currentBitrateAwareLoadControl = it }
             } else {
                 // Stock LoadControl: DefaultLoadControl configured with 1.5s back buffer so 1s rewind doesn't clear buffer.
-                effectiveBackBufferDurationMs = 1_500
+                // No back buffer once the system ran critically low this title (#935).
+                val stockBackBufferMs = if (playbackMemoryTrimmed) 0 else 1_500
+                effectiveBackBufferDurationMs = stockBackBufferMs
                 currentBitrateAwareLoadControl = null
                 Log.i(
                     PlayerRuntimeController.TAG,
@@ -628,7 +630,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     .coerceIn(MemoryBudget.MIN_BUFFER_MB, STOCK_LOAD_CONTROL_MAX_TARGET_MB)
                 DefaultLoadControl.Builder()
                     .setTargetBufferBytes(stockTargetMb * 1024 * 1024)
-                    .setBackBuffer(1_500, /* retainBackBufferFromKeyframe = */ true)
+                    .setBackBuffer(stockBackBufferMs, /* retainBackBufferFromKeyframe = */ true)
                     .build()
             }
             _loadControl = loadControl

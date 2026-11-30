@@ -31,6 +31,9 @@ internal data class SystemCaptionValues(
 /**
  * Maps the system caption style onto [SubtitleStyleSettings], for the mpv engine, which has no
  * caption-style API of its own (#936). ExoPlayer's SubtitleView reads the system style directly.
+ *
+ * Text subtitles only: mpv runs with `sub-ass-override=no`, so ASS/SSA tracks keep their script's
+ * own styling, exactly as they already do with the app's style.
  */
 internal object SystemCaptionStyle {
     // CaptioningManager.CaptionStyle edge types, inlined so the mapping is testable off-device.
@@ -72,7 +75,8 @@ internal object SystemCaptionStyle {
 
     /** What mpv should draw: the system style when it applies (see [systemCaptionStyleApplies]), else [style]. */
     fun resolveForMpv(context: Context, style: SubtitleStyleSettings): SubtitleStyleSettings {
-        if (!style.useSystemCaptionStyle) return style
+        // As on ExoPlayer: the HDR override wins over the system style (see systemCaptionStyleApplies).
+        if (!style.useSystemCaptionStyle || style.hdrOverrideApplied) return style
         val system = runCatching { read(context) }.getOrNull() ?: return style
         return apply(style, system)
     }

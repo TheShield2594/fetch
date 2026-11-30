@@ -64,6 +64,21 @@ class ResumeConflictPolicyTest {
     }
 
     @Test
+    fun aSavedPositionWinsOverAPlaceholderPercentage() {
+        // Saved with an unknown length: the position is real, the percentage a placeholder.
+        val device = progress(positionMs = 20L * 60_000L, durationMs = 0L, percent = 5f)
+        assertEquals(20L * 60_000L, ResumeConflictPolicy.positionMs(device, fallbackDurationMs = 60L * 60_000L))
+    }
+
+    @Test
+    fun anEarlyDevicePositionIsStillOffered() {
+        // One minute into two hours is under the 2% "started" mark, yet far from the synced 30:00.
+        val device = progress(positionMs = 60_000L, durationMs = 120L * 60_000L)
+        val trakt = progress(positionMs = 30L * 60_000L, durationMs = 120L * 60_000L, source = WatchProgress.SOURCE_TRAKT_PLAYBACK)
+        assertEquals(60_000L, ResumeConflictPolicy.prompt(device, trakt, ResumeOrigin.TRAKT)?.devicePositionMs)
+    }
+
+    @Test
     fun sourcesMapToTheirOrigin() {
         assertNull(ResumeConflictPolicy.originOf(WatchProgress.SOURCE_LOCAL))
         assertEquals(ResumeOrigin.TRAKT, ResumeConflictPolicy.originOf(WatchProgress.SOURCE_TRAKT_HISTORY))

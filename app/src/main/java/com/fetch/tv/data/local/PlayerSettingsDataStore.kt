@@ -198,7 +198,12 @@ data class SubtitleStyleSettings(
     val outlineColor: Int = Color.Black.toArgb(),
     val hdrStyleEnabled: Boolean = false,
     val hdrTextColor: Int = Color.White.toArgb(),
-    val hdrBrightness: Int = HDR_BRIGHTNESS_DEFAULT // 0-100, see hdrBrightnessFactor
+    val hdrBrightness: Int = HDR_BRIGHTNESS_DEFAULT, // 0-100, see hdrBrightnessFactor
+    /**
+     * Not a setting: true on the style [forVideo] returns with the HDR override applied. That
+     * override wins over the system caption style, which knows nothing of HDR brightness.
+     */
+    val hdrOverrideApplied: Boolean = false
 ) {
     /**
      * The style to render with: on HDR/Dolby Vision video with the override enabled, the HDR text
@@ -210,7 +215,8 @@ data class SubtitleStyleSettings(
         return copy(
             textColor = scaleColorBrightness(hdrTextColor, factor),
             backgroundColor = scaleColorBrightness(backgroundColor, factor),
-            outlineColor = scaleColorBrightness(outlineColor, factor)
+            outlineColor = scaleColorBrightness(outlineColor, factor),
+            hdrOverrideApplied = true
         )
     }
 

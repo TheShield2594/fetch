@@ -161,4 +161,6 @@ private fun PlayerRuntimeController.restartStalledRead() {
         }
         player.playbackState == Player.STATE_BUFFERING -> player.seekTo(player.currentPosition.coerceAtLeast(0L))
     }
+    // The seek keeps the player buffering, so no state change re-arms the watchdog it stood down.
+    maybeScheduleStallWatchdog()
 }

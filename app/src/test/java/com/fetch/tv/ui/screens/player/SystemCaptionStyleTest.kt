@@ -77,4 +77,13 @@ class SystemCaptionStyleTest {
         assertEquals(0xFF333333.toInt(), mapped.outlineColor)
         assertTrue(mapped.bold)
     }
+
+    @Test
+    fun theHdrOverrideWinsOverTheSystemStyle() {
+        val hdrStyle = appStyle.copy(hdrStyleEnabled = true).forVideo(isHdrVideo = true)
+        assertTrue(hdrStyle.hdrOverrideApplied)
+        assertFalse(appStyle.forVideo(isHdrVideo = false).hdrOverrideApplied)
+        // Returned untouched, before the system settings are read.
+        assertEquals(hdrStyle, SystemCaptionStyle.resolveForMpv(android.content.ContextWrapper(null), hdrStyle))
+    }
 }

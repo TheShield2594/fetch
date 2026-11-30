@@ -44,10 +44,13 @@ internal object ResumeConflictPolicy {
         else -> ResumeOrigin.OTHER
     }
 
-    /** [progress]'s position in ms; a percentage alone is placed with [fallbackDurationMs]. Null when unknown. */
+    /**
+     * [progress]'s position in ms, preferring the saved position as resuming does; a percentage
+     * alone is placed with [fallbackDurationMs]. Null when unknown.
+     */
     fun positionMs(progress: WatchProgress, fallbackDurationMs: Long): Long? {
-        val percent = progress.progressPercent
-        if (percent == null) return progress.position.takeIf { it > 0L }
+        if (progress.position > 0L) return progress.position
+        val percent = progress.progressPercent ?: return null
         val duration = progress.duration.takeIf { it > 0L } ?: fallbackDurationMs.takeIf { it > 0L } ?: return null
         return (duration * (percent.coerceIn(0f, 100f) / 100f)).toLong().takeIf { it > 0L }
     }
@@ -58,7 +61,8 @@ internal object ResumeConflictPolicy {
      * or the two are within [MIN_DIFFERENCE_MS].
      */
     fun prompt(device: WatchProgress?, other: WatchProgress, origin: ResumeOrigin): ResumeChoicePrompt? {
-        if (device == null || !device.isInProgress() || other.isCompleted()) return null
+        // A position under the "started" mark still counts here: only a finished side is left out.
+        if (device == null || device.isCompleted() || other.isCompleted()) return null
         val devicePosition = positionMs(device, other.duration) ?: return null
         val otherPosition = positionMs(other, device.duration) ?: return null
         if (abs(devicePosition - otherPosition) <= MIN_DIFFERENCE_MS) return null

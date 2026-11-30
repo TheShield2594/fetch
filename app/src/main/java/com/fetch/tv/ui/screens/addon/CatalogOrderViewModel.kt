@@ -12,6 +12,9 @@ import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.Collection
 import com.fetch.tv.domain.model.enabledAddons
 import com.fetch.tv.domain.model.withFilterRows
+import com.fetch.tv.domain.model.HomeBuiltInRow
+import com.fetch.tv.domain.model.isFreeHomeRowKey
+import com.fetch.tv.domain.model.withBuiltInHomeRows
 import com.fetch.tv.domain.repository.AddonRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,6 +82,13 @@ class CatalogOrderViewModel @Inject constructor(
         }
     }
 
+    /** Shows a catalog row as a Top 10 chart, or back as a plain row (#815). Not synced. */
+    fun toggleChart(key: String) {
+        viewModelScope.launch {
+            layoutPreferenceDataStore.toggleChartHomeCatalogKey(key)
+        }
+    }
+
     fun togglePinned(key: String) {
         viewModelScope.launch {
             layoutPreferenceDataStore.togglePinnedHomeCatalogKey(key)
@@ -126,64 +136,25 @@ class CatalogOrderViewModel @Inject constructor(
     }
 
     /**
-     * When followAddonsOrder is enabled, collections jump between addon boundaries.
-     * Moving up means jumping above the previous addon block (all catalogs from one addon).
-     * Moving down means jumping below the next addon block.
+     * When followAddonsOrder is enabled, collections and built-in rows (free rows) move between
+     * addon boundaries: past a neighbouring free row one step at a time, and past a whole addon
+     * block (all catalogs from one addon) in one jump. See [freeRowMoveTarget].
      */
     private fun moveCollectionBetweenAddons(key: String, direction: Int) {
-        if (!key.startsWith("collection_")) return
+        if (!isFreeHomeRowKey(key)) return
 
         val items = baseItems
         val currentIndex = items.indexOfFirst { it.key == key }
         if (currentIndex == -1) return
 
         val currentKeys = items.map { it.key }
-
-        val newIndex: Int
-        if (direction < 0) {
-            // Moving up: find the start of the previous addon block
-            // Skip any adjacent collections above
-            var scanIdx = currentIndex - 1
-            while (scanIdx >= 0 && currentKeys[scanIdx].startsWith("collection_")) {
-                scanIdx--
-            }
-            if (scanIdx < 0) return // already at top
-
-            // scanIdx is now pointing at an addon catalog. Find the start of its addon block.
-            val targetAddonName = items[scanIdx].addonName
-            while (scanIdx > 0 && !currentKeys[scanIdx - 1].startsWith("collection_") &&
-                items[scanIdx - 1].addonName == targetAddonName) {
-                scanIdx--
-            }
-            newIndex = scanIdx
-        } else {
-            // Moving down: find the end of the next addon block
-            var scanIdx = currentIndex + 1
-            while (scanIdx < currentKeys.size && currentKeys[scanIdx].startsWith("collection_")) {
-                scanIdx++
-            }
-            if (scanIdx >= currentKeys.size) return // already at bottom
-
-            // scanIdx is now pointing at an addon catalog. Find the end of its addon block.
-            val targetAddonName = items[scanIdx].addonName
-            while (scanIdx < currentKeys.lastIndex && !currentKeys[scanIdx + 1].startsWith("collection_") &&
-                items[scanIdx + 1].addonName == targetAddonName) {
-                scanIdx++
-            }
-            newIndex = scanIdx
-        }
-
-        if (newIndex == currentIndex) return
+        val newIndex = freeRowMoveTarget(currentKeys, items.map { it.addonName }, currentIndex, direction) ?: return
 
         val reordered = currentKeys.toMutableList().apply {
             removeAt(currentIndex)
-            // After removal, if target is after current position, shift index by -1
-            val insertAt = if (direction < 0) {
-                newIndex
-            } else {
-                newIndex // currentIndex < newIndex, after removal target shifts by -1, but we want AFTER the block
-            }
-            add(insertAt, key)
+            // Moving down, the target is the last row passed: after removal it sits one place
+            // earlier, so inserting at newIndex lands just after it.
+            add(newIndex, key)
         }
 
         viewModelScope.launch {
@@ -207,7 +178,8 @@ class CatalogOrderViewModel @Inject constructor(
                 layoutPreferenceDataStore.disabledHomeCatalogKeys,
                 layoutPreferenceDataStore.customCatalogTitles,
                 layoutPreferenceDataStore.followAddonsOrder,
-                layoutPreferenceDataStore.pinnedHomeCatalogKeys
+                layoutPreferenceDataStore.pinnedHomeCatalogKeys,
+                layoutPreferenceDataStore.chartHomeCatalogKeys
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
                 val addons = values[0] as List<Addon>
@@ -222,6 +194,8 @@ class CatalogOrderViewModel @Inject constructor(
                 val followAddons = values[5] as Boolean
                 @Suppress("UNCHECKED_CAST")
                 val pinnedKeys = values[6] as List<String>
+                @Suppress("UNCHECKED_CAST")
+                val chartKeys = values[7] as Set<String>
 
                 val items = buildOrderedCatalogItems(
                     addons = addons,
@@ -230,7 +204,7 @@ class CatalogOrderViewModel @Inject constructor(
                     disabledKeys = disabledKeys,
                     customTitles = customTitles,
                     followAddonsOrder = followAddons
-                )
+                ).map { item -> if (item.canChart && item.key in chartKeys) item.copy(isChart = true) else item }
                 Triple(items, followAddons, pinnedKeys)
             }.collectLatest { (orderedItems, followAddons, pinnedKeys) ->
                 disabledKeysCache = orderedItems.filter { it.isDisabled }.map { it.disableKey }.toSet()
@@ -286,9 +260,20 @@ class CatalogOrderViewModel @Inject constructor(
                 typeLabel = "collection"
             )
         }
-        val allEntries = defaultEntries + collectionEntries
+        // Watchlist and New episodes (#815): moved, pinned and turned off like any row.
+        val builtInEntries = HomeBuiltInRow.entries.map { row ->
+            CatalogOrderEntry(
+                key = row.key,
+                disableKey = row.key,
+                catalogName = "",
+                addonName = "",
+                typeLabel = "",
+                builtInRow = row
+            )
+        }
+        val allEntries = defaultEntries + collectionEntries + builtInEntries
         val availableMap = allEntries.associateBy { it.key }
-        val defaultOrderKeys = allEntries.map { it.key }
+        val defaultOrderKeys = (defaultEntries + collectionEntries).map { it.key }
 
         val effectiveOrder: List<String>
         if (followAddonsOrder) {
@@ -296,6 +281,7 @@ class CatalogOrderViewModel @Inject constructor(
             // Collections are positioned based on their relative position in savedOrderKeys.
             val addonKeys = defaultEntries.map { it.key }
             val collectionKeys = collectionEntries.map { it.key }.toSet()
+            val freeKeys = collectionKeys + builtInEntries.map { it.key }
 
             val savedValid = savedOrderKeys.filter { it in availableMap }.distinct()
 
@@ -307,7 +293,7 @@ class CatalogOrderViewModel @Inject constructor(
                 var addonPointer = 0 // pointer into addonKeys (manifest order)
 
                 for (savedKey in savedValid) {
-                    if (savedKey in collectionKeys) {
+                    if (savedKey in freeKeys) {
                         // Place collection here - but first flush any addon keys up to this point
                         // that haven't been placed yet
                         result.add(savedKey)
@@ -342,10 +328,10 @@ class CatalogOrderViewModel @Inject constructor(
                 }
                 // Normalize: ensure collections sit at addon block boundaries, not mid-block.
                 // If a collection is between two catalogs of the same addon, push it after that block.
-                effectiveOrder = normalizeCollectionPositions(result, availableMap)
+                effectiveOrder = withBuiltInHomeRows(normalizeCollectionPositions(result, availableMap))
             } else {
                 // No saved order - addon manifest order + collections at end
-                effectiveOrder = addonKeys + collectionKeys.toList()
+                effectiveOrder = withBuiltInHomeRows(addonKeys + collectionKeys.toList())
             }
         } else {
             val savedValid = savedOrderKeys
@@ -356,20 +342,22 @@ class CatalogOrderViewModel @Inject constructor(
 
             val savedKeySet = savedValid.toSet()
             val missing = defaultOrderKeys.filterNot { it in savedKeySet }
-            effectiveOrder = savedValid + missing
+            effectiveOrder = withBuiltInHomeRows(savedValid + missing)
         }
 
+        val orderAddonNames = effectiveOrder.map { availableMap[it]?.addonName.orEmpty() }
         return effectiveOrder.mapIndexedNotNull { index, key ->
             val entry = availableMap[key] ?: return@mapIndexedNotNull null
             val displayName = customTitles[key]?.takeIf { it.isNotBlank() } ?: entry.catalogName
-            val isCollection = key.startsWith("collection_")
+            val isCollection = isFreeHomeRowKey(key)
 
             val canMoveUp: Boolean
             val canMoveDown: Boolean
             if (followAddonsOrder) {
                 if (isCollection) {
-                    canMoveUp = index > 0
-                    canMoveDown = index < effectiveOrder.lastIndex
+                    // Exactly the moves moveCollectionBetweenAddons can make (#815).
+                    canMoveUp = freeRowMoveTarget(effectiveOrder, orderAddonNames, index, -1) != null
+                    canMoveDown = freeRowMoveTarget(effectiveOrder, orderAddonNames, index, 1) != null
                 } else {
                     canMoveUp = false
                     canMoveDown = false
@@ -388,7 +376,9 @@ class CatalogOrderViewModel @Inject constructor(
                 isDisabled = entry.disableKey in disabledKeys ||
                     (entry.legacyDisableKey != null && entry.legacyDisableKey in disabledKeys),
                 canMoveUp = canMoveUp,
-                canMoveDown = canMoveDown
+                canMoveDown = canMoveDown,
+                builtInRow = entry.builtInRow,
+                canChart = entry.builtInRow == null && !key.startsWith("collection_")
             )
         }
     }
@@ -409,7 +399,7 @@ class CatalogOrderViewModel @Inject constructor(
             var i = 0
             while (i < result.size) {
                 val key = result[i]
-                if (!key.startsWith("collection_")) {
+                if (!isFreeHomeRowKey(key)) {
                     i++
                     continue
                 }
@@ -419,7 +409,7 @@ class CatalogOrderViewModel @Inject constructor(
                     result.removeAt(i)
                     var insertPos = i
                     while (insertPos < result.size &&
-                        !result[insertPos].startsWith("collection_") &&
+                        !isFreeHomeRowKey(result[insertPos]) &&
                         availableMap[result[insertPos]]?.addonName == prevAddon
                     ) {
                         insertPos++
@@ -441,7 +431,7 @@ class CatalogOrderViewModel @Inject constructor(
         availableMap: Map<String, CatalogOrderEntry>
     ): String? {
         for (j in index - 1 downTo 0) {
-            if (!order[j].startsWith("collection_")) {
+            if (!isFreeHomeRowKey(order[j])) {
                 return availableMap[order[j]]?.addonName
             }
         }
@@ -454,7 +444,7 @@ class CatalogOrderViewModel @Inject constructor(
         availableMap: Map<String, CatalogOrderEntry>
     ): String? {
         for (j in index + 1 until order.size) {
-            if (!order[j].startsWith("collection_")) {
+            if (!isFreeHomeRowKey(order[j])) {
                 return availableMap[order[j]]?.addonName
             }
         }
@@ -521,7 +511,12 @@ data class CatalogOrderItem(
     val isDisabled: Boolean,
     val canMoveUp: Boolean,
     val canMoveDown: Boolean,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    /** Set for a built-in row (#815); the screen names it. */
+    val builtInRow: HomeBuiltInRow? = null,
+    /** Whether the row can be shown as a Top 10 chart: addon catalogs only. */
+    val canChart: Boolean = false,
+    val isChart: Boolean = false
 )
 
 private data class CatalogOrderEntry(
@@ -530,5 +525,30 @@ private data class CatalogOrderEntry(
     val legacyDisableKey: String? = null,
     val catalogName: String,
     val addonName: String,
-    val typeLabel: String
+    val typeLabel: String,
+    val builtInRow: HomeBuiltInRow? = null
 )
+
+/**
+ * Where a free row (a collection or a built-in row, #815) at [index] of [keys] lands when moved by
+ * [direction] with "Follow addon order" on, or null when it can't move that way. A neighbouring
+ * free row is passed one step at a time, so two free rows side by side can swap; otherwise the
+ * row jumps past the whole neighbouring addon block ([addonNames] gives each key's addon).
+ * The returned index is for inserting the row after removing it from [index].
+ */
+internal fun freeRowMoveTarget(keys: List<String>, addonNames: List<String>, index: Int, direction: Int): Int? {
+    if (index !in keys.indices || direction == 0) return null
+    val neighbour = index + direction
+    if (neighbour !in keys.indices) return null
+    if (isFreeHomeRowKey(keys[neighbour])) return neighbour
+
+    // The neighbour is an addon catalog: pass its whole block.
+    val addon = addonNames.getOrNull(neighbour)
+    var scan = neighbour
+    while (true) {
+        val next = scan + direction
+        if (next !in keys.indices || isFreeHomeRowKey(keys[next]) || addonNames.getOrNull(next) != addon) break
+        scan = next
+    }
+    return scan
+}

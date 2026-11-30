@@ -69,11 +69,13 @@ internal data class HomeDrawableContent(
     val hasCollections: Boolean,
     val hasContinueWatching: Boolean,
     /** A Continue Watching card held for Undo, so Home keeps the Undo banner (#816). */
-    val hasPendingContinueWatchingRemoval: Boolean
+    val hasPendingContinueWatchingRemoval: Boolean,
+    /** A built-in row (Watchlist, New episodes; #815) with titles; see [hasBuiltInRowContent]. */
+    val hasBuiltInRows: Boolean = false
 ) {
     val any: Boolean
         get() = hasCatalogItems || hasCatalogRowsBesidePlaceholders || hasCollections || hasContinueWatching ||
-            hasPendingContinueWatchingRemoval
+            hasPendingContinueWatchingRemoval || hasBuiltInRows
 }
 
 /** Delays before each automatic retry of a failed Home row; none after the last. */
@@ -175,3 +177,13 @@ internal fun HomeViewModel.applyDeferredRowRefreshes(focusedRowKey: String?) {
     }
     if (applied) scheduleUpdateCatalogRows()
 }
+
+/**
+ * Whether Home shows "No addons": none installed, no catalog rows, and no built-in row (#815)
+ * with titles, which needs no addon and stays on screen when the last one is removed.
+ */
+internal fun showHomeNoAddonsState(
+    errorKind: HomeErrorKind?,
+    hasCatalogRows: Boolean,
+    hasBuiltInRows: Boolean
+): Boolean = errorKind == HomeErrorKind.NO_ADDONS && !hasCatalogRows && !hasBuiltInRows

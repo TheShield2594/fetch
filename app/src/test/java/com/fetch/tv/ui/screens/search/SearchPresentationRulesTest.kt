@@ -1,5 +1,8 @@
 package com.fetch.tv.ui.screens.search
 
+import com.fetch.tv.ui.screens.discover.DiscoverCatalog
+import com.fetch.tv.ui.screens.discover.discoverTypes
+import com.fetch.tv.ui.screens.discover.resolveDiscoverType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

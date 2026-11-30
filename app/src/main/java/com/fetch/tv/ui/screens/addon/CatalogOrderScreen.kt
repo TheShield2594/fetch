@@ -41,6 +41,10 @@ import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.fetch.tv.domain.model.HomeBuiltInRow
+import com.fetch.tv.ui.components.FetchButton
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.lazy.LazyColumn
@@ -195,7 +199,8 @@ fun CatalogOrderScreen(
                                 }
                             },
                             onToggleEnabled = { viewModel.toggleCatalogEnabled(item.disableKey) },
-                            onTogglePinned = { viewModel.togglePinned(item.key) }
+                            onTogglePinned = { viewModel.togglePinned(item.key) },
+                            onToggleChart = { viewModel.toggleChart(item.key) }
                         )
                     }
                 }
@@ -214,7 +219,8 @@ private fun CatalogOrderCard(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onToggleEnabled: () -> Unit,
-    onTogglePinned: () -> Unit
+    onTogglePinned: () -> Unit,
+    onToggleChart: () -> Unit = {}
 ) {
     // The first control that can take focus: a disabled button can't hold the requester.
     val firstControl = when {
@@ -235,17 +241,30 @@ private fun CatalogOrderCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                val builtInRow = item.builtInRow
                 Text(
-                    text = "${item.catalogName} - ${item.typeLabel.toDisplayTypeLabel()}",
+                    text = if (builtInRow != null) {
+                        builtInRowTitle(builtInRow)
+                    } else {
+                        "${item.catalogName} - ${item.typeLabel.toDisplayTypeLabel()}"
+                    },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = if (item.isDisabled) FetchTheme.colors.TextSecondary else FetchTheme.colors.TextPrimary
                 )
                 Spacer(modifier = Modifier.height(FetchTheme.spacing.xs))
                 Text(
-                    text = item.addonName,
+                    text = if (builtInRow != null) builtInRowDescription(builtInRow) else item.addonName,
                     style = MaterialTheme.typography.bodySmall,
                     color = FetchTheme.colors.TextSecondary
                 )
+                if (item.isChart) {
+                    Spacer(modifier = Modifier.height(FetchTheme.spacing.xs))
+                    Text(
+                        text = stringResource(R.string.catalog_order_chart_on_home),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FetchTheme.colors.Primary
+                    )
+                }
                 if (item.isPinned) {
                     Spacer(modifier = Modifier.height(FetchTheme.spacing.xs))
                     Text(
@@ -341,6 +360,19 @@ private fun CatalogOrderCard(
                     )
                 }
 
+                if (item.canChart) {
+                    val chartDescription = stringResource(
+                        if (item.isChart) R.string.catalog_order_chart_off else R.string.catalog_order_chart_on
+                    )
+                    FetchButton(
+                        onClick = onToggleChart,
+                        selected = item.isChart,
+                        modifier = Modifier.semantics { contentDescription = chartDescription }
+                    ) {
+                        Text(text = stringResource(R.string.catalog_order_chart))
+                    }
+                }
+
                 Button(
                     onClick = onToggleEnabled,
                     colors = ButtonDefaults.colors(
@@ -365,6 +397,18 @@ private fun CatalogOrderCard(
 }
 
 private enum class FirstControl { UP, DOWN, PIN }
+
+@Composable
+private fun builtInRowTitle(row: HomeBuiltInRow): String = when (row) {
+    HomeBuiltInRow.WATCHLIST -> stringResource(R.string.home_row_watchlist)
+    HomeBuiltInRow.NEW_EPISODES -> stringResource(R.string.home_row_new_episodes)
+}
+
+@Composable
+private fun builtInRowDescription(row: HomeBuiltInRow): String = when (row) {
+    HomeBuiltInRow.WATCHLIST -> stringResource(R.string.customise_home_builtin_watchlist_sub)
+    HomeBuiltInRow.NEW_EPISODES -> stringResource(R.string.customise_home_builtin_new_episodes_sub)
+}
 
 /** A label, then a row of buttons that each lead off the screen. */
 @Composable

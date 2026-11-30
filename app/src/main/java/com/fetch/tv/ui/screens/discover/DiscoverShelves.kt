@@ -1,4 +1,4 @@
-package com.fetch.tv.ui.screens.search
+package com.fetch.tv.ui.screens.discover
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import com.fetch.tv.ui.screens.search.isLibraryItem
 import com.fetch.tv.domain.model.CatalogRow
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.ui.components.CatalogRowSection
@@ -77,7 +78,7 @@ internal fun resolveDiscoverShelfFocus(key: String?, shelves: List<DiscoverShelf
 @Composable
 internal fun rememberDiscoverShelves(
     enabled: Boolean,
-    uiState: SearchUiState,
+    uiState: DiscoverUiState,
     librarySeedGenres: Map<String, List<String>>,
     libraryIds: Set<String>,
     watchedMovieIds: Set<String>,
@@ -87,14 +88,14 @@ internal fun rememberDiscoverShelves(
     val genresTitle = stringResource(R.string.discover_shelf_genres)
     val libraryTitle = stringResource(R.string.discover_shelf_because_library)
     val newTitle = stringResource(R.string.discover_shelf_new_this_year)
-    val type = uiState.selectedDiscoverType
-    val results = uiState.discoverResults
-    val trending = uiState.discoverTrending
+    val type = uiState.selectedType
+    val results = uiState.results
+    val trending = uiState.trending
     val seeds = librarySeedGenres[type.trim().lowercase(Locale.ROOT)].orEmpty()
     val currentYear = remember { java.time.Year.now().value }
     return remember(
         enabled, type, results, trending, seeds, libraryIds, watchedMovieIds, watchedSeriesIds,
-        uiState.discoverCatalogs, currentYear, trendingTitle, genresTitle, libraryTitle, newTitle
+        uiState.catalogs, currentYear, trendingTitle, genresTitle, libraryTitle, newTitle
     ) {
         if (!enabled || results.isEmpty()) return@remember emptyList()
         val contentType = results.first().type
@@ -114,7 +115,7 @@ internal fun rememberDiscoverShelves(
             trending
                 ?.takeIf { it.items.isNotEmpty() && it.apiType.equals(type, ignoreCase = true) }
                 ?.let { add(DiscoverShelf(DISCOVER_SHELF_TRENDING, shelfRow(DISCOVER_SHELF_TRENDING, trendingTitle, it.items))) }
-            val genres = discoverGenres(uiState.discoverCatalogs, type)
+            val genres = discoverGenres(uiState.catalogs, type)
             if (genres.isNotEmpty()) {
                 add(DiscoverShelf(DISCOVER_SHELF_GENRES, shelfRow(DISCOVER_SHELF_GENRES, genresTitle, emptyList()), genres = genres))
             }

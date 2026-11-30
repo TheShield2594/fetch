@@ -36,7 +36,7 @@ import com.fetch.tv.ui.screens.library.LibraryActivityCardActions
 import com.fetch.tv.ui.screens.library.LibraryActivityItem
 import com.fetch.tv.ui.screens.library.libraryInProgressContent
 import com.fetch.tv.ui.screens.player.PauseOverlay
-import com.fetch.tv.ui.screens.search.DiscoverGrid
+import com.fetch.tv.ui.screens.discover.DiscoverGrid
 import com.fetch.tv.ui.screens.search.MergedSearchResult
 import com.fetch.tv.ui.screens.search.SearchTopResultCard
 import com.fetch.tv.ui.screens.search.SearchTypeFilter

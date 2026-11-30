@@ -35,7 +35,7 @@ import com.fetch.tv.ui.screens.player.PlayerExitReason
 import com.fetch.tv.ui.screens.player.PlayerScreen
 import com.fetch.tv.ui.screens.player.PostPlayRecommendation
 import com.fetch.tv.ui.screens.player.playerBackOpensCurrentEpisodeStreams
-import com.fetch.tv.ui.screens.search.DiscoverScreen
+import com.fetch.tv.ui.screens.discover.DiscoverScreen
 import com.fetch.tv.ui.screens.search.SearchScreen
 import com.fetch.tv.ui.screens.settings.SettingsScreen
 import com.fetch.tv.ui.screens.setup.FirstRunWizardScreen

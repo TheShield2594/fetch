@@ -1,9 +1,8 @@
-package com.fetch.tv.ui.screens.search
+package com.fetch.tv.ui.screens.discover
 
 import android.content.Context
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
-import com.fetch.tv.data.local.SearchHistoryDataStore
 import com.fetch.tv.data.local.WatchedSeriesStateHolder
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogDescriptor
@@ -43,7 +42,7 @@ import org.junit.Test
  * load offers Retry (#845), and a Rating filter leaves catalogs without ratings out of paging (#864).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class SearchViewModelDiscoverCatalogsTest {
+class DiscoverViewModelCatalogsTest {
 
     private val mainDispatcher = StandardTestDispatcher()
 
@@ -61,24 +60,24 @@ class SearchViewModelDiscoverCatalogsTest {
     fun `a rating filter stops paging catalogs that send no ratings (#864)`() = runTest(mainDispatcher) {
         val catalogs = FakeCatalogs()
         val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated", "unrated"))))
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
         assertEquals(1, catalogs.requests("unrated"))
 
-        viewModel.onEvent(SearchEvent.SelectDiscoverMinRating(7))
+        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
         assertTrue("the rated catalog keeps paging", catalogs.requests("rated") > 1)
         assertEquals("the unrated catalog is not asked again", 1, catalogs.requests("unrated"))
-        assertEquals(1, state.discoverUnratedSourceCount)
-        assertTrue(state.discoverResults.all { (it.imdbRating ?: 0f) >= 7f })
-        assertTrue(state.discoverHasMore)
+        assertEquals(1, state.unratedSourceCount)
+        assertTrue(state.results.all { (it.imdbRating ?: 0f) >= 7f })
+        assertTrue(state.hasMore)
 
         // Clearing the filter brings the unrated catalog back into paging.
-        viewModel.onEvent(SearchEvent.SelectDiscoverMinRating(null))
+        viewModel.onEvent(DiscoverEvent.SelectMinRating(null))
         advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.LoadNextDiscoverResults)
+        viewModel.onEvent(DiscoverEvent.LoadNextResults)
         advanceUntilIdle()
         assertEquals(2, catalogs.requests("unrated"))
     }
@@ -87,12 +86,12 @@ class SearchViewModelDiscoverCatalogsTest {
     fun `include unrated keeps paging catalogs without ratings (#864)`() = runTest(mainDispatcher) {
         val catalogs = FakeCatalogs()
         val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated", "unrated"))))
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.SelectDiscoverMinRating(7))
-        viewModel.onEvent(SearchEvent.ToggleDiscoverIncludeUnrated)
+        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
+        viewModel.onEvent(DiscoverEvent.ToggleIncludeUnrated)
         advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.LoadNextDiscoverResults)
+        viewModel.onEvent(DiscoverEvent.LoadNextResults)
         advanceUntilIdle()
 
         assertTrue(catalogs.requests("unrated") > 1)
@@ -103,19 +102,19 @@ class SearchViewModelDiscoverCatalogsTest {
         val catalogs = FakeCatalogs()
         val installed = MutableStateFlow(listOf(addon("rated")))
         val viewModel = newViewModel(catalogs, installed)
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        assertEquals(1, viewModel.uiState.value.discoverSourceCount)
+        assertEquals(1, viewModel.uiState.value.sourceCount)
         assertEquals(0, catalogs.requests("unrated"))
 
         installed.value = listOf(addon("rated", "unrated"))
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals(2, state.discoverCatalogs.size)
-        assertEquals(2, state.discoverSourceCount)
+        assertEquals(2, state.catalogs.size)
+        assertEquals(2, state.sourceCount)
         assertEquals(1, catalogs.requests("unrated"))
-        assertTrue(state.discoverResults.any { it.id.startsWith("unrated") })
+        assertTrue(state.results.any { it.id.startsWith("unrated") })
     }
 
     @Test
@@ -123,7 +122,7 @@ class SearchViewModelDiscoverCatalogsTest {
         val catalogs = FakeCatalogs()
         val installed = MutableStateFlow(listOf(addon("rated")))
         val viewModel = newViewModel(catalogs, installed)
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
         val requests = catalogs.requests("rated")
 
@@ -142,20 +141,20 @@ class SearchViewModelDiscoverCatalogsTest {
             emit(listOf(addon("rated")))
         }
         val viewModel = newViewModel(catalogs, addons)
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
         val failed = viewModel.uiState.value
-        assertNotNull(failed.discoverError)
-        assertTrue(failed.discoverCatalogs.isEmpty())
+        assertNotNull(failed.error)
+        assertTrue(failed.catalogs.isEmpty())
 
         fail = false
-        viewModel.onEvent(SearchEvent.RetryDiscover)
+        viewModel.onEvent(DiscoverEvent.Retry)
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertNull(state.discoverError)
-        assertEquals(1, state.discoverCatalogs.size)
-        assertTrue(state.discoverResults.isNotEmpty())
+        assertNull(state.error)
+        assertEquals(1, state.catalogs.size)
+        assertTrue(state.results.isNotEmpty())
     }
 
     @Test
@@ -163,27 +162,27 @@ class SearchViewModelDiscoverCatalogsTest {
         val catalogs = FakeCatalogs()
         val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated"))))
         var now = 0L
-        viewModel.discoverClockMs = { now }
-        viewModel.ensureDiscoverLoaded()
+        viewModel.clockMs = { now }
+        viewModel.ensureLoaded()
         advanceUntilIdle()
         val requests = catalogs.requests("rated")
 
         now = 10 * 60 * 1000L
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
         assertEquals("fresh results are kept", requests, catalogs.requests("rated"))
 
         now = 31 * 60 * 1000L
-        viewModel.ensureDiscoverLoaded(allowRefresh = false)
+        viewModel.ensureLoaded(allowRefresh = false)
         advanceUntilIdle()
         assertEquals("no refetch when coming back from a title", requests, catalogs.requests("rated"))
 
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         // The grid stays on screen while the first page is fetched again.
-        assertTrue(viewModel.uiState.value.discoverResults.isNotEmpty())
+        assertTrue(viewModel.uiState.value.results.isNotEmpty())
         advanceUntilIdle()
         assertTrue(catalogs.requests("rated") > requests)
-        assertTrue(viewModel.uiState.value.discoverResults.isNotEmpty())
+        assertTrue(viewModel.uiState.value.results.isNotEmpty())
     }
 
     @Test
@@ -191,20 +190,20 @@ class SearchViewModelDiscoverCatalogsTest {
         val catalogs = FakeCatalogs()
         val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated"))))
         var now = 0L
-        viewModel.discoverClockMs = { now }
-        viewModel.ensureDiscoverLoaded()
+        viewModel.clockMs = { now }
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        val before = viewModel.uiState.value.discoverResults.map { it.id }
+        val before = viewModel.uiState.value.results.map { it.id }
 
         catalogs.failing = true
         now = 31 * 60 * 1000L
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals(before, state.discoverResults.map { it.id })
-        assertNull(state.discoverError)
-        assertFalse(state.discoverLoading)
+        assertEquals(before, state.results.map { it.id })
+        assertNull(state.error)
+        assertFalse(state.loading)
     }
 
     @Test
@@ -213,16 +212,16 @@ class SearchViewModelDiscoverCatalogsTest {
         val hideUnreleased = MutableStateFlow(false)
         val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated"))), hideUnreleased)
         var now = 0L
-        viewModel.discoverClockMs = { now }
-        viewModel.ensureDiscoverLoaded()
+        viewModel.clockMs = { now }
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        val before = viewModel.uiState.value.discoverResults.map { it.id }
+        val before = viewModel.uiState.value.results.map { it.id }
 
         catalogs.failing = true
         val hold = kotlinx.coroutines.CompletableDeferred<Unit>()
         catalogs.hold = hold
         now = 31 * 60 * 1000L
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         runCurrent()
         // A second keep-grid refresh starts while the first waits on its page.
         hideUnreleased.value = true
@@ -230,10 +229,10 @@ class SearchViewModelDiscoverCatalogsTest {
         hold.complete(Unit)
         advanceUntilIdle()
 
-        val results = viewModel.uiState.value.discoverResults
+        val results = viewModel.uiState.value.results
         val released = before.filterNot { id -> id.removePrefix("rated").toInt() % 10 == 5 }
         assertEquals(released, results.map { it.id })
-        assertNull(viewModel.uiState.value.discoverError)
+        assertNull(viewModel.uiState.value.error)
     }
 
     @Test
@@ -241,21 +240,21 @@ class SearchViewModelDiscoverCatalogsTest {
         val catalogs = FakeCatalogs()
         val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated"))))
         var now = 0L
-        viewModel.discoverClockMs = { now }
-        viewModel.ensureDiscoverLoaded()
+        viewModel.clockMs = { now }
+        viewModel.ensureLoaded()
         advanceUntilIdle()
 
         catalogs.failing = true
         val hold = kotlinx.coroutines.CompletableDeferred<Unit>()
         catalogs.hold = hold
         now = 31 * 60 * 1000L
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         runCurrent()
-        viewModel.onEvent(SearchEvent.SelectDiscoverMinRating(7))
+        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
         hold.complete(Unit)
         advanceUntilIdle()
 
-        val results = viewModel.uiState.value.discoverResults
+        val results = viewModel.uiState.value.results
         assertTrue(results.isNotEmpty())
         assertTrue(results.all { (it.imdbRating ?: 0f) >= 7f })
     }
@@ -266,28 +265,28 @@ class SearchViewModelDiscoverCatalogsTest {
         val watched = MutableStateFlow(emptySet<String>())
         val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated"))), watchedMovies = watched)
         var now = 0L
-        viewModel.discoverClockMs = { now }
-        viewModel.ensureDiscoverLoaded()
+        viewModel.clockMs = { now }
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.ToggleDiscoverHideWatched)
+        viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
         advanceUntilIdle()
-        val before = viewModel.uiState.value.discoverResults.map { it.id }
+        val before = viewModel.uiState.value.results.map { it.id }
         val title = before[3]
 
         catalogs.failing = true
         val hold = kotlinx.coroutines.CompletableDeferred<Unit>()
         catalogs.hold = hold
         now = 31 * 60 * 1000L
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         runCurrent()
         watched.value = setOf(title)
         runCurrent()
         // The kept grid isn't emptied while the refresh runs.
-        assertTrue(viewModel.uiState.value.discoverResults.isNotEmpty())
+        assertTrue(viewModel.uiState.value.results.isNotEmpty())
         hold.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(before - title, viewModel.uiState.value.discoverResults.map { it.id })
+        assertEquals(before - title, viewModel.uiState.value.results.map { it.id })
     }
 
     @Test
@@ -295,7 +294,7 @@ class SearchViewModelDiscoverCatalogsTest {
         val catalogs = FakeCatalogs()
         val installed = MutableStateFlow(listOf(addon("rated", "unrated")))
         val viewModel = newViewModel(catalogs, installed)
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
         val unratedRequests = catalogs.requests("unrated")
 
@@ -303,12 +302,12 @@ class SearchViewModelDiscoverCatalogsTest {
         installed.value = listOf(addon("rated"))
         advanceUntilIdle()
         catalogs.failing = false
-        viewModel.onEvent(SearchEvent.LoadNextDiscoverResults)
-        viewModel.onEvent(SearchEvent.RetryDiscover)
+        viewModel.onEvent(DiscoverEvent.LoadNextResults)
+        viewModel.onEvent(DiscoverEvent.Retry)
         advanceUntilIdle()
 
         assertEquals(unratedRequests, catalogs.requests("unrated"))
-        assertTrue(viewModel.uiState.value.discoverResults.none { it.id.startsWith("unrated") })
+        assertTrue(viewModel.uiState.value.results.none { it.id.startsWith("unrated") })
     }
 
     @Test
@@ -317,7 +316,7 @@ class SearchViewModelDiscoverCatalogsTest {
         // Two configurations of one addon: same id, same catalog, different URLs.
         val installed = MutableStateFlow(listOf(addonAt("https://one.test", "rated"), addonAt("https://two.test", "rated")))
         val viewModel = newViewModel(catalogs, installed)
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
         val removedRequests = catalogs.requestsTo("https://two.test")
         assertTrue(removedRequests > 0)
@@ -326,7 +325,7 @@ class SearchViewModelDiscoverCatalogsTest {
         installed.value = listOf(addonAt("https://one.test", "rated"))
         advanceUntilIdle()
         catalogs.failing = false
-        viewModel.onEvent(SearchEvent.LoadNextDiscoverResults)
+        viewModel.onEvent(DiscoverEvent.LoadNextResults)
         advanceUntilIdle()
 
         assertEquals(removedRequests, catalogs.requestsTo("https://two.test"))
@@ -337,14 +336,14 @@ class SearchViewModelDiscoverCatalogsTest {
         val catalogs = FakeCatalogs()
         val hideUnreleased = MutableStateFlow(false)
         val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated"))), hideUnreleased)
-        viewModel.ensureDiscoverLoaded()
+        viewModel.ensureLoaded()
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.discoverResults.any { it.releaseInfo == NEXT_YEAR })
+        assertTrue(viewModel.uiState.value.results.any { it.releaseInfo == NEXT_YEAR })
 
         hideUnreleased.value = true
         advanceUntilIdle()
 
-        val results = viewModel.uiState.value.discoverResults
+        val results = viewModel.uiState.value.results
         assertTrue(results.isNotEmpty())
         assertTrue(results.none { it.releaseInfo == NEXT_YEAR })
     }
@@ -456,18 +455,12 @@ class SearchViewModelDiscoverCatalogsTest {
         addons: Flow<List<Addon>>,
         hideUnreleased: Flow<Boolean> = flowOf(false),
         watchedMovies: Flow<Set<String>> = flowOf(emptySet())
-    ): SearchViewModel {
+    ): DiscoverViewModel {
         val layoutPreferences = mockk<LayoutPreferenceDataStore>()
         every { layoutPreferences.posterCardWidthDp } returns flowOf(126)
         every { layoutPreferences.posterLabelsEnabled } returns flowOf(true)
-        every { layoutPreferences.catalogAddonNameEnabled } returns flowOf(true)
         every { layoutPreferences.posterCardCornerRadiusDp } returns flowOf(12)
-        every { layoutPreferences.catalogTypeSuffixEnabled } returns flowOf(true)
-        every { layoutPreferences.searchSystemKeyboard } returns flowOf(false)
         every { layoutPreferences.hideUnreleasedContent } returns hideUnreleased
-
-        val history = mockk<SearchHistoryDataStore>(relaxed = true)
-        every { history.recentSearches } returns flowOf(emptyList())
 
         val watchProgress = mockk<WatchProgressRepository>()
         every { watchProgress.observeWatchedMovieIds() } returns watchedMovies
@@ -475,23 +468,20 @@ class SearchViewModelDiscoverCatalogsTest {
         val watchedSeries = mockk<WatchedSeriesStateHolder>()
         every { watchedSeries.fullyWatchedSeriesIds } returns MutableStateFlow(emptySet())
 
-        return SearchViewModel(
+        return DiscoverViewModel(
             addonRepository = FlowAddonRepository(addons),
             catalogRepository = repository,
+            serverCatalog = mockk { every { searchAddons } returns flowOf(emptyList()) },
             metaRepository = mockk(relaxed = true),
             discoverSelectionDataStore = mockk(relaxed = true),
             layoutPreferenceDataStore = layoutPreferences,
-            searchHistoryDataStore = history,
             watchProgressRepository = watchProgress,
             watchedSeriesStateHolder = watchedSeries,
             posterOptions = mockk<PosterOptionsController>(relaxed = true),
-            serverCatalog = mockk { every { searchAddons } returns flowOf(emptyList()) },
             parentalControls = com.fetch.tv.unrestrictedParentalControls(),
-            remoteCommandBus = com.fetch.tv.core.remote.RemoteCommandBus(),
-            context = mockk<Context>(relaxed = true),
-            peopleSearch = mockk { io.mockk.coEvery { search(any()) } returns emptyList() },
             libraryRepository = mockk { every { libraryItems } returns flowOf(emptyList()) },
-            titleVisibility = com.fetch.tv.unfilteredTitleVisibility()
+            titleVisibility = com.fetch.tv.unfilteredTitleVisibility(),
+            context = mockk<Context>(relaxed = true)
         )
     }
 }

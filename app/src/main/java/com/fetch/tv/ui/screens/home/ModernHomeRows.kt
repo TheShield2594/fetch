@@ -240,6 +240,7 @@ private fun ModernContinueWatchingRowItem(
         isFocused = isCardFocused,
         isReady = isReady,
         accessibilityDetails = heroAccessibilityDetails,
+        badgeOverride = payload.badgeText,
         modifier = modifier
             .focusRequester(requester)
             .onFocusChanged {
@@ -286,6 +287,8 @@ private fun ModernCatalogRowItem(
     onBackdropInteraction: () -> Unit,
     onExpandedCatalogFocusKeyChange: (String?) -> Unit,
     enrichedPreviews: State<StableMap<String, MetaPreview>>,
+    /** The card's place in a Top 10 row (#815), read with its title; null elsewhere. */
+    rank: Int? = null,
 ) {
     val focusKey = when (payload) {
         is ModernPayload.Catalog -> payload.focusKey
@@ -463,7 +466,8 @@ private fun ModernCatalogRowItem(
         },
         onLongPress = onLongPress,
         onBackdropInteraction = onBackdropInteraction,
-        onTrailerEnded = { onExpandedCatalogFocusKeyChange(null) }
+        onTrailerEnded = { onExpandedCatalogFocusKeyChange(null) },
+        rank = rank
     )
 }
 
@@ -846,6 +850,13 @@ internal fun ModernRowSection(
                 (portraitCatalogCardHeight * (16f / 9f)).roundToPx()
             }
         }
+        // In a Top 10 row the card sits after its rank numeral inside the row item (#815).
+        val rankPrefixWidthPx by rememberUpdatedState(
+            rememberTopTenRankPrefixWidthPx(
+                ranked = row.ranked,
+                cardHeight = if (useLandscapePosters) landscapeCatalogCardHeight else portraitCatalogCardHeight
+            )
+        )
         LaunchedEffect(row.key, effectiveExpandEnabled, rowItemCount) {
             if (!effectiveExpandEnabled) return@LaunchedEffect
             snapshotFlow { expandedCatalogFocusKey.value }
@@ -869,7 +880,7 @@ internal fun ModernRowSection(
                     val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == expandedIndex }
                         ?: return@collect
                     val viewportEnd = layoutInfo.viewportEndOffset
-                    val itemEndExpanded = itemInfo.offset + expandedCardWidthPx
+                    val itemEndExpanded = itemInfo.offset + rankPrefixWidthPx(expandedIndex + 1) + expandedCardWidthPx
                     if (itemEndExpanded > viewportEnd) {
                         // Scroll just enough to reveal the trailing edge plus a small margin.
                         // Flag prevents isBackdropExpandedLambda from collapsing during this scroll.
@@ -1011,6 +1022,10 @@ internal fun ModernRowSection(
                             Box(modifier = playModifier.then(if (placeholderFocusBlock) {
                                 Modifier.focusProperties { canFocus = false }
                             } else Modifier)) {
+                            TopTenRankSlot(
+                                rank = if (row.ranked) index + 1 else null,
+                                cardHeight = if (useLandscapePosters) landscapeCatalogCardHeight else portraitCatalogCardHeight
+                            ) {
                             ModernCatalogRowItem(
                                 item = item,
                                 payload = payload,
@@ -1047,8 +1062,10 @@ internal fun ModernRowSection(
                                 onLongPress = onLongPress,
                                 onBackdropInteraction = onBackdropInteraction,
                                 onExpandedCatalogFocusKeyChange = onExpandedCatalogFocusKeyChange,
-                                enrichedPreviews = enrichedPreviews
+                                enrichedPreviews = enrichedPreviews,
+                                rank = if (row.ranked) index + 1 else null
                             )
+                            } // TopTenRankSlot
                             } // Box
                         }
                     }
@@ -1159,6 +1176,7 @@ private fun ModernCarouselCard(
     onLongPress: (() -> Unit)?,
     onBackdropInteraction: () -> Unit,
     onTrailerEnded: () -> Unit,
+    rank: Int? = null,
 ) {
     val cardShape = remember(cardCornerRadius) { RoundedCornerShape(cardCornerRadius) }
     val context = LocalContext.current
@@ -1440,10 +1458,14 @@ private fun ModernCarouselCard(
             // Name the card itself: the artwork can be missing, and the title sits outside it.
             // The label replaces the logo and fallback title inside, so the title is read once.
             // The hero's year, ratings and runtime follow while the hero shows this card.
-            label = if (heroAccessibilityDetails != null) {
-                listOf(item.title, heroAccessibilityDetails).filter { it.isNotBlank() }.joinToString(", ")
-            } else {
-                item.title
+            // In a Top 10 row the place comes first, as the numeral beside the card isn't read.
+            label = run {
+                val title = rank?.let { stringResource(R.string.home_row_top_ten_card_label, it, item.title) } ?: item.title
+                if (heroAccessibilityDetails != null) {
+                    listOf(title, heroAccessibilityDetails).filter { it.isNotBlank() }.joinToString(", ")
+                } else {
+                    title
+                }
             },
             stateDescription = listOfNotNull(
                 stringResource(R.string.episodes_cd_watched).takeIf { isWatched },

@@ -236,7 +236,19 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
     }
 }
 
-private data class ContinueWatchingPosterInput(
+/** What Home's extra rows read besides uiState: Ready tonight, YouTube, the filter and #815's rows. */
+private const val HOUR_MS = 60L * 60L * 1000L
+
+private data class HomeExtraRowSources(
+    val readyWatchlist: List<com.fetch.tv.domain.model.LibraryEntry>,
+    val youTubeVideos: List<com.fetch.tv.data.youtube.YouTubeVideo>,
+    val contentFilter: HomeContentFilter,
+    val watchlist: List<com.fetch.tv.domain.model.LibraryEntry>,
+    val chartKeys: Set<String>,
+    val approvedTitlesOnly: Boolean
+)
+
+internal data class ContinueWatchingPosterInput(
     val enabled: Boolean,
     val pattern: String,
     val screens: Set<CustomPosterScreen>,
@@ -244,10 +256,38 @@ private data class ContinueWatchingPosterInput(
     val upcomingItems: List<ContinueWatchingItem>,
 )
 
-private data class ContinueWatchingPosterOverlay(
+/**
+ * Continue Watching's cards with the custom artwork applied. [continueWatchingItems] and
+ * [upcomingItems] are the rows as shown (empty with Continue Watching turned off); the
+ * `all` lists carry the same artwork whatever the switch, for rows that read the episodes
+ * without being Continue Watching, as New episodes does (#815).
+ */
+internal data class ContinueWatchingPosterOverlay(
     val continueWatchingItems: List<ContinueWatchingItem>,
     val upcomingItems: List<ContinueWatchingItem>,
+    val allContinueWatchingItems: List<ContinueWatchingItem> = continueWatchingItems,
+    val allUpcomingItems: List<ContinueWatchingItem> = upcomingItems,
 )
+
+/**
+ * [input] with its artwork applied by [withPosters], and Continue Watching's switch applied on
+ * top: the artwork doesn't depend on whether the row shows.
+ */
+internal fun continueWatchingPosterOverlay(
+    input: ContinueWatchingPosterInput,
+    withPosters: (List<ContinueWatchingItem>, pattern: String) -> List<ContinueWatchingItem> =
+        { items, pattern -> items.withCustomPosterUrls(pattern) }
+): ContinueWatchingPosterOverlay {
+    val pattern = patternForScreen(input.pattern, CustomPosterScreen.CONTINUE_WATCHING, input.screens)
+    val continueWatching = withPosters(input.continueWatchingItems, pattern)
+    val upcoming = withPosters(input.upcomingItems, pattern)
+    return ContinueWatchingPosterOverlay(
+        continueWatchingItems = if (input.enabled) continueWatching else emptyList(),
+        upcomingItems = if (input.enabled) upcoming else emptyList(),
+        allContinueWatchingItems = continueWatching,
+        allUpcomingItems = upcoming,
+    )
+}
 
 @OptIn(FlowPreview::class)
 internal fun HomeViewModel.observeModernHomePresentationPipeline() {
@@ -266,21 +306,7 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                 )
             }
             .distinctUntilChanged()
-            .map { input ->
-                if (!input.enabled) {
-                    ContinueWatchingPosterOverlay(emptyList(), emptyList())
-                } else {
-                    val pattern = patternForScreen(
-                        input.pattern,
-                        CustomPosterScreen.CONTINUE_WATCHING,
-                        input.screens,
-                    )
-                    ContinueWatchingPosterOverlay(
-                        continueWatchingItems = input.continueWatchingItems.withCustomPosterUrls(pattern),
-                        upcomingItems = input.upcomingItems.withCustomPosterUrls(pattern),
-                    )
-                }
-            }
+            .map { input -> continueWatchingPosterOverlay(input) }
             .distinctUntilChanged()
 
         // The cache only emits once read; start empty so Home never waits on it.
@@ -294,11 +320,33 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
             _currentLocaleTag,
             posterOverlay,
             bestMatches,
-            combine(readyWatchlistCandidates, youTubeRow.videos, homeContentFilter) { watchlist, videos, filter ->
-                Triple(watchlist, videos, filter)
+            combine(
+                readyWatchlistCandidates,
+                youTubeRow.videos,
+                homeContentFilter,
+                homeWatchlistEntries,
+                combine(
+                    layoutPreferenceDataStore.chartHomeCatalogKeys.onStart { emit(emptySet()) },
+                    approvedTitlesOnlyMode.onStart { emit(false) }
+                ) { chartKeys, approvedOnly -> chartKeys to approvedOnly }
+            ) { readyWatchlist, videos, filter, watchlist, (chartKeys, approvedOnly) ->
+                HomeExtraRowSources(readyWatchlist, videos, filter, watchlist, chartKeys, approvedOnly)
             }
-        ) { state, localeTag, overlay, entries, (watchlist, youTubeVideos, contentFilter) ->
-                val readyKeys = readyBestMatchKeys(entries, System.currentTimeMillis())
+        ) { state, localeTag, overlay, entries, sources ->
+                val watchlist = sources.readyWatchlist
+                val youTubeVideos = sources.youTubeVideos
+                val contentFilter = sources.contentFilter
+                val nowMs = System.currentTimeMillis()
+                val readyKeys = readyBestMatchKeys(entries, nowMs)
+                // New episodes reads Continue Watching's next-up cards: the followed shows and the
+                // first episode of each not watched yet (#815). Re-read on each readiness tick,
+                // so a card past the seven days leaves the row. It reads them whether or not the
+                // Continue Watching row is turned on.
+                val newEpisodes = personalRowItems(
+                    items = newEpisodeItems(overlay.allContinueWatchingItems + overlay.allUpcomingItems, nowMs),
+                    kidsHome = state.kidsHome,
+                    approvedTitlesOnly = sources.approvedTitlesOnly
+                ) { parentalControls.isAllowed(it.certificationQuery()) }
                 ModernHomePresentationInput(
                     homeRows = state.homeRows,
                     catalogRows = state.catalogRows,
@@ -313,6 +361,14 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                         exceptKeys = overlay.continueWatchingItems.mapNotNull { it.bestMatchKey() }.toSet()
                     ),
                     youTubeVideos = youTubeVideos,
+                    watchlistEntries = sources.watchlist,
+                    newEpisodeItems = newEpisodes,
+                    chartRowKeys = if (personalRowsAllowed(state.kidsHome, sources.approvedTitlesOnly)) {
+                        sources.chartKeys
+                    } else {
+                        emptySet()
+                    },
+                    nowMs = nowMs,
                     kidsHome = state.kidsHome,
                     useLandscapePosters = state.modernLandscapePostersEnabled,
                     showCatalogTypeSuffix = state.catalogTypeSuffixEnabled,
@@ -336,6 +392,11 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     && old.readyTonightItems == new.readyTonightItems
                     && old.readyWatchlistMovies == new.readyWatchlistMovies
                     && old.youTubeVideos == new.youTubeVideos
+                    && old.watchlistEntries == new.watchlistEntries
+                    && old.newEpisodeItems == new.newEpisodeItems
+                    && old.chartRowKeys == new.chartRowKeys
+                    // New episodes' "Aired today" must turn to "Aired yesterday" overnight.
+                    && (old.newEpisodeItems.isEmpty() || old.nowMs / HOUR_MS == new.nowMs / HOUR_MS)
                     && old.kidsHome == new.kidsHome
                     && old.useLandscapePosters == new.useLandscapePosters
                     && old.showCatalogTypeSuffix == new.showCatalogTypeSuffix
@@ -355,6 +416,7 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                 if (catalogsLoadInProgress) 300L else 80L
             }
             .collectLatest { input ->
+                publishBuiltInRowsWithContent(input.builtInRowsWithContent())
                 val shouldWarmStart = _modernHomePresentation.value.rows.list.isEmpty()
                 val visibleCatalogRowCount = input.catalogRows.count { it.items.isNotEmpty() }
                 val warmStartCatalogRowCount = if (input.continueWatchingItems.isNotEmpty()) 2 else 3
@@ -385,6 +447,17 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                 }
             }
     }
+}
+
+/**
+ * Tells the catalog side which built-in rows (#815) have titles, so a Home whose only content is
+ * one of them counts as having content. Once the catalogs have settled, the rows are re-checked so
+ * a load error or "No catalogs" set before the titles came in is cleared (or set again).
+ */
+private fun HomeViewModel.publishBuiltInRowsWithContent(withContent: Set<com.fetch.tv.domain.model.HomeBuiltInRow>) {
+    if (_uiState.value.builtInRowsWithContent == withContent) return
+    _uiState.update { it.copy(builtInRowsWithContent = withContent) }
+    if (!_uiState.value.isLoading) scheduleUpdateCatalogRows()
 }
 
 internal fun HomeViewModel.observeExternalMetaPrefetchPreferencePipeline() {

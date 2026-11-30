@@ -219,7 +219,9 @@ fun ContinueWatchingCard(
     /** True when this card's Best match is cached and recently confirmed, so it starts at once. */
     isReady: Boolean = false,
     /** Read after the card's own label, such as the year and rating the Home hero shows for it. */
-    accessibilityDetails: String? = null
+    accessibilityDetails: String? = null,
+    /** Replaces the card's badge, such as the day a new episode aired. */
+    badgeOverride: String? = null
 ) {
     val isPosterStyle = cardStyle == ContinueWatchingCardStyle.POSTER
     val isWideStyle = cardStyle == ContinueWatchingCardStyle.WIDE
@@ -294,8 +296,8 @@ fun ContinueWatchingCard(
             )
         }
     }
-    val badgeText = remember(remainingText, nextUpBadgeText, effectiveNextUpLabel) {
-        remainingText ?: nextUpBadgeText ?: effectiveNextUpLabel
+    val badgeText = remember(badgeOverride, remainingText, nextUpBadgeText, effectiveNextUpLabel) {
+        badgeOverride ?: remainingText ?: nextUpBadgeText ?: effectiveNextUpLabel
     }
     val progressFraction = remember(progress) { progress?.progressPercentage ?: 0f }
     val imageModel = remember(item, effectiveEpisodeThumbnails, usePosterArtwork) {

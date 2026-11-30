@@ -1,6 +1,7 @@
 package com.fetch.tv.ui.screens.home
 
 import com.fetch.tv.domain.model.CatalogRow
+import com.fetch.tv.domain.model.HomeBuiltInRow
 
 /** Home's filter above the rows: All · Movies · Shows, plus Anime with anime catalogs (#814). */
 enum class HomeContentFilter {
@@ -39,6 +40,10 @@ internal fun availableHomeContentFilters(input: ModernHomePresentationInput): Li
                 is HomeRow.Catalog -> add(row.row.apiType)
                 is HomeRow.PlaceholderCatalog -> add(row.apiType)
                 is HomeRow.CollectionRow -> Unit
+                is HomeRow.BuiltIn -> when (row.kind) {
+                    HomeBuiltInRow.WATCHLIST -> input.watchlistEntries.forEach { add(it.type) }
+                    HomeBuiltInRow.NEW_EPISODES -> input.newEpisodeItems.forEach { add(it.contentType()) }
+                }
             }
         }
         input.continueWatchingItems.forEach { add(it.contentType()) }
@@ -69,8 +74,12 @@ internal fun ModernHomePresentationInput.filteredBy(filter: HomeContentFilter): 
                 is HomeRow.Catalog -> row.row.kept()
                 is HomeRow.PlaceholderCatalog -> filter.matchesType(row.apiType)
                 is HomeRow.CollectionRow -> false
+                // Kept: their titles are filtered below, and an emptied one is left out.
+                is HomeRow.BuiltIn -> true
             }
         },
+        watchlistEntries = watchlistEntries.filter { filter.matchesType(it.type) },
+        newEpisodeItems = newEpisodeItems.filter { filter.matchesType(it.contentType()) },
         catalogRows = catalogRows.filter { it.kept() },
         becauseYouWatchedRows = becauseYouWatchedRows.filter { it.kept() },
         continueWatchingItems = continueWatchingItems.filter { filter.matchesType(it.contentType()) },

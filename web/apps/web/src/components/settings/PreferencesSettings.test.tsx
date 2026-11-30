@@ -49,7 +49,9 @@ describe("PreferencesSettings", () => {
     await userEvent.selectOptions(screen.getByLabelText("Streaming Region"), "DE");
 
     await waitFor(() => expect(updatePreferences).toHaveBeenCalledTimes(1));
-    expect(updatePreferences).toHaveBeenCalledWith({ language: "en-US", region: "DE", spoilerProtection: false });
+    // Only the changed field: a member's region change must never carry the
+    // (admin-only) metadata language along with it.
+    expect(updatePreferences).toHaveBeenCalledWith({ region: "DE" });
   });
 
   it("saves the spoiler switch, and exposes it as a switch", async () => {
@@ -86,5 +88,15 @@ describe("PreferencesSettings", () => {
     expect(screen.getByLabelText("Metadata Language")).toBeDisabled();
     expect(screen.getByLabelText("Streaming Region")).toBeEnabled();
     expect(screen.getByText(/only the admin can change it/i)).toBeInTheDocument();
+  });
+
+  it("shows Retry, not an editable form of defaults, when the load fails", async () => {
+    getPreferences.mockReset().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ ...LOADED, language: "fr-FR" });
+    render(<PreferencesSettings />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByLabelText("Metadata Language")).toHaveValue("fr-FR");
+    expect(updatePreferences).not.toHaveBeenCalled();
   });
 });

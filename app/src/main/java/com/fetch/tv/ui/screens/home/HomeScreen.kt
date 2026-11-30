@@ -221,9 +221,15 @@ fun HomeScreen(
             uiState.homeRows.any { it is HomeRow.PlaceholderCatalog },
         hasCollections = hasCollectionContent,
         hasContinueWatching = uiState.continueWatchingEnabled && uiState.continueWatchingItems.isNotEmpty(),
-        hasPendingContinueWatchingRemoval = pendingCwRemovalForLayer != null
+        hasPendingContinueWatchingRemoval = pendingCwRemovalForLayer != null,
+        hasBuiltInRows = uiState.homeRows.hasBuiltInRowContent(uiState.builtInRowsWithContent)
     )
     val hasAnyContent = drawableContent.any
+    val showNoAddonsState = showHomeNoAddonsState(
+        errorKind = uiState.errorKind,
+        hasCatalogRows = uiState.catalogRows.isNotEmpty(),
+        hasBuiltInRows = drawableContent.hasBuiltInRows
+    )
     // The load error with Retry replaces Home only when nothing can be drawn.
     val showLoadError = uiState.errorKind != null && !hasAnyContent
     val showOffline = uiState.layoutPreferencesReady && shouldShowHomeOffline(
@@ -236,7 +242,7 @@ fun HomeScreen(
         !uiState.layoutPreferencesReady -> true
         showOffline -> false
         uiState.isLoading && !hasAnyContent -> true
-        uiState.errorKind == HomeErrorKind.NO_ADDONS && uiState.catalogRows.isEmpty() -> !homeStableGateReleased
+        showNoAddonsState -> !homeStableGateReleased
         uiState.errorKind == HomeErrorKind.NO_CATALOG_ADDONS && uiState.catalogRows.isEmpty() && !hasCollectionContent -> !homeStableGateReleased
         showLoadError -> false
         !uiState.isLoading && !hasAnyContent -> !homeStableGateReleased
@@ -283,7 +289,7 @@ fun HomeScreen(
                 Unit
             }
 
-            uiState.errorKind == HomeErrorKind.NO_ADDONS && uiState.catalogRows.isEmpty() -> {
+            showNoAddonsState -> {
                 if (!homeStableGateReleased) {
                     Unit
                 } else {

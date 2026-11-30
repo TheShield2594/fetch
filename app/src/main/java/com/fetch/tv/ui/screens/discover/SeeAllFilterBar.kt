@@ -1,4 +1,4 @@
-package com.fetch.tv.ui.screens.search
+package com.fetch.tv.ui.screens.discover
 
 import com.fetch.tv.ui.components.focusSafeHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement

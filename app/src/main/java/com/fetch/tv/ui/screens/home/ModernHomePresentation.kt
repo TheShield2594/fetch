@@ -11,6 +11,7 @@ import com.fetch.tv.domain.model.CatalogRow
 import com.fetch.tv.domain.model.Collection
 import com.fetch.tv.domain.model.PLACEHOLDER_IMAGE_URL
 import com.fetch.tv.domain.model.stableItemKey
+import com.fetch.tv.domain.model.legacyKey
 import com.fetch.tv.ui.util.StableList
 import com.fetch.tv.ui.util.asStable
 import kotlinx.coroutines.withContext
@@ -26,6 +27,14 @@ internal data class ModernHomePresentationInput(
     val readyTonightItems: List<ContinueWatchingItem> = emptyList(),
     /** Ready watchlist movies not already in Continue Watching; shown after [readyTonightItems]. */
     val readyWatchlistMovies: List<com.fetch.tv.domain.model.LibraryEntry> = emptyList(),
+    /** The Watchlist row's titles (#815), newest first and already as this Home may show them. */
+    val watchlistEntries: List<com.fetch.tv.domain.model.LibraryEntry> = emptyList(),
+    /** The New episodes row's cards (#815); see [newEpisodeItems]. */
+    val newEpisodeItems: List<ContinueWatchingItem.NextUp> = emptyList(),
+    /** Order keys of catalog rows drawn as a Top 10 chart (#815); empty where none may show. */
+    val chartRowKeys: Set<String> = emptySet(),
+    /** The time New episodes' air days are told against. */
+    val nowMs: Long = 0L,
     /** Videos for the YouTube subscriptions row; empty leaves the row out. See [HomeYouTubeRow]. */
     val youTubeVideos: List<com.fetch.tv.data.youtube.YouTubeVideo> = emptyList(),
     /** A kids profile's Home: no recommendations, and at most [KIDS_HOME_MAX_ROWS] rows after Continue Watching. */
@@ -211,6 +220,23 @@ internal fun buildModernHomePresentation(
 
         visibleHomeRows.forEachIndexed { index, homeRow ->
             when (homeRow) {
+                is HomeRow.BuiltIn -> {
+                    when (homeRow.kind) {
+                        com.fetch.tv.domain.model.HomeBuiltInRow.WATCHLIST -> buildWatchlistRow(
+                            input = input,
+                            title = localizedContext.getString(R.string.home_row_watchlist),
+                            strTypeMovie = strTypeMovie,
+                            strTypeSeries = strTypeSeries
+                        )
+                        com.fetch.tv.domain.model.HomeBuiltInRow.NEW_EPISODES -> buildNewEpisodesRow(
+                            input = input,
+                            context = localizedContext,
+                            airsDateTemplate = strAirsDate,
+                            upcomingLabel = strUpcoming
+                        )
+                    }?.let(::add)
+                }
+
                 is HomeRow.Catalog -> {
                     val row = homeRow.row
                     if (catalogRowLimit != null && renderedCatalogRows >= catalogRowLimit) {
@@ -302,7 +328,12 @@ internal fun buildModernHomePresentation(
                         localeTag = currentLocaleTag,
                         mappedRow = mappedRow
                     )
-                    add(mappedRow)
+                    // A catalog marked as a chart shows its first ten, each with its place (#815).
+                    if (row.legacyKey() in input.chartRowKeys) {
+                        add(mappedRow.asTopTen(localizedContext.getString(R.string.home_row_top_ten)))
+                    } else {
+                        add(mappedRow)
+                    }
                 }
 
                 is HomeRow.CollectionRow -> {
@@ -486,6 +517,8 @@ private fun resolveConfiguredHomeRows(input: ModernHomePresentationInput): List<
                 is HomeRow.CollectionRow -> {
                     homeRow.collection.takeIf(Collection::hasVisibleFolders)?.let(HomeRow::CollectionRow)
                 }
+                // An empty built-in row is left out here, so it never takes a kids Home's place.
+                is HomeRow.BuiltIn -> homeRow.takeIf { input.hasBuiltInContent(it.kind) }
                 is HomeRow.PlaceholderCatalog -> {
                     // Keep placeholder rows as-is — they'll be rendered as shimmer skeletons
                     homeRow
@@ -553,6 +586,130 @@ internal fun buildCarouselRowLookups(carouselRows: List<HomeRowModel>): Carousel
         activeCatalogItemIds = activeCatalogItemIds.asStable()
     )
 }
+
+/**
+ * Whether the built-in row [kind] (#815) has titles to show. The one rule for it: the
+ * presentation leaves an empty one out, and Home's content checks (the load error, the empty
+ * state) count a built-in row only when this holds.
+ */
+internal fun hasBuiltInContent(
+    kind: com.fetch.tv.domain.model.HomeBuiltInRow,
+    watchlistEntries: List<com.fetch.tv.domain.model.LibraryEntry>,
+    newEpisodeItems: List<ContinueWatchingItem.NextUp>
+): Boolean = when (kind) {
+    com.fetch.tv.domain.model.HomeBuiltInRow.WATCHLIST -> watchlistEntries.isNotEmpty()
+    com.fetch.tv.domain.model.HomeBuiltInRow.NEW_EPISODES -> newEpisodeItems.isNotEmpty()
+}
+
+internal fun ModernHomePresentationInput.hasBuiltInContent(kind: com.fetch.tv.domain.model.HomeBuiltInRow): Boolean =
+    hasBuiltInContent(kind, watchlistEntries, newEpisodeItems)
+
+/** The built-in rows with titles to show, for [HomeUiState.builtInRowsWithContent]. */
+internal fun builtInRowsWithContent(
+    watchlistEntries: List<com.fetch.tv.domain.model.LibraryEntry>,
+    newEpisodeItems: List<ContinueWatchingItem.NextUp>
+): Set<com.fetch.tv.domain.model.HomeBuiltInRow> =
+    com.fetch.tv.domain.model.HomeBuiltInRow.entries.filterTo(mutableSetOf()) {
+        hasBuiltInContent(it, watchlistEntries, newEpisodeItems)
+    }
+
+internal fun ModernHomePresentationInput.builtInRowsWithContent(): Set<com.fetch.tv.domain.model.HomeBuiltInRow> =
+    builtInRowsWithContent(watchlistEntries, newEpisodeItems)
+
+/**
+ * Whether [this] Home order holds a built-in row with titles ([withContent]): such a row is
+ * drawn, so Home has content even with no catalog or collection (#815).
+ */
+internal fun List<HomeRow>.hasBuiltInRowContent(withContent: Set<com.fetch.tv.domain.model.HomeBuiltInRow>): Boolean =
+    withContent.isNotEmpty() && any { it is HomeRow.BuiltIn && it.kind in withContent }
+
+/** The catalog row as a Top 10: its first [TOP_TEN_SIZE] titles, no paging, ranked on screen. */
+internal fun HomeRowModel.asTopTen(label: String): HomeRowModel = copy(
+    items = topTen(items.list).asStable(),
+    hasMore = false,
+    ranked = true,
+    subtitle = label
+)
+
+/** The Watchlist row (#815): catalog cards, so OK opens the detail page as anywhere else. */
+private fun buildWatchlistRow(
+    input: ModernHomePresentationInput,
+    title: String,
+    strTypeMovie: String,
+    strTypeSeries: String
+): HomeRowModel? {
+    if (input.watchlistEntries.isEmpty()) return null
+    val items = input.watchlistEntries.map { entry ->
+        buildCatalogItem(
+            item = entry.toMetaPreview(),
+            row = builtInWatchlistRow(entry),
+            useLandscapePosters = input.useLandscapePosters,
+            occurrence = 0,
+            strTypeMovie = strTypeMovie,
+            strTypeSeries = strTypeSeries,
+            showFullReleaseDate = input.showFullReleaseDate
+        )
+    }
+    return HomeRowModel(
+        key = MODERN_WATCHLIST_ROW_KEY,
+        title = title,
+        globalRowIndex = -1,
+        items = items.asStable()
+    )
+}
+
+/** The New episodes row (#815): Continue Watching cards whose badge names the day it aired. */
+private fun buildNewEpisodesRow(
+    input: ModernHomePresentationInput,
+    context: Context,
+    airsDateTemplate: String,
+    upcomingLabel: String
+): HomeRowModel? {
+    if (input.newEpisodeItems.isEmpty()) return null
+    val locale = context.resources.configuration.locales[0]
+    val items = input.newEpisodeItems.map { item ->
+        val built = buildContinueWatchingItem(
+            item = item,
+            useLandscapePosters = input.useLandscapePosters,
+            detailImdbRatingsVisibility = input.detailImdbRatingsVisibility,
+            airsDateTemplate = airsDateTemplate,
+            upcomingLabel = upcomingLabel,
+            context = context
+        )
+        val airDay = item.info.releaseTimestamp?.let { released ->
+            when (val day = newEpisodeAirDay(released, input.nowMs)) {
+                AirDay.Today -> context.getString(R.string.home_row_new_episodes_aired_today)
+                AirDay.Yesterday -> context.getString(R.string.home_row_new_episodes_aired_yesterday)
+                is AirDay.Weekday -> context.getString(
+                    R.string.home_row_new_episodes_aired_on,
+                    day.day.getDisplayName(java.time.format.TextStyle.FULL, locale)
+                )
+            }
+        }
+        built.copy(
+            payload = ModernPayload.ContinueWatching(item, badgeText = airDay),
+            heroPreview = if (airDay != null) built.heroPreview.copy(eyebrowText = airDay.uppercase(locale)) else built.heroPreview
+        )
+    }
+    return HomeRowModel(
+        key = MODERN_NEW_EPISODES_ROW_KEY,
+        title = context.getString(R.string.home_row_new_episodes),
+        globalRowIndex = -1,
+        items = items.asStable()
+    )
+}
+
+/** A stand-in catalog row so a watchlist title opens its detail page through its own addon. */
+private fun builtInWatchlistRow(entry: com.fetch.tv.domain.model.LibraryEntry): CatalogRow = CatalogRow(
+    addonId = MODERN_WATCHLIST_ROW_KEY,
+    addonName = "",
+    addonBaseUrl = entry.addonBaseUrl.orEmpty(),
+    catalogId = "watchlist",
+    catalogName = "",
+    type = com.fetch.tv.domain.model.ContentType.fromString(entry.type),
+    rawType = entry.type,
+    items = emptyList()
+)
 
 /** A stand-in catalog row so a ready watchlist movie opens its detail page through its own addon. */
 private fun readyWatchlistRow(entry: com.fetch.tv.domain.model.LibraryEntry): CatalogRow = CatalogRow(

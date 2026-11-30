@@ -1,4 +1,4 @@
-package com.fetch.tv.ui.screens.search
+package com.fetch.tv.ui.screens.discover
 
 import com.fetch.tv.ui.components.focusSafeHorizontalScroll
 import com.fetch.tv.ui.components.browseGridItemMotion
@@ -71,6 +71,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import com.fetch.tv.ui.screens.search.isLibraryItem
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.ui.components.EmptyScreenState
 import com.fetch.tv.ui.components.ErrorState
@@ -90,7 +91,7 @@ private const val DISCOVER_PREFETCH_DISTANCE = 12
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun DiscoverSection(
-    uiState: SearchUiState,
+    uiState: DiscoverUiState,
     modifier: Modifier = Modifier,
     watchedMovieIds: Set<String> = emptySet(),
     watchedSeriesIds: Set<String> = emptySet(),
@@ -134,12 +135,12 @@ internal fun DiscoverSection(
     onShelfItemFocused: (key: String, item: MetaPreview) -> Unit = { _, _ -> },
 ) {
     val localContext = LocalContext.current
-    val types = remember(uiState.discoverCatalogs) { discoverTypes(uiState.discoverCatalogs) }
-    val genres = remember(uiState.discoverCatalogs, uiState.selectedDiscoverType) {
-        discoverGenres(uiState.discoverCatalogs, uiState.selectedDiscoverType)
+    val types = remember(uiState.catalogs) { discoverTypes(uiState.catalogs) }
+    val genres = remember(uiState.catalogs, uiState.selectedType) {
+        discoverGenres(uiState.catalogs, uiState.selectedType)
     }
-    val filters = uiState.discoverFilters
-    val results = uiState.discoverResults
+    val filters = uiState.filters
+    val results = uiState.results
 
     var openFilter by remember { mutableStateOf<DiscoverFilterKind?>(null) }
     val typeFocusRequester = remember { FocusRequester() }
@@ -148,7 +149,7 @@ internal fun DiscoverSection(
     // The grid leaves composition while new results load, and its own filter-change check starts
     // afresh with it, so the section, which stays, sends a changed type, genre or filter set back
     // to the top. Coming back from a title changes none of them, so the grid keeps its place.
-    val resultScope = "${uiState.selectedDiscoverType}|${uiState.selectedDiscoverGenre}|${uiState.discoverFilters}"
+    val resultScope = "${uiState.selectedType}|${uiState.selectedGenre}|${uiState.filters}"
     var shownResultScope by remember { mutableStateOf(resultScope) }
     LaunchedEffect(resultScope) {
         if (resultScope == shownResultScope) return@LaunchedEffect
@@ -164,10 +165,10 @@ internal fun DiscoverSection(
     }
     // Until the first results are in (after process death the view model starts over), there is
     // nothing to compare the key against yet.
-    val restoreSettled = uiState.discoverInitialized && !uiState.discoverLoading &&
-        !(results.isEmpty() && uiState.discoverLoadingMore)
+    val restoreSettled = uiState.initialized && !uiState.loading &&
+        !(results.isEmpty() && uiState.loadingMore)
     // A title focused on a shelf (#858) comes back there while the shelves are still up.
-    val shelvesAllowed = discoverShowsShelves(filters, uiState.selectedDiscoverGenre) && results.isNotEmpty()
+    val shelvesAllowed = discoverShowsShelves(filters, uiState.selectedGenre) && results.isNotEmpty()
     val shelves = rememberDiscoverShelves(
         enabled = shelvesAllowed,
         uiState = uiState,
@@ -202,27 +203,27 @@ internal fun DiscoverSection(
     // "120 titles · 7 catalogs"; a sort orders the titles loaded, not the whole catalog, so it
     // says how many it covers (#843, #850).
     // Under a Rating filter, says which catalogs it leaves out for sending no ratings (#864).
-    val unratedNote = if (filters.excludesUnrated && uiState.discoverUnratedSourceCount > 0) {
+    val unratedNote = if (filters.excludesUnrated && uiState.unratedSourceCount > 0) {
         pluralStringResource(
             R.plurals.discover_unrated_sources_left_out,
-            uiState.discoverUnratedSourceCount,
-            uiState.discoverUnratedSourceCount
+            uiState.unratedSourceCount,
+            uiState.unratedSourceCount
         )
     } else {
         null
     }
-    val summary = if (uiState.discoverSourceCount > 0 && results.isNotEmpty()) {
+    val summary = if (uiState.sourceCount > 0 && results.isNotEmpty()) {
         val sourceLine = pluralStringResource(R.plurals.library_title_count, results.size, results.size) + " · " +
-            pluralStringResource(R.plurals.discover_source_count, uiState.discoverSourceCount, uiState.discoverSourceCount) +
+            pluralStringResource(R.plurals.discover_source_count, uiState.sourceCount, uiState.sourceCount) +
             unratedNote?.let { " · $it" }.orEmpty()
-        if (filters.sorted && uiState.discoverSortedTitleCount > 0) {
+        if (filters.sorted && uiState.sortedTitleCount > 0) {
             stringResource(
                 R.string.discover_summary_sorted,
                 sourceLine,
                 pluralStringResource(
                     R.plurals.discover_sort_coverage,
-                    uiState.discoverSortedTitleCount,
-                    uiState.discoverSortedTitleCount
+                    uiState.sortedTitleCount,
+                    uiState.sortedTitleCount
                 )
             )
         } else {
@@ -232,7 +233,7 @@ internal fun DiscoverSection(
         null
     }
     val allTitlesLabel = stringResource(
-        when (uiState.selectedDiscoverType) {
+        when (uiState.selectedType) {
             "movie" -> R.string.discover_shelf_all_movies
             "series" -> R.string.discover_shelf_all_series
             else -> R.string.discover_shelf_all_titles
@@ -244,15 +245,15 @@ internal fun DiscoverSection(
     var pendingGridFocus by remember { mutableStateOf(false) }
     val firstItemFocusRequester = remember { FocusRequester() }
     val shelfScope = rememberCoroutineScope()
-    val gridReadyForFocus = pendingGridFocus && results.isNotEmpty() && !uiState.discoverLoading && !shelvesAllowed
+    val gridReadyForFocus = pendingGridFocus && results.isNotEmpty() && !uiState.loading && !shelvesAllowed
     LaunchedEffect(gridReadyForFocus) {
         if (!gridReadyForFocus) return@LaunchedEffect
         pendingGridFocus = false
         firstItemFocusRequester.requestFocusAfterFrames(frames = 1)
     }
-    LaunchedEffect(uiState.discoverLoading, results.isEmpty()) {
+    LaunchedEffect(uiState.loading, results.isEmpty()) {
         // Nothing came back: the type tab keeps focus and the hand-off is dropped.
-        if (pendingGridFocus && !uiState.discoverLoading && results.isEmpty() && uiState.discoverInitialized) {
+        if (pendingGridFocus && !uiState.loading && results.isEmpty() && uiState.initialized) {
             pendingGridFocus = false
         }
     }
@@ -281,13 +282,13 @@ internal fun DiscoverSection(
     // While a new type, genre or sort loads, and while later pages are fetched to fill a filtered
     // grid, the grid is briefly empty: the band keeps the last title instead of vanishing, so the
     // filter row doesn't jump up by its height and back down.
-    val showHero = heroAllowed && heroTarget != null && (heroItem != null || uiState.discoverLoading || uiState.discoverLoadingMore)
+    val showHero = heroAllowed && heroTarget != null && (heroItem != null || uiState.loading || uiState.loadingMore)
 
     com.fetch.tv.ui.components.BrowseScaffold(
         title = stringResource(R.string.discover_title),
         collapsed = collapsed,
         modifier = modifier,
-        layoutKey = uiState.selectedDiscoverType,
+        layoutKey = uiState.selectedType,
         heroBackdrop = heroTarget?.backdrop,
         heroPoster = heroTarget?.poster,
         hero = if (showHero) {
@@ -300,7 +301,7 @@ internal fun DiscoverSection(
                 types.forEach { type ->
                     com.fetch.tv.ui.components.BrowseTab(
                         label = localizedContentType(localContext, type),
-                        selected = type == uiState.selectedDiscoverType,
+                        selected = type == uiState.selectedType,
                         selectedFocusRequester = typeFocusRequester,
                         focusEnabled = !blockFilterFocus,
                         onClick = {
@@ -324,7 +325,7 @@ internal fun DiscoverSection(
                 ) {
                     // One way back to Discover's defaults, there only when something is set; first, so it
                     // stays in view however long the row gets (#857).
-                    if (filters.anySet || uiState.selectedDiscoverGenre != null) {
+                    if (filters.anySet || uiState.selectedGenre != null) {
                         com.fetch.tv.ui.components.FetchChip(
                             label = stringResource(R.string.discover_reset_filters),
                             selected = false,
@@ -340,7 +341,7 @@ internal fun DiscoverSection(
                     }
                     DiscoverFilterChips(
                         genres = genres,
-                        selectedGenre = uiState.selectedDiscoverGenre,
+                        selectedGenre = uiState.selectedGenre,
                         filters = filters,
                         openFilter = openFilter,
                         onOpenFilterChange = { openFilter = it },
@@ -388,10 +389,10 @@ internal fun DiscoverSection(
         // The first page fades in over where the skeleton was (#853), but coming back from a
         // title the grid is simply there.
         var sawSkeleton by remember { mutableStateOf(false) }
-        val showingSkeleton = uiState.discoverResults.isEmpty() && (uiState.discoverLoading || uiState.discoverLoadingMore)
+        val showingSkeleton = uiState.results.isEmpty() && (uiState.loading || uiState.loadingMore)
         LaunchedEffect(showingSkeleton) { if (showingSkeleton) sawSkeleton = true }
         when {
-            uiState.discoverResults.isNotEmpty() -> {
+            uiState.results.isNotEmpty() -> {
                 val fadeIn = sawSkeleton
                 LaunchedEffect(Unit) { sawSkeleton = false }
                 Box {
@@ -404,7 +405,7 @@ internal fun DiscoverSection(
                         progressByContentId = progressByContentId,
                         libraryIds = libraryIds,
                         onItemPlay = onItemPlay,
-                        items = uiState.discoverResults,
+                        items = uiState.results,
                         posterCardStyle = posterCardStyle,
                         watchedMovieIds = watchedMovieIds,
                         watchedSeriesIds = watchedSeriesIds,
@@ -414,10 +415,10 @@ internal fun DiscoverSection(
                         shouldRestoreFocusedItem = shouldRestoreFocusedItem && focusedItemIndex >= 0,
                         onRestoreFocusedItemHandled = onRestoreFocusedItemHandled,
                         onItemFocused = { index -> results.getOrNull(index)?.let(onDiscoverItemFocused) },
-                        canLoadMore = uiState.discoverHasMore,
-                        isLoadingMore = uiState.discoverLoadingMore,
+                        canLoadMore = uiState.hasMore,
+                        isLoadingMore = uiState.loadingMore,
                         // A sorted grid adds a sorted batch only when asked, below what is shown (#843).
-                        autoLoadPaused = uiState.discoverPagingPaused || filters.sorted,
+                        autoLoadPaused = uiState.pagingPaused || filters.sorted,
                         onLoadMore = onLoadMore,
                         onItemClick = { item ->
                             HeroBackdropState.update(item.backdropUrl)
@@ -426,7 +427,7 @@ internal fun DiscoverSection(
                         onItemLongPress = { item ->
                             onItemLongPress(item, item.sourceAddonBaseUrl.orEmpty())
                         },
-                        filterKey = "${uiState.selectedDiscoverType}|${uiState.selectedDiscoverGenre}|$filters",
+                        filterKey = "${uiState.selectedType}|${uiState.selectedGenre}|$filters",
                         headerItemCount = if (shelves.isEmpty()) 0 else shelves.size + 1,
                         header = if (shelves.isEmpty()) {
                             null
@@ -467,7 +468,7 @@ internal fun DiscoverSection(
                 }
             }
 
-            uiState.discoverLoading || uiState.discoverLoadingMore -> {
+            uiState.loading || uiState.loadingMore -> {
                 // The grid's own shape while it loads (a sorted batch takes a few pages), so the
                 // screen doesn't change shape when the titles arrive (#843, #848).
                 PosterGridSkeleton(
@@ -477,17 +478,17 @@ internal fun DiscoverSection(
                 )
             }
 
-            uiState.discoverError != null -> {
+            uiState.error != null -> {
                 // A failed load isn't "No content found" or "No catalogs": say what went wrong
                 // and offer Retry, which reads the addons again when there are no catalogs (#845).
                 ErrorState(
-                    message = uiState.discoverError,
+                    message = uiState.error,
                     onRetry = onRetry,
                     modifier = stateModifier.height(com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight)
                 )
             }
 
-            uiState.discoverInitialized && uiState.discoverCatalogs.isEmpty() -> {
+            uiState.initialized && uiState.catalogs.isEmpty() -> {
                 EmptyScreenState(
                     title = stringResource(R.string.discover_empty_no_catalogs_title),
                     subtitle = stringResource(R.string.discover_empty_no_catalogs_subtitle),
@@ -498,7 +499,7 @@ internal fun DiscoverSection(
                 )
             }
 
-            uiState.discoverInitialized && uiState.discoverHasMore && uiState.discoverSourceCount > 0 -> {
+            uiState.initialized && uiState.hasMore && uiState.sourceCount > 0 -> {
                 // Every title loaded so far is hidden or filtered out, and later pages may hold
                 // more. There is no grid to scroll, so paging needs a way on, paused or not (#789).
                 EmptyScreenState(
@@ -511,7 +512,7 @@ internal fun DiscoverSection(
                 )
             }
 
-            uiState.discoverInitialized && filters.narrowsResults && uiState.discoverSourceCount > 0 -> {
+            uiState.initialized && filters.narrowsResults && uiState.sourceCount > 0 -> {
                 EmptyScreenState(
                     title = stringResource(R.string.discover_empty_filtered_title),
                     subtitle = unratedNote?.let {
@@ -524,7 +525,7 @@ internal fun DiscoverSection(
                 )
             }
 
-            uiState.discoverInitialized -> {
+            uiState.initialized -> {
                 EmptyScreenState(
                     title = stringResource(R.string.discover_empty_no_content_title),
                     subtitle = stringResource(R.string.discover_empty_no_content_subtitle),

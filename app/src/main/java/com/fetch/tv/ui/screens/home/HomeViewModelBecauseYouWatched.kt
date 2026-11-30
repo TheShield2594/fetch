@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import com.fetch.tv.core.util.runSuspendCatching
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -80,12 +82,30 @@ internal fun HomeViewModel.observeBecauseYouWatchedPipeline() {
                 input.profileId to builtRows
             }
 
-        combine(rows, parentalControls.filterRevision, titleVisibility.visibility) { (profileId, builtRows), _, visibility ->
+        // Titles already in Continue Watching are one press away there, so these rows skip them
+        // (#815). Recommendations go by TMDB id, so each is looked up (cached after the first).
+        val continueWatchingIds = _uiState
+            .map { it.continueWatchingItems + it.upcomingItems }
+            .distinctUntilChanged()
+            .mapLatest { items ->
+                continueWatchingTitleIds(items) { id, type ->
+                    runSuspendCatching { tmdbService.ensureTmdbId(id, type) }.getOrNull()
+                }
+            }
+            .onStart { emit(emptySet()) }
+            .distinctUntilChanged()
+
+        combine(
+            rows,
+            parentalControls.filterRevision,
+            titleVisibility.visibility,
+            continueWatchingIds
+        ) { (profileId, builtRows), _, visibility, excludedIds ->
             // Rows built for a profile that is no longer active must not reach the new one.
             if (profileId != profileManager.activeProfileId.value) {
                 emptyList()
             } else {
-                builtRows.map { visibility.filterCatalogRow(parentalControls.filterRow(it)) }
+                withoutTitles(builtRows.map { visibility.filterCatalogRow(parentalControls.filterRow(it)) }, excludedIds)
                     .filter { it.items.isNotEmpty() }
             }
         }.collect { filteredRows: List<CatalogRow> ->

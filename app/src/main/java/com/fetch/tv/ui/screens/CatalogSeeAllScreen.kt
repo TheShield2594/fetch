@@ -312,7 +312,7 @@ fun CatalogSeeAllScreen(
         layoutKey = catalogKey,
         filters = if (sourceRow != null) {
             @Composable {
-                com.fetch.tv.ui.screens.search.SeeAllFilterBar(
+                com.fetch.tv.ui.screens.discover.SeeAllFilterBar(
                     genres = filterState.genres,
                     selectedGenre = filterState.genre,
                     filters = filterState.filters,

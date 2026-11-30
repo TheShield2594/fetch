@@ -1,4 +1,4 @@
-package com.fetch.tv.ui.screens.search
+package com.fetch.tv.ui.screens.discover
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fetch.tv.ui.theme.FetchTheme
@@ -24,7 +24,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 
 @Composable
 fun DiscoverScreen(
-    viewModel: SearchViewModel = hiltViewModel(),
+    viewModel: DiscoverViewModel = hiltViewModel(),
     onNavigateToDetail: (String, String, String) -> Unit,
     /** Play/Pause on a card: starts the title (id, type, addon) without its detail page (#857). */
     onPlayTitle: (String, String, String) -> Unit = { _, _, _ -> }
@@ -34,7 +34,7 @@ fun DiscoverScreen(
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsStateWithLifecycle()
     val progressByContentId by viewModel.progressByContentId.collectAsStateWithLifecycle()
     val libraryIds by viewModel.libraryIds.collectAsStateWithLifecycle()
-    val librarySeedGenres by viewModel.discoverLibrarySeedGenres.collectAsStateWithLifecycle()
+    val librarySeedGenres by viewModel.librarySeedGenres.collectAsStateWithLifecycle()
     val quickPlayAllowed by viewModel.quickPlayAllowed.collectAsStateWithLifecycle()
     val heroSetting by viewModel.heroEnabled.collectAsStateWithLifecycle()
     val metaCacheVersion by viewModel.metaCacheVersion.collectAsStateWithLifecycle()
@@ -52,7 +52,7 @@ fun DiscoverScreen(
     LaunchedEffect(Unit) {
         // Coming back from a title keeps the grid as it was, so the focused card can be
         // restored; other entries refetch stale results (#845).
-        viewModel.ensureDiscoverLoaded(allowRefresh = !(restoreDiscoverFocus || pendingDiscoverRestoreOnResume))
+        viewModel.ensureLoaded(allowRefresh = !(restoreDiscoverFocus || pendingDiscoverRestoreOnResume))
     }
 
     val latestPendingDiscoverRestore by rememberUpdatedState(pendingDiscoverRestoreOnResume)
@@ -101,23 +101,23 @@ fun DiscoverScreen(
             },
             onSelectType = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(SearchEvent.SelectDiscoverType(it))
+                viewModel.onEvent(DiscoverEvent.SelectType(it))
             },
             onSelectGenre = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(SearchEvent.SelectDiscoverGenre(it))
+                viewModel.onEvent(DiscoverEvent.SelectGenre(it))
             },
             onSelectYearRange = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(SearchEvent.SelectDiscoverYearRange(it))
+                viewModel.onEvent(DiscoverEvent.SelectYearRange(it))
             },
             onSelectMinRating = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(SearchEvent.SelectDiscoverMinRating(it))
+                viewModel.onEvent(DiscoverEvent.SelectMinRating(it))
             },
             onSelectSort = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(SearchEvent.SelectDiscoverSort(it))
+                viewModel.onEvent(DiscoverEvent.SelectSort(it))
             },
             libraryIds = libraryIds,
             onItemPlay = if (!quickPlayAllowed) null else ({ item ->
@@ -128,24 +128,24 @@ fun DiscoverScreen(
             }),
             onToggleHideWatched = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(SearchEvent.ToggleDiscoverHideWatched)
+                viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
             },
             onToggleIncludeUnrated = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(SearchEvent.ToggleDiscoverIncludeUnrated)
+                viewModel.onEvent(DiscoverEvent.ToggleIncludeUnrated)
             },
             onResetFilters = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(SearchEvent.ResetDiscoverFilters)
+                viewModel.onEvent(DiscoverEvent.ResetFilters)
             },
             // The empty grid's Clear filters resets the genre and sort too, since the genre is
             // often what emptied it (#849): the same as the Reset chip.
             onClearFilters = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(SearchEvent.ResetDiscoverFilters)
+                viewModel.onEvent(DiscoverEvent.ResetFilters)
             },
-            onLoadMore = { viewModel.onEvent(SearchEvent.LoadNextDiscoverResults) },
-            onRetry = { viewModel.onEvent(SearchEvent.RetryDiscover) },
+            onLoadMore = { viewModel.onEvent(DiscoverEvent.LoadNextResults) },
+            onRetry = { viewModel.onEvent(DiscoverEvent.Retry) },
             onItemLongPress = { item, addonBaseUrl ->
                 viewModel.posterOptions.show(item, addonBaseUrl)
             }
@@ -161,7 +161,7 @@ fun DiscoverScreen(
             libraryActionFirst = true,
             onNavigateToDetail = { id, type, addonBaseUrl ->
                 pendingDiscoverRestoreOnResume = true
-                val clickedItem = uiState.discoverResults.firstOrNull { it.id == id }
+                val clickedItem = uiState.results.firstOrNull { it.id == id }
                 HeroBackdropState.update(clickedItem?.backdropUrl)
                 onNavigateToDetail(id, type, addonBaseUrl)
             }

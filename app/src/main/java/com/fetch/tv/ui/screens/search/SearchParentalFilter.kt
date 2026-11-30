@@ -15,17 +15,13 @@ internal fun com.fetch.tv.domain.model.CatalogRow.keptAfterFiltering(
 ): com.fetch.tv.domain.model.CatalogRow? =
     takeIf { items.isNotEmpty() || original.items.isEmpty() || original.hasMore }
 
-/** Applies the active profile's certification limit and hidden titles to search and Discover results. */
+/** Applies the active profile's certification limit and hidden titles to search results. */
 internal fun SearchUiState.filteredForProfile(parentalControls: ParentalControls): SearchUiState {
     if (!parentalControls.filtersContent()) return this
     return copy(
         catalogRows = catalogRows.mapNotNull { row ->
             if (row.isPlaceholderRow()) return@mapNotNull row
             parentalControls.filterRow(row).keptAfterFiltering(original = row)
-        },
-        discoverResults = discoverResults.filter(parentalControls::isAllowed),
-        discoverTrending = discoverTrending?.let { row ->
-            row.copy(items = row.items.filter(parentalControls::isAllowed))
         },
         // A person's page lists their whole filmography; restricted profiles browse titles only.
         peopleResults = emptyList()

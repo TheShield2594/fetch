@@ -18,10 +18,11 @@ import com.fetch.tv.domain.model.skipStep
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.domain.repository.AddonRepository
 import com.fetch.tv.domain.repository.CatalogRepository
-import com.fetch.tv.ui.screens.search.DiscoverFilters
-import com.fetch.tv.ui.screens.search.DiscoverSort
-import com.fetch.tv.ui.screens.search.DiscoverYearRange
-import com.fetch.tv.ui.screens.search.applyDiscoverFilters
+import com.fetch.tv.ui.screens.discover.DiscoverFilters
+import com.fetch.tv.ui.screens.discover.DiscoverSort
+import com.fetch.tv.ui.screens.discover.DiscoverYearRange
+import com.fetch.tv.ui.screens.discover.applyDiscoverFilters
+import com.fetch.tv.ui.screens.discover.isNoGenreOption
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -230,7 +231,7 @@ internal fun seeAllGenreOptions(catalog: CatalogDescriptor): List<String> =
         .firstOrNull { it.name.equals("genre", ignoreCase = true) }
         ?.options
         .orEmpty()
-        .filterNot { com.fetch.tv.ui.screens.search.isNoGenreOption(it) }
+        .filterNot { isNoGenreOption(it) }
         .distinctBy { it.trim().lowercase(java.util.Locale.ROOT) }
 
 /**

@@ -58,7 +58,8 @@ internal const val MODERN_YOUTUBE_ROW_KEY = "youtube_subscriptions"
 
 /** Rows drawn with Continue Watching cards rather than catalog cards. */
 internal fun isContinueWatchingStyleRow(key: String): Boolean =
-    key == MODERN_CONTINUE_WATCHING_ROW_KEY || key == MODERN_UPCOMING_ROW_KEY || key == MODERN_READY_TONIGHT_ROW_KEY
+    key == MODERN_CONTINUE_WATCHING_ROW_KEY || key == MODERN_UPCOMING_ROW_KEY || key == MODERN_READY_TONIGHT_ROW_KEY ||
+        key == MODERN_NEW_EPISODES_ROW_KEY
 internal val MODERN_LANDSCAPE_LOGO_GRADIENT = Brush.verticalGradient(
     colorStops = arrayOf(
         0.0f to Color.Transparent,
@@ -95,7 +96,8 @@ internal fun heroAccessibilityDetails(
 
 @Immutable
 sealed class ModernPayload {
-    data class ContinueWatching(val item: ContinueWatchingItem) : ModernPayload()
+    /** [badgeText] replaces the card's own badge, as New episodes does with the air day (#815). */
+    data class ContinueWatching(val item: ContinueWatchingItem, val badgeText: String? = null) : ModernPayload()
     data class Catalog(
         val focusKey: String,
         val itemId: String,
@@ -155,7 +157,9 @@ data class HomeRowModel(
     val hasMore: Boolean = false,
     val isLoading: Boolean = false,
     /** A short explanation shown after the title, on the same line. */
-    val subtitle: String? = null
+    val subtitle: String? = null,
+    /** A Top 10 chart (#815): each card has its place drawn beside it. */
+    val ranked: Boolean = false
 )
 
 /** Home order key of a catalog row, or null for rows that are not catalogs. */

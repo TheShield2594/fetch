@@ -85,7 +85,10 @@ const monthHref = (month: string): string => `/history?month=${month}`;
 export function StatsPage() {
   const [stats, setStats, statsMeta] = useCachedState<WatchStats | null>("stats:summary", null);
   const [detailed, setDetailed, detailedMeta] = useCachedState<DetailedWatchStats | null>("stats:detailed", null);
-  const [loading, setLoading] = useState(!statsMeta.hadCachedValue || !detailedMeta.hadCachedValue);
+  // Whether this mount painted both answers from the cache. Frozen at mount:
+  // the skip below may only stand on data that is actually on screen.
+  const [openedFromCache] = useState(() => statsMeta.hadCachedValue && detailedMeta.hadCachedValue);
+  const [loading, setLoading] = useState(!openedFromCache);
   const [error, setError] = useState<string | null>(null);
   const { openTitle } = useTitlePanel();
 
@@ -124,13 +127,16 @@ export function StatsPage() {
   // as switching profile is.
   //
   // Not asked at all when both answers are moments old (#976): a watch or a
-  // rating anywhere drops them, so fresh here means current.
+  // rating anywhere drops them, so fresh here means current. Only when the mount
+  // opened on them, though: a warm-up landing between the first render and this
+  // effect makes the keys fresh while the page is still on its skeleton with
+  // nothing to show, and skipping then left it there for good.
   useEffect(() => {
-    if (allFresh(["stats:summary", "stats:detailed"])) return;
+    if (openedFromCache && allFresh(["stats:summary", "stats:detailed"])) return;
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, openedFromCache]);
 
   // The panel can log a watch or change a rating, and every figure here is
   // built from those. Closing it asks for all three again.

@@ -6,6 +6,8 @@ import { useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
+import { getCacheScope, isFresh, readCache, writeCacheForScope } from "../utils/dataCache";
+import { historyHasMoreCacheKey } from "../utils/routePrefetch";
 import { relogWatchEvent, watchEventLabel, watchEventTitle } from "../utils/watchEvents";
 import { KICKER } from "../components/typography";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
@@ -234,8 +236,19 @@ export function HistoryPage() {
   const [reloadToken, setReloadToken] = useState(0);
   const lastReloadTokenRef = useRef(reloadToken);
   const { isFresh: firstPageFresh } = firstPageMeta;
-  const cachedFirstPageRef = useRef(cachedFirstPage);
-  cachedFirstPageRef.current = cachedFirstPage;
+  /*
+   * Whether the server had more past the cached first page, kept beside it.
+   *
+   * Not inferred from the cached rows: a delete shortens the page here (24 of
+   * 25), and anything that writes that page back afterwards — a note edit —
+   * would make a full page read as the last one, leaving every older event
+   * unreachable. Only a page that came from the server writes this, so a key
+   * dropped by a write (`history:`) stays missing and the next mount asks.
+   */
+  const hasMoreKey = historyHasMoreCacheKey(typeFilter);
+  // Pinned like useCachedState's own scope: a page that lands after a profile
+  // switch must not be filed under the new one.
+  const cacheScopeRef = useRef(getCacheScope());
 
   // Where the next page starts, counted from the rows on screen rather than
   // tracked alongside them. A delete removes the row here *and* on the server,
@@ -265,8 +278,8 @@ export function HistoryPage() {
     // Undo bumps `reloadToken` and always asks.
     const askedAgain = reloadToken !== lastReloadTokenRef.current;
     lastReloadTokenRef.current = reloadToken;
-    if (!narrowed && !askedAgain && firstPageFresh()) {
-      setHasMore(!isLastPage(cachedFirstPageRef.current));
+    if (!narrowed && !askedAgain && firstPageFresh() && isFresh(hasMoreKey)) {
+      setHasMore(readCache<boolean>(hasMoreKey) ?? true);
       setLoading(false);
       setError(null);
       return;
@@ -279,6 +292,7 @@ export function HistoryPage() {
           setFirstPage(page);
           setExtraPages([]);
           setHasMore(!isLastPage(page));
+          if (!narrowed) writeCacheForScope(cacheScopeRef.current, hasMoreKey, !isLastPage(page));
           setError(null);
         }
       } catch (err) {
@@ -292,7 +306,7 @@ export function HistoryPage() {
     // `loadPage` in the same render.
     // `reloadToken` is what Retry bumps: the first page has no loader of its own
     // to call, so asking again means asking this effect to run again.
-  }, [loadPage, setFirstPage, narrowed, reloadToken, firstPageFresh]);
+  }, [loadPage, setFirstPage, narrowed, reloadToken, firstPageFresh, hasMoreKey]);
 
   const loadMore = useCallback(async () => {
     const token = generation.current;

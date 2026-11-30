@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   IDLE_PREFETCH,
   ROUTE_LOADERS,
+  calendarAgendaCacheKey,
+  historyHasMoreCacheKey,
   loadDetailPanel,
   prefetchRoute,
   resetPrefetchStateForTests,
@@ -97,6 +99,34 @@ describe("route prefetch coverage", () => {
     prefetchRoute("/history");
 
     await vi.waitFor(() => expect(getWatchHistory).toHaveBeenCalledWith(PAGE_SIZE), WARM_UP);
+  });
+
+  // The page reuses a fresh first page without asking, and whether older
+  // events exist is read from beside it — so the warmer has to say.
+  it("records whether more history exists past the warmed page", async () => {
+    resetDataCacheForTests();
+    resetPrefetchStateForTests();
+    const full = Array.from({ length: PAGE_SIZE }, (_, i) => ({ id: `ev-${i}` }));
+    await mockApi({ getWatchHistory: async () => full });
+
+    prefetchRoute("/history");
+    await vi.waitFor(() => expect(readCache(historyHasMoreCacheKey("all"))).toBe(true), WARM_UP);
+  });
+
+  // The agenda is "the next 30 days from today", so the day is part of the
+  // question — warmed under the day it was asked, which is the key the page
+  // reads that day and no other.
+  it("warms the calendar under today's agenda key", async () => {
+    resetDataCacheForTests();
+    resetPrefetchStateForTests();
+    const calendar = [{ seriesImdbId: "tt1" }];
+    await mockApi({ getCalendar: async () => ({ calendar }) });
+
+    prefetchRoute("/calendar");
+    await vi.waitFor(() => expect(readCache(calendarAgendaCacheKey(30))).toEqual(calendar), WARM_UP);
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    expect(calendarAgendaCacheKey(30, tomorrow)).not.toBe(calendarAgendaCacheKey(30));
   });
 
   it("ignores paths it doesn't know rather than throwing at them", () => {

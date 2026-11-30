@@ -16,6 +16,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
+import { calendarAgendaCacheKey } from "../utils/routePrefetch";
 import { SECTION_TITLE, KICKER, MICRO_LABEL } from "../components/typography";
 import {
   calendarEntryBadge,
@@ -378,9 +379,11 @@ export function CalendarPage() {
     view === "month" ? new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate() + 2 : agendaDays;
 
   // Keyed by the question, because seeding one window's answer into another's
-  // view would paint the wrong thing for a frame.
+  // view would paint the wrong thing for a frame. The agenda's question
+  // includes the day it starts on: across midnight the same range is a new
+  // window, and a fresh answer for yesterday's must not stand in for it.
   const [entries, setEntries, entriesMeta] = useCachedState<CalendarEntry[]>(
-    queryStart ? `calendar:entries:month:${queryStart}` : `calendar:entries:${queryDays}`,
+    queryStart ? `calendar:entries:month:${queryStart}` : calendarAgendaCacheKey(queryDays, today),
     []
   );
   const [loading, setLoading] = useState(!entriesMeta.hadCachedValue);

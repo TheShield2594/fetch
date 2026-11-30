@@ -226,6 +226,34 @@ describe("CalendarPage agenda", () => {
     expect(currentSearch()).toBe("?days=14");
   });
 
+  // #976 reuses an agenda answered moments ago — but the agenda is "the next N
+  // days from today", so across midnight the same range is a different window
+  // and its new last day has to be asked for.
+  it("asks again for the agenda after midnight even when the last answer is seconds old", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      getCalendar.mockClear();
+      getCalendar.mockResolvedValue({ calendar: [] });
+      vi.setSystemTime(new Date(2026, 10, 30, 23, 59, 50));
+      const firstVisit = renderPage();
+      await screen.findByText("Nothing coming up");
+      expect(getCalendar).toHaveBeenCalledTimes(1);
+      firstVisit.unmount();
+
+      // Same window, fifteen seconds on: fresh, so not asked again.
+      vi.setSystemTime(new Date(2026, 10, 30, 23, 59, 55));
+      const sameDay = renderPage();
+      expect(getCalendar).toHaveBeenCalledTimes(1);
+      sameDay.unmount();
+
+      vi.setSystemTime(new Date(2026, 11, 1, 0, 0, 5));
+      renderPage();
+      await waitFor(() => expect(getCalendar).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says what the calendar follows when nothing is coming", async () => {
     getCalendar.mockResolvedValue({ calendar: [] });
     renderPage();

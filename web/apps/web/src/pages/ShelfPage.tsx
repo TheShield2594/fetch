@@ -22,7 +22,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ShelfStarter } from "../components/ShelfStarter";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { useCachedState } from "../hooks/useCachedState";
-import { allFresh } from "../utils/dataCache";
+import { allFresh, invalidate } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { useMarkNextEpisode } from "../hooks/useMarkNextEpisode";
 import { WatchDateModal } from "../components/media-detail/WatchDateModal";
@@ -271,13 +271,24 @@ export function ShelfPage() {
       // many lists the profile has, since the library comes back as one answer.
       // Each one that isn't the shelf itself is allowed to fail on its own: a
       // broken check-in should cost the row its "42 min left", not the grid.
+      //
+      // A failure's stand-in (`[]`, no check-in) is shown but not kept as an
+      // answer: written through, it would make the key fresh, and the next
+      // mount within the window would skip the load (`OPENING_LOAD_KEYS`) and
+      // never ask the failed question again.
+      const failed: string[] = [];
+      const optional = <T,>(key: string, request: Promise<T>, fallback: T): Promise<T> =>
+        request.catch(() => {
+          failed.push(key);
+          return fallback;
+        });
       const [lists, items, progressRes, checkinRes, historyRes, playbackRes] = await Promise.all([
         api.getLists(signal),
         getLibrary(signal),
-        api.getSeriesProgress(signal).catch(() => [] as SeriesProgress[]),
-        api.getCheckin(signal).catch(() => ({ checkin: null })),
-        api.getWatchHistory(1, 0, { signal }).catch(() => [] as WatchEvent[]),
-        api.getPlayback(signal).catch(() => ({ playback: [] as PlaybackProgress[] })),
+        optional(PROGRESS_CACHE_KEY, api.getSeriesProgress(signal), [] as SeriesProgress[]),
+        optional(CHECKIN_CACHE_KEY, api.getCheckin(signal), { checkin: null }),
+        optional(LAST_EVENT_CACHE_KEY, api.getWatchHistory(1, 0, { signal }), [] as WatchEvent[]),
+        optional(PLAYBACK_CACHE_KEY, api.getPlayback(signal), { playback: [] as PlaybackProgress[] }),
       ]);
 
       if (loadAbortRef.current !== controller) return;
@@ -287,6 +298,11 @@ export function ShelfPage() {
       setCheckin(checkinRes.checkin);
       setLastEvent(historyRes[0] ?? null);
       setPlayback(playbackRes.playback ?? []);
+      // The setters wrote the stand-ins through; drop those entries so the keys
+      // read as missing. What is on screen stays — an empty read is ignored by
+      // the subscribers (see useCachedState). Exact keys: none of these is a
+      // prefix of another cached key.
+      for (const key of failed) invalidate(key);
       setLoaded(true);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;

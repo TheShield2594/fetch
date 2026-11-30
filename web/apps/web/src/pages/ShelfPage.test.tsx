@@ -156,6 +156,22 @@ describe("ShelfPage", () => {
     await waitFor(() => expect(getSeriesProgress).toHaveBeenCalledTimes(progressCalls + 1));
   });
 
+  it("asks again on a return visit when one of its questions failed", async () => {
+    getListItems.mockResolvedValue({ items: [item("tt1", "Understudy")] });
+    getPlayback.mockRejectedValueOnce(new Error("down"));
+    const first = renderShelf();
+    expect(await screen.findByText("Understudy")).toBeInTheDocument();
+    await waitFor(() => expect(getPlayback).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    // The stand-in `[]` for the failed playback is not an answer to keep.
+    getPlayback.mockResolvedValue({ playback: [paused()] });
+    renderShelf();
+    await waitFor(() => expect(getPlayback).toHaveBeenCalledTimes(2));
+    const section = await screen.findByRole("region", { name: "Up next" });
+    expect(within(section).getByText("Film · 72 min left")).toBeInTheDocument();
+  });
+
   it("puts shows and films in one grid rather than separate destinations", async () => {
     getListItems.mockResolvedValue({
       items: [item("tt1", "Understudy"), item("tt2", "Cold Harbour", { type: "series" })],

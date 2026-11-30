@@ -177,3 +177,13 @@ internal fun HomeViewModel.applyDeferredRowRefreshes(focusedRowKey: String?) {
     }
     if (applied) scheduleUpdateCatalogRows()
 }
+
+/**
+ * Whether Home shows "No addons": none installed, no catalog rows, and no built-in row (#815)
+ * with titles, which needs no addon and stays on screen when the last one is removed.
+ */
+internal fun showHomeNoAddonsState(
+    errorKind: HomeErrorKind?,
+    hasCatalogRows: Boolean,
+    hasBuiltInRows: Boolean
+): Boolean = errorKind == HomeErrorKind.NO_ADDONS && !hasCatalogRows && !hasBuiltInRows

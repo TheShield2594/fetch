@@ -332,4 +332,13 @@ class HomePersonalRowsTest {
         val remote = listOf("b", "a", "c")
         assertEquals(listOf("b", HomeBuiltInRow.WATCHLIST.key, "a", "c"), remote.withLocalOnlyKeys(local))
     }
+
+    @Test
+    fun `no addons shows the empty state only when no built-in row has titles`() {
+        assertTrue(showHomeNoAddonsState(HomeErrorKind.NO_ADDONS, hasCatalogRows = false, hasBuiltInRows = false))
+        // The last addon removed while the Watchlist still has titles: Home keeps the row.
+        assertFalse(showHomeNoAddonsState(HomeErrorKind.NO_ADDONS, hasCatalogRows = false, hasBuiltInRows = true))
+        assertFalse(showHomeNoAddonsState(HomeErrorKind.NO_ADDONS, hasCatalogRows = true, hasBuiltInRows = false))
+        assertFalse(showHomeNoAddonsState(null, hasCatalogRows = false, hasBuiltInRows = false))
+    }
 }

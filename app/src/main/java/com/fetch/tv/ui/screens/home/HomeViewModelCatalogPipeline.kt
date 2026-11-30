@@ -209,6 +209,10 @@ internal suspend fun HomeViewModel.loadAllCatalogsPipeline(
 
     try {
         if (addons.isEmpty()) {
+            // Built-in rows (#815) don't need an addon: rebuild them so a Watchlist with titles
+            // stays on screen after the last addon is removed.
+            rebuildCatalogOrder(addons)
+            updateCatalogRowsPipeline()
             catalogsLoadInProgress = false
             _uiState.update { it.copy(isLoading = false, error = null, errorKind = HomeErrorKind.NO_ADDONS) }
             return

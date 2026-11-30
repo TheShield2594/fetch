@@ -203,11 +203,12 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   the default. `FETCH_MPV_DEBUG=1` prints libmpv's log for reporting playback problems.
 - **Media keys and "now playing"** (#762): while something plays, in the built-in player or in
   mpv's window, Fetch is `org.mpris.MediaPlayer2.fetch` on the session bus (MPRIS2). The
-  keyboard's play/pause, stop and next keys work while another window has focus, and the
-  desktop's media controls (GNOME's, KDE's Media Player widget, `playerctl`) show the title,
-  the show for an episode, the poster and the position, and can play, pause, seek and raise the
-  window. In the built-in player, Next plays the next episode when Up Next has one (mpv's own window keeps its own Up Next); Stop closes the player. mpv's window
-  is driven over its IPC socket. The entry goes when playback ends. Without a session bus
+  keyboard's play/pause and stop keys work while another window has focus, and the desktop's
+  media controls (GNOME's, KDE's Media Player widget, `playerctl`) show the title, the show for
+  an episode, the poster and the position, and can play, pause, seek and raise the window. The
+  next key and Next work only in the built-in player, where they play the next episode when Up
+  Next has one; mpv's own window keeps its own Up Next. Stop closes the player. mpv's window is
+  driven over its IPC socket. The entry goes when playback ends. Without a session bus
   (another OS, a bare session) Fetch says so once on stderr and plays on without it. It uses
   dbus-java over the bus's Unix socket; `dbus-run-session -- ./gradlew :desktop:test --tests
   '*MprisBusTest*'` checks it against a real bus.

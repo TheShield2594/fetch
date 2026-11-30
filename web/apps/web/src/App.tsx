@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Search } from "lucide-react";
 import { api, inviteCodeFromPath, type Profile, runtimeConfig } from "./api";
 import { useCommandPalette } from "./hooks/useCommandPalette";
@@ -126,12 +126,13 @@ const ProfileSwitcherFallback = () => (
 
 export function App() {
   const location = useLocation();
+  const navigate = useNavigate();
   // Signed in means a session (an HttpOnly cookie, recorded here by its id).
   // A browser from before accounts existed stored the API token instead: it
   // goes back through the wizard, which offers that token for creating the
   // admin. An invite link opens the wizard too, for whoever it was sent to.
   const [needsSetup, setNeedsSetup] = useState(
-    () => !runtimeConfig.hasSession() || inviteCodeFromPath(window.location.pathname) !== null
+    () => !runtimeConfig.hasSession() || inviteCodeFromPath(location.pathname) !== null
   );
   const [needsProfile, setNeedsProfile] = useState(() => !runtimeConfig.getProfileId());
   const { theme, setTheme } = useTheme();
@@ -206,6 +207,10 @@ export function App() {
       <Suspense fallback={<LoadingFallback />}>
         <SetupWizard
           onComplete={() => {
+            // An invite link has done its job; the app's own routes take over.
+            // Through the router: a bare history.replaceState leaves it on
+            // `/invite/<code>`, which no route matches (#978).
+            if (inviteCodeFromPath(location.pathname) !== null) navigate("/", { replace: true });
             setNeedsSetup(false);
             setNeedsProfile(!runtimeConfig.getProfileId());
           }}

@@ -484,7 +484,7 @@ describe("SetupWizard, choosing a password", () => {
 });
 
 describe("SetupWizard, an invite link", () => {
-  it("creates the invited account from the code in the link, then leaves the link", async () => {
+  it("creates the invited account from the code in the link", async () => {
     window.history.replaceState(null, "", "/invite/abc_DEF-123");
     const onComplete = vi.fn();
     const user = userEvent.setup();
@@ -497,6 +497,6 @@ describe("SetupWizard, an invite link", () => {
 
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
     expect(register).toHaveBeenCalledWith("abc_DEF-123", "Owner", "a-good-password");
-    expect(window.location.pathname).toBe("/");
+    // Leaving the link is App's job, through the router (App.test.tsx).
   });
 });

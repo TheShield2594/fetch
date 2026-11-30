@@ -1,7 +1,8 @@
 package com.fetch.tv.ui.screens.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -9,7 +10,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fetch.tv.R
@@ -38,8 +38,9 @@ class PlaybackSettingsOrganizationTest {
         val tops = PlaybackSection.entries.map { section ->
             composeRule.onNodeWithTag(PlaybackSettingsTestTags.section(section))
                 .fetchSemanticsNode()
-                .boundsInRoot
-                .top
+                // Unclipped, so a section below the screen still reports where it starts.
+                .positionInRoot
+                .y
         }
         assertEquals(tops.sorted(), tops)
     }
@@ -114,7 +115,9 @@ class PlaybackSettingsOrganizationTest {
     private fun setSections(settings: PlayerSettings = PlayerSettings()) {
         composeRule.setContent {
             FetchTheme {
-                Column(modifier = Modifier.requiredHeight(6000.dp)) {
+                // Every section is open now (#896), taller than any fixed box: scroll, so each one
+                // is laid out at its full height.
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     PlaybackSettingsSections(
                         playerSettings = settings,
                         transparentLetterbox = false,

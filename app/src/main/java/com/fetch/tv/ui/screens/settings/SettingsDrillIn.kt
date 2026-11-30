@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -215,10 +216,16 @@ internal fun SettingsDrillInHost(
                         }
                     )
             ) {
+                // One per level, remembered in that level's own slot, and registered so the host
+                // can hand focus to it once the level is up.
+                val levelRequester = remember { FocusRequester() }
+                if (key != null) {
+                    SideEffect { levelRequesters[key] = levelRequester }
+                }
                 val requester = when {
                     !isTarget -> null
                     key == null -> entryFocusRequester
-                    else -> levelRequesters.getOrPut(key) { FocusRequester() }
+                    else -> levelRequester
                 }
                 content(key, requester)
             }

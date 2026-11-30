@@ -1,9 +1,17 @@
 name: Release
 
-# Run by hand from Actions → Release → Run workflow. Builds the release APKs from the chosen ref
-# and publishes them as a GitHub Release under the tag. The Linux desktop packages are built after
-# that and attached to the same release; the desktop is a personal tool and never gates a TV
-# release, so a failure there leaves the published APK release as it is.
+# Run by hand from Actions → Release → Run workflow. One version, one run, every part of Fetch:
+#
+#   version  the tag must be v<versionName>, and the website's packages must carry that version
+#   apk      the release APKs, after the unit tests
+#   web      the website's Docker images, tagged v<version> (web-dockerpublish.yml)
+#   publish  one GitHub Release with the APKs, and the website's changelog section in its notes
+#   linux    the desktop packages, attached afterwards
+#
+# The release is only published once both the APKs and the images have built, so a version never
+# exists for one and not the other. Set the version for all of them with scripts/set-version.sh.
+# The desktop is a personal tool and never gates a release, so a failure there leaves the
+# published release as it is.
 on:
   workflow_dispatch:
     inputs:
@@ -27,10 +35,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Build and publish APKs
+  version:
+    name: Check versions
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,7 +50,10 @@ jobs:
       # The in-app updater compares release tags with versionName, so a tag that doesn't match it
       # (a typo'd v1.5.1 on a 1.5.0 build) would be offered forever, or be a downgrade (#355).
       # release-metadata.sh also refuses a versionCode that doesn't go up from the previous bump.
-      - name: Check the tag matches versionName
+      # The website ships under the same version, so its six package.json files must carry it, and
+      # its changelog needs a section for it to put in the release notes.
+      - name: Check the tag, the app and the website agree
+        id: check
         env:
           TAG: ${{ inputs.tag }}
         run: |
@@ -51,6 +64,23 @@ jobs:
             echo "::error::Tag \"$TAG\" doesn't match versionName $version in app/build.gradle.kts; expected \"v$version\"."
             exit 1
           fi
+          if ! node web/scripts/set-version.mjs --check "$version"; then
+            echo "::error::The website's packages aren't at $version. Run scripts/set-version.sh $version and commit."
+            exit 1
+          fi
+          if ! grep -q "^## \[$version\]" web/CHANGELOG.md; then
+            echo "::error::web/CHANGELOG.md has no [$version] section. Close [Unreleased] as [$version] - YYYY-MM-DD."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  apk:
+    name: Build APKs
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v6
         with:
@@ -136,20 +166,74 @@ jobs:
           done
           ls -l dist
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apks
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # The website's images, tagged v<version>, after the same verification CI runs (migrations
+  # included). Only once the APKs built, so a failed APK build never leaves images behind under a
+  # version that has no release.
+  web:
+    name: Build and publish website images
+    needs: [version, apk]
+    uses: ./.github/workflows/web-dockerpublish.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    permissions:
+      contents: read
+      packages: write
+
+  publish:
+    name: Publish the release
+    needs: [version, apk, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: apks
+          path: dist
+
+      # The website's section of web/CHANGELOG.md, under the generated notes, with the image tag
+      # a self-hoster pins.
+      - name: Write the release notes
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          {
+            echo "## Website and server"
+            echo
+            echo "Docker images: \`FETCH_IMAGE_TAG=v$VERSION\` (\`api\`, \`migrate\`, \`addon\`, \`web\`)."
+            echo
+            awk -v v="$VERSION" '
+              index($0, "## [" v "]") == 1 { on = 1; next }
+              on && /^## \[/ { exit }
+              on && /^\[[^]]+\]: / { exit }
+              on { sub(/^### /, "#### "); print }
+            ' web/CHANGELOG.md | sed -e '/./,$!d'
+          } > notes.md
+          cat notes.md
+
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag }}
           target_commitish: ${{ github.sha }}
           name: Fetch ${{ inputs.tag }}
           prerelease: ${{ inputs.prerelease }}
+          body_path: notes.md
           generate_release_notes: true
           files: dist/*.apk
           fail_on_unmatched_files: true
 
-  # Runs once the APK release is out, so nothing here can hold up or fail the TV release.
+  # Runs once the release is out, so nothing here can hold up or fail it.
   linux:
     name: Build and attach Linux packages
-    needs: release
+    needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -203,7 +287,7 @@ jobs:
           cp "$RUNNER_TEMP"/arch/*.pkg.tar.zst "dist/fetch-${{ inputs.tag }}-linux-x86_64.pkg.tar.zst"
           ls -l dist
 
-      # Adds the packages to the release the APK job published under the same tag.
+      # Adds the packages to the release the publish job created under the same tag.
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag }}

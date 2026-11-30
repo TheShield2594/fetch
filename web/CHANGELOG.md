@@ -5,7 +5,8 @@ All notable changes to the Fetch website (formerly Cataloggy) are documented in 
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates are UTC.
 
 Each released version is a git tag (`vX.Y.Z`), and each tag is a set of Docker
-images you can pin `FETCH_IMAGE_TAG` to. See [docs/releasing.md](docs/releasing.md)
+images you can pin `FETCH_IMAGE_TAG` to. After 0.6.1 the website ships with the
+TV app under the same version, from the same release. See [docs/releasing.md](docs/releasing.md)
 for how a release is cut, and for the entry style this file follows from 0.1.0
 onward: one to three sentences per entry, with the reasoning in the PR.
 

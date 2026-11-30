@@ -11,7 +11,10 @@ import com.fetch.tv.domain.model.WatchedItem
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
 @Singleton
@@ -24,9 +27,9 @@ class TraktTrackingProgressProvider @Inject constructor(
     override val isAuthenticated = authDataStore.isEffectivelyAuthenticated
     override val ownsCompletedHistoryProjection = true
     override val clearsLocalProgressOnSelection = true
-    override val allProgress = service.observeAllProgress()
+    override val allProgress = service.observeAllProgress().ofActiveProfile()
     override val remoteProgressLoaded = service.observeRemoteProgressLoaded()
-    override val watchedMovieIds = service.observeAllWatchedMovieIds()
+    override val watchedMovieIds = service.observeAllWatchedMovieIds().ofActiveProfile()
     override val nextUpSeeds = combine(
         service.observeWatchedShowSeeds(),
         service.observeAllProgress().map { items ->
@@ -39,9 +42,17 @@ class TraktTrackingProgressProvider @Inject constructor(
         layoutPreferences.nextUpFromFurthestEpisode
     ) { canonical, optimistic, useFurthest ->
         mergeTrackingNextUpSeeds(canonical, optimistic, useFurthest)
-    }
+    }.ofActiveProfile()
 
-    override fun episodeProgress(contentId: String) = service.observeEpisodeProgress(contentId)
+    /**
+     * Silent from a profile switch until the service has cleared the previous profile's state
+     * (#911), so a reader that restarts on the switch isn't handed that profile's progress.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> Flow<T>.ofActiveProfile(): Flow<T> =
+        service.stateBelongsToActiveProfile.flatMapLatest { owned -> if (owned) this else emptyFlow() }
+
+    override fun episodeProgress(contentId: String) = service.observeEpisodeProgress(contentId).ofActiveProfile()
 
     override fun airedEpisodeOrder(contentId: String) = service.observeAiredEpisodes(contentId)
 
@@ -56,7 +67,7 @@ class TraktTrackingProgressProvider @Inject constructor(
         }
     } else {
         service.observeMovieWatched(contentId, videoId)
-    }
+    }.ofActiveProfile()
 
     override suspend fun watchedShowEpisodes() = service.getWatchedShowEpisodes()
 

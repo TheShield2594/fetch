@@ -25,7 +25,7 @@ class SimklTrackingProgressProvider @Inject constructor(
     override val providerId = TrackingProviderId.SIMKL
     override val isAuthenticated = authStorage.state.map { state -> state.isAuthenticated }
         .distinctUntilChanged()
-    override val allProgress = syncRepository.projection.map { projection ->
+    override val allProgress = syncRepository.activeProjection.map { projection ->
         projection.progress
     }.onStart { syncRepository.refresh(TrackingRefreshIntent.AUTOMATIC) }
         .distinctUntilChanged()
@@ -33,21 +33,21 @@ class SimklTrackingProgressProvider @Inject constructor(
         state.hasLoaded && state.errorMessage == null
     }.distinctUntilChanged()
     override val nextUpSeeds = combine(
-        syncRepository.projection,
+        syncRepository.activeProjection,
         layoutPreferences.nextUpFromFurthestEpisode
     ) { projection, preferFurthestEpisode ->
         projection.nextUp(preferFurthestEpisode)
     }.distinctUntilChanged()
-    override val watchedMovieIds = syncRepository.projection.map { projection ->
+    override val watchedMovieIds = syncRepository.activeProjection.map { projection ->
         projection.watchedMovieIds
     }.distinctUntilChanged()
-    override val watchedItems = syncRepository.projection.map { projection ->
+    override val watchedItems = syncRepository.activeProjection.map { projection ->
         projection.watched.items
     }.onStart { syncRepository.refresh(TrackingRefreshIntent.AUTOMATIC) }
         .distinctUntilChanged()
 
     override fun episodeProgress(contentId: String): Flow<Map<Pair<Int, Int>, WatchProgress>> =
-        syncRepository.projection.map { projection ->
+        syncRepository.activeProjection.map { projection ->
             projection.episodeProgress(contentId)
         }.onStart { syncRepository.refresh(TrackingRefreshIntent.AUTOMATIC) }
             .distinctUntilChanged()
@@ -59,19 +59,19 @@ class SimklTrackingProgressProvider @Inject constructor(
         videoId: String?,
         season: Int?,
         episode: Int?
-    ): Flow<Boolean> = syncRepository.projection.map { projection ->
+    ): Flow<Boolean> = syncRepository.activeProjection.map { projection ->
         projection.isWatched(contentId, videoId, season, episode)
     }.onStart { syncRepository.refresh(TrackingRefreshIntent.AUTOMATIC) }
         .distinctUntilChanged()
 
     override suspend fun watchedShowEpisodes(): Map<String, Set<Pair<Int, Int>>> {
         syncRepository.refresh(TrackingRefreshIntent.AUTOMATIC)
-        return syncRepository.projection.value.watchedShowEpisodes
+        return syncRepository.activeProjectionNow().watchedShowEpisodes
     }
 
     override suspend fun showIdSiblings(): Map<String, Set<String>> {
         syncRepository.ensureLoaded()
-        return syncRepository.projection.value.showIdSiblings
+        return syncRepository.activeProjectionNow().showIdSiblings
     }
 
     override suspend fun refresh(intent: TrackingRefreshIntent) = syncRepository.refresh(intent)
@@ -131,10 +131,10 @@ class SimklTrackingProgressProvider @Inject constructor(
     override fun clearOptimistic() = Unit
 
     override fun isHiddenFromProgress(contentId: String): Boolean =
-        syncRepository.projection.value.isHidden(contentId)
+        syncRepository.activeProjectionNow().isHidden(contentId)
 
     override fun isWatchedByVideoId(videoId: String, episode: Int): Boolean =
-        syncRepository.projection.value.isWatchedByVideoId(videoId, episode)
+        syncRepository.activeProjectionNow().isWatchedByVideoId(videoId, episode)
 
     override suspend fun prepareNextUpSeed(progress: WatchProgress): WatchProgress = progress
 }

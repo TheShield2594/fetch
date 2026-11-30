@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -224,6 +225,35 @@ class AddonManifestPlaceholderTest {
         )
     }
 
+    /**
+     * #873: a DataStore read that fails once used to end the shared collector, so the list never
+     * changed again until the app restarted. The read is retried, and later changes get through.
+     */
+    @Test
+    fun `a failed preferences read is retried and later changes still arrive`() = runBlocking {
+        val reads = AtomicInteger()
+        val userSetNames = MutableStateFlow<Map<String, String>>(emptyMap())
+        val harness = newRepository(
+            userSetNames = userSetNames,
+            reachable = true,
+            installedAddonUrls = flow {
+                if (reads.getAndIncrement() == 0) throw IOException("unreadable preferences file")
+                emit(listOf(addonUrl))
+            }
+        )
+
+        withTimeout(10_000) {
+            harness.repository.getInstalledAddons().first { it.isNotEmpty() }
+        }
+        assertTrue("the read should have been attempted again", reads.get() >= 2)
+
+        userSetNames.value = mapOf(addonUrl to "Renamed")
+        withTimeout(10_000) {
+            harness.repository.getInstalledAddons()
+                .first { list -> list.singleOrNull()?.displayName == "Renamed" }
+        }
+    }
+
     private fun newContext(): Context = mockk(relaxed = true)
 
     private data class Harness(
@@ -236,6 +266,7 @@ class AddonManifestPlaceholderTest {
     private fun newRepository(
         userSetNames: kotlinx.coroutines.flow.Flow<Map<String, String>> = flowOf(emptyMap()),
         reachable: Boolean = false,
+        installedAddonUrls: kotlinx.coroutines.flow.Flow<List<String>> = flowOf(listOf(addonUrl)),
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
         clock: () -> Long = System::currentTimeMillis
     ): Harness {
@@ -251,7 +282,7 @@ class AddonManifestPlaceholderTest {
         }
 
         val preferences = mockk<AddonPreferences>()
-        every { preferences.installedAddonUrls } returns flowOf(listOf(addonUrl))
+        every { preferences.installedAddonUrls } returns installedAddonUrls
         every { preferences.userSetNames } returns userSetNames
         every { preferences.addonEnabledStates } returns flowOf(emptyMap())
         coEvery { preferences.removeAddon(any()) } returns true

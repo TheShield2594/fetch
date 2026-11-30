@@ -434,6 +434,9 @@ describe("GET /export then POST /import", () => {
 
 describe("collections and profile settings in a backup", () => {
   it("come back on another profile, with website-list sources pointing at the restored list", async () => {
+    // A grown-up beside them, so the target may become a kids profile: an
+    // account always keeps one grown-up profile (#980).
+    await createProfile("Parent");
     const source = await createProfile();
     const target = await createProfile();
     await prisma.profile.update({
@@ -465,6 +468,23 @@ describe("collections and profile settings in a backup", () => {
 
     const profile = await prisma.profile.findUniqueOrThrow({ where: { id: target.id } });
     expect(profile).toMatchObject({ avatarId: "fetch:fox", isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false });
+  });
+
+  it("never make the account's last grown-up a kids profile, and still restore the rest (#980)", async () => {
+    const source = await createProfile();
+    const target = await createProfile();
+    await prisma.profile.update({
+      where: { id: source.id },
+      data: { avatarId: "fetch:fox", isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false },
+    });
+
+    const response = await importInto(target.id, await exportFor(source.id));
+    expect(response.summary).toMatchObject({ profileSettings: true });
+
+    // Kids mode on the only grown-up would leave no one able to open
+    // Settings; the tighter rating and the picture still come across.
+    const profile = await prisma.profile.findUniqueOrThrow({ where: { id: target.id } });
+    expect(profile).toMatchObject({ avatarId: "fetch:fox", isKidsProfile: false, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false });
   });
 });
 

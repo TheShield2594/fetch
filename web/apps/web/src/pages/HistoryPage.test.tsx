@@ -455,6 +455,70 @@ describe("HistoryPage caching and pagination", () => {
   });
 });
 
+describe("HistoryPage, loading more while a delete is in flight", () => {
+  /*
+   * The row leaves the screen at once but the server's list keeps it until the
+   * delete lands. A page asked for in between started a row early (repeating
+   * one), and the page after it, once the delete landed, skipped one.
+   */
+  it("waits for the delete, then pages on with nothing repeated or skipped", async () => {
+    const user = userEvent.setup();
+    const server = Array.from({ length: 80 }, (_, i) => watched(`Feature ${i}`));
+    getWatchHistory.mockImplementation((async (limit: number, offset: number) =>
+      server.slice(offset, offset + limit)) as never);
+    let settleDelete: () => void = () => {};
+    deleteWatchEvent.mockImplementation(((id: string) =>
+      new Promise<void>((resolve) => {
+        settleDelete = () => {
+          server.splice(server.findIndex((e) => e.id === id), 1);
+          resolve();
+        };
+      })) as never);
+    let live: (() => void) | null = null;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        private readonly fire: () => void;
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          this.fire = () => callback([{ isIntersecting: true }]);
+        }
+        observe() {
+          live = this.fire;
+        }
+        unobserve() {}
+        disconnect() {
+          if (live === this.fire) live = null;
+        }
+      }
+    );
+    renderPage();
+    await screen.findByText("Feature 24");
+
+    await user.click(first(screen.getAllByRole("button", { name: /delete watch of feature 3/i }), "delete button"));
+    await waitFor(() => expect(screen.queryByText("Feature 3")).not.toBeInTheDocument());
+    // The sentinel comes into view before the server has answered the delete.
+    getWatchHistory.mockClear();
+    await act(async () => {
+      live?.();
+    });
+    expect(getWatchHistory).not.toHaveBeenCalled();
+
+    await act(async () => {
+      settleDelete();
+    });
+    // Settled: the sentinel is armed again and the next page starts where the
+    // server's list now has the 25th row.
+    await waitFor(() => expect(live).not.toBeNull());
+    await act(async () => {
+      live!();
+    });
+    await screen.findByText("Feature 49");
+    expect(getWatchHistory).toHaveBeenCalledWith(25, 24, expect.anything());
+    expect(screen.getAllByText("Feature 24")).toHaveLength(1);
+    expect(screen.getByText("Feature 25")).toBeInTheDocument();
+  });
+});
+
 describe("HistoryPage notes", () => {
   it("shows a note that came with the event", async () => {
     renderPage();

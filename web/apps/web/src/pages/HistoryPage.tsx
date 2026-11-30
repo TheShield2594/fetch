@@ -138,6 +138,17 @@ export function HistoryPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  /*
+   * Deletes sent but not yet answered. The row leaves the screen at once, but
+   * the server's list still has it until the delete lands, so an offset counted
+   * from the screen is one short of the server's: a page asked for in between
+   * starts a row early and repeats one, and once the delete lands the page
+   * after skips one. Paging waits for them to settle. The state re-arms the
+   * scroll sentinel when they do; the ref is what a sentinel callback from an
+   * earlier render reads.
+   */
+  const [pendingDeletes, setPendingDeletes] = useState(0);
+  const pendingDeletesRef = useRef(0);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -309,12 +320,15 @@ export function HistoryPage() {
   }, [loadPage, setFirstPage, narrowed, reloadToken, firstPageFresh, hasMoreKey]);
 
   const loadMore = useCallback(async () => {
+    if (pendingDeletesRef.current > 0) return;
     const token = generation.current;
     setLoadingMore(true);
     try {
       const page = await loadPage(offset);
       if (generation.current !== token) return;
-      setExtraPages((prev) => [...prev, ...page]);
+      // Never the same row twice, whatever the server's numbering did meanwhile.
+      const onScreen = new Set(events.map((e) => e.id));
+      setExtraPages((prev) => [...prev, ...page.filter((e) => !onScreen.has(e.id))]);
       setHasMore(!isLastPage(page));
     } catch (err) {
       if (generation.current !== token) return;
@@ -325,11 +339,11 @@ export function HistoryPage() {
       // again against the list that replaced the one this was reading.
       setLoadingMore(false);
     }
-  }, [loadPage, offset]);
+  }, [loadPage, offset, events]);
 
   // Infinite scroll
   useEffect(() => {
-    if (!hasMore || loading) return;
+    if (!hasMore || loading || pendingDeletes > 0) return;
     const el = sentinelRef.current;
     if (!el) return;
     const observer = new IntersectionObserver((entries) => {
@@ -337,7 +351,7 @@ export function HistoryPage() {
     }, { rootMargin: "200px" });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore, loading, loadingMore, loadMore]);
+  }, [hasMore, loading, loadingMore, loadMore, pendingDeletes]);
 
   // A re-logged event can come back as one already on screen — the server folds
   // same-day identical plays into a single row's play count — so the insert is
@@ -387,6 +401,8 @@ export function HistoryPage() {
   // gating every removal.
   const handleDelete = async (event: WatchEvent) => {
     setDeletingId(event.id);
+    pendingDeletesRef.current += 1;
+    setPendingDeletes(pendingDeletesRef.current);
     const removedFrom = listKey;
     // The row can be in either list, so both are filtered.
     setFirstPage((prev) => prev.filter((e) => e.id !== event.id));
@@ -406,6 +422,8 @@ export function HistoryPage() {
       showToast(err instanceof Error ? err.message : "Failed to delete watch event", "error");
     } finally {
       setDeletingId(null);
+      pendingDeletesRef.current -= 1;
+      setPendingDeletes(pendingDeletesRef.current);
     }
   };
 

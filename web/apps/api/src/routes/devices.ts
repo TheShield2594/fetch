@@ -26,6 +26,8 @@ import { resolveKidsRulesWrite } from "../lib/kids-rules.js";
 import {
   hasParentalAuthority,
   invalidateProfileCache,
+  LAST_GROWN_UP_RESPONSE,
+  lockAccountForGrownUpCheck,
   mayEditProfile,
   PARENTAL_AUTHORITY_RESPONSE,
 } from "../lib/profile.js";
@@ -477,10 +479,19 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
         // and the write are one step, so a grown-up tightening the limits
         // meanwhile can't be undone by the push; if they keep changing, the
         // parental fields are skipped and the name and picture still sync.
-        const written = await writeProfileGuarded(
-          current.id,
-          { ...attributes.data, ...kidsRulesData, ...(name ? { name } : {}) },
-          { checkAuthority: () => hasParentalAuthority(request), initial: current }
+        // In a transaction, so the account lock the last-grown-up check takes
+        // (#980) holds until the write commits, and authority is asked under
+        // the same locks as on PATCH /profiles/:id.
+        const written = await prisma.$transaction((tx) =>
+          writeProfileGuarded(
+            current.id,
+            { ...attributes.data, ...kidsRulesData, ...(name ? { name } : {}) },
+            {
+              checkAuthority: () => hasParentalAuthority(request, tx, { lockIn: tx, lockTarget: current.id }),
+              initial: current,
+              client: tx,
+            }
+          )
         );
         if (written.status !== "ok") return reply.code(404).send({ error: "Profile not found" });
         const profile = written.profile ?? current;
@@ -498,6 +509,12 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       const kidsRules = attributes.kidsRules ? resolveKidsRulesWrite(null, attributes.kidsRules) : null;
       if (kidsRules && !kidsRules.ok) return reply.code(400).send({ error: kidsRules.error });
       const profile = await prisma.$transaction(async (tx) => {
+        // As `POST /profiles`: a kids profile needs a grown-up beside it (#980).
+        if (attributes.data.isKidsProfile === true) {
+          await lockAccountForGrownUpCheck(tx, accountId);
+          const grownUps = await tx.profile.count({ where: { accountId, isKidsProfile: false } });
+          if (grownUps === 0) return null;
+        }
         const created = await tx.profile.create({
           data: { name, accountId, ...attributes.data, ...(kidsRules?.ok ? kidsRules.data : {}) },
           select: PROFILE_VIEW_SELECT,
@@ -505,6 +522,7 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
         await tx.deviceProfileSlot.create({ data: { deviceId, slot, profileId: created.id } });
         return created;
       });
+      if (!profile) return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
       invalidateProfileCache();
       return reply.code(201).send({ profile: toSlottedView({ slot, profile }) });
     }

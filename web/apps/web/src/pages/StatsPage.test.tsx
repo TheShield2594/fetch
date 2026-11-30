@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,21 +9,25 @@ vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
     ...actual,
-    api: { getWatchStats: vi.fn(), getDetailedStats: vi.fn(), getYearInReview: vi.fn() },
+    api: { getWatchStats: vi.fn(), getDetailedStats: vi.fn(), getYearInReview: vi.fn(), getWatchHistoryMonths: vi.fn() },
   };
 });
 
 // The panel is the shell's; what matters here is that a poster asks for it.
 const openTitle = vi.hoisted(() => vi.fn());
+const titleClose = vi.hoisted(() => ({ current: null as ((event: { wrote: boolean }) => void) | null }));
 vi.mock("../components/media-detail/titlePanel", () => ({
   useTitlePanel: () => ({ openTitle, current: null }),
-  useOnTitleClose: () => {},
+  useOnTitleClose: (handler: (event: { wrote: boolean }) => void) => {
+    titleClose.current = handler;
+  },
 }));
 
 const { api } = await import("../api");
 const getWatchStats = vi.mocked(api.getWatchStats);
 const getDetailedStats = vi.mocked(api.getDetailedStats);
 const getYearInReview = vi.mocked(api.getYearInReview);
+const getWatchHistoryMonths = vi.mocked(api.getWatchHistoryMonths);
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -65,6 +69,7 @@ describe("StatsPage — Year in Review", () => {
     getWatchStats.mockResolvedValue(summary);
     getDetailedStats.mockResolvedValue(detailed);
     getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
   });
 
   const yearPicker = () => screen.getByLabelText("Year in review: year") as HTMLSelectElement;
@@ -92,6 +97,20 @@ describe("StatsPage — Year in Review", () => {
 
     await waitFor(() => expect(getYearInReview).toHaveBeenCalled());
     expect(await screen.findByRole("img", { name: "Your rating: 4.5 out of 5" })).toBeInTheDocument();
+  });
+
+  it("offers every year with history, however long ago", async () => {
+    getWatchHistoryMonths.mockResolvedValue([
+      { month: `${CURRENT_YEAR}-01`, events: 4 },
+      { month: "2009-06", events: 2 },
+    ]);
+    renderPage();
+
+    await waitFor(() =>
+      expect(Array.from(yearPicker().options).map((option) => option.value)).toContain("2009")
+    );
+    const options = Array.from(yearPicker().options).map((option) => Number(option.value));
+    expect(options).toEqual([...options].sort((a, b) => b - a));
   });
 
   it("loads the year the reader picks", async () => {
@@ -272,5 +291,32 @@ describe("StatsPage — everything leads somewhere", () => {
     expect(screen.queryByText("movie")).toBeNull();
     expect(screen.queryByText("series")).toBeNull();
     expect(screen.getByText("Show · 142 episodes")).toBeInTheDocument();
+  });
+});
+
+describe("StatsPage — a refresh that fails", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue(summary);
+    getDetailedStats.mockResolvedValue(detailed);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+  });
+
+  it("keeps the figures on screen and says the refresh failed, with Retry", async () => {
+    renderPage();
+    const picker = await screen.findByLabelText("Year in review: year");
+
+    getWatchStats.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => {
+      titleClose.current?.({ wrote: true });
+    });
+
+    expect(await screen.findByText(/couldn't refresh your stats/i)).toBeInTheDocument();
+    expect(picker).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText(/couldn't refresh your stats/i)).not.toBeInTheDocument());
   });
 });

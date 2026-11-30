@@ -142,7 +142,15 @@ object Mpris {
         // not there was a sample before it. Other seeks are reported when the position jumps
         // from where it should be.
         val asked = askedSeek.get()
-        val signal = if (asked != null) {
+        val signal = if (asked != null && asked.fromSec == null && !asked.targetSec.isNaN() &&
+            at - asked.atMs < MprisModel.ASKED_SEEK_TIMEOUT_MS
+        ) {
+            // No position when it was asked: this first sample is its start, and the seek is
+            // reported once the position moves on from it toward the target.
+            val from = MprisModel.startFromSample(position, at - asked.atMs, playing, now.rate)
+            askedSeek.compareAndSet(asked, AskedSeek(from, asked.targetSec, asked.atMs))
+            false
+        } else if (asked != null) {
             MprisModel.askedSeekDue(asked.fromSec, asked.targetSec, position, at - asked.atMs, playing, now.rate)
                 .also { due -> if (due) askedSeek.compareAndSet(asked, null) }
         } else {

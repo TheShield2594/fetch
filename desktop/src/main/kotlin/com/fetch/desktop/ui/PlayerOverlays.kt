@@ -252,6 +252,11 @@ internal fun PlayerSidePanel(state: AppState, session: PlayerSession, panel: Pla
             }
             CircleIconButton(FetchIcons.Close, "Close", onClick = { session.panel = null }, size = 40.dp)
         }
+        // The audio outputs and the one in use, read once per opening of the Audio panel.
+        val outputs = remember(panel) {
+            if (panel == PlayerPanel.AUDIO) com.fetch.desktop.player.AudioDevices.parse(session.mpv.property("audio-device-list")) else emptyList()
+        }
+        var output by remember(panel) { mutableStateOf(if (panel == PlayerPanel.AUDIO) session.mpv.property("audio-device") ?: "auto" else "auto") }
         ScrollbarBox(listState, Modifier.weight(1f)) {
             LazyColumn(
                 state = listState,
@@ -265,6 +270,19 @@ internal fun PlayerSidePanel(state: AppState, session: PlayerSession, panel: Pla
                         item { PanelHeading(tr("Tracks")) }
                         items(session.mpv.tracks.filter { it.type == "audio" }) { t ->
                             PanelRow(t.label, detail = trackDetail(t), selected = t.selected) { session.mpv.selectAudio(t.id) }
+                        }
+                        // Where the sound goes (#763): mpv's outputs, read when the panel opens.
+                        if (outputs.size > 1) {
+                            item { PanelHeading(tr("Output")) }
+                            items(outputs, key = { it.name }) { device ->
+                                PanelRow(
+                                    if (device.name == "auto") tr("System default") else device.description,
+                                    selected = device.name == output
+                                ) {
+                                    session.mpv.setProperty("audio-device", device.name)
+                                    output = device.name
+                                }
+                            }
                         }
                     }
                     // Grouped and filtered as on TV (PlayerExtrasUi.kt).

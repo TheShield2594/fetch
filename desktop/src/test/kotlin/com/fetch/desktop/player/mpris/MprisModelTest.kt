@@ -138,12 +138,17 @@ class MprisModelTest {
         // A 0.2 s seek: the old position is within tolerance of the target but hasn't moved.
         assertFalse(MprisModel.askedSeekDue(10.0, 10.2, 10.0, elapsedMs = 400, playing = false, rate = 1.0))
         assertTrue(MprisModel.askedSeekDue(10.0, 10.2, 10.2, elapsedMs = 900, playing = false, rate = 1.0))
-        // Without a sample when it was asked, it is reported once at the target.
-        assertFalse(MprisModel.askedSeekDue(null, 10.2, 11.0, elapsedMs = 400, playing = false, rate = 1.0))
-        // ...and not at an old position near the target before the seek has moved.
-        assertFalse(MprisModel.askedSeekDue(null, 10.2, 10.0, elapsedMs = 400, playing = false, rate = 1.0))
+        // Without a sample when it was asked, only the timeout reports it, until the first
+        // sample becomes its start: then 10.0 → 10.05 waits for the move, however small.
+        assertFalse(MprisModel.askedSeekDue(null, 10.05, 10.0, elapsedMs = 400, playing = false, rate = 1.0))
+        assertFalse(MprisModel.askedSeekDue(null, 10.2, 10.2, elapsedMs = 400, playing = false, rate = 1.0))
         assertTrue(MprisModel.askedSeekDue(null, 10.2, 10.0, elapsedMs = 3_000, playing = false, rate = 1.0))
-        assertTrue(MprisModel.askedSeekDue(null, 10.2, 10.2, elapsedMs = 400, playing = false, rate = 1.0))
+        val from = MprisModel.startFromSample(10.0, elapsedMs = 400, playing = false, rate = 1.0)
+        assertEquals(10.0, from, 0.0)
+        assertFalse(MprisModel.askedSeekDue(from, 10.05, 10.0, elapsedMs = 900, playing = false, rate = 1.0))
+        assertTrue(MprisModel.askedSeekDue(from, 10.05, 10.05, elapsedMs = 1_400, playing = false, rate = 1.0))
+        // Playing, the sample is back-dated by what played since the seek was asked.
+        assertEquals(40.0, MprisModel.startFromSample(41.0, elapsedMs = 1_000, playing = true, rate = 1.0), 1e-9)
         // Playing on from the target since it was asked.
         assertTrue(MprisModel.askedSeekDue(10.0, 30.0, 31.1, elapsedMs = 1_000, playing = true, rate = 1.0))
         assertFalse(MprisModel.askedSeekDue(10.0, 30.0, 11.0, elapsedMs = 1_000, playing = true, rate = 1.0))

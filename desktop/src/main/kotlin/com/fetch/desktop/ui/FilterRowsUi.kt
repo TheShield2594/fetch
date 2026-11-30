@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -83,7 +82,10 @@ fun FilterRowsPage(state: AppState) {
     var creating by remember { mutableStateOf(false) }
     val options = filterRowSources(state)
     val labels = options.associate { it.key to it.label }
-    SubPageHeader(tr("Filter rows"), onBack = state::back)
+    // Adding sits in the header, as on every Settings sub-page (#895).
+    SubPageHeader(tr("Filter rows"), onBack = state::back, fillTitle = true) {
+        PrimaryButton("New filter row", icon = FetchIcons.Add, enabled = options.isNotEmpty(), onClick = { creating = true })
+    }
     Text(tr("Home rows narrowed from one source. They show on Home with your other rows."), color = FetchPalette.TextSecondary)
     SettingsSection(null) {
         if (state.filterRows.isEmpty()) SettingsRow("No filter rows yet", "Make one from a media server library or an addon catalog with genres.")
@@ -96,9 +98,6 @@ fun FilterRowsPage(state: AppState) {
                 CircleIconButton(FetchIcons.Delete, "Delete", onClick = { state.deleteFilterRow(row.id) }, size = SettingsIconButtonSize)
             }
         }
-    }
-    Row(Modifier.padding(top = 4.dp)) {
-        PrimaryButton("New filter row", icon = FetchIcons.Add, enabled = options.isNotEmpty(), onClick = { creating = true })
     }
     if (options.isEmpty()) {
         Text(tr("Connect a media server, or install an addon whose catalogs take a genre, to make a filter row."), color = FetchPalette.TextMuted)

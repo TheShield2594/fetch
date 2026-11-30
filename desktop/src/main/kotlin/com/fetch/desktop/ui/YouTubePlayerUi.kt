@@ -106,19 +106,15 @@ internal fun sponsorBlockColor(category: SponsorBlockCategory?): Color = when (c
 }
 
 /**
- * The player's seek bar ([content], its Slider) with a YouTube video's SponsorBlock marks and
- * chapter breaks drawn over the track, and, under the pointer, the storyboard frame and time for
- * that point. Anything else plays with the bar as it is.
+ * The player's seek bar ([content], its Slider) with chapter breaks drawn over the track and,
+ * under the pointer, the time and chapter for that point (#763). A YouTube video adds its
+ * SponsorBlock marks and storyboard frame; anything else uses [fileChapters], mpv's chapters.
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun YouTubeSeekBar(session: PlayerSession, duration: Double, content: @Composable () -> Unit) {
+fun YouTubeSeekBar(session: PlayerSession, duration: Double, fileChapters: List<YouTubeChapter> = emptyList(), content: @Composable () -> Unit) {
     val extras = session.youTubeExtras()
-    if (extras == null) {
-        content()
-        return
-    }
-    val chapters = extras.playerChapters
+    val chapters = extras?.playerChapters ?: fileChapters
     var hoverX by remember { mutableStateOf<Float?>(null) }
     var width by remember { mutableStateOf(0) }
     Box(
@@ -129,7 +125,7 @@ fun YouTubeSeekBar(session: PlayerSession, duration: Double, content: @Composabl
             .onPointerEvent(PointerEventType.Exit) { hoverX = null }
     ) {
         content()
-        SeekBarMarks(extras.marks, chapters, duration, Modifier.matchParentSize())
+        SeekBarMarks(extras?.marks.orEmpty(), chapters, duration, Modifier.matchParentSize())
         val x = hoverX
         if (x != null && duration > 0 && width > 0) {
             val inset = with(androidx.compose.ui.platform.LocalDensity.current) { SeekTrackInset.toPx() }
@@ -137,7 +133,7 @@ fun YouTubeSeekBar(session: PlayerSession, duration: Double, content: @Composabl
             val positionMs = (fraction * duration * 1000).toLong()
             SeekPreviewAbove(x, Modifier.matchParentSize()) {
                 SeekPreview(
-                    storyboard = extras.storyboard,
+                    storyboard = extras?.storyboard,
                     positionMs = positionMs,
                     durationMs = (duration * 1000).toLong(),
                     chapter = YouTubeChapters.at(chapters, positionMs)?.title?.takeIf { it.isNotBlank() }

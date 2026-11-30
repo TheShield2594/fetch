@@ -2552,6 +2552,7 @@ class AppState(
         if (alternatives.isNotEmpty() || !sameTitle) session.sources = alternatives
         if (!sameTitle) session.addonSubtitles = null
         session.upNextDismissed = false
+        session.resumedFromSec = resume?.toDoubleOrNull()?.takeIf { it > 0 }
         upNextCancelledFor = null
         // Autoplay on or off: the card, the Next button and N offer the next episode; only
         // autoplay starts it by itself (#764).

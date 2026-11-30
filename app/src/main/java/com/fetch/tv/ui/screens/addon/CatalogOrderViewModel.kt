@@ -136,9 +136,9 @@ class CatalogOrderViewModel @Inject constructor(
     }
 
     /**
-     * When followAddonsOrder is enabled, collections jump between addon boundaries.
-     * Moving up means jumping above the previous addon block (all catalogs from one addon).
-     * Moving down means jumping below the next addon block.
+     * When followAddonsOrder is enabled, collections and built-in rows (free rows) move between
+     * addon boundaries: past a neighbouring free row one step at a time, and past a whole addon
+     * block (all catalogs from one addon) in one jump. See [freeRowMoveTarget].
      */
     private fun moveCollectionBetweenAddons(key: String, direction: Int) {
         if (!isFreeHomeRowKey(key)) return
@@ -148,52 +148,13 @@ class CatalogOrderViewModel @Inject constructor(
         if (currentIndex == -1) return
 
         val currentKeys = items.map { it.key }
-
-        val newIndex: Int
-        if (direction < 0) {
-            // Moving up: find the start of the previous addon block
-            // Skip any adjacent collections above
-            var scanIdx = currentIndex - 1
-            while (scanIdx >= 0 && isFreeHomeRowKey(currentKeys[scanIdx])) {
-                scanIdx--
-            }
-            if (scanIdx < 0) return // already at top
-
-            // scanIdx is now pointing at an addon catalog. Find the start of its addon block.
-            val targetAddonName = items[scanIdx].addonName
-            while (scanIdx > 0 && !isFreeHomeRowKey(currentKeys[scanIdx - 1]) &&
-                items[scanIdx - 1].addonName == targetAddonName) {
-                scanIdx--
-            }
-            newIndex = scanIdx
-        } else {
-            // Moving down: find the end of the next addon block
-            var scanIdx = currentIndex + 1
-            while (scanIdx < currentKeys.size && isFreeHomeRowKey(currentKeys[scanIdx])) {
-                scanIdx++
-            }
-            if (scanIdx >= currentKeys.size) return // already at bottom
-
-            // scanIdx is now pointing at an addon catalog. Find the end of its addon block.
-            val targetAddonName = items[scanIdx].addonName
-            while (scanIdx < currentKeys.lastIndex && !isFreeHomeRowKey(currentKeys[scanIdx + 1]) &&
-                items[scanIdx + 1].addonName == targetAddonName) {
-                scanIdx++
-            }
-            newIndex = scanIdx
-        }
-
-        if (newIndex == currentIndex) return
+        val newIndex = freeRowMoveTarget(currentKeys, items.map { it.addonName }, currentIndex, direction) ?: return
 
         val reordered = currentKeys.toMutableList().apply {
             removeAt(currentIndex)
-            // After removal, if target is after current position, shift index by -1
-            val insertAt = if (direction < 0) {
-                newIndex
-            } else {
-                newIndex // currentIndex < newIndex, after removal target shifts by -1, but we want AFTER the block
-            }
-            add(insertAt, key)
+            // Moving down, the target is the last row passed: after removal it sits one place
+            // earlier, so inserting at newIndex lands just after it.
+            add(newIndex, key)
         }
 
         viewModelScope.launch {
@@ -384,6 +345,7 @@ class CatalogOrderViewModel @Inject constructor(
             effectiveOrder = withBuiltInHomeRows(savedValid + missing)
         }
 
+        val orderAddonNames = effectiveOrder.map { availableMap[it]?.addonName.orEmpty() }
         return effectiveOrder.mapIndexedNotNull { index, key ->
             val entry = availableMap[key] ?: return@mapIndexedNotNull null
             val displayName = customTitles[key]?.takeIf { it.isNotBlank() } ?: entry.catalogName
@@ -393,8 +355,9 @@ class CatalogOrderViewModel @Inject constructor(
             val canMoveDown: Boolean
             if (followAddonsOrder) {
                 if (isCollection) {
-                    canMoveUp = index > 0
-                    canMoveDown = index < effectiveOrder.lastIndex
+                    // Exactly the moves moveCollectionBetweenAddons can make (#815).
+                    canMoveUp = freeRowMoveTarget(effectiveOrder, orderAddonNames, index, -1) != null
+                    canMoveDown = freeRowMoveTarget(effectiveOrder, orderAddonNames, index, 1) != null
                 } else {
                     canMoveUp = false
                     canMoveDown = false
@@ -565,3 +528,27 @@ private data class CatalogOrderEntry(
     val typeLabel: String,
     val builtInRow: HomeBuiltInRow? = null
 )
+
+/**
+ * Where a free row (a collection or a built-in row, #815) at [index] of [keys] lands when moved by
+ * [direction] with "Follow addon order" on, or null when it can't move that way. A neighbouring
+ * free row is passed one step at a time, so two free rows side by side can swap; otherwise the
+ * row jumps past the whole neighbouring addon block ([addonNames] gives each key's addon).
+ * The returned index is for inserting the row after removing it from [index].
+ */
+internal fun freeRowMoveTarget(keys: List<String>, addonNames: List<String>, index: Int, direction: Int): Int? {
+    if (index !in keys.indices || direction == 0) return null
+    val neighbour = index + direction
+    if (neighbour !in keys.indices) return null
+    if (isFreeHomeRowKey(keys[neighbour])) return neighbour
+
+    // The neighbour is an addon catalog: pass its whole block.
+    val addon = addonNames.getOrNull(neighbour)
+    var scan = neighbour
+    while (true) {
+        val next = scan + direction
+        if (next !in keys.indices || isFreeHomeRowKey(keys[next]) || addonNames.getOrNull(next) != addon) break
+        scan = next
+    }
+    return scan
+}

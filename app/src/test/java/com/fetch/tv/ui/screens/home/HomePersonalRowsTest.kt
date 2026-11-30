@@ -56,8 +56,8 @@ class HomePersonalRowsTest {
         )
     )
 
-    private fun preview(id: String, imdbId: String? = null) = MetaPreview(
-        id = id, type = ContentType.MOVIE, rawType = "movie", name = id, poster = null,
+    private fun preview(id: String, imdbId: String? = null, type: ContentType = ContentType.MOVIE) = MetaPreview(
+        id = id, type = type, rawType = type.toApiString(), name = id, poster = null,
         posterShape = PosterShape.POSTER, background = null, logo = null, description = null,
         releaseInfo = null, imdbRating = null, genres = emptyList(), imdbId = imdbId
     )
@@ -199,11 +199,11 @@ class HomePersonalRowsTest {
     fun `because you watched skips titles already in continue watching`() = runBlocking {
         val cw = listOf(inProgress("tt1"), nextUp("tt2", released = now))
         val ids = continueWatchingTitleIds(cw) { id, _ -> mapOf("tt1" to "101", "tt2" to "tmdb:202")[id] }
-        assertEquals(setOf("tt1", "tmdb:101", "tt2", "tmdb:202"), ids)
+        assertEquals(setOf("tt1", "tmdb:movie:101", "tt2", "tmdb:series:202"), ids)
 
         val rows = listOf(
             row("a", preview("tmdb:101"), preview("tmdb:300")),
-            row("b", preview("tmdb:202")),
+            row("b", preview("tmdb:202", type = ContentType.SERIES)),
             row("c", preview("tmdb:400", imdbId = "tt1"), preview("tmdb:500"))
         )
         val result = withoutTitles(rows, ids)
@@ -212,6 +212,104 @@ class HomePersonalRowsTest {
         assertEquals(listOf("tmdb:500"), result[1].items.map { it.id })
         // Nothing to skip leaves the rows as they were.
         assertTrue(withoutTitles(rows, emptySet()) === rows)
+    }
+
+    @Test
+    fun `a tmdb exclusion needs the same media type`() = runBlocking {
+        // A show in Continue Watching shares its TMDB number with an unrelated movie.
+        val cw = listOf(nextUp("tt-show", released = now), inProgress("tmdb:77", type = "movie"))
+        val ids = continueWatchingTitleIds(cw) { id, _ -> if (id == "tt-show") "101" else null }
+        assertEquals(setOf("tt-show", "tmdb:series:101", "tmdb:movie:77"), ids)
+
+        val rows = listOf(
+            row(
+                "a",
+                preview("tmdb:101"),
+                preview("tmdb:101", type = ContentType.SERIES),
+                preview("tmdb:77"),
+                preview("tmdb:77", type = ContentType.SERIES)
+            )
+        )
+        val kept = withoutTitles(rows, ids).single().items.map { it.id to it.type }
+        assertEquals(listOf("tmdb:101" to ContentType.MOVIE, "tmdb:77" to ContentType.SERIES), kept)
+        assertEquals("tmdb:series:5", tmdbExclusionKey("tmdb:5", "tv"))
+        assertEquals("tmdb:movie:5", tmdbExclusionKey("5", "movie"))
+    }
+
+    // --- Watchlist cap ---
+
+    @Test
+    fun `the watchlist cap counts only titles the profile may see`() {
+        // The newest titles are hidden by the profile's limits; older allowed ones fill the row.
+        val watchlist = watchlistEntries(
+            (1..6).map { entry("t$it", listedAt = it.toLong()) }, emptyList(), LibrarySourceMode.LOCAL, max = Int.MAX_VALUE
+        )
+        val hidden = setOf("t6", "t5")
+        val row = homeWatchlistRowEntries(
+            watchlist = watchlist,
+            allowed = { list -> list.filterNot { it.id in hidden } },
+            kidsHome = false,
+            approvedTitlesOnly = false,
+            isApproved = { true },
+            max = 3
+        )
+        assertEquals(listOf("t4", "t3", "t2"), row.map { it.id })
+
+        // A kids Home in approved-only mode caps after the approval check too.
+        val kidsRow = homeWatchlistRowEntries(
+            watchlist = watchlist,
+            allowed = { it },
+            kidsHome = true,
+            approvedTitlesOnly = true,
+            isApproved = { it.id in setOf("t1", "t2") },
+            max = 3
+        )
+        assertEquals(listOf("t2", "t1"), kidsRow.map { it.id })
+    }
+
+    // --- Built-in rows as content ---
+
+    @Test
+    fun `a built-in row counts as content only when it has titles`() {
+        val withWatchlist = builtInRowsWithContent(watchlistEntries = listOf(entry("t1")), newEpisodeItems = emptyList())
+        assertEquals(setOf(HomeBuiltInRow.WATCHLIST), withWatchlist)
+
+        val order = listOf(HomeRow.BuiltIn(HomeBuiltInRow.WATCHLIST), HomeRow.BuiltIn(HomeBuiltInRow.NEW_EPISODES))
+        assertTrue(order.hasBuiltInRowContent(withWatchlist))
+        assertFalse(order.hasBuiltInRowContent(emptySet()))
+        // Turned off: not in the order, so nothing is drawn.
+        assertFalse(listOf<HomeRow>(HomeRow.BuiltIn(HomeBuiltInRow.NEW_EPISODES)).hasBuiltInRowContent(withWatchlist))
+
+        val nothingElse = HomeDrawableContent(
+            hasCatalogItems = false, hasCatalogRowsBesidePlaceholders = false, hasCollections = false,
+            hasContinueWatching = false, hasPendingContinueWatchingRemoval = false
+        )
+        assertFalse(nothingElse.any)
+        assertTrue(nothingElse.copy(hasBuiltInRows = order.hasBuiltInRowContent(withWatchlist)).any)
+    }
+
+    // --- New episodes without Continue Watching ---
+
+    @Test
+    fun `new episodes reads the episodes even with continue watching turned off`() {
+        val items = listOf(nextUp("show", released = now - day), inProgress("film"))
+        val input = ContinueWatchingPosterInput(
+            enabled = false, pattern = "", screens = emptySet(),
+            continueWatchingItems = items, upcomingItems = emptyList()
+        )
+        val marked = { list: List<ContinueWatchingItem>, _: String -> list }
+        val off = continueWatchingPosterOverlay(input, marked)
+        assertTrue(off.continueWatchingItems.isEmpty())
+        assertEquals(items, off.allContinueWatchingItems)
+        assertEquals(
+            listOf("show"),
+            newEpisodeItems(off.allContinueWatchingItems + off.allUpcomingItems, now).map { it.info.contentId }
+        )
+
+        // With the row on, the shown and the underlying lists are the same, as before.
+        val on = continueWatchingPosterOverlay(input.copy(enabled = true), marked)
+        assertEquals(items, on.continueWatchingItems)
+        assertEquals(on.continueWatchingItems, on.allContinueWatchingItems)
     }
 
     // --- Row order and sync ---

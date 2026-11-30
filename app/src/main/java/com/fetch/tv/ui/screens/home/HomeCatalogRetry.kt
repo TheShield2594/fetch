@@ -69,11 +69,13 @@ internal data class HomeDrawableContent(
     val hasCollections: Boolean,
     val hasContinueWatching: Boolean,
     /** A Continue Watching card held for Undo, so Home keeps the Undo banner (#816). */
-    val hasPendingContinueWatchingRemoval: Boolean
+    val hasPendingContinueWatchingRemoval: Boolean,
+    /** A built-in row (Watchlist, New episodes; #815) with titles; see [hasBuiltInRowContent]. */
+    val hasBuiltInRows: Boolean = false
 ) {
     val any: Boolean
         get() = hasCatalogItems || hasCatalogRowsBesidePlaceholders || hasCollections || hasContinueWatching ||
-            hasPendingContinueWatchingRemoval
+            hasPendingContinueWatchingRemoval || hasBuiltInRows
 }
 
 /** Delays before each automatic retry of a failed Home row; none after the last. */

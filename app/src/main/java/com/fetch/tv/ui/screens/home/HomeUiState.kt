@@ -77,6 +77,11 @@ data class HomeUiState(
     val heroEnrichmentEnabled: Boolean = false,
     val startupAuthNotice: StartupAuthNotice? = null,
     val homeRows: List<HomeRow> = emptyList(),
+    /**
+     * The built-in rows (#815) that have titles to show right now; see [builtInRowsWithContent].
+     * A [HomeRow.BuiltIn] in [homeRows] is only a slot and counts as content only when listed here.
+     */
+    val builtInRowsWithContent: Set<com.fetch.tv.domain.model.HomeBuiltInRow> = emptySet(),
     /** "Because you watched" rows, shown after Continue Watching and pinned collections. */
     val becauseYouWatchedRows: List<CatalogRow> = emptyList(),
     val customPosterUrlPattern: String = "",

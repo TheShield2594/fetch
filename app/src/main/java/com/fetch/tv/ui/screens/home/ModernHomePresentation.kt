@@ -587,11 +587,41 @@ internal fun buildCarouselRowLookups(carouselRows: List<HomeRowModel>): Carousel
     )
 }
 
+/**
+ * Whether the built-in row [kind] (#815) has titles to show. The one rule for it: the
+ * presentation leaves an empty one out, and Home's content checks (the load error, the empty
+ * state) count a built-in row only when this holds.
+ */
+internal fun hasBuiltInContent(
+    kind: com.fetch.tv.domain.model.HomeBuiltInRow,
+    watchlistEntries: List<com.fetch.tv.domain.model.LibraryEntry>,
+    newEpisodeItems: List<ContinueWatchingItem.NextUp>
+): Boolean = when (kind) {
+    com.fetch.tv.domain.model.HomeBuiltInRow.WATCHLIST -> watchlistEntries.isNotEmpty()
+    com.fetch.tv.domain.model.HomeBuiltInRow.NEW_EPISODES -> newEpisodeItems.isNotEmpty()
+}
+
 internal fun ModernHomePresentationInput.hasBuiltInContent(kind: com.fetch.tv.domain.model.HomeBuiltInRow): Boolean =
-    when (kind) {
-        com.fetch.tv.domain.model.HomeBuiltInRow.WATCHLIST -> watchlistEntries.isNotEmpty()
-        com.fetch.tv.domain.model.HomeBuiltInRow.NEW_EPISODES -> newEpisodeItems.isNotEmpty()
+    hasBuiltInContent(kind, watchlistEntries, newEpisodeItems)
+
+/** The built-in rows with titles to show, for [HomeUiState.builtInRowsWithContent]. */
+internal fun builtInRowsWithContent(
+    watchlistEntries: List<com.fetch.tv.domain.model.LibraryEntry>,
+    newEpisodeItems: List<ContinueWatchingItem.NextUp>
+): Set<com.fetch.tv.domain.model.HomeBuiltInRow> =
+    com.fetch.tv.domain.model.HomeBuiltInRow.entries.filterTo(mutableSetOf()) {
+        hasBuiltInContent(it, watchlistEntries, newEpisodeItems)
     }
+
+internal fun ModernHomePresentationInput.builtInRowsWithContent(): Set<com.fetch.tv.domain.model.HomeBuiltInRow> =
+    builtInRowsWithContent(watchlistEntries, newEpisodeItems)
+
+/**
+ * Whether [this] Home order holds a built-in row with titles ([withContent]): such a row is
+ * drawn, so Home has content even with no catalog or collection (#815).
+ */
+internal fun List<HomeRow>.hasBuiltInRowContent(withContent: Set<com.fetch.tv.domain.model.HomeBuiltInRow>): Boolean =
+    withContent.isNotEmpty() && any { it is HomeRow.BuiltIn && it.kind in withContent }
 
 /** The catalog row as a Top 10: its first [TOP_TEN_SIZE] titles, no paging, ranked on screen. */
 internal fun HomeRowModel.asTopTen(label: String): HomeRowModel = copy(

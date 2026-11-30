@@ -3268,7 +3268,7 @@
     <string name="home_row_new_episodes_aired_yesterday">Aired yesterday</string>
     <string name="home_row_new_episodes_aired_on">Aired %1$s</string>
     <string name="home_row_top_ten">Top 10</string>
-    <string name="home_row_top_ten_rank">Number %1$d</string>
+    <string name="home_row_top_ten_card_label">Number %1$d, %2$s</string>
     <string name="customise_home_builtin_watchlist_sub">Built-in row: your watchlist, most recently added first</string>
     <string name="customise_home_builtin_new_episodes_sub">Built-in row: episodes of shows you follow that came out in the last 7 days and you haven\'t watched</string>
     <string name="catalog_order_chart">Top 10</string>

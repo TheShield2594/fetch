@@ -223,14 +223,18 @@ class HomeViewModel @Inject constructor(
                 libraryRepository.libraryItems,
                 libraryRepository.listTabs,
                 libraryRepository.sourceMode
-            ) { entries, tabs, mode -> watchlistEntries(entries, tabs, mode) },
+            ) { entries, tabs, mode -> watchlistEntries(entries, tabs, mode, max = Int.MAX_VALUE) },
             parentalControls.filterRevision,
             parentalControls.activeRestrictions.map { it.isKidsProfile }.distinctUntilChanged()
         ) { entries, revision, kidsHome ->
-            val allowed = parentalControls.filterAllowed(entries) { it.toMetaPreview().certificationQuery() }
-            personalRowItems(allowed, kidsHome, revision.approvedTitlesOnly) {
-                parentalControls.isAllowed(it.toMetaPreview().certificationQuery())
-            }
+            // Filtered before the cap, so hidden titles don't crowd out older allowed ones.
+            homeWatchlistRowEntries(
+                watchlist = entries,
+                allowed = { list -> parentalControls.filterAllowed(list) { it.toMetaPreview().certificationQuery() } },
+                kidsHome = kidsHome,
+                approvedTitlesOnly = revision.approvedTitlesOnly,
+                isApproved = { parentalControls.isAllowed(it.toMetaPreview().certificationQuery()) }
+            )
         }
             .onStart { emit(emptyList()) }
             .distinctUntilChanged()

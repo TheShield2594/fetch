@@ -638,8 +638,10 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
     // Only rows Home can draw count: a catalog that loaded empty is not on screen, so it must not
     // hide the error and Retry when the others failed (#798). Placeholders, collections and
     // approved rows are all in computedHomeRows.
-    // A built-in row is only a slot and may well be empty, so it doesn't count either.
-    val hasContent = computedHomeRows.any { it !is HomeRow.BuiltIn } || displayRows.any { it.items.isNotEmpty() }
+    // A built-in row (#815) is only a slot: it counts when it has titles to show.
+    val hasContent = computedHomeRows.any { it !is HomeRow.BuiltIn } ||
+        computedHomeRows.hasBuiltInRowContent(_uiState.value.builtInRowsWithContent) ||
+        displayRows.any { it.items.isNotEmpty() }
 
     _uiState.update { state ->
         // With nothing to show once every load has settled, a failed catalog means the load

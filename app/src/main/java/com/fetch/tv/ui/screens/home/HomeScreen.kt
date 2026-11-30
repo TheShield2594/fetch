@@ -221,7 +221,8 @@ fun HomeScreen(
             uiState.homeRows.any { it is HomeRow.PlaceholderCatalog },
         hasCollections = hasCollectionContent,
         hasContinueWatching = uiState.continueWatchingEnabled && uiState.continueWatchingItems.isNotEmpty(),
-        hasPendingContinueWatchingRemoval = pendingCwRemovalForLayer != null
+        hasPendingContinueWatchingRemoval = pendingCwRemovalForLayer != null,
+        hasBuiltInRows = uiState.homeRows.hasBuiltInRowContent(uiState.builtInRowsWithContent)
     )
     val hasAnyContent = drawableContent.any
     // The load error with Retry replaces Home only when nothing can be drawn.

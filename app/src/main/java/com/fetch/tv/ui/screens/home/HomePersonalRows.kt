@@ -6,6 +6,7 @@ import com.fetch.tv.domain.model.HomeBuiltInRow
 import com.fetch.tv.domain.model.LibraryEntry
 import com.fetch.tv.domain.model.LibraryListTab
 import com.fetch.tv.domain.model.LibrarySourceMode
+import com.fetch.tv.domain.model.MetaPreview
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
@@ -50,6 +51,20 @@ internal fun watchlistEntries(
         .sortedByDescending { it.listedAt }
         .take(max)
 }
+
+/**
+ * The Watchlist row's titles: [watchlist] (newest first, uncapped) through the profile's limits
+ * ([allowed]) and the personal-row rule ([personalRowItems]), then the first [max]. Capping last
+ * means a title the profile may not see never takes the place of an older one it may.
+ */
+internal fun homeWatchlistRowEntries(
+    watchlist: List<LibraryEntry>,
+    allowed: (List<LibraryEntry>) -> List<LibraryEntry>,
+    kidsHome: Boolean,
+    approvedTitlesOnly: Boolean,
+    isApproved: (LibraryEntry) -> Boolean,
+    max: Int = HOME_WATCHLIST_MAX_ITEMS
+): List<LibraryEntry> = personalRowItems(allowed(watchlist), kidsHome, approvedTitlesOnly, isApproved).take(max)
 
 /**
  * New episodes: the next unwatched episode of each followed show, when it aired within
@@ -131,8 +146,21 @@ private fun ContinueWatchingItem.titleIdAndType(): Pair<String, String> = when (
 }
 
 /**
+ * The key a TMDB-numbered title is excluded by: TMDB numbers movies and shows separately, so the
+ * media type is part of it and a movie never matches a show with the same number.
+ */
+internal fun tmdbExclusionKey(tmdbId: String, type: String?): String {
+    val media = when (type?.trim()?.lowercase()) {
+        "series", "tv", "show" -> "series"
+        else -> "movie"
+    }
+    return "tmdb:$media:${tmdbId.removePrefix("tmdb:")}"
+}
+
+/**
  * Every id the titles in Continue Watching may go by in a recommendation row: their own ids, and
- * the TMDB id ([tmdbIdFor], which may look it up) as Because you watched names its titles.
+ * the TMDB id ([tmdbIdFor], which may look it up) as Because you watched names its titles. TMDB
+ * ids are kept with their media type ([tmdbExclusionKey]); other ids (IMDb, addon ids) as they are.
  */
 internal suspend fun continueWatchingTitleIds(
     items: List<ContinueWatchingItem>,
@@ -140,17 +168,29 @@ internal suspend fun continueWatchingTitleIds(
 ): Set<String> {
     val ids = LinkedHashSet<String>()
     items.map { it.titleIdAndType() }.distinct().forEach { (id, type) ->
-        ids += id
-        tmdbIdFor(id, type)?.takeIf { it.isNotBlank() }?.let { ids += "tmdb:${it.removePrefix("tmdb:")}" }
+        ids += if (id.startsWith("tmdb:")) tmdbExclusionKey(id, type) else id
+        tmdbIdFor(id, type)?.takeIf { it.isNotBlank() }?.let { ids += tmdbExclusionKey(it, type) }
     }
     return ids
 }
 
-/** [rows] without the titles in [excludedIds] (by id or IMDb id), dropping a row left empty. */
+private fun MetaPreview.isExcludedBy(excludedIds: Set<String>): Boolean {
+    val ownIdMatches = if (id.startsWith("tmdb:")) {
+        tmdbExclusionKey(id, rawType.ifBlank { type.toApiString() }) in excludedIds
+    } else {
+        id in excludedIds
+    }
+    return ownIdMatches || imdbId?.let { it in excludedIds } == true
+}
+
+/**
+ * [rows] without the titles in [excludedIds] (by id, a TMDB id only with the same media type, or
+ * IMDb id), dropping a row left empty.
+ */
 internal fun withoutTitles(rows: List<CatalogRow>, excludedIds: Set<String>): List<CatalogRow> {
     if (excludedIds.isEmpty()) return rows
     return rows.mapNotNull { row ->
-        val kept = row.items.filterNot { item -> item.id in excludedIds || item.imdbId?.let { it in excludedIds } == true }
+        val kept = row.items.filterNot { item -> item.isExcludedBy(excludedIds) }
         when {
             kept.isEmpty() -> null
             kept.size == row.items.size -> row

@@ -19,15 +19,9 @@ const expansion = expandPublicUrlEnv(env, NAMES);
 const summary = describeExpansion(expansion, env);
 if (summary) console.error(summary);
 for (const warning of expansion.warnings) console.error(`WARNING: ${warning}`);
-const missing = NAMES.filter((name) => !env[name]);
-if (missing.length > 0) {
-  console.error(
-    `WARNING: ${missing.join(" and ")} could not be worked out (no FETCH_PUBLIC_URL). Behind a reverse proxy ` +
-      "the page still finds the API at /api and the add-on at /addon, but on the plain LAN layout (website on " +
-      ":7002) browsers will block them on :7000/:7001. Set FETCH_PUBLIC_URL in .env to the address you open " +
-      "the website at."
-  );
-}
+// Nothing to warn about when neither is set: the page then uses /api and /addon
+// on its own origin, which this container's server passes to the api and addon
+// services (#790), so every layout works without them.
 
 // Single-quoted for sh, with any ' closed, escaped and reopened.
 const quote = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;

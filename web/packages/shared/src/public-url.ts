@@ -242,17 +242,20 @@ export function describeExpansion(expansion: PublicUrlExpansion, env: Env): stri
 
 /**
  * The browser-side fallback when the web container was given no API address:
- * the same two layouts, read from the page's own location.
+ * `/api` and `/addon` on the page's own origin, in every layout.
+ *
+ * Behind a reverse proxy those paths are the proxy's routes; on the plain LAN
+ * layout (the page on :7002) the web container answers them itself and passes
+ * them on to the api and addon services (#790). Either way the page's API is
+ * same-origin, which the Content-Security-Policy's `'self'` covers without the
+ * container having to know the address people open it at. An address that was
+ * configured — VITE_API_BASE/VITE_ADDON_BASE, or what FETCH_PUBLIC_URL derives —
+ * is used instead; that choice is the caller's (src/api/runtime.ts).
  */
-export function defaultBasesForLocation(location: { protocol: string; hostname: string; port: string; origin: string }): {
+export function defaultBasesForLocation(location: { origin: string }): {
   api: string;
   addon: string;
 } {
-  if (location.port === WEB_PORT) {
-    return {
-      api: `${location.protocol}//${location.hostname}:${API_PORT}`,
-      addon: `${location.protocol}//${location.hostname}:${ADDON_PORT}`,
-    };
-  }
-  return { api: `${location.origin}/api`, addon: `${location.origin}/addon` };
+  const origin = stripTrailingSlash(location.origin);
+  return { api: `${origin}/api`, addon: `${origin}/addon` };
 }

@@ -340,6 +340,21 @@ describe("offline navigation", () => {
     expect(navigationRoute()?.match(navigation("https://fetch.example/api/health"))).toBeFalsy();
   });
 
+  it("leaves this origin's /api and /addon to the web container's proxy, whatever base it knows", async () => {
+    // The web container answers both paths itself (#790), so the add-on's
+    // manifest link opened in a tab has to reach the add-on, not the shell —
+    // including before the worker has learned any base.
+    await loadWorker(null);
+    const here = (path: string) => navigation(new URL(path, self.location.origin).href);
+
+    expect(navigationRoute()?.match(here("/addon/u/p1/key/manifest.json"))).toBeFalsy();
+    expect(navigationRoute()?.match(here("/addon"))).toBeFalsy();
+    expect(navigationRoute()?.match(here("/api/health"))).toBeFalsy();
+    // A route that merely starts with the same letters is still the app's.
+    expect(navigationRoute()?.match(here("/addons-help"))).toBeTruthy();
+    expect(navigationRoute()?.match(here("/settings"))).toBeTruthy();
+  });
+
   it("does not intercept the app's own fetches", async () => {
     await loadWorker("https://fetch.example/api");
 

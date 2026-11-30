@@ -52,14 +52,28 @@ const navShortcuts = () =>
 // var.
 //
 // Dev and preview only, and deliberately not documented as a deployment
-// setting: the production `web` image serves the built bundle with `serve`,
-// which has no host allowlist to hand this to, so a variable plumbed through
-// compose would have been a control that isn't there. Host filtering in a
-// deployment belongs to whatever reverse proxy terminates the request.
+// setting: the production `web` image serves the built bundle with
+// scripts/server.mjs, which has no host allowlist to hand this to, so a
+// variable plumbed through compose would have been a control that isn't there.
+// Host filtering in a deployment belongs to whatever reverse proxy terminates
+// the request.
 const allowedHosts = (process.env.ALLOWED_HOSTS ?? "")
   .split(",")
   .map((host) => host.trim())
   .filter(Boolean);
+
+// Unconfigured, the page calls /api and /addon on its own origin, which the
+// production image's server passes to the api and addon services (#790). The
+// dev and preview servers do the same, to a stack running on this machine
+// unless told otherwise. `Host` is passed through (no changeOrigin), as the
+// production server does, so the API's same-host CSRF check still holds.
+//
+// Anchored patterns rather than plain prefixes, which Vite matches with a bare
+// startsWith: "/api" would also claim an app route such as /apiary.
+const serviceProxy = {
+  "^/api(?:[/?]|$)": { target: process.env.FETCH_API_UPSTREAM || "http://localhost:7000", xfwd: true },
+  "^/addon(?:[/?]|$)": { target: process.env.FETCH_ADDON_UPSTREAM || "http://localhost:7001", xfwd: true },
+};
 
 export default defineConfig({
   define: {
@@ -162,11 +176,13 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     port: 7002,
+    proxy: serviceProxy,
     ...(allowedHosts.length > 0 ? { allowedHosts } : {})
   },
   preview: {
     host: "0.0.0.0",
     port: 7002,
+    proxy: serviceProxy,
     ...(allowedHosts.length > 0 ? { allowedHosts } : {})
   }
 });

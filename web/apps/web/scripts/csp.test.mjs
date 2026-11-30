@@ -60,13 +60,12 @@ describe("connect-src", () => {
     expect(connectSrc).not.toContain("https://evil.tld");
   });
 
-  it("falls back to the same defaults api.ts uses when the env vars are unset", () => {
-    expect(withoutImageCdns(buildConnectSrc())).toBe(
-      "'self' http://localhost:7000 http://localhost:7001"
-    );
-    expect(withoutImageCdns(buildConnectSrc({ apiBase: "", addonBase: "   " }))).toBe(
-      "'self' http://localhost:7000 http://localhost:7001"
-    );
+  // Unconfigured, the page calls /api and /addon on its own origin, which the
+  // web container proxies (#790) — so nothing beyond 'self' is needed, and the
+  // old localhost:7000/7001 fallback would only widen the policy.
+  it("allows only the page's own origin when the env vars are unset", () => {
+    expect(withoutImageCdns(buildConnectSrc())).toBe("'self'");
+    expect(withoutImageCdns(buildConnectSrc({ apiBase: "", addonBase: "   " }))).toBe("'self'");
   });
 
   it("adds the Sentry ingest origin only when a DSN is configured", () => {
@@ -91,9 +90,7 @@ describe("connect-src", () => {
   });
 
   it("ignores a malformed base rather than emitting it into the header", () => {
-    expect(withoutImageCdns(buildConnectSrc({ apiBase: "not a url" }))).toBe(
-      "'self' http://localhost:7000 http://localhost:7001"
-    );
+    expect(withoutImageCdns(buildConnectSrc({ apiBase: "not a url" }))).toBe("'self'");
   });
 
   it("keeps a wildcard host, which is a real origin", () => {

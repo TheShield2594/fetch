@@ -21,7 +21,7 @@ printf '{"service":"web","api":%s}\n' "$API_BASE_JSON" > /app/dist/fetch-server.
 
 # The CSP's connect-src names the API/addon/Sentry origins this container was
 # configured with, so it is rendered here for the same reason config.js is —
-# those values only exist at container start.
-node /app/scripts/render-serve-json.mjs /app/serve.template.json /app/dist/serve.json
+# those values only exist at container start. scripts/server.mjs reads it.
+node /app/scripts/render-serve-json.mjs /app/serve.template.json /app/serve.json /app/dist/index.html
 
 exec "$@"

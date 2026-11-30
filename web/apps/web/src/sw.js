@@ -222,8 +222,16 @@ const isCacheableApiUrl = (url) => {
 // A same-origin API sits under a path on this origin, so opening one of its URLs
 // in a tab is a navigation the shell must not answer — a self-hoster checking
 // /api/health through their proxy should get the API's reply, not the app.
+//
+// /api and /addon on this origin are never the app either, whatever base the
+// worker has learned: the web container's own server hands both to their
+// services (#790), so the add-on's manifest link opened in a tab must reach the
+// add-on rather than the shell.
+const SAME_ORIGIN_SERVICE_PATH_RE = /^\/(?:api|addon)(?:\/|$)/;
+
 const isApiNavigation = (url) =>
-  Boolean(apiBase) && url.href.startsWith(apiBase) && url.href.slice(apiBase.length).startsWith("/");
+  (url.origin === self.location.origin && SAME_ORIGIN_SERVICE_PATH_RE.test(url.pathname)) ||
+  (Boolean(apiBase) && url.href.startsWith(apiBase) && url.href.slice(apiBase.length).startsWith("/"));
 
 // Kept in sync with API_CACHE_NAME in api.ts, which deletes this cache
 // directly on sign-out — the page can't count on a controlling service worker

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Renders dist/serve.json (the config `serve` reads for its response headers)
-// from serve.template.json, filling in a `connect-src` scoped to the origins
+// Renders serve.json (the response headers scripts/server.mjs sends with every
+// static file — the format is the one `serve` read, which this container used
+// to run) from serve.template.json, filling in a `connect-src` scoped to the origins
 // this container was actually configured to talk to, and a `script-src` that
 // names the built page's inline script by hash.
 //
@@ -10,15 +11,15 @@
 // script-src hashes are here for a related reason: they describe the built
 // HTML, which the template cannot know either.
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
 import { buildConnectSrc, buildScriptSrc, renderServeConfig } from "./csp.mjs";
 
 const [
   templatePath = "/app/serve.template.json",
-  outputPath = "/app/dist/serve.json",
-  // The page whose inline scripts get hashed — a sibling of the output by
-  // default, since both live in dist/.
-  htmlPath = resolve(dirname(outputPath), "index.html"),
+  // Outside dist/, unlike under `serve` (which read it from the directory it
+  // served), so it is no longer downloadable as /serve.json.
+  outputPath = "/app/serve.json",
+  // The page whose inline scripts get hashed.
+  htmlPath = "/app/dist/index.html",
 ] = process.argv.slice(2);
 
 const connectSrc = buildConnectSrc({

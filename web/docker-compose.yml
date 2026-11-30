@@ -16,7 +16,11 @@
 # behind a reverse proxy). Each service derives the API, add-on and website
 # URLs it needs from it at start and logs what it derived. The per-URL
 # variables below (FETCH_API_PUBLIC, VITE_API_BASE, …) still override it; left
-# unset, they default to empty, never to an example address.
+# unset, they default to empty, never to an example address. The website works
+# without any of them: the web service answers /api and /addon itself and
+# passes them to the api and addon services, so the page reaches both on its
+# own address. FETCH_PUBLIC_URL is still what invite links, QR codes, Trakt's
+# redirect and notification links are built from.
 
 x-logging: &default-logging
   driver: json-file
@@ -312,6 +316,11 @@ services:
   web:
     image: ghcr.io/theshield2594/fetch-web:${FETCH_IMAGE_TAG:-latest}
     environment:
+      # Where the web service sends /api and /addon, which it answers on the
+      # website's own address so the page never needs another origin. Only
+      # change them if you rename the api or addon service or run it elsewhere.
+      FETCH_API_UPSTREAM: ${FETCH_API_UPSTREAM:-http://api:7000}
+      FETCH_ADDON_UPSTREAM: ${FETCH_ADDON_UPSTREAM:-http://addon:7001}
       FETCH_PUBLIC_URL: ${FETCH_PUBLIC_URL:-}
       # Both default to what FETCH_PUBLIC_URL implies — or to FETCH_API_PUBLIC /
       # ADDON_PUBLIC_BASE when those are overridden, so the two sides agree.

@@ -43,7 +43,7 @@ const EXEMPT = new Map([
   ["NODE_ENV", "set by every app's Dockerfile (ENV NODE_ENV=production)"],
   [
     "ALLOWED_HOSTS",
-    "read only by apps/web/vite.config.ts for the Vite dev/preview servers; the production web image serves the built bundle with `serve`, which has no host allowlist",
+    "read only by apps/web/vite.config.ts for the Vite dev/preview servers; the production web image serves the built bundle with apps/web/scripts/server.mjs, which has no host allowlist",
   ],
   [
     "WEB_PUBLIC_BASE",

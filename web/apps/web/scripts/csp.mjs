@@ -1,27 +1,21 @@
 // Builds the `connect-src` and `script-src` lists for the CSP the `web`
 // container serves.
 //
-// The app's own origin is not enough: the browser talks to the API and (for the
-// manifest link) the addon service, both of which live on separate origins that
-// are only known at container start — which is why the header is rendered from
-// a template by `render-serve-json.mjs` rather than shipped as a literal. The
-// alternative the app used to send, `connect-src 'self' http: https: ws: wss:`,
-// allows fetch/WebSocket to *any* host, which defeats the exfiltration
+// With no API address configured, the page calls the API and the add-on at
+// /api and /addon on its own origin — this container's server passes both on
+// to their services (scripts/server.mjs, #790) — so `'self'` is all it needs.
+// An install that puts them elsewhere (VITE_API_BASE/VITE_ADDON_BASE, or what
+// FETCH_PUBLIC_URL derives for the :7002 layout) gets those origins added.
+// They are only known at container start, which is why the header is rendered
+// from a template by `render-serve-json.mjs` rather than shipped as a literal.
+// The alternative the app used to send, `connect-src 'self' http: https: ws:
+// wss:`, allows fetch/WebSocket to *any* host, which defeats the exfiltration
 // protection the README's Security section credits the CSP with providing. The
 // session itself is an HttpOnly cookie script cannot read, but injected script
 // can still read the user's data through the API and post *that* somewhere.
 
 import { createHash } from "node:crypto";
 import { IMAGE_CDN_ORIGINS } from "../src/image-cdn-hosts.mjs";
-
-// Used only when neither FETCH_PUBLIC_URL nor VITE_API_BASE/VITE_ADDON_BASE
-// is set. The page then derives its API from its own address (src/api/runtime.ts):
-// behind a proxy that is `/api` on the same origin, which 'self' already allows;
-// on the plain port layout it is <host>:7000, which this container can't name
-// without knowing the browser's host, so that layout needs FETCH_PUBLIC_URL.
-// Only a browser on the server itself (localhost) works there unconfigured.
-const DEFAULT_API_BASE = "http://localhost:7000";
-const DEFAULT_ADDON_BASE = "http://localhost:7001";
 
 const CONNECT_SRC_PLACEHOLDER = "__CONNECT_SRC__";
 const SCRIPT_SRC_PLACEHOLDER = "__SCRIPT_SRC__";
@@ -49,8 +43,10 @@ export const buildConnectSrc = ({ apiBase, addonBase, sentryDsn, extra } = {}) =
     if (source && !sources.includes(source)) sources.push(source);
   };
 
-  add(originOf(apiBase) ?? originOf(DEFAULT_API_BASE));
-  add(originOf(addonBase) ?? originOf(DEFAULT_ADDON_BASE));
+  // Unset (or unparseable), the page uses its own origin's /api and /addon,
+  // which `'self'` already covers.
+  add(originOf(apiBase));
+  add(originOf(addonBase));
   // Sentry is opt-in and reports to its own ingest host.
   add(originOf(sentryDsn));
   // Artwork CDNs. Not because the app connects to them — it puts them in <img>
@@ -156,7 +152,8 @@ export const buildScriptSrc = (html) => {
 };
 
 /**
- * Substitutes the rendered directives into the serve.json template.
+ * Substitutes the rendered directives into the serve.json template (the
+ * headers scripts/server.mjs sends).
  *
  * `img-src` takes no argument because nothing about it varies per container —
  * it is rendered here rather than written into the template so that it can be

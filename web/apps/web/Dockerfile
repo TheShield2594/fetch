@@ -25,19 +25,20 @@ WORKDIR /app
 # Alpine packages are upgraded past whatever the pinned base shipped with
 # (musl, zlib, OpenSSL fixes land between node image rebuilds), and the
 # package managers the base image bundles are removed: the services only run
-# `node` (npm only until `serve` is installed), and npm's own vendored tar and brace-expansion are what image scanners
-# flag in these containers.
-RUN apk upgrade --no-cache && apk add --no-cache wget && npm install -g serve@14 \
- && npm cache clean --force \
+# `node` — the web server is scripts/server.mjs, which needs nothing installed —
+# and npm's own vendored tar and brace-expansion are what image scanners flag in
+# these containers.
+RUN apk upgrade --no-cache && apk add --no-cache wget \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
       /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 
 COPY --from=build /app/apps/web/dist ./dist
-# dist/serve.json is rendered from this template at container start — it carries
-# a connect-src that depends on runtime env, so it cannot be baked in here.
+# serve.json (the headers server.mjs sends) is rendered from this template at
+# container start — it carries a connect-src that depends on runtime env, so it
+# cannot be baked in here.
 COPY apps/web/serve.template.json ./serve.template.json
-COPY apps/web/scripts/csp.mjs apps/web/scripts/render-serve-json.mjs apps/web/scripts/public-url-env.mjs ./scripts/
+COPY apps/web/scripts/server.mjs apps/web/scripts/csp.mjs apps/web/scripts/render-serve-json.mjs apps/web/scripts/public-url-env.mjs ./scripts/
 # The FETCH_PUBLIC_URL expansion the entrypoint runs: @fetch/shared's compiled
 # public-url.ts, which imports nothing, so it runs here without node_modules.
 # .mjs because nothing in /app declares "type": "module".
@@ -55,4 +56,7 @@ USER app
 EXPOSE 7002
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s CMD wget -q --spider http://127.0.0.1:7002/ || exit 1
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-CMD ["serve", "-s", "dist", "-l", "7002"]
+# Serves dist/ and passes /api and /addon to the api and addon services
+# (FETCH_API_UPSTREAM, FETCH_ADDON_UPSTREAM), so the page's API is same-origin
+# in every layout.
+CMD ["node", "scripts/server.mjs", "--root", "dist", "--port", "7002", "--headers", "serve.json"]

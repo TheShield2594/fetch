@@ -929,6 +929,85 @@ describe("profiles routes", () => {
     const patchKids = (app: FastifyInstance, headers: Record<string, string>, parental: object) =>
       app.inject({ method: "PATCH", url: `/profiles/${KIDS_ID}`, headers, payload: { parental } });
 
+    describe("the account's last grown-up (#980)", () => {
+      /** How many grown-up profiles other than the one asked about the account has. */
+      const otherGrownUps = (n: number) =>
+        prismaMock.profile.count.mockImplementation(async ({ where }: { where: { isKidsProfile?: boolean } }) =>
+          where.isKidsProfile === false ? n : 2
+        );
+      const patchParent = (app: FastifyInstance, parental: object) =>
+        app.inject({
+          method: "PATCH",
+          url: `/profiles/${PARENT_ID}`,
+          headers: { "x-profile-id": PARENT_ID },
+          payload: { parental },
+        });
+
+      it("refuses making the only grown-up profile a kids profile", async () => {
+        household(null);
+        otherGrownUps(0);
+        const app = await buildApp(SESSION);
+
+        const response = await patchParent(app, { isKidsProfile: true });
+
+        expect(response.statusCode).toBe(409);
+        expect(response.json().code).toBe("last_grown_up_profile");
+        expect(prismaMock.profile.update).not.toHaveBeenCalled();
+      });
+
+      it("lets a grown-up become a kids profile while another grown-up remains", async () => {
+        household(null);
+        otherGrownUps(1);
+        const app = await buildApp(SESSION);
+
+        const response = await patchParent(app, { isKidsProfile: true });
+
+        expect(response.statusCode).toBe(200);
+      });
+
+      it("still lets the only grown-up tighten its rating without kids mode", async () => {
+        household(null);
+        otherGrownUps(0);
+        const app = await buildApp(SESSION);
+
+        const response = await patchParent(app, { maxRating: "TEENS" });
+
+        expect(response.statusCode).toBe(200);
+      });
+
+      it("refuses deleting the only grown-up while kids profiles remain", async () => {
+        household(null);
+        otherGrownUps(0);
+        const app = await buildApp(SESSION);
+
+        const response = await app.inject({
+          method: "DELETE",
+          url: `/profiles/${PARENT_ID}`,
+          headers: { "x-profile-id": PARENT_ID },
+        });
+
+        expect(response.statusCode).toBe(409);
+        expect(response.json().code).toBe("last_grown_up_profile");
+        expect(prismaMock.profile.delete).not.toHaveBeenCalled();
+      });
+
+      it("refuses an account's first profile being a kids profile", async () => {
+        household(null);
+        prismaMock.profile.findMany.mockResolvedValue([]);
+        prismaMock.profile.count.mockResolvedValue(0);
+        const app = await buildApp(SESSION);
+
+        const response = await app.inject({
+          method: "POST",
+          url: "/profiles",
+          payload: { name: "Kid", parental: { isKidsProfile: true } },
+        });
+
+        expect(response.statusCode).toBe(409);
+        expect(prismaMock.profile.create).not.toHaveBeenCalled();
+      });
+    });
+
     it("refuses a kids profile lifting its own limits", async () => {
       household(null);
       const app = await buildApp(SESSION);

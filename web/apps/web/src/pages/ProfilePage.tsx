@@ -279,6 +279,7 @@ export function ProfilePage() {
           isActive
           isPrimary={isPrimary}
           isOnlyProfile={household.length === 1}
+          otherGrownUps={household.filter((p) => p.id !== profile.id && !p.parental?.isKidsProfile).length}
           onUpdated={(updated) => {
             patchProfile(updated);
             setHousehold((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));

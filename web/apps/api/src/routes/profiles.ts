@@ -13,7 +13,9 @@ import {
   hasValidProfileToken,
   invalidateProfileCache,
   isActingAsProfile,
+  isLastGrownUpProfile,
   isSignedAddonRequestFor,
+  LAST_GROWN_UP_RESPONSE,
   mayEditProfile,
   loosensParentalLimits,
   ownsProfile,
@@ -173,6 +175,12 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
 
     // A profile made with API_TOKEN goes to the admin, who is the operator.
     const accountId = accountScope(request) ?? (await findAdminAccountId());
+    // A kids profile needs a grown-up beside it to manage it (#980): an
+    // account whose profiles are all kids profiles can't open Settings.
+    if (attributes.data.isKidsProfile === true) {
+      const grownUps = await prisma.profile.count({ where: { accountId, isKidsProfile: false } });
+      if (grownUps === 0) return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
+    }
     const profile = await prisma.profile.create({
       data: { name, pinHash, accountId, ...attributes.data, ...(kidsRules?.ok ? kidsRules.data : {}) },
       select: PROFILE_VIEW_SELECT,
@@ -343,6 +351,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     );
     if (written.status === "missing") return reply.code(404).send({ error: "Profile not found" });
     if (written.status === "forbidden") return reply.code(403).send(PARENTAL_AUTHORITY_RESPONSE);
+    if (written.status === "last_grown_up") return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
     if (written.status === "conflict") {
       return reply
         .code(409)
@@ -537,6 +546,11 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     const profileCount = await prisma.profile.count({ where: { accountId: profile.accountId } });
     if (profileCount === 1) {
       return reply.code(400).send({ error: "Cannot delete the last profile" });
+    }
+    // Nor its last grown-up while kids profiles remain: they could never
+    // reach Settings, lift a limit or add a grown-up again (#980).
+    if (await isLastGrownUpProfile(profile)) {
+      return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
     }
 
     // Deleting a locked profile destroys everything it owns — every child model

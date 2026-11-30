@@ -1,6 +1,11 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
-import { loosensParentalLimits, withoutLoosenedLimits, type ParentalLimits } from "./profile.js";
+import {
+  isLastGrownUpProfile,
+  loosensParentalLimits,
+  withoutLoosenedLimits,
+  type ParentalLimits,
+} from "./profile.js";
 import { PROFILE_VIEW_SELECT, type ProfileRow } from "./profile-view.js";
 
 const PARENTAL_FIELDS = ["isKidsProfile", "maxRating", "allowUnrated"] as const;
@@ -23,6 +28,8 @@ export type GuardedProfileWrite =
   | { status: "missing" }
   /** Strict mode: the change loosens the limits as they now stand, and the request has no authority to. */
   | { status: "forbidden" }
+  /** Strict mode: the change makes the account's only grown-up profile a kids profile. */
+  | { status: "last_grown_up" }
   /** Strict mode: the limits kept changing under the request, so nothing was written. */
   | { status: "conflict" };
 
@@ -44,6 +51,10 @@ export type GuardedProfileWrite =
  * - Strict (`PATCH /profiles/:id`): a loosening without authority is
  *   `forbidden` and limits that keep changing are a `conflict`; nothing is
  *   written in either case.
+ *
+ * Either way, kids mode is never turned on for the account's only grown-up
+ * profile (#980): strict, that is `last_grown_up`; lenient, `isKidsProfile`
+ * is left out like a refused loosening.
  *
  * `initial` is the row the caller already checked, used for the first
  * attempt in place of a fresh read. `client` is the transaction to write in,
@@ -77,6 +88,16 @@ export const writeProfileGuarded = async (
       const trimmed = withoutLoosenedLimits(current, next);
       next = trimmed.data;
       skipped = trimmed.dropped;
+    }
+    if (next.isKidsProfile === true && !current.isKidsProfile) {
+      const row = await client.profile.findUnique({ where: { id: profileId }, select: { accountId: true } });
+      if (!row) return { status: "missing" };
+      if (await isLastGrownUpProfile({ id: profileId, accountId: row.accountId, isKidsProfile: false }, client)) {
+        if (strict) return { status: "last_grown_up" };
+        next = { ...next };
+        delete next.isKidsProfile;
+        skipped = [...skipped, "isKidsProfile"];
+      }
     }
     if (Object.keys(next).length === 0) return { status: "ok", skipped };
 

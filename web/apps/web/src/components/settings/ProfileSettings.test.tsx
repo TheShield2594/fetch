@@ -238,6 +238,56 @@ describe("ProfileSettings editing", () => {
   });
 });
 
+// #980: the only grown-up profile turned into a kids one locked the account out
+// of Settings, with no way back but the server's API token.
+describe("ProfileSettings, the account's last grown-up", () => {
+  const KIDS_ONLY_KID: Profile = {
+    ...KID,
+    parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false },
+  };
+
+  it("won't make the only grown-up profile a kids profile, and says why", async () => {
+    const user = userEvent.setup();
+    getProfiles.mockResolvedValue({ profiles: [ALEX, KIDS_ONLY_KID] });
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Alex");
+
+    expect(sheet.getByRole("switch", { name: /Kids profile/ })).toBeDisabled();
+    expect(sheet.getAllByText(/only grown-up profile/).length).toBeGreaterThan(0);
+  });
+
+  it("won't delete the only grown-up while a kids profile remains", async () => {
+    const user = userEvent.setup();
+    getProfiles.mockResolvedValue({ profiles: [ALEX, KIDS_ONLY_KID] });
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Alex");
+
+    expect(sheet.queryByRole("button", { name: /Delete Alex/ })).not.toBeInTheDocument();
+  });
+
+  it("lets a grown-up switch to kids mode while another grown-up remains", async () => {
+    const user = userEvent.setup();
+    getProfiles.mockResolvedValue({ profiles: [ALEX, KID] });
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Alex");
+
+    expect(sheet.getByRole("switch", { name: /Kids profile/ })).toBeEnabled();
+  });
+
+  it("won't make the account's only profile a kids profile", async () => {
+    const user = userEvent.setup();
+    getProfiles.mockResolvedValue({ profiles: [ALEX] });
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Alex");
+
+    expect(sheet.getByRole("switch", { name: /Kids profile/ })).toBeDisabled();
+  });
+});
+
 describe("ProfileSettings PINs", () => {
   it("sets a first PIN, typed twice, without asking for one that doesn't exist", async () => {
     const user = userEvent.setup();

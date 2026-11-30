@@ -410,6 +410,53 @@ describe("ai routes", () => {
       expect(aiRecsCacheDeleteForProfiles).toHaveBeenCalledWith([PROFILE_ID, "22222222-2222-4222-8222-222222222222"]);
     });
 
+    it("keeps the stored key when the config comes back redacted (#977)", async () => {
+      // The page loads the config redacted and saves it back after changing
+      // only the model: the stored key must survive, not become "****".
+      getAiConfig.mockResolvedValue(validConfig);
+      const app = await buildApp();
+
+      const loaded = (await app.inject({ method: "GET", url: "/ai/config" })).json().config;
+      const res = await app.inject({
+        method: "POST",
+        url: "/ai/config",
+        payload: { config: { ...loaded, payload: { ...loaded.payload, model: "gpt-4.1-mini" } } },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const saved = JSON.parse(first(prismaMock.kV.upsert.mock.calls, "prismaMock.kV.upsert call")[0].create.value);
+      expect(saved.headers).toEqual({ Authorization: "Bearer sk-test" });
+      expect(saved.payload.model).toBe("gpt-4.1-mini");
+    });
+
+    it("refuses a masked key when no key is stored to keep", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/ai/config",
+        payload: { config: { ...validConfig, headers: { Authorization: "Bearer ****" } } },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(/API key/);
+      expect(prismaMock.kV.upsert).not.toHaveBeenCalled();
+    });
+
+    it("stores a newly pasted key over the saved one", async () => {
+      getAiConfig.mockResolvedValue(validConfig);
+      const app = await buildApp();
+
+      await app.inject({
+        method: "POST",
+        url: "/ai/config",
+        payload: { config: { ...validConfig, headers: { Authorization: "Bearer sk-new" } } },
+      });
+
+      const saved = JSON.parse(first(prismaMock.kV.upsert.mock.calls, "prismaMock.kV.upsert call")[0].create.value);
+      expect(saved.headers).toEqual({ Authorization: "Bearer sk-new" });
+    });
+
     it("rejects a URL the SSRF guard refuses", async () => {
       validateAiProviderUrl.mockReturnValue(false);
       const app = await buildApp();
@@ -516,6 +563,26 @@ describe("ai routes", () => {
       const res = await app.inject({ method: "POST", url: "/ai/test", payload: { config: validConfig } });
 
       expect(res.json()).toEqual({ success: true });
+    });
+
+    it("tests a redacted config with the stored key, not with ****", async () => {
+      getAiConfig.mockResolvedValue(validConfig);
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: "OK" } }] }),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/ai/test",
+        payload: { config: { ...validConfig, headers: { Authorization: "Bearer ****" } } },
+      });
+
+      expect(res.json()).toEqual({ success: true });
+      const init = first(fetchMock.mock.calls, "fetch call")[1] as RequestInit;
+      expect((init.headers as Record<string, string>).Authorization).toBe("Bearer sk-test");
     });
 
     it("never reflects what the endpoint answered", async () => {

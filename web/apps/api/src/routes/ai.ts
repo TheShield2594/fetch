@@ -14,6 +14,7 @@ import {
   getAiConfig,
   isAiConfiguredForProfile,
   redactAiConfig,
+  restoreMaskedHeaders,
   getAiRecommendations,
   invalidateAiRecsForOwner,
 } from "../lib/ai.js";
@@ -354,6 +355,8 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
   // admin's may point at a LAN or localhost address (lib/ssrf.ts): anyone
   // else's has to be a public endpoint.
 
+  const MISSING_KEY_ERROR = "No API key is saved yet: paste your key into the API key field";
+
   const PUBLIC_URL_ERROR =
     "config.url must be a public http(s) address: only the admin account can use an AI server on this network";
 
@@ -415,9 +418,15 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
       payload.max_tokens = Math.max(maxTokens, MIN_AI_CONFIG_MAX_TOKENS);
     }
 
+    // Saving the config as the page loaded it sends the redacted key back.
+    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, await getAiConfig(owner));
+    if (!headers) {
+      return reply.code(400).send({ error: MISSING_KEY_ERROR });
+    }
+
     const validConfig = {
       url: cfg.url,
-      headers: cfg.headers as Record<string, string>,
+      headers,
       payload,
     };
 
@@ -447,7 +456,8 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
   app.post<{ Body: unknown }>("/ai/test", async (request) => {
     const body = request.body as { config?: unknown } | null;
     const cfg = body?.config as Record<string, unknown> | undefined;
-    const scope = await outboundScopeForOwner(await ownerForRequest(request));
+    const owner = await ownerForRequest(request);
+    const scope = await outboundScopeForOwner(owner);
 
     if (
       !cfg ||
@@ -479,9 +489,13 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
       );
     }
 
+    // Testing a saved config unchanged sends the redacted key: test the real one.
+    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, await getAiConfig(owner));
+    if (!headers) return outboundFailure("misconfigured", MISSING_KEY_ERROR);
+
     const testConfig = {
       url: cfg.url,
-      headers: cfg.headers as Record<string, string>,
+      headers,
       payload: {
         ...(cfg.payload as Record<string, unknown>),
         messages: [{ role: "user", content: "Reply with the single word OK and nothing else. No punctuation." }],

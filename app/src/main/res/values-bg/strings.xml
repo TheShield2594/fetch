@@ -668,8 +668,6 @@
     <string name="layout_trailer_muted_sub_preview">Заглуши аудиото на трейлъра по време на автоматичен преглед.</string>
     <string name="layout_section_card_style">Постер карта</string>
     <string name="layout_section_card_style_desc">Настрой ширина и радиус на ъглите на картите.</string>
-    <string name="layout_open">Отворено</string>
-    <string name="layout_closed">Затворено</string>
     <string name="layout_preset_compact">Компактен</string>
     <string name="layout_preset_dense">Плътен</string>
     <string name="layout_preset_standard">Стандартен</string>

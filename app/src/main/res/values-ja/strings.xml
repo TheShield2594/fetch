@@ -664,8 +664,6 @@
     <string name="layout_trailer_muted_sub_preview">自動再生プレビュー中の予告編音声をミュート</string>
     <string name="layout_section_card_style">ポスターカード</string>
     <string name="layout_section_card_style_desc">カードの幅と角の丸みを調整</string>
-    <string name="layout_open">開く</string>
-    <string name="layout_closed">閉じる</string>
     <string name="layout_preset_compact">コンパクト</string>
     <string name="layout_preset_dense">密集</string>
     <string name="layout_preset_standard">標準</string>

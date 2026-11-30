@@ -355,6 +355,7 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.layout_section_streams
     ),
     SettingsCategory.ACCOUNT to listOf(
+        R.string.settings_account,
         R.string.sync_backend_title,
         R.string.sync_backend_switch_title,
         R.string.website_name,
@@ -428,7 +429,6 @@ internal val settingsSearchIndex: Map<SettingsCategory, List<Int>> = mapOf(
         R.string.advanced_section_startup,
         R.string.appearance_startup_splash,
         R.string.advanced_confirm_exit,
-        R.string.advanced_section_diagnostics,
         R.string.advanced_player_stats_hud,
         R.string.advanced_section_network_tests,
         R.string.stream_test_btn_running,

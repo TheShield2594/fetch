@@ -3,13 +3,15 @@ package com.fetch.tv.ui.screens.settings
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,6 +26,10 @@ internal object PlaybackSettingsTestTags {
     fun section(section: PlaybackSection): String = "playback_section_${section.name.lowercase()}"
 }
 
+/**
+ * [sections] one after another, each under its own heading (#896: no collapsible sections). A
+ * search result naming a section lands on its first row.
+ */
 @Composable
 internal fun PlaybackSettingsSections(
     playerSettings: PlayerSettings,
@@ -31,48 +37,32 @@ internal fun PlaybackSettingsSections(
     onUpdate: PlaybackSettingsUpdate,
     onOpenDialog: (PlaybackDialog) -> Unit,
     onMemorySettingChanged: () -> Unit,
-    initialFocusRequester: FocusRequester? = null
+    sections: List<PlaybackSection> = visiblePlaybackSections(playerSettings)
 ) {
-    val sections = visiblePlaybackSections(playerSettings)
-    var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val listState = rememberLazyListState()
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = FetchTheme.spacing.xs, bottom = FetchTheme.spacing.xxl),
-            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
-        ) {
-            items(items = sections, key = { it.name }) { section ->
-                val expanded = section.name in expandedSections
-                SettingsCollapsibleSection(
-                    title = stringResource(section.title),
-                    description = stringResource(section.description),
-                    icon = section.icon,
-                    expanded = expanded,
-                    onToggle = {
-                        expandedSections = if (expanded) {
-                            expandedSections - section.name
-                        } else {
-                            expandedSections + section.name
-                        }
-                    },
-                    focusRequester = if (section == sections.first()) initialFocusRequester else null,
-                    modifier = Modifier.testTag(PlaybackSettingsTestTags.section(section))
-                ) {
-                    PlaybackSectionContent(
-                        section = section,
-                        playerSettings = playerSettings,
-                        transparentLetterbox = transparentLetterbox,
-                        onUpdate = onUpdate,
-                        onOpenDialog = onOpenDialog,
-                        onMemorySettingChanged = onMemorySettingChanged
-                    )
-                }
+    sections.forEach { section ->
+        key(section) {
+            val sectionTitle = stringResource(section.title)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .settingsRowTarget(sectionTitle)
+                    .testTag(PlaybackSettingsTestTags.section(section)),
+                verticalArrangement = Arrangement.spacedBy(SettingsPageItemSpacing)
+            ) {
+                SettingsSectionHeading(
+                    text = sectionTitle,
+                    description = stringResource(section.description)
+                )
+                PlaybackSectionContent(
+                    section = section,
+                    playerSettings = playerSettings,
+                    transparentLetterbox = transparentLetterbox,
+                    onUpdate = onUpdate,
+                    onOpenDialog = onOpenDialog,
+                    onMemorySettingChanged = onMemorySettingChanged
+                )
             }
         }
-        SettingsVerticalScrollIndicators(state = listState)
     }
 }
 

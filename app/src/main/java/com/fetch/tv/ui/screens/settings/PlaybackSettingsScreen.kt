@@ -34,7 +34,7 @@ import kotlinx.coroutines.delay
 /**
  * The playback settings. With a [page], that page as the settings rail opens it: each of its
  * sections the player engine shows, one after another under its own heading. Without one, every
- * section as a collapsible list.
+ * section the same way.
  */
 @Composable
 internal fun PlaybackSettingsContent(
@@ -62,105 +62,47 @@ internal fun PlaybackSettingsContent(
     }
 
     CompositionLocalProvider(LocalSkipMarkerRows provides { SkipMarkerSettingsGroup() }) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        SettingsDetailHeader(
-            title = stringResource(page?.title ?: R.string.playback_title),
-            subtitle = stringResource(page?.description ?: R.string.playback_subtitle)
-        )
-
         val playerSettings = loadedPlayerSettings
-        if (playerSettings == null) {
-            SettingsGroupCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {}
-            return@Column
-        }
-
-        // The memory card floats over the bottom of the list instead of sitting below it, so
-        // the list keeps its size while the card fades in and out on memory-slider presses.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            SettingsGroupCard(modifier = Modifier.fillMaxSize()) {
-                val onOpenDialog: (PlaybackDialog) -> Unit = { openDialog = it }
-                val onMemorySettingChanged: () -> Unit = { memoryUsageTrigger++ }
-                if (page == null) {
+        // The memory card floats over the bottom of the list instead of sitting below it, so the
+        // list keeps its size while the card fades in and out on memory-slider presses.
+        Box(modifier = Modifier.fillMaxSize()) {
+            SettingsPage(
+                title = stringResource(page?.title ?: R.string.playback_title),
+                subtitle = stringResource(page?.description ?: R.string.playback_subtitle),
+                initialFocusRequester = initialFocusRequester,
+                state = if (playerSettings == null) SettingsPageState.Loading else SettingsPageState.Content
+            ) {
+                if (playerSettings != null) {
+                    val visibleSections = visiblePlaybackSections(playerSettings)
                     PlaybackSettingsSections(
                         playerSettings = playerSettings,
                         transparentLetterbox = transparentLetterbox,
                         onUpdate = onUpdate,
-                        onOpenDialog = onOpenDialog,
-                        onMemorySettingChanged = onMemorySettingChanged,
-                        initialFocusRequester = initialFocusRequester
+                        onOpenDialog = { openDialog = it },
+                        onMemorySettingChanged = { memoryUsageTrigger++ },
+                        sections = page?.sections?.filter { it in visibleSections } ?: visibleSections
                     )
-                } else {
-                    val visibleSections = visiblePlaybackSections(playerSettings)
-                    val sections = page.sections.filter { it in visibleSections }
-                    val scrollState = rememberScrollState()
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                // Not a focus target itself: asking it for focus lands on its first row.
-                                .then(if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier)
-                                .verticalScroll(scrollState),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            sections.forEach { section ->
-                                key(section) {
-                                    val sectionTitle = stringResource(section.title)
-                                    // A search result naming the section lands on its first row.
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .settingsRowTarget(sectionTitle),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        SettingsSectionHeading(
-                                            text = sectionTitle,
-                                            description = stringResource(section.description)
-                                        )
-                                        PlaybackSectionContent(
-                                            section = section,
-                                            playerSettings = playerSettings,
-                                            transparentLetterbox = transparentLetterbox,
-                                            onUpdate = onUpdate,
-                                            onOpenDialog = onOpenDialog,
-                                            onMemorySettingChanged = onMemorySettingChanged
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        SettingsVerticalScrollIndicators(state = scrollState)
-                    }
                 }
             }
 
-            // The top-level overload: the Column's scoped one would apply through the outer receiver.
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showMemoryUsage && (
-                    playerSettings.bufferEngineEnabled ||
-                        playerSettings.parallelNetworkEnabled ||
-                        playerSettings.fetchPerformanceModeEnabled
-                    ),
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(FetchTheme.spacing.md)
-            ) {
-                PlaybackMemoryUsageCard(settings = playerSettings)
+            if (playerSettings != null) {
+                // The top-level overload: the Column's scoped one would apply through the outer receiver.
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showMemoryUsage && (
+                        playerSettings.bufferEngineEnabled ||
+                            playerSettings.parallelNetworkEnabled ||
+                            playerSettings.fetchPerformanceModeEnabled
+                        ),
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(FetchTheme.spacing.md)
+                ) {
+                    PlaybackMemoryUsageCard(settings = playerSettings)
+                }
             }
         }
-    }
     }
 
     loadedPlayerSettings?.let { settings ->

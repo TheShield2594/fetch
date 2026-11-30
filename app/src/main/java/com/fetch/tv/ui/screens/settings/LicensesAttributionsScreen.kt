@@ -143,128 +143,31 @@ private data class LicenseAttributionItem(
     val notices: List<Int> = emptyList()
 )
 
+/**
+ * Settings › About › Licences & attributions, in the pane under About (#896): one scaffolded page,
+ * a heading per kind of notice.
+ */
 @Composable
-fun LicensesAttributionsScreen(
-    onBackPress: () -> Unit
-) {
-    BackHandler { onBackPress() }
-
-    val firstFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        runCatching { firstFocusRequester.requestFocus() }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = FetchTheme.spacing.screen.horizontal, vertical = FetchTheme.spacing.screen.vertical),
-        horizontalArrangement = Arrangement.spacedBy(36.dp)
+internal fun LicensesAttributionsSettingsContent(initialFocusRequester: FocusRequester?) {
+    SettingsPage(
+        title = stringResource(R.string.licenses_attributions_title),
+        subtitle = stringResource(R.string.licenses_attributions_subtitle),
+        initialFocusRequester = initialFocusRequester
     ) {
-        LicensesAttributionsBrandPanel(
-            modifier = Modifier
-                .weight(0.42f)
-                .fillMaxHeight()
-        )
-
-        LicensesAttributionsDetailsPanel(
-            firstFocusRequester = firstFocusRequester,
-            modifier = Modifier
-                .weight(0.58f)
-                .fillMaxHeight()
-        )
-    }
-}
-
-@Composable
-private fun LicensesAttributionsBrandPanel(
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = stringResource(R.string.licenses_attributions_title),
-            style = MaterialTheme.typography.headlineLarge,
-            color = FetchTheme.colors.TextPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
-        Text(
-            text = stringResource(R.string.licenses_attributions_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
-            color = FetchTheme.colors.TextSecondary
-        )
-    }
-}
-
-@Composable
-private fun LicensesAttributionsDetailsPanel(
-    firstFocusRequester: FocusRequester,
-    modifier: Modifier = Modifier
-) {
-    val scrollState = rememberScrollState()
-
-    Column(
-        modifier = modifier
-            .border(FetchTheme.spacing.hairline, FetchTheme.colors.Border.copy(alpha = 0.5f), RoundedCornerShape(FetchTheme.radii.xl))
-            .background(FetchTheme.colors.BackgroundElevated.copy(alpha = 0.35f), RoundedCornerShape(FetchTheme.radii.xl))
-            .padding(20.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState),
-                verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
-            ) {
-                AttributionSection(
-                    title = stringResource(R.string.licenses_attributions_section_app)
-                ) {
-                    AttributionDetailRow(
-                        item = appLicenseItem(),
-                        modifier = Modifier.focusRequester(firstFocusRequester)
-                    )
-                }
-
-                AttributionSection(
-                    title = stringResource(R.string.licenses_attributions_section_data)
-                ) {
-                    dataAttributionItems().forEach { item ->
-                        AttributionDetailRow(item = item)
-                    }
-                }
-
-                AttributionSection(
-                    title = stringResource(R.string.licenses_attributions_section_playback)
-                ) {
-                    playbackLicenseItems().forEach { item ->
-                        AttributionDetailRow(item = item)
-                    }
-                }
-
-                AttributionSection(
-                    title = stringResource(R.string.licenses_attributions_section_libraries)
-                ) {
-                    libraryNotices.forEach { notice ->
-                        AttributionDetailRow(item = notice.toItem())
-                    }
-                }
-
-                AttributionSection(
-                    title = stringResource(R.string.licenses_attributions_section_texts)
-                ) {
-                    licenseTextItems().forEach { item ->
-                        AttributionDetailRow(item = item)
-                    }
-                }
-            }
-            SettingsVerticalScrollIndicators(state = scrollState)
+        AttributionSection(title = stringResource(R.string.licenses_attributions_section_app)) {
+            AttributionDetailRow(item = appLicenseItem())
+        }
+        AttributionSection(title = stringResource(R.string.licenses_attributions_section_data)) {
+            dataAttributionItems().forEach { item -> AttributionDetailRow(item = item) }
+        }
+        AttributionSection(title = stringResource(R.string.licenses_attributions_section_playback)) {
+            playbackLicenseItems().forEach { item -> AttributionDetailRow(item = item) }
+        }
+        AttributionSection(title = stringResource(R.string.licenses_attributions_section_libraries)) {
+            libraryNotices.forEach { notice -> AttributionDetailRow(item = notice.toItem()) }
+        }
+        AttributionSection(title = stringResource(R.string.licenses_attributions_section_texts)) {
+            licenseTextItems().forEach { item -> AttributionDetailRow(item = item) }
         }
     }
 }
@@ -278,12 +181,7 @@ private fun AttributionSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium,
-            color = FetchTheme.colors.TextSecondary,
-            fontWeight = FontWeight.Bold
-        )
+        SettingsSectionHeading(text = title)
         content()
     }
 }
@@ -326,7 +224,7 @@ private fun AttributionDetailRow(
             ) {
                 item.logo?.let { logo ->
                     AttributionLogo(logo = logo)
-                    Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(FetchTheme.spacing.md))
                 }
 
                 Column(

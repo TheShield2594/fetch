@@ -630,6 +630,7 @@
     <string name="settings_tabs_metadata">Metadata &amp; ratings</string>
     <string name="settings_tabs_home">Home rows &amp; layout</string>
     <string name="settings_tabs_accounts">Accounts &amp; tracking</string>
+    <string name="settings_hub_subtitle">Pick a page to open</string>
     <string name="settings_advanced_subtitle">Performance, navigation, cache, and diagnostics</string>
     <string name="experience_mode_essential">Essential</string>
     <string name="experience_mode_advanced">Advanced</string>
@@ -666,6 +667,9 @@
     <string name="experience_mode_confirm_advanced_subtitle">This reveals the full settings surface, including advanced setup, catalog, Home folder, and tuning controls.</string>
     <string name="advanced_section_performance">Performance &amp; navigation</string>
     <string name="advanced_section_diagnostics">Diagnostics</string>
+    <string name="advanced_heading_experience">Experience</string>
+    <string name="advanced_heading_performance">Performance</string>
+    <string name="advanced_heading_maintenance">Maintenance</string>
     <string name="advanced_player_stats_hud">Playback stats overlay</string>
     <string name="advanced_player_stats_hud_subtitle">Show a button in stream info to toggle live cpu, memory, buffer, bitrate and thermal readings during playback</string>
     <string name="advanced_section_cache">Cache</string>
@@ -1068,10 +1072,19 @@
     <string name="layout_show_unaired_next_up">Show unaired Next Up episodes</string>
     <string name="layout_show_unaired_next_up_sub">Include upcoming episodes in Continue Watching before they air.</string>
     <string name="layout_hidden_next_up">Hidden from Up Next</string>
+    <string name="layout_summary_on">On</string>
+    <string name="layout_summary_off">Off</string>
+    <string name="layout_summary_switches">%1$d of %2$d on</string>
+    <string name="layout_summary_card">%1$d dp, %2$d dp corners</string>
+    <plurals name="layout_summary_screens">
+        <item quantity="one">On %1$d screen</item>
+        <item quantity="other">On %1$d screens</item>
+    </plurals>
     <string name="layout_hidden_next_up_sub">Shows you removed from Continue Watching. Ones removed from this version on come back on their own when you watch more or a new episode airs; ones removed before need Restore.</string>
     <string name="layout_hidden_next_up_dialog_sub">Select a show to bring it back to Up Next.</string>
     <string name="layout_hidden_next_up_restore">Restore</string>
     <string name="layout_hidden_next_up_none">None</string>
+    <string name="layout_hidden_next_up_empty">No shows are hidden from Up Next.</string>
     <string name="layout_cw_sort_mode">Sort order</string>
     <string name="layout_cw_sort_mode_sub">How Continue Watching items are arranged</string>
     <string name="layout_cw_sort_default">Default</string>
@@ -1118,8 +1131,6 @@
     <string name="layout_section_card_style">Poster card</string>
     <string name="layout_section_card_style_desc">Tune card width and corner radius.</string>
     <string name="layout_custom_poster_apply_to">Apply to</string>
-    <string name="layout_open">Open</string>
-    <string name="layout_closed">Closed</string>
     <string name="layout_preset_compact">Compact</string>
     <string name="layout_preset_dense">Dense</string>
     <string name="layout_preset_standard">Standard</string>
@@ -3047,7 +3058,6 @@
     <string name="settings_reset_confirm_action">Reset</string>
     <string name="settings_external_player_disabled_note">These options apply to Fetch’s own player only. Set Default Player to Internal to change them.</string>
     <string name="settings_external_player_disabled_subtitles_note">Subtitle languages also choose which subtitles are forwarded. The other options apply to Fetch’s own player only. Set Default Player to Internal to change them.</string>
-    <string name="playback_auto_skip_needs_skip_intro_note">Turn on Skip Intro to choose what is skipped automatically.</string>
     <string name="playback_net_custom">Custom network</string>
     <string name="playback_net_custom_sub">Use multiple parallel connections to fetch progressive streams. When off, a single connection is used.</string>
     <string name="playback_net_parallel">Parallel connections</string>

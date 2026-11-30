@@ -533,8 +533,6 @@
     <string name="layout_section_card_style">Карточка постера</string>
     <string name="layout_section_card_style_desc">Настройка ширины карточки и радиуса углов.</string>
     <string name="layout_custom_poster_apply_to">Применить к</string>
-    <string name="layout_open">Открыть</string>
-    <string name="layout_closed">Закрыть</string>
     <string name="layout_preset_compact">Компактный</string>
     <string name="layout_preset_dense">Плотный</string>
     <string name="layout_preset_standard">Стандартный</string>

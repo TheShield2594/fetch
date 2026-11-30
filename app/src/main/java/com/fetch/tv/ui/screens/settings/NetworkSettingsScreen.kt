@@ -161,32 +161,21 @@ fun AdvancedSettingsContent(
     }
 
     val networkListState = rememberLazyListState()
-    SettingsRowTargetScroller(networkListState)
     var showExperienceModeConfirmation by remember { mutableStateOf(false) }
     var showAddonTimeoutDialog by remember { mutableStateOf(false) }
     var pendingRestartEvent by remember { mutableStateOf<AdvancedSettingsEvent?>(null) }
     // Outside the list item, so scrolling it away does not forget the done state (#888).
     var cleared by remember { mutableStateOf(false) }
-    Box(modifier = Modifier.fillMaxSize()) {
-    LazyColumn(
-        state = networkListState,
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    // Four parts (#902): how the app behaves, how fast it is, read-only diagnostics, and
+    // maintenance, with Debug last in debug builds.
+    SettingsLazyPage(
+        title = stringResource(R.string.settings_advanced),
+        subtitle = stringResource(R.string.settings_advanced_subtitle),
+        listState = networkListState
     ) {
-        item(key = "header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                SettingsDetailHeader(
-                    modifier = Modifier.weight(1f),
-                    title = stringResource(R.string.settings_advanced),
-                    subtitle = stringResource(R.string.settings_advanced_subtitle)
-                )
-            }
+        item(key = "heading_experience") {
+            SettingsSectionHeading(text = stringResource(R.string.advanced_heading_experience))
         }
-
         item(key = "experience_mode_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -233,6 +222,9 @@ fun AdvancedSettingsContent(
             }
         }
 
+        item(key = "heading_performance") {
+            SettingsSectionHeading(text = stringResource(R.string.advanced_heading_performance))
+        }
         item(key = "performance_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -329,11 +321,11 @@ fun AdvancedSettingsContent(
             }
         }
 
+        item(key = "heading_diagnostics") {
+            SettingsSectionHeading(text = stringResource(R.string.advanced_section_diagnostics))
+        }
         item(key = "diagnostics") {
-            SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.advanced_section_diagnostics)
-            ) {
+            SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
                 SettingsToggleRow(
                     title = stringResource(R.string.advanced_player_stats_hud),
                     subtitle = stringResource(R.string.advanced_player_stats_hud_subtitle),
@@ -517,6 +509,9 @@ fun AdvancedSettingsContent(
             )
         }
 
+        item(key = "heading_maintenance") {
+            SettingsSectionHeading(text = stringResource(R.string.advanced_heading_maintenance))
+        }
         item(key = "clear_cw_cache") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -554,8 +549,12 @@ fun AdvancedSettingsContent(
                 )
             }
         }
-    }
-        SettingsVerticalScrollIndicators(state = networkListState)
+        // Debug, in debug builds: opened from here rather than from its own rail entry.
+        item(key = "child_pages") {
+            Column(verticalArrangement = Arrangement.spacedBy(SettingsPageItemSpacing)) {
+                SettingsChildPageRows()
+            }
+        }
     }
 
     if (showExperienceModeConfirmation) {

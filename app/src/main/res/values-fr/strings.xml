@@ -867,8 +867,6 @@
     <string name="layout_section_card_style">Carte d’affiche</string>
     <string name="layout_section_card_style_desc">Ajuster la largeur et le rayon des coins des cartes.</string>
     <string name="layout_custom_poster_apply_to">Appliquer à</string>
-    <string name="layout_open">Ouvert</string>
-    <string name="layout_closed">Fermé</string>
     <string name="layout_preset_compact">Compact</string>
     <string name="layout_preset_dense">Dense</string>
     <string name="layout_preset_standard">Standard</string>

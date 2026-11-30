@@ -773,8 +773,6 @@
 <string name="layout_section_card_style">Scheda locandina</string>
 <string name="layout_section_card_style_desc">Regola la larghezza della scheda e il raggio degli angoli.</string>
 <string name="layout_custom_poster_apply_to">Applica a</string>
-<string name="layout_open">Aperto</string>
-<string name="layout_closed">Chiuso</string>
 <string name="layout_preset_compact">Compatto</string>
 <string name="layout_preset_dense">Denso</string>
 <string name="layout_preset_standard">Standard</string>

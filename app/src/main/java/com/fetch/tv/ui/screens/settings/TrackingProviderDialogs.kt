@@ -2,6 +2,8 @@
 
 package com.fetch.tv.ui.screens.settings
 
+import com.fetch.tv.ui.theme.FetchComponents
+
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import android.content.Intent
 import android.icu.util.Measure
@@ -305,7 +307,7 @@ internal fun SimklAccountDialog(
             ) { infoVisible ->
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
                 ) {
                     if (infoVisible) {
                         SimklSyncInfoContent(
@@ -599,8 +601,8 @@ internal fun ConnectedTrackingAccountDialog(
         containerBorderColor = Color.White.copy(alpha = 0.2f),
         containerBorderWidth = 0.5.dp,
         containerCornerRadius = 24.dp,
-        contentPadding = 20.dp,
-        contentSpacing = 14.dp,
+        contentPadding = FetchComponents.tokens.settings.workspacePadding,
+        contentSpacing = FetchTheme.spacing.md,
         backgroundContent = {
             Image(
                 painter = glyph,
@@ -852,17 +854,17 @@ private fun TrackingBrandPrimaryButton(
         ) {
             if (loading) {
                 LoadingIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon),
                     color = TrackingBrandButtonContent
                 )
             } else {
                 Icon(
                     imageVector = Icons.Default.Sync,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon)
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(FetchTheme.spacing.sm))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,

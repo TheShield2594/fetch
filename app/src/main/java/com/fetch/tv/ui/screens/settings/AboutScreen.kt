@@ -57,7 +57,6 @@ import com.fetch.tv.ui.components.CrossfadingBrandWordmark
 
 @Composable
 fun AboutSettingsContent(
-    onNavigateToLicensesAttributions: () -> Unit = {},
     initialFocusRequester: FocusRequester? = null,
     essentialMode: Boolean = false
 ) {
@@ -95,35 +94,34 @@ fun AboutSettingsContent(
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.about_title),
-            subtitle = stringResource(R.string.about_subtitle)
-        )
-
-        SettingsGroupCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            title = null
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalBringIntoViewSpec provides aboutBringIntoViewSpec) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(aboutScrollState),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoViewSpec) {
-                            Spacer(modifier = Modifier.height(FetchTheme.spacing.xs))
-
+    val aboutTitle = stringResource(R.string.about_title)
+    val licencesTitle = stringResource(R.string.about_licenses_attributions)
+    // Licences open in the pane under About (#896), not on a screen of their own.
+    val drillIn = rememberSettingsDrillInState()
+    SettingsDrillInHost(
+        state = drillIn,
+        rootTitle = aboutTitle,
+        titleFor = { licencesTitle },
+        entryFocusRequester = initialFocusRequester
+    ) { level, levelFocusRequester ->
+        if (level == ABOUT_LICENCES) {
+            LicensesAttributionsSettingsContent(initialFocusRequester = levelFocusRequester)
+        } else {
+            // Scrolls back to the wordmark when the first row takes focus.
+            CompositionLocalProvider(LocalBringIntoViewSpec provides aboutBringIntoViewSpec) {
+                SettingsPage(
+                    title = stringResource(R.string.about_title),
+                    subtitle = stringResource(R.string.about_subtitle),
+                    scrollState = aboutScrollState
+                ) {
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoViewSpec) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
+                        ) {
                             CrossfadingBrandWordmark(
-                                height = 40.dp,
+                                height = AboutWordmarkHeight,
                                 contentDescription = stringResource(R.string.cd_fetch_logo)
                             )
 
@@ -150,44 +148,41 @@ fun AboutSettingsContent(
                                 color = FetchTheme.colors.TextTertiary,
                                 textAlign = TextAlign.Center
                             )
-
-                            Spacer(modifier = Modifier.height(FetchTheme.spacing.xxs))
-
-                            if (AppFeaturePolicy.inAppUpdatesEnabled) {
-                                UpdateChannelSettings(initialFocusRequester, modifier = firstRowModifier, essentialMode = essentialMode)
-                            }
-
-                            SettingsActionRow(
-                                title = stringResource(R.string.about_privacy_policy),
-                                subtitle = stringResource(R.string.about_privacy_policy_read_sub),
-                                modifier = if (!AppFeaturePolicy.inAppUpdatesEnabled) {
-                                    firstRowModifier.then(
-                                        if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester)
-                                        else Modifier
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                                // Read on the TV: most TVs have no browser to open a link in.
-                                onClick = { showPrivacyPolicy = true }
-                            )
-
-                            SettingsActionRow(
-                                title = stringResource(R.string.about_links_title),
-                                subtitle = stringResource(R.string.about_links_sub),
-                                onClick = { showLinks = true }
-                            )
-
-                            SettingsActionRow(
-                                title = stringResource(R.string.about_licenses_attributions),
-                                subtitle = stringResource(R.string.about_licenses_attributions_subtitle),
-                                trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                onClick = onNavigateToLicensesAttributions
-                            )
                         }
+
+                        if (AppFeaturePolicy.inAppUpdatesEnabled) {
+                            UpdateChannelSettings(levelFocusRequester, modifier = firstRowModifier, essentialMode = essentialMode)
+                        }
+
+                        SettingsActionRow(
+                            title = stringResource(R.string.about_privacy_policy),
+                            subtitle = stringResource(R.string.about_privacy_policy_read_sub),
+                            modifier = if (!AppFeaturePolicy.inAppUpdatesEnabled) {
+                                firstRowModifier.then(
+                                    if (levelFocusRequester != null) Modifier.focusRequester(levelFocusRequester)
+                                    else Modifier
+                                )
+                            } else {
+                                Modifier
+                            },
+                            // Read on the TV: most TVs have no browser to open a link in.
+                            onClick = { showPrivacyPolicy = true }
+                        )
+
+                        SettingsActionRow(
+                            title = stringResource(R.string.about_links_title),
+                            subtitle = stringResource(R.string.about_links_sub),
+                            onClick = { showLinks = true }
+                        )
+
+                        SettingsDrillInRow(
+                            key = ABOUT_LICENCES,
+                            title = stringResource(R.string.about_licenses_attributions),
+                            subtitle = stringResource(R.string.about_licenses_attributions_subtitle),
+                            summary = null
+                        )
                     }
                 }
-                SettingsVerticalScrollIndicators(state = aboutScrollState)
             }
         }
     }
@@ -210,6 +205,9 @@ fun AboutSettingsContent(
         AboutLinksDialog(onDismiss = { showLinks = false })
     }
 }
+
+private const val ABOUT_LICENCES = "licences"
+private val AboutWordmarkHeight = 40.dp
 
 /** "Google Chromecast" rather than "Google Google Chromecast" when the model already names the maker. */
 private fun deviceName(): String {

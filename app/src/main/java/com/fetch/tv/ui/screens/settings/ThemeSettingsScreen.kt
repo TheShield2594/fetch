@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import android.widget.Toast
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Border
@@ -110,13 +109,14 @@ fun ThemeSettingsContent(
     }
     val currentLocaleName = supportedLocales.firstOrNull { it.first == selectedTag }?.second ?: stringResource(R.string.appearance_language_system)
     val strRestartHint = stringResource(R.string.appearance_language_restart_hint)
+    var showRestartHint by remember { mutableStateOf(false) }
 
     LaunchedEffect(pendingLanguageRestart, showLanguageDialog) {
         if (pendingLanguageRestart && !showLanguageDialog) {
             // Let the dialog window detach before recreating the Activity to avoid focus/window ANRs.
             delay(150)
-            context.findActivity()?.recreate()
-                ?: Toast.makeText(context, strRestartHint, Toast.LENGTH_LONG).show()
+            val activity = context.findActivity()
+            if (activity != null) activity.recreate() else showRestartHint = true
             pendingLanguageRestart = false
         }
     }
@@ -146,168 +146,163 @@ fun ThemeSettingsContent(
         themeRowState.scrollToItem(selectedIndex)
         initialFocusRequester?.requestFocusAfterFrames()
     }
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(themeScrollState),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+    SettingsPage(
+        title = stringResource(R.string.appearance_title),
+        // Essential mode hides the font option, so its header does not mention it (#888).
+        subtitle = stringResource(
+            if (essentialMode) R.string.appearance_subtitle_essential else R.string.appearance_subtitle
+        ),
+        scrollState = themeScrollState
+    ) {
+        SettingsGroupCard(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(R.string.appearance_color_theme),
+            subtitle = stringResource(R.string.appearance_color_theme_subtitle)
         ) {
-            SettingsDetailHeader(
-                title = stringResource(R.string.appearance_title),
-                // Essential mode hides the font option, so its header does not mention it (#888).
-                subtitle = stringResource(
-                    if (essentialMode) R.string.appearance_subtitle_essential else R.string.appearance_subtitle
-                )
-            )
-
-            SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.appearance_color_theme),
-                subtitle = stringResource(R.string.appearance_color_theme_subtitle)
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    LazyRow(
-                        state = themeRowState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .settingsOptionRow(firstThemeFocusRequester),
-                        contentPadding = PaddingValues(horizontal = FetchTheme.spacing.xs, vertical = FetchTheme.spacing.xs),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        itemsIndexed(
-                            items = uiState.availableThemes,
-                            key = { _, theme -> theme.name }
-                        ) { themeIndex, theme ->
-                            ThemeSwatchChip(
-                                theme = theme,
-                                customColors = uiState.customThemeColors,
-                                isSelected = theme == uiState.selectedTheme,
-                                onClick = {
-                                    if (
-                                        theme == AppTheme.CUSTOM &&
-                                        uiState.hasSavedCustomTheme &&
-                                        uiState.selectedTheme != AppTheme.CUSTOM
-                                    ) {
-                                        // A saved custom theme is picked like any other; pressing
-                                        // it again, once selected, opens the editor (#888).
-                                        viewModel.onEvent(ThemeSettingsEvent.SelectTheme(theme))
-                                    } else if (theme == AppTheme.CUSTOM) {
-                                        restoreCustomThemeFocus = true
-                                        showCustomThemeDialog = true
-                                    } else {
-                                        viewModel.onEvent(ThemeSettingsEvent.SelectTheme(theme))
-                                    }
-                                },
-                                // The chip selected now, not the one selected on entry, so coming
-                                // back to the page lands on the current theme (#887).
-                                modifier = if (
-                                    uiState.themesLoaded &&
-                                    theme == uiState.selectedTheme &&
-                                    initialFocusRequester != null
+            Box(modifier = Modifier.fillMaxWidth()) {
+                LazyRow(
+                    state = themeRowState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .settingsOptionRow(firstThemeFocusRequester),
+                    contentPadding = PaddingValues(horizontal = FetchTheme.spacing.xs, vertical = FetchTheme.spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
+                ) {
+                    itemsIndexed(
+                        items = uiState.availableThemes,
+                        key = { _, theme -> theme.name }
+                    ) { themeIndex, theme ->
+                        ThemeSwatchChip(
+                            theme = theme,
+                            customColors = uiState.customThemeColors,
+                            isSelected = theme == uiState.selectedTheme,
+                            onClick = {
+                                if (
+                                    theme == AppTheme.CUSTOM &&
+                                    uiState.hasSavedCustomTheme &&
+                                    uiState.selectedTheme != AppTheme.CUSTOM
                                 ) {
-                                    Modifier.focusRequester(initialFocusRequester)
+                                    // A saved custom theme is picked like any other; pressing
+                                    // it again, once selected, opens the editor (#888).
+                                    viewModel.onEvent(ThemeSettingsEvent.SelectTheme(theme))
+                                } else if (theme == AppTheme.CUSTOM) {
+                                    restoreCustomThemeFocus = true
+                                    showCustomThemeDialog = true
+                                } else {
+                                    viewModel.onEvent(ThemeSettingsEvent.SelectTheme(theme))
+                                }
+                            },
+                            // The chip selected now, not the one selected on entry, so coming
+                            // back to the page lands on the current theme (#887).
+                            modifier = if (
+                                uiState.themesLoaded &&
+                                theme == uiState.selectedTheme &&
+                                initialFocusRequester != null
+                            ) {
+                                Modifier.focusRequester(initialFocusRequester)
+                            } else {
+                                Modifier
+                            }.then(
+                                if (themeIndex == 0) {
+                                    Modifier.focusRequester(firstThemeFocusRequester)
                                 } else {
                                     Modifier
-                                }.then(
-                                    if (themeIndex == 0) {
-                                        Modifier.focusRequester(firstThemeFocusRequester)
-                                    } else {
-                                        Modifier
-                                    }
-                                ).then(
-                                    if (theme == AppTheme.CUSTOM) Modifier.focusRequester(customThemeFocusRequester)
-                                    else Modifier
-                                )
+                                }
+                            ).then(
+                                if (theme == AppTheme.CUSTOM) Modifier.focusRequester(customThemeFocusRequester)
+                                else Modifier
                             )
-                        }
+                        )
                     }
-                    SettingsHorizontalScrollIndicators(state = themeRowState)
                 }
-                // Essential mode keeps the theme, contrast, language and ambient mode; the rest is Advanced.
-                SettingsToggleRow(
-                    title = stringResource(R.string.appearance_high_contrast),
-                    subtitle = stringResource(R.string.appearance_high_contrast_subtitle),
-                    checked = uiState.highContrast,
-                    onToggle = {
-                        viewModel.onEvent(ThemeSettingsEvent.ToggleHighContrast(!uiState.highContrast))
-                    }
-                )
-                // Accessibility, so it stays in Essential mode like contrast.
-                SettingsToggleRow(
-                    title = stringResource(R.string.appearance_reduce_motion),
-                    subtitle = stringResource(R.string.appearance_reduce_motion_subtitle),
-                    checked = uiState.reduceMotion,
-                    onToggle = {
-                        viewModel.onEvent(ThemeSettingsEvent.ToggleReduceMotion(!uiState.reduceMotion))
-                    }
-                )
-                if (!essentialMode) SettingsToggleRow(
-                    title = stringResource(R.string.appearance_amoled_mode),
-                    subtitle = stringResource(R.string.appearance_amoled_mode_subtitle),
-                    checked = uiState.amoledMode,
-                    onToggle = {
-                        viewModel.onEvent(ThemeSettingsEvent.ToggleAmoledMode(!uiState.amoledMode))
-                    }
-                )
-                if (uiState.amoledMode && !essentialMode) {
-                    SettingsToggleRow(
-                        title = stringResource(R.string.appearance_amoled_surfaces_mode),
-                        subtitle = stringResource(R.string.appearance_amoled_surfaces_mode_subtitle),
-                        checked = uiState.amoledSurfacesMode,
-                        onToggle = {
-                            viewModel.onEvent(
-                                ThemeSettingsEvent.ToggleAmoledSurfacesMode(!uiState.amoledSurfacesMode)
-                            )
-                        }
-                    )
+                SettingsHorizontalScrollIndicators(state = themeRowState)
+            }
+            // Essential mode keeps the theme, contrast, language and ambient mode; the rest is Advanced.
+            SettingsToggleRow(
+                title = stringResource(R.string.appearance_high_contrast),
+                subtitle = stringResource(R.string.appearance_high_contrast_subtitle),
+                checked = uiState.highContrast,
+                onToggle = {
+                    viewModel.onEvent(ThemeSettingsEvent.ToggleHighContrast(!uiState.highContrast))
                 }
-            }
-
-            if (!essentialMode) SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.appearance_launcher_artwork),
-                subtitle = stringResource(R.string.appearance_launcher_artwork_subtitle)
-            ) {
-                SettingsActionRow(
-                    title = stringResource(R.string.appearance_app_icon_and_banner),
-                    subtitle = stringResource(R.string.appearance_app_icon_and_banner_subtitle),
-                    value = appIconState.selected.localizedName(),
-                    enabled = appIconState.pending == null,
-                    onClick = {
-                        viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
-                        showAppIconDialog = true
+            )
+            // Accessibility, so it stays in Essential mode like contrast.
+            SettingsToggleRow(
+                title = stringResource(R.string.appearance_reduce_motion),
+                subtitle = stringResource(R.string.appearance_reduce_motion_subtitle),
+                checked = uiState.reduceMotion,
+                onToggle = {
+                    viewModel.onEvent(ThemeSettingsEvent.ToggleReduceMotion(!uiState.reduceMotion))
+                }
+            )
+            if (!essentialMode) SettingsToggleRow(
+                title = stringResource(R.string.appearance_amoled_mode),
+                subtitle = stringResource(R.string.appearance_amoled_mode_subtitle),
+                checked = uiState.amoledMode,
+                onToggle = {
+                    viewModel.onEvent(ThemeSettingsEvent.ToggleAmoledMode(!uiState.amoledMode))
+                }
+            )
+            if (uiState.amoledMode && !essentialMode) {
+                SettingsToggleRow(
+                    title = stringResource(R.string.appearance_amoled_surfaces_mode),
+                    subtitle = stringResource(R.string.appearance_amoled_surfaces_mode_subtitle),
+                    checked = uiState.amoledSurfacesMode,
+                    onToggle = {
+                        viewModel.onEvent(
+                            ThemeSettingsEvent.ToggleAmoledSurfacesMode(!uiState.amoledSurfacesMode)
+                        )
                     }
-                )
-            }
-
-            AmbientModeSettingsCard(essentialMode = essentialMode)
-
-            // The font picker is Advanced: Fetch's own type is the default look.
-            SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(
-                    if (essentialMode) R.string.appearance_language else R.string.appearance_font_and_language
-                ),
-                subtitle = stringResource(
-                    if (essentialMode) R.string.appearance_language_subtitle else R.string.appearance_font_and_language_subtitle
-                )
-            ) {
-                if (!essentialMode) SettingsActionRow(
-                    title = stringResource(R.string.appearance_font),
-                    subtitle = stringResource(R.string.appearance_font_subtitle),
-                    value = uiState.selectedFont.displayName,
-                    onClick = { showFontDialog = true }
-                )
-                SettingsActionRow(
-                    title = stringResource(R.string.appearance_language),
-                    subtitle = stringResource(R.string.appearance_language_subtitle),
-                    value = currentLocaleName,
-                    onClick = { showLanguageDialog = true }
                 )
             }
         }
-        SettingsVerticalScrollIndicators(state = themeScrollState)
+
+        if (!essentialMode) SettingsGroupCard(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(R.string.appearance_launcher_artwork),
+            subtitle = stringResource(R.string.appearance_launcher_artwork_subtitle)
+        ) {
+            SettingsActionRow(
+                title = stringResource(R.string.appearance_app_icon_and_banner),
+                subtitle = stringResource(R.string.appearance_app_icon_and_banner_subtitle),
+                value = appIconState.selected.localizedName(),
+                enabled = appIconState.pending == null,
+                onClick = {
+                    viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
+                    showAppIconDialog = true
+                }
+            )
+        }
+
+        AmbientModeSettingsCard(essentialMode = essentialMode)
+
+        // The font picker is Advanced: Fetch's own type is the default look.
+        SettingsGroupCard(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(
+                if (essentialMode) R.string.appearance_language else R.string.appearance_font_and_language
+            ),
+            subtitle = stringResource(
+                if (essentialMode) R.string.appearance_language_subtitle else R.string.appearance_font_and_language_subtitle
+            )
+        ) {
+            if (!essentialMode) SettingsActionRow(
+                title = stringResource(R.string.appearance_font),
+                subtitle = stringResource(R.string.appearance_font_subtitle),
+                value = uiState.selectedFont.displayName,
+                onClick = { showFontDialog = true }
+            )
+            SettingsActionRow(
+                title = stringResource(R.string.appearance_language),
+                subtitle = stringResource(R.string.appearance_language_subtitle),
+                value = currentLocaleName,
+                onClick = { showLanguageDialog = true }
+            )
+            // Inline rather than a toast (#897), for when the app cannot restart itself.
+            if (showRestartHint) {
+                SettingsNote(text = strRestartHint)
+            }
+        }
     }
 
     if (showCustomThemeDialog && AppTheme.CUSTOM in uiState.availableThemes) {
@@ -461,7 +456,7 @@ private fun ThemeSwatchChip(
                         imageVector = Icons.Default.Check,
                         contentDescription = stringResource(R.string.cd_selected),
                         tint = palette.onSecondary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon)
                     )
                 }
             }

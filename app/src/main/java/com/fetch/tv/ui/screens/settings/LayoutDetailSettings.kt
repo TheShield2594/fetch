@@ -1,5 +1,7 @@
 package com.fetch.tv.ui.screens.settings
 
+import com.fetch.tv.ui.theme.FetchTheme
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +64,7 @@ internal fun LayoutDetailPageSection(
                 onEvent(LayoutSettingsEvent.SetDetailPageTrailerAutoplayEnabled(!uiState.detailPageTrailerAutoplayEnabled))
             }
         )
-        if (uiState.detailPageTrailerAutoplayEnabled) {
+        SettingsDependentRows(visible = uiState.detailPageTrailerAutoplayEnabled) {
             SettingsToggleRow(
                 title = stringResource(R.string.layout_trailer_play_in_background),
                 subtitle = stringResource(R.string.layout_trailer_play_in_background_sub),
@@ -267,7 +269,7 @@ private fun StreamBadgePositionDialog(
         onOptionSelected = onPlacementSelected,
         onDismiss = onDismiss,
         width = 420.dp,
-        maxHeight = 260.dp
+        maxHeight = FetchTheme.sizes.settings.shortListMaxHeight
     )
 }
 

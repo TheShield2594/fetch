@@ -260,16 +260,16 @@ internal fun AfrCapabilityWarningCard(
                 color = warningTone.copy(alpha = 0.55f),
                 shape = RoundedCornerShape(SettingsSecondaryCardRadius)
             )
-            .padding(14.dp)
+            .padding(FetchTheme.spacing.md)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = Icons.Default.Warning,
                 contentDescription = null,
                 tint = warningTone,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon)
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(FetchTheme.spacing.sm))
             Text(
                 text = stringResource(R.string.playback_afr_capability_unsupported_title),
                 style = MaterialTheme.typography.titleSmall,

@@ -70,8 +70,7 @@ class HiddenTitlesSettingsViewModel @Inject constructor(
 /** The group on the Content & Discovery page: the toggle, and the way to the hidden list. */
 @Composable
 internal fun HiddenTitlesSettingsGroup(
-    onOpenHiddenTitles: () -> Unit,
-    hiddenTitlesFocusRequester: FocusRequester,
+    hiddenTitlesKey: String,
     viewModel: HiddenTitlesSettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -85,17 +84,16 @@ internal fun HiddenTitlesSettingsGroup(
             checked = state.hideWatched,
             onToggle = viewModel::onHideWatchedToggle
         )
-        SettingsActionRow(
+        SettingsDrillInRow(
+            key = hiddenTitlesKey,
             title = stringResource(R.string.hidden_titles_not_interested_title),
             subtitle = stringResource(R.string.hidden_titles_not_interested_subtitle),
-            value = if (state.titles.isEmpty()) {
+            summary = if (state.titles.isEmpty()) {
                 stringResource(R.string.hidden_titles_none)
             } else {
                 pluralStringResource(R.plurals.hidden_titles_count, state.titles.size, state.titles.size)
             },
-            onClick = onOpenHiddenTitles,
-            leadingIcon = Icons.Default.VisibilityOff,
-            modifier = Modifier.focusRequester(hiddenTitlesFocusRequester)
+            icon = Icons.Default.VisibilityOff
         )
     }
 }
@@ -122,81 +120,66 @@ internal fun HiddenTitlesSettingsContent(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.hidden_titles_not_interested_title),
-            subtitle = stringResource(R.string.hidden_titles_page_subtitle)
-        )
-        SettingsGroupCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            val listState = rememberLazyListState()
-            SettingsRowTargetScroller(listState)
-            Box(modifier = Modifier.fillMaxSize()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = FetchTheme.spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
+    val listState = rememberLazyListState()
+    SettingsLazyPage(
+        title = stringResource(R.string.hidden_titles_not_interested_title),
+        subtitle = stringResource(R.string.hidden_titles_page_subtitle),
+        listState = listState
+    ) {
+        if (titles.isEmpty()) {
+            item(key = "hidden_titles_empty") {
+                // Focusable, so the page has somewhere to land with nothing hidden, but
+                // a message, not a row: no chevron and nothing to press (#888).
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(initialFocusRequester)
+                        .focusable()
+                        .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xxs)
                 ) {
-                    if (titles.isEmpty()) {
-                        item(key = "hidden_titles_empty") {
-                            // Focusable, so the page has somewhere to land with nothing hidden, but
-                            // a message, not a row: no chevron and nothing to press (#888).
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(initialFocusRequester)
-                                    .focusable()
-                                    .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm),
-                                verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xxs)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.hidden_titles_empty_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = FetchTheme.colors.TextPrimary
-                                )
-                                Text(
-                                    text = stringResource(R.string.hidden_titles_empty_subtitle),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = FetchTheme.colors.TextSecondary
-                                )
-                            }
-                        }
-                    }
-                    itemsIndexed(titles, key = { _, title -> title.storageKey }) { index, title ->
-                        val typeLabel = if (isSeriesKind(title.type)) {
-                            stringResource(R.string.type_series)
-                        } else if (title.type.equals("movie", ignoreCase = true)) {
-                            stringResource(R.string.type_movie)
-                        } else {
-                            null
-                        }
-                        SettingsActionRow(
-                            title = title.name,
-                            subtitle = listOfNotNull(typeLabel, stringResource(R.string.hidden_titles_restore_hint))
-                                .joinToString(" · "),
-                            onClick = {
-                                pendingFocusIndex = index
-                                viewModel.onRestore(title)
-                            },
-                            trailingIcon = Icons.Default.Restore,
-                            modifier = Modifier
-                                .then(if (index == 0) Modifier.focusRequester(initialFocusRequester) else Modifier)
-                                .focusRequester(requesterFor(title.storageKey))
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.hidden_titles_empty_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = FetchTheme.colors.TextPrimary
+                    )
+                    Text(
+                        text = stringResource(R.string.hidden_titles_empty_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FetchTheme.colors.TextSecondary
+                    )
                 }
-                SettingsVerticalScrollIndicators(state = listState)
             }
         }
-        Text(
-            text = stringResource(R.string.hidden_titles_sync_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = FetchTheme.colors.TextSecondary,
-            modifier = Modifier.padding(horizontal = FetchTheme.spacing.sm)
-        )
+        itemsIndexed(titles, key = { _, title -> title.storageKey }) { index, title ->
+            val typeLabel = if (isSeriesKind(title.type)) {
+                stringResource(R.string.type_series)
+            } else if (title.type.equals("movie", ignoreCase = true)) {
+                stringResource(R.string.type_movie)
+            } else {
+                null
+            }
+            SettingsActionRow(
+                title = title.name,
+                subtitle = listOfNotNull(typeLabel, stringResource(R.string.hidden_titles_restore_hint))
+                    .joinToString(" · "),
+                onClick = {
+                    pendingFocusIndex = index
+                    viewModel.onRestore(title)
+                },
+                trailingIcon = Icons.Default.Restore,
+                modifier = Modifier
+                    .then(if (index == 0) Modifier.focusRequester(initialFocusRequester) else Modifier)
+                    .focusRequester(requesterFor(title.storageKey))
+            )
+        }
+        item(key = "page_footer") {
+            Text(
+                text = stringResource(R.string.hidden_titles_sync_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.TextSecondary,
+                modifier = Modifier.padding(horizontal = SettingsRowContentInset)
+            )
+        }
     }
 }

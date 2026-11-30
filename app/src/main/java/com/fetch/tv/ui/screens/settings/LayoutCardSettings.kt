@@ -52,7 +52,7 @@ internal fun LayoutContinueWatchingSection(
         onToggle = { onEvent(LayoutSettingsEvent.SetContinueWatchingEnabled(!uiState.continueWatchingEnabled)) }
     )
 
-    if (uiState.continueWatchingEnabled) {
+    SettingsDependentRows(visible = uiState.continueWatchingEnabled) {
         ChoiceRow(
             title = stringResource(R.string.layout_cw_card_style),
             selectedValue = uiState.continueWatchingCardStyle,
@@ -93,62 +93,81 @@ internal fun LayoutContinueWatchingSection(
             onToggle = { onEvent(LayoutSettingsEvent.SetShowUnairedNextUp(!uiState.showUnairedNextUp)) }
         )
         ContinueWatchingSortModeRow(uiState, onEvent)
-        HiddenNextUpRow(uiState, onEvent)
+        HiddenNextUpRow(uiState)
     }
 }
 
-/** Shows removed from Up Next, each restorable (TheShield2594/fetch#648). */
+/** The row that opens the shows removed from Up Next (TheShield2594/fetch#648), a level below (#896). */
 @Composable
-private fun HiddenNextUpRow(
-    uiState: LayoutSettingsUiState,
-    onEvent: (LayoutSettingsEvent) -> Unit
-) {
-    var showDialog by rememberSaveable { mutableStateOf(false) }
+private fun HiddenNextUpRow(uiState: LayoutSettingsUiState) {
     val hidden = uiState.hiddenNextUp
-
-    SettingsActionRow(
+    SettingsDrillInRow(
+        key = LAYOUT_HIDDEN_NEXT_UP,
         title = stringResource(R.string.layout_hidden_next_up),
         subtitle = stringResource(R.string.layout_hidden_next_up_sub),
-        value = if (hidden.isEmpty()) {
+        summary = if (hidden.isEmpty()) {
             stringResource(R.string.layout_hidden_next_up_none)
         } else {
             hidden.size.toString()
-        },
-        enabled = hidden.isNotEmpty(),
-        onClick = { showDialog = true }
+        }
     )
+}
 
-    if (showDialog && hidden.isNotEmpty()) {
-        val restoreLabel = stringResource(R.string.layout_hidden_next_up_restore)
-        val options = hidden.map { dismissal ->
+/**
+ * Layout › Continue watching › Hidden from Up Next: each show removed from Up Next, restored by
+ * selecting it. Focus moves to the show that took its place.
+ */
+@Composable
+internal fun HiddenNextUpSettingsContent(
+    uiState: LayoutSettingsUiState,
+    onEvent: (LayoutSettingsEvent) -> Unit,
+    initialFocusRequester: FocusRequester?
+) {
+    val hidden = uiState.hiddenNextUp
+    val requesters = remember { mutableMapOf<String, FocusRequester>() }
+    fun requesterFor(key: String) = requesters.getOrPut(key) { FocusRequester() }
+    var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(hidden) {
+        val index = pendingFocusIndex ?: return@LaunchedEffect
+        pendingFocusIndex = null
+        val next = hidden.getOrNull(index.coerceAtMost(hidden.lastIndex))
+        // The last show restored leaves the empty message, which takes focus in its place.
+        val target = next?.let { requesterFor(it.contentId) } ?: initialFocusRequester ?: return@LaunchedEffect
+        target.requestFocusAfterFrames(frames = 1)
+    }
+    val restoreLabel = stringResource(R.string.layout_hidden_next_up_restore)
+    SettingsLazyPage(
+        title = stringResource(R.string.layout_hidden_next_up),
+        subtitle = stringResource(R.string.layout_hidden_next_up_dialog_sub),
+        initialFocusRequester = initialFocusRequester,
+        state = if (hidden.isEmpty()) {
+            SettingsPageState.Empty(stringResource(R.string.layout_hidden_next_up_empty))
+        } else {
+            SettingsPageState.Content
+        }
+    ) {
+        itemsIndexed(hidden, key = { _, dismissal -> dismissal.contentId }) { index, dismissal ->
             val season = dismissal.season
             val episode = dismissal.episode
-            SettingsPickerOption(
-                value = dismissal.contentId,
+            SettingsActionRow(
                 title = dismissal.title?.takeIf { it.isNotBlank() } ?: dismissal.contentId,
-                description = if (season != null && episode != null) {
+                subtitle = if (season != null && episode != null) {
                     stringResource(R.string.detail_btn_next_episode, season, episode)
                 } else {
                     null
                 },
-                trailing = restoreLabel
+                value = restoreLabel,
+                onClick = {
+                    pendingFocusIndex = index
+                    onEvent(LayoutSettingsEvent.RestoreHiddenNextUp(dismissal.contentId))
+                },
+                modifier = Modifier.focusRequester(requesterFor(dismissal.contentId))
             )
         }
-        SettingsSingleChoiceDialog(
-            title = stringResource(R.string.layout_hidden_next_up),
-            subtitle = stringResource(R.string.layout_hidden_next_up_dialog_sub),
-            options = options,
-            // Nothing is "selected": each row is an action.
-            selectedValue = "",
-            onOptionSelected = { contentId -> onEvent(LayoutSettingsEvent.RestoreHiddenNextUp(contentId)) },
-            onDismiss = { showDialog = false }
-        )
-    }
-    // Restoring the last one closes the dialog, so a later dismissal doesn't reopen it.
-    LaunchedEffect(hidden.isEmpty()) {
-        if (hidden.isEmpty()) showDialog = false
     }
 }
+
+internal const val LAYOUT_HIDDEN_NEXT_UP = "hidden_next_up"
 
 @Composable
 internal fun ContinueWatchingSortModeRow(
@@ -202,7 +221,7 @@ internal fun LayoutFocusedPosterSection(
                 onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropExpandEnabled(!uiState.focusedPosterBackdropExpandEnabled))
             }
         )
-        if (uiState.focusedPosterBackdropExpandEnabled) {
+        SettingsDependentRows(visible = uiState.focusedPosterBackdropExpandEnabled) {
             ChoiceRow(
                 title = stringResource(R.string.layout_expand_delay),
                 selectedValue = uiState.focusedPosterBackdropExpandDelaySeconds,
@@ -225,7 +244,7 @@ internal fun LayoutFocusedPosterSection(
                 onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropTrailerEnabled(!uiState.focusedPosterBackdropTrailerEnabled))
             }
         )
-        if (uiState.focusedPosterBackdropTrailerEnabled) {
+        SettingsDependentRows(visible = uiState.focusedPosterBackdropTrailerEnabled) {
             SettingsToggleRow(
                 title = stringResource(R.string.layout_trailer_muted),
                 subtitle = stringResource(R.string.layout_trailer_muted_sub_preview),

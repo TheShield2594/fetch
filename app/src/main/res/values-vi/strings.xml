@@ -846,8 +846,6 @@
     <string name="layout_section_card_style">Thẻ poster</string>
     <string name="layout_section_card_style_desc">Điều chỉnh độ rộng và bo tròn góc của thẻ.</string>
     <string name="layout_custom_poster_apply_to">Áp dụng cho</string>
-    <string name="layout_open">Mở</string>
-    <string name="layout_closed">Đã đóng</string>
     <string name="layout_preset_compact">Thu gọn</string>
     <string name="layout_preset_dense">Dày đặc</string>
     <string name="layout_preset_standard">Tiêu chuẩn</string>

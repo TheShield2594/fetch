@@ -455,8 +455,6 @@
     <string name="layout_trailer_muted_sub_preview">Utišaj zvuk trailera tokom autoplay previewa.</string>
     <string name="layout_section_card_style">Poster Kartica</string>
     <string name="layout_section_card_style_desc">Podesi širinu kartice i radius uglova.</string>
-    <string name="layout_open">Otvoreno</string>
-    <string name="layout_closed">Zatvoreno</string>
     <string name="layout_preset_compact">Kompaktno</string>
     <string name="layout_preset_dense">Zbijeno</string>
     <string name="layout_preset_standard">Standardno</string>

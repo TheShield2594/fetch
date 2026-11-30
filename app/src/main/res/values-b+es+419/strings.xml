@@ -866,8 +866,6 @@
     <string name="layout_section_card_style">Tarjeta de Póster</string>
     <string name="layout_section_card_style_desc">Ajustar el ancho de la tarjeta y el radio de las esquinas.</string>
     <string name="layout_custom_poster_apply_to">Aplicar a</string>
-    <string name="layout_open">Abierto</string>
-    <string name="layout_closed">Cerrado</string>
     <string name="layout_preset_compact">Compacto</string>
     <string name="layout_preset_dense">Denso</string>
     <string name="layout_preset_standard">Estándar</string>

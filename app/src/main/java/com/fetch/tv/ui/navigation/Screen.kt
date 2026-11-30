@@ -149,7 +149,6 @@ sealed class Screen(val route: String) {
     data object LiveTv : Screen("live_tv")
     data object Settings : Screen("settings")
     data object PhoneHub : Screen("phone_hub")
-    data object LicensesAttributions : Screen("licenses_attributions")
     data object AddonManager : Screen("addon_manager")
     /** Customise Home: every Home row, to reorder, hide or pin, and the ways to add one. */
     data object CatalogOrder : Screen("catalog_order?focusKey={focusKey}") {

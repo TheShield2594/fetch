@@ -118,67 +118,40 @@ internal fun SettingsSearchContent(
         category to stringResource(R.string.settings_search_path, groupTitle(group), pageTitle(category))
     }.toMap()
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+    val note = when {
+        query.isBlank() && !changedOnly -> stringResource(R.string.settings_search_prompt)
+        results.isEmpty() && query.isBlank() -> stringResource(R.string.settings_search_changed_empty)
+        results.isEmpty() -> stringResource(R.string.settings_search_empty, query.trim())
+        else -> null
+    }
+    SettingsLazyPage(
+        title = stringResource(R.string.settings_search_title),
+        subtitle = stringResource(R.string.settings_search_subtitle),
+        state = note?.let { SettingsPageState.Empty(it) } ?: SettingsPageState.Content,
+        pinnedContent = {
+            InputField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = stringResource(R.string.settings_search_hint),
+                onImeAction = { if (results.isNotEmpty()) focusManager.moveFocus(FocusDirection.Down) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier)
+            )
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_search_changed_only),
+                subtitle = stringResource(R.string.settings_search_changed_only_sub),
+                checked = changedOnly,
+                onToggle = { onChangedOnlyChange(!changedOnly) }
+            )
+        }
     ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.settings_search_title),
-            subtitle = stringResource(R.string.settings_search_subtitle)
-        )
-        InputField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = stringResource(R.string.settings_search_hint),
-            onImeAction = { if (results.isNotEmpty()) focusManager.moveFocus(FocusDirection.Down) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier)
-        )
-        SettingsToggleRow(
-            title = stringResource(R.string.settings_search_changed_only),
-            subtitle = stringResource(R.string.settings_search_changed_only_sub),
-            checked = changedOnly,
-            onToggle = { onChangedOnlyChange(!changedOnly) }
-        )
-        SettingsGroupCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            when {
-                query.isBlank() && !changedOnly -> SearchNote(stringResource(R.string.settings_search_prompt))
-                results.isEmpty() && query.isBlank() -> SearchNote(stringResource(R.string.settings_search_changed_empty))
-                results.isEmpty() -> SearchNote(stringResource(R.string.settings_search_empty, query.trim()))
-                else -> {
-                    val listState = rememberLazyListState()
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            state = listState,
-                            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
-                        ) {
-                            items(results, key = { "${it.category}:${it.title}" }) { result ->
-                                SettingsActionRow(
-                                    title = result.title,
-                                    subtitle = paths[result.category],
-                                    onClick = { onOpen(result) }
-                                )
-                            }
-                        }
-                        SettingsVerticalScrollIndicators(state = listState)
-                    }
-                }
-            }
+        items(results, key = { "${it.category}:${it.title}" }) { result ->
+            SettingsActionRow(
+                title = result.title,
+                subtitle = paths[result.category],
+                onClick = { onOpen(result) }
+            )
         }
     }
-}
-
-@Composable
-private fun SearchNote(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = FetchTheme.colors.TextSecondary,
-        modifier = Modifier.fillMaxWidth()
-    )
 }

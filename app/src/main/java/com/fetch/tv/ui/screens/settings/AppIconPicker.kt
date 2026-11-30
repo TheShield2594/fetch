@@ -77,14 +77,14 @@ internal fun AppIconPickerDialog(
         contentSpacing = 12.dp,
         scrollable = true
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
             // A retired style is listed only to whoever still has it on, so their current choice
             // shows (and takes focus) until they move to one of the offered styles.
             val listed = AppIconOption.offered + listOfNotNull(state.selected.takeIf { it.retired })
             listed.chunked(3).forEach { options ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
                 ) {
                     options.forEach { option ->
                         AppIconOptionCard(

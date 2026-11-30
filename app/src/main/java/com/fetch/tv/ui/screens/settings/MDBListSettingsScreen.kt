@@ -65,112 +65,93 @@ fun MDBListSettingsContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showApiKeyDialog by remember { mutableStateOf(false) }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    val mdbListState = rememberLazyListState()
+    SettingsLazyPage(
+        title = stringResource(R.string.mdblist_title),
+        subtitle = stringResource(R.string.mdblist_subtitle),
+        listState = mdbListState
     ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.mdblist_title),
-            subtitle = stringResource(R.string.mdblist_subtitle)
-        )
+        item(key = "mdblist_enabled") {
+            SettingsToggleRow(
+                title = stringResource(R.string.mdblist_enable_title),
+                subtitle = stringResource(R.string.mdblist_enable_subtitle),
+                checked = uiState.enabled,
+                onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleEnabled(!uiState.enabled)) },
+                modifier = Modifier
+                    .padding(top = FetchTheme.spacing.xxs)
+                    .then(
+                        if (initialFocusRequester != null) {
+                    Modifier.focusRequester(initialFocusRequester)
+                } else {
+                    Modifier
+                })
+            )
+        }
 
-        SettingsGroupCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            val mdbListState = rememberLazyListState()
-            SettingsRowTargetScroller(mdbListState)
-            Box(modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
-                state = mdbListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = FetchTheme.spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item(key = "mdblist_enabled") {
-                    SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_enable_title),
-                        subtitle = stringResource(R.string.mdblist_enable_subtitle),
-                        checked = uiState.enabled,
-                        onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleEnabled(!uiState.enabled)) },
-                        modifier = Modifier
-                            .padding(top = FetchTheme.spacing.xxs)
-                            .then(
-                                if (initialFocusRequester != null) {
-                            Modifier.focusRequester(initialFocusRequester)
-                        } else {
-                            Modifier
-                        })
-                    )
-                }
-
-                item(key = "mdblist_api_key") {
-                    SettingsActionRow(
-                        title = stringResource(R.string.mdblist_api_key_title),
-                        subtitle = stringResource(R.string.mdblist_ratings_credentials_subtitle),
-                        value = maskApiKey(uiState.apiKey, stringResource(
-                            if (uiState.isConnected) R.string.mdblist_ratings_connected_account
-                            else R.string.mdblist_not_set
-                        )),
-                        onClick = { showApiKeyDialog = true },
-                        enabled = uiState.enabled
-                    )
-                }
-                // The rows below are off with the switch: say so, not only dim them (#888).
-                if (!uiState.enabled) {
-                    item(key = "mdblist_disabled_note") {
-                        SettingsNote(text = stringResource(R.string.mdblist_rows_need_enable))
-                    }
-                }
-
-                // Essential mode offers the switch and the key it needs; the rest stays in Advanced.
-                if (!essentialMode) {
-                item(key = "mdblist_show_on_hero") {
-                    SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_show_on_hero_title),
-                        subtitle = stringResource(R.string.mdblist_show_on_hero_subtitle),
-                        checked = uiState.showOnHero,
-                        enabled = uiState.enabled,
-                        onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleShowOnHero(!uiState.showOnHero)) }
-                    )
-                }
-
-                item(key = "mdblist_rating_order_header") {
-                    Text(
-                        text = stringResource(R.string.mdblist_rating_order_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FetchTheme.colors.TextSecondary,
-                        modifier = Modifier.padding(top = FetchTheme.spacing.sm, bottom = FetchTheme.spacing.xxs)
-                    )
-                }
-
-                items(
-                    count = uiState.ratingOrder.size,
-                    key = { index -> "mdblist_rating_${uiState.ratingOrder[index]}" }
-                ) { index ->
-                    val provider = uiState.ratingOrder[index]
-                    val isFirst = index == 0
-                    val isLast = index == uiState.ratingOrder.lastIndex
-                    val isProviderEnabled = isRatingProviderEnabled(uiState, provider)
-                    val toggleEvent = toggleEventForProvider(provider, !isProviderEnabled)
-                    RatingOrderToggleRow(
-                        title = ratingProviderLabel(provider),
-                        checked = isProviderEnabled,
-                        enabled = uiState.enabled,
-                        onToggle = { toggleEvent?.let { viewModel.onEvent(it) } },
-                        onMoveUp = if (!isFirst && uiState.enabled) {
-                            { viewModel.onEvent(MDBListSettingsEvent.MoveRatingUp(provider)) }
-                        } else null,
-                        onMoveDown = if (!isLast && uiState.enabled) {
-                            { viewModel.onEvent(MDBListSettingsEvent.MoveRatingDown(provider)) }
-                        } else null
-                    )
-                }
-                }
-            }
-            SettingsVerticalScrollIndicators(state = mdbListState)
+        item(key = "mdblist_api_key") {
+            SettingsActionRow(
+                title = stringResource(R.string.mdblist_api_key_title),
+                subtitle = stringResource(R.string.mdblist_ratings_credentials_subtitle),
+                value = maskApiKey(uiState.apiKey, stringResource(
+                    if (uiState.isConnected) R.string.mdblist_ratings_connected_account
+                    else R.string.mdblist_not_set
+                )),
+                onClick = { showApiKeyDialog = true },
+                enabled = uiState.enabled
+            )
+        }
+        // The rows below are off with the switch: say so, not only dim them (#888).
+        if (!uiState.enabled) {
+            item(key = "mdblist_disabled_note") {
+                SettingsNote(text = stringResource(R.string.mdblist_rows_need_enable))
             }
         }
+
+        // Essential mode offers the switch and the key it needs; the rest stays in Advanced.
+        if (!essentialMode) {
+        item(key = "mdblist_show_on_hero") {
+            SettingsToggleRow(
+                title = stringResource(R.string.mdblist_show_on_hero_title),
+                subtitle = stringResource(R.string.mdblist_show_on_hero_subtitle),
+                checked = uiState.showOnHero,
+                enabled = uiState.enabled,
+                onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleShowOnHero(!uiState.showOnHero)) }
+            )
+        }
+
+        item(key = "mdblist_rating_order_header") {
+            Text(
+                text = stringResource(R.string.mdblist_rating_order_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.TextSecondary,
+                modifier = Modifier.padding(top = FetchTheme.spacing.sm, bottom = FetchTheme.spacing.xxs)
+            )
+        }
+
+        items(
+            count = uiState.ratingOrder.size,
+            key = { index -> "mdblist_rating_${uiState.ratingOrder[index]}" }
+        ) { index ->
+            val provider = uiState.ratingOrder[index]
+            val isFirst = index == 0
+            val isLast = index == uiState.ratingOrder.lastIndex
+            val isProviderEnabled = isRatingProviderEnabled(uiState, provider)
+            val toggleEvent = toggleEventForProvider(provider, !isProviderEnabled)
+            RatingOrderToggleRow(
+                title = ratingProviderLabel(provider),
+                checked = isProviderEnabled,
+                enabled = uiState.enabled,
+                onToggle = { toggleEvent?.let { viewModel.onEvent(it) } },
+                onMoveUp = if (!isFirst && uiState.enabled) {
+                    { viewModel.onEvent(MDBListSettingsEvent.MoveRatingUp(provider)) }
+                } else null,
+                onMoveDown = if (!isLast && uiState.enabled) {
+                    { viewModel.onEvent(MDBListSettingsEvent.MoveRatingDown(provider)) }
+                } else null
+            )
+        }
+        }
+
     }
 
     if (showApiKeyDialog) {

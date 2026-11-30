@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -177,27 +178,41 @@ private fun settingsSectionSpec(category: SettingsCategory): SettingsSectionSpec
 }
 
 /**
- * How the rail names [entry]: as its own page, or, while it stands for several [tabs], by what
- * they hold together.
+ * How the rail names [entry]: as its own page, or, while it stands for a hub of [hubPages], by
+ * what they hold together.
  */
 @Composable
-private fun settingsRailSpec(entry: SettingsCategory, tabs: List<SettingsCategory>): SettingsSectionSpec {
+private fun settingsRailSpec(entry: SettingsCategory, hubPages: List<SettingsCategory>): SettingsSectionSpec {
     val spec = settingsSectionSpec(entry)
-    if (tabs.size < 2) return spec
-    return when (entry.tabSet) {
-        SettingsTabSet.ADDONS -> spec.copy(title = stringResource(R.string.settings_tabs_addons))
-        SettingsTabSet.METADATA -> spec.copy(
+    if (hubPages.size < 2) return spec
+    return when (entry.hub) {
+        SettingsHub.ADDONS -> spec.copy(title = stringResource(R.string.settings_tabs_addons))
+        SettingsHub.METADATA -> spec.copy(
             title = stringResource(R.string.settings_tabs_metadata),
             icon = Icons.Default.Star,
             rawIconRes = null
         )
-        SettingsTabSet.HOME -> spec.copy(title = stringResource(R.string.settings_tabs_home))
-        SettingsTabSet.ACCOUNTS -> spec.copy(title = stringResource(R.string.settings_tabs_accounts))
-        // Named well enough by their first page.
-        SettingsTabSet.PLAYER,
-        SettingsTabSet.ADVANCED,
+        SettingsHub.HOME -> spec.copy(title = stringResource(R.string.settings_tabs_home))
+        SettingsHub.ACCOUNTS -> spec.copy(title = stringResource(R.string.settings_tabs_accounts))
         null -> spec
     }
+}
+
+/** What a hub row says about the page it opens. */
+@Composable
+private fun settingsPageDescription(category: SettingsCategory): String? = when (category) {
+    SettingsCategory.ADDONS -> stringResource(R.string.settings_addons_page_subtitle)
+    SettingsCategory.CONTENT_DISCOVERY -> stringResource(R.string.settings_content_discovery_servers_subtitle)
+    SettingsCategory.TMDB -> stringResource(R.string.tmdb_subtitle)
+    SettingsCategory.MDBLIST -> stringResource(R.string.mdblist_subtitle)
+    SettingsCategory.CUSTOMISE_HOME -> stringResource(R.string.customise_home_settings_subtitle)
+    SettingsCategory.LAYOUT -> stringResource(R.string.layout_subtitle)
+    SettingsCategory.ACCOUNT -> stringResource(R.string.settings_account_section_subtitle)
+    SettingsCategory.TRACKING -> stringResource(R.string.settings_tracking_description)
+    SettingsCategory.YOUTUBE -> stringResource(R.string.youtube_settings_subtitle)
+    SettingsCategory.ANIME_SKIP -> stringResource(R.string.animeskip_subtitle)
+    SettingsCategory.DEBUG -> stringResource(R.string.debug_subtitle)
+    else -> null
 }
 
 @Composable
@@ -229,7 +244,6 @@ internal fun SettingsScreen(
     customiseHomeActions: CustomiseHomeActions = CustomiseHomeActions(),
     onNavigateToManageProfiles: () -> Unit = {},
     onNavigateToStats: () -> Unit = {},
-    onNavigateToLicensesAttributions: () -> Unit = {},
     onNavigateToPhoneHub: () -> Unit = {},
     profileViewModel: ProfileSettingsViewModel = hiltViewModel(),
     experienceModeViewModel: ExperienceModeSettingsViewModel = hiltViewModel(),
@@ -274,7 +288,7 @@ internal fun SettingsScreen(
     // its pages with tabs.
     val railCategories = remember(visibleCategories) { visibleCategories.settingsRailEntries() }
     val visibleSections = railCategories.map { category ->
-        settingsRailSpec(category, visibleCategories.tabsOf(category))
+        settingsRailSpec(category, visibleCategories.hubPagesOf(category))
     }
     val searchIndex = remember(isEssentialMode, loadedPlaybackSections) {
         if (isEssentialMode) {
@@ -290,10 +304,14 @@ internal fun SettingsScreen(
             visibleSections.firstOrNull()?.category ?: SettingsCategory.APPEARANCE
         )
     }
-    // Which of the selected entry's tabs is showing, by name; null for its first.
-    var selectedPageName by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectedTabs = visibleCategories.tabsOf(selectedCategory)
-    val selectedPage = selectedTabs.firstOrNull { it.name == selectedPageName } ?: selectedTabs.first()
+    // The pages drilled into below the selected entry (#896): a hub's page, a page opened from a
+    // row on another (Anime Skip from Player), by name. Empty for the entry's own page or hub.
+    val drillIn = rememberSettingsDrillInState()
+    val selectedHubPages = visibleCategories.hubPagesOf(selectedCategory)
+    // Shows [page] under its rail entry: the entry selected and the levels between them opened.
+    val openPageUnderEntry: (SettingsCategory) -> Unit = { page ->
+        drillIn.showOnly(visibleCategories.drillInPathTo(page).map { it.name })
+    }
     // Hoisted so a query typed on the phone hub can be put in the search field.
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchChangedOnly by rememberSaveable { mutableStateOf(false) }
@@ -303,6 +321,8 @@ internal fun SettingsScreen(
         if (phoneSearchQuery == null) return@LaunchedEffect
         val query = searchViewModel.consumePhoneQuery() ?: return@LaunchedEffect
         searchQuery = query
+        // A level left open under another entry must not stay on screen under Search.
+        drillIn.showOnly(emptyList())
         selectedCategory = SettingsCategory.SEARCH
     }
     val railFocusRequesters = remember(visibleSections) {
@@ -447,7 +467,7 @@ internal fun SettingsScreen(
             val entry = visibleCategories.railEntryFor(page)
             if (visibleSections.any { it.category == entry }) {
                 selectedCategory = entry
-                selectedPageName = page.name
+                openPageUnderEntry(page)
                 railFocusCategoryName = entry.name
                 rowTarget = null
                 allowDetailAutofocus = true
@@ -551,7 +571,7 @@ internal fun SettingsScreen(
 
             val onSectionClick: (SettingsSectionSpec) -> Unit = { section ->
                 allowDetailAutofocus = true
-                if (selectedCategory != section.category) selectedPageName = null
+                if (selectedCategory != section.category) drillIn.showOnly(emptyList())
                 selectedCategory = section.category
                 pendingContentFocusCategory = section.category
                 pendingContentFocusRequestId += 1L
@@ -563,7 +583,7 @@ internal fun SettingsScreen(
                 if (selectedCategory != category) {
                     allowDetailAutofocus = false
                     rowTarget = null
-                    selectedPageName = null
+                    drillIn.showOnly(emptyList())
                     selectedCategory = category
                 }
             }
@@ -719,20 +739,45 @@ internal fun SettingsScreen(
                         }
                     }
             ) {
+                val entryTitle = visibleSections.firstOrNull { it.category == selectedCategory }?.title.orEmpty()
                 CompositionLocalProvider(
-                    LocalSettingsRowTarget provides rowTarget?.takeIf { it.category == selectedPage }
+                    // Offered to the levels of this entry; each level keeps it only for its own page.
+                    LocalSettingsRowTarget provides rowTarget?.takeIf {
+                        visibleCategories.railEntryFor(it.category) == selectedCategory
+                    },
+                    LocalSettingsPaneFocused provides detailHasFocus
                 ) {
-                    SettingsTabbedPane(
-                        tabs = selectedTabs,
-                        page = selectedPage,
-                        onSelectPage = { selectedPageName = it.name }
-                    ) {
-                    SettingsPageContent(
-                        page = selectedPage,
-                        // The rail entry's requester, given to whichever of its pages is showing, and
-                        // only when the pane was entered on purpose; otherwise moving along the rail
+                    // Keyed so each entry starts at its top rather than at the last one's scroll position.
+                    key(selectedCategory) {
+                    SettingsPaneFade(selectedCategory) {
+                    SettingsDrillInHost(
+                        state = drillIn,
+                        rootTitle = entryTitle,
+                        titleFor = { name ->
+                            SettingsCategory.entries.firstOrNull { it.name == name }
+                                ?.let { settingsSectionSpec(it).title }
+                                ?: name
+                        },
+                        // The rail entry's requester, given to whichever level is showing, and only
+                        // when the pane was entered on purpose; otherwise moving along the rail
                         // would pull focus in.
-                        pageFocusRequester = if (allowDetailAutofocus) contentFocusRequesters[selectedCategory] else null,
+                        entryFocusRequester = if (allowDetailAutofocus) contentFocusRequesters[selectedCategory] else null
+                    ) { key, levelFocusRequester ->
+                        val page = key?.let { name -> SettingsCategory.entries.firstOrNull { it.name == name } }
+                            ?: selectedCategory.takeIf { selectedHubPages.isEmpty() }
+                        if (page == null) {
+                            SettingsHubContent(
+                                title = entryTitle,
+                                pages = selectedHubPages,
+                                initialFocusRequester = levelFocusRequester
+                            )
+                        } else CompositionLocalProvider(
+                            LocalSettingsRowTarget provides LocalSettingsRowTarget.current?.takeIf { it.category == page },
+                            LocalSettingsChildPages provides visibleCategories.childPagesOf(page)
+                        ) {
+                    SettingsPageContent(
+                        page = page,
+                        pageFocusRequester = levelFocusRequester,
                         isEssentialMode = isEssentialMode,
                         experienceModeViewModel = experienceModeViewModel,
                         visibleCategories = visibleCategories,
@@ -743,21 +788,24 @@ internal fun SettingsScreen(
                         onSearchChangedOnlyChange = { searchChangedOnly = it },
                         changedSettings = changedSettings,
                         onOpenSearchResult = { result ->
-                            // A result can be on one of an entry's tabs: open the entry on that tab.
+                            // A result can be on a page below its rail entry: open the entry and the
+                            // levels down to that page.
                             val entry = visibleCategories.railEntryFor(result.category)
                             visibleSections.firstOrNull { it.category == entry }?.let { section ->
                                 rowTarget = SettingsRowTarget(result.category, result.title)
                                 onSectionClick(section)
-                                selectedPageName = result.category.name
+                                openPageUnderEntry(result.category)
                             }
                         },
                         onNavigateToManageProfiles = onNavigateToManageProfiles,
                         onNavigateToStats = onNavigateToStats,
                         onNavigateToAddons = onNavigateToAddons,
                         customiseHomeActions = customiseHomeActions,
-                        onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
                         onNavigateToPhoneHub = onNavigateToPhoneHub
                     )
+                        }
+                    }
+                    }
                     }
                 }
             }
@@ -767,41 +815,53 @@ internal fun SettingsScreen(
 }
 
 /**
- * The pane for one rail entry: [content], the [page] showing, under a row of [tabs] to pick between
- * the entry's pages when it has more than one.
+ * A hub's page (#896): one drill-in row per page it holds, each with what the page is for. The row
+ * opens the page in the pane, under a breadcrumb back to the hub.
  */
 @Composable
-private fun SettingsTabbedPane(
-    tabs: List<SettingsCategory>,
-    page: SettingsCategory,
-    onSelectPage: (SettingsCategory) -> Unit,
-    content: @Composable () -> Unit
+private fun SettingsHubContent(
+    title: String,
+    pages: List<SettingsCategory>,
+    initialFocusRequester: FocusRequester?
 ) {
-    if (tabs.size < 2) {
-        // Keyed so each page starts at its top rather than at the last one's scroll position.
-        key(page) { SettingsPaneFade(page) { content() } }
-        return
-    }
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+    SettingsPage(
+        title = title,
+        subtitle = stringResource(R.string.settings_hub_subtitle),
+        initialFocusRequester = initialFocusRequester
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
-            tabs.forEach { tab ->
-                SettingsChoiceChip(
-                    label = settingsSectionSpec(tab).title,
-                    selected = tab == page,
-                    onClick = { onSelectPage(tab) }
+        SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
+            pages.forEach { page ->
+                val spec = settingsSectionSpec(page)
+                SettingsDrillInRow(
+                    key = page.name,
+                    title = spec.title,
+                    summary = null,
+                    subtitle = settingsPageDescription(page),
+                    icon = spec.icon,
+                    rawIconRes = spec.rawIconRes
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            key(page) { SettingsPaneFade(page) { content() } }
-        }
+    }
+}
+
+/**
+ * Rows on a page that open the pages below it ([SettingsCategory.parentPage]), such as Anime Skip
+ * from Player. Pages place these where they belong among their own rows.
+ */
+@Composable
+internal fun SettingsChildPageRows(modifier: Modifier = Modifier) {
+    LocalSettingsChildPages.current.forEach { child ->
+        val spec = settingsSectionSpec(child)
+        SettingsDrillInRow(
+            key = child.name,
+            title = spec.title,
+            summary = null,
+            subtitle = settingsPageDescription(child),
+            icon = spec.icon,
+            rawIconRes = spec.rawIconRes,
+            modifier = modifier
+        )
     }
 }
 
@@ -845,7 +905,6 @@ private fun SettingsPageContent(
     onNavigateToStats: () -> Unit,
     onNavigateToAddons: () -> Unit,
     customiseHomeActions: CustomiseHomeActions,
-    onNavigateToLicensesAttributions: () -> Unit,
     onNavigateToPhoneHub: () -> Unit
 ) {
     val playbackPage = page.playbackPage
@@ -926,7 +985,6 @@ private fun SettingsPageContent(
         )
         SettingsCategory.ANIME_SKIP -> AnimeSkipSettingsContent(initialFocusRequester = pageFocusRequester)
         SettingsCategory.ABOUT -> AboutSettingsContent(
-            onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
             initialFocusRequester = pageFocusRequester,
             essentialMode = isEssentialMode
         )
@@ -961,14 +1019,10 @@ private fun EssentialAdvancedSettingsContent(
 ) {
     var showConfirmation by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+    SettingsPage(
+        title = stringResource(R.string.settings_advanced),
+        subtitle = stringResource(R.string.experience_mode_switch_to_advanced_header_subtitle)
     ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.settings_advanced),
-            subtitle = stringResource(R.string.experience_mode_switch_to_advanced_header_subtitle)
-        )
         SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
             SettingsActionRow(
                 title = stringResource(R.string.experience_mode_switch_to_advanced),
@@ -1000,25 +1054,7 @@ private fun EssentialAdvancedSettingsContent(
 private fun AccountSettingsInline(
     initialFocusRequester: FocusRequester?
 ) {
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
-    ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.settings_account),
-            subtitle = stringResource(R.string.settings_account_section_subtitle)
-        )
-        SettingsGroupCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            com.fetch.tv.ui.screens.account.AccountSettingsContent(
-                initialFocusRequester = initialFocusRequester
-            )
-        }
-    }
+    com.fetch.tv.ui.screens.account.AccountSettingsContent(initialFocusRequester = initialFocusRequester)
 }
 
 /**
@@ -1085,6 +1121,9 @@ private fun SettingsLoadingSkeleton() {
         }
     }
 }
+
+/** The pages opened from rows on the page showing, for [SettingsChildPageRows]. */
+internal val LocalSettingsChildPages = compositionLocalOf<List<SettingsCategory>> { emptyList() }
 
 private const val SETTINGS_SKELETON_RAIL_ITEMS = 8
 private const val SETTINGS_SKELETON_ROWS = 6

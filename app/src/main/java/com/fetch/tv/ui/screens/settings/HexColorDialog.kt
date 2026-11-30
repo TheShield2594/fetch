@@ -1,5 +1,7 @@
 package com.fetch.tv.ui.screens.settings
 
+import com.fetch.tv.ui.theme.FetchComponents
+
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +50,7 @@ internal fun HexColorDialog(
         title = stringResource(R.string.custom_theme_hex_title),
         subtitle = stringResource(R.string.custom_theme_hex_hint),
         width = 420.dp,
-        contentPadding = 20.dp,
+        contentPadding = FetchComponents.tokens.settings.workspacePadding,
         contentSpacing = 12.dp,
         scrollable = true
     ) {

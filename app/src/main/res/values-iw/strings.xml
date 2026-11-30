@@ -868,8 +868,6 @@
     <string name="layout_section_card_style">כרטיס פוסטר</string>
     <string name="layout_section_card_style_desc">כוונון רוחב כרטיס ורדיוס פינה.</string>
     <string name="layout_custom_poster_apply_to">החלה על</string>
-    <string name="layout_open">פתוח</string>
-    <string name="layout_closed">סגור</string>
     <string name="layout_preset_compact">קומפקטי</string>
     <string name="layout_preset_dense">צפוף</string>
     <string name="layout_preset_standard">רגיל</string>

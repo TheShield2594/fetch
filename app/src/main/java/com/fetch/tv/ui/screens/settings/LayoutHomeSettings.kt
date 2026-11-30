@@ -24,7 +24,7 @@ internal fun LayoutHomeLayoutSection(
         checked = uiState.heroSectionEnabled,
         onToggle = { onEvent(LayoutSettingsEvent.SetHeroSectionEnabled(!uiState.heroSectionEnabled)) }
     )
-    if (uiState.heroSectionEnabled) {
+    SettingsDependentRows(visible = uiState.heroSectionEnabled) {
         SettingsToggleRow(
             title = stringResource(R.string.layout_fullscreen_hero_backdrop),
             subtitle = stringResource(R.string.layout_fullscreen_hero_backdrop_sub),

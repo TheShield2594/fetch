@@ -657,8 +657,6 @@
     <string name="layout_trailer_muted_sub_preview">Retirar o som do áudio do trailer durante a pré-visualização automática.</string>
     <string name="layout_section_card_style">Cartões com cartaz</string>
     <string name="layout_section_card_style_desc">Ajustar a largura do cartão e o raio dos cantos.</string>
-    <string name="layout_open">Aberto</string>
-    <string name="layout_closed">Fechado</string>
     <string name="layout_preset_compact">Compacto</string>
     <string name="layout_preset_dense">Denso</string>
     <string name="layout_preset_standard">Normal</string>

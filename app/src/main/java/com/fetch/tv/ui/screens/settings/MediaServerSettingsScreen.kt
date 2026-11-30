@@ -64,127 +64,112 @@ internal fun MediaServerSettingsContent(
     var confirmRemove by remember { mutableStateOf(false) }
     var refreshResult by remember(connectionId) { mutableStateOf<RefreshResult?>(null) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SettingsDetailHeader(
-            title = connection.name,
-            subtitle = "${connection.statusText(providerName, uiState.failures[connection.id])} · ${connection.address}"
-        )
-        SettingsGroupCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            val listState = rememberLazyListState()
-            Box(modifier = Modifier.fillMaxSize()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = FetchTheme.spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    item(key = "server_enabled") {
-                        SettingsToggleRow(
-                            title = stringResource(R.string.servers_enabled),
-                            subtitle = stringResource(R.string.servers_enabled_description),
-                            checked = connection.enabled,
-                            onToggle = { viewModel.setEnabled(connection.id, !connection.enabled) },
-                            modifier = initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
-                        )
-                    }
-                    if (provider?.supports(ServerCapability.EXTERNAL_ID_LOOKUP) == true) {
-                        item(key = "server_catalog_metadata") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.servers_catalog_metadata),
-                                subtitle = stringResource(R.string.servers_catalog_metadata_description, providerName),
-                                checked = connection.useCatalogMetadata,
-                                enabled = connection.enabled,
-                                onToggle = { viewModel.setCatalogMetadata(connection.id, !connection.useCatalogMetadata) }
-                            )
-                        }
-                    }
-                    if (provider?.supports(ServerCapability.USER_STATE_READ) == true) {
-                        item(key = "server_import_watch_state") {
-                            SettingsToggleRow(
-                                title = stringResource(R.string.servers_import_watch_state),
-                                subtitle = stringResource(R.string.servers_import_watch_state_description, providerName),
-                                checked = connection.importWatchState,
-                                enabled = connection.enabled,
-                                onToggle = { viewModel.setImportWatchState(connection.id, !connection.importWatchState) }
-                            )
-                        }
-                    }
-                    item(key = "server_libraries_label") {
-                        Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)) {
-                            ServerSectionLabel(stringResource(R.string.servers_libraries))
-                            Text(
-                                text = stringResource(
-                                    if (connection.libraries.isEmpty()) R.string.servers_no_libraries else R.string.servers_libraries_description
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = FetchTheme.colors.TextSecondary,
-                                modifier = Modifier.padding(horizontal = FetchTheme.spacing.sm)
-                            )
-                        }
-                    }
-                    items(connection.libraries, key = { "library_${it.id}" }) { library ->
-                        SettingsToggleRow(
-                            title = library.name,
-                            subtitle = null,
-                            checked = library.selected,
-                            enabled = connection.enabled,
-                            onToggle = { viewModel.setLibrarySelected(connection.id, library.id, !library.selected) }
-                        )
-                    }
-                    item(key = "server_refresh") {
-                        Column {
-                            SettingsActionRow(
-                                title = stringResource(R.string.servers_refresh_libraries),
-                                subtitle = stringResource(R.string.servers_refresh_libraries_sub),
-                                value = if (refreshing == connection.id) stringResource(R.string.servers_refreshing) else null,
-                                enabled = connection.enabled && refreshing == null,
-                                leadingIcon = Icons.Default.Sync,
-                                onClick = {
-                                    refreshResult = null
-                                    viewModel.refreshLibraries(connection.id) { failure ->
-                                        refreshResult = RefreshResult(failure)
-                                    }
-                                }
-                            )
-                            // The outcome stays under the row, success too, rather than a toast
-                            // that only ever reported failure (#901).
-                            refreshResult?.let { result ->
-                                SettingsNote(
-                                    text = stringResource(result.failure?.messageRes() ?: R.string.servers_refresh_ok),
-                                    tone = if (result.failure == null) SettingsNoteTone.Info else SettingsNoteTone.Danger,
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                                )
-                            }
-                        }
-                    }
-                    if (provider != null) {
-                        item(key = "server_sign_in") {
-                            SettingsActionRow(
-                                title = stringResource(R.string.servers_sign_in_again),
-                                subtitle = null,
-                                leadingIcon = Icons.Default.Lock,
-                                onClick = {
-                                    signIn = ServerSignInRequest(provider, address = connection.address, username = connection.userName)
-                                }
-                            )
-                        }
-                    }
-                    item(key = "server_remove") {
-                        SettingsActionRow(
-                            title = stringResource(R.string.servers_remove),
-                            subtitle = null,
-                            leadingIcon = Icons.Default.Delete,
-                            onClick = { confirmRemove = true }
-                        )
-                    }
-                }
-                SettingsVerticalScrollIndicators(state = listState)
+    val listState = rememberLazyListState()
+    SettingsLazyPage(
+        title = connection.name,
+        subtitle = "${connection.statusText(providerName, uiState.failures[connection.id])} · ${connection.address}",
+        listState = listState
+    ) {
+        item(key = "server_enabled") {
+            SettingsToggleRow(
+                title = stringResource(R.string.servers_enabled),
+                subtitle = stringResource(R.string.servers_enabled_description),
+                checked = connection.enabled,
+                onToggle = { viewModel.setEnabled(connection.id, !connection.enabled) },
+                modifier = initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
+            )
+        }
+        if (provider?.supports(ServerCapability.EXTERNAL_ID_LOOKUP) == true) {
+            item(key = "server_catalog_metadata") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.servers_catalog_metadata),
+                    subtitle = stringResource(R.string.servers_catalog_metadata_description, providerName),
+                    checked = connection.useCatalogMetadata,
+                    enabled = connection.enabled,
+                    onToggle = { viewModel.setCatalogMetadata(connection.id, !connection.useCatalogMetadata) }
+                )
             }
         }
+        if (provider?.supports(ServerCapability.USER_STATE_READ) == true) {
+            item(key = "server_import_watch_state") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.servers_import_watch_state),
+                    subtitle = stringResource(R.string.servers_import_watch_state_description, providerName),
+                    checked = connection.importWatchState,
+                    enabled = connection.enabled,
+                    onToggle = { viewModel.setImportWatchState(connection.id, !connection.importWatchState) }
+                )
+            }
+        }
+        item(key = "server_libraries_label") {
+            Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)) {
+                ServerSectionLabel(stringResource(R.string.servers_libraries))
+                Text(
+                    text = stringResource(
+                        if (connection.libraries.isEmpty()) R.string.servers_no_libraries else R.string.servers_libraries_description
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FetchTheme.colors.TextSecondary,
+                    modifier = Modifier.padding(horizontal = FetchTheme.spacing.sm)
+                )
+            }
+        }
+        items(connection.libraries, key = { "library_${it.id}" }) { library ->
+            SettingsToggleRow(
+                title = library.name,
+                subtitle = null,
+                checked = library.selected,
+                enabled = connection.enabled,
+                onToggle = { viewModel.setLibrarySelected(connection.id, library.id, !library.selected) }
+            )
+        }
+        item(key = "server_refresh") {
+            Column {
+                SettingsActionRow(
+                    title = stringResource(R.string.servers_refresh_libraries),
+                    subtitle = stringResource(R.string.servers_refresh_libraries_sub),
+                    value = if (refreshing == connection.id) stringResource(R.string.servers_refreshing) else null,
+                    enabled = connection.enabled && refreshing == null,
+                    leadingIcon = Icons.Default.Sync,
+                    onClick = {
+                        refreshResult = null
+                        viewModel.refreshLibraries(connection.id) { failure ->
+                            refreshResult = RefreshResult(failure)
+                        }
+                    }
+                )
+                // The outcome stays under the row, success too, rather than a toast
+                // that only ever reported failure (#901).
+                refreshResult?.let { result ->
+                    SettingsNote(
+                        text = stringResource(result.failure?.messageRes() ?: R.string.servers_refresh_ok),
+                        tone = if (result.failure == null) SettingsNoteTone.Info else SettingsNoteTone.Danger,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
+            }
+        }
+        if (provider != null) {
+            item(key = "server_sign_in") {
+                SettingsActionRow(
+                    title = stringResource(R.string.servers_sign_in_again),
+                    subtitle = null,
+                    leadingIcon = Icons.Default.Lock,
+                    onClick = {
+                        signIn = ServerSignInRequest(provider, address = connection.address, username = connection.userName)
+                    }
+                )
+            }
+        }
+        item(key = "server_remove") {
+            SettingsActionRow(
+                title = stringResource(R.string.servers_remove),
+                subtitle = null,
+                leadingIcon = Icons.Default.Delete,
+                onClick = { confirmRemove = true }
+            )
+        }
+
     }
 
     signIn?.let { request ->

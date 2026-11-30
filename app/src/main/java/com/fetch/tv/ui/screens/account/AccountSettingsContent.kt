@@ -40,10 +40,9 @@ fun AccountSettingsContent(
         Modifier
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = FetchTheme.spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    com.fetch.tv.ui.screens.settings.SettingsLazyPage(
+        title = stringResource(R.string.settings_account),
+        subtitle = stringResource(R.string.settings_account_section_subtitle)
     ) {
         item(key = "account_sync_backend") {
             SyncBackendRow(modifier = backendRowModifier, viewModel = backendViewModel)

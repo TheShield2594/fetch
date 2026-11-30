@@ -201,6 +201,16 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   which with mpv's lanczos scaler sometimes draws only black), it uses mpv's software renderer;
   Settings › Player › Draw with the graphics card switches to it too. mpv's own window stays
   the default. `FETCH_MPV_DEBUG=1` prints libmpv's log for reporting playback problems.
+- **Media keys and "now playing"** (#762): while something plays, in the built-in player or in
+  mpv's window, Fetch is `org.mpris.MediaPlayer2.fetch` on the session bus (MPRIS2). The
+  keyboard's play/pause, stop and next keys work while another window has focus, and the
+  desktop's media controls (GNOME's, KDE's Media Player widget, `playerctl`) show the title,
+  the show for an episode, the poster and the position, and can play, pause, seek and raise the
+  window. Next plays the next episode when Up Next has one; Stop closes the player. mpv's window
+  is driven over its IPC socket. The entry goes when playback ends. Without a session bus
+  (another OS, a bare session) Fetch says so once on stderr and plays on without it. It uses
+  dbus-java over the bus's Unix socket; `dbus-run-session -- ./gradlew :desktop:test --tests
+  '*MprisBusTest*'` checks it against a real bus.
 - **TMDB** (Settings › TMDB, off by default as on TV, and synced with it): title pages filled
   in from TMDB (artwork, title and description in your language, runtime and status, cast and
   crew with photos, episode names, stills and ratings, trailers), each part switchable; TMDB's

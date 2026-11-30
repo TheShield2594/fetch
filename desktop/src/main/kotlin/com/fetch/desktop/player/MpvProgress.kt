@@ -4,6 +4,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -52,6 +53,10 @@ object MpvProgress {
         onTimes: (positionSec: Double, durationSec: Double) -> List<String> = { _, _ -> emptyList() },
         /** A `script-message` sent to clients (a key bound in [startup]); returns IPC commands to send. */
         onClientMessage: (args: List<String>) -> List<String> = { emptyList() },
+        /** Called once connected with a way to send IPC commands: the desktop's media controls (#762). */
+        onCommands: (send: (List<String>) -> Unit) -> Unit = {},
+        /** mpv's `pause` as it changes, for the desktop's "now playing" (#762). */
+        onPause: (Boolean) -> Unit = {},
         onSample: (Sample) -> Unit
     ): Ending {
         // mpv creates the socket shortly after it starts.
@@ -71,7 +76,8 @@ object MpvProgress {
             runInterruptible {
                 connected.use { channel ->
                     val commands = """{"command":["observe_property",1,"time-pos"]}""" + "\n" +
-                        """{"command":["observe_property",2,"duration"]}""" + "\n"
+                        """{"command":["observe_property",2,"duration"]}""" + "\n" +
+                        """{"command":["observe_property",3,"pause"]}""" + "\n"
                     // Writes come from this thread and from onConnected's callers: one at a time.
                     fun send(lines: List<String>) {
                         if (lines.isEmpty() || !channel.isOpen) return
@@ -80,6 +86,7 @@ object MpvProgress {
                     }
                     send(listOf(commands) + startup)
                     onConnected { text -> send(listOf(showTextCommand(text, OSD_NOTE_MS))) }
+                    onCommands(::send)
                     val reader = Channels.newReader(channel, Charsets.UTF_8).buffered()
                     while (true) {
                         val line = reader.readLine() ?: break
@@ -93,6 +100,10 @@ object MpvProgress {
                             continue
                         }
                         if (kind != "property-change") continue
+                        if (event["name"]?.jsonPrimitive?.content == "pause") {
+                            event["data"]?.let { runCatching { it.jsonPrimitive.booleanOrNull }.getOrNull() }?.let(onPause)
+                            continue
+                        }
                         val value = event["data"]?.let { runCatching { it.jsonPrimitive.doubleOrNull }.getOrNull() }
                         when (event["name"]?.jsonPrimitive?.content) {
                             "time-pos" -> if (value != null) {

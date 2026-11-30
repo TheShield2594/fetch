@@ -92,6 +92,44 @@ class MpvProgressTest {
     }
 
     @Test
+    fun `reports pause changes and sends commands for the desktop's media controls (#762)`() = runBlocking {
+        val socket = Files.createTempDirectory("mpv-test").resolve("mpv.sock").toFile()
+        val server = ServerSocketChannel.open(StandardProtocolFamily.UNIX).apply { bind(UnixDomainSocketAddress.of(socket.toPath())) }
+        val received = StringBuilder()
+        val fakeMpv = thread {
+            server.accept().use { client ->
+                val buffer = ByteBuffer.allocate(4096)
+                // The observe commands, then the command sent once connected.
+                while (!String(buffer.array(), 0, buffer.position()).contains("cycle")) client.read(buffer)
+                received.append(String(buffer.array(), 0, buffer.position()))
+                val events = listOf(
+                    """{"event":"property-change","id":3,"name":"pause","data":true}""",
+                    """{"event":"property-change","id":3,"name":"pause","data":false}"""
+                ).joinToString("\n", postfix = "\n")
+                client.write(ByteBuffer.wrap(events.toByteArray()))
+            }
+            server.close()
+        }
+        val process = ProcessBuilder("sleep", "10").start()
+        try {
+            val pauses = mutableListOf<Boolean>()
+            withContext(Dispatchers.IO) {
+                MpvProgress.followToEnd(
+                    socket, process,
+                    onCommands = { send -> send(listOf("""{"command":["cycle","pause"]}""")) },
+                    onPause = { pauses += it }
+                ) {}
+            }
+            fakeMpv.join()
+            assertTrue(received.toString(), "\"observe_property\",3,\"pause\"" in received)
+            assertTrue(received.toString(), "[\"cycle\",\"pause\"]" in received)
+            assertEquals(listOf(true, false), pauses)
+        } finally {
+            process.destroy()
+        }
+    }
+
+    @Test
     fun `gives up when mpv exits before opening its socket`() = runBlocking {
         val socket = Files.createTempDirectory("mpv-test").resolve("never.sock").toFile()
         val process = ProcessBuilder("true").start().also { it.waitFor() }

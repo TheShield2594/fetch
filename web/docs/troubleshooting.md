@@ -110,6 +110,14 @@ fails rather than silently starting an unauthenticated stack.
 The most common setup problem. `localhost` in the URLs means "this device", so a
 phone loading the page tries to reach *itself*.
 
+With none of the URLs below set, the page doesn't have this problem: it calls
+`/api` and `/addon` on the address it was opened at, and the `web` container
+passes them on to the API and add-on. So the quickest fix is often to *remove*
+a stale `localhost` or example value from `VITE_API_BASE`, `VITE_ADDON_BASE`,
+`FETCH_API_PUBLIC` or `ADDON_PUBLIC_BASE`, and set `FETCH_PUBLIC_URL` (which
+the links the API builds need) instead. If you do set them one by one, each
+has to be the address the client actually uses:
+
 Every public URL in `.env` has to be the LAN IP (or domain) the client actually
 uses:
 
@@ -135,6 +143,15 @@ docker compose up -d
 The internal ones (`FETCH_API_BASE`, pointing at `http://api:7000`) stay as
 they are — that's service-to-service traffic inside the Docker network, and it
 doesn't go via your LAN.
+
+### 502 from /api or /addon
+
+The `web` container answered, but couldn't reach the `api` or `addon` service
+it passes those paths to. `docker compose ps` shows which one isn't running —
+the add-on refuses to start without `FETCH_ADDON_KEY`, for instance, and
+`docker compose logs web` names the address it tried. If you renamed either
+service or run it elsewhere, set `FETCH_API_UPSTREAM` / `FETCH_ADDON_UPSTREAM`
+on the `web` service.
 
 ### Blocked by CORS
 

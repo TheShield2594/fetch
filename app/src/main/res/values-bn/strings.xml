@@ -1236,6 +1236,11 @@
     <string name="audio_mix_value_db">%1$d ডিবি</string>
     <string name="audio_mix_persist_on">সেশনগুলোর মধ্যে বজায় রাখুন: চালু</string>
     <string name="audio_mix_persist_off">সেশনগুলোর মধ্যে বজায় রাখুন: বন্ধ</string>
+    <string name="audio_night_mode">নাইট মোড</string>
+    <string name="audio_night_mode_sub">জোরালো ও শান্ত দৃশ্যের মধ্যে ভারসাম্য আনে, যাতে সংলাপ স্পষ্ট থাকে আর বিস্ফোরণের শব্দ কম থাকে। প্লেয়ারের অডিও প্যানেলেও আছে।</string>
+    <string name="audio_night_mode_on">নাইট মোড: চালু</string>
+    <string name="audio_night_mode_off">নাইট মোড: বন্ধ</string>
+    <string name="audio_night_mode_help">জোরালো দৃশ্য শান্ত, সংলাপ আরও স্পষ্ট</string>
     <string name="audio_mix_range">রেঞ্জ: %1$d ডিবি থেকে %2$d ডিবি</string>
     <string name="audio_mix_range_saved">রেঞ্জ: %1$d ডিবি থেকে %2$d ডিবি (সেভ করা হয়েছে)</string>
     <string name="audio_mix_unavailable">এই ডিভাইসে অ্যামপ্লিফিকেশন উপলব্ধ নয়</string>

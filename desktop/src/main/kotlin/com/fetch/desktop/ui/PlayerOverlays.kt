@@ -167,7 +167,16 @@ private fun streamInfo(session: PlayerSession): List<Pair<String, String>> {
 
 /** The Up Next card near the end of an episode: a countdown with Play now and Cancel. */
 @Composable
-internal fun UpNextCard(session: PlayerSession, seconds: Int, onPlay: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier, status: String? = null) {
+internal fun UpNextCard(
+    session: PlayerSession,
+    seconds: Int,
+    onPlay: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+    status: String? = null,
+    /** Autoplay starts it by itself; otherwise the card only offers it (#764). */
+    countsDown: Boolean = true
+) {
     val next = session.nextEpisode ?: return
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -178,8 +187,14 @@ internal fun UpNextCard(session: PlayerSession, seconds: Int, onPlay: () -> Unit
             .border(1.dp, FetchPalette.SurfaceHigh, RoundedCornerShape(14.dp))
             .padding(20.dp)
     ) {
-        // While autoplay finds and starts it: "Finding a source…", "Starting in 3".
-        Text(status?.uppercase() ?: "UP NEXT IN $seconds S", style = OverlineStyle, color = FetchPalette.Accent)
+        // While autoplay finds and starts it: "Finding a source…", "Starting in 3". Without
+        // autoplay nothing counts down: it's just the next episode, there to play.
+        val overline = when {
+            status != null -> status
+            countsDown -> "UP NEXT IN $seconds S"
+            else -> tr("Next Episode")
+        }
+        Text(overline.uppercase(), style = OverlineStyle, color = FetchPalette.Accent)
         Text(
             listOfNotNull(episodeTag(next.season, next.episode), next.title.takeIf { it.isNotBlank() }).joinToString(" · "),
             color = Color.White,
@@ -190,7 +205,7 @@ internal fun UpNextCard(session: PlayerSession, seconds: Int, onPlay: () -> Unit
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PrimaryButton("Play now", onClick = onPlay)
-            SecondaryButton("Cancel", onClick = onCancel)
+            SecondaryButton(if (countsDown) "Cancel" else "Close", onClick = onCancel)
         }
     }
 }

@@ -1342,6 +1342,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Conserver d’une session à l’autre&#160;: activé</string>
     <string name="audio_mix_persist_off">Conserver d’une session à l’autre&#160;: désactivé</string>
+    <string name="audio_night_mode">Mode nuit</string>
+    <string name="audio_night_mode_sub">Équilibre les scènes fortes et calmes pour que les dialogues restent clairs et que les explosions restent contenues. Également dans le panneau Audio du lecteur.</string>
+    <string name="audio_night_mode_on">Mode nuit&#160;: activé</string>
+    <string name="audio_night_mode_off">Mode nuit&#160;: désactivé</string>
+    <string name="audio_night_mode_help">Scènes fortes adoucies, dialogues plus clairs</string>
     <string name="audio_mix_range">Plage&#160;: %1$d dB à %2$d dB</string>
     <string name="audio_mix_range_saved">Plage&#160;: %1$d dB à %2$d dB (enregistrée)</string>
     <string name="audio_mix_unavailable">L’amplification n’est pas disponible sur cet appareil</string>

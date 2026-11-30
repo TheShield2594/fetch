@@ -1245,4 +1245,9 @@
     <string name="kids_hours_minutes">%1$d घंटे %2$d मिनट</string>
     <string name="playback_parental_guide_sub">प्लेबैक शुरू होने पर सामग्री चेतावनियाँ दिखाता है। उन्हें खोजने के लिए हर शीर्षक की IMDb ID api.tiffara.com को भेजता है।</string>
     <string name="custom_theme_low_contrast">इन रंगों पर टेक्स्ट पढ़ना मुश्किल होगा। सेव करने के लिए मिलती-जुलती चमक वाले रंग चुनें।</string>
+    <string name="audio_night_mode">नाइट मोड</string>
+    <string name="audio_night_mode_sub">तेज़ और धीमे दृश्यों को संतुलित करता है, ताकि संवाद साफ़ रहें और धमाके ज़्यादा तेज़ न हों। प्लेयर के ऑडियो पैनल में भी उपलब्ध है।</string>
+    <string name="audio_night_mode_on">नाइट मोड: चालू</string>
+    <string name="audio_night_mode_off">नाइट मोड: बंद</string>
+    <string name="audio_night_mode_help">तेज़ दृश्य धीमे, संवाद ज़्यादा साफ़</string>
 </resources>

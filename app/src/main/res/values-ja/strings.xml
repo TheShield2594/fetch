@@ -1030,6 +1030,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">設定を保持: オン</string>
     <string name="audio_mix_persist_off">設定を保持: オフ</string>
+    <string name="audio_night_mode">ナイトモード</string>
+    <string name="audio_night_mode_sub">大きな音と小さな音の差を抑え、セリフを聞き取りやすくし、爆発音を控えめにします。プレーヤーの音声パネルからも設定できます。</string>
+    <string name="audio_night_mode_on">ナイトモード: オン</string>
+    <string name="audio_night_mode_off">ナイトモード: オフ</string>
+    <string name="audio_night_mode_help">大きな音を抑えて、セリフをはっきり</string>
     <string name="audio_mix_range">範囲: %1$d dB ～ %2$d dB</string>
     <string name="audio_mix_range_saved">範囲: %1$d dB ～ %2$d dB（保存済み）</string>
     <string name="audio_mix_unavailable">このデバイスでは増幅は利用できません</string>

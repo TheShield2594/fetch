@@ -26,9 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import com.fetch.tv.data.mediaserver.ServerFailure
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -141,10 +138,9 @@ internal fun MediaServerSettingsContent(
                 // The outcome stays under the row, success too, rather than a toast
                 // that only ever reported failure (#901).
                 refreshResult?.let { result ->
-                    SettingsNote(
+                    SettingsInlineMessage(
                         text = stringResource(result.failure?.messageRes() ?: R.string.servers_refresh_ok),
-                        tone = if (result.failure == null) SettingsNoteTone.Info else SettingsNoteTone.Danger,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        tone = if (result.failure == null) SettingsMessageTone.Success else SettingsMessageTone.Failure
                     )
                 }
             }

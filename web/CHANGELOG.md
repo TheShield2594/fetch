@@ -15,6 +15,10 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 - **API keys follow a profile to its other devices.** `/profiles/:id/provider-keys` keeps the keys typed into a paired device (a TMDB key, an MDBList key, an Anime-Skip client id, an IntroDB key), encrypted like every other stored credential, and gives them only to paired devices, so a newly paired device doesn't need them typed again. The TV and the desktop app use it; `fetch rotate-key` carries them across. Trakt and Simkl sign-ins are not stored.
 
+### Changed
+
+- **A plain LAN install works with no URL configured.** The `web` container now answers `/api` and `/addon` itself, passing them to the `api` and `addon` services with a small dependency-free Node server that replaces `serve` and sends the same headers, so the page calls its API on its own address in every layout and the Content-Security-Policy needs only `'self'` for it; explicit `FETCH_PUBLIC_URL`, `VITE_API_BASE` and `VITE_ADDON_BASE` still win. Port 7002 now reaches the API and the add-on as well, and the API sees browsers arrive from the `web` container, so set `TRUST_PROXY=172.16.0.0/12` to keep its rate limit per browser ([#790](https://github.com/TheShield2594/fetch/issues/790)).
+
 ## [0.6.1] - 2026-11-26
 
 ### Added

@@ -21,10 +21,12 @@ declare global {
 
 const stripTrailingSlash = (url: string) => url.replace(/\/+$/, "");
 
-// With no address configured, the page assumes the stack's own layout: opened
-// on the web port 7002, the API and add-on are the same host on 7000 and 7001;
-// opened anywhere else (a reverse proxy), they are at /api and /addon. The web
-// container normally fills both in from FETCH_PUBLIC_URL (#644).
+// With no address configured, the API and add-on are at /api and /addon on the
+// page's own origin, in every layout: behind a reverse proxy those are its
+// routes, and on the plain LAN layout (:7002) the web container passes them on
+// itself (#790). A configured address — config.js, which the web container
+// fills from VITE_API_BASE or FETCH_PUBLIC_URL (#644), or the build's own
+// VITE_* — still wins.
 const LOCATION_BASES = defaultBasesForLocation(window.location);
 
 const API_BASE_DEFAULT = stripTrailingSlash(

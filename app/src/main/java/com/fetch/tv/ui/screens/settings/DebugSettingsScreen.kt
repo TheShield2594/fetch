@@ -275,10 +275,9 @@ private fun DebugGenerateLibraryCard(
         )
 
         if (result != null) {
-            Text(
+            SettingsInlineMessage(
                 text = result,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (failed) FetchTheme.colors.Error else FetchTheme.colors.Secondary
+                tone = if (failed) SettingsMessageTone.Failure else SettingsMessageTone.Success
             )
         }
 

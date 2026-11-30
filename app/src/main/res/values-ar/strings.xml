@@ -1045,6 +1045,11 @@
     <string name="audio_mix_value_db">%1$d ديسيبل</string>
     <string name="audio_mix_persist_on">الحفظ بين الجلسات: مفعل</string>
     <string name="audio_mix_persist_off">الحفظ بين الجلسات: معطل</string>
+    <string name="audio_night_mode">الوضع الليلي</string>
+    <string name="audio_night_mode_sub">يوازن بين المشاهد الصاخبة والهادئة ليبقى الحوار واضحًا وتبقى الانفجارات منخفضة. متاح أيضًا في لوحة الصوت في المشغّل.</string>
+    <string name="audio_night_mode_on">الوضع الليلي: مفعل</string>
+    <string name="audio_night_mode_off">الوضع الليلي: معطل</string>
+    <string name="audio_night_mode_help">مشاهد صاخبة أهدأ وحوار أوضح</string>
     <string name="audio_mix_range">النطاق: %1$d ديسيبل إلى %2$d ديسيبل</string>
     <string name="audio_mix_range_saved">النطاق: %1$d ديسيبل إلى %2$d ديسيبل (محفوظ)</string>
     <string name="audio_mix_unavailable">التضخيم غير متاح على هذا الجهاز</string>

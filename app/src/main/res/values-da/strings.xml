@@ -1032,6 +1032,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Bevar mellem sessioner: TIL</string>
     <string name="audio_mix_persist_off">Bevar mellem sessioner: FRA</string>
+    <string name="audio_night_mode">Nattilstand</string>
+    <string name="audio_night_mode_sub">Udjævner høje og stille scener, så dialogen forbliver tydelig og eksplosioner holdes nede. Findes også i afspillerens Lyd-panel.</string>
+    <string name="audio_night_mode_on">Nattilstand: TIL</string>
+    <string name="audio_night_mode_off">Nattilstand: FRA</string>
+    <string name="audio_night_mode_help">Dæmpede høje scener, tydeligere dialog</string>
     <string name="audio_mix_range">Område: %1$d dB til %2$d dB</string>
     <string name="audio_mix_range_saved">Område: %1$d dB til %2$d dB (gemt)</string>
     <string name="audio_mix_unavailable">Forstærkning er ikke tilgængelig på denne enhed</string>

@@ -33,9 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -125,9 +122,9 @@ fun YouTubeSettingsContent(
             }
             if (justSignedIn) {
                 item(key = "youtube_signed_in_message") {
-                    SettingsNote(
+                    SettingsInlineMessage(
                         text = stringResource(R.string.youtube_signed_in_toast),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        tone = SettingsMessageTone.Success
                     )
                 }
             }
@@ -251,7 +248,9 @@ fun YouTubeSettingsContent(
             SettingsNote(text = stringResource(R.string.youtube_settings_note))
         }
         state.statusMessage?.takeIf { !showSignInDialog }?.let { message ->
-            item(key = "youtube_status") { SettingsNote(text = message) }
+            item(key = "youtube_status") {
+                SettingsInlineMessage(text = message, tone = SettingsMessageTone.Info)
+            }
         }
 
     }
@@ -313,7 +312,10 @@ private fun YouTubeChannelPickerDialog(
             }
             // A failed or empty load: Retry and Close, so the dialog has something to focus.
             state.accounts.isEmpty() -> {
-                SettingsNote(text = stringResource(R.string.youtube_channel_picker_failed))
+                SettingsInlineMessage(
+                    text = stringResource(R.string.youtube_channel_picker_failed),
+                    tone = SettingsMessageTone.Failure
+                )
                 SettingsDialogActionRow {
                     SettingsDialogActionButton(
                         text = stringResource(R.string.action_close),

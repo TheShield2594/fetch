@@ -1027,6 +1027,11 @@
     <string name="audio_mix_value_db">%1$d дБ</string>
     <string name="audio_mix_persist_on">Зберігати між сесіями: УВМ</string>
     <string name="audio_mix_persist_off">Зберігати між сесіями: ВИМК</string>
+    <string name="audio_night_mode">Нічний режим</string>
+    <string name="audio_night_mode_sub">Вирівнює гучні й тихі сцени, щоб діалоги залишалися розбірливими, а вибухи — не надто гучними. Також у панелі «Звук» плеєра.</string>
+    <string name="audio_night_mode_on">Нічний режим: УВМ</string>
+    <string name="audio_night_mode_off">Нічний режим: ВИМК</string>
+    <string name="audio_night_mode_help">Тихіші гучні сцени, розбірливіші діалоги</string>
     <string name="audio_mix_range">Діапазон: від %1$d дБ до %2$d дБ</string>
     <string name="audio_mix_range_saved">Діапазон: від %1$d дБ до %2$d дБ (збережено)</string>
     <string name="audio_mix_unavailable">Підсилення недоступне на цьому пристрої</string>

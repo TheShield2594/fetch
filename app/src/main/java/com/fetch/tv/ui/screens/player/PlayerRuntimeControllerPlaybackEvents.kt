@@ -130,25 +130,44 @@ internal fun PlayerRuntimeController.skipInterval(interval: SkipInterval): Boole
 internal fun PlayerRuntimeController.applyAudioAmplification(db: Int) {
     val clampedDb = db.coerceIn(AUDIO_AMPLIFICATION_MIN_DB, AUDIO_AMPLIFICATION_MAX_DB)
     val isAudioAmplificationAvailable = isUsingMpvEngine() || _exoPlayer != null
-    val wasActive = gainAudioProcessor.isGainEnabled()
-    gainAudioProcessor.setGainDb(if (isAudioAmplificationAvailable) clampedDb else AUDIO_AMPLIFICATION_MIN_DB)
-    val isActiveNow = gainAudioProcessor.isGainEnabled()
-
-    if (wasActive != isActiveNow && !isUsingMpvEngine()) {
-        playbackSpeedAwareAudioSink?.notifyAudioProcessingRequirementChanged()
-        _exoPlayer?.let { player ->
-            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().build()
-        }
+    updateGainAudioProcessor {
+        setGainDb(if (isAudioAmplificationAvailable) clampedDb else AUDIO_AMPLIFICATION_MIN_DB)
     }
 
     if (isUsingMpvEngine()) {
-        mpvView?.applyAudioAmplificationDb(clampedDb)
+        mpvView?.applyAudioDynamics(clampedDb, _uiState.value.nightModeEnabled)
     }
     _uiState.update {
         it.copy(
             audioAmplificationDb = clampedDb,
             isAudioAmplificationAvailable = isAudioAmplificationAvailable
         )
+    }
+}
+
+/** Night mode (#633): the compressor and limiter, live on whichever engine is playing. */
+internal fun PlayerRuntimeController.applyNightMode(enabled: Boolean) {
+    updateGainAudioProcessor { setNightModeEnabled(enabled) }
+    if (isUsingMpvEngine()) {
+        mpvView?.applyAudioDynamics(_uiState.value.audioAmplificationDb, enabled)
+    }
+    _uiState.update { it.copy(nightModeEnabled = enabled) }
+}
+
+/**
+ * Changes the ExoPlayer gain processor, and when that turns it on or off, has Media3 rebuild the
+ * audio pipeline so the processor joins or leaves it.
+ */
+private inline fun PlayerRuntimeController.updateGainAudioProcessor(change: GainAudioProcessor.() -> Unit) {
+    val wasActive = gainAudioProcessor.isProcessingEnabled()
+    gainAudioProcessor.change()
+    val isActiveNow = gainAudioProcessor.isProcessingEnabled()
+
+    if (wasActive != isActiveNow && !isUsingMpvEngine()) {
+        playbackSpeedAwareAudioSink?.notifyAudioProcessingRequirementChanged()
+        _exoPlayer?.let { player ->
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().build()
+        }
     }
 }
 
@@ -1384,6 +1403,13 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
                 scope.launch {
                     playerSettingsDataStore.setCenterMixLevelDb(clampedDb)
                 }
+            }
+        }
+        is PlayerEvent.OnSetNightMode -> {
+            applyNightMode(event.enabled)
+            // A setting like any other (it is on Settings > Audio too), so always saved.
+            scope.launch {
+                playerSettingsDataStore.setNightModeEnabled(event.enabled)
             }
         }
         is PlayerEvent.OnSelectSubtitleTrack -> {

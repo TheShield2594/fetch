@@ -826,6 +826,8 @@
     <string name="audio_skip_silence_sub">Skip silent portions of audio during playback</string>
     <string name="audio_remember_delay_per_device">Remember audio delay per device</string>
     <string name="audio_remember_delay_per_device_sub">Save and restore the in-player audio delay for the current audio output route</string>
+    <string name="audio_night_mode">Night mode</string>
+    <string name="audio_night_mode_sub">Evens out loud and quiet scenes so dialogue stays clear and explosions stay down. Also in the player\'s Audio panel.</string>
     <string name="audio_advanced_section">Advanced audio</string>
     <string name="audio_advanced_warning">These settings may cause issues on some devices. Change only if you know what you’re doing.</string>
     <string name="audio_number_of_channels">Number of channels</string>
@@ -1810,6 +1812,9 @@
     <string name="audio_center_mix_value_db">%1$d dB</string>
     <string name="audio_center_mix_help">Center Mix Level in dB relative to metadata or default (-3 dB)</string>
     <string name="audio_center_mix_unavailable">Center mix is only available when FFmpeg downmix is active.</string>
+    <string name="audio_night_mode_on">Night mode: ON</string>
+    <string name="audio_night_mode_off">Night mode: OFF</string>
+    <string name="audio_night_mode_help">Quieter loud scenes, clearer dialogue</string>
     <string name="audio_maintain_original_audio_on_downmix_title">Maintain original audio on downmix</string>
     <string name="audio_maintain_original_audio_on_downmix_subtitle">When disabled, downmix normalization can reduce overall volume.</string>
 

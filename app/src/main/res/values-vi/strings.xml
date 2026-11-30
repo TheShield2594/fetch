@@ -1321,6 +1321,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Lưu giữa các phiên: BẬT</string>
     <string name="audio_mix_persist_off">Lưu giữa các phiên: TẮT</string>
+    <string name="audio_night_mode">Chế độ ban đêm</string>
+    <string name="audio_night_mode_sub">Cân bằng cảnh ồn và cảnh yên tĩnh để lời thoại luôn rõ và tiếng nổ không quá lớn. Cũng có trong bảng Âm thanh của trình phát.</string>
+    <string name="audio_night_mode_on">Chế độ ban đêm: BẬT</string>
+    <string name="audio_night_mode_off">Chế độ ban đêm: TẮT</string>
+    <string name="audio_night_mode_help">Cảnh ồn dịu hơn, lời thoại rõ hơn</string>
     <string name="audio_mix_range">Khoảng: %1$d dB đến %2$d dB</string>
     <string name="audio_mix_range_saved">Khoảng: %1$d dB đến %2$d dB (đã lưu)</string>
     <string name="audio_mix_unavailable">Khuếch đại không có sẵn trên thiết bị này</string>

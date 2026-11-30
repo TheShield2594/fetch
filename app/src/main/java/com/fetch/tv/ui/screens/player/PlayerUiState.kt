@@ -137,6 +137,8 @@ data class PlayerUiState(
     val persistAudioAmplification: Boolean = false,
     val centerMixLevelDb: Int = 0,
     val isCenterMixAvailable: Boolean = false,
+    /** Night mode (#633): compress loud scenes and limit the boost, on both engines. */
+    val nightModeEnabled: Boolean = false,
     val subtitleDelayMs: Int = 0,
     val subtitleAutoSyncCues: List<SubtitleSyncCue> = emptyList(),
     val subtitleAutoSyncCapturedVideoMs: Long? = null,
@@ -380,6 +382,7 @@ sealed class PlayerEvent {
     data class OnSetAudioAmplificationDb(val db: Int) : PlayerEvent()
     data class OnSetPersistAudioAmplification(val enabled: Boolean) : PlayerEvent()
     data class OnSetCenterMixLevelDb(val db: Int) : PlayerEvent()
+    data class OnSetNightMode(val enabled: Boolean) : PlayerEvent()
     data class OnSelectSubtitleTrack(val index: Int) : PlayerEvent()
     data object OnDisableSubtitles : PlayerEvent()
     /** Right-hand time label: total length or time left (#776). */

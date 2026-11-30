@@ -11,7 +11,6 @@ import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.MPVNode
 import `is`.xyz.mpv.Utils
 import java.util.Locale
-import kotlin.math.pow
 import kotlin.math.roundToLong
 
 internal const val MPV_TRACK_LIST_PROPERTY = "track-list"
@@ -304,11 +303,25 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         mpv.setPropertyDouble("speed", speed.toDouble())
     }
 
-    fun applyAudioAmplificationDb(db: Int) {
+    /**
+     * The volume boost and Night mode (#633), applied live. Both go through one labelled `af`
+     * entry (a limiter, with a compressor ahead of it in Night mode), so other audio filters are
+     * kept and the boost no longer clips; mpv's own `volume` stays at 100% unless the filter
+     * could not be set.
+     */
+    fun applyAudioDynamics(amplificationDb: Int, nightMode: Boolean) {
         if (!initialized) return
-        val clampedDb = db.coerceIn(AUDIO_AMPLIFICATION_MIN_DB, AUDIO_AMPLIFICATION_MAX_DB)
-        val linearScale = 10.0.pow(clampedDb / 20.0)
-        val targetVolumePercent = (100.0 * linearScale).coerceIn(0.0, MPV_MAX_VOLUME_PERCENT)
+        val clampedDb = amplificationDb.coerceIn(AUDIO_AMPLIFICATION_MIN_DB, AUDIO_AMPLIFICATION_MAX_DB)
+        val filterApplied = runCatching {
+            MpvAudioDynamicsFilter.commands(clampedDb, nightMode).forEach { mpv.command(*it) }
+        }.onFailure {
+            Log.w(TAG, "Failed to apply audio filter on mpv (db=$clampedDb night=$nightMode): ${it.message}")
+        }.isSuccess
+        val targetVolumePercent = if (filterApplied) {
+            MpvAudioDynamicsFilter.VOLUME_PERCENT
+        } else {
+            MpvAudioDynamicsFilter.fallbackVolumePercent(clampedDb)
+        }.coerceIn(0.0, MPV_MAX_VOLUME_PERCENT)
         runCatching {
             mpv.setPropertyDouble("volume", targetVolumePercent)
         }.onFailure {

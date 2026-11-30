@@ -1007,6 +1007,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Manter entre sessões: LIGADO</string>
     <string name="audio_mix_persist_off">Manter entre sessões: DESLIGADO</string>
+    <string name="audio_night_mode">Modo noturno</string>
+    <string name="audio_night_mode_sub">Equilibra cenas altas e baixas para que os diálogos se mantenham claros e as explosões não fiquem demasiado altas. Também no painel Áudio do leitor.</string>
+    <string name="audio_night_mode_on">Modo noturno: LIGADO</string>
+    <string name="audio_night_mode_off">Modo noturno: DESLIGADO</string>
+    <string name="audio_night_mode_help">Cenas altas mais suaves, diálogos mais claros</string>
     <string name="audio_mix_range">Intervalo: %1$d dB a %2$d dB</string>
     <string name="audio_mix_range_saved">Intervalo: %1$d dB a %2$d dB (guardado)</string>
     <string name="audio_mix_unavailable">A amplificação não está disponível neste dispositivo</string>

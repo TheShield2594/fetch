@@ -197,17 +197,31 @@ describe("mentionsExampleHost", () => {
 });
 
 describe("defaultBasesForLocation", () => {
-  it("follows the same two layouts from the page's address", () => {
-    expect(
-      defaultBasesForLocation({ protocol: "http:", hostname: "10.0.0.5", port: "7002", origin: "http://10.0.0.5:7002" })
-    ).toEqual({ api: "http://10.0.0.5:7000", addon: "http://10.0.0.5:7001" });
-    expect(
-      defaultBasesForLocation({
-        protocol: "https:",
-        hostname: "fetch.example.com",
-        port: "",
-        origin: "https://fetch.example.com",
-      })
-    ).toEqual({ api: "https://fetch.example.com/api", addon: "https://fetch.example.com/addon" });
+  // The web container answers /api and /addon itself (#790), so the page on
+  // :7002 no longer reaches for :7000/:7001, which its CSP couldn't name.
+  it("uses /api and /addon on the page's own origin when it is opened on the web port", () => {
+    expect(defaultBasesForLocation({ origin: "http://10.0.0.5:7002" })).toEqual({
+      api: "http://10.0.0.5:7002/api",
+      addon: "http://10.0.0.5:7002/addon",
+    });
+    expect(defaultBasesForLocation({ origin: "http://[fd00::5]:7002" })).toEqual({
+      api: "http://[fd00::5]:7002/api",
+      addon: "http://[fd00::5]:7002/addon",
+    });
+  });
+
+  it("uses the same paths behind a reverse proxy", () => {
+    expect(defaultBasesForLocation({ origin: "https://fetch.example.com" })).toEqual({
+      api: "https://fetch.example.com/api",
+      addon: "https://fetch.example.com/addon",
+    });
+  });
+
+  it("takes window.location as it is", () => {
+    const location = new URL("http://localhost:7002/settings?tab=addon");
+    expect(defaultBasesForLocation(location)).toEqual({
+      api: "http://localhost:7002/api",
+      addon: "http://localhost:7002/addon",
+    });
   });
 });

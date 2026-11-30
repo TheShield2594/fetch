@@ -1239,6 +1239,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">在會話之間保留：開啟</string>
     <string name="audio_mix_persist_off">在會話之間保留：關閉</string>
+    <string name="audio_night_mode">夜間模式</string>
+    <string name="audio_night_mode_sub">平衡大聲與安靜的場景，讓對白保持清晰、爆炸聲不會過大。也可在播放器的音訊面板中設定。</string>
+    <string name="audio_night_mode_on">夜間模式：開啟</string>
+    <string name="audio_night_mode_off">夜間模式：關閉</string>
+    <string name="audio_night_mode_help">降低大聲場景，對白更清晰</string>
     <string name="audio_mix_range">範圍：%1$d dB 至 %2$d dB</string>
     <string name="audio_mix_range_saved">範圍：%1$d dB 至 %2$d dB (已儲存)</string>
     <string name="audio_mix_unavailable">此裝置不支援放大功能</string>

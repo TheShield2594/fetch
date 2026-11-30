@@ -1316,6 +1316,11 @@
     <string name="audio_mix_value_db">%1$d dB</string>
     <string name="audio_mix_persist_on">Mentés munkamenetek között: BE</string>
     <string name="audio_mix_persist_off">Mentés munkamenetek között: KI</string>
+    <string name="audio_night_mode">Éjszakai mód</string>
+    <string name="audio_night_mode_sub">Kiegyenlíti a hangos és csendes jeleneteket, így a párbeszéd érthető marad, a robbanások pedig nem túl hangosak. A lejátszó Hang paneljén is megtalálható.</string>
+    <string name="audio_night_mode_on">Éjszakai mód: BE</string>
+    <string name="audio_night_mode_off">Éjszakai mód: KI</string>
+    <string name="audio_night_mode_help">Halkabb hangos jelenetek, érthetőbb párbeszéd</string>
     <string name="audio_mix_range">Tartomány: %1$d dB - %2$d dB</string>
     <string name="audio_mix_range_saved">Tartomány: %1$d dB - %2$d dB (mentve)</string>
     <string name="audio_mix_unavailable">Az erősítés nem érhető el ezen az eszközön</string>

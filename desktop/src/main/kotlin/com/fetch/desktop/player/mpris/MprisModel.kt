@@ -159,13 +159,29 @@ object MprisModel {
      * seek, for the Seeked signal.
      */
     /**
-     * Whether a seek asked for over the bus to [targetSec] can be reported with Seeked: the
-     * position has got there (allowing for play since it was asked), or [timeoutMs] has passed
-     * and it is reported where it is.
+     * Whether a seek asked for over the bus from [fromSec] to [targetSec] can be reported with
+     * Seeked: the position has got there (allowing for play since it was asked) and is nearer
+     * the target than where it started, so a seek of a fraction of a second isn't taken as
+     * landed before it moves; or [timeoutMs] has passed and it is reported where it is.
+     * [fromSec] is null when the position wasn't known when it was asked.
      */
-    fun askedSeekDue(targetSec: Double, positionSec: Double, elapsedMs: Long, playing: Boolean, rate: Double, timeoutMs: Long = 3_000): Boolean =
-        // Closer than isSeek's own tolerance, so a small seek isn't taken as landed before it moves.
-        elapsedMs >= timeoutMs || !isSeek(targetSec, positionSec, elapsedMs, playing, rate, toleranceSec = 0.5)
+    fun askedSeekDue(
+        fromSec: Double?,
+        targetSec: Double,
+        positionSec: Double,
+        elapsedMs: Long,
+        playing: Boolean,
+        rate: Double,
+        timeoutMs: Long = 3_000
+    ): Boolean {
+        if (elapsedMs >= timeoutMs) return true
+        if (targetSec.isNaN()) return false
+        val played = if (playing) elapsedMs.coerceAtLeast(0) / 1000.0 * rate.coerceAtLeast(0.0) else 0.0
+        val toTarget = kotlin.math.abs(positionSec - (targetSec + played))
+        if (toTarget > 0.5) return false
+        if (fromSec == null) return true
+        return toTarget < kotlin.math.abs(positionSec - (fromSec + played)) || targetSec == fromSec
+    }
 
     fun isSeek(beforeSec: Double, afterSec: Double, elapsedMs: Long, playing: Boolean, rate: Double, toleranceSec: Double = 1.5): Boolean {
         val expected = beforeSec + if (playing) elapsedMs.coerceAtLeast(0) / 1000.0 * rate.coerceAtLeast(0.0) else 0.0

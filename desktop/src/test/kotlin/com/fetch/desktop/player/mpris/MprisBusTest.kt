@@ -121,6 +121,12 @@ class MprisBusTest {
                 Thread { Thread.sleep(1_200); position = 601.0 }.start()
                 waitFor("Seeked for the small seek") { "Seeked" in heard }
                 assertTrue(heard.toString(), "Seeked (int64 601000000,)" in heard)
+                // A fifth of a second, landing late: reported where it landed, not where it was.
+                heard.setLength(0)
+                mpris("${MprisModel.PLAYER_INTERFACE}.SetPosition", MprisModel.trackId(now.trackKey), "601200000")
+                Thread { Thread.sleep(1_200); position = 601.2 }.start()
+                waitFor("Seeked for the 0.2 s seek") { "Seeked" in heard }
+                assertTrue(heard.toString(), "Seeked (int64 601200000,)" in heard)
             } finally {
                 monitor.destroy()
                 reader.join(1_000)

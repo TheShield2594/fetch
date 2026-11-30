@@ -52,10 +52,10 @@ object Mpris {
     private val askedSeek = AtomicReference<AskedSeek?>(null)
 
     /** Where a Seek or SetPosition over the bus is going, and when it was asked. */
-    private class AskedSeek(val targetSec: Double, val atMs: Long)
+    private class AskedSeek(val fromSec: Double?, val targetSec: Double, val atMs: Long)
 
-    private fun askSeek(targetSec: Double) {
-        askedSeek.set(AskedSeek(targetSec.coerceAtLeast(0.0), System.currentTimeMillis()))
+    private fun askSeek(fromSec: Double?, targetSec: Double) {
+        askedSeek.set(AskedSeek(fromSec, targetSec.coerceAtLeast(0.0), System.currentTimeMillis()))
     }
     /** The bus couldn't be reached for this playback: not tried again until the next [open]. */
     private var gaveUp = false
@@ -143,7 +143,7 @@ object Mpris {
         // from where it should be.
         val asked = askedSeek.get()
         val signal = if (asked != null) {
-            MprisModel.askedSeekDue(asked.targetSec, position, at - asked.atMs, playing, now.rate)
+            MprisModel.askedSeekDue(asked.fromSec, asked.targetSec, position, at - asked.atMs, playing, now.rate)
                 .also { due -> if (due) askedSeek.compareAndSet(asked, null) }
         } else {
             before != null && MprisModel.isSeek(before, position, at - lastPositionAtMs, playing, now.rate)
@@ -245,16 +245,18 @@ object Mpris {
         override fun Seek(Offset: Long) {
             val handle = current ?: return
             if (!MprisModel.canSeek(handle.now)) return
-            val from = handle.controls.positionSec().takeIf { it.isFinite() } ?: 0.0
+            val from = handle.controls.positionSec().takeIf { it.isFinite() }
             handle.controls.seekBy(Offset / 1_000_000.0)
-            askSeek(from + Offset / 1_000_000.0)
+            // Without a known start there's no target to wait for: reported at the timeout.
+            if (from != null) askSeek(from, from + Offset / 1_000_000.0) else askSeek(null, Double.NaN)
         }
 
         override fun SetPosition(TrackId: DBusPath, Position: Long) {
             val handle = current ?: return
             val to = MprisModel.setPositionTarget(TrackId.path, handle.now, Position) ?: return
+            val from = handle.controls.positionSec().takeIf { it.isFinite() }
             handle.controls.seekTo(to)
-            askSeek(to)
+            askSeek(from, to)
         }
 
         override fun OpenUri(Uri: String) {}

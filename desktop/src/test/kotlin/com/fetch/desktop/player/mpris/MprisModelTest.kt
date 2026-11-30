@@ -132,14 +132,22 @@ class MprisModelTest {
 
     @Test
     fun `a seek asked over the bus is reported once it lands, however small, or after a timeout`() {
-        // Paused at 10 s, asked for 11 s: not yet while mpv is still at 10.
-        assertFalse(MprisModel.askedSeekDue(11.0, 10.0, elapsedMs = 400, playing = false, rate = 1.0))
-        assertTrue(MprisModel.askedSeekDue(11.0, 11.0, elapsedMs = 900, playing = false, rate = 1.0))
+        // Paused at 10 s, asked for 11 s: not yet while the player is still at 10.
+        assertFalse(MprisModel.askedSeekDue(10.0, 11.0, 10.0, elapsedMs = 400, playing = false, rate = 1.0))
+        assertTrue(MprisModel.askedSeekDue(10.0, 11.0, 11.0, elapsedMs = 900, playing = false, rate = 1.0))
+        // A 0.2 s seek: the old position is within tolerance of the target but hasn't moved.
+        assertFalse(MprisModel.askedSeekDue(10.0, 10.2, 10.0, elapsedMs = 400, playing = false, rate = 1.0))
+        assertTrue(MprisModel.askedSeekDue(10.0, 10.2, 10.2, elapsedMs = 900, playing = false, rate = 1.0))
+        // Without a sample when it was asked, it is reported once at the target.
+        assertFalse(MprisModel.askedSeekDue(null, 10.2, 11.0, elapsedMs = 400, playing = false, rate = 1.0))
+        assertTrue(MprisModel.askedSeekDue(null, 10.2, 10.2, elapsedMs = 400, playing = false, rate = 1.0))
         // Playing on from the target since it was asked.
-        assertTrue(MprisModel.askedSeekDue(30.0, 31.1, elapsedMs = 1_000, playing = true, rate = 1.0))
-        assertFalse(MprisModel.askedSeekDue(30.0, 120.0, elapsedMs = 1_000, playing = true, rate = 1.0))
+        assertTrue(MprisModel.askedSeekDue(10.0, 30.0, 31.1, elapsedMs = 1_000, playing = true, rate = 1.0))
+        assertFalse(MprisModel.askedSeekDue(10.0, 30.0, 11.0, elapsedMs = 1_000, playing = true, rate = 1.0))
+        // No known target (a relative seek with no position): only the timeout reports it.
+        assertFalse(MprisModel.askedSeekDue(null, Double.NaN, 5.0, elapsedMs = 1_000, playing = false, rate = 1.0))
         // A seek that never lands is reported where the player is, after the timeout.
-        assertTrue(MprisModel.askedSeekDue(30.0, 120.0, elapsedMs = 3_000, playing = true, rate = 1.0))
+        assertTrue(MprisModel.askedSeekDue(10.0, 30.0, 120.0, elapsedMs = 3_000, playing = true, rate = 1.0))
     }
 
     @Test

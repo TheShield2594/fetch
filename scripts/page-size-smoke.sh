@@ -12,6 +12,9 @@ set -euo pipefail
 expected_page_size="${1:?expected page size}"
 package=com.fetch.tv
 release_apk="app/build/outputs/apk/release/app-x86_64-release.apk"
+# The whole device log after launch, kept for the workflow's artifact whatever the outcome.
+full_log="app/build/reports/page-size-smoke/logcat.txt"
+mkdir -p "$(dirname "$full_log")"
 
 actual_page_size="$(adb shell getconf PAGE_SIZE | tr -d '\r')"
 echo "Device page size: $actual_page_size (expected $expected_page_size)"
@@ -39,22 +42,23 @@ for _ in $(seq 1 20); do
   sleep 0.5
 done
 if [ -z "$pid" ]; then
-  adb logcat -d | tail -200
-  echo "::error::$package did not start"
+  adb logcat -d | tee "$full_log" | tail -200
+  echo "::error::$package did not start (full log: $full_log)"
   exit 1
 fi
 sleep 20
+adb logcat -d > "$full_log" || true
 
 app_log="$(adb logcat -d --pid="$pid")"
 errors='dlopen failed|UnsatisfiedLinkError|FATAL EXCEPTION'
 if echo "$app_log" | grep -E -q "$errors"; then
   echo "$app_log" | grep -E -B5 -A30 "$errors"
-  echo "::error::Native library or crash errors from $package (pid $pid) after launch"
+  echo "::error::Native library or crash errors from $package (pid $pid) after launch (full log: $full_log)"
   exit 1
 fi
 if [ "$(adb shell pidof "$package" | tr -d '\r' || true)" != "$pid" ]; then
-  adb logcat -d | tail -200
-  echo "::error::$package (pid $pid) is not running 20 s after launch"
+  tail -200 "$full_log"
+  echo "::error::$package (pid $pid) is not running 20 s after launch (full log: $full_log)"
   exit 1
 fi
 echo "Release APK started and kept running on $actual_page_size-byte pages."

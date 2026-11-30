@@ -86,4 +86,5 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
+            app/build/reports/page-size-smoke/
           if-no-files-found: ignore

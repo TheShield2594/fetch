@@ -3,6 +3,8 @@ import { AlertCircle, CalendarPlus, Loader2, RefreshCw, X } from "lucide-react";
 import { api } from "../../api";
 import { apiUrl } from "../../utils/shareLinks";
 import { CopyLinkField } from "../CopyLinkField";
+import { LoadErrorBanner } from "../LoadErrorBanner";
+import { loadErrorMessage } from "../../utils/loadError";
 
 /**
  * This profile's calendar as a feed a phone or desktop calendar can subscribe
@@ -14,13 +16,20 @@ export function CalendarFeedSettings() {
   const [path, setPath] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A failed load is not "the feed is off": offering "Turn on" then would
+  // issue a new address and break every calendar subscribed to the old one.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    api.getCalendarFeed().then((feed) => setPath(feed.path)).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Couldn't load the calendar feed.");
-      setPath(null);
+    let cancelled = false;
+    api.getCalendarFeed().then((feed) => {
+      if (!cancelled) setPath(feed.path);
+    }).catch((err: unknown) => {
+      if (!cancelled) setLoadError(loadErrorMessage(err, "the calendar feed"));
     });
-  }, []);
+    return () => { cancelled = true; };
+  }, [attempt]);
 
   const run = async (action: () => Promise<string | null>) => {
     setBusy(true);
@@ -38,6 +47,10 @@ export function CalendarFeedSettings() {
     await api.disableCalendarFeed();
     return null;
   });
+
+  if (path === undefined && loadError) {
+    return <LoadErrorBanner message={loadError} onRetry={() => { setLoadError(null); setAttempt((n) => n + 1); }} className="" />;
+  }
 
   if (path === undefined) {
     return (

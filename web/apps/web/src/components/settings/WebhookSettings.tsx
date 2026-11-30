@@ -3,6 +3,9 @@ import { AlertCircle, Check, Copy, KeyRound, Loader2, Trash2 } from "lucide-reac
 import { api, runtimeConfig } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
+import { copyText } from "../../utils/copyText";
+import { loadErrorMessage } from "../../utils/loadError";
+import { LoadErrorBanner } from "../LoadErrorBanner";
 
 const SERVERS = [
   { id: "plex", label: "Plex" },
@@ -28,7 +31,7 @@ function WebhookUrl({ label, url }: { label: string; url: string }) {
   const [copyError, setCopyError] = useTransientFlag(3000);
 
   const copy = () => {
-    navigator.clipboard.writeText(url).then(() => setCopied(true)).catch(() => setCopyError(true));
+    copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true));
   };
 
   return (
@@ -62,12 +65,21 @@ export function WebhookSettings() {
   const [newKey, setNewKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from `error`: until the load succeeds we don't know whether a
+  // link exists, and "Make a webhook link" would silently replace a live one,
+  // so Plex/Jellyfin/Emby would stop reporting plays.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    api.getWebhookKey().then(setStatus).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Couldn't load your webhook link.");
+    let cancelled = false;
+    api.getWebhookKey().then((loaded) => {
+      if (!cancelled) setStatus(loaded);
+    }).catch((err: unknown) => {
+      if (!cancelled) setLoadError(loadErrorMessage(err, "your webhook link"));
     });
-  }, []);
+    return () => { cancelled = true; };
+  }, [attempt]);
 
   const create = async () => {
     setBusy(true);
@@ -97,7 +109,11 @@ export function WebhookSettings() {
     }
   };
 
-  if (!status && !error) {
+  if (!status && loadError) {
+    return <LoadErrorBanner message={loadError} onRetry={() => { setLoadError(null); setAttempt((n) => n + 1); }} className="" />;
+  }
+
+  if (!status) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
         <Loader2 size={16} className="animate-spin" /> Loading…
@@ -119,7 +135,7 @@ export function WebhookSettings() {
             <WebhookUrl key={server.id} label={server.label} url={webhookUrl(server.id, newKey)} />
           ))}
         </div>
-      ) : status?.configured ? (
+      ) : status.configured ? (
         <p role="status" className="flex items-center gap-2">
           <Check size={16} className="text-success" /> You have a webhook link
           {status.createdAt ? `, made ${formatDate(status.createdAt)}` : ""}.
@@ -137,15 +153,15 @@ export function WebhookSettings() {
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void create()} disabled={busy} className="btn-secondary">
           {busy ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
-          {status?.configured ? " Make a new link" : " Make a webhook link"}
+          {status.configured ? " Make a new link" : " Make a webhook link"}
         </button>
-        {status?.configured && (
+        {status.configured && (
           <button type="button" onClick={() => void remove()} disabled={busy} className="btn-secondary">
             <Trash2 size={16} /> Remove link
           </button>
         )}
       </div>
-      {status?.configured && !newKey && (
+      {status.configured && !newKey && (
         <p className="text-xs" style={{ color: "var(--text-mute)" }}>
           Making a new link stops the old one working, so update your media server with it.
         </p>

@@ -63,4 +63,17 @@ describe("WebhookSettings", () => {
     expect(removeWebhookKey).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: /make a webhook link/i })).toBeInTheDocument();
   });
+
+  it("offers Retry, not a new link, when the current one couldn't be loaded", async () => {
+    getWebhookKey
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ configured: true, createdAt: "2026-10-27T00:00:00.000Z", lastUsedAt: null });
+    render(<WebhookSettings />);
+
+    expect(screen.queryByRole("button", { name: /make a webhook link/i })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByRole("button", { name: /make a new link/i })).toBeInTheDocument();
+    expect(createWebhookKey).not.toHaveBeenCalled();
+  });
 });

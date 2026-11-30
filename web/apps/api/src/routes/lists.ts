@@ -441,7 +441,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (typeof from === "number") {
       const current = await prisma.listItem.findMany({
         where: { listId: list.id },
-        orderBy: [{ position: { sort: "asc", nulls: "last" } }, ...LIST_ITEMS_ORDER_BY],
+        orderBy: LIST_ITEMS_ORDER_BY,
         select: { type: true, imdbId: true },
       });
       const segment = current.slice(from, from + refs.length);

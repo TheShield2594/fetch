@@ -137,6 +137,10 @@ export function HistoryPage() {
   const [loading, setLoading] = useState(!firstPageMeta.hadCachedValue || narrowed);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A failed next page, kept apart from `error` (the first page's): while it is
+  // set the scroll sentinel is not observed, so a failing API is asked again
+  // only from the Retry beside it, not in a loop every time `loadingMore` flips.
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   /*
    * Deletes sent but not yet answered. The row leaves the screen at once, but
@@ -284,6 +288,7 @@ export function HistoryPage() {
     // it was. Kept until the new first page landed, they sat under the new
     // list's rows — and stayed there if that request failed.
     setExtraPages([]);
+    setLoadMoreError(null);
     // The unfiltered first page, answered moments ago — by this page or by the
     // nav link's warm-up — is not asked again on arrival (#976). A Retry or an
     // Undo bumps `reloadToken` and always asks.
@@ -323,6 +328,7 @@ export function HistoryPage() {
     if (pendingDeletesRef.current > 0) return;
     const token = generation.current;
     setLoadingMore(true);
+    setLoadMoreError(null);
     try {
       const page = await loadPage(offset);
       if (generation.current !== token) return;
@@ -332,7 +338,7 @@ export function HistoryPage() {
       setHasMore(!isLastPage(page));
     } catch (err) {
       if (generation.current !== token) return;
-      setError(err instanceof Error ? err.message : "Failed to load more history");
+      setLoadMoreError(err instanceof Error ? err.message : "Couldn't load more history.");
     } finally {
       // Cleared either way: this is the flag for *this* call, and the scroll
       // sentinel is re-observed when it flips, which is what asks for the page
@@ -343,7 +349,7 @@ export function HistoryPage() {
 
   // Infinite scroll
   useEffect(() => {
-    if (!hasMore || loading || pendingDeletes > 0) return;
+    if (!hasMore || loading || loadMoreError || pendingDeletes > 0) return;
     const el = sentinelRef.current;
     if (!el) return;
     const observer = new IntersectionObserver((entries) => {
@@ -351,7 +357,7 @@ export function HistoryPage() {
     }, { rootMargin: "200px" });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore, loading, loadingMore, loadMore, pendingDeletes]);
+  }, [hasMore, loading, loadMoreError, loadingMore, loadMore, pendingDeletes]);
 
   // A re-logged event can come back as one already on screen — the server folds
   // same-day identical plays into a single row's play count — so the insert is
@@ -884,9 +890,16 @@ export function HistoryPage() {
 
       {hasMore && (
         <div ref={sentinelRef} className="flex justify-center py-4">
-          {loadingMore && (
+          {loadingMore ? (
             <p className="text-sm" style={{ color: "var(--text-dim)" }}>Loading…</p>
-          )}
+          ) : loadMoreError ? (
+            <p role="alert" className="flex flex-wrap items-center justify-center gap-3 text-sm text-danger">
+              {loadMoreError}
+              <button type="button" className="btn-secondary btn-sm" onClick={() => void loadMore()}>
+                Retry
+              </button>
+            </p>
+          ) : null}
         </div>
       )}
     </PageFrame>

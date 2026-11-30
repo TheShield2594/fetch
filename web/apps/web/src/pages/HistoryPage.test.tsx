@@ -517,6 +517,47 @@ describe("HistoryPage, loading more while a delete is in flight", () => {
     expect(screen.getAllByText("Feature 24")).toHaveLength(1);
     expect(screen.getByText("Feature 25")).toBeInTheDocument();
   });
+  it("stops paging while the next page keeps failing, and asks again only from Retry", async () => {
+    const user = userEvent.setup();
+    const server = Array.from({ length: 40 }, (_, i) => watched(`Feature ${i}`));
+    getWatchHistory.mockImplementation((async (limit: number, offset: number) => {
+      if (offset > 0) throw new Error("Too many requests");
+      return server.slice(offset, offset + limit);
+    }) as never);
+    let live: (() => void) | null = null;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        private readonly fire: () => void;
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          this.fire = () => callback([{ isIntersecting: true }]);
+        }
+        observe() {
+          live = this.fire;
+        }
+        unobserve() {}
+        disconnect() {
+          if (live === this.fire) live = null;
+        }
+      }
+    );
+    renderPage();
+    await screen.findByText("Feature 24");
+    await waitFor(() => expect(live).not.toBeNull());
+
+    await act(async () => {
+      live!();
+    });
+    await screen.findByText("Too many requests");
+    // The failure must not re-arm the sentinel, which is still on screen.
+    expect(live).toBeNull();
+    expect(getWatchHistory.mock.calls.filter((c) => c[1] === 25)).toHaveLength(1);
+
+    getWatchHistory.mockImplementation((async (limit: number, offset: number) =>
+      server.slice(offset, offset + limit)) as never);
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("Feature 39");
+  });
 });
 
 describe("HistoryPage notes", () => {

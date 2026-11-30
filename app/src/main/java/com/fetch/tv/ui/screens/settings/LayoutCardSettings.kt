@@ -375,7 +375,7 @@ internal fun LayoutCustomPosterSection(
         modifier = Modifier.focusRequester(configureFocusRequester)
     )
     configureError?.let { error ->
-        SettingsNote(text = error, tone = SettingsNoteTone.Danger)
+        SettingsInlineMessage(text = error, tone = SettingsMessageTone.Failure)
     }
     if (isActive) {
         SettingsActionRow(

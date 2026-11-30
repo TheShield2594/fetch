@@ -92,6 +92,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardBorder
 import androidx.tv.material3.CardColors
+import androidx.tv.material3.CardScale
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -108,7 +109,6 @@ import com.fetch.tv.ui.theme.FetchRadii
 import com.fetch.tv.ui.theme.FetchSizes
 import com.fetch.tv.ui.util.rememberRawSvgPainter
 
-internal val SettingsContainerRadius = FetchComponents.tokens.settings.containerRadius
 internal val SettingsPillRadius = FetchRadii.tokens.full
 internal val SettingsSecondaryCardRadius = FetchComponents.tokens.settings.secondaryCardRadius
 internal val SettingsRailItemHeight = FetchComponents.tokens.settings.railItemHeight
@@ -149,6 +149,17 @@ internal fun settingsTallRowShape(): RoundedCornerShape = RoundedCornerShape(Set
 internal fun settingsRowColors(): CardColors = CardDefaults.colors(
     containerColor = FetchTheme.colors.Background,
     focusedContainerColor = FetchTheme.colors.FocusBackground
+)
+
+/**
+ * A focused row also grows a little (#897), so it lifts off the list as well as filling in. The
+ * theme's subtle focus scale, small enough that a full-width row stays inside the pane; none under
+ * Reduce motion, where the fill and the ring carry focus on their own.
+ */
+@Composable
+internal fun settingsRowScale(): CardScale = CardDefaults.scale(
+    focusedScale = if (FetchTheme.fullMotion) FetchTheme.focus.subtleScale else 1f,
+    pressedScale = 1f
 )
 
 @Composable
@@ -201,28 +212,20 @@ internal data class SettingsPickerOption<T>(
     val titleFontFamily: FontFamily? = null
 )
 
+/**
+ * What the rail and the pane sit in. No surface of its own (#897): rows lie flat on the screen's
+ * background, set apart by headings and spacing, so a page has at most one surface level (a
+ * focused row's fill, or a page's own panel) rather than pills on a card on the background.
+ */
 @Composable
 internal fun SettingsWorkspaceSurface(
     modifier: Modifier = Modifier,
-    classicContainer: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
-    if (!classicContainer) {
-        Box(
-            modifier = modifier.padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm),
-            content = content
-        )
-    } else {
-        Box(
-            modifier = modifier
-                // One surface level, with no outline of its own (#897): groups inside it are set
-                // apart by headings and spacing rather than by further boxes.
-                .clip(RoundedCornerShape(SettingsContainerRadius))
-                .background(FetchTheme.colors.BackgroundElevated)
-                .padding(FetchComponents.tokens.settings.workspacePadding),
-            content = content
-        )
-    }
+    Box(
+        modifier = modifier.padding(FetchComponents.tokens.settings.workspacePadding),
+        content = content
+    )
 }
 
 @Composable
@@ -259,11 +262,12 @@ internal fun SettingsRailButton(
                     if (nowFocused) onFocused()
                 }
             },
+        // Selected without focus is a quiet fill with no ring; focus is the row treatment, the
+        // focus fill with the ring (#897), so the two no longer look alike.
         colors = CardDefaults.colors(
             containerColor = if (showSelected) FetchTheme.colors.BackgroundCard else FetchTheme.colors.Background,
-            focusedContainerColor = FetchTheme.colors.BackgroundCard
+            focusedContainerColor = FetchTheme.colors.FocusBackground
         ),
-        // Selected is a quiet fill and focus is the ring, so the two no longer look alike (#897).
         border = CardDefaults.border(
             border = Border.None,
             focusedBorder = Border(
@@ -272,7 +276,7 @@ internal fun SettingsRailButton(
             )
         ),
         shape = CardDefaults.shape(railShape),
-        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+        scale = settingsRowScale()
     ) {
         Box(
             modifier = Modifier
@@ -357,19 +361,12 @@ internal fun SettingsGroupCard(
             .padding(vertical = FetchTheme.spacing.sm),
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
     ) {
+        // A group's title is the lower of the two heading levels (#897), so it reads as part of
+        // the section above it ([SettingsSectionHeading]) rather than as a second one.
         if (!title.isNullOrBlank()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = FetchTheme.colors.TextPrimary
-            )
-        }
-        if (!subtitle.isNullOrBlank()) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = FetchTheme.colors.TextSecondary
-            )
+            SettingsSectionLabel(text = title, description = subtitle)
+        } else if (!subtitle.isNullOrBlank()) {
+            SettingsNote(text = subtitle)
         }
         content()
     }
@@ -414,7 +411,7 @@ internal fun SettingsToggleRow(
         colors = settingsRowColors(),
         border = settingsRowBorder(contentAlpha),
         shape = CardDefaults.shape(settingsRowShape()),
-        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+        scale = settingsRowScale()
     ) {
         Row(
             modifier = Modifier
@@ -503,7 +500,7 @@ internal fun SettingsActionRow(
         colors = settingsRowColors(),
         border = settingsRowBorder(contentAlpha),
         shape = CardDefaults.shape(settingsRowShape()),
-        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+        scale = settingsRowScale()
     ) {
         Row(
             modifier = Modifier
@@ -987,8 +984,10 @@ internal fun SettingsChoiceChip(
                 if (!enabled) disabled()
             },
         colors = CardDefaults.colors(
-            containerColor = if (selected) FetchTheme.colors.FocusRing.copy(alpha = 0.2f) else FetchTheme.colors.Background,
-            focusedContainerColor = if (selected) FetchTheme.colors.FocusRing.copy(alpha = 0.2f) else FetchTheme.colors.Background
+            // Rows lie on the screen background now (#897), so an unpicked chip takes the quiet
+            // card fill to still read as a control, and focus fills in as a row does.
+            containerColor = if (selected) FetchTheme.colors.FocusRing.copy(alpha = 0.2f) else FetchTheme.colors.BackgroundCard,
+            focusedContainerColor = if (selected) FetchTheme.colors.FocusRing.copy(alpha = 0.2f) else FetchTheme.colors.FocusBackground
         ),
         border = CardDefaults.border(
             border = if (selected) Border(

@@ -248,7 +248,7 @@ private fun SliderSettingsItemLayout(
         colors = settingsRowColors(),
         border = settingsRowBorder(contentAlpha = if (enabled) 1f else 0.3f, shape = shape),
         shape = CardDefaults.shape(shape = shape),
-        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+        scale = settingsRowScale()
     ) {
         Column(
             modifier = Modifier
@@ -379,7 +379,7 @@ internal fun ColorSettingsItem(
         colors = settingsRowColors(),
         border = settingsRowBorder(contentAlpha = if (enabled) 1f else 0.3f),
         shape = CardDefaults.shape(shape = settingsRowShape()),
-        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+        scale = settingsRowScale()
     ) {
         Row(
             modifier = Modifier

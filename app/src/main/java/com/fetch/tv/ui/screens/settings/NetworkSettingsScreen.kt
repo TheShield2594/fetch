@@ -437,10 +437,9 @@ fun AdvancedSettingsContent(
                                 } else {
                                     speedTest.errorMessage ?: unknownError
                                 }
-                                Text(
+                                SettingsInlineMessage(
                                     text = stringResource(R.string.stream_test_error_prefix, errorText),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = FetchTheme.colors.Error
+                                    tone = SettingsMessageTone.Failure
                                 )
                             }
                         }

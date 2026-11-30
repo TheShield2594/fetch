@@ -26,7 +26,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.runtime.Composable
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
@@ -46,6 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -153,6 +159,60 @@ internal fun SettingsNote(
                 bottom = FetchTheme.spacing.xs
             )
     )
+}
+
+/** What an inline message reports: an action that worked, one that failed, or a plain note. */
+internal enum class SettingsMessageTone { Success, Failure, Info }
+
+/**
+ * The one inline message for success and failure in Settings (#897), in place of toasts. It sits
+ * under the row it is about and stays until the page clears it, so it can be read at ten feet and
+ * is still there after a second press; a toast was gone in two seconds and often missed. The icon
+ * carries the tone as well as the colour, and TalkBack reads it out when it appears.
+ */
+@Composable
+internal fun SettingsInlineMessage(
+    text: String,
+    tone: SettingsMessageTone,
+    modifier: Modifier = Modifier
+) {
+    val color = when (tone) {
+        SettingsMessageTone.Success -> FetchTheme.colors.Success
+        SettingsMessageTone.Failure -> FetchTheme.colors.Error
+        SettingsMessageTone.Info -> FetchTheme.colors.TextSecondary
+    }
+    val icon = when (tone) {
+        SettingsMessageTone.Success -> Icons.Filled.CheckCircle
+        SettingsMessageTone.Failure -> Icons.Filled.Warning
+        SettingsMessageTone.Info -> Icons.Filled.Info
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                start = SettingsRowContentInset,
+                end = SettingsRowContentInset,
+                top = FetchTheme.spacing.xxs,
+                bottom = FetchTheme.spacing.xs
+            )
+            .semantics(mergeDescendants = true) {
+                liveRegion = if (tone == SettingsMessageTone.Failure) LiveRegionMode.Assertive else LiveRegionMode.Polite
+            },
+        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(FetchTheme.sizes.icons.sm)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (tone == SettingsMessageTone.Info) FetchTheme.colors.TextSecondary else color
+        )
+    }
 }
 
 @Composable

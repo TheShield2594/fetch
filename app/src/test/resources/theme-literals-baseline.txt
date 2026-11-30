@@ -293,7 +293,7 @@ com/fetch/tv/ui/screens/settings/ServerLinkDialog.kt|DP|3
 com/fetch/tv/ui/screens/settings/ServerSignInDialog.kt|DP|1
 com/fetch/tv/ui/screens/settings/SettingsDesignSystem.kt|ALPHA|2
 com/fetch/tv/ui/screens/settings/SettingsDesignSystem.kt|DP|4
-com/fetch/tv/ui/screens/settings/SettingsDesignSystem.kt|FOCUS_SCALE|6
+com/fetch/tv/ui/screens/settings/SettingsDesignSystem.kt|FOCUS_SCALE|3
 com/fetch/tv/ui/screens/settings/SettingsDesignSystem.kt|SPACING_AS_STROKE|1
 com/fetch/tv/ui/screens/settings/SettingsPickerDialogs.kt|ALPHA|2
 com/fetch/tv/ui/screens/settings/SettingsPickerDialogs.kt|DP|7
@@ -304,7 +304,6 @@ com/fetch/tv/ui/screens/settings/SettingsScrollIndicators.kt|ALPHA|4
 com/fetch/tv/ui/screens/settings/SettingsSectionComponents.kt|DP|1
 com/fetch/tv/ui/screens/settings/SettingsSectionComponents.kt|FOCUS_SCALE|1
 com/fetch/tv/ui/screens/settings/SettingsValueRows.kt|DP|2
-com/fetch/tv/ui/screens/settings/SettingsValueRows.kt|FOCUS_SCALE|2
 com/fetch/tv/ui/screens/settings/SettingsValueRows.kt|SPACING_AS_STROKE|2
 com/fetch/tv/ui/screens/settings/SettingsValueRows.kt|WHITE_BLACK|2
 com/fetch/tv/ui/screens/settings/SkipMarkerSettings.kt|DP|1

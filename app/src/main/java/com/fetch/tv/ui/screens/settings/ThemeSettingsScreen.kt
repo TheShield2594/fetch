@@ -300,7 +300,7 @@ fun ThemeSettingsContent(
             )
             // Inline rather than a toast (#897), for when the app cannot restart itself.
             if (showRestartHint) {
-                SettingsNote(text = strRestartHint)
+                SettingsInlineMessage(text = strRestartHint, tone = SettingsMessageTone.Info)
             }
         }
     }

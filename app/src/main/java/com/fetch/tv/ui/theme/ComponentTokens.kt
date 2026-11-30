@@ -43,7 +43,6 @@ data class FetchDialogComponentTokens(
 
 @Immutable
 data class FetchSettingsComponentTokens(
-    val containerRadius: Dp,
     val secondaryCardRadius: Dp,
     val railItemHeight: Dp,
     val workspacePadding: Dp
@@ -80,7 +79,6 @@ object FetchComponents {
             actionSpacing = FetchSpacing.tokens.md
         ),
         settings = FetchSettingsComponentTokens(
-            containerRadius = FetchRadii.tokens.xl,
             secondaryCardRadius = FetchRadii.tokens.md,
             railItemHeight = 56.dp,
             workspacePadding = 20.dp

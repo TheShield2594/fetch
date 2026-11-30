@@ -373,8 +373,9 @@ describe("CalendarPage month view", () => {
   it("keeps only the newest window's answer when two land out of order", async () => {
     const user = userEvent.setup();
     let resolveSlow: (value: { calendar: CalendarEntry[] }) => void = () => {};
+    // The default 30-day agenda, as the page asks for it: padded a day each side (agendaWindow).
     getCalendar.mockImplementation((days?: number) =>
-      days === 30
+      days === agendaWindow(30).days
         ? new Promise((resolve) => { resolveSlow = resolve; })
         : Promise.resolve({ calendar: [episode("Silo", 4, daysFromToday(2))] })
     );
@@ -383,6 +384,7 @@ describe("CalendarPage month view", () => {
     await user.click(await screen.findByRole("button", { name: "14 days" }));
     expect(await screen.findByText("Silo")).toBeInTheDocument();
 
+    expect(getCalendar).toHaveBeenCalledWith(agendaWindow(30).days, expect.any(String));
     resolveSlow({ calendar: [episode("Severance", 4, daysFromToday(2))] });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByText("Silo")).toBeInTheDocument();

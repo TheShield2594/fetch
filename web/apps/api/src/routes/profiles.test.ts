@@ -45,6 +45,8 @@ const prismaMock = {
   kV: { findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
   $transaction: vi.fn(),
   $executeRaw: vi.fn(),
+  // The delete's re-read of the profile under its row lock.
+  $queryRaw: vi.fn(),
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -57,6 +59,9 @@ const resetMocks = () => {
   prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof prismaMock) => unknown) =>
     callback({ ...prismaMock, $executeRaw: vi.fn() })
   );
+  // The delete's re-read under its row lock: a grown-up profile unless a test
+  // says otherwise.
+  prismaMock.$queryRaw.mockResolvedValue([{ isKidsProfile: false }]);
 };
 
 const buildApp = (auth?: AuthPrincipal): Promise<FastifyInstance> =>
@@ -1011,6 +1016,26 @@ describe("profiles routes", () => {
 
         expect(response.statusCode).toBe(409);
         expect(executeRaw).toHaveBeenCalled();
+        expect(prismaMock.profile.delete).not.toHaveBeenCalled();
+      });
+
+      it("judges a delete on the profile as it is under the lock, not as first read", async () => {
+        // Read as a kids profile, so no grown-up count would be needed; by the
+        // time the delete holds the account lock it was made a grown-up, and
+        // the account's other grown-up was deleted meanwhile.
+        household(null);
+        prismaMock.profile.count.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
+        prismaMock.$queryRaw.mockResolvedValue([{ isKidsProfile: false }]);
+        const app = await buildApp(SESSION);
+
+        const response = await app.inject({
+          method: "DELETE",
+          url: `/profiles/${KIDS_ID}`,
+          headers: { "x-profile-id": PARENT_ID },
+        });
+
+        expect(response.statusCode).toBe(409);
+        expect(response.json().code).toBe("last_grown_up_profile");
         expect(prismaMock.profile.delete).not.toHaveBeenCalled();
       });
 

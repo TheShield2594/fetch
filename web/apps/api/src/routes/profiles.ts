@@ -583,11 +583,20 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     // Its connections cascade; their sync state in KV is removed beside it.
     const deleted = await prisma.$transaction(async (tx) => {
       await lockAccountForGrownUpCheck(tx, profile.accountId);
-      if (await isLastGrownUpProfile(profile, tx)) return false;
+      // Read again under the locks: the row read above may have stopped being
+      // a kids profile since (a grown-up turning kids mode off doesn't take the
+      // account lock), and judged on that stale row a concurrent delete of the
+      // other grown-up could leave only kids profiles. Locked so it can't change
+      // between this read and the delete.
+      const [current] = await tx.$queryRaw<{ isKidsProfile: boolean }[]>`
+        SELECT "isKidsProfile" FROM "Profile" WHERE id = ${profile.id}::uuid FOR UPDATE`;
+      if (!current) return "missing" as const;
+      if (await isLastGrownUpProfile({ ...profile, isKidsProfile: current.isKidsProfile }, tx)) return false;
       await deleteProfileConnectionState(tx, [profile.id]);
       await tx.profile.delete({ where: { id: profile.id } });
       return true;
     });
+    if (deleted === "missing") return reply.code(404).send({ error: "Profile not found" });
     if (!deleted) return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
     resetTraktClient(profile.id);
     invalidateProfileCache();

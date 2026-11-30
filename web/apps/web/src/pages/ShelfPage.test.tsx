@@ -216,6 +216,26 @@ describe("ShelfPage", () => {
     expect(await screen.findByText("Understudy")).toBeInTheDocument();
   });
 
+  it("asks for a list again on a return visit when it failed on an API without the library route", async () => {
+    getAllListItems.mockRejectedValue(new ApiError("That isn't on the server.", 404));
+    getLists.mockResolvedValue({ lists: [list("l1", "Watchlist"), list("l2", "Broken")] });
+    getListItems.mockImplementation(async (listId: string) => {
+      if (listId === "l2") throw new Error("nope");
+      return { items: [item("tt1", "Understudy")] };
+    });
+    const first = renderShelf();
+    expect(await screen.findByText("Understudy")).toBeInTheDocument();
+    first.unmount();
+
+    // The library minus the failed list is not an answer to keep: back within
+    // the window, the page asks again and the recovered list shows up.
+    getListItems.mockImplementation(async (listId: string) => ({
+      items: [listId === "l2" ? item("tt2", "Recovered") : item("tt1", "Understudy")],
+    }));
+    renderShelf();
+    expect(await screen.findByText("Recovered")).toBeInTheDocument();
+  });
+
   /*
    * The counts live in the announced name rather than in the label. A segmented
    * control is a row of equal-width peers, and labels each carrying a

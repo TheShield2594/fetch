@@ -138,18 +138,26 @@ function kindOptions(counts: Record<ShelfFilter, number>): SegmentedOption<Shelf
  * that route existed answers 404, and gets asked list by list as it used to be
  * — slower, but the page still fills.
  */
-async function getLibrary(signal: AbortSignal): Promise<ListItemWithMeta[]> {
+/** The library, and whether every list in it answered (`complete`). */
+async function getLibrary(signal: AbortSignal): Promise<{ items: ListItemWithMeta[]; complete: boolean }> {
   try {
-    return (await api.getAllListItems(signal)).items;
+    return { items: (await api.getAllListItems(signal)).items, complete: true };
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 404) throw err;
     const { lists } = await api.getLists(signal);
+    let complete = true;
     const pages = await Promise.all(
       lists.map((list) =>
-        api.getListItems(list.id, signal).then((res) => res.items).catch(() => [] as ListItemWithMeta[])
+        api
+          .getListItems(list.id, signal)
+          .then((res) => res.items)
+          .catch(() => {
+            complete = false;
+            return [] as ListItemWithMeta[];
+          })
       )
     );
-    return pages.flat();
+    return { items: pages.flat(), complete };
   }
 }
 
@@ -282,7 +290,7 @@ export function ShelfPage() {
           failed.push(key);
           return fallback;
         });
-      const [lists, items, progressRes, checkinRes, historyRes, playbackRes] = await Promise.all([
+      const [lists, library, progressRes, checkinRes, historyRes, playbackRes] = await Promise.all([
         api.getLists(signal),
         getLibrary(signal),
         optional(PROGRESS_CACHE_KEY, api.getSeriesProgress(signal), [] as SeriesProgress[]),
@@ -293,7 +301,10 @@ export function ShelfPage() {
 
       if (loadAbortRef.current !== controller) return;
       setLists(lists.lists);
-      setItems(items);
+      setItems(library.items);
+      // A list that failed is missing from what is shown; kept as a fresh
+      // answer, a return within the window would never ask for it again.
+      if (!library.complete) failed.push(SHELF_ITEMS_CACHE_KEY);
       setProgress(progressRes ?? []);
       setCheckin(checkinRes.checkin);
       setLastEvent(historyRes[0] ?? null);

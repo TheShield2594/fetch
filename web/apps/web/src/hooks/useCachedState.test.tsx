@@ -92,6 +92,28 @@ describe("useCachedState", () => {
     expect(screen.getByTestId("items")).toHaveTextContent("every event");
   });
 
+  it("picks up a value written between the first render and its subscription", async () => {
+    // A nav link's warm-up finishing in that gap notifies no one; a page that
+    // then finds the key fresh skips its own load and would stay empty.
+    function Late() {
+      const [items] = useCachedState<string[]>("calendar:entries:late", []);
+      return <span data-testid="items">{items.join(",") || "empty"}</span>;
+    }
+    function WritesDuringRender() {
+      writeCache("calendar:entries:late", ["warmed"]);
+      return null;
+    }
+
+    render(
+      <>
+        <Late />
+        <WritesDuringRender />
+      </>
+    );
+
+    expect(await screen.findByText("warmed")).toBeInTheDocument();
+  });
+
   it("falls back rather than carrying the old key's value into an uncached one", async () => {
     writeCache("history:events:all", ["every event"]);
 

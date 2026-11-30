@@ -106,14 +106,22 @@ export function useCachedState<T>(
   // An empty read is ignored on purpose: an invalidation is followed by a
   // refetch, and blanking the page in between is worse than showing the row
   // that is about to be replaced.
-  useEffect(
-    () =>
-      subscribe(key, () => {
-        const next = readCache<T>(key, maxAgeMs);
-        if (next !== undefined) setValue(next);
-      }),
-    [key, maxAgeMs]
-  );
+  useEffect(() => {
+    const sync = () => {
+      const next = readCache<T>(key, maxAgeMs);
+      // Only a different value: re-setting the one already shown still queues
+      // an update, and React replays a queued one after a later key change,
+      // putting the previous key's value back on screen.
+      if (next === undefined || next === valueRef.current) return;
+      valueRef.current = next;
+      setValue(next);
+    };
+    // Read once on subscribing too: a write that landed between the first render
+    // and this effect (a nav link's warm-up finishing) notified nobody, and a
+    // page that then finds the key fresh skips its own load and would show empty.
+    sync();
+    return subscribe(key, sync);
+  }, [key, maxAgeMs]);
 
   // A scope change is the opposite case: an empty read there means the value on
   // screen belongs to an identity that is no longer signed in, so it goes.

@@ -147,7 +147,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
             ? result.doc
             : opts.current.merge(submitted, current, result.doc, "mine").merged;
           settle(result.doc, result.version, shown);
-          setSaved(true);
+          // "Saved" only when nothing newer is left unsaved on screen.
+          setSaved(sameValue(shown, result.doc));
           opts.current.onSaved?.();
           return;
         } catch (err) {

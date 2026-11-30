@@ -130,6 +130,8 @@ describe("useVersionedDocument", () => {
     expect(result.current.version).toBe(2);
     expect(result.current.doc).toEqual({ a: 2, b: 3 });
     expect(result.current.dirty).toBe(true);
+    // The newer edit isn't saved yet, so neither is the form.
+    expect(result.current.saved).toBe(false);
   });
 
   it("merges edits made during a request that met a 412 into the retry", async () => {

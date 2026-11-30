@@ -1828,6 +1828,11 @@
     <string name="theme_color_fetch">Fetch</string>
     <string name="best_match_cached">Di cache</string>
     <string name="prefer_next_time_title">Utamakan ini lain kali?</string>
+    <string name="resume_choice_title">Lanjutkan dari mana?</string>
+    <string name="resume_choice_this_device">%1$s · TV ini</string>
+    <string name="resume_choice_origin_server">Server media</string>
+    <string name="resume_choice_origin_other">Perangkat lain</string>
+    <string name="player_waiting_for_network">Menunggu jaringan…</string>
     <string name="prefer_next_time_group">Grup %1$s</string>
     <string name="prefer_next_time_language">Audio %1$s</string>
     <string name="prefer_next_time_size">File hingga %1$d GB</string>

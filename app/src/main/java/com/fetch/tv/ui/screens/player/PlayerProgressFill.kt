@@ -1,6 +1,8 @@
 package com.fetch.tv.ui.screens.player
 
+import com.fetch.tv.R
 import com.fetch.tv.ui.theme.FetchStrokes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -61,14 +63,28 @@ internal fun Modifier.playerPlayhead(
     drawCircle(color = dotColor, radius = radiusPx - ring, center = center)
 }
 
+/** What a marked band on the scrubber is; names it in the seek bubble and over the band (#776, #946). */
+internal enum class ScrubberSegmentKind(@StringRes val labelRes: Int) {
+    INTRO(R.string.auto_skip_intro),
+    RECAP(R.string.auto_skip_recap),
+    OUTRO(R.string.auto_skip_outro),
+    CREDITS(R.string.auto_skip_movie_credits);
+
+    companion object {
+        /** The kind of a skip segment [type], or null for types the scrubber does not mark. */
+        fun of(type: String): ScrubberSegmentKind? = when (type.lowercase()) {
+            "intro", "op", "mixed-op" -> INTRO
+            "recap" -> RECAP
+            "outro", "ed", "mixed-ed" -> OUTRO
+            "credits", "movie-credits" -> CREDITS
+            else -> null
+        }
+    }
+}
+
 /** A skip segment's place on the scrubber, as fractions of the title's length. */
 @Immutable
-internal data class ScrubberSegment(val start: Float, val end: Float)
-
-/** Segment types drawn on the scrubber: intros, recaps and credits. */
-private val SCRUBBER_SEGMENT_TYPES = setOf(
-    "intro", "op", "mixed-op", "recap", "outro", "ed", "mixed-ed", "credits", "movie-credits"
-)
+internal data class ScrubberSegment(val start: Float, val end: Float, val kind: ScrubberSegmentKind)
 
 /**
  * The intro, recap and credits segments of [intervals] as fractions of [durationMs], clipped to
@@ -79,11 +95,11 @@ internal fun scrubberSegments(intervals: List<SkipInterval>, durationMs: Long): 
     val durationSec = durationMs / 1_000.0
     return intervals
         .asSequence()
-        .filter { it.type.lowercase() in SCRUBBER_SEGMENT_TYPES }
         .mapNotNull { interval ->
+            val kind = ScrubberSegmentKind.of(interval.type) ?: return@mapNotNull null
             val start = (interval.startTime / durationSec).coerceIn(0.0, 1.0).toFloat()
             val end = (interval.endTime / durationSec).coerceIn(0.0, 1.0).toFloat()
-            if (end > start) ScrubberSegment(start, end) else null
+            if (end > start) ScrubberSegment(start, end, kind) else null
         }
         .sortedBy { it.start }
         .toList()

@@ -73,6 +73,8 @@ class TrailerPlayerPool @Inject constructor(
         // Once the UI is hidden no trailer is visible: free the player, its codecs and buffers.
         // [acquire] builds a fresh one when a trailer is wanted again.
         com.fetch.tv.core.memory.MemoryTrim.register { stage ->
+            // RUNNING_CRITICAL arrives while the UI is visible; a trailer may be on screen.
+            if (stage == com.fetch.tv.core.memory.MemoryTrim.Stage.RUNNING_CRITICAL) return@register
             Log.d(TAG, "Releasing trailer player for memory trim ($stage)")
             yield()
         }

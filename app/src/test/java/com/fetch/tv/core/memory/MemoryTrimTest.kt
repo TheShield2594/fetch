@@ -9,10 +9,17 @@ import org.junit.Test
 class MemoryTrimTest {
 
     @Test
-    fun foregroundLevelsReleaseNothing() {
+    fun milderForegroundLevelsReleaseNothing() {
         assertNull(MemoryTrim.stageFor(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE))
         assertNull(MemoryTrim.stageFor(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW))
-        assertNull(MemoryTrim.stageFor(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL))
+    }
+
+    @Test
+    fun runningCriticalMapsToItsOwnStage() {
+        assertEquals(
+            MemoryTrim.Stage.RUNNING_CRITICAL,
+            MemoryTrim.stageFor(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+        )
     }
 
     @Test
@@ -29,8 +36,9 @@ class MemoryTrimTest {
         MemoryTrim.register(holder)
         try {
             MemoryTrim.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+            MemoryTrim.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
             MemoryTrim.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
-            assertEquals(listOf(MemoryTrim.Stage.UI_HIDDEN), seen)
+            assertEquals(listOf(MemoryTrim.Stage.RUNNING_CRITICAL, MemoryTrim.Stage.UI_HIDDEN), seen)
         } finally {
             MemoryTrim.unregister(holder)
         }

@@ -220,6 +220,14 @@ internal fun PlayerRuntimeController.handleMpvPlaybackError(
     if (isReleasingPlayer) return
     if (mpvErrorRecoveryArmed) return
     if (_uiState.value.error != null) return
+    // mpv can't say what failed, so any error while the network is down waits for it (#934).
+    if (holdPlaybackErrorForNetwork(
+            isNetworkError = true,
+            positionMs = if (hasRenderedFirstFrame) mpvView?.currentPositionMs() ?: 0L else 0L
+        )
+    ) {
+        return
+    }
     if (!mpvErrorHandlingInProgress.compareAndSet(false, true)) return
     mpvErrorRecoveryArmed = true
     mpvStableProgressResetJob?.cancel()
@@ -365,7 +373,9 @@ internal fun PlayerRuntimeController.maybeRunMpvStartupWatchdog(view: FetchMpvSu
         !mpvErrorRecoveryArmed &&
         currentStreamUrl.isNotBlank() &&
         !isInBackground &&
-        !userPausedManually
+        !userPausedManually &&
+        // A drop is waited out, not timed out (#934).
+        !waitingForNetwork
     val waitingForSurface = view.hasPendingInitialMedia
     var idleActive = false
     var cacheProgressing = false
@@ -463,6 +473,7 @@ internal fun PlayerRuntimeController.maybeRunMpvMidPlaybackStallWatchdog(
         !mpvErrorRecoveryArmed &&
         currentStreamUrl.isNotBlank() &&
         !isInBackground &&
+        !waitingForNetwork &&
         !_playbackTimeline.value.isLive &&
         !view.isLiveStreamNow()
     var cacheProgressing = false

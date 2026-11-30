@@ -279,6 +279,8 @@ object FetchExoPlayerPerformanceHelper {
         chunkOverheadMb: Int = 0,
         // The session's budget from MemoryBudget.playbackBudgetMb; null leaves the target uncapped.
         playbackBudgetMb: Int? = null,
+        // True after the system ran critically low on memory this title: build with no back buffer.
+        dropBackBuffer: Boolean = false,
     ): DefaultLoadControl {
         return if (enabled) {
             val cappedTargetMb = playbackBudgetMb?.let { targetBufferSizeMb.coerceAtMost(it) } ?: targetBufferSizeMb
@@ -291,7 +293,7 @@ object FetchExoPlayerPerformanceHelper {
             liveAllocator = allocator
             android.util.Log.i(
                 "ExoPerformance",
-                "buildLoadControl: targetBufferSizeMb=$targetBufferSizeMb, playbackBudgetMb=$playbackBudgetMb, chunkOverheadMb=$chunkOverheadMb, effectiveTargetBufferMb=$effectiveTargetBufferMb, targetBytes=$targetBufferBytes, backBufferMs=${effectiveBackBufferMs()} (set=$backBufferMs)"
+                "buildLoadControl: targetBufferSizeMb=$targetBufferSizeMb, playbackBudgetMb=$playbackBudgetMb, chunkOverheadMb=$chunkOverheadMb, effectiveTargetBufferMb=$effectiveTargetBufferMb, targetBytes=$targetBufferBytes, backBufferMs=${if (dropBackBuffer) 0 else effectiveBackBufferMs()} (set=$backBufferMs dropped=$dropBackBuffer)"
             )
             DefaultLoadControl.Builder()
                 .setAllocator(allocator)
@@ -307,7 +309,7 @@ object FetchExoPlayerPerformanceHelper {
                 .setPrioritizeTimeOverSizeThresholds(false)
                 // Forward buffer protects playback and the back buffer only protects a seek back,
                 // so the back buffer is the side that gives way when both cannot fit the target.
-                .setBackBuffer(effectiveBackBufferMs(), true)
+                .setBackBuffer(if (dropBackBuffer) 0 else effectiveBackBufferMs(), true)
                 .build()
         } else {
             DefaultLoadControl.Builder()

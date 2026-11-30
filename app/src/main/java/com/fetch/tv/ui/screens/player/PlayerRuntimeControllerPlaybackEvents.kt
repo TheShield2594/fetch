@@ -1477,6 +1477,10 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             _uiState.update { it.copy(resumedFromPosition = false, activeOverlay = it.activeOverlay.closing(PlayerOverlay.MORE)) }
             showControlsTemporarily()
         }
+        is PlayerEvent.OnResumeChoice -> {
+            chooseResumePosition(event.useThisDevice)
+            if (event.useThisDevice == true) showControlsTemporarily()
+        }
         is PlayerEvent.OnSetSubtitleMode -> {
             val mode = event.mode
             pendingAddonSubtitleLanguage = null

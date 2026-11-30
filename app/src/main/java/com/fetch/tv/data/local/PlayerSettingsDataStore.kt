@@ -188,15 +188,22 @@ data class SubtitleStyleSettings(
     /**
      * Take size, colours, edges and font from the system caption settings (Accessibility ›
      * Captions) when they are on, instead of the style below (#453). Position stays the app's.
+     * On until the user sets it or changes the app's own style (#936): it has no effect while
+     * captions are off in the system, so someone who set captions up there gets them by default.
      */
-    val useSystemCaptionStyle: Boolean = false,
+    val useSystemCaptionStyle: Boolean = true,
     val textColor: Int = Color.White.toArgb(),
     val backgroundColor: Int = Color.Transparent.toArgb(),
     val outlineEnabled: Boolean = true,
     val outlineColor: Int = Color.Black.toArgb(),
     val hdrStyleEnabled: Boolean = false,
     val hdrTextColor: Int = Color.White.toArgb(),
-    val hdrBrightness: Int = HDR_BRIGHTNESS_DEFAULT // 0-100, see hdrBrightnessFactor
+    val hdrBrightness: Int = HDR_BRIGHTNESS_DEFAULT, // 0-100, see hdrBrightnessFactor
+    /**
+     * Not a setting: true on the style [forVideo] returns with the HDR override applied. That
+     * override wins over the system caption style, which knows nothing of HDR brightness.
+     */
+    val hdrOverrideApplied: Boolean = false
 ) {
     /**
      * The style to render with: on HDR/Dolby Vision video with the override enabled, the HDR text
@@ -208,7 +215,8 @@ data class SubtitleStyleSettings(
         return copy(
             textColor = scaleColorBrightness(hdrTextColor, factor),
             backgroundColor = scaleColorBrightness(backgroundColor, factor),
-            outlineColor = scaleColorBrightness(outlineColor, factor)
+            outlineColor = scaleColorBrightness(outlineColor, factor),
+            hdrOverrideApplied = true
         )
     }
 
@@ -779,6 +787,17 @@ class PlayerSettingsDataStore @Inject constructor(
     private val subtitleOutlineEnabledKey = booleanPreferencesKey("subtitle_outline_enabled")
     private val subtitleUseSystemCaptionStyleKey = booleanPreferencesKey("subtitle_use_system_caption_style")
     private val subtitleOutlineColorKey = intPreferencesKey("subtitle_outline_color")
+    /** The app style the system caption style replaces; any of them set means the user styled subtitles. */
+    private val subtitleAppStyleKeys: List<Preferences.Key<*>> by lazy {
+        listOf(
+            subtitleSizeKey,
+            subtitleBoldKey,
+            subtitleTextColorKey,
+            subtitleBackgroundColorKey,
+            subtitleOutlineEnabledKey,
+            subtitleOutlineColorKey
+        )
+    }
     private val subtitleHdrStyleEnabledKey = booleanPreferencesKey("subtitle_hdr_style_enabled")
     private val subtitleHdrTextColorKey = intPreferencesKey("subtitle_hdr_text_color")
     private val subtitleHdrBrightnessKey = intPreferencesKey("subtitle_hdr_brightness")
@@ -1309,7 +1328,9 @@ class PlayerSettingsDataStore @Inject constructor(
                         size = prefs[subtitleSizeKey] ?: 100,
                         verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
                         bold = prefs[subtitleBoldKey] ?: false,
-                        useSystemCaptionStyle = prefs[subtitleUseSystemCaptionStyleKey] ?: false,
+                        // Unset follows the system until the app's own style was changed (#936).
+                        useSystemCaptionStyle = prefs[subtitleUseSystemCaptionStyleKey]
+                            ?: subtitleAppStyleKeys.none { it in prefs },
                         textColor = prefs[subtitleTextColorKey] ?: Color.White.toArgb(),
                         backgroundColor = prefs[subtitleBackgroundColorKey] ?: Color.Transparent.toArgb(),
                         outlineEnabled = prefs[subtitleOutlineEnabledKey] ?: true,

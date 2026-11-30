@@ -182,7 +182,7 @@ private fun ThemeSwatch(theme: AppTheme, selected: Boolean, colors: CustomThemeC
             .border(
                 if (selected || hovered) 2.dp else 1.dp,
                 when {
-                    hovered -> Color.White
+                    hovered -> FetchPalette.TextPrimary
                     selected -> accent
                     else -> FetchPalette.SurfaceHigh
                 },
@@ -267,7 +267,7 @@ private fun ModeChip(label: String, on: Boolean, onClick: () -> Unit) {
         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
         color = if (on) FetchPalette.OnAccent else FetchPalette.TextPrimary,
         modifier = Modifier.clip(RoundedCornerShape(50))
-            .background(if (on) FetchPalette.Accent else Color.White.copy(alpha = 0.08f))
+            .background(if (on) FetchPalette.Accent else FetchPalette.TextPrimary.copy(alpha = 0.08f))
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -280,7 +280,7 @@ private fun ColorSlot(label: String, color: Int, selected: Boolean, onClick: () 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.clip(RoundedCornerShape(10.dp))
-            .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else FetchPalette.Outline, RoundedCornerShape(10.dp))
+            .border(if (selected) 2.dp else 1.dp, if (selected) FetchPalette.TextPrimary else FetchPalette.Outline, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -314,7 +314,7 @@ fun ThemeColorPicker(color: Int, onChange: (Int) -> Unit) {
             PresetColors.forEach { preset ->
                 Box(
                     Modifier.size(32.dp).clip(CircleShape).background(Color(preset or 0xFF000000.toInt()))
-                        .border(if (preset == color) 3.dp else 1.dp, if (preset == color) Color.White else FetchPalette.Outline, CircleShape)
+                        .border(if (preset == color) 3.dp else 1.dp, if (preset == color) FetchPalette.TextPrimary else FetchPalette.Outline, CircleShape)
                         .clickable { adopt(preset) }
                         .pointerHoverIcon(PointerIcon.Hand)
                 )

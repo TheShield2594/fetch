@@ -134,7 +134,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   as you scroll. Folder rows are kept per profile in `collections.json` in the TV's format,
   import and export as the TV's JSON, and sync with the Fetch website while paired (Settings ›
   Account): the website's copy wins, as on TV, and ones made here go up when it has none. The
-  folder editor adds the profile's website lists as sources.
+  folder editor adds the profile's website lists as sources. The folder row and folder editors
+  keep their Save (Done) and Cancel in a bar pinned to the bottom of the page.
 - **Discover**: pick a type, catalog and genre and browse the catalog as a grid that loads more
   as you scroll. It sits in Search until you type, as on TV, or in the sidebar.
 - **Profiles**: each with its own Library, Continue Watching, settings and Trakt/Simkl accounts,

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -30,10 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,7 +104,7 @@ private fun ChoiceRow(label: String, on: Boolean, radio: Boolean, onClick: () ->
         ) {
             if (on) Icon(FetchIcons.Check, contentDescription = null, tint = FetchPalette.OnAccent, modifier = Modifier.size(16.dp))
         }
-        Text(label, color = Color.White, fontSize = 15.sp)
+        Text(label, color = FetchPalette.TextPrimary, fontSize = 15.sp)
     }
 }
 
@@ -164,7 +161,7 @@ fun ListsManagerDialog(state: AppState, provider: ListProvider, onDismiss: () ->
                 personal.forEachIndexed { i, list ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text(list.title, color = Color.White, fontWeight = FontWeight.Medium)
+                            Text(list.title, color = FetchPalette.TextPrimary, fontWeight = FontWeight.Medium)
                             Text(
                                 listOfNotNull("${list.items.size} titles", list.privacy?.label, list.description).joinToString(" · "),
                                 color = FetchPalette.TextMuted,
@@ -174,10 +171,10 @@ fun ListsManagerDialog(state: AppState, provider: ListProvider, onDismiss: () ->
                         }
                         // MDBList and the Fetch website keep their own list order, so their lists aren't reordered here.
                         val ordered = provider != ListProvider.MDBLIST && provider != ListProvider.FETCH_WEBSITE
-                        if (ordered) CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { state.lists.move(list, -1) }, size = 34.dp, enabled = i > 0 && !state.lists.busy)
-                        if (ordered) CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { state.lists.move(list, 1) }, size = 34.dp, enabled = i < personal.lastIndex && !state.lists.busy)
+                        if (ordered) CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { state.lists.move(list, -1) }, size = SettingsIconButtonSize, enabled = i > 0 && !state.lists.busy)
+                        if (ordered) CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { state.lists.move(list, 1) }, size = SettingsIconButtonSize, enabled = i < personal.lastIndex && !state.lists.busy)
                         SecondaryButton("Edit", onClick = { editing = list })
-                        CircleIconButton(FetchIcons.Delete, "Delete", onClick = { deleting = list }, size = 34.dp)
+                        CircleIconButton(FetchIcons.Delete, "Delete", onClick = { deleting = list }, size = SettingsIconButtonSize)
                     }
                 }
             }
@@ -198,9 +195,9 @@ private fun ListEditorDialog(provider: ListProvider, initial: LibraryList?, onSa
         title = { Text(if (initial == null) "New ${provider.label} list" else tr("Edit list"), color = FetchPalette.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.width(460.dp)) {
-                Field(name, tr("Name"), onChange = { name = it.take(60) })
+                InputField(name, { name = it.take(60) }, tr("Name"))
                 // MDBList's and the Fetch website's lists have no description Fetch can set (as on TV).
-                if (provider != ListProvider.MDBLIST && provider != ListProvider.FETCH_WEBSITE) Field(description, tr("Description (optional)"), onChange = { description = it.take(300) })
+                if (provider != ListProvider.MDBLIST && provider != ListProvider.FETCH_WEBSITE) InputField(description, { description = it.take(300) }, tr("Description (optional)"))
                 if (provider == ListProvider.TRAKT) {
                     FilterDropdown("Privacy", privacy, ListPrivacy.entries.map { DropdownOption(it, it.label) }, onSelect = { privacy = it })
                 }
@@ -219,21 +216,3 @@ private fun ListEditorDialog(provider: ListProvider, initial: LibraryList?, onSa
     )
 }
 
-@Composable
-private fun Field(value: String, placeholder: String, onChange: (String) -> Unit) {
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-        cursorBrush = SolidColor(FetchPalette.Accent),
-        decorationBox = { field ->
-            Box {
-                if (value.isEmpty()) Text(placeholder, color = FetchPalette.TextMuted, fontSize = 16.sp)
-                field()
-            }
-        },
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
-            .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
-    )
-}

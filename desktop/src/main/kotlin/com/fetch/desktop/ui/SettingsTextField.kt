@@ -4,11 +4,14 @@ import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +35,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
@@ -165,4 +169,38 @@ internal fun SettingsTextField(
                 }
         )
     }
+}
+
+/**
+ * A plain one-line input for forms and dialogs that save with their own button (#904): unlike
+ * [SettingsTextField] it saves nothing itself, it reports every edit through [onChange].
+ * [placeholder] is shown as given (already translated). [onEnter] runs on either Enter key.
+ */
+@Composable
+internal fun InputField(
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    secret: Boolean = false,
+    onEnter: () -> Unit = {}
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 16.sp),
+        cursorBrush = SolidColor(FetchPalette.Accent),
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = if (secret) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,
+        decorationBox = { field ->
+            Box {
+                if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, color = FetchPalette.TextMuted, fontSize = 16.sp)
+                field()
+            }
+        },
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
+            .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
+            .onEnterKey(onEnter)
+    )
 }

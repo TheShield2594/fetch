@@ -201,7 +201,7 @@ private fun SearchResultRow(entry: SettingsSearchEntry, onClick: () -> Unit, mod
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .background(if (hovered) Color.White.copy(alpha = 0.05f) else Color.Transparent)
+            .background(if (hovered) FetchPalette.TextPrimary.copy(alpha = 0.05f) else Color.Transparent)
             .fetchFocusRing(interaction, RoundedCornerShape(12.dp))
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)

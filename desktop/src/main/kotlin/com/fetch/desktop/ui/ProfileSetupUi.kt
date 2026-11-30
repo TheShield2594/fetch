@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,7 +65,6 @@ import com.fetch.desktop.data.profileDir
 import com.fetch.desktop.data.progressFile
 import com.fetch.desktop.data.settingsFile
 import com.fetch.desktop.data.viewingActivity
-import com.fetch.desktop.player.MpvArgs
 import com.fetch.tv.domain.model.PROFILE_AVATAR_COLORS
 import java.text.DateFormat
 import java.util.Date
@@ -107,7 +105,7 @@ fun AvatarCircle(name: String, colorHex: String?, avatarId: String?, avatarUrl: 
 
 /** [profile]'s avatar: its picture when it has one, else its initial on its colour. */
 @Composable
-fun ProfileAvatarImage(profile: DesktopProfile, size: Dp, modifier: Modifier = Modifier) =
+fun ProfileAvatar(profile: DesktopProfile, size: Dp, modifier: Modifier = Modifier) =
     AvatarCircle(profile.name, profile.colorHex, profile.avatarId, profile.avatarUrl, size, modifier)
 
 /**
@@ -137,7 +135,7 @@ fun AvatarPickerGrid(avatars: List<AvatarItem>, selectedId: String?, onSelect: (
                 AvatarCircle(
                     avatar.name, avatar.bgColor, avatar.id, avatar.imageUrl, 56.dp,
                     Modifier
-                        .border(if (selected) 3.dp else 0.dp, if (selected) Color.White else Color.Transparent, CircleShape)
+                        .border(if (selected) 3.dp else 0.dp, if (selected) FetchPalette.TextPrimary else Color.Transparent, CircleShape)
                         .clickable { onSelect(if (selected) null else avatar) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .onHoverChanged { if (it) hovered = avatar else if (hovered == avatar) hovered = null }
@@ -146,7 +144,7 @@ fun AvatarPickerGrid(avatars: List<AvatarItem>, selectedId: String?, onSelect: (
         }
         Text(
             hovered?.name ?: tr("Point at an avatar to see its name"),
-            color = if (hovered != null) Color.White else FetchPalette.TextMuted,
+            color = if (hovered != null) FetchPalette.TextPrimary else FetchPalette.TextMuted,
             fontWeight = if (hovered != null) FontWeight.SemiBold else FontWeight.Normal,
             fontSize = 15.sp,
             modifier = Modifier.fillMaxWidth()
@@ -237,7 +235,7 @@ fun ProfileSetupEditorDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 AvatarCircle(name.ifBlank { "?" }, color, avatarId, keptAvatarUrl, 48.dp)
-                Text(if (creating) tr("Create profile") else tr("Edit profile"), color = Color.White)
+                Text(if (creating) tr("Create profile") else tr("Edit profile"), color = FetchPalette.TextPrimary)
             }
         },
         text = {
@@ -246,7 +244,7 @@ fun ProfileSetupEditorDialog(
                     value = name,
                     onValueChange = { name = it.take(30) },
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
+                    textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 17.sp),
                     cursorBrush = SolidColor(FetchPalette.Accent),
                     decorationBox = { field ->
                         Box {
@@ -266,7 +264,7 @@ fun ProfileSetupEditorDialog(
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                             fontSize = 14.sp,
                             modifier = Modifier.clip(RoundedCornerShape(50))
-                                .background(if (on) FetchPalette.Accent else Color.White.copy(alpha = 0.08f))
+                                .background(if (on) FetchPalette.Accent else FetchPalette.TextPrimary.copy(alpha = 0.08f))
                                 .clickable { tab = t }.pointerHoverIcon(PointerIcon.Hand)
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         )
@@ -279,7 +277,7 @@ fun ProfileSetupEditorDialog(
                                 val selected = hex.equals(color, ignoreCase = true)
                                 Box(
                                     Modifier.size(28.dp).clip(CircleShape).background(parseHexColor(hex))
-                                        .border(if (selected) 3.dp else 0.dp, Color.White, CircleShape)
+                                        .border(if (selected) 3.dp else 0.dp, FetchPalette.TextPrimary, CircleShape)
                                         .clickable { color = hex }
                                         .pointerHoverIcon(PointerIcon.Hand)
                                 )
@@ -324,8 +322,7 @@ fun ProfileSetupEditorDialog(
                     EditorTab.Preferences -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(tr("Only this profile uses these. The rest are in Settings while it is active."), color = FetchPalette.TextSecondary, fontSize = 14.sp)
                         val p = prefs ?: return@Column
-                        val languages = MpvArgs.languages.map { DropdownOption<String?>(it.code, it.label) }
-                        SettingsChoice("Audio language", null, p.audioLanguage, listOf(DropdownOption<String?>(null, "Default (media file)")) + languages) {
+                        SettingsChoice("Audio language", null, p.audioLanguage, listOf(DropdownOption<String?>(null, "Default (media file)")) + LanguageOptions) {
                             prefs = p.copy(audioLanguage = it)
                         }
                         val off = "__off"
@@ -333,7 +330,7 @@ fun ProfileSetupEditorDialog(
                             "Subtitle language",
                             null,
                             if (p.subtitlesOff) off else p.subtitleLanguage,
-                            listOf(DropdownOption<String?>(off, "None"), DropdownOption<String?>(null, "Device language")) + languages
+                            listOf(DropdownOption<String?>(off, "None"), DropdownOption<String?>(null, "Device language")) + LanguageOptions
                         ) { v -> prefs = if (v == off) p.copy(subtitlesOff = true) else p.copy(subtitlesOff = false, subtitleLanguage = v) }
                         SettingsToggle("Autoplay next episode", null, p.autoplayNextEpisode) { prefs = p.copy(autoplayNextEpisode = it) }
                     }
@@ -446,7 +443,7 @@ private fun ViewingActivityRow(entry: ViewingActivityEntry, date: String) {
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background).padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(entry.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entry.title, color = FetchPalette.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             entry.episodeLine?.let { Text(it, color = FetchPalette.TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         Column(horizontalAlignment = Alignment.End) {

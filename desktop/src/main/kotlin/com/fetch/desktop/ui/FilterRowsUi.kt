@@ -1,19 +1,13 @@
 package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -25,10 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
@@ -103,7 +93,7 @@ fun FilterRowsPage(state: AppState) {
                 labels[filterRowSourceKey(row.source)]?.let { "$it${summary(row)}" } ?: "Its source is gone: the server library or addon isn't available.",
                 onClick = { editing = row }
             ) {
-                CircleIconButton(FetchIcons.Delete, "Delete", onClick = { state.deleteFilterRow(row.id) }, size = 36.dp)
+                CircleIconButton(FetchIcons.Delete, "Delete", onClick = { state.deleteFilterRow(row.id) }, size = SettingsIconButtonSize)
             }
         }
     }
@@ -171,7 +161,7 @@ private fun FilterRowEditor(state: AppState, options: List<FilterRowSourceOption
         title = { Text(if (initial == null) tr("New filter row") else tr("Edit filter row"), color = FetchPalette.TextPrimary) },
         text = {
             Column(Modifier.width(560.dp).heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(title, option?.label?.substringAfter(" · ")?.let { tr("Title (default: %1\$s)", it) } ?: tr("Title")) { title = it.take(60) }
+                InputField(title, { title = it.take(60) }, option?.label?.substringAfter(" · ")?.let { tr("Title (default: %1\$s)", it) } ?: tr("Title"))
                 Labeled(tr("Source")) {
                     FilterDropdown("Source", sourceKey, options.map { DropdownOption(it.key, it.label) }, onSelect = { key ->
                         val next = options.firstOrNull { it.key == key } ?: return@FilterDropdown
@@ -245,21 +235,3 @@ private fun Labeled(label: String, content: @Composable () -> Unit) {
     }
 }
 
-@Composable
-private fun Field(value: String, placeholder: String, onChange: (String) -> Unit) {
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 16.sp),
-        cursorBrush = SolidColor(FetchPalette.Accent),
-        decorationBox = { field ->
-            Box {
-                if (value.isEmpty()) Text(placeholder, color = FetchPalette.TextMuted, fontSize = 16.sp)
-                field()
-            }
-        },
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
-            .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
-    )
-}

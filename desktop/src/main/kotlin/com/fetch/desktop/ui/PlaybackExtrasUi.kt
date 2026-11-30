@@ -310,9 +310,9 @@ private fun QueueRow(item: QueueItem, canMoveUp: Boolean, canMoveDown: Boolean, 
             Text(item.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             item.subtitle?.let { Text(it, color = FetchPalette.TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { onMove(true) }, size = 34.dp, enabled = canMoveUp)
-        CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { onMove(false) }, size = 34.dp, enabled = canMoveDown)
-        CircleIconButton(FetchIcons.Delete, "Remove", onClick = onRemove, size = 34.dp)
+        CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { onMove(true) }, size = SettingsIconButtonSize, enabled = canMoveUp)
+        CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { onMove(false) }, size = SettingsIconButtonSize, enabled = canMoveDown)
+        CircleIconButton(FetchIcons.Delete, "Remove", onClick = onRemove, size = SettingsIconButtonSize)
     }
 }
 

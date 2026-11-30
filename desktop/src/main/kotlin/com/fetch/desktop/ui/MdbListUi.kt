@@ -5,14 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -28,11 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -141,8 +135,8 @@ fun MdbListPage(state: AppState) {
         order.forEachIndexed { i, provider ->
             SettingsRow(MdbListSettings.label(provider)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { update { it.moved(provider, -1) } }, size = 34.dp, enabled = i > 0)
-                    CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { update { it.moved(provider, 1) } }, size = 34.dp, enabled = i < order.lastIndex)
+                    CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { update { it.moved(provider, -1) } }, size = SettingsIconButtonSize, enabled = i > 0)
+                    CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { update { it.moved(provider, 1) } }, size = SettingsIconButtonSize, enabled = i < order.lastIndex)
                     Switch(
                         checked = m.shows(provider),
                         onCheckedChange = { v -> update { it.withShown(provider, v) } },
@@ -277,37 +271,13 @@ private fun KeyField(value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun MdbListSignInDialog(code: String, url: String, completeUrl: String, onCancel: () -> Unit) {
-    val uri = LocalUriHandler.current
-    val clipboard = LocalClipboardManager.current
-    AlertDialog(
-        onDismissRequest = onCancel,
-        containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Connect MDBList"), color = FetchPalette.TextPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(tr("Open %1\$s and enter this code, then approve the connection:", url), color = FetchPalette.TextSecondary)
-                Text(
-                    code,
-                    color = Color.White,
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 6.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(FetchPalette.Background).padding(horizontal = 20.dp, vertical = 10.dp)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
-                    Text(tr("Waiting for you to approve…"), color = FetchPalette.TextMuted)
-                }
-            }
-        },
-        confirmButton = { PrimaryButton("Open mdblist.com", icon = null, onClick = { uri.openUri(completeUrl) }) },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("Copy code", onClick = { clipboard.setText(AnnotatedString(code)) })
-                SecondaryButton("Cancel", onClick = onCancel)
-            }
-        }
+private fun MdbListSignInDialog(code: String, url: String, completeUrl: String, onCancel: () -> Unit) =
+    DeviceCodeDialog(
+        title = tr("Connect MDBList"),
+        instructions = tr("Open %1\$s and enter this code, then approve the connection:", url),
+        code = code,
+        waiting = tr("Waiting for you to approve…"),
+        openUrl = completeUrl,
+        onCancel = onCancel,
+        openLabel = tr("Open mdblist.com")
     )
-}

@@ -1,19 +1,13 @@
 package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -25,20 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
@@ -155,59 +137,17 @@ private fun DialogField(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = FetchPalette.TextSecondary, fontSize = 13.sp)
-        BasicTextField(
-            value = value,
-            onValueChange = onChange,
-            singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-            cursorBrush = SolidColor(FetchPalette.Accent),
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = if (secret) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,
-            decorationBox = { field ->
-                Box {
-                    if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, color = FetchPalette.TextMuted, fontSize = 16.sp)
-                    field()
-                }
-            },
-            modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
-                .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
-                .onEnterKey(onEnter)
-        )
+        InputField(value, onChange, placeholder, modifier.fillMaxWidth(), secret = secret, onEnter = onEnter)
     }
 }
 
 @Composable
-private fun PlexLinkDialog(code: String, url: String, onCancel: () -> Unit) {
-    val uri = LocalUriHandler.current
-    val clipboard = LocalClipboardManager.current
-    AlertDialog(
-        onDismissRequest = onCancel,
-        containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Add Plex"), color = FetchPalette.TextPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(tr("Open %1\$s, sign in to Plex and enter this code:", url), color = FetchPalette.TextSecondary)
-                Text(
-                    code,
-                    color = Color.White,
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 6.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(FetchPalette.Background).padding(horizontal = 20.dp, vertical = 10.dp)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
-                    Text(tr("Waiting for you to enter the code… Fetch adds every server on that account."), color = FetchPalette.TextMuted)
-                }
-            }
-        },
-        confirmButton = { PrimaryButton("Open ${url.removePrefix("https://")}", icon = null, onClick = { uri.openUri(url) }) },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("Copy code", onClick = { clipboard.setText(AnnotatedString(code)) })
-                SecondaryButton("Cancel", onClick = onCancel)
-            }
-        }
+private fun PlexLinkDialog(code: String, url: String, onCancel: () -> Unit) =
+    DeviceCodeDialog(
+        title = tr("Add Plex"),
+        instructions = tr("Open %1\$s, sign in to Plex and enter this code:", url),
+        code = code,
+        waiting = tr("Waiting for you to enter the code… Fetch adds every server on that account."),
+        openUrl = url,
+        onCancel = onCancel
     )
-}

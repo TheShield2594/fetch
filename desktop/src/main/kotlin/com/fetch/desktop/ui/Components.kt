@@ -181,6 +181,12 @@ fun SecondaryButton(
     }
 }
 
+/**
+ * The size of the icon buttons on Settings rows (move arrows, delete, remove), the same on every
+ * page (#895). A row deletes with the trash icon; accounts sign out with a "Disconnect" button.
+ */
+val SettingsIconButtonSize: Dp = 34.dp
+
 /** A round icon-only button, like the trailer button on the TV detail page. */
 @Composable
 fun CircleIconButton(

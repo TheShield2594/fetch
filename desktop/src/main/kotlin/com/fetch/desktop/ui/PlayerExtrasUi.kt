@@ -34,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -117,12 +116,6 @@ fun closeExtraPanels(session: PlayerSession): Boolean {
 }
 
 private val audioDelays by lazy { AudioDelayStore() }
-
-private fun AppState.updateExtras(change: (PlayerExtras) -> PlayerExtras) =
-    updateSettings { it.copy(player = it.player.copy(extras = change(it.player.extras))) }
-
-private fun AppState.updatePlayerSettings(change: (PlayerSettings) -> PlayerSettings) =
-    updateSettings { it.copy(player = change(it.player)) }
 
 /** The languages the subtitle list puts first: yours, or the device's when none is set (as on TV). */
 private fun preferredSubtitleKeys(p: PlayerSettings): List<String> =

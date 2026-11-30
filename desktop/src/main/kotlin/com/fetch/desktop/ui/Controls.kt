@@ -101,8 +101,8 @@ fun <T> FilterDropdown(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (hovered || open) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f))
-                .border(1.dp, if (open) Color.White else Color.Transparent, RoundedCornerShape(50))
+                .background(if (hovered || open) FetchPalette.TextPrimary.copy(alpha = 0.18f) else FetchPalette.TextPrimary.copy(alpha = 0.08f))
+                .border(1.dp, if (open) FetchPalette.TextPrimary else Color.Transparent, RoundedCornerShape(50))
                 .fetchFocusRing(interaction, RoundedCornerShape(50))
                 .hoverable(interaction)
                 .focusProperties { canFocus = openState == null }
@@ -111,7 +111,7 @@ fun <T> FilterDropdown(
                 .padding(start = 16.dp, end = 10.dp, top = 9.dp, bottom = 9.dp)
         ) {
             if (shownLabel.isNotEmpty()) Text("$shownLabel:", color = FetchPalette.TextMuted, fontSize = 14.sp)
-            Text(current, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(current, color = FetchPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Icon(FetchIcons.ArrowDown, contentDescription = null, tint = FetchPalette.TextSecondary, modifier = Modifier.size(18.dp))
         }
         // One per option, so the menu can open on the current value and typing can jump to one.
@@ -264,7 +264,7 @@ fun SettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .settingsHighlight(highlighted)
-            .background(if (hovered && onClick != null) Color.White.copy(alpha = 0.05f) else Color.Transparent)
+            .background(if (hovered && onClick != null) FetchPalette.TextPrimary.copy(alpha = 0.05f) else Color.Transparent)
             .fetchFocusRing(interaction, RoundedCornerShape(12.dp))
             .hoverable(interaction)
             .then(if (onKey != null) Modifier.onKeyEvent(onKey) else Modifier)
@@ -376,8 +376,8 @@ fun <T> ChipPicker(
                     .background(
                         when {
                             on -> FetchPalette.Accent
-                            hovered -> Color.White.copy(alpha = 0.16f)
-                            else -> Color.White.copy(alpha = 0.07f)
+                            hovered -> FetchPalette.TextPrimary.copy(alpha = 0.16f)
+                            else -> FetchPalette.TextPrimary.copy(alpha = 0.07f)
                         }
                     )
                     .fetchFocusRing(interaction, RoundedCornerShape(50))

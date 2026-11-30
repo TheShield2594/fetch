@@ -240,7 +240,7 @@ private fun BadgeSourceRow(source: ImportedBadgeSource, onActivate: () -> Unit, 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (source.isActive) SpecChip(tr("Active"), filled = true)
                 else SecondaryButton("Make active", onClick = onActivate)
-                CircleIconButton(FetchIcons.Delete, contentDescription = "Delete badge URL", onClick = onRemove, size = 36.dp)
+                CircleIconButton(FetchIcons.Delete, contentDescription = "Delete badge URL", onClick = onRemove, size = SettingsIconButtonSize)
             }
         }
         val preview = remember(source.badges) { source.badges.filter { it.imageURL.isNotBlank() }.take(24) }

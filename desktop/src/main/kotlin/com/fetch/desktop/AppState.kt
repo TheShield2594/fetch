@@ -2273,6 +2273,8 @@ class AppState(
             onCancelled = { scope.launch { upNextCancelledFor = target.videoId } }
         )
         val credits = creditsStartMs(segments)
+        // Media keys and the desktop's "now playing" for mpv's window, over its socket (#762).
+        val mpris = com.fetch.desktop.player.mpris.ExternalMpris(target, target.name)
         follow(
             target, serverStream, { skipper }, link,
             creditsStartMs = { credits },
@@ -2287,12 +2289,16 @@ class AppState(
                     socket, process,
                     onPosition = onPosition,
                     startup = upNext.startup(),
-                    onTimes = upNext::onTimes,
+                    onTimes = { position, duration -> mpris.times(position, duration); upNext.onTimes(position, duration) },
                     onClientMessage = upNext::onClientMessage,
+                    onCommands = mpris::connected,
+                    onPause = mpris::paused,
+                    onLevel = mpris::level,
                     onSample = onSample
                 )
             } finally {
                 externalPlayers -= process
+                mpris.close()
             }
         }
     }
@@ -2447,6 +2453,8 @@ class AppState(
     fun closePlayer() {
         val session = playerSession ?: return
         playerSession = null
+        builtInMpris?.close()
+        builtInMpris = null
         // The next player opens at this volume, muted or not (#760). Kept on this computer.
         val volume = session.mpv.volume
         val muted = session.mpv.muted
@@ -2462,6 +2470,19 @@ class AppState(
             session.mpv.awaitFollowsEnded()
             withContext(Dispatchers.IO) { session.mpv.close() }
         }
+    }
+
+    /** The built-in player's entry in the desktop's "now playing", for media keys (#762). */
+    private var builtInMpris: com.fetch.desktop.player.mpris.BuiltInMpris? = null
+
+    private fun showInNowPlaying(session: PlayerSession) {
+        builtInMpris?.close()
+        builtInMpris = com.fetch.desktop.player.mpris.BuiltInMpris(
+            session, scope,
+            trailerPlaying = { extras.postPlay?.trailerPlaying == true },
+            onNext = ::playNextNow,
+            onStop = ::closePlayer
+        )
     }
 
     /** The built-in player being started, shared by every launch that needs it meanwhile (#754). */
@@ -2485,7 +2506,10 @@ class AppState(
                 )
                 // The volume and mute the last player closed with (#760).
                 mpv.restoreVolume(settings.player.volume, settings.player.muted)
-                PlayerSession(mpv).also { playerSession = it }
+                PlayerSession(mpv).also {
+                    playerSession = it
+                    showInNowPlaying(it)
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

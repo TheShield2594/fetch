@@ -42,6 +42,10 @@ composeRuntimeAnnotation = "1.11.4"
 javaxInject = "1"
 # Desktop: the built-in player talks to libmpv through JNA.
 jna = "5.18.1"
+# Desktop: the MPRIS2 "now playing" service on the session bus (#762), pure Java over a Unix socket.
+dbusJava = "5.2.2"
+# The SLF4J API dbus-java logs through; the no-op binding keeps its "no provider" warning quiet.
+slf4j = "2.0.17"
 desugarJdkLibs = "2.1.4"
 checkerQual = "3.43.0"
 coreSplashscreen = "1.0.1"
@@ -155,6 +159,9 @@ androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profi
 androidx-compose-runtime-annotation = { group = "androidx.compose.runtime", name = "runtime-annotation", version.ref = "composeRuntimeAnnotation" }
 javax-inject = { group = "javax.inject", name = "javax.inject", version.ref = "javaxInject" }
 jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
+dbus-java-core = { group = "com.github.hypfvieh", name = "dbus-java-core", version.ref = "dbusJava" }
+slf4j-nop = { group = "org.slf4j", name = "slf4j-nop", version.ref = "slf4j" }
+dbus-java-transport-native-unixsocket = { group = "com.github.hypfvieh", name = "dbus-java-transport-native-unixsocket", version.ref = "dbusJava" }
 
 # JVM unit tests
 junit = { group = "junit", name = "junit", version.ref = "junit" }

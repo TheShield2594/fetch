@@ -134,7 +134,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   as you scroll. Folder rows are kept per profile in `collections.json` in the TV's format,
   import and export as the TV's JSON, and sync with the Fetch website while paired (Settings ›
   Account): the website's copy wins, as on TV, and ones made here go up when it has none. The
-  folder editor adds the profile's website lists as sources.
+  folder editor adds the profile's website lists as sources. The folder row and folder editors
+  keep their Save (Done) and Cancel in a bar pinned to the bottom of the page.
 - **Discover**: pick a type, catalog and genre and browse the catalog as a grid that loads more
   as you scroll. It sits in Search until you type, as on TV, or in the sidebar.
 - **Profiles**: each with its own Library, Continue Watching, settings and Trakt/Simkl accounts,
@@ -200,6 +201,17 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   which with mpv's lanczos scaler sometimes draws only black), it uses mpv's software renderer;
   Settings › Player › Draw with the graphics card switches to it too. mpv's own window stays
   the default. `FETCH_MPV_DEBUG=1` prints libmpv's log for reporting playback problems.
+- **Media keys and "now playing"** (#762): while something plays, in the built-in player or in
+  mpv's window, Fetch is `org.mpris.MediaPlayer2.fetch` on the session bus (MPRIS2). The
+  keyboard's play/pause and stop keys work while another window has focus, and the desktop's
+  media controls (GNOME's, KDE's Media Player widget, `playerctl`) show the title, the show for
+  an episode, the poster and the position, and can play, pause, seek and raise the window. The
+  next key and Next work only in the built-in player, where they play the next episode when Up
+  Next has one; mpv's own window keeps its own Up Next. Stop closes the player. mpv's window is
+  driven over its IPC socket. The entry goes when playback ends. Without a session bus
+  (another OS, a bare session) Fetch says so once on stderr and plays on without it. It uses
+  dbus-java over the bus's Unix socket; `dbus-run-session -- ./gradlew :desktop:test --tests
+  '*MprisBusTest*'` checks it against a real bus.
 - **TMDB** (Settings › TMDB, off by default as on TV, and synced with it): title pages filled
   in from TMDB (artwork, title and description in your language, runtime and status, cast and
   crew with photos, episode names, stills and ratings, trailers), each part switchable; TMDB's

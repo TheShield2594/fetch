@@ -1,28 +1,11 @@
 package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
 import com.fetch.desktop.TrackingService
 import java.text.DateFormat
@@ -77,39 +60,12 @@ fun TrackingPage(state: AppState, header: Boolean = true) {
 }
 
 @Composable
-private fun SignInDialog(service: TrackingService, code: String, url: String, onCancel: () -> Unit) {
-    val uri = LocalUriHandler.current
-    val clipboard = LocalClipboardManager.current
-    AlertDialog(
-        onDismissRequest = onCancel,
-        containerColor = FetchPalette.SurfaceRaised,
-        title = { Text(tr("Connect %1\$s", service.label), color = FetchPalette.TextPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(tr("Open %1\$s and enter this code:", url), color = FetchPalette.TextSecondary)
-                Text(
-                    code,
-                    color = Color.White,
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 6.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(FetchPalette.Background).padding(horizontal = 20.dp, vertical = 10.dp)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
-                    Text(tr("Waiting for you to enter the code…"), color = FetchPalette.TextMuted)
-                }
-            }
-        },
-        confirmButton = {
-            PrimaryButton("Open ${url.removePrefix("https://")}", icon = null, onClick = { uri.openUri(url) })
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("Copy code", onClick = { clipboard.setText(AnnotatedString(code)) })
-                SecondaryButton("Cancel", onClick = onCancel)
-            }
-        }
+private fun SignInDialog(service: TrackingService, code: String, url: String, onCancel: () -> Unit) =
+    DeviceCodeDialog(
+        title = tr("Connect %1\$s", service.label),
+        instructions = tr("Open %1\$s and enter this code:", url),
+        code = code,
+        waiting = tr("Waiting for you to enter the code…"),
+        openUrl = url,
+        onCancel = onCancel
     )
-}

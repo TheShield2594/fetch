@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -208,11 +207,11 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
                     onClick = { drafts.open(c) }
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { collections.move(c.id, -1) }, size = 34.dp, enabled = i > 0)
-                        CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { collections.move(c.id, 1) }, size = 34.dp, enabled = i < collections.collections.lastIndex)
+                        CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { collections.move(c.id, -1) }, size = SettingsIconButtonSize, enabled = i > 0)
+                        CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { collections.move(c.id, 1) }, size = SettingsIconButtonSize, enabled = i < collections.collections.lastIndex)
                         SecondaryButton(if (c.pinToTop) "Unpin" else "Pin to top", onClick = { collections.setPinned(c.id, !c.pinToTop) })
                         SecondaryButton("Edit", onClick = { drafts.open(c) })
-                        CircleIconButton(FetchIcons.Delete, "Delete", onClick = { deleting = c }, size = 34.dp)
+                        CircleIconButton(FetchIcons.Delete, "Delete", onClick = { deleting = c }, size = SettingsIconButtonSize)
                     }
                 }
             }
@@ -235,8 +234,8 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
 
 @Composable
 private fun SettingsHeader(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
-    // Each level (the list, a folder row, a folder) opens at its header, where its Save/Cancel
-    // are, not at the scroll position the level before it had (#892).
+    // Each level (the list, a folder row, a folder) opens at its header, not at the scroll
+    // position the level before it had (#892); its Save and Cancel are in the pinned bar (#956).
     val top = remember { BringIntoViewRequester() }
     LaunchedEffect(Unit) { runCatching { top.bringIntoView() } }
     // Settings' one sub-page header (#895), with the title taking the row so the actions sit at its end.
@@ -306,8 +305,10 @@ private fun CollectionEditor(state: AppState, drafts: CollectionEditorDrafts, on
         return
     }
 
-    // Back and Cancel ask first when there are changes (#892).
-    SettingsHeader(if (isNew) tr("New folder row") else tr("Edit folder row"), onBack = { drafts.back() }) {
+    // Back and Cancel ask first when there are changes (#892). Save and Cancel stay pinned to
+    // the bottom of the page however far down the form is scrolled (#956).
+    SettingsHeader(if (isNew) tr("New folder row") else tr("Edit folder row"), onBack = { drafts.back() })
+    PinnedActions {
         SecondaryButton("Cancel", onClick = { drafts.back() })
         PrimaryButton("Save", icon = null, enabled = draft.folders.isNotEmpty(), onClick = { onSave(CollectionEditing.cleanCollection(draft)) })
     }
@@ -329,10 +330,10 @@ private fun CollectionEditor(state: AppState, drafts: CollectionEditorDrafts, on
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     MiniTile(folder)
-                    CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { draft = draft.copy(folders = CollectionEditing.move(draft.folders, i, -1)) }, size = 34.dp, enabled = i > 0)
-                    CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { draft = draft.copy(folders = CollectionEditing.move(draft.folders, i, 1)) }, size = 34.dp, enabled = i < draft.folders.lastIndex)
+                    CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { draft = draft.copy(folders = CollectionEditing.move(draft.folders, i, -1)) }, size = SettingsIconButtonSize, enabled = i > 0)
+                    CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { draft = draft.copy(folders = CollectionEditing.move(draft.folders, i, 1)) }, size = SettingsIconButtonSize, enabled = i < draft.folders.lastIndex)
                     SecondaryButton("Edit", onClick = { drafts.openFolder(folder) })
-                    CircleIconButton(FetchIcons.Delete, "Delete", onClick = { deletingFolder = folder }, size = 34.dp)
+                    CircleIconButton(FetchIcons.Delete, "Delete", onClick = { deletingFolder = folder }, size = SettingsIconButtonSize)
                 }
             }
         }
@@ -388,7 +389,8 @@ private fun FolderEditor(state: AppState, drafts: CollectionEditorDrafts, initia
     val catalogs = remember(state.activeAddons) { CollectionEditing.pickableCatalogs(state.activeAddons) }
     val isNew = folder.sources.isEmpty() && initial.title.isBlank()
 
-    SettingsHeader(if (isNew) tr("New folder") else tr("Edit folder"), onBack = { drafts.back() }) {
+    SettingsHeader(if (isNew) tr("New folder") else tr("Edit folder"), onBack = { drafts.back() })
+    PinnedActions {
         SecondaryButton("Cancel", onClick = { drafts.back() })
         PrimaryButton("Done", icon = null, enabled = folder.sources.isNotEmpty(), onClick = { onSave(CollectionEditing.cleanFolder(folder)) })
     }
@@ -443,9 +445,9 @@ private fun FolderEditor(state: AppState, drafts: CollectionEditorDrafts, initia
                         }
                         if (catalog == null) Text(tr("Not installed"), color = FetchPalette.TextMuted, fontSize = 13.sp)
                     }
-                    CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { folder = folder.copy(sources = CollectionEditing.move(folder.sources, i, -1)) }, size = 34.dp, enabled = i > 0)
-                    CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { folder = folder.copy(sources = CollectionEditing.move(folder.sources, i, 1)) }, size = 34.dp, enabled = i < folder.sources.lastIndex)
-                    CircleIconButton(FetchIcons.Delete, "Remove", onClick = { folder = CollectionEditing.removeSource(folder, i) }, size = 34.dp)
+                    CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { folder = folder.copy(sources = CollectionEditing.move(folder.sources, i, -1)) }, size = SettingsIconButtonSize, enabled = i > 0)
+                    CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { folder = folder.copy(sources = CollectionEditing.move(folder.sources, i, 1)) }, size = SettingsIconButtonSize, enabled = i < folder.sources.lastIndex)
+                    CircleIconButton(FetchIcons.Delete, "Remove", onClick = { folder = CollectionEditing.removeSource(folder, i) }, size = SettingsIconButtonSize)
                 }
             }
         }
@@ -495,7 +497,7 @@ private fun EmojiPicks(selected: String?, onPick: (String) -> Unit) {
             val hovered by interaction.collectIsHoveredAsState()
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
-                    .background(if (emoji == selected) FetchPalette.Accent else if (hovered) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                    .background(if (emoji == selected) FetchPalette.Accent else if (hovered) FetchPalette.TextPrimary.copy(alpha = 0.16f) else Color.Transparent)
                     .fetchFocusRing(interaction, RoundedCornerShape(8.dp))
                     .hoverable(interaction)
                     .clickable(interactionSource = interaction, indication = null) { onPick(emoji) }
@@ -533,7 +535,7 @@ private fun CheckRow(label: String, detail: String?, on: Boolean, onClick: () ->
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(if (hovered) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+            .background(if (hovered) FetchPalette.TextPrimary.copy(alpha = 0.06f) else Color.Transparent)
             .fetchFocusRing(interaction, RoundedCornerShape(8.dp))
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -547,7 +549,7 @@ private fun CheckRow(label: String, detail: String?, on: Boolean, onClick: () ->
             contentAlignment = Alignment.Center
         ) { if (on) Icon(FetchIcons.Check, contentDescription = null, tint = FetchPalette.OnAccent, modifier = Modifier.size(16.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(label, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = FetchPalette.TextPrimary, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (detail != null) Text(detail, color = FetchPalette.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -773,7 +775,7 @@ private fun SearchHitRow(name: String, subtitle: String?, image: String?, onClic
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(if (hovered) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.03f))
+            .background(if (hovered) FetchPalette.TextPrimary.copy(alpha = 0.08f) else FetchPalette.TextPrimary.copy(alpha = 0.03f))
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
@@ -783,7 +785,7 @@ private fun SearchHitRow(name: String, subtitle: String?, image: String?, onClic
             if (image != null) AsyncImage(image, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.size(36.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(name, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, color = FetchPalette.TextPrimary, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) Text(subtitle, color = FetchPalette.TextMuted, fontSize = 12.sp, maxLines = 1)
         }
         Text(tr("Add"), color = FetchPalette.Accent, fontWeight = FontWeight.SemiBold)
@@ -980,7 +982,7 @@ private fun CollectionField(
         onValueChange = onChange,
         singleLine = singleLine,
         readOnly = readOnly,
-        textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+        textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 15.sp),
         cursorBrush = SolidColor(FetchPalette.Accent),
         decorationBox = { field ->
             Box {

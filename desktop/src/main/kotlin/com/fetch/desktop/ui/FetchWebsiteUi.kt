@@ -2,16 +2,13 @@ package com.fetch.desktop.ui
 
 import androidx.compose.foundation.background
 import com.fetch.desktop.i18n.tr
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,15 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
@@ -45,27 +35,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
-
-@Composable
-private fun Field(value: String, onChange: (String) -> Unit, placeholder: String, secret: Boolean = false, width: Int = 420, onEnter: () -> Unit = {}) {
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-        cursorBrush = SolidColor(FetchPalette.Accent),
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-        decorationBox = { field ->
-            Box {
-                if (value.isEmpty()) Text(tr(placeholder), color = FetchPalette.TextMuted, fontSize = 16.sp)
-                field()
-            }
-        },
-        modifier = Modifier.width(width.dp).clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
-            .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
-            .onEnterKey(onEnter)
-    )
-}
 
 /** A code in large monospaced letters on a tinted panel, as the TV shows pairing and sync codes. */
 @Composable
@@ -168,7 +137,7 @@ fun FetchWebsiteSection(state: AppState) {
                             website.startPairing(address, onPaired = onPaired)
                         }
                     }
-                    Field(address, { address = it }, "fetch.example.com", onEnter = continuePairing)
+                    InputField(address, { address = it }, "fetch.example.com", Modifier.width(SettingsFieldWidth.Wide), onEnter = continuePairing)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PrimaryButton("Continue", icon = null, enabled = address.isNotBlank(), onClick = continuePairing)
                         SecondaryButton("Use a code instead", onClick = {
@@ -197,7 +166,7 @@ fun FetchWebsiteSection(state: AppState) {
                         if (manual) website.startPairing(website.typedAddress, onPaired = onPaired) else website.startHubPairing(onPaired)
                     })
                 }
-                is WebsitePairing.Paired -> Text(tr("Signed in as %1\$s.", pairing.deviceName), color = Color.White)
+                is WebsitePairing.Paired -> Text(tr("Signed in as %1\$s.", pairing.deviceName), color = FetchPalette.TextPrimary)
             }
         }
     }
@@ -290,7 +259,7 @@ fun WebsiteProfileUnlock(slot: Int, onUnlocked: () -> Unit) {
         }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 16.dp)) {
-        Field(pin, { pin = it.take(8) }, "PIN", secret = true, width = 220, onEnter = { if (pin.length >= 4 && !busy) unlock() })
+        InputField(pin, { pin = it.take(8) }, tr("PIN"), Modifier.width(220.dp), secret = true, onEnter = { if (pin.length >= 4 && !busy) unlock() })
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton("Unlock", icon = null, enabled = pin.length >= 4 && !busy, onClick = { unlock() })
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)

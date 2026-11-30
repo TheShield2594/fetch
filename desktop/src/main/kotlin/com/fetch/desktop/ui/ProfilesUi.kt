@@ -43,11 +43,9 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -67,10 +65,6 @@ import coil3.compose.AsyncImage
 
 fun parseHexColor(hex: String): Color =
     runCatching { Color(0xFF000000 or hex.removePrefix("#").toLong(16)) }.getOrDefault(Color(0xFF555555))
-
-/** A round avatar in the profile's color with its initial, as on the TV app. */
-@Composable
-fun ProfileAvatar(profile: DesktopProfile, size: Dp, modifier: Modifier = Modifier) = ProfileAvatarImage(profile, size, modifier)
 
 /**
  * "Who's watching?": pick a profile, or add one. A profile with a PIN asks for it first, and so
@@ -289,7 +283,7 @@ fun ProfilesSettingsPage(state: AppState) {
                     if (canManage && profiles.profiles.size > 1) SecondaryButton("Copy settings", onClick = { copyingTo = profile })
                     if (onMain && !profile.isPrimary) {
                         SecondaryButton("Limits", onClick = { limiting = profile })
-                        SecondaryButton("Delete", onClick = { deleting = profile })
+                        CircleIconButton(FetchIcons.Delete, "Delete", onClick = { deleting = profile }, size = SettingsIconButtonSize)
                     }
                 }
             }

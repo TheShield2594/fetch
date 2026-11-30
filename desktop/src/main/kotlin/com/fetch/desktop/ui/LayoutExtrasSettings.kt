@@ -2,27 +2,17 @@ package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
 import com.fetch.desktop.data.LayoutPrefs
 import com.fetch.desktop.data.TmdbSettings
@@ -368,8 +358,8 @@ fun HomeCatalogsList(state: AppState) {
 private fun RowButtons(movable: Boolean, canUp: Boolean, canDown: Boolean, move: (Int) -> Unit, actions: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (movable) {
-            CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { move(-1) }, size = 36.dp, enabled = canUp)
-            CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { move(1) }, size = 36.dp, enabled = canDown)
+            CircleIconButton(FetchIcons.ArrowUp, "Move up", onClick = { move(-1) }, size = SettingsIconButtonSize, enabled = canUp)
+            CircleIconButton(FetchIcons.ArrowDown, "Move down", onClick = { move(1) }, size = SettingsIconButtonSize, enabled = canDown)
         }
         actions()
     }

@@ -84,6 +84,11 @@ dependencies {
     implementation(libs.coil.svg)
     // The built-in player talks to libmpv (libmpv2 on Debian/Ubuntu) through JNA.
     implementation(libs.jna)
+    // The MPRIS2 service (media keys, the desktop's "now playing"; #762): exports an object with
+    // methods, properties and signals, which libdbus over JNA would need hand-marshalled.
+    implementation(libs.dbus.java.core)
+    implementation(libs.dbus.java.transport.native.unixsocket)
+    runtimeOnly(libs.slf4j.nop)
 
     testImplementation("junit:junit:4.13.2")
     // Settings' keyboard focus is checked on a real composition, with keys sent to it (#889).
@@ -109,8 +114,9 @@ compose.desktop {
             vendor = "Fetch"
             licenseFile.set(rootProject.file("LICENSE"))
             // `./gradlew :desktop:suggestRuntimeModules`, plus jdk.crypto.ec, which HTTPS needs on
-            // JDK 17 and which jdeps can't see.
-            modules("java.instrument", "jdk.unsupported", "jdk.crypto.ec")
+            // JDK 17 and which jdeps can't see. dbus-java (MPRIS, #762) needs java.xml,
+            // jdk.security.auth (the bus's EXTERNAL login by uid) and jdk.net (the socket's peer).
+            modules("java.instrument", "jdk.unsupported", "jdk.crypto.ec", "java.xml", "jdk.security.auth", "jdk.net")
 
             linux {
                 iconFile.set(project.file("icons/fetch.png"))

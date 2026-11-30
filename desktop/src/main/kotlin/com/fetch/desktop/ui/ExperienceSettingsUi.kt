@@ -1,12 +1,6 @@
 package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -15,27 +9,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppInfo
 import com.fetch.desktop.AppState
 import com.fetch.desktop.UpdateChecker
 import com.fetch.desktop.data.AutoPlayMode
-import com.fetch.desktop.data.PlayerSettings
-import com.fetch.desktop.player.MpvArgs
 import com.fetch.tv.domain.model.ContinueWatchingSortMode
 import com.fetch.tv.domain.model.ExperienceMode
-
-private fun AppState.updatePlayerSettings(change: (PlayerSettings) -> PlayerSettings) =
-    updateSettings { it.copy(player = change(it.player)) }
-
-private val Languages: List<DropdownOption<String?>> = MpvArgs.languages.map { DropdownOption<String?>(it.code, it.label) }
 
 /** "Switch to Essential?" / "Switch to Advanced?", as the TV's ExperienceModeConfirmationDialog. */
 @Composable
@@ -128,7 +108,7 @@ fun PlaybackBasicsPage(state: AppState) {
         }
     }
     SettingsSection("Subtitles and audio") {
-        SettingsChoice("Subtitle language", "Preferred subtitle language.", p.subtitleLanguage, listOf(DropdownOption<String?>(null, "Device language")) + Languages) { v ->
+        SettingsChoice("Subtitle language", "Preferred subtitle language.", p.subtitleLanguage, listOf(DropdownOption<String?>(null, "Device language")) + LanguageOptions) { v ->
             state.updatePlayerSettings { it.copy(subtitleLanguage = v) }
         }
         SettingsToggle("Use forced subtitles", "Show the forced track (signs, lines in another language) when no other subtitle is picked.", p.useForcedSubtitles) { v ->
@@ -137,7 +117,7 @@ fun PlaybackBasicsPage(state: AppState) {
         SettingsChoice("Subtitle size", null, p.subtitleScale, listOf(0.75, 1.0, 1.25, 1.5, 2.0).map { DropdownOption(it, "${(it * 100).toInt()}%") }) { v ->
             state.updatePlayerSettings { it.copy(subtitleScale = v) }
         }
-        SettingsChoice("Audio language", "Preferred audio language.", p.audioLanguage, listOf(DropdownOption<String?>(null, "Default (media file)")) + Languages) { v ->
+        SettingsChoice("Audio language", "Preferred audio language.", p.audioLanguage, listOf(DropdownOption<String?>(null, "Default (media file)")) + LanguageOptions) { v ->
             state.updatePlayerSettings { it.copy(audioLanguage = v) }
         }
     }

@@ -2,13 +2,6 @@ package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,15 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
 import com.fetch.desktop.data.PlayerExtras
 import com.fetch.desktop.data.SubtitleOrganization
@@ -40,17 +25,18 @@ import kotlinx.coroutines.launch
 /** The Client ID check's one client, rather than a new OkHttpClient per check. */
 private val animeSkipValidator by lazy { AnimeSkipClient(okhttp3.OkHttpClient()) }
 
-private fun AppState.updateExtras(change: (PlayerExtras) -> PlayerExtras) =
-    updateSettings { it.copy(player = it.player.copy(extras = change(it.player.extras))) }
+/**
+ * The TV's names for what Skip Segments can skip automatically: title and description for each
+ * of [SegmentType.autoSkippable], and only those (post-credits scenes are never skipped).
+ */
+internal val AutoSkipTitles: Map<SegmentType, Pair<String, String>> = mapOf(
+    SegmentType.INTRO to ("Intro / Opening" to "Skip intros and anime openings automatically."),
+    SegmentType.RECAP to ("Recap" to "Skip recap segments automatically."),
+    SegmentType.OUTRO to ("Outro / Ending" to "Skip outros and anime endings automatically. Up Next starts sooner."),
+    SegmentType.MOVIE_CREDITS to ("End Credits" to "Skip movie credits automatically, keeping post-credits scenes.")
+)
 
-/** The TV's names for what Skip Segments can skip automatically. */
-internal fun autoSkipTitle(type: SegmentType): Pair<String, String> = when (type) {
-    SegmentType.INTRO -> "Intro / Opening" to "Skip intros and anime openings automatically."
-    SegmentType.RECAP -> "Recap" to "Skip recap segments automatically."
-    SegmentType.OUTRO -> "Outro / Ending" to "Skip outros and anime endings automatically. Up Next starts sooner."
-    SegmentType.MOVIE_CREDITS -> "End Credits" to "Skip movie credits automatically, keeping post-credits scenes."
-    SegmentType.POST_CREDITS -> "Post-credits scene" to ""
-}
+internal fun autoSkipTitle(type: SegmentType): Pair<String, String> = AutoSkipTitles.getValue(type)
 
 /** Settings › Skip Segments › Anime: Anime-Skip with your client id, and what AniSkip needs. */
 @Composable
@@ -118,7 +104,7 @@ fun SubtitleExtrasSettings(state: AppState) {
             e.subtitleHdrStyle
         ) { v -> state.updateExtras { it.copy(subtitleHdrStyle = v) } }
         if (e.subtitleHdrStyle) {
-            SettingsChoice("HDR Text Color", null, e.subtitleHdrColor.uppercase().let { c -> HdrColors.firstOrNull { it.value == c }?.value ?: c }, HdrColors.withCurrent(e.subtitleHdrColor)) { v ->
+            SettingsChoice("HDR Text Color", null, e.subtitleHdrColor.uppercase(), HdrColors.withCurrent(e.subtitleHdrColor)) { v ->
                 state.updateExtras { it.copy(subtitleHdrColor = v) }
             }
             SettingsChoice(

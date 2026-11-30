@@ -101,6 +101,7 @@ private val playbackSectionSearchTitles: Map<PlaybackSection, List<Int>> = mapOf
         R.string.audio_secondary_lang,
         R.string.audio_skip_silence,
         R.string.audio_remember_delay_per_device,
+        R.string.audio_night_mode,
         R.string.audio_decoder_priority,
         R.string.audio_enable_downmix_title,
         R.string.audio_number_of_channels,

@@ -71,11 +71,13 @@ internal fun AudioSelectionOverlay(
     centerMixLevelDb: Int,
     isCenterMixAvailable: Boolean,
     persistAmplification: Boolean,
+    nightModeEnabled: Boolean,
     onTrackSelected: (Int) -> Unit,
     onAudioDelayChange: (Int) -> Unit,
     onAmplificationChange: (Int) -> Unit,
     onCenterMixLevelChange: (Int) -> Unit,
     onPersistAmplificationChange: (Boolean) -> Unit,
+    onNightModeChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -87,6 +89,7 @@ internal fun AudioSelectionOverlay(
     val centerMinusFocusRequester = remember { FocusRequester() }
     val centerPlusFocusRequester = remember { FocusRequester() }
     val persistFocusRequester = remember { FocusRequester() }
+    val nightModeFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val currentDelayMs = audioDelayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS)
     val canDecreaseDelay = currentDelayMs > AUDIO_DELAY_MIN_MS
@@ -228,6 +231,7 @@ internal fun AudioSelectionOverlay(
                         centerMixLevelDb = centerMixLevelDb,
                         isCenterMixAvailable = isCenterMixAvailable,
                         persistAmplification = persistAmplification,
+                        nightModeEnabled = nightModeEnabled,
                         delayMinusFocusRequester = delayMinusFocusRequester,
                         delayPlusFocusRequester = delayPlusFocusRequester,
                         ampMinusFocusRequester = ampMinusFocusRequester,
@@ -235,6 +239,7 @@ internal fun AudioSelectionOverlay(
                         centerMinusFocusRequester = centerMinusFocusRequester,
                         centerPlusFocusRequester = centerPlusFocusRequester,
                         persistFocusRequester = persistFocusRequester,
+                        nightModeFocusRequester = nightModeFocusRequester,
                         leftFocusRequester = tracksFocusRequester,
                         onAudioDelayChange = onAudioDelayChange,
                         onAmplificationChange = { nextDb, focusTarget ->
@@ -242,7 +247,8 @@ internal fun AudioSelectionOverlay(
                             onAmplificationChange(nextDb)
                         },
                         onCenterMixLevelChange = onCenterMixLevelChange,
-                        onPersistAmplificationChange = onPersistAmplificationChange
+                        onPersistAmplificationChange = onPersistAmplificationChange,
+                        onNightModeChange = onNightModeChange
                     )
                 }
             }
@@ -396,6 +402,7 @@ private fun AudioControlsContent(
     centerMixLevelDb: Int,
     isCenterMixAvailable: Boolean,
     persistAmplification: Boolean,
+    nightModeEnabled: Boolean,
     delayMinusFocusRequester: FocusRequester,
     delayPlusFocusRequester: FocusRequester,
     ampMinusFocusRequester: FocusRequester,
@@ -403,11 +410,13 @@ private fun AudioControlsContent(
     centerMinusFocusRequester: FocusRequester,
     centerPlusFocusRequester: FocusRequester,
     persistFocusRequester: FocusRequester,
+    nightModeFocusRequester: FocusRequester,
     leftFocusRequester: FocusRequester,
     onAudioDelayChange: (Int) -> Unit,
     onAmplificationChange: (Int, AudioControlFocusTarget) -> Unit,
     onCenterMixLevelChange: (Int) -> Unit,
-    onPersistAmplificationChange: (Boolean) -> Unit
+    onPersistAmplificationChange: (Boolean) -> Unit,
+    onNightModeChange: (Boolean) -> Unit
 ) {
     val currentDelayMs = audioDelayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS)
     val canDecreaseDelay = currentDelayMs > AUDIO_DELAY_MIN_MS
@@ -429,14 +438,15 @@ private fun AudioControlsContent(
         canIncreaseAmp -> ampPlusFocusRequester
         canDecreaseCenterMix -> centerMinusFocusRequester
         canIncreaseCenterMix -> centerPlusFocusRequester
-        else -> persistFocusRequester
+        else -> nightModeFocusRequester
     }
     val firstCenterFocusRequester = when {
         canDecreaseCenterMix -> centerMinusFocusRequester
         canIncreaseCenterMix -> centerPlusFocusRequester
-        else -> persistFocusRequester
+        else -> nightModeFocusRequester
     }
-    val persistUpFocusRequester = when {
+    // Night mode sits between the center mix and the persist toggle.
+    val nightModeUpFocusRequester = when {
         canDecreaseCenterMix -> centerMinusFocusRequester
         canIncreaseCenterMix -> centerPlusFocusRequester
         canDecreaseAmp -> ampMinusFocusRequester
@@ -591,7 +601,7 @@ private fun AudioControlsContent(
                 minusLeftFocusRequester = leftFocusRequester,
                 plusLeftFocusRequester = centerPlusLeftFocusRequester,
                 upFocusRequester = firstAmpFocusRequester,
-                downFocusRequester = persistFocusRequester,
+                downFocusRequester = nightModeFocusRequester,
                 onDecrease = {
                     val nextDb = currentCenterMixDb - 1
                     onCenterMixLevelChange(nextDb)
@@ -608,43 +618,91 @@ private fun AudioControlsContent(
                 }
             )
 
-            Card(
-                onClick = { onPersistAmplificationChange(!persistAmplification) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(persistFocusRequester)
-                    .focusProperties {
-                        left = persistLeftFocusRequester
-                        up = persistUpFocusRequester
-                    },
-                colors = CardDefaults.colors(
-                    containerColor = if (persistAmplification) FetchTheme.colors.Secondary else Color.Transparent,
-                    focusedContainerColor = if (persistAmplification) FetchTheme.colors.Secondary else Color.Transparent
+            PanelToggleCard(
+                text = if (nightModeEnabled) {
+                    stringResource(R.string.audio_night_mode_on)
+                } else {
+                    stringResource(R.string.audio_night_mode_off)
+                },
+                helperText = stringResource(R.string.audio_night_mode_help),
+                checked = nightModeEnabled,
+                focusRequester = nightModeFocusRequester,
+                leftFocusRequester = persistLeftFocusRequester,
+                upFocusRequester = nightModeUpFocusRequester,
+                onClick = { onNightModeChange(!nightModeEnabled) }
+            )
+
+            PanelToggleCard(
+                text = if (persistAmplification) {
+                    stringResource(R.string.audio_mix_persist_on)
+                } else {
+                    stringResource(R.string.audio_mix_persist_off)
+                },
+                helperText = null,
+                checked = persistAmplification,
+                focusRequester = persistFocusRequester,
+                leftFocusRequester = persistLeftFocusRequester,
+                upFocusRequester = nightModeFocusRequester,
+                onClick = { onPersistAmplificationChange(!persistAmplification) }
+            )
+        }
+    }
+}
+
+/** An on/off card in the controls column: filled while on. */
+@Composable
+private fun PanelToggleCard(
+    text: String,
+    helperText: String?,
+    checked: Boolean,
+    focusRequester: FocusRequester,
+    leftFocusRequester: FocusRequester,
+    upFocusRequester: FocusRequester,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
+    ) {
+        Card(
+            onClick = onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .focusProperties {
+                    left = leftFocusRequester
+                    up = upFocusRequester
+                },
+            colors = CardDefaults.colors(
+                containerColor = if (checked) FetchTheme.colors.Secondary else Color.Transparent,
+                focusedContainerColor = if (checked) FetchTheme.colors.Secondary else Color.Transparent
+            ),
+            shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
+            border = CardDefaults.border(
+                border = Border(
+                    border = BorderStroke(FetchTheme.spacing.xxs, Color.Transparent),
+                    shape = RoundedCornerShape(FetchTheme.radii.md)
                 ),
-                shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
-                border = CardDefaults.border(
-                    border = Border(
-                        border = BorderStroke(FetchTheme.spacing.xxs, Color.Transparent),
-                        shape = RoundedCornerShape(FetchTheme.radii.md)
-                    ),
-                    focusedBorder = Border(
-                        border = FetchTheme.focusRing.border(),
-                        shape = RoundedCornerShape(FetchTheme.radii.md)
-                    )
-                ),
-                scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
-            ) {
-                Text(
-                    text = if (persistAmplification) {
-                        stringResource(R.string.audio_mix_persist_on)
-                    } else {
-                        stringResource(R.string.audio_mix_persist_off)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (persistAmplification) FetchTheme.colors.OnSecondary else FetchTheme.colors.Player.TextPrimary,
-                    modifier = Modifier.padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm)
+                focusedBorder = Border(
+                    border = FetchTheme.focusRing.border(),
+                    shape = RoundedCornerShape(FetchTheme.radii.md)
                 )
-            }
+            ),
+            scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (checked) FetchTheme.colors.OnSecondary else FetchTheme.colors.Player.TextPrimary,
+                modifier = Modifier.padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm)
+            )
+        }
+        if (helperText != null) {
+            Text(
+                text = helperText,
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.Player.TextTertiary
+            )
         }
     }
 }

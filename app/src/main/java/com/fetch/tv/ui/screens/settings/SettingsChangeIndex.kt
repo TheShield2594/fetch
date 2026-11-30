@@ -131,6 +131,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(audio, R.string.audio_secondary_lang) { it.secondaryPreferredAudioLanguage })
     add(rule(audio, R.string.audio_skip_silence) { it.skipSilence })
     add(rule(audio, R.string.audio_remember_delay_per_device) { it.rememberAudioDelayPerDevice })
+    add(rule(audio, R.string.audio_night_mode) { it.nightModeEnabled })
     add(rule(audio, R.string.audio_decoder_priority) { it.decoderPriority })
     add(rule(audio, R.string.audio_enable_downmix_title) { it.downmixEnabled })
     add(rule(audio, R.string.audio_number_of_channels) { it.audioOutputChannels })

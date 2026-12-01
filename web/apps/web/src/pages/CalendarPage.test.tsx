@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +21,16 @@ vi.mock("../components/MediaDetailPanel", () => ({
     setPanelHistory: vi.fn(),
     panelHistoryLoading: false,
   }),
+}));
+
+// The real panel plumbing, but with the page's close handler in hand, so a case
+// can close a panel that wrote.
+const titleClose = vi.hoisted(() => ({ current: null as ((event: { wrote: boolean }) => void) | null }));
+vi.mock("../components/media-detail/titlePanel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../components/media-detail/titlePanel")>()),
+  useOnTitleClose: (handler: (event: { wrote: boolean }) => void) => {
+    titleClose.current = handler;
+  },
 }));
 
 const { api } = await import("../api");
@@ -118,6 +128,22 @@ beforeEach(() => {
 });
 
 describe("CalendarPage agenda", () => {
+  it("picks up a watch logged in the title panel once it closes", async () => {
+    getCalendar.mockResolvedValue({ calendar: [episode("Severance", 3, daysFromToday(0))] });
+    renderPage();
+    const card = await screen.findByRole("button", { name: /^Severance, S2 E3/ });
+    expect(card).toBeInTheDocument();
+    const calls = getCalendar.mock.calls.length;
+
+    getCalendar.mockResolvedValue({ calendar: [{ ...episode("Severance", 3, daysFromToday(0)), watched: true }] });
+    act(() => titleClose.current?.({ wrote: true }));
+
+    expect(await screen.findByRole("button", { name: /^Severance, Watched · S2 E3/ })).toBeInTheDocument();
+    // The same window, asked again.
+    expect(getCalendar.mock.calls.length).toBe(calls + 1);
+    expect(getCalendar.mock.lastCall).toEqual(getCalendar.mock.calls[calls - 1]);
+  });
+
   it("draws a week of four episodes as four pieces of artwork", async () => {
     getCalendar.mockResolvedValue({
       calendar: [

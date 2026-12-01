@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SetupWizard, WIZARD_STEPS, previousStep } from "./SetupWizard";
 import { ApiError } from "../api/client";
+import { readSetupProgress, shouldResumeSetup } from "../utils/setupProgress";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -10,6 +11,7 @@ vi.mock("../api", async (importOriginal) => {
     ...actual,
     api: {
       getAuthStatus: vi.fn(),
+      getMe: vi.fn(),
       bootstrapAdmin: vi.fn(),
       login: vi.fn(),
       loginWithSecondFactor: vi.fn(),
@@ -40,6 +42,7 @@ vi.mock("../components/settings/MediaServersSettings", () => ({ MediaServersSett
 
 const { api } = await import("../api");
 const getAuthStatus = vi.mocked(api.getAuthStatus);
+const getMe = vi.mocked(api.getMe);
 const bootstrapAdmin = vi.mocked(api.bootstrapAdmin);
 const login = vi.mocked(api.login);
 const loginWithSecondFactor = vi.mocked(api.loginWithSecondFactor);
@@ -63,6 +66,7 @@ const FRIEND = { id: "a2", username: "friend", isAdmin: false };
 
 beforeEach(() => {
   getAuthStatus.mockReset().mockResolvedValue({ setupRequired: true });
+  getMe.mockReset().mockResolvedValue({ account: ADMIN, isAdmin: true } as never);
   bootstrapAdmin.mockReset().mockResolvedValue(ADMIN);
   login.mockReset().mockResolvedValue(FRIEND);
   loginWithSecondFactor.mockReset().mockResolvedValue(FRIEND);
@@ -89,6 +93,8 @@ beforeEach(() => {
 
 afterEach(() => {
   window.history.replaceState(null, "", "/");
+  window.localStorage.removeItem("fetch_session_id");
+  window.localStorage.removeItem("fetch_setup_progress");
 });
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -331,6 +337,121 @@ describe("SetupWizard, first run", () => {
 
     expect(await screen.findByText("Living room is signed in.")).toBeInTheDocument();
     expect(confirmPairing).toHaveBeenCalledWith("ABCD-EFGH", undefined);
+  });
+});
+
+// A reload, a crash or a closed tab used to drop the rest of the first run
+// for good once the admin existed (#979).
+describe("SetupWizard, resuming a first run", () => {
+  const signIn = (session = "s1") => window.localStorage.setItem("fetch_session_id", session);
+  const storeProgress = (progress: object) =>
+    window.localStorage.setItem("fetch_setup_progress", JSON.stringify(progress));
+
+  it("writes down each step it reaches", async () => {
+    signIn();
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+
+    await waitFor(() => expect(readSetupProgress()).toEqual({ step: "profile", dismissed: false }));
+    await nameProfile(user);
+    await waitFor(() => expect(readSetupProgress()?.step).toBe("tmdb"));
+  });
+
+  it("opens at the step it was left on, with the progress shown", async () => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false });
+    signIn();
+    storeProgress({ step: "history", dismissed: false, session: "s1" });
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "4");
+  });
+
+  it("ignores a run another session left", async () => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false });
+    signIn("s2");
+    storeProgress({ step: "history", dismissed: false, session: "s1" });
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    expect(await screen.findByRole("heading", { name: /sign in/i })).toBeInTheDocument();
+    expect(shouldResumeSetup()).toBe(false);
+  });
+
+  it("puts the rest off with Finish later, and the next load stays closed", async () => {
+    signIn();
+    storeProgress({ step: "tv", dismissed: false, session: "s1" });
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={onComplete} />);
+
+    await user.click(await screen.findByRole("button", { name: "Finish later" }));
+
+    expect(onComplete).toHaveBeenCalled();
+    expect(readSetupProgress()).toEqual({ step: "tv", dismissed: true });
+    expect(shouldResumeSetup()).toBe(false);
+  });
+
+  it("stands down on a kids profile, and the run waits for a grown-up's", async () => {
+    signIn();
+    window.localStorage.setItem("fetch_profile_id", "p2");
+    getProfiles.mockResolvedValue({
+      profiles: [DEFAULT_PROFILE, { id: "p2", name: "Kid", hasPin: false, parental: { isKidsProfile: true } }],
+    } as never);
+    storeProgress({ step: "tmdb", dismissed: false, session: "s1" });
+    const onComplete = vi.fn();
+    render(<SetupWizard onComplete={onComplete} />);
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "Artwork and search" })).not.toBeInTheDocument();
+    expect(readSetupProgress()).toEqual({ step: "tmdb", dismissed: true });
+    window.localStorage.removeItem("fetch_profile_id");
+  });
+
+  it("goes back to its step after a required password change", async () => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false });
+    getMe.mockResolvedValue({ account: { ...ADMIN, mustChangePassword: true }, isAdmin: true } as never);
+    changePassword.mockResolvedValue({ ...ADMIN, mustChangePassword: false } as never);
+    signIn();
+    storeProgress({ step: "history", dismissed: false, session: "s1" });
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={onComplete} />);
+
+    await user.type(await screen.findByLabelText("Temporary password"), "temporary-one");
+    await user.type(screen.getByLabelText("New password"), "a-good-password");
+    await user.type(screen.getByLabelText("Confirm new password"), "a-good-password");
+    await user.click(screen.getByRole("button", { name: /save and continue/i }));
+
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("stops writing the run down once another tab signs in as someone else", async () => {
+    signIn();
+    storeProgress({ step: "history", dismissed: false, session: "s1" });
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await screen.findByRole("heading", { name: "Bring your history" });
+
+    signIn("s2");
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    await screen.findByRole("heading", { name: /sign it in/i });
+
+    expect(JSON.parse(window.localStorage.getItem("fetch_setup_progress") ?? "{}")).toMatchObject({ step: "history", session: "s1" });
+  });
+
+  it("forgets the run once it is finished", async () => {
+    signIn();
+    storeProgress({ step: "done", dismissed: false, session: "s1" });
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={onComplete} />);
+
+    await user.click(await screen.findByRole("button", { name: "Open my shelf" }));
+
+    expect(onComplete).toHaveBeenCalled();
+    expect(readSetupProgress()).toBeNull();
   });
 });
 

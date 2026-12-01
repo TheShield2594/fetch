@@ -41,6 +41,7 @@ import {
   schedulePrefetchOnIdle,
 } from "./utils/routePrefetch";
 import { paletteShortcutHint } from "./utils/shortcut";
+import { RESUME_SETUP_EVENT, shouldResumeSetup } from "./utils/setupProgress";
 
 /** Read once: the platform doesn't change under a running page. */
 const SHORTCUT_HINT = paletteShortcutHint();
@@ -131,8 +132,10 @@ export function App() {
   // A browser from before accounts existed stored the API token instead: it
   // goes back through the wizard, which offers that token for creating the
   // admin. An invite link opens the wizard too, for whoever it was sent to.
+  // A first run left part-way (a reload in the middle of the wizard) opens it
+  // again at that step, unless it was put off with "Finish later" (#979).
   const [needsSetup, setNeedsSetup] = useState(
-    () => !runtimeConfig.hasSession() || inviteCodeFromPath(location.pathname) !== null
+    () => !runtimeConfig.hasSession() || inviteCodeFromPath(location.pathname) !== null || shouldResumeSetup()
   );
   const [needsProfile, setNeedsProfile] = useState(() => !runtimeConfig.getProfileId());
   const { theme, setTheme } = useTheme();
@@ -149,6 +152,8 @@ export function App() {
   useEffect(() => {
     const handleUnauthorized = () => setNeedsSetup(true);
     window.addEventListener("fetch:unauthorized", handleUnauthorized);
+    // The Shelf's "Finish setting up" card.
+    window.addEventListener(RESUME_SETUP_EVENT, handleUnauthorized);
     // Signed in with a temporary password and not yet past choosing a new one
     // (a reload in the middle, say): the server refuses everything else, so
     // the wizard takes over again at its new-password step.
@@ -165,6 +170,7 @@ export function App() {
     }
     return () => {
       window.removeEventListener("fetch:unauthorized", handleUnauthorized);
+      window.removeEventListener(RESUME_SETUP_EVENT, handleUnauthorized);
       window.removeEventListener("fetch:password-change-required", handleUnauthorized);
     };
   }, []);

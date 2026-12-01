@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SearchResult, WatchEvent } from "../../api";
+import { type SearchResult, WATCH_STATE_STALE_EVENT, type WatchEvent } from "../../api";
 import type { PanelDetail } from "./useDetailPanel";
 import { DetailPanel } from "./DetailPanel";
 
@@ -355,6 +355,39 @@ describe("DetailPanel actions", () => {
         expect.objectContaining({ type: "episode", seriesImdbId: SERIES.imdbId, season: 1, episode: 9 })
       )
     );
+  });
+
+  // The season list keeps its ticks in its own state; a watch logged through
+  // the panel's own button used to leave them, and the ruler, where they were.
+  it("re-reads the episode ticks after logging a watch from the panel's own button", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.logWatch).mockResolvedValue(undefined as never);
+    vi.mocked(api.getWatchHistory).mockResolvedValue([]);
+    const getWatchedEpisodes = vi.mocked(api.getWatchedEpisodes);
+    renderPanel({ item: SERIES, history: [EPISODE_WATCH], detail: SEASONS_DETAIL });
+
+    await user.click(await screen.findByRole("button", { name: "Continue · S2 E1" }));
+    await waitFor(() => expect(getWatchedEpisodes).toHaveBeenCalled());
+    const reads = getWatchedEpisodes.mock.calls.length;
+    getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 2, episode: 1 }] } as never);
+    await user.click(screen.getByRole("button", { name: "Just now" }));
+
+    await waitFor(() => expect(getWatchedEpisodes.mock.calls.length).toBe(reads + 1));
+    expect(await screen.findByRole("button", { name: /Season 2, 1 of 10 episodes watched/ })).toBeInTheDocument();
+  });
+
+  it("tells the episode ticks when a watch is removed from the panel's history", async () => {
+    const user = userEvent.setup();
+    deleteWatchEvent.mockResolvedValue(undefined as never);
+    const stale = vi.fn();
+    window.addEventListener(WATCH_STATE_STALE_EVENT, stale);
+    try {
+      renderPanel({ item: SERIES, history: [EPISODE_WATCH], detail: SEASONS_DETAIL });
+      await user.click(await screen.findByRole("button", { name: /^Remove watch of Severance/ }));
+      await waitFor(() => expect(stale).toHaveBeenCalledTimes(1));
+    } finally {
+      window.removeEventListener(WATCH_STATE_STALE_EVENT, stale);
+    }
   });
 
   it("links to TMDB from the ratings row", async () => {

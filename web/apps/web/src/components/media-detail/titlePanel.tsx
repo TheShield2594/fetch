@@ -100,20 +100,36 @@ export function useTitlePanel(): TitlePanelApi {
  * the page listens instead.
  *
  * `wrote` says whether any write went out while the panel was open, so a page
- * can skip its reload after someone only looked.
+ * can skip its reload after someone only looked. `titles` is every title the
+ * panel showed on the way — the one opened and each recommendation followed
+ * from it — for a page that can refresh just those rather than everything.
  */
-export function useOnTitleClose(onClose: (closed: { wrote: boolean }) => void): void {
+export type TitleClose = { wrote: boolean; titles: TitleRef[] };
+
+export function useOnTitleClose(onClose: (closed: TitleClose) => void): void {
   const { current } = useTitlePanel();
   const open = current !== null;
+  // Primitives, so the effect follows a hop without following every new
+  // `current` object.
+  const type = current?.type;
+  const imdbId = current?.imdbId;
   const wasOpen = useRef(open);
   const writesAtOpen = useRef(getWriteCount());
+  const seen = useRef(new Map<string, TitleRef>());
   const callback = useRef(onClose);
   callback.current = onClose;
   useEffect(() => {
-    if (!wasOpen.current && open) writesAtOpen.current = getWriteCount();
-    if (wasOpen.current && !open) callback.current({ wrote: getWriteCount() !== writesAtOpen.current });
+    if (!wasOpen.current && open) {
+      writesAtOpen.current = getWriteCount();
+      seen.current = new Map();
+    }
+    if (type && imdbId) seen.current.set(titleParamValue({ type, imdbId }), { type, imdbId });
+    if (wasOpen.current && !open) {
+      callback.current({ wrote: getWriteCount() !== writesAtOpen.current, titles: [...seen.current.values()] });
+      seen.current = new Map();
+    }
     wasOpen.current = open;
-  }, [open]);
+  }, [open, type, imdbId]);
 }
 
 // A cold load knows a type and an id and nothing else. The id stands in for

@@ -34,7 +34,7 @@ import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
 import { UpNextCard, type UpNextItem } from "../components/UpNextCard";
 import { DiscoverFeature } from "../components/discover/DiscoverFeature";
 import { DiscoverRail } from "../components/discover/DiscoverRail";
-import type { DiscoveryItem } from "../components/discover/DiscoveryCard";
+import type { DiscoveryCardState, DiscoveryItem } from "../components/discover/DiscoveryCard";
 import { NowPlayingList } from "../components/discover/NowPlayingList";
 import { NowWatchingHero } from "../components/discover/NowWatchingHero";
 import { UpcomingTimeline } from "../components/discover/UpcomingTimeline";
@@ -140,7 +140,8 @@ export function DiscoverPage() {
   const [nowPlaying, setNowPlaying] = useCachedState<ScrobbleSession[]>(NOW_PLAYING_CACHE_KEY, []);
 
   const { showToast } = useToast();
-  const { setMembership, isPending } = useListMembership(showToast);
+  const listMembership = useListMembership(showToast);
+  const { setMembership, isPending } = listMembership;
 
   // Each rail loads, fails and retries on its own. See `useDiscoverSection`.
   const isTmdbMissing = useCallback(
@@ -471,15 +472,16 @@ export function DiscoverPage() {
   /* ── What the viewer has already met, so the page can leave it out ── */
 
   const watchlist = watchlistSection.value;
-  // Titles added here since the watchlist was last read. A fresh read is the
-  // authority — it has the additions that stuck and not the ones taken out
-  // again in the title panel — so the overlay is dropped whenever one lands.
-  const [added, setAdded] = useState<{ base: TrendingMeta[]; ids: ReadonlySet<string> }>(() => ({
+  // Titles added here (true) or taken off from a card (false) since the
+  // watchlist was last read. A fresh read is the authority — it has the
+  // changes that stuck and not the ones undone in the title panel — so the
+  // overlay is dropped whenever one lands.
+  const [added, setAdded] = useState<{ base: TrendingMeta[]; ids: ReadonlyMap<string, boolean> }>(() => ({
     base: watchlist.items,
-    ids: new Set(),
+    ids: new Map(),
   }));
-  if (added.base !== watchlist.items) setAdded({ base: watchlist.items, ids: new Set() });
-  const addedToWatchlist = added.ids;
+  if (added.base !== watchlist.items) setAdded({ base: watchlist.items, ids: new Map() });
+  const watchlistOverlay = added.ids;
   const seen = useMemo(() => {
     const ids = new Set<string>(watchedTitles);
     // Still folded in: a watch logged since `watchedTitles` was read shows up
@@ -488,10 +490,14 @@ export function DiscoverPage() {
     for (const e of history) ids.add(historyItemImdbId(e));
     return ids;
   }, [watchedTitles, progress, history]);
-  const onWatchlist = useMemo(
-    () => new Set([...watchlist.items.map((i) => i.id), ...addedToWatchlist]),
-    [watchlist.items, addedToWatchlist]
-  );
+  const onWatchlist = useMemo(() => {
+    const ids = new Set(watchlist.items.map((i) => i.id));
+    for (const [id, member] of watchlistOverlay) {
+      if (member) ids.add(id);
+      else ids.delete(id);
+    }
+    return ids;
+  }, [watchlist.items, watchlistOverlay]);
 
   const trending = useMemo(
     () => interleave(trendingMovies.value, trendingSeries.value),
@@ -534,6 +540,13 @@ export function DiscoverPage() {
     if (logWatch) void load();
   };
 
+  const setOnWatchlist = (id: string, member: boolean) =>
+    setAdded((prev) => {
+      const ids = new Map(prev.ids);
+      ids.set(id, member);
+      return { ...prev, ids };
+    });
+
   const addFeatureToWatchlist = (item: TrendingMeta) => {
     const list = watchlist.list;
     if (!list) return;
@@ -541,18 +554,55 @@ export function DiscoverPage() {
       list,
       { type: item.type, imdbId: item.id, name: item.name },
       true,
-      (member) =>
-        setAdded((prev) => {
-          const ids = new Set(prev.ids);
-          if (member) ids.add(item.id);
-          else ids.delete(item.id);
-          return { ...prev, ids };
-        })
+      (member) => setOnWatchlist(item.id, member)
     ).then((stuck) => {
       // Read it back, so the rail below gains the title and the overlay
       // above gives way to the server's answer.
       if (stuck) void loadWatchlist();
     });
+  };
+
+  // A title marked watched from a card joins `seen` at once, which is what
+  // the page is built on: it leaves the rails that only offer the unseen, and
+  // gains its tick on the ones that don't filter (the AI picks).
+  const markWatchedFromCard = (id: string) =>
+    setWatchedTitles((prev) => (prev.includes(id) ? prev : [...prev, id]));
+
+  /**
+   * A rail card's marks and quick actions (#1089): the watched tick, the
+   * watchlist bookmark, and the cluster and sheet — whose bookmark is the
+   * rails' quick add, through the same membership call the lead's button
+   * makes. The overlay carries the change until the watchlist is next read;
+   * a card taken off the watchlist from its own rail stays put, unmarked,
+   * rather than vanishing from under the pointer.
+   */
+  const cardState = (item: TrendingMeta): DiscoveryCardState => {
+    const list = watchlist.list;
+    const member = onWatchlist.has(item.id);
+    const type = item.type === "series" ? "series" : "movie";
+    return {
+      watched: seen.has(item.id),
+      inLists: list && member ? [list.name] : [],
+      actions: {
+        title: { type, imdbId: item.id, name: item.name },
+        watchlist: list
+          ? {
+              list,
+              member,
+              onChange: (next) => {
+                setOnWatchlist(item.id, next);
+              },
+            }
+          : null,
+        watched: seen.has(item.id),
+        onWatched: () => {
+          markWatchedFromCard(item.id);
+          if (type === "series") void refreshProgress();
+        },
+        onOpen: () => openMeta({ ...item, type }),
+        membership: listMembership,
+      },
+    };
   };
 
   const pickUp: UpNextItem[] = progress.slice(0, PICK_UP_LIMIT).map((s) => {
@@ -680,6 +730,7 @@ export function DiscoverPage() {
             onRetry={() => void loadTrendingMovies()}
             empty={trendingFailed ? undefined : <EmptyState size="section" title="Nothing trending this week" />}
             onSelect={openMeta}
+            cardState={cardState}
           />
           <DiscoverRail
             title="Trending shows"
@@ -689,6 +740,7 @@ export function DiscoverPage() {
             failed={trendingSeries.failed && trendingSeries.value.length === 0}
             onRetry={() => void loadTrendingSeries()}
             onSelect={openMeta}
+            cardState={cardState}
           />
         </>
       )}
@@ -702,6 +754,7 @@ export function DiscoverPage() {
           failed={because.failed}
           onRetry={() => void loadBecause()}
           onSelect={openMeta}
+          cardState={cardState}
         />
       )}
 
@@ -747,6 +800,7 @@ export function DiscoverPage() {
           onRetry={() => void loadWatchlist()}
           action={seeAll("/lists", "All lists")}
           onSelect={openMeta}
+          cardState={cardState}
         />
       )}
 
@@ -760,6 +814,7 @@ export function DiscoverPage() {
         reasons={movieReasons}
         marker={aiMarker}
         onSelect={openMeta}
+        cardState={cardState}
       />
       <DiscoverRail
         title="Shows picked for you"
@@ -771,6 +826,7 @@ export function DiscoverPage() {
         reasons={seriesReasons}
         marker={aiMarker}
         onSelect={(i) => openMeta({ ...i, type: "series" })}
+        cardState={(i) => cardState({ ...i, type: "series" })}
       />
       {markDialog}
     </PageFrame>

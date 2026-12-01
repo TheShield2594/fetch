@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { kindWord, metaRun, PosterCard } from "../PosterCard";
 import { POSTER_CARD_FILL_SIZES, POSTER_CARD_SIZES } from "../Poster";
+import { type CardActionsConfig, useCardActions } from "../CardQuickActions";
 
 // `?: T | undefined` rather than `?: T`: every caller forwards a value that is
 // already optional, and a missing prop and an undefined one are the same thing
@@ -17,6 +18,14 @@ export type DiscoveryItem = {
   description?: string | undefined;
 };
 
+/** What the viewer has done with a card's title, and what they can do from it. */
+export type DiscoveryCardState = {
+  watched: boolean;
+  /** Names of the lists it is in: the watchlist's, on Discover. */
+  inLists: readonly string[];
+  actions: CardActionsConfig | null;
+};
+
 /**
  * A poster card in a discovery rail: the shared card with a TMDB score, and
  * the reason an AI pick was made when there is one.
@@ -24,8 +33,12 @@ export type DiscoveryItem = {
  * The title is said once, under the art. It used to be repeated on a scrim
  * over the poster as well, which on a phone (where the scrim never hid) put
  * the same words twice an inch apart.
+ *
+ * With `state` it also says what you have done with it — watched, on your
+ * watchlist — and offers the quick actions: the hover cluster, whose bookmark
+ * is the rail's quick add, and the long-press sheet.
  */
-export function DiscoveryCard({ item, marker, reason, onSelect, eager, fill }: {
+type DiscoveryCardProps = {
   item: DiscoveryItem;
   /** Top-left of the art — the AI mark, on the rails that have one. */
   marker?: ReactNode | undefined;
@@ -34,7 +47,30 @@ export function DiscoveryCard({ item, marker, reason, onSelect, eager, fill }: {
   eager?: boolean | undefined;
   /** Fills the width of a grid cell instead of using a fixed carousel-card width. */
   fill?: boolean | undefined;
-}) {
+  state?: DiscoveryCardState | undefined;
+};
+
+export function DiscoveryCard(props: DiscoveryCardProps) {
+  // The actions write through the page's toasts and lists; a card drawn with
+  // none (a preview, a test) takes no part in either.
+  return props.state?.actions ? <ActionableCard {...props} actions={props.state.actions} /> : <Card {...props} />;
+}
+
+function ActionableCard({ actions, ...props }: DiscoveryCardProps & { actions: CardActionsConfig }) {
+  const quick = useCardActions(actions);
+  return <Card {...props} quick={quick} />;
+}
+
+function Card({
+  item,
+  marker,
+  reason,
+  onSelect,
+  eager,
+  fill,
+  state,
+  quick,
+}: DiscoveryCardProps & { quick?: ReturnType<typeof useCardActions> | undefined }) {
   return (
     <PosterCard
       poster={item.poster}
@@ -47,6 +83,12 @@ export function DiscoveryCard({ item, marker, reason, onSelect, eager, fill }: {
       rating={item.rating != null && item.rating > 0 ? { source: "tmdb", value: item.rating } : null}
       marker={marker}
       note={reason}
-    />
+      watched={state?.watched}
+      inLists={state?.inLists}
+      actions={quick?.cluster}
+      onLongPress={quick?.onLongPress}
+    >
+      {quick?.overlays}
+    </PosterCard>
   );
 }

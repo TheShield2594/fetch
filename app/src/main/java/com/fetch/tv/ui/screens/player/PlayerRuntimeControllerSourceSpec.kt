@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
  */
 internal fun PlayerRuntimeController.onCurrentStreamFirstFrame() {
     markCurrentVideoStartedInQueue()
+    checkForPlaceholderClip(durationMs = _playbackTimeline.value.duration)
     val state = _uiState.value
     val text = listOfNotNull(
         state.currentStreamName,

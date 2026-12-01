@@ -17,6 +17,7 @@ vi.mock("../api", async (importOriginal) => {
       addToList: vi.fn(),
       removeFromList: vi.fn(),
       createList: vi.fn(),
+      getWatchedTitles: vi.fn(),
     },
   };
 });
@@ -45,6 +46,7 @@ const getTrending = vi.mocked(api.getTrending);
 const search = vi.fn<(type: "movie" | "series", query: string, signal?: AbortSignal) => Promise<SearchResult[]>>();
 const addToList = vi.mocked(api.addToList);
 const createList = vi.mocked(api.createList);
+const getWatchedTitles = vi.mocked(api.getWatchedTitles);
 
 const WATCHLIST: CatalogList = { id: "l-watch", name: "Watchlist", kind: "watchlist", itemCount: 3 };
 const SCIFI: CatalogList = { id: "l-scifi", name: "Sci-Fi Night", kind: "custom", itemCount: 1 };
@@ -106,6 +108,7 @@ beforeEach(() => {
   }));
   getTrending.mockResolvedValue({ metas: [] });
   addToList.mockResolvedValue(undefined as never);
+  getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
 });
 
 describe("SearchPage query handling", () => {
@@ -476,6 +479,30 @@ describe("SearchPage list membership", () => {
     await user.click(screen.getByRole("button", { name: "Add Solaris to a list" }));
     return within(screen.getByRole("group", { name: "Add Solaris to a list" }));
   };
+
+  // #1089: what has been watched, from the same `/watch/titles` Discover reads.
+  it("marks a result already watched", async () => {
+    const { resetDataCacheForTests } = await import("../utils/dataCache");
+    resetDataCacheForTests();
+    getWatchedTitles.mockResolvedValue({ movies: ["tt-solaris"], series: [] });
+    renderPage("/search?q=solaris");
+
+    await screen.findByText("Solaris");
+    expect(await screen.findByText("Watched")).toBeInTheDocument();
+    expect(getWatchedTitles).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts a result on the watchlist from its quick actions", async () => {
+    const user = userEvent.setup();
+    renderPage("/search?q=solaris");
+    await screen.findByText("Solaris");
+
+    const actions = await screen.findByRole("group", { name: "Quick actions for Solaris" });
+    await user.click(within(actions).getByRole("button", { name: "Add Solaris to Watchlist" }));
+
+    expect(addToList).toHaveBeenCalledWith(WATCHLIST.id, { type: "movie", imdbId: "tt-solaris", title: "Solaris" });
+    expect(await screen.findByText("In Watchlist")).toBeInTheDocument();
+  });
 
   it("adds to the chosen list and shows the membership on the card", async () => {
     const user = userEvent.setup();

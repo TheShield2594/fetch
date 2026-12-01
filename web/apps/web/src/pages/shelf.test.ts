@@ -9,6 +9,7 @@ import {
   countByKind,
   isResumedNextEpisode,
   metaLine,
+  metaWithoutKind,
   playbackMinutesLeft,
   shelfEntryFromListItem,
   shelfEntryFromPlayback,
@@ -40,6 +41,13 @@ const series = (over: Partial<SeriesProgress> = {}): SeriesProgress => ({
 describe("metaLine", () => {
   it("drops the parts that aren't there rather than leaving a dangling separator", () => {
     expect(metaLine("Show", null, "S3 E4", undefined, "")).toBe("Show · S3 E4");
+  });
+});
+
+describe("metaWithoutKind", () => {
+  it("drops the kind that leads every run, for the hero", () => {
+    expect(metaWithoutKind({ meta: "Show · S3 E4 · 42 min left" })).toBe("S3 E4 · 42 min left");
+    expect(metaWithoutKind({ meta: "Film · 72 min left" })).toBe("72 min left");
   });
 });
 

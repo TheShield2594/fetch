@@ -167,6 +167,14 @@ describe("title panel address", () => {
     await waitFor(() => expect(url()).toBe("/lists"));
     expect(screen.queryByText(/^Panel:/)).toBeNull();
     expect(onClosed).toHaveBeenCalledTimes(1);
+    // Every title shown on the way, once each, so a page can refresh just those.
+    expect(onClosed).toHaveBeenCalledWith({
+      wrote: false,
+      titles: [
+        { type: "movie", imdbId: "tt-solaris" },
+        { type: "movie", imdbId: "tt-next" },
+      ],
+    });
   });
 
   it("tells the page whether anything was written while the panel was open", async () => {
@@ -178,7 +186,8 @@ describe("title panel address", () => {
     await screen.findByText("Panel: Solaris");
     onClosed.mockClear();
     await user.click(screen.getByRole("button", { name: "close panel" }));
-    await waitFor(() => expect(onClosed).toHaveBeenCalledWith({ wrote: false }));
+    const solaris = [{ type: "movie", imdbId: "tt-solaris" }];
+    await waitFor(() => expect(onClosed).toHaveBeenCalledWith({ wrote: false, titles: solaris }));
 
     // A write before opening doesn't count; one while open does.
     writes.count += 1;
@@ -187,7 +196,8 @@ describe("title panel address", () => {
     writes.count += 1;
     onClosed.mockClear();
     await user.click(screen.getByRole("button", { name: "close panel" }));
-    await waitFor(() => expect(onClosed).toHaveBeenCalledWith({ wrote: true }));
+    // A fresh run: the titles of the last one are not carried into it.
+    await waitFor(() => expect(onClosed).toHaveBeenCalledWith({ wrote: true, titles: solaris }));
   });
 
   it("shows the title a cold URL names, and closes it in place", async () => {

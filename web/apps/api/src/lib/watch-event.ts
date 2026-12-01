@@ -40,6 +40,10 @@ const withDedupRetry = async <T>(run: () => Promise<T>): Promise<T> => {
 
 export const recordWatchEvent = async (params: RecordWatchParams) => {
   const { type, imdbId, seriesImdbId, season, episode, watchedAt, dateUnknown, note, source, profileId, log } = params;
+  // More than one only when a removed row is being put back with its count.
+  const playCount = params.plays ?? 1;
+  // Left off a row of one, which is the column's default.
+  const extraPlays = playCount > 1 ? { plays: playCount } : {};
 
   const { gte: dayStart, lte: dayEnd } = watchEventDayWindow(watchedAt);
 
@@ -63,7 +67,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
           const updated = await tx.watchEvent.update({
             where: { id: existing.id },
             data: {
-              plays: { increment: 1 },
+              plays: { increment: playCount },
               watchedAt,
               dateUnknown: dateUnknown ?? false,
               ...(note !== undefined ? { note } : {}),
@@ -86,6 +90,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
             watchedAt,
             dateUnknown: dateUnknown ?? false,
             note: note ?? null,
+            ...extraPlays,
             profileId,
           },
         });
@@ -148,7 +153,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
         const updated = await tx.watchEvent.update({
           where: { id: existing.id },
           data: {
-            plays: { increment: 1 },
+            plays: { increment: playCount },
             watchedAt,
             dateUnknown: dateUnknown ?? false,
             ...(note !== undefined ? { note } : {}),
@@ -159,7 +164,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
       }
 
       const created = await tx.watchEvent.create({
-        data: { type: "movie", imdbId, watchedAt, dateUnknown: dateUnknown ?? false, note: note ?? null, profileId },
+        data: { type: "movie", imdbId, watchedAt, dateUnknown: dateUnknown ?? false, note: note ?? null, ...extraPlays, profileId },
       });
       log.info({ imdbId }, `${source} scrobble: movie recorded`);
       return { watchEvent: created, wasCreated: true };

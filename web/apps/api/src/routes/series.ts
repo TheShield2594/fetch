@@ -318,13 +318,18 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     const { imdbId } = request.params;
     const profileId = request.profileId!;
 
-    const events = await prisma.watchEvent.findMany({
+    // Grouped rather than `distinct`, so each episode carries how many times it
+    // has been played: unticking one deletes every play, and the client asks
+    // first when that is more than one.
+    const groups = await prisma.watchEvent.groupBy({
+      by: ["season", "episode"],
       where: { profileId, type: "episode", seriesImdbId: imdbId, season: { not: null }, episode: { not: null } },
-      select: { season: true, episode: true },
-      distinct: ["season", "episode"],
+      _sum: { plays: true },
     });
 
-    return { episodes: events.map((e) => ({ season: e.season!, episode: e.episode! })) };
+    return {
+      episodes: groups.map((g) => ({ season: g.season!, episode: g.episode!, plays: g._sum.plays ?? 1 })),
+    };
   });
 
   app.post<{ Params: { imdbId: string; seasonNumber: string; episodeNumber: string }; Body: unknown }>(
@@ -367,11 +372,19 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const profileId = request.profileId!;
+      const where = { profileId, type: "episode" as const, seriesImdbId: imdbId, season: seasonNumber, episode: episodeNumber };
 
-      await prisma.$transaction(async (tx) => {
-        await tx.watchEvent.deleteMany({
-          where: { profileId, type: "episode", seriesImdbId: imdbId, season: seasonNumber, episode: episodeNumber },
+      // Every play of the episode goes, so the answer says what went: the
+      // client offers Undo, and re-creating the plays needs each one's date,
+      // play count and note. Read inside the transaction and deleted by id, so
+      // what is returned is exactly what was deleted.
+      const removed = await prisma.$transaction(async (tx) => {
+        const doomed = await tx.watchEvent.findMany({
+          where,
+          select: { id: true, watchedAt: true, dateUnknown: true, plays: true, note: true },
+          orderBy: { watchedAt: "asc" },
         });
+        await tx.watchEvent.deleteMany({ where: { id: { in: doomed.map((e) => e.id) } } });
 
         const latest = await tx.watchEvent.findFirst({
           where: {
@@ -405,9 +418,18 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         } else {
           await tx.seriesProgress.deleteMany({ where: { profileId, seriesImdbId: imdbId } });
         }
+
+        return doomed;
       });
 
-      return reply.code(204).send();
+      return reply.send({
+        removed: removed.map((e) => ({
+          watchedAt: e.watchedAt.toISOString(),
+          dateUnknown: e.dateUnknown,
+          plays: e.plays,
+          note: e.note,
+        })),
+      });
     }
   );
 

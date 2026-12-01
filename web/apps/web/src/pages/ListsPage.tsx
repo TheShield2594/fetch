@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { api, ApiError, type CatalogList, type ListItemWithMeta, type MediaType, type SearchResult } from "../api";
-import { useTitlePanel } from "../components/media-detail/titlePanel";
+import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { isFresh } from "../utils/dataCache";
@@ -546,6 +546,13 @@ function ListView({
     void loadItems();
     return () => itemsRequestRef.current?.abort();
   }, [loadItems]);
+
+  // The title panel is one of the ways out of a list (see the note at the top
+  // of this file), and in; a close that wrote reads the items again, quietly
+  // (#993).
+  useOnTitleClose(({ wrote }) => {
+    if (wrote) void loadItems({ quiet: true });
+  });
 
   // Focus follows the confirm block in, landing on Cancel rather than Delete:
   // the block exists to make the second step deliberate.
@@ -1205,6 +1212,12 @@ export function ListsPage() {
     void loadLists(controller.signal);
     return () => controller.abort();
   }, [loadLists]);
+
+  // A title added to or taken off a list in the panel moves that list's count
+  // and maybe its cover, on the index and in the header of an open list.
+  useOnTitleClose(({ wrote }) => {
+    if (wrote) void loadLists();
+  });
 
   const selectedList = lists.find((l) => l.id === selectedListId);
   const listNotFound = listsLoaded && selectedListId !== null && !selectedList;

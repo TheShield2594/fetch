@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { Poster } from "../Poster";
 import { parseSizedTmdbImage, tmdbImageAtWidth } from "../../poster-widths";
-import { api, type CheckIn, OfflineWriteQueuedError, type SearchResult, type TrendingMeta, type WatchEvent, type WatchProviders } from "../../api";
+import { api, type CheckIn, markWatchStateStale, OfflineWriteQueuedError, type SearchResult, type TrendingMeta, type WatchEvent, type WatchProviders } from "../../api";
 import { WatchDateModal } from "./WatchDateModal";
 import { CheckInModal } from "./CheckInModal";
 import { ExternalRatings, StarRating } from "./RatingsSection";
@@ -214,6 +214,8 @@ export function DetailPanel({
   const handleUndoDeleteEvent = async (event: WatchEvent, imdbId: string) => {
     try {
       const restored = await relogWatchEvent(event);
+      // Puts an episode's tick back, wherever it is drawn — see handleLog.
+      markWatchStateStale();
       // The panel may have followed a recommendation since the toast went up;
       // the re-log is what matters then, and pushing the event into a different
       // title's history would only corrupt what's on screen. A re-log can also
@@ -236,6 +238,8 @@ export function DetailPanel({
     try {
       await api.deleteWatchEvent(event.id);
       onHistoryChange(history.filter((e) => e.id !== event.id));
+      // The last play of an episode takes its tick with it.
+      markWatchStateStale();
       onShowToast("Watch removed", "info", {
         action: { label: "Undo", onAction: () => void handleUndoDeleteEvent(event, imdbId) },
       });
@@ -291,6 +295,7 @@ export function DetailPanel({
     await api.endCheckin(logWatch);
     setActiveCheckin(null);
     if (logWatch) {
+      markWatchStateStale();
       onShowToast("Watch logged!", "success");
       try {
         const updated = await api.getWatchHistory(50, 0, { imdbId: item.imdbId });
@@ -326,6 +331,10 @@ export function DetailPanel({
       onShowToast(err.message, "info");
       return;
     }
+    // The season list holds its ticks in its own state, which the history
+    // refresh below does not reach: without this the toast said "logged" over
+    // an episode still unticked and a ruler that had not moved (#986).
+    markWatchStateStale();
     onShowToast("Watch logged!", "success");
     // Refresh history via parent
     try {
@@ -715,7 +724,7 @@ export function DetailPanel({
                   seasons={seasons}
                   loading={sectionsLoading}
                   onError={(msg) => onShowToast(msg, "error")}
-                  onToast={(msg, type) => onShowToast(msg, type)}
+                  onToast={onShowToast}
                   onWatchNow={activeCheckin || checkinLoading ? undefined : (season, episode) => handleCheckin(season, episode)}
                   onWatched={() => {
                     void api.getWatchHistory(50, 0, { imdbId: item.imdbId }).then(onHistoryChange).catch(() => undefined);

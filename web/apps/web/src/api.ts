@@ -33,6 +33,7 @@ export { ApiContractError } from "@fetch/shared/contracts";
 export { ApiError, getWriteCount, OfflineWriteQueuedError, PARENTAL_AUTHORITY_MESSAGE } from "./api/client";
 export {
   invalidatedCachePrefixes,
+  markWatchStateStale,
   notifyServiceWorkerToInvalidateApiCache,
   onQueuedWritesReplayed,
   purgeApiCache,

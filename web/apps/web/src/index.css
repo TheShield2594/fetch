@@ -1988,6 +1988,36 @@ body {
   transform: scale(0.98);
   transition-duration: var(--duration-fast);
 }
+/*
+ * A poster card's quick-action cluster (`CardQuickActions`): out of sight at
+ * rest, so a grid of forty is still a grid of pictures, and in on hover or
+ * whenever focus is inside the card — the open button counts, so tabbing to a
+ * card shows what else it can do, and the cluster's own buttons are the next
+ * stops. Opacity rather than `visibility`, which would take the buttons out of
+ * the tab order and leave a keyboard nothing to focus to reveal them.
+ *
+ * A device that can't hover gets the long-press sheet instead, and the cluster
+ * is not drawn at all; a keyboard on one (a tablet's) still brings it in.
+ */
+.card-actions {
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity var(--duration-fast) ease-out, transform var(--duration-fast) ease-out;
+}
+.group:hover .card-actions,
+.group:focus-within .card-actions {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: none) {
+  .card-actions {
+    display: none;
+  }
+  .group:has(:focus-visible) .card-actions {
+    display: block;
+  }
+}
+
 .landscape-card {
   transition: transform var(--duration-slow) ease-out, box-shadow var(--duration-slow) ease-out;
   box-shadow: var(--elevation-1);

@@ -2,9 +2,12 @@ import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "rea
 import { Link } from "react-router";
 import { ChevronDown, ChevronUp, Clock, Search, SlidersHorizontal, X } from "lucide-react";
 import { api, type CatalogList, type SearchResult, type TrendingMeta } from "../api";
-import { useTitlePanel } from "../components/media-detail/titlePanel";
+import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { type ShowToast, useToast } from "../hooks/useToast";
 import { useAddToList } from "../components/AddToListControl";
+import { useCardActions } from "../components/CardQuickActions";
+import { type ListMembership, useListMembership } from "../hooks/useListMembership";
+import { useCachedState } from "../hooks/useCachedState";
 import { mergeByRelevance } from "../utils/mergeSearchResults";
 import { clearRecentSearches, forgetSearch, loadRecentSearches, rememberSearch } from "../utils/recentSearches";
 import {
@@ -157,6 +160,26 @@ export function SearchPage() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // What has been watched, for the cards' ticks (#1089) — the answer Discover
+  // keeps for its own `seen`, under its key, so either page reuses the
+  // other's. Best-effort: without it the cards simply carry no tick.
+  const [watchedTitles, setWatchedTitles, watchedMeta] = useCachedState<string[]>("dash:watched-titles", []);
+  const watchedFresh = watchedMeta.isFresh;
+  useEffect(() => {
+    if (watchedFresh()) return;
+    const controller = new AbortController();
+    api
+      .getWatchedTitles(controller.signal)
+      .then((res) => setWatchedTitles([...res.movies, ...res.series]))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [watchedFresh, setWatchedTitles]);
+  const watchedSet = useMemo(() => new Set(watchedTitles), [watchedTitles]);
+  const markWatched = (imdbId: string) => setWatchedTitles((prev) => (prev.includes(imdbId) ? prev : [...prev, imdbId]));
+  // One for every card's list controls, so a pending add is pending on all.
+  const membership = useListMembership(showToast);
+  const watchlistList = useMemo(() => lists.find((l) => l.kind === "watchlist") ?? null, [lists]);
+
   // Trending, for the browse state. Asked once, the first time the page has
   // nothing else to show, and best-effort: a failure leaves the genres and
   // decades, which are useful on their own.
@@ -302,6 +325,28 @@ export function SearchPage() {
     );
   };
 
+  /*
+   * The title panel adds to and removes from lists too, and the cards here keep
+   * their membership in their own rows (#993). A close that wrote asks again for
+   * the titles the panel showed — not the whole page of results — and for the
+   * lists themselves, whose counts move and one of which may be new.
+   */
+  useOnTitleClose(({ wrote, titles }) => {
+    if (!wrote) return;
+    api.getLists().then(({ lists: loaded }) => setLists(loaded)).catch(() => { /* best-effort */ });
+    for (const title of titles) {
+      api.getItemLists(title.imdbId)
+        .then(({ lists: memberships }) => {
+          const ids = memberships.filter((m) => m.type === title.type).map((m) => m.listId);
+          const update = (r: SearchResult) =>
+            r.imdbId === title.imdbId && r.type === title.type ? { ...r, lists: ids } : r;
+          setResults((prev) => prev?.map(update) ?? null);
+          setTrending((prev) => prev?.map(update) ?? null);
+        })
+        .catch(() => { /* best-effort: the card keeps what it had */ });
+    }
+  });
+
   // A list made from a card's panel stays in every card's panel, even when the
   // add into it failed — retrying should add to it, not make a second one.
   const addCreatedList = (list: CatalogList) => {
@@ -346,6 +391,10 @@ export function SearchPage() {
       onListCreated={addCreatedList}
       notify={showToast}
       onSelect={openTitle}
+      watched={watchedSet.has(result.imdbId)}
+      onWatched={() => markWatched(result.imdbId)}
+      watchlist={watchlistList}
+      membership={membership}
     />
   );
 
@@ -787,6 +836,10 @@ function ResultCard({
   onListCreated,
   notify,
   onSelect,
+  watched,
+  onWatched,
+  watchlist,
+  membership,
 }: {
   result: SearchResult;
   eager?: boolean;
@@ -796,7 +849,30 @@ function ResultCard({
   onListCreated: (list: CatalogList) => void;
   notify: ShowToast;
   onSelect: (result: SearchResult) => void;
+  watched: boolean;
+  onWatched: () => void;
+  /** The profile's watchlist, for the quick actions' bookmark; null when there is none. */
+  watchlist: CatalogList | null;
+  membership: ListMembership;
 }) {
+  // The quick actions (#1089): the hover cluster and the long-press sheet.
+  // Their bookmark and the + panel below write membership through the same
+  // instance and into the same `lists` on the result.
+  const quick = useCardActions({
+    title: { type: result.type, imdbId: result.imdbId, name: result.name },
+    watchlist: watchlist
+      ? {
+          list: watchlist,
+          member: result.lists.includes(watchlist.id),
+          onChange: (member) => onMemberChange(result.imdbId, watchlist.id, member),
+        }
+      : null,
+    watched,
+    onWatched,
+    onOpen: () => onSelect(result),
+    membership,
+  });
+
   // The shared add-to-list control, split so its trigger sits over the art and
   // its panel hangs under the caption at the card's full width — anchored to
   // the button, it would run off the left edge of a phone's first column.
@@ -807,6 +883,7 @@ function ResultCard({
     onMemberChange: (listId, member) => onMemberChange(result.imdbId, listId, member),
     onListCreated,
     notify,
+    membership,
     panelClassName: "absolute left-0 right-0",
   });
 
@@ -823,11 +900,15 @@ function ResultCard({
       meta={metaRun(kindWord(result.type), result.year)}
       rating={result.rating != null && result.rating > 0 ? { source: "tmdb", value: result.rating } : null}
       inLists={listNames}
+      watched={watched}
       // Visible at rest on every pointer, not only on hover: the one thing
       // Search does that the title panel doesn't is add without opening.
       quickAction={trigger}
+      actions={quick.cluster}
+      onLongPress={quick.onLongPress}
     >
       {panel && <div className="relative z-30 mt-1">{panel}</div>}
+      {quick.overlays}
     </PosterCard>
   );
 }

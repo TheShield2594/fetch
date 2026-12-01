@@ -396,3 +396,55 @@ describe("manual marks carry when the watch happened", () => {
     );
   });
 });
+
+describe("unticking an episode", () => {
+  beforeEach(() => {
+    resetMocks();
+    prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => unknown) => run(prismaMock));
+  });
+
+  it("says how many times each watched episode was played", async () => {
+    prismaMock.watchEvent.groupBy.mockResolvedValue([
+      { season: 1, episode: 1, _sum: { plays: 1 } },
+      { season: 1, episode: 2, _sum: { plays: 3 } },
+    ]);
+    const app = await buildApp();
+    const response = await app.inject({ method: "GET", url: "/series/tt-office/watched-episodes" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      episodes: [
+        { season: 1, episode: 1, plays: 1 },
+        { season: 1, episode: 2, plays: 3 },
+      ],
+    });
+  });
+
+  it("answers with every play it removed — date, count and note — so they can be put back", async () => {
+    prismaMock.watchEvent.findMany.mockResolvedValue([
+      { id: "a", watchedAt: new Date("2020-05-01T20:00:00.000Z"), dateUnknown: false, plays: 1, note: "first time" },
+      { id: "b", watchedAt: new Date("2024-02-10T21:00:00.000Z"), dateUnknown: true, plays: 2, note: null },
+    ]);
+    prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+
+    const app = await buildApp();
+    const response = await app.inject({ method: "DELETE", url: "/series/tt-office/season/2/episode/5/watch" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      removed: [
+        { watchedAt: "2020-05-01T20:00:00.000Z", dateUnknown: false, plays: 1, note: "first time" },
+        { watchedAt: "2024-02-10T21:00:00.000Z", dateUnknown: true, plays: 2, note: null },
+      ],
+    });
+    // Deleted by id: exactly the rows it read, and so exactly the rows it reports.
+    expect(prismaMock.watchEvent.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["a", "b"] } } });
+    expect(prismaMock.watchEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { profileId: PROFILE_ID, type: "episode", seriesImdbId: "tt-office", season: 2, episode: 5 },
+      })
+    );
+    // Nothing of the show is left watched, so it leaves Continue Watching.
+    expect(prismaMock.seriesProgress.deleteMany).toHaveBeenCalled();
+  });
+});

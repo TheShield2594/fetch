@@ -1,6 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Tv } from "lucide-react";
-import { api, type EpisodeInfo, OfflineWriteQueuedError, WATCH_STATE_STALE_EVENT } from "../../api";
+import {
+  api,
+  type EpisodeInfo,
+  markWatchStateStale,
+  OfflineWriteQueuedError,
+  type RemovedEpisodePlay,
+  WATCH_STATE_STALE_EVENT,
+  type WatchedEpisode,
+} from "../../api";
+import type { ShowToastOptions } from "../../hooks/useToast";
+import { ConfirmReview } from "../ConfirmReview";
 import { ProgressRuler } from "../ProgressRuler";
 import { StarPicker } from "../StarPicker";
 import { KICKER } from "../typography";
@@ -66,6 +76,15 @@ const episodeKey = (season: number, episode: number) => `${season}:${episode}`;
 /** Shared so `watched ?? EMPTY_WATCHED` is a stable reference across renders. */
 const EMPTY_WATCHED: ReadonlySet<string> = new Set<string>();
 
+/** How many times each watched episode has been played, by `episodeKey`. */
+function playCountsOf(episodes: WatchedEpisode[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const e of episodes) counts[episodeKey(e.season, e.episode)] = e.plays ?? 1;
+  return counts;
+}
+
+const totalPlays = (removed: RemovedEpisodePlay[]) => removed.reduce((sum, e) => sum + e.plays, 0);
+
 export function SeasonsSection({
   imdbId, seasons, loading, onError, onToast, onWatchNow, onWatched,
 }: {
@@ -73,7 +92,7 @@ export function SeasonsSection({
   seasons: SeasonInfo[];
   loading: boolean;
   onError?: (message: string) => void;
-  onToast?: (message: string, type: "success" | "info") => void;
+  onToast?: (message: string, type: "success" | "info", options?: ShowToastOptions) => void;
   /** Checks in to an episode — the watch dialog's "Now watching". Left out when one is already running. */
   onWatchNow?: ((season: number, episode: number) => Promise<void>) | undefined;
   /** Something was logged here, for a caller showing the history to refresh it. */
@@ -98,6 +117,14 @@ export function SeasonsSection({
    * be read left every season collapsed.
    */
   const [watched, setWatched] = useState<Set<string> | null>(null);
+  /*
+   * How many times each watched episode has been played. Unticking one deletes
+   * every play, so more than one is asked about first (#987); an episode
+   * missing here counts as one.
+   */
+  const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
+  /** The episode whose "remove all its plays?" panel is open. */
+  const [confirmingUntick, setConfirmingUntick] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [episodesBySeason, setEpisodesBySeason] = useState<Record<number, EpisodeInfo[]>>({});
   const [episodesLoading, setEpisodesLoading] = useState<Record<number, boolean>>({});
@@ -140,6 +167,16 @@ export function SeasonsSection({
     imdbIdRef.current = imdbId;
   }, [imdbId]);
   /*
+   * Whether this section is still on screen. An unticked episode's Undo runs
+   * from a toast that outlives the panel, and a restore that lands after the
+   * panel has closed has nothing here to put the tick back on.
+   */
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  /*
    * What the rest of the component reads: the answer, or an empty set while
    * there isn't one. Only the auto-expand effect cares about the difference.
    */
@@ -148,6 +185,8 @@ export function SeasonsSection({
   useEffect(() => {
     let cancelled = false;
     setWatched(null);
+    setPlayCounts({});
+    setConfirmingUntick(null);
     setExpanded(null);
     setEpisodesBySeason({});
     setEpisodesFailed({});
@@ -157,7 +196,9 @@ export function SeasonsSection({
     setOpenSynopsis({});
     api.getWatchedEpisodes(imdbId)
       .then((res) => {
-        if (!cancelled) setWatched(new Set(res.episodes.map((e) => episodeKey(e.season, e.episode))));
+        if (cancelled) return;
+        setWatched(new Set(res.episodes.map((e) => episodeKey(e.season, e.episode))));
+        setPlayCounts(playCountsOf(res.episodes));
       })
       .catch(() => {
         // Best-effort — but a failed read is still an answer as far as opening
@@ -189,12 +230,15 @@ export function SeasonsSection({
   }, [imdbId]);
 
   /*
-   * Re-read the watched set when a queued write turns out to have been refused.
+   * Re-read the watched set when watch state has changed somewhere else.
    *
-   * The ticks put on optimistically for an offline write live in this
-   * component's own state, so dropping the API cache does nothing for them — a
-   * write the user was told was saved would keep reading as saved until the
-   * panel was closed and reopened. This asks the server what is actually true.
+   * Two causes. A queued write turned out to have been refused: the ticks put
+   * on optimistically for an offline write live in this component's own state,
+   * so dropping the API cache does nothing for them — a write the user was told
+   * was saved would keep reading as saved until the panel was closed and
+   * reopened. Or the panel around this logged, checked out or deleted a watch
+   * through its own controls, which change these ticks just as much (#986).
+   * Either way this asks the server what is actually true.
    *
    * Only the watched set, not the whole load above: that one also collapses
    * every open season and clears the ratings, which would be a strange thing to
@@ -207,6 +251,7 @@ export function SeasonsSection({
         .then((res) => {
           if (imdbIdRef.current !== requestImdbId) return;
           setWatched(new Set(res.episodes.map((e) => episodeKey(e.season, e.episode))));
+          setPlayCounts(playCountsOf(res.episodes));
         })
         .catch(() => {
           // Best-effort, and deliberately not falling back to an empty set the
@@ -314,6 +359,19 @@ export function SeasonsSection({
       });
       return;
     }
+    // Every play goes with the tick — a rewatch's date and its note too. One
+    // play is put back by the Undo on the toast; more than that is asked first.
+    if ((playCounts[k] ?? 1) > 1) {
+      setConfirmingUntick(k);
+      return;
+    }
+    await untickEpisode(seasonNumber, ep);
+  };
+
+  const untickEpisode = async (seasonNumber: number, ep: EpisodeInfo) => {
+    const episodeNumber = ep.episodeNumber;
+    const k = episodeKey(seasonNumber, episodeNumber);
+    setConfirmingUntick(null);
     // This is the guard `imdbIdRef` exists for: a tick changed after the panel
     // has been swapped to another show would write the previous show's episode
     // key into this one's watched set, and the set is keyed by season and
@@ -321,15 +379,76 @@ export function SeasonsSection({
     const requestImdbId = imdbId;
     setPendingEpisode((p) => ({ ...p, [k]: true }));
     try {
-      await api.unmarkEpisodeWatched(imdbId, seasonNumber, episodeNumber);
+      const res = await api.unmarkEpisodeWatched(imdbId, seasonNumber, episodeNumber);
       if (imdbIdRef.current !== requestImdbId) return;
       setWatched((prev) => { const next = new Set(prev ?? []); next.delete(k); return next; });
+      setPlayCounts((prev) => { const next = { ...prev }; delete next[k]; return next; });
       onWatched?.();
+      const removed = res?.removed ?? [];
+      if (removed.length > 0) {
+        const plays = totalPlays(removed);
+        onToast?.(
+          plays > 1 ? `Removed ${plays} plays of ${ep.name}` : `Unmarked ${ep.name}`,
+          "info",
+          { action: { label: "Undo", onAction: () => void restoreEpisode(requestImdbId, seasonNumber, ep, removed) } }
+        );
+      }
     } catch (err) {
       onError?.(err instanceof Error ? err.message : "Failed to update episode");
     } finally {
       setPendingEpisode((p) => ({ ...p, [k]: false }));
     }
+  };
+
+  /**
+   * The Undo on an untick: logs each removed play again at its own date, with
+   * its note and its count, so the history reads as it did before.
+   *
+   * Run from a toast that outlives the click, so it is written against the
+   * show it was raised for rather than whatever the panel shows now, and only
+   * touches this section's state if that is still the show on screen.
+   */
+  const restoreEpisode = async (
+    showImdbId: string,
+    seasonNumber: number,
+    ep: EpisodeInfo,
+    removed: RemovedEpisodePlay[]
+  ) => {
+    const k = episodeKey(seasonNumber, ep.episodeNumber);
+    try {
+      // One at a time: rows on the same day fold into one on the server, and
+      // two writes racing for that row is what the dedup retry is there for
+      // rather than something to lean on.
+      for (const play of removed) {
+        try {
+          await api.logWatch({
+            type: "episode",
+            imdbId: showImdbId,
+            seriesImdbId: showImdbId,
+            season: seasonNumber,
+            episode: ep.episodeNumber,
+            watchedAt: play.watchedAt,
+            dateUnknown: play.dateUnknown,
+            note: play.note,
+            ...(play.plays > 1 ? { plays: play.plays } : {}),
+          });
+        } catch (err) {
+          // Held by the worker, which will send it: what will be true, so the
+          // rest are queued behind it and the tick goes back on.
+          if (!(err instanceof OfflineWriteQueuedError)) throw err;
+        }
+      }
+    } catch {
+      onError?.(`Could not restore ${ep.name}`);
+      // Some of the plays may have gone back before the one that failed; the
+      // server knows which.
+      markWatchStateStale();
+      return;
+    }
+    if (!mountedRef.current || imdbIdRef.current !== showImdbId) return;
+    setWatched((prev) => new Set(prev ?? []).add(k));
+    setPlayCounts((prev) => ({ ...prev, [k]: totalPlays(removed) }));
+    onWatched?.();
   };
 
   /**
@@ -347,6 +466,7 @@ export function SeasonsSection({
       });
       if (imdbIdRef.current !== requestImdbId) return;
       setWatched((prev) => new Set(prev ?? []).add(k));
+      setPlayCounts((prev) => ({ ...prev, [k]: (prev[k] ?? 0) + 1 }));
       onWatched?.();
     } catch (err) {
       // Held by the service worker until the connection is back. Ticking it is
@@ -355,6 +475,7 @@ export function SeasonsSection({
       if (!(err instanceof OfflineWriteQueuedError)) throw err;
       if (imdbIdRef.current !== requestImdbId) return;
       setWatched((prev) => new Set(prev ?? []).add(k));
+      setPlayCounts((prev) => ({ ...prev, [k]: (prev[k] ?? 0) + 1 }));
       onToast?.(err.message, "info");
     } finally {
       setPendingEpisode((p) => ({ ...p, [k]: false }));
@@ -470,6 +591,12 @@ export function SeasonsSection({
       setWatched((prev) => {
         const next = new Set(prev ?? []);
         for (const n of episodeNumbers) next.add(episodeKey(season.seasonNumber, n));
+        return next;
+      });
+      // The server skips episodes already watched, so only the new ones gain a play.
+      setPlayCounts((prev) => {
+        const next = { ...prev };
+        for (const n of episodeNumbers) next[episodeKey(season.seasonNumber, n)] ??= 1;
         return next;
       });
       onWatched?.();
@@ -742,6 +869,17 @@ export function SeasonsSection({
                               {isWatched && <Check className="h-3 w-3 text-accent-on" strokeWidth={3} />}
                             </button>
                           </div>
+
+                          {confirmingUntick === k && (
+                            <ConfirmReview
+                              label={`Remove all ${playCounts[k] ?? 1} plays of ${ep.name}?`}
+                              message={`Remove all ${playCounts[k] ?? 1} plays of this episode? Their dates and notes go too.`}
+                              confirmLabel="Remove all plays"
+                              onConfirm={() => void untickEpisode(s.seasonNumber, ep)}
+                              onCancel={() => setConfirmingUntick(null)}
+                              className="mt-2 space-y-2 pl-8"
+                            />
+                          )}
 
                           {(synopsis || showStars) && (
                             <div className="mt-1.5 pl-8">

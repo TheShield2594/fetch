@@ -308,6 +308,21 @@ export type EpisodeInfo = {
 export type WatchedEpisode = {
   season: number;
   episode: number;
+  /** How many times it has been played. Optional: an older API sends none. */
+  plays?: number | undefined;
+};
+
+/**
+ * One watch row that unticking an episode deleted — everything needed to put
+ * it back as it was for the Undo on the toast.
+ */
+export type RemovedEpisodePlay = {
+  /** ISO 8601. */
+  watchedAt: string;
+  dateUnknown: boolean;
+  /** Same-day plays are one row with a count; the count comes back with it. */
+  plays: number;
+  note: string | null;
 };
 
 export type ItemListMembership = {

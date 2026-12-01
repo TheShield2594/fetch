@@ -11,6 +11,8 @@ data class PlaybackRequest(
     val streamUrl: String,
     val headers: Map<String, String> = emptyMap(),
     val sources: List<String>? = null,
+    /** The stream was picked automatically, not from a list by hand (#969). */
+    val autoSelected: Boolean = false,
 )
 
 /**

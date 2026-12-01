@@ -61,6 +61,17 @@ export function TraktSettings() {
 
   useEffect(() => { fetchStatus(); }, [fetchStatus]);
 
+  // Sign-in happens on trakt.tv in another tab. Coming back to this one asks
+  // again, so the panel says "Connected" without a reload (which, mid-setup,
+  // used to cost the rest of the wizard: #979).
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void fetchStatus();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [fetchStatus]);
+
   const connect = async () => {
     try {
       const { url } = await api.getTraktOAuthUrl();

@@ -92,13 +92,18 @@ internal class SeekThumbnails(private val context: Context) {
     /** The latest frame fetched for the playing stream; see [SeekThumbnailPolicy.frameFor]. */
     val frame: StateFlow<SeekThumbnailFrame?> = _frame.asStateFlow()
 
-    @Volatile private var cacheUrl: String? = null
+    // The playing stream's URL and the bucket last asked for, guarded with the cache by [lock]
+    // so a frame for one stream or target is never cached or shown for another.
+    private val lock = Any()
+    private var cacheUrl: String? = null
+    private var latestBucketMs: Long? = null
     @Volatile private var failedUrl: String? = null
     private var worker: Job? = null
     private var idleRelease: Job? = null
     // Touched only on [scope]'s thread.
     private var source: Source? = null
     private var consecutiveFailures = 0
+    private var failuresUrl: String? = null
 
     private val lowRamDevice: Boolean by lazy {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice ?: true
@@ -106,20 +111,36 @@ internal class SeekThumbnails(private val context: Context) {
 
     /** Asks for a frame near [targetMs] of [url]; [frame] gets it when it arrives. */
     fun request(url: String, headers: Map<String, String>, targetMs: Long, isLive: Boolean) {
+        val bucket = SeekThumbnailPolicy.bucketOf(targetMs)
+        synchronized(lock) {
+            // A new stream drops the last one's frames first, whether or not this one gets any.
+            if (url != cacheUrl) {
+                cache.evictAll()
+                cacheUrl = url
+                _frame.value = null
+            }
+            latestBucketMs = bucket
+        }
         if (lowRamDevice || url == failedUrl) return
         if (!SeekThumbnailPolicy.canThumbnail(url, isLive, isMeteredNetwork())) return
-        if (url != cacheUrl) {
-            cache.evictAll()
-            cacheUrl = url
-            _frame.value = null
-        }
-        val bucket = SeekThumbnailPolicy.bucketOf(targetMs)
-        cache.get(bucket)?.let {
-            _frame.value = SeekThumbnailFrame(bucket, it)
-            return
+        synchronized(lock) {
+            cache.get(bucket)?.let {
+                _frame.value = SeekThumbnailFrame(bucket, it)
+                return
+            }
         }
         wanted.value = Request(url, headers, bucket)
         ensureWorker()
+    }
+
+    /** Drops the frames and any fetch in flight, as when the setting is turned off. */
+    fun clear() {
+        synchronized(lock) {
+            cache.evictAll()
+            cacheUrl = null
+            latestBucketMs = null
+            _frame.value = null
+        }
     }
 
     /** Ends every fetch and frees the retriever and the frames; the instance can't be reused. */
@@ -150,10 +171,17 @@ internal class SeekThumbnails(private val context: Context) {
     }
 
     private fun fetch(request: Request) {
-        if (request.url == failedUrl || request.url != cacheUrl) return
-        cache.get(request.bucketMs)?.let {
-            _frame.value = SeekThumbnailFrame(request.bucketMs, it)
-            return
+        if (request.url == failedUrl) return
+        synchronized(lock) {
+            if (request.url != cacheUrl || request.bucketMs != latestBucketMs) return
+            cache.get(request.bucketMs)?.let {
+                _frame.value = SeekThumbnailFrame(request.bucketMs, it)
+                return
+            }
+        }
+        if (request.url != failuresUrl) {
+            failuresUrl = request.url
+            consecutiveFailures = 0
         }
         val retriever = retrieverFor(request) ?: return
         val bitmap = runCatching { grab(retriever, request.bucketMs) }
@@ -165,9 +193,12 @@ internal class SeekThumbnails(private val context: Context) {
         }
         consecutiveFailures = 0
         val image = bitmap.asImageBitmap()
-        if (request.url != cacheUrl) return
-        cache.put(request.bucketMs, image)
-        _frame.value = SeekThumbnailFrame(request.bucketMs, image)
+        synchronized(lock) {
+            if (request.url != cacheUrl) return
+            cache.put(request.bucketMs, image)
+            // Shown only while it is still the target; a later seek's frame isn't overwritten.
+            if (request.bucketMs == latestBucketMs) _frame.value = SeekThumbnailFrame(request.bucketMs, image)
+        }
     }
 
     private fun retrieverFor(request: Request): MediaMetadataRetriever? {
@@ -181,8 +212,8 @@ internal class SeekThumbnails(private val context: Context) {
             } else {
                 retriever.setDataSource(context, Uri.parse(request.url))
             }
+            // The failure count survives reopening the same stream after an idle release.
             source = Source(request.url, retriever)
-            consecutiveFailures = 0
             retriever
         } catch (error: Exception) {
             Log.d(TAG, "Can't read frames from this stream; no seek thumbnails for it", error)

@@ -74,6 +74,24 @@ export const parseIfMatch = (header: string | string[] | undefined): number | nu
 };
 
 /**
+ * Whether an `If-None-Match` header names `version`: any entity tag in its
+ * comma-separated list, weak or strong, or `*` when a document exists
+ * (version above 0). Undefined when the header is absent, so the caller reads
+ * as usual.
+ */
+export const ifNoneMatchHits = (header: string | string[] | undefined, version: number): boolean | undefined => {
+  if (header === undefined) return undefined;
+  const value = Array.isArray(header) ? header.join(",") : header;
+  if (value.trim() === "*") return version > 0;
+  // Tags are quoted, so a comma inside one is not a separator.
+  const tags = value.match(/(?:W\/)?"[^"]*"|[^,\s]+/g) ?? [];
+  return tags.some((tag) => {
+    const match = /^(?:W\/)?"?(\d{1,9})"?$/.exec(tag.trim());
+    return match !== null && Number(match[1]) === version;
+  });
+};
+
+/**
  * Answers the request for a missing or malformed `If-Match`, and returns the
  * version otherwise. A caller replies with whatever this sent when it is null.
  */

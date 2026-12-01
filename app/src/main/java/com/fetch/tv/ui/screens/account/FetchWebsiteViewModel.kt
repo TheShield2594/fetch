@@ -48,7 +48,7 @@ class FetchWebsiteViewModel @Inject constructor(
     /** Set when a first sync kept the website's settings over ones set on this TV (#1032). */
     val firstSyncNotice: StateFlow<FirstSyncNotice?> = store.firstSyncNotice
 
-    fun dismissFirstSyncNotice() = store.dismissFirstSyncNotice()
+    fun dismissFirstSyncNotice(shown: FirstSyncNotice) = store.dismissFirstSyncNotice(shown)
 
     val pairing: StateFlow<WebsitePairingState> = pairingFlow.state
 

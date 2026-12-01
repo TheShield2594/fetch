@@ -673,7 +673,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
           </button>
         )}
         <span aria-live="polite" className="text-xs text-success">
-          {saved && !dirty ? "Saved. The TV picks this up within a minute while it's on." : ""}
+          {saved && !dirty ? "Saved. The TV picks this up within a minute while this profile is open in Fetch." : ""}
         </span>
       </div>
 

@@ -65,8 +65,9 @@ class FetchWebsiteStore internal constructor(
         _firstSyncNotice.value = notice
     }
 
-    fun dismissFirstSyncNotice() {
-        if (_firstSyncNotice.value == null) return
+    /** Clears [shown], the notice the screen showed; a newer one that replaced it stays. */
+    fun dismissFirstSyncNotice(shown: FirstSyncNotice) {
+        if (_firstSyncNotice.value != shown) return
         prefs.edit { remove(KEY_FIRST_SYNC_PROFILE).remove(KEY_FIRST_SYNC_COUNT) }
         _firstSyncNotice.value = null
     }

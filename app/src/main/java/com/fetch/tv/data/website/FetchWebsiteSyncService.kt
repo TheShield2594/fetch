@@ -699,19 +699,31 @@ class FetchWebsiteSyncService @Inject constructor(
      * survives the other's. Null when the profile is locked and not unlocked on this TV.
      */
     /**
-     * The merged blob of the last [reconcileSettings] per slot, with the website profile it
-     * belongs to, waiting for [commitSettingsBase] (#621).
+     * What the last [reconcileSettings] for a slot settled on, waiting for [commitSettingsBase]
+     * (#621): the merged blob for the website profile, the website's version of it, and the
+     * first-sync notice to show (#1032). None of it takes effect until the TV has applied the blob.
      */
-    private val pendingSettingsBases = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, String>>()
+    private data class PendingSettings(
+        val websiteProfileId: String,
+        val blob: String,
+        val version: Int,
+        val notice: FirstSyncNotice?
+    )
+
+    private val pendingSettingsBases = java.util.concurrent.ConcurrentHashMap<Int, PendingSettings>()
 
     /**
      * Records the blob the last [reconcileSettings] for [slot] returned as the copy both sides
      * agree on. The caller does this only after applying it on the TV, so a process death in
-     * between leaves the old base and the next merge takes the website's values again.
+     * between leaves the old base and the next merge takes the website's values again. Only then
+     * does the foreground check count that version as held, and a first-sync notice show: a
+     * failed apply leaves both, so the next check pulls again (#1027).
      */
     fun commitSettingsBase(slot: Int) {
-        val (websiteProfileId, blob) = pendingSettingsBases.remove(slot) ?: return
-        store.saveSettingsBase(websiteProfileId, blob)
+        val pending = pendingSettingsBases.remove(slot) ?: return
+        store.saveSettingsBase(pending.websiteProfileId, pending.blob)
+        heldSettingsVersions[pending.websiteProfileId] = pending.version
+        pending.notice?.let(store::setFirstSyncNotice)
     }
 
     suspend fun reconcileSettings(slot: Int, local: JsonObject): JsonObject? {
@@ -727,18 +739,19 @@ class FetchWebsiteSyncService @Inject constructor(
             }
             val base = store.settingsBase(remote.id)?.let { runSuspendCatching { json.parseToJsonElement(it) as JsonObject }.getOrNull() }
                 .takeIf { current.version != 0 }
-            if (base == null && attempt == 0) {
-                // A first sync keeps the website's value where both sides hold one (#1032): say
-                // so on the Account screen when that replaces something set on this TV.
-                val replaced = FetchWebsiteTvMappings.firstSyncDifferences(
+            // A first sync keeps the website's value where both sides hold one (#1032): say so on
+            // the Account screen, once applied, when that replaces something set on this TV.
+            val notice = if (base == null) {
+                FetchWebsiteTvMappings.firstSyncDifferences(
                     local,
                     current.settings,
                     ::shouldExcludePreferenceFromProfileSettingsSync
-                )
-                if (replaced.isNotEmpty()) {
+                ).takeIf { it.isNotEmpty() }?.let { replaced ->
                     Log.i(TAG, "First settings sync for ${remote.name} keeps the website's ${replaced.size} differing settings: $replaced")
-                    store.setFirstSyncNotice(FirstSyncNotice(remote.name, replaced.size))
+                    FirstSyncNotice(remote.name, replaced.size)
                 }
+            } else {
+                null
             }
             val merged = FetchWebsiteTvMappings.mergeSettings(
                 base = base,
@@ -747,14 +760,12 @@ class FetchWebsiteSyncService @Inject constructor(
                 isNotSynced = ::shouldExcludePreferenceFromProfileSettingsSync
             )
             if (merged == current.settings) {
-                pendingSettingsBases[slot] = remote.id to merged.toString()
-                heldSettingsVersions[remote.id] = current.version
+                pendingSettingsBases[slot] = PendingSettings(remote.id, merged.toString(), current.version, notice)
                 return merged
             }
             try {
                 val saved = client.putTvSettings(remote.id, token, merged, current.version)
-                pendingSettingsBases[slot] = remote.id to saved.settings.toString()
-                heldSettingsVersions[remote.id] = saved.version
+                pendingSettingsBases[slot] = PendingSettings(remote.id, saved.settings.toString(), saved.version, notice)
                 return saved.settings
             } catch (error: FetchWebsiteException) {
                 if (error.status != 412 || attempt == 1) throw error
@@ -838,8 +849,9 @@ class FetchWebsiteSyncService @Inject constructor(
      * While the app is on screen, asks once a minute whether the active profile's settings
      * changed on the website, and pulls them when they did (#1027). Without it a TV left on Home
      * only saw a change made on the website at its next start, return to the foreground or
-     * profile switch. Only a profile this TV has already synced is checked: until then the
-     * regular pass is what brings its settings.
+     * profile switch. A profile whose settings this TV hasn't applied yet (its first pass
+     * failed, offline at start, say) is pulled in full instead, until one succeeds; a locked
+     * profile not unlocked here is left alone.
      */
     private fun ensureCheckingSettings() {
         if (settingsCheckJob?.isActive == true) return
@@ -858,14 +870,20 @@ class FetchWebsiteSyncService @Inject constructor(
 
     private suspend fun checkSettingsChanged() {
         val remote = remoteFor(profileManager.activeProfileId.value) ?: return
-        val held = heldSettingsVersions[remote.id] ?: return
-        val changed = try {
-            client.tvSettingsVersionIfChanged(remote.id, profileToken(remote.id), held)
-        } catch (error: FetchWebsiteException) {
-            if (error.code == "profile_verification_required") return
-            throw error
-        } ?: return
-        Log.d(TAG, "Settings changed on the website (version $held -> $changed); pulling")
+        val token = profileToken(remote.id)
+        if (remote.hasPin && token == null) return
+        val held = heldSettingsVersions[remote.id]
+        if (held != null) {
+            val changed = try {
+                client.tvSettingsVersionIfChanged(remote.id, token, held)
+            } catch (error: FetchWebsiteException) {
+                if (error.code == "profile_verification_required") return
+                throw error
+            } ?: return
+            Log.d(TAG, "Settings changed on the website (version $held -> $changed); pulling")
+        } else {
+            Log.d(TAG, "No settings applied from the website yet for this profile; pulling")
+        }
         syncMutex.withLock {
             profileSettingsSync.get().pullCurrentProfileFromRemote().getOrThrow()
         }

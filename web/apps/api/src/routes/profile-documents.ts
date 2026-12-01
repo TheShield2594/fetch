@@ -6,8 +6,8 @@ import {
   etagFor,
   getProfileDocument,
   getProfileDocumentVersion,
+  ifNoneMatchHits,
   opaqueDocumentProblem,
-  parseIfMatch,
   requireIfMatch,
   sendVersionConflict,
   writeProfileDocument,
@@ -87,10 +87,10 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
   app.get<{ Params: { id: string } }>("/profiles/:id/settings/tv", async (request, reply) => {
     // A TV checking in the foreground for a change made here sends the version it
     // holds; an unchanged document is a 304 read from the version alone (#1027).
-    const held = parseIfMatch(request.headers["if-none-match"]);
-    if (typeof held === "number") {
+    const ifNoneMatch = request.headers["if-none-match"];
+    if (ifNoneMatch !== undefined) {
       const version = await getProfileDocumentVersion(request.profileId!, "tv-settings");
-      if (version === held) {
+      if (ifNoneMatchHits(ifNoneMatch, version)) {
         return reply.code(304).header("ETag", etagFor(version)).header("Cache-Control", "no-store").send();
       }
     }

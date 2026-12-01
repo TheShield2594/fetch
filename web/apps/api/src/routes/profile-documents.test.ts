@@ -71,6 +71,17 @@ describe("profile document routes", () => {
       expect(prismaMock.profileDocument.findUnique.mock.calls[0]![0].select).toEqual({ version: true });
     });
 
+    it.each([['"3", "4"'], ['W/"4"'], ["*"]])("answers 304 to If-None-Match %s matching version 4", async (header) => {
+      prismaMock.profileDocument.findUnique.mockResolvedValue({ version: 4 });
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "GET",
+        url: `/profiles/${PROFILE_ID}/settings/tv`,
+        headers: { "if-none-match": header },
+      });
+      expect(response.statusCode).toBe(304);
+    });
+
     it("sends the document when If-None-Match names an older version", async () => {
       prismaMock.profileDocument.findUnique.mockResolvedValue({ document: SETTINGS, version: 5, updatedAt: UPDATED_AT });
       const app = await buildApp();

@@ -39,6 +39,27 @@ class StreamBadgeRulesTest {
     }
 
     @Test
+    fun `disabled filters never push an enabled one out`() {
+        val disabled = (1..RegexGuard.MAX_BADGE_FILTERS).joinToString(",") { """{"name":"D$it","pattern":"P$it","isEnabled":false}""" }
+        val import = StreamBadgeRulesParser.parse("https://example.com/mixed.json", """{"filters":[$disabled,{"name":"On","pattern":"X"}]}""")
+
+        assertTrue(import.filters.any { it.name == "On" && it.isEnabled })
+    }
+
+    @Test
+    fun `measures a pack as escaped into the settings document`() {
+        // About 100 KB as plain JSON, but each backslash doubles twice once stored.
+        val pattern = "\\\\".repeat(110)
+        val filters = (1..200).joinToString(",") { """{"name":"B$it","pattern":"$pattern"}""" }
+
+        val error = runCatching {
+            StreamBadgeRulesParser.parse("https://example.com/escapes.json", """{"filters":[$filters]}""")
+        }.exceptionOrNull()
+
+        assertTrue(error?.message.orEmpty().contains("too large"))
+    }
+
+    @Test
     fun `refuses a pack too large to sync`() {
         val longUrl = "https://cdn.example/" + "x".repeat(900)
         val filters = (1..250).joinToString(",") { """{"name":"B$it","pattern":"P$it","imageURL":"$longUrl"}""" }

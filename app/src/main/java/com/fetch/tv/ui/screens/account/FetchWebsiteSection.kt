@@ -104,7 +104,7 @@ fun FetchWebsiteSection(viewModel: FetchWebsiteViewModel = hiltViewModel()) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = FetchTheme.spacing.md)
             )
             // Said once: seen here, it goes when the screen does.
-            DisposableEffect(notice) { onDispose { viewModel.dismissFirstSyncNotice() } }
+            DisposableEffect(notice) { onDispose { viewModel.dismissFirstSyncNotice(notice) } }
         }
         val current = session
         if (current != null) {

@@ -3769,15 +3769,21 @@ private fun SeekOverlay(
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             if (seekFeedback != null) {
-                // Room for the bubble, which floats above the playhead.
-                Spacer(modifier = Modifier.height(SEEK_FEEDBACK_BUBBLE_ROOM))
+                val thumbnail = SeekThumbnailPolicy.frameFor(seekThumbnail, seekFeedback.targetMs)?.image
+                // Room for the bubble, which floats above the playhead, and its frame when it has
+                // one: the overlay's top is what lifts subtitles clear of it.
+                val bubbleRoom = thumbnail?.let {
+                    SEEK_FEEDBACK_BUBBLE_ROOM + FetchTheme.spacing.xs * 2 +
+                        FetchTheme.sizes.player.seekThumbnailWidth * (it.height.toFloat() / it.width.coerceAtLeast(1))
+                } ?: SEEK_FEEDBACK_BUBBLE_ROOM
+                Spacer(modifier = Modifier.height(bubbleRoom))
                 SeekFeedbackBubble(
                     feedback = seekFeedback,
                     durationMs = duration,
                     skipSegments = skipSegments,
                     liveEdgeMs = if (isLive) liveEdgeMs else null,
                     announce = true,
-                    thumbnail = SeekThumbnailPolicy.frameFor(seekThumbnail, seekFeedback.targetMs)?.image
+                    thumbnail = thumbnail
                 )
             }
             ProgressBar(

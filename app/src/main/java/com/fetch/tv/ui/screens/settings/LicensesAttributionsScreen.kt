@@ -126,7 +126,8 @@ private val libraryNotices = listOf(
     LibraryNotice("Moshi", Apache2, "https://github.com/square/moshi"),
     LibraryNotice("Coil", Apache2, "https://github.com/coil-kt/coil"),
     LibraryNotice("Multiplatform Markdown Renderer", Apache2, "https://github.com/mikepenz/multiplatform-markdown-renderer"),
-    LibraryNotice("NanoHTTPD", Bsd3, "https://github.com/NanoHttpd/nanohttpd", listOf(R.raw.license_nanohttpd))
+    LibraryNotice("NanoHTTPD", Bsd3, "https://github.com/NanoHttpd/nanohttpd", listOf(R.raw.license_nanohttpd)),
+    LibraryNotice("RE2/J", Bsd3, "https://github.com/google/re2j", listOf(R.raw.license_re2j))
 )
 
 private sealed interface LicenseLogo {

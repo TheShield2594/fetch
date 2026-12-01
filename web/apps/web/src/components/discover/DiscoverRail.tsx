@@ -6,7 +6,7 @@ import { ScrollArrows } from "../ScrollArrows";
 import { SectionError } from "../SectionError";
 import { SECTION_TITLE } from "../typography";
 import { CarouselSkeleton } from "./CarouselSkeleton";
-import { DiscoveryCard, type DiscoveryItem } from "./DiscoveryCard";
+import { DiscoveryCard, type DiscoveryCardState, type DiscoveryItem } from "./DiscoveryCard";
 
 const noop = () => {};
 
@@ -33,6 +33,7 @@ export function DiscoverRail({
   action,
   empty,
   onSelect,
+  cardState,
 }: {
   title: string;
   reason: ReactNode;
@@ -48,6 +49,8 @@ export function DiscoverRail({
   /** What to say when the rail loaded and came back empty; omitted hides the rail. */
   empty?: ReactNode | undefined;
   onSelect: (item: DiscoveryItem) => void;
+  /** Each card's marks and quick actions — watched, on the watchlist. */
+  cardState?: ((item: TrendingMeta) => DiscoveryCardState) | undefined;
 }) {
   const scroll = useHorizontalScroll();
   const { checkScroll } = scroll;
@@ -103,6 +106,7 @@ export function DiscoverRail({
               reason={reasons?.[item.id]}
               marker={marker}
               onSelect={onSelect}
+              state={cardState?.(item)}
             />
           ))}
         </CarouselTrack>

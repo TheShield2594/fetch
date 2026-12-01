@@ -26,6 +26,7 @@ import {
   PasswordField,
 } from "../components/PasswordField";
 import { formatCountdown, useCountdown } from "../hooks/useCountdown";
+import { clearSetupProgress, readSetupProgress, writeSetupProgress } from "../utils/setupProgress";
 
 type Step = "account" | "profile" | "tmdb" | "history" | "tv" | "done";
 
@@ -83,10 +84,13 @@ function BackButton({ onBack }: { onBack: () => void }) {
 function WizardShell({
   step,
   showProgress,
+  onFinishLater,
   children,
 }: {
   step: Step;
   showProgress: boolean;
+  /** Offered past the account step: closes the wizard, which the Shelf can reopen. */
+  onFinishLater?: (() => void) | undefined;
   children: React.ReactNode;
 }) {
   const index = WIZARD_STEPS.indexOf(step);
@@ -133,6 +137,19 @@ function WizardShell({
         >
           {children}
         </div>
+
+        {onFinishLater && (
+          <p className="text-center text-sm" style={{ color: "var(--text-mute)" }}>
+            <button
+              type="button"
+              onClick={onFinishLater}
+              className="rounded underline underline-offset-2 hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              Finish later
+            </button>
+            {" "}· the Shelf keeps a link back here.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -1073,8 +1090,11 @@ function DoneStep({ tmdbConfigured, onFinish, onBack }: { tmdbConfigured: boolea
 }
 
 export function SetupWizard({ onComplete }: { onComplete: () => void }) {
-  const [step, setStep] = useState<Step>("account");
   const [inviteCode] = useState(() => inviteCodeFromPath(window.location.pathname));
+  // A first run left part-way (a reload, a crash, a closed tab, "Finish
+  // later") picks up at the step it reached rather than being lost (#979).
+  const [resumedFrom] = useState(() => (inviteCode ? null : (readSetupProgress()?.step ?? null)));
+  const [step, setStep] = useState<Step>(() => resumedFrom ?? "account");
   // Which account form to show: from the link for an invite, otherwise from
   // whether the server has an admin yet.
   const [mode, setMode] = useState<AccountMode | null>(inviteCode ? "register" : null);
@@ -1087,21 +1107,51 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
 
   // A session that is still waiting on a new password (the page was reloaded
   // after signing in with a temporary one) goes straight back to that step.
+  // A resumed run needs the account too: the profile step suggests its name,
+  // and going back to the account step shows who is signed in.
   useEffect(() => {
     if (inviteCode || !runtimeConfig.hasSession()) return;
     let cancelled = false;
     api.getMe().then(
       (me) => {
-        if (cancelled || !me.account?.mustChangePassword) return;
-        setAccount(me.account);
-        setTemporaryPassword("");
+        if (cancelled || !me.account) return;
+        if (me.account.mustChangePassword) {
+          setAccount(me.account);
+          setTemporaryPassword("");
+          setStep("account");
+        } else if (resumedFrom) {
+          setAccount(me.account);
+        }
       },
       () => {}
     );
     return () => {
       cancelled = true;
     };
-  }, [inviteCode]);
+  }, [inviteCode, resumedFrom]);
+
+  // Resumed past the key step: the closing words depend on whether a key is in.
+  useEffect(() => {
+    if (!resumedFrom || resumedFrom === "profile" || resumedFrom === "tmdb") return;
+    let cancelled = false;
+    api.getTmdbStatus().then(
+      (status) => {
+        if (!cancelled) setTmdbConfigured(status.configured);
+      },
+      () => {}
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [resumedFrom]);
+
+  // Only the admin's first run has steps past the account; each one reached is
+  // written down, so a reload comes back to it.
+  const firstRun = mode === "bootstrap" || resumedFrom !== null;
+  useEffect(() => {
+    if (!firstRun || step === "account") return;
+    writeSetupProgress({ step, dismissed: false });
+  }, [firstRun, step]);
 
   useEffect(() => {
     if (inviteCode) return;
@@ -1120,6 +1170,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
   }, [inviteCode, attempt]);
 
   const finish = () => {
+    clearSetupProgress();
     // Leaving an invite link for the app's own routes is App's job (through
     // the router, which a history.replaceState here would leave behind).
     onComplete();
@@ -1142,8 +1193,18 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
   // started by mistake was otherwise only undoable from Settings.
   const goBack = () => setStep((current) => previousStep(current) ?? current);
 
+  // Putting the rest off keeps the step, marked so the wizard stays closed on
+  // the next load; the Shelf offers it back.
+  const finishLater =
+    firstRun && step !== "account" && step !== "done"
+      ? () => {
+          writeSetupProgress({ step, dismissed: true });
+          onComplete();
+        }
+      : undefined;
+
   return (
-    <WizardShell step={step} showProgress={mode === "bootstrap"}>
+    <WizardShell step={step} showProgress={firstRun} onFinishLater={finishLater}>
       {step === "account" && account && temporaryPassword !== null && (
         <NewPasswordStep
           account={account}

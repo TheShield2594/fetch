@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { ChevronDown, Film, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
 import { api, type SearchResult, type WatchEvent } from "../api";
-import { useTitlePanel } from "../components/media-detail/titlePanel";
+import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
@@ -250,6 +250,16 @@ export function HistoryPage() {
   const generation = useRef(0);
   const [reloadToken, setReloadToken] = useState(0);
   const lastReloadTokenRef = useRef(reloadToken);
+  /*
+   * The title panel logs and deletes watches of its own, opened from a row
+   * here or from anywhere else. Its writes leave rows on screen that are no
+   * longer in the server's list (or miss ones that now are), and every offset
+   * counted from the screen drifts with them — so a close that wrote asks for
+   * the first page again, and paging restarts from it (#993).
+   */
+  useOnTitleClose(({ wrote }) => {
+    if (wrote) setReloadToken((n) => n + 1);
+  });
   const { isFresh: firstPageFresh } = firstPageMeta;
   /*
    * Whether the server had more past the cached first page, kept beside it.

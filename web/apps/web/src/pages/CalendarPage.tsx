@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { api, type CalendarEntry, type SearchResult } from "../api";
-import { useTitlePanel } from "../components/media-detail/titlePanel";
+import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { Poster } from "../components/Poster";
 import { LandscapeCard } from "../components/LandscapeCard";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
@@ -404,16 +404,20 @@ export function CalendarPage() {
   // older one finishing last would paint the previous window's entries under
   // this one's header, and file them under this window's cache key.
   const latestLoad = useRef(0);
-  const load = useCallback(async (days: number, start: string | undefined) => {
+  const load = useCallback(async (days: number, start: string | undefined, quiet = false) => {
     const request = ++latestLoad.current;
     const isCurrent = () => request === latestLoad.current;
-    setLoading(true);
-    setError(null);
+    // Quiet is a refresh of a window already on screen: no skeleton over it,
+    // and a failure leaves what is there rather than replacing it.
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await api.getCalendar(days, start);
       if (isCurrent()) setEntries(res.calendar);
     } catch (err) {
-      if (isCurrent()) setError(err instanceof Error ? err.message : "Failed to load calendar");
+      if (isCurrent() && !quiet) setError(err instanceof Error ? err.message : "Failed to load calendar");
     } finally {
       if (isCurrent()) setLoading(false);
     }
@@ -438,6 +442,12 @@ export function CalendarPage() {
     }
     void load(queryDays, queryStart);
   }, [queryDays, queryStart, today, load, entriesFresh]);
+
+  // An episode logged or unticked in the title panel changes its entry's
+  // watched tick, which the window on screen was answered without (#993).
+  useOnTitleClose(({ wrote }) => {
+    if (wrote) void load(queryDays, queryStart, true);
+  });
 
   // The day list belongs to one month cell; leaving that grid — by paging
   // months or switching view — leaves it behind too.

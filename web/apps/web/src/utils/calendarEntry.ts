@@ -59,3 +59,32 @@ export function calendarEntryTime(entry: CalendarEntry): string | null {
   const at = new Date(entry.airsAt);
   return Number.isNaN(at.getTime()) ? null : at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
+
+/** "Today", "Tomorrow", or the weekday and date. */
+export function calendarDayLabel(day: Date, now = new Date()): string {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((day.getTime() - today.getTime()) / 86_400_000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  if (Number.isNaN(diff)) return "Date unknown";
+  return day.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+
+/**
+ * The next thing on the calendar not yet watched, from today on, or null —
+ * the Shelf's lead when nothing is in progress and the watchlist is empty.
+ */
+export function nextAiring(entries: readonly CalendarEntry[], now = new Date()): CalendarEntry | null {
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  let best: { entry: CalendarEntry; time: number } | null = null;
+  for (const entry of entries) {
+    if (entry.watched) continue;
+    const day = calendarEntryDay(entry).getTime();
+    if (Number.isNaN(day) || day < startOfToday) continue;
+    // The instant where one is known, so two the same day keep their order.
+    const at = entry.airsAt ? new Date(entry.airsAt).getTime() : day;
+    const time = Number.isNaN(at) ? day : at;
+    if (!best || time < best.time) best = { entry, time };
+  }
+  return best?.entry ?? null;
+}

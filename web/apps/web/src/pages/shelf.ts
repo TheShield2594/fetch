@@ -71,6 +71,15 @@ export const metaLine = (...parts: (string | null | undefined | false)[]): strin
   parts.filter((part): part is string => typeof part === "string" && part.length > 0).join(" · ");
 
 /**
+ * An entry's run without the kind that leads it — "S3 E4 · 42 min left" for
+ * "Show · S3 E4 · 42 min left". The Shelf's hero has the room to show the
+ * picture, which says the kind well enough, and the run is the line under the
+ * title there. Every builder below puts the kind first, so that is what goes.
+ */
+export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string =>
+  entry.meta.split(" · ").slice(1).join(" · ");
+
+/**
  * An ISO timestamp as epoch ms, or null when it is missing or unparseable.
  *
  * Null rather than `NaN`, because `NaN` compares false against everything and

@@ -5,6 +5,7 @@ import { useHorizontalScroll } from "../carousel-utils";
 import { Poster } from "../Poster";
 import { ScrollArrows } from "../ScrollArrows";
 import {
+  calendarDayLabel as dayLabel,
   calendarEntryBadge,
   calendarEntryDay,
   calendarEntryKey,
@@ -13,16 +14,6 @@ import {
 } from "../../utils/calendarEntry";
 import { openWithTransition } from "../../utils/viewTransition";
 import { useClockBoundary } from "../../hooks/useClockBoundary";
-
-/** "Today", "Tomorrow", or the weekday and date. */
-function dayLabel(day: Date, now = new Date()): string {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const diff = Math.round((day.getTime() - today.getTime()) / 86_400_000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Tomorrow";
-  if (Number.isNaN(diff)) return "Date unknown";
-  return day.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-}
 
 function UpcomingCard({ entry, onOpen }: { entry: CalendarEntry; onOpen: () => void }) {
   const artRef = useRef<HTMLDivElement>(null);

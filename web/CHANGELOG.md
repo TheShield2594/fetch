@@ -12,6 +12,18 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+### Added
+
+- **The Shelf opens on a hero.** What you're part-way through now fills a full-width band with its backdrop, where you are ("S3 E4 · 42 min left"), the progress ruler, Mark watched and Details; with nothing in progress it leads with a title from your watchlist, or the next thing airing ([#1082](https://github.com/TheShield2594/fetch/issues/1082)).
+- **Cards say what you've done with a title, and act on it without opening it.** Shelf, Discover and Search cards carry a watched tick and an in-list mark, and offer add to watchlist, mark watched and rate: on hover or keyboard focus with a pointer, or a long press on touch, which opens a sheet without also opening the title ([#1089](https://github.com/TheShield2594/fetch/issues/1089)).
+
+### Fixed
+
+- **The setup wizard picks up where it was left.** A reload, a crash or a closed tab part-way through the first run reopens it at the step it reached, instead of dropping the artwork, history and TV steps once the admin exists. "Finish later" closes it and leaves a "Finish setting up" card on the Shelf, and the Trakt panel notices a sign-in finished in another tab without a reload ([#979](https://github.com/TheShield2594/fetch/issues/979)).
+- **Logging, checking out or deleting a watch in the title panel updates the episode ticks** and the season's progress ruler, instead of leaving the episode unticked until the panel is reopened ([#986](https://github.com/TheShield2594/fetch/issues/986)).
+- **Unticking an episode can be undone.** The toast's Undo puts every removed play back with its date, play count and note, and an episode played more than once asks first ("Remove all 3 plays of this episode?"). `DELETE` of an episode's watch now answers with the plays it removed, `GET /series/:id/watched-episodes` says how many times each was played, and `POST /watch` takes an optional `plays` ([#987](https://github.com/TheShield2594/fetch/issues/987)).
+- **History, Calendar, Search and Lists refresh after the title panel changes something**: history rows and paging, calendar ticks, the lists a search result is on, and a list's items, counts and covers ([#993](https://github.com/TheShield2594/fetch/issues/993)).
+
 ## [1.9.7] - 2026-11-30
 
 The website now ships with the TV app under one version: this release follows

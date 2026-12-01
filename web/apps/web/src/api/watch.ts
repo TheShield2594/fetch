@@ -9,6 +9,7 @@ import type {
   DetailedWatchStats,
   PlaybackProgress,
   EpisodeInfo,
+  RemovedEpisodePlay,
   ScrobbleSession,
   WatchEvent,
   WatchStats,
@@ -106,8 +107,13 @@ export const watchApi = {
       when ? { method: "POST", body: JSON.stringify(when) } : { method: "POST" }
     );
   },
+  /**
+   * Deletes every play of the episode, and answers with what it deleted so the
+   * caller can offer to put it back. `removed` is absent from an older API,
+   * which answered 204.
+   */
   unmarkEpisodeWatched(imdbId: string, seasonNumber: number, episodeNumber: number) {
-    return request<void>(
+    return request<{ removed?: RemovedEpisodePlay[] | undefined } | undefined>(
       `/series/${encodeURIComponent(imdbId)}/season/${seasonNumber}/episode/${episodeNumber}/watch`,
       { method: "DELETE" }
     );
@@ -146,7 +152,7 @@ export const watchApi = {
       body: JSON.stringify({ note }),
     });
   },
-  logWatch(payload: { type: "movie" | "episode"; imdbId: string; seriesImdbId?: string | undefined; season?: number | undefined; episode?: number | undefined; watchedAt: string; dateUnknown?: boolean | undefined; note?: string | null | undefined }) {
+  logWatch(payload: { type: "movie" | "episode"; imdbId: string; seriesImdbId?: string | undefined; season?: number | undefined; episode?: number | undefined; watchedAt: string; dateUnknown?: boolean | undefined; note?: string | null | undefined; plays?: number | undefined }) {
     return request<{ watchEvent: { id: string } }>("/watch", { method: "POST", body: JSON.stringify(payload) });
   },
   // Check-in

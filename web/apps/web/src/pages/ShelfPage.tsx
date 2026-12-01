@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import {
   api,
   ApiError,
+  type CalendarEntry,
   type CatalogList,
   type CheckIn,
   type ListItemWithMeta,
@@ -15,12 +16,19 @@ import { useOnTitleClose, useTitlePanel } from "../components/media-detail/title
 import { LoadErrorBanner } from "../components/LoadErrorBanner";
 import { SectionError } from "../components/SectionError";
 import { UpNextCard, type UpNextItem } from "../components/UpNextCard";
+import { ShelfHero } from "../components/ShelfHero";
+import { type CardActionsConfig, useCardActions } from "../components/CardQuickActions";
+import { ProgressRuler } from "../components/ProgressRuler";
+import { useListMembership } from "../hooks/useListMembership";
+import { agendaWindow } from "../utils/calendarDate";
+import { calendarDayLabel, calendarEntryDay, calendarEntryLabel, nextAiring } from "../utils/calendarEntry";
 import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { SelectField } from "../components/SelectField";
 import { SECTION_TITLE } from "../components/typography";
 import { EmptyState } from "../components/EmptyState";
 import { ShelfStarter } from "../components/ShelfStarter";
 import { PageFrame, PageHeader } from "../components/PageFrame";
+import { FinishSetupCard } from "../components/setup/FinishSetupCard";
 import { useCachedState } from "../hooks/useCachedState";
 import { allFresh, invalidate } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
@@ -35,6 +43,7 @@ import {
   buildShelf,
   countByKind,
   isResumedNextEpisode,
+  metaWithoutKind,
   ratingKey,
   shelfEntryFromPlayback,
   shelfEntryFromSeriesProgress,
@@ -44,6 +53,7 @@ import {
   SHELF_SORTS,
   type ShelfEntry,
   type ShelfFilter,
+  type ShelfRuler,
   type ShelfSort,
 } from "./shelf";
 import { PosterGrid } from "../components/PosterGrid";
@@ -82,6 +92,15 @@ const LISTS_CACHE_KEY = "shelf:lists";
 const CHECKIN_CACHE_KEY = "dash:checkin";
 /** Under `dash:` so a watch logged anywhere drops it (`invalidatedCachePrefixes`). */
 const LAST_EVENT_CACHE_KEY = "dash:last-event";
+/**
+ * Every title ever watched, for the library's watched marks — Discover's
+ * answer to the same question, under its key. Best-effort and not one of the
+ * opening keys: an API from before `/watch/titles` would otherwise make every
+ * visit reload the whole page to ask it again.
+ */
+const WATCHED_TITLES_CACHE_KEY = "dash:watched-titles";
+/** Discover's "Coming up", read for the hero's last fallback: the next thing airing. */
+const CALENDAR_CACHE_KEY = "dash:calendar";
 /**
  * Everything the opening load answers. All fresh and the mount asks for none
  * of it again (#976) — coming back to the Shelf from another page a few seconds
@@ -174,14 +193,11 @@ function ShelfSkeleton() {
     <div className="mt-6 flex flex-col gap-7" role="status" aria-busy="true">
       <span className="sr-only">Loading your shelf…</span>
       <div aria-hidden="true">
-        <div className="skeleton mb-3 h-6 w-28 rounded" />
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
-          <div className="skeleton aspect-video w-full rounded-2xl lg:w-[min(30rem,50%)] lg:flex-none" />
-          <div className="hidden min-w-0 gap-3 overflow-hidden sm:flex lg:flex-1">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="skeleton aspect-video w-[15rem] flex-none rounded-2xl" />
-            ))}
-          </div>
+        <div className="skeleton min-h-[17rem] rounded-3xl sm:min-h-[19rem] lg:min-h-[21rem]" />
+        <div className="mt-3 hidden min-w-0 gap-3 overflow-hidden sm:flex">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="skeleton aspect-video w-[15rem] flex-none rounded-2xl" />
+          ))}
         </div>
       </div>
       <div aria-hidden="true">
@@ -202,19 +218,33 @@ function ShelfSkeleton() {
  * One cell of the library: the shared poster card, with the kind as the first
  * token of its meta run rather than a badge over the art — the same cell for
  * shows and films, so the run underneath is where they differ.
+ *
+ * It carries what the library knows about the title: the watched tick, the
+ * lists it is in, the ruler when it is part-watched (a narrowed library keeps
+ * those in the grid rather than pinned above), and the quick actions — the
+ * hover cluster and the long-press sheet.
  */
 function ShelfCell({
   entry,
   eager,
   myRating,
+  watched,
+  inLists,
+  ruler,
+  actions,
   onOpen,
 }: {
   entry: ShelfEntry;
   eager: boolean;
   /** Shown while the library is sorted by it, so the order has its reason beside it. */
   myRating: number | null;
+  watched: boolean;
+  inLists: readonly string[];
+  ruler: ShelfRuler | null;
+  actions: CardActionsConfig | null;
   onOpen: () => void;
 }) {
+  const quick = useCardActions(actions);
   return (
     <PosterCard
       poster={entry.art}
@@ -224,7 +254,55 @@ function ShelfCell({
       eager={eager}
       meta={entry.meta}
       rating={myRating != null ? { source: "mine", value: myRating } : null}
-    />
+      watched={watched}
+      inLists={inLists}
+      progress={
+        ruler ? (
+          <ProgressRuler
+            value={ruler.value}
+            total={ruler.total}
+            partial={ruler.partial}
+            discrete={ruler.discrete}
+            label={ruler.label}
+            onArt
+          />
+        ) : undefined
+      }
+      actions={quick.cluster}
+      onLongPress={quick.onLongPress}
+    >
+      {quick.overlays}
+    </PosterCard>
+  );
+}
+
+/**
+ * The hero for a title from the watchlist, when nothing is in progress: its
+ * "Mark watched" is the cards' own, so a film asks when, as everywhere.
+ */
+function WatchlistHero({ entry, actions, onOpen }: { entry: ShelfEntry; actions: CardActionsConfig; onOpen: () => void }) {
+  const quick = useCardActions(actions);
+  const film = entry.kind === "film";
+  return (
+    <>
+      <ShelfHero
+        kicker="From your watchlist"
+        kickerId="shelf-hero"
+        title={entry.title}
+        art={entry.item?.background ?? entry.art}
+        artIsBackdrop={!!entry.item?.background}
+        meta={entry.meta}
+        action={{
+          text: "Mark watched",
+          label: film ? `Mark ${entry.title} watched` : `Mark the next episode of ${entry.title} watched`,
+          onClick: quick.markWatched,
+          busy: quick.marking,
+          icon: "check",
+        }}
+        onDetails={onOpen}
+      />
+      {quick.overlays}
+    </>
   );
 }
 
@@ -254,6 +332,8 @@ export function ShelfPage() {
   const [playback, setPlayback] = useCachedState<PlaybackProgress[]>(PLAYBACK_CACHE_KEY, []);
   const [checkin, setCheckin] = useCachedState<CheckIn | null>(CHECKIN_CACHE_KEY, null);
   const [lastEvent, setLastEvent] = useCachedState<WatchEvent | null>(LAST_EVENT_CACHE_KEY, null);
+  const [watchedTitles, setWatchedTitles] = useCachedState<string[]>(WATCHED_TITLES_CACHE_KEY, []);
+  const [calendar, setCalendar] = useCachedState<CalendarEntry[]>(CALENDAR_CACHE_KEY, []);
 
   const [loading, setLoading] = useState(!itemsMeta.hadCachedValue);
   const [error, setError] = useState<string | null>(null);
@@ -290,13 +370,16 @@ export function ShelfPage() {
           failed.push(key);
           return fallback;
         });
-      const [lists, library, progressRes, checkinRes, historyRes, playbackRes] = await Promise.all([
+      const [lists, library, progressRes, checkinRes, historyRes, playbackRes, watchedRes] = await Promise.all([
         api.getLists(signal),
         getLibrary(signal),
         optional(PROGRESS_CACHE_KEY, api.getSeriesProgress(signal), [] as SeriesProgress[]),
         optional(CHECKIN_CACHE_KEY, api.getCheckin(signal), { checkin: null }),
         optional(LAST_EVENT_CACHE_KEY, api.getWatchHistory(1, 0, { signal }), [] as WatchEvent[]),
         optional(PLAYBACK_CACHE_KEY, api.getPlayback(signal), { playback: [] as PlaybackProgress[] }),
+        // The watched marks. A failure costs the marks, not the page, and
+        // isn't written as an answer (see WATCHED_TITLES_CACHE_KEY).
+        api.getWatchedTitles(signal).catch(() => null),
       ]);
 
       if (loadAbortRef.current !== controller) return;
@@ -309,6 +392,7 @@ export function ShelfPage() {
       setCheckin(checkinRes.checkin);
       setLastEvent(historyRes[0] ?? null);
       setPlayback(playbackRes.playback ?? []);
+      if (watchedRes) setWatchedTitles([...watchedRes.movies, ...watchedRes.series]);
       // The setters wrote the stand-ins through; drop those entries so the keys
       // read as missing. What is on screen stays — an empty read is ignored by
       // the subscribers (see useCachedState). Exact keys: none of these is a
@@ -322,7 +406,7 @@ export function ShelfPage() {
     } finally {
       if (loadAbortRef.current === controller) setLoading(false);
     }
-  }, [setItems, setLists, setProgress, setPlayback, setCheckin, setLastEvent]);
+  }, [setItems, setLists, setProgress, setPlayback, setCheckin, setLastEvent, setWatchedTitles]);
 
   useEffect(() => {
     if (allFresh(OPENING_LOAD_KEYS)) return;
@@ -410,6 +494,31 @@ export function ShelfPage() {
 
   const shelf = useMemo(() => buildShelf(items), [items]);
 
+  /* ── The marks, and the hero's fallback ── */
+
+  const watchlistList = useMemo(() => lists.find((l) => l.kind === "watchlist") ?? null, [lists]);
+  const listNames = useMemo(() => new Map(lists.map((l) => [l.id, l.name])), [lists]);
+  const watchedSet = useMemo(() => new Set(watchedTitles), [watchedTitles]);
+  const hasLead = !narrowed && (visibleContinue.length > 0 || visibleInProgress.length > 0);
+  // With nothing in progress the hero leads with the newest title on the
+  // watchlist not yet watched — under the kind filter, like the rest.
+  const watchlistPick = useMemo(() => {
+    if (hasLead || narrowed || !watchlistList) return null;
+    return (
+      applyShelfFilter(shelf, filter).find(
+        (entry) => entry.lists.includes(watchlistList.id) && !!entry.item && !watchedSet.has(entry.item.imdbId)
+      ) ?? null
+    );
+  }, [hasLead, narrowed, watchlistList, shelf, filter, watchedSet]);
+  // And with nothing on the watchlist either, the next thing airing.
+  const airing = useMemo(() => {
+    if (hasLead || narrowed || watchlistPick) return null;
+    const next = nextAiring(calendar);
+    if (!next) return null;
+    const kind = next.kind === "movie" ? "film" : "show";
+    return filter === "all" || filter === kind ? next : null;
+  }, [hasLead, narrowed, watchlistPick, calendar, filter]);
+
   /*
    * Everything the page can render, which is not the same as `shelf`.
    *
@@ -449,9 +558,36 @@ export function ShelfPage() {
       const wanted = genre.toLowerCase();
       ofKind = ofKind.filter((entry) => entry.item?.genres.some((g) => g.toLowerCase() === wanted));
     }
+    // The hero's watchlist pick stays in the grid as well: it is a suggestion
+    // drawn from the library, not something pinned out of it, and a title
+    // added to the watchlist from its card would otherwise jump out of the
+    // grid and into the band under the pointer.
     const unpinned = narrowed ? ofKind : ofKind.filter((entry) => !inProgressKeys.has(entry.key));
     return sortShelf(unpinned, sort, ratings ?? undefined);
   }, [shelf, filter, genre, listParam, narrowed, inProgressKeys, sort, ratings]);
+
+  // The ruler for a part-watched title, for a narrowed library, which keeps
+  // those in the grid. Unnarrowed they are pinned above and never reach it.
+  const rulers = useMemo(() => {
+    const byKey = new Map<string, ShelfRuler>();
+    for (const entry of [...continueWatching, ...inProgress]) if (entry.ruler) byKey.set(entry.key, entry.ruler);
+    return byKey;
+  }, [continueWatching, inProgress]);
+
+  // The next thing airing, asked for only when the hero would otherwise have
+  // nothing to lead with — and only once a visit. Discover's "Coming up" asks
+  // the same question under the same key, so often it is already here.
+  const calendarAsked = useRef(false);
+  const wantsCalendar = loaded && !loading && !hasLead && !narrowed && !watchlistPick && calendar.length === 0;
+  useEffect(() => {
+    if (!wantsCalendar || calendarAsked.current) return;
+    calendarAsked.current = true;
+    const range = agendaWindow(14);
+    void api
+      .getCalendar(range.days, range.start)
+      .then((res) => setCalendar(res.calendar ?? []))
+      .catch(() => undefined);
+  }, [wantsCalendar, setCalendar]);
 
   // An imported Letterboxd collection can carry thousands of rows, and the
   // cost is the DOM nodes rather than the fetch: past a few hundred titles only
@@ -463,6 +599,72 @@ export function ShelfPage() {
 
   const openEntry = (entry: ShelfEntry) => {
     if (entry.item) openTitle(entry.item);
+  };
+
+  // One instance for every card, so a pending add is pending on all of them.
+  const membership = useListMembership(showToast);
+
+  /**
+   * A card's watchlist toggle, written into the library the grid is built
+   * from: a row in, or the row out. Taking the last list away takes the title
+   * off the shelf, which is true — and the toast's Undo puts it back.
+   */
+  // A row taken out, kept so that its Undo (or a failed removal) puts back the
+  // same row, in the same place in "Recently added", rather than a new one.
+  const removedRows = useRef(new Map<string, ListItemWithMeta>());
+  const setWatchlistMember = useCallback(
+    (entry: ShelfEntry, listId: string, member: boolean) => {
+      const title = entry.item;
+      if (!title) return;
+      const rowKey = `${listId}:${title.type}:${title.imdbId}`;
+      const isRow = (row: ListItemWithMeta) => row.listId === listId && row.type === title.type && row.imdbId === title.imdbId;
+      setItems((prev) => {
+        const existing = prev.find(isRow);
+        const without = prev.filter((row) => !isRow(row));
+        if (!member) {
+          if (existing) removedRows.current.set(rowKey, existing);
+          return without;
+        }
+        const row: ListItemWithMeta = removedRows.current.get(rowKey) ?? {
+          listId,
+          type: title.type,
+          imdbId: title.imdbId,
+          addedAt: new Date().toISOString(),
+          title: title.name,
+          metadata: { name: title.name, poster: title.poster, year: title.year, genres: title.genres, rating: title.rating },
+        };
+        return [row, ...without];
+      });
+    },
+    [setItems]
+  );
+
+  /** A watch logged from a card: the tick goes on, and a show may now be Up next. */
+  const markedWatched = useCallback(
+    (imdbId: string, type: string) => {
+      setWatchedTitles((prev) => (prev.includes(imdbId) ? prev : [...prev, imdbId]));
+      if (type === "series") void refreshProgress();
+    },
+    [setWatchedTitles, refreshProgress]
+  );
+
+  const cardActions = (entry: ShelfEntry): CardActionsConfig | null => {
+    const title = entry.item;
+    if (!title) return null;
+    return {
+      title: { type: title.type, imdbId: title.imdbId, name: entry.title },
+      watchlist: watchlistList
+        ? {
+            list: watchlistList,
+            member: entry.lists.includes(watchlistList.id),
+            onChange: (member) => setWatchlistMember(entry, watchlistList.id, member),
+          }
+        : null,
+      watched: watchedSet.has(title.imdbId),
+      onWatched: () => markedWatched(title.imdbId, title.type),
+      onOpen: () => openEntry(entry),
+      membership,
+    };
   };
 
   /**
@@ -659,6 +861,8 @@ export function ShelfPage() {
 
       {error && !failedEmpty && <LoadErrorBanner message={error} onRetry={() => void load()} />}
 
+      <FinishSetupCard />
+
       {!showStarter && !failedEmpty && (
         <SegmentedControl
           label="Filter the shelf by kind"
@@ -734,44 +938,102 @@ export function ShelfPage() {
         <div className="content-in mt-6 flex flex-col gap-7">
           {leadItem && (
             <section aria-labelledby="shelf-up-next">
-              <h2 id="shelf-up-next" className={`${SECTION_TITLE} mb-3`} style={{ color: "var(--text)" }}>
-                Up next
-              </h2>
               {/*
-               * One lead, then a rail.
+               * The hero, then a rail.
                *
                * The lead is the most recent thing you were in the middle of,
-               * drawn large — the page's entry point, which nine equal cards
-               * didn't have. The rest are compact cards in one horizontal row
-               * at every width: a wrapping grid of them pushed the library a
-               * screen and a half down. From `lg` the rail sits beside the
-               * lead rather than under it, which is what keeps the library's
-               * first row on a 1440×900 screen.
+               * across the full width of the page (#1082) — where you are in
+               * it, the ruler, "Mark watched" and "Details". The rest are
+               * compact cards in one horizontal row under it at every width:
+               * a wrapping grid of them pushed the library a screen and a half
+               * down.
                *
-               * The rail bleeds to the screen edge on a phone (the negative
-               * margin) so its last card doesn't stop a gutter short.
+               * Keyed on the item, so when the lead is finished and the next
+               * thing moves up, it slides into the place rather than the band
+               * being redrawn under you.
                */}
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
-                {/* Keyed on the item, so when the lead is finished and the next
-                    thing moves up, it slides into the place rather than the
-                    row being redrawn under you. */}
-                <div key={leadItem.key} className="card-advance w-full lg:w-[min(30rem,50%)] lg:flex-none">
-                  <UpNextCard item={leadItem} lead eager onOpen={() => openEntry(leadItem.entry)} />
-                </div>
-                {railItems.length > 0 && (
-                  <div
-                    role="list"
-                    aria-label="More to pick up"
-                    className="scrollbar-hide -mx-5 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0 lg:flex-1"
-                  >
-                    {railItems.map((item, index) => (
-                      <div role="listitem" key={item.key} className="flex-none">
-                        <UpNextCard item={item} lead={false} eager={index < 3} onOpen={() => openEntry(item.entry)} />
-                      </div>
-                    ))}
-                  </div>
-                )}
+              <div key={leadItem.key} className="card-advance">
+                <ShelfHero
+                  kicker="Up next"
+                  kickerId="shelf-up-next"
+                  title={leadItem.entry.title}
+                  art={leadItem.entry.item?.background ?? leadItem.entry.art}
+                  artIsBackdrop={!!leadItem.entry.item?.background}
+                  meta={metaWithoutKind(leadItem.entry)}
+                  ruler={leadItem.entry.ruler}
+                  action={
+                    leadItem.action
+                      ? {
+                          text: "Mark watched",
+                          label: leadItem.action.label,
+                          onClick: leadItem.action.onClick,
+                          busy: leadItem.action.busy,
+                          icon: "check",
+                        }
+                      : undefined
+                  }
+                  onDetails={() => openEntry(leadItem.entry)}
+                  dismiss={leadItem.dismiss}
+                />
               </div>
+              {/* The rail bleeds to the screen edge on a phone (the negative
+                  margin) so its last card doesn't stop a gutter short. */}
+              {railItems.length > 0 && (
+                <div
+                  role="list"
+                  aria-label="More to pick up"
+                  className="scrollbar-hide -mx-5 mt-3 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0"
+                >
+                  {railItems.map((item, index) => (
+                    <div role="listitem" key={item.key} className="flex-none">
+                      <UpNextCard item={item} lead={false} eager={index < 3} onOpen={() => openEntry(item.entry)} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Nothing in progress: the hero leads with the next best thing. */}
+          {!leadItem && watchlistPick && (
+            <section aria-labelledby="shelf-hero" key={watchlistPick.key} className="card-advance">
+              <WatchlistHero
+                entry={watchlistPick}
+                actions={cardActions(watchlistPick)!}
+                onOpen={() => openEntry(watchlistPick)}
+              />
+            </section>
+          )}
+          {!leadItem && !watchlistPick && airing && (
+            <section aria-labelledby="shelf-hero">
+              <ShelfHero
+                kicker="Airing next"
+                kickerId="shelf-hero"
+                title={airing.seriesName}
+                art={airing.backdrop ?? airing.still ?? airing.poster}
+                artIsBackdrop={!!(airing.backdrop ?? airing.still)}
+                meta={
+                  airing.kind === "movie"
+                    ? `Film · ${calendarDayLabel(calendarEntryDay(airing))}`
+                    : `${calendarEntryLabel(airing, { withName: false })} · ${calendarDayLabel(calendarEntryDay(airing))}`
+                }
+                onDetails={() =>
+                  openTitle({
+                    imdbId: airing.seriesImdbId,
+                    type: airing.kind === "movie" ? "movie" : "series",
+                    name: airing.seriesName,
+                    year: null,
+                    poster: airing.poster,
+                    description: null,
+                    genres: [],
+                    rating: null,
+                    inWatchlist: false,
+                    inCollection: false,
+                    lists: [],
+                    background: airing.backdrop,
+                  })
+                }
+              />
             </section>
           )}
 
@@ -871,6 +1133,16 @@ export function ShelfPage() {
                     entry={entry}
                     eager={windowed.start + index < 7}
                     myRating={sort === "rating" ? (ratings?.get(entry.key) ?? null) : null}
+                    watched={!!entry.item && watchedSet.has(entry.item.imdbId)}
+                    // On one list's own view, saying it is in that list is
+                    // only the obvious.
+                    inLists={
+                      listParam
+                        ? []
+                        : entry.lists.map((id) => listNames.get(id)).filter((name): name is string => !!name)
+                    }
+                    ruler={rulers.get(entry.key) ?? null}
+                    actions={cardActions(entry)}
                     onOpen={() => openEntry(entry)}
                   />
                 ))}

@@ -139,6 +139,17 @@ describe("watch routes", () => {
       expect(response.statusCode).toBe(400);
       expect(response.json().error).toMatch(/at most 2,000 characters/);
     });
+
+    it.each([0, 1.5, "2", 1_001])("rejects a play count of %s", async (plays) => {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: { type: "movie", imdbId: "tt1", plays },
+      });
+      expect(response.statusCode).toBe(400);
+      expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
+    });
   });
 
   describe("POST /watch — success", () => {
@@ -187,6 +198,23 @@ describe("watch routes", () => {
       const response = await app.inject({ method: "POST", url: "/watch", payload: { type: "movie", imdbId: "tt1" } });
 
       expect(response.json().watchEvent.traktHistoryId).toBe("123456789012345");
+    });
+
+    it("passes a play count through, for an Undo putting back a row played more than once", async () => {
+      watchEventMock.recordWatchEvent.mockResolvedValue({
+        watchEvent: { id: EVENT_ID, traktHistoryId: null },
+        wasCreated: true,
+      });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: { type: "episode", imdbId: "tt1", season: 1, episode: 2, watchedAt: "2024-01-01T20:00:00.000Z", plays: 3 },
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(watchEventMock.recordWatchEvent).toHaveBeenCalledWith(expect.objectContaining({ plays: 3 }));
     });
   });
 

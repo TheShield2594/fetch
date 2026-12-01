@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
@@ -38,6 +38,29 @@ vi.mock("../components/MediaDetailPanel", () => ({
     panelHistoryLoading: false,
   }),
 }));
+
+// The real panel plumbing, with every mounted close handler in hand (the index
+// and an open list each have one), so a case can close a panel that wrote.
+type CloseHandler = { current: (event: { wrote: boolean; titles: unknown[] }) => void };
+const titleClose = vi.hoisted(() => ({ handlers: new Set<CloseHandler>() }));
+vi.mock("../components/media-detail/titlePanel", async (importOriginal) => {
+  const { useEffect, useRef } = await import("react");
+  return {
+    ...(await importOriginal<typeof import("../components/media-detail/titlePanel")>()),
+    useOnTitleClose: (handler: CloseHandler["current"]) => {
+      const ref = useRef(handler);
+      ref.current = handler;
+      useEffect(() => {
+        titleClose.handlers.add(ref);
+        return () => { titleClose.handlers.delete(ref); };
+      }, []);
+    },
+  };
+});
+const closeTitlePanel = (wrote: boolean) =>
+  act(() => {
+    for (const handler of titleClose.handlers) handler.current({ wrote, titles: [] });
+  });
 
 const { api } = await import("../api");
 const getLists = vi.mocked(api.getLists);
@@ -95,6 +118,34 @@ beforeEach(() => {
   getListItems.mockImplementation(async (listId: string) => ({
     items: listId === WATCHLIST.id ? [itemIn(WATCHLIST, "Alien")] : [itemIn(SCIFI, "Solaris")],
   }));
+});
+
+describe("ListsPage after the title panel closes", () => {
+  it("drops a title the panel took off the open list, and moves the list's count", async () => {
+    renderPage(`/lists?list=${SCIFI.id}`);
+    expect(await screen.findByText("Solaris")).toBeInTheDocument();
+
+    getListItems.mockResolvedValue({ items: [] });
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, itemCount: 0 }] });
+    const listCalls = getLists.mock.calls.length;
+    closeTitlePanel(true);
+
+    await waitFor(() => expect(screen.queryByText("Solaris")).not.toBeInTheDocument());
+    // The index's counts and covers, read again for when the reader goes back.
+    expect(getLists.mock.calls.length).toBeGreaterThan(listCalls);
+  });
+
+  it("leaves the list alone when the panel only looked", async () => {
+    renderPage(`/lists?list=${SCIFI.id}`);
+    expect(await screen.findByText("Solaris")).toBeInTheDocument();
+    const itemCalls = getListItems.mock.calls.length;
+    const listCalls = getLists.mock.calls.length;
+
+    closeTitlePanel(false);
+
+    expect(getListItems.mock.calls.length).toBe(itemCalls);
+    expect(getLists.mock.calls.length).toBe(listCalls);
+  });
 });
 
 describe("ListsPage selection in the URL", () => {

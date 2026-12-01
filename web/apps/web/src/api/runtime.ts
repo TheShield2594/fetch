@@ -311,11 +311,22 @@ export async function clearQueuedWrites(): Promise<void> {
  * saved stays on screen as saved until the panel is closed and reopened, which
  * is the one outcome worse than saying nothing.
  *
+ * It is also raised for writes that did land, by `markWatchStateStale` below:
+ * a watch logged, checked out or deleted from the title panel's own controls
+ * changes the same ticks, and the season list holding them is not told any
+ * other way (#986). Either way it means one thing — what you hold about watch
+ * state may no longer be true; ask the server.
+ *
  * Same shape as `fetch:unauthorized` and `fetch:profile-locked` above:
  * a bare window event, because the surfaces that care are scattered and none of
  * them is an ancestor of the others.
  */
 export const WATCH_STATE_STALE_EVENT = "fetch:watch-state-stale";
+
+/** Tells every surface showing watch state to re-read it — see `WATCH_STATE_STALE_EVENT`. */
+export function markWatchStateStale(): void {
+  window.dispatchEvent(new Event(WATCH_STATE_STALE_EVENT));
+}
 
 /** What the worker reports back once it has drained the queue (see sw.js). */
 export type QueuedWritesReplayed = {
@@ -351,7 +362,7 @@ export function onQueuedWritesReplayed(onReplayed: (summary: QueuedWritesReplaye
       replayed: typeof data.replayed === "number" ? data.replayed : 0,
       rejected: typeof data.rejected === "number" ? data.rejected : 0,
     };
-    if (summary.rejected > 0) window.dispatchEvent(new Event(WATCH_STATE_STALE_EVENT));
+    if (summary.rejected > 0) markWatchStateStale();
     onReplayed(summary);
   };
 

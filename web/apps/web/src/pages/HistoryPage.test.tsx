@@ -26,9 +26,14 @@ vi.mock("../api", async (importOriginal) => {
 // needs from it is the opener, hoisted so a case can assert that a row did —
 // or did *not* — open a title.
 const openTitle = vi.hoisted(() => vi.fn());
+// The page's close handler, so a case can close a panel that wrote.
+const titleClose = vi.hoisted(() => ({ current: null as ((event: { wrote: boolean }) => void) | null }));
 
 vi.mock("../components/media-detail/titlePanel", () => ({
   useTitlePanel: () => ({ openTitle, current: null }),
+  useOnTitleClose: (handler: (event: { wrote: boolean }) => void) => {
+    titleClose.current = handler;
+  },
 }));
 
 const { api } = await import("../api");
@@ -95,6 +100,24 @@ beforeEach(() => {
 });
 
 describe("HistoryPage", () => {
+  it("reloads its rows after the title panel wrote, and not after it was only looked at", async () => {
+    renderPage();
+    await screen.findByText("Alien");
+    const calls = getWatchHistory.mock.calls.length;
+
+    act(() => titleClose.current?.({ wrote: false }));
+    expect(getWatchHistory.mock.calls.length).toBe(calls);
+
+    // The watch of Alien was deleted in the panel.
+    getWatchHistory.mockResolvedValue([SOLARIS]);
+    act(() => titleClose.current?.({ wrote: true }));
+
+    await waitFor(() => expect(screen.queryByText("Alien")).not.toBeInTheDocument());
+    expect(screen.getByText("Solaris")).toBeInTheDocument();
+    // From the top: offsets counted from the stale rows mean nothing now.
+    expect(getWatchHistory).toHaveBeenLastCalledWith(25, 0, expect.anything());
+  });
+
   it("asks the server for the filtered type rather than filtering the loaded page", async () => {
     const user = userEvent.setup();
     renderPage();

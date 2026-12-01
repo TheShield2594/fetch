@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { TrendingMeta, WatchEvent } from "../api";
@@ -34,6 +35,7 @@ vi.mock("../api", async (importOriginal) => {
       getCalendar: vi.fn(),
       endCheckin: vi.fn(),
       markNextEpisodeWatched: vi.fn(),
+      addToList: vi.fn(),
     },
   };
 });
@@ -124,6 +126,35 @@ describe("Discover's seen filter", () => {
     await waitFor(() => expect(api.getWatchedTitles).toHaveBeenCalled());
     expect(anyCardFor(OLD_FILM.name)).toHaveLength(0);
     expect(anyCardFor(OLD_SHOW.name)).toHaveLength(0);
+  });
+
+  // #1089: a rail card says it is on the watchlist, and can be put there
+  // without opening it.
+  it("marks rail cards on the watchlist, and adds one from its quick actions", async () => {
+    const user = userEvent.setup();
+    const extra = film("Second Feature");
+    vi.mocked(api.getTrending).mockImplementation(async (type) => ({
+      metas: type === "movie" ? [NEW_FILM, extra] : [NEW_SHOW],
+    }) as never);
+    vi.mocked(api.getLists).mockResolvedValue({
+      lists: [{ id: "wl", name: "Watchlist", kind: "watchlist", itemCount: 1 }],
+    });
+    vi.mocked(api.getListItems).mockResolvedValue({
+      items: [{ listId: "wl", type: "series", imdbId: NEW_SHOW.id, addedAt: "2026-11-01T00:00:00.000Z", metadata: { name: NEW_SHOW.name, poster: null, year: null, genres: [], rating: null } }],
+    });
+    vi.mocked(api.addToList).mockResolvedValue(undefined);
+    renderDiscover();
+
+    // In the trending rail, and in the watchlist's own.
+    const [showCard] = await screen.findAllByRole("button", { name: `View details for ${NEW_SHOW.name}` });
+    const showCell = showCard!.parentElement!;
+    expect(await within(showCell).findByText("In Watchlist")).toBeInTheDocument();
+
+    const actions = await screen.findByRole("group", { name: `Quick actions for ${extra.name}` });
+    await user.click(within(actions).getByRole("button", { name: `Add ${extra.name} to Watchlist` }));
+    await waitFor(() =>
+      expect(api.addToList).toHaveBeenCalledWith("wl", { type: "movie", imdbId: extra.id, title: extra.name })
+    );
   });
 
   it("falls back to recent history when the API has no /watch/titles", async () => {

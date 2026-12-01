@@ -90,7 +90,11 @@ describe("DELETE /series/:imdbId/season/:s/episode/:e/watch", () => {
       url: `/series/${SOPRANOS}/season/2/episode/7/watch`,
     });
 
-    expect(response.statusCode).toBe(204);
+    // Answers with what it removed, for the client's Undo.
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      removed: [{ watchedAt: expect.any(String), dateUnknown: false, plays: 1, note: null }],
+    });
     expect(await progress()).toMatchObject({ lastSeason: 2, lastEpisode: 6 });
     expect(await prisma.watchEvent.count({ where: { profileId } })).toBe(2);
   });

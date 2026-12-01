@@ -60,6 +60,12 @@ export type RecordWatchParams = {
   watchedAt: Date;
   dateUnknown?: boolean | undefined;
   note?: string | null | undefined;
+  /**
+   * How many plays this records — one, unless an Undo is putting back a row
+   * that had been played more than once on its day (`DELETE` of an episode's
+   * watches answers with each row's count).
+   */
+  plays?: number | undefined;
   source: string;
   /**
    * The profile the event belongs to. Passed explicitly rather than read off the

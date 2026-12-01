@@ -1,9 +1,10 @@
 import { useRef, type ReactNode } from "react";
-import { BookmarkCheck } from "lucide-react";
+import { BookmarkCheck, Check } from "lucide-react";
 import { Poster } from "./Poster";
 import { MyRating } from "./MyRating";
 import { formatRating, ratingLabel } from "../utils/rating";
 import { openWithTransition } from "../utils/viewTransition";
+import { useLongPress } from "../hooks/useLongPress";
 
 /**
  * The poster card: the one way a title is drawn as a poster anywhere in the app.
@@ -28,11 +29,17 @@ import { openWithTransition } from "../utils/viewTransition";
  *   membership   `inLists`: a small bookmark on the art's top-right corner,
  *                and the list names in the accessible name. Not a heart, not a
  *                chip: it is a fact about your library, and it is quiet.
+ *   watched      `watched`: a tick in the same corner, before the bookmark,
+ *                for a title you have already seen. The same quiet disc.
  *   marker       top-left of the art, for the one thing that is about *why*
  *                the card is here — an AI pick, a rank.
  *   progress     along the bottom of the art, where a scrubber would be.
  *   quickAction  bottom-right of the art: the one thing you can do without
  *                opening the title (add to a list).
+ *   actions      bottom-left of the art: the quick-action cluster
+ *                (`CardQuickActions`), shown on hover or while focus is in
+ *                the card, on a device that can hover. `onLongPress` offers
+ *                the same set on touch, as a sheet.
  *   cornerAction top-right of the art: the one thing that takes it away
  *                (remove from this list). Replaces the membership mark, which
  *                would only say the obvious on a list's own page.
@@ -76,9 +83,12 @@ export function PosterCard({
   meta,
   rating,
   inLists,
+  watched = false,
   marker,
   progress,
   quickAction,
+  actions,
+  onLongPress,
   cornerAction,
   selection,
   selected = false,
@@ -105,6 +115,8 @@ export function PosterCard({
   rating?: CardRating | null | undefined;
   /** Names of the lists this title is in. Empty or omitted: no mark. */
   inLists?: readonly string[] | undefined;
+  /** Draws the watched tick on the art, and says "Watched" to assistive tech. */
+  watched?: boolean | undefined;
   marker?: ReactNode | undefined;
   progress?: ReactNode | undefined;
   /**
@@ -113,6 +125,13 @@ export function PosterCard({
    * itself; the slot only decides the corner.
    */
   quickAction?: ReactNode | undefined;
+  /**
+   * The hover cluster, in the same click-through overlay as `quickAction`.
+   * Hidden at rest, and on a device that cannot hover; see `.card-actions`.
+   */
+  actions?: ReactNode | undefined;
+  /** A touch held on the card. The tap that ends the hold does not also open the title. */
+  onLongPress?: (() => void) | undefined;
   cornerAction?: ReactNode | undefined;
   /**
    * A select mode's control, given the whole card to cover. It replaces the
@@ -132,6 +151,8 @@ export function PosterCard({
   const listed = !cornerAction && inLists && inLists.length > 0;
   const captionTitle = title === undefined ? name : title;
   const frameRef = useRef<HTMLDivElement>(null);
+  const longPress = useLongPress(onLongPress);
+  const marked = !cornerAction && (watched || listed);
 
   return (
     // Four states for a card that opens something: rest, hover (the frame
@@ -146,9 +167,16 @@ export function PosterCard({
         <button
           type="button"
           // Every caller opens a title, so the tapped art becomes the panel's.
-          onClick={() => openWithTransition(frameRef.current, onOpen)}
+          onClick={(event) => {
+            if (longPress.swallowClick(event)) return;
+            openWithTransition(frameRef.current, onOpen);
+          }}
+          {...(onLongPress ? longPress.handlers : {})}
           aria-label={openLabel ?? `View details for ${name}`}
-          className="card-hit absolute inset-0 z-10 cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+          className={`card-hit absolute inset-0 z-10 cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset${onLongPress ? " select-none" : ""}`}
+          // No image callout or text selection under a held finger: the hold
+          // is the card's own gesture.
+          style={onLongPress ? { WebkitTouchCallout: "none" } : undefined}
         />
       )}
       <div
@@ -157,24 +185,37 @@ export function PosterCard({
       >
         <Poster src={poster ?? undefined} alt={name} className="h-full w-full" eager={eager} sizes={sizes} />
         {marker && <div className="absolute left-2 top-2">{marker}</div>}
-        {listed && (
-          // Decorative: the names are in the caption's sr-only text.
-          <span
-            aria-hidden="true"
-            title={`In ${inLists.join(", ")}`}
-            className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full text-white"
-            // Fixed rather than themed: it sits on artwork of unknown colour.
-            style={{ background: "rgba(0,0,0,0.6)" }}
-          >
-            <BookmarkCheck className="h-3.5 w-3.5" />
-          </span>
+        {marked && (
+          // Decorative: what they say is in the caption's sr-only text.
+          <div aria-hidden="true" className="absolute right-2 top-2 flex gap-1">
+            {watched && (
+              <span
+                title="Watched"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-white"
+                // Fixed rather than themed: it sits on artwork of unknown colour.
+                style={{ background: "rgba(0,0,0,0.6)" }}
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              </span>
+            )}
+            {listed && (
+              <span
+                title={`In ${inLists.join(", ")}`}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-white"
+                style={{ background: "rgba(0,0,0,0.6)" }}
+              >
+                <BookmarkCheck className="h-3.5 w-3.5" />
+              </span>
+            )}
+          </div>
         )}
         {progress && <div className="absolute inset-x-2 bottom-2">{progress}</div>}
       </div>
       {selection && <div className="absolute inset-0 z-10">{selection}</div>}
-      {(quickAction || cornerAction) && (
+      {(quickAction || cornerAction || actions) && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 aspect-poster">
           {cornerAction && <div className="absolute right-2 top-2">{cornerAction}</div>}
+          {actions && <div className="card-actions absolute bottom-2 left-2">{actions}</div>}
           {quickAction && <div className="absolute bottom-2 right-2">{quickAction}</div>}
         </div>
       )}
@@ -191,6 +232,7 @@ export function PosterCard({
               {rating && <CardRatingMark rating={rating} />}
             </p>
           )}
+          {!cornerAction && watched && <span className="sr-only">Watched</span>}
           {listed && <span className="sr-only">In {inLists.join(", ")}</span>}
           {note && (
             <p className="mt-0.5 line-clamp-2 text-2xs italic leading-snug" style={{ color: "var(--text-dim)" }} title={note}>

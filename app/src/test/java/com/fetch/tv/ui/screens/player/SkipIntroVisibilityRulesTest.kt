@@ -217,4 +217,106 @@ class SkipIntroVisibilityRulesTest {
             skipIntroAutoHideTimeoutMs(intro.copy(type = "outro", endTime = 900.0))
         )
     }
+
+    // ── findActiveSkipInterval ──
+
+    @Test
+    fun `post-credits scenes are never offered as a skip`() {
+        val scene = SkipInterval(startTime = 100.0, endTime = 160.0, type = "post-credits", provider = "introdb")
+        assertNull(findActiveSkipInterval(listOf(scene), positionMs = 120_000L))
+    }
+
+    @Test
+    fun `a post-credits scene does not hide an overlapping skippable segment`() {
+        val scene = SkipInterval(startTime = 100.0, endTime = 160.0, type = "post-credits", provider = "introdb")
+        val credits = SkipInterval(startTime = 90.0, endTime = 130.0, type = "outro", provider = "introdb")
+        assertEquals(credits, findActiveSkipInterval(listOf(scene, credits), positionMs = 120_000L))
+    }
+
+    @Test
+    fun `overlapping segments resolve to the first one listed`() {
+        val recap = SkipInterval(startTime = 0.0, endTime = 30.0, type = "recap", provider = "introdb")
+        val early = intro.copy(startTime = 20.0)
+        assertEquals(recap, findActiveSkipInterval(listOf(recap, early), positionMs = 25_000L))
+        assertEquals(early, findActiveSkipInterval(listOf(early, recap), positionMs = 25_000L))
+    }
+
+    // ── followingPostCreditsScene ──
+
+    private val movieCredits = SkipInterval(startTime = 5_500.0, endTime = 5_900.0, type = "movie-credits", provider = "introdb")
+    private val movieDurationMs = 5_903_000L // 3 s after the credits: inside the autoplay gap
+
+    private fun postCredits(start: Double, end: Double) =
+        SkipInterval(startTime = start, endTime = end, type = "post-credits", provider = "introdb")
+
+    @Test
+    fun `only credits and outro segments can lead into a post-credits scene`() {
+        val scene = postCredits(5_910.0, 5_950.0)
+        assertNull(intro.followingPostCreditsScene(listOf(intro, scene), durationMs = 0L))
+        assertNull(
+            intro.copy(type = "recap", startTime = 5_500.0, endTime = 5_900.0)
+                .followingPostCreditsScene(listOf(scene), durationMs = 0L)
+        )
+        for (type in listOf("movie-credits", "outro", "ed", "mixed-ed")) {
+            assertEquals(type, scene, movieCredits.copy(type = type).followingPostCreditsScene(listOf(scene), durationMs = 0L))
+        }
+    }
+
+    @Test
+    fun `the earliest explicit scene after the credits is returned`() {
+        val later = postCredits(5_960.0, 5_990.0)
+        val first = postCredits(5_900.0, 5_930.0)
+        assertEquals(first, movieCredits.followingPostCreditsScene(listOf(later, first, movieCredits), 6_000_000L))
+    }
+
+    @Test
+    fun `an explicit scene that starts before the credits end is ignored`() {
+        val overlapping = postCredits(5_850.0, 5_920.0)
+        assertNull(movieCredits.followingPostCreditsScene(listOf(overlapping), movieDurationMs))
+    }
+
+    @Test
+    fun `an explicit scene that starts past this release's end is ignored`() {
+        val pastEnd = postCredits(5_910.0, 5_950.0)
+        assertNull(movieCredits.followingPostCreditsScene(listOf(pastEnd), movieDurationMs))
+    }
+
+    @Test
+    fun `an explicit scene that ends past this release's end is still returned`() {
+        val runsOver = postCredits(5_901.0, 5_950.0)
+        assertEquals(runsOver, movieCredits.followingPostCreditsScene(listOf(runsOver), movieDurationMs))
+    }
+
+    @Test
+    fun `malformed explicit scenes are ignored`() {
+        val malformed = listOf(
+            postCredits(Double.NaN, 5_950.0),
+            postCredits(5_910.0, Double.POSITIVE_INFINITY),
+            postCredits(5_950.0, 5_920.0),
+        )
+        assertNull(movieCredits.followingPostCreditsScene(malformed, durationMs = 0L))
+    }
+
+    @Test
+    fun `a long tail after the credits is guessed to be a post-credits scene`() {
+        val guessed = movieCredits.followingPostCreditsScene(emptyList(), durationMs = 6_000_000L)
+        assertEquals(
+            SkipInterval(startTime = 5_900.0, endTime = 6_000.0, type = "post-credits", provider = "heuristic"),
+            guessed
+        )
+    }
+
+    @Test
+    fun `a tail no longer than the autoplay gap is not a scene`() {
+        val gapEndMs = 5_900_000L + PlayerNextEpisodeRules.POST_OUTRO_AUTOPLAY_GAP_MS
+        assertNull(movieCredits.followingPostCreditsScene(emptyList(), durationMs = gapEndMs))
+        assertNotNull(movieCredits.followingPostCreditsScene(emptyList(), durationMs = gapEndMs + 1L))
+    }
+
+    @Test
+    fun `without a duration only explicit scenes are found`() {
+        assertNull(movieCredits.followingPostCreditsScene(emptyList(), durationMs = 0L))
+        val scene = postCredits(9_000.0, 9_100.0)
+        assertEquals(scene, movieCredits.followingPostCreditsScene(listOf(scene), durationMs = 0L))
+    }
 }

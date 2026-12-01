@@ -22,6 +22,22 @@ private fun assertTrue(actual: Boolean, message: String? = null) {
     junitAssertTrue(message, actual)
 }
 
+/** The delay-only validator as production reaches it: prepared activity, then the V2 check. */
+private fun delayOnlyAlignment(
+    reference: List<SubtitleSyncCue>,
+    target: List<SubtitleSyncCue>,
+    allowAmbiguousMargin: Boolean = false,
+): AutoSyncDelayOnlyAlignment? {
+    val referenceActivity = AutoSyncTimelineRetimer.prepareUnitActivity(reference) ?: return null
+    val targetActivity = AutoSyncTimelineRetimer.prepareUnitActivity(target) ?: return null
+    return AutoSyncTimelineRetimer.findDelayOnlyAlignmentPrepared(
+        referenceActivity = referenceActivity,
+        targetActivity = targetActivity,
+        targetSize = target.size,
+        allowAmbiguousMargin = allowAmbiguousMargin,
+    )
+}
+
 private inline fun <reified T : Throwable> assertFailsWith(block: () -> Unit): T {
     try {
         block()
@@ -214,9 +230,7 @@ class AutoSyncTimelineRetimeTest {
     fun precomputedDelayFastPathOutputsOnlyTheValidatedUniformOffset() {
         val reference = irregularTimeline(220)
         val target = shift(reference, -8_400L)
-        val alignment = assertNotNull(
-            AutoSyncTimelineRetimer.findDelayOnlyAlignment(reference, target),
-        )
+        val alignment = assertNotNull(delayOnlyAlignment(reference, target))
         var path: String? = null
 
         val result = assertNotNull(
@@ -269,15 +283,8 @@ class AutoSyncTimelineRetimeTest {
                 cue.text,
             )
         }
-        val delayOnly = AutoSyncTimelineRetimer.findDelayOnlyAlignment(reference, target)
-        assertTrue(delayOnly == null)
-
-        val relaxedDelayOnly = AutoSyncTimelineRetimer.findDelayOnlyAlignment(
-            reference = reference,
-            target = target,
-            allowAmbiguousMargin = true,
-        )
-        assertTrue(relaxedDelayOnly == null)
+        assertTrue(delayOnlyAlignment(reference, target) == null)
+        assertTrue(delayOnlyAlignment(reference, target, allowAmbiguousMargin = true) == null)
 
         val result = assertNotNull(
             AutoSyncTimelineRetimer.retime(reference, target, 1.0, 0.0, true),
@@ -307,11 +314,7 @@ class AutoSyncTimelineRetimeTest {
         val target = shift(base, -900L)
 
         val result = assertNotNull(
-            AutoSyncTimelineRetimer.findDelayOnlyAlignment(
-                reference = reference,
-                target = target,
-                allowAmbiguousMargin = true,
-            ),
+            delayOnlyAlignment(reference, target, allowAmbiguousMargin = true),
         )
         assertTrue(abs(result.offsetMs - 900.0) <= 500.0)
         assertEquals(3, result.segmentsPassed)

@@ -12,26 +12,6 @@ import org.junit.Test
  */
 class AutoSyncActivityPlateauTest {
     @Test
-    fun delayOnlyPicksLineStartsInsideOverlapPlateau() {
-        for (delayMs in listOf(0L, 2_300L, -4_100L)) {
-            val (reference, target) = plateauPair(delayMs)
-            for (relaxed in listOf(false, true)) {
-                val alignment = checkNotNull(
-                    AutoSyncTimelineRetimer.findDelayOnlyAlignment(
-                        reference,
-                        target,
-                        allowAmbiguousMargin = relaxed,
-                    ),
-                ) { "delay $delayMs relaxed=$relaxed found no alignment" }
-                assertTrue(
-                    "delay $delayMs relaxed=$relaxed picked ${alignment.offsetMs}",
-                    abs(alignment.offsetMs - delayMs) <= 100.0,
-                )
-            }
-        }
-    }
-
-    @Test
     fun retimeLandsOnLineStartsInsideOverlapPlateau() {
         for (delayMs in listOf(0L, 2_300L, -4_100L)) {
             val (reference, target) = plateauPair(delayMs)

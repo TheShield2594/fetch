@@ -369,7 +369,7 @@ export function Sidebar({
           {marker && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-2.5 top-0 rounded-[0.4375rem] transition-transform duration-slow"
+              className="pointer-events-none absolute inset-x-2.5 top-0 rounded-[0.4375rem] transition-transform duration-base"
               style={{
                 height: marker.height,
                 transform: `translateY(${marker.top}px)`,

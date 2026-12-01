@@ -68,7 +68,7 @@ describe("useExitAnimation", () => {
   });
 
   it("ignores animationend bubbling up from a child mid-exit", () => {
-    // A star-pop or shimmer finishing inside the panel must not cut the
+    // A star-fill-in or shimmer finishing inside the panel must not cut the
     // panel's own exit short.
     const onClosed = vi.fn();
     render(<Overlay onClosed={onClosed} />);

@@ -21,7 +21,7 @@ const EXIT_FALLBACK_MS = 500;
  * - toggle `overlay-exit` onto the animated elements with `exiting`;
  * - attach `onExitAnimationEnd` to the element whose exit animation should
  *   drive the close — it ignores bubbled animationend events from children
- *   (a mid-exit `star-pop`, say), and anything before `requestClose`.
+ *   (a mid-exit `star-fill-in`, say), and anything before `requestClose`.
  *
  * A component that stays mounted across open/close cycles (the command
  * palette, the theme popover) must call `reset()` when it opens, or the next

@@ -33,6 +33,26 @@ object AudioExtras {
     fun mpvArgs(extras: PlayerExtras): List<String> =
         swresampleOptions(extras.centerMixLevelDb).takeIf { it.isNotEmpty() }?.let { listOf("--audio-swresample-o=$it") }.orEmpty()
 
+    // --- Volume boost ---
+
+    /** The label of the volume boost filter, so the player can change it while playing (#764). */
+    const val BOOST_FILTER_LABEL = "fetch-boost"
+
+    /** The loudest boost, in dB. */
+    const val BOOST_MAX_DB = 20
+
+    /** The boosts the player and Settings offer, in dB. */
+    val BoostSteps = listOf(0, 3, 6, 9, 12)
+
+    /** mpv's labelled volume filter for [db], or null for none. */
+    fun boostFilter(db: Int): String? =
+        db.coerceAtMost(BOOST_MAX_DB).takeIf { it > 0 }?.let { "@$BOOST_FILTER_LABEL:lavfi=[volume=${it}dB]" }
+
+    /** The next boost step up or down from [db], kept within [BoostSteps]. */
+    fun nextBoost(db: Int, up: Boolean): Int =
+        if (up) BoostSteps.firstOrNull { it > db } ?: BoostSteps.last()
+        else BoostSteps.lastOrNull { it < db } ?: BoostSteps.first()
+
     /** Whether dialogue boost does anything for a track: only surround is mixed down. */
     fun centerMixApplies(channels: String?): Boolean {
         val c = channels?.lowercase() ?: return false

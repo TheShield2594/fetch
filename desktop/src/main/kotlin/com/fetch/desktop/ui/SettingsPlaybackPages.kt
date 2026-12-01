@@ -174,7 +174,7 @@ internal fun AudioPage(state: AppState) {
             "Volume boost",
             "Amplify quiet files. Not applied to passthrough audio.",
             p.volumeBoostDb,
-            listOf(0, 3, 6, 9, 12).map { DropdownOption(it, if (it == 0) "Off" else "+$it dB") }
+            com.fetch.desktop.player.AudioExtras.BoostSteps.map { DropdownOption(it, if (it == 0) "Off" else "+$it dB") }
         ) { v -> state.updatePlayerSettings { it.copy(volumeBoostDb = v) } }
     }
     AudioExtrasSettings(state)

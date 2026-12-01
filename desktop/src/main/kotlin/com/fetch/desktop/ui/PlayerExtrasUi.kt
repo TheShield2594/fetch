@@ -514,6 +514,29 @@ internal fun LazyListScope.subtitlePanelItems(state: AppState, session: PlayerSe
 
 /** The Audio panel's dialogue boost (the TV's centre mix level), for surround tracks. */
 internal fun LazyListScope.audioPanelExtraItems(state: AppState, session: PlayerSession) {
+    // Volume boost while playing (#764), as the TV's in-player amplification: the filter is
+    // swapped in place and the level kept as the Settings › Audio value.
+    val boost = state.settings.player.volumeBoostDb
+    item {
+        fun applyBoost(db: Int) {
+            state.updatePlayerSettings { it.copy(volumeBoostDb = db) }
+            runCatching { session.mpv.runCommand("af", "remove", "@${AudioExtras.BOOST_FILTER_LABEL}") }
+            AudioExtras.boostFilter(db)?.let { filter -> runCatching { session.mpv.runCommand("af", "add", filter) } }
+        }
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Volume boost"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton("−", enabled = boost > AudioExtras.BoostSteps.first(), onClick = {
+                    applyBoost(AudioExtras.nextBoost(boost, up = false))
+                })
+                Text(if (boost == 0) tr("Off") else "+$boost dB", color = Color.White, fontSize = 16.sp, modifier = Modifier.width(80.dp))
+                SecondaryButton("+", enabled = boost < AudioExtras.BoostSteps.last(), onClick = {
+                    applyBoost(AudioExtras.nextBoost(boost, up = true))
+                })
+            }
+            Text(tr("Amplify quiet files. Not applied to passthrough audio."), color = FetchPalette.TextMuted, fontSize = 12.sp)
+        }
+    }
     val track = session.mpv.tracks.firstOrNull { it.type == "audio" && it.selected }
     val db = state.settings.player.extras.centerMixLevelDb
     val applies = AudioExtras.centerMixApplies(track?.channels)

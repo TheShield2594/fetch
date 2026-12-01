@@ -4,9 +4,13 @@ Everything here is served at `/landing/` by the signed-out front page
 (`src/pages/LandingPage.tsx`). The page reserves each file's box at the exact
 size below, so a replacement at that size can't shift the layout.
 
-Four files are placeholders (flat dark gradients) until the real art is made:
-`room-evening`, `kids-corner`, `remote-loop` (and its poster) and
-`room-midnight`. Replace the file, keep the name and the size.
+The evening room, kids' corner, remote loop and midnight room were made with
+Higgsfield from the prompts below: GPT Image 2.6 at max quality for the stills
+(the evening room first, then the evening room as the reference for every other
+shot, so it is one room), and Cinema Studio Video 3.0 at 1080p for the loop,
+with the remote still as both its first and last frame. To remake one, keep the
+name and the size. The hero also ships at 3200×1800 (`room-evening-2x`) for
+high-density screens.
 
 ## One brief for all of them
 
@@ -47,8 +51,8 @@ Four files are placeholders (flat dark gradients) until the real art is made:
 
 - Files: `remote-loop.webm` (VP9) and `remote-loop.mp4` (H.264), plus the
   poster frame `remote-loop-poster.avif` / `remote-loop-poster.webp`.
-- Size: 960×540, 4 to 6 seconds, a seamless loop, no audio track. Both video
-  files together under 1.5 MB.
+- Size: 1280×720 (the poster 960×540), 4 to 6 seconds, a seamless loop, no
+  audio track. Both video files together under 1.5 MB.
 - Where: the "8:00 PM Press Play" row, beside the four copies. It plays muted
   and inline only while on screen; with reduced motion only the poster shows.
 
@@ -60,11 +64,11 @@ Four files are placeholders (flat dark gradients) until the real art is made:
 Encode from a master (`remote.mov`):
 
 ```bash
-ffmpeg -i remote.mov -an -vf scale=960:540 -c:v libvpx-vp9 -b:v 900k -row-mt 1 remote-loop.webm
+ffmpeg -i remote.mov -an -vf scale=1280:720 -c:v libvpx-vp9 -b:v 0 -crf 36 -row-mt 1 remote-loop.webm
 ```
 
 ```bash
-ffmpeg -i remote.mov -an -vf scale=960:540 -c:v libx264 -crf 26 -preset slow -movflags +faststart remote-loop.mp4
+ffmpeg -i remote.mov -an -vf scale=1280:720 -c:v libx264 -crf 25 -preset slow -movflags +faststart remote-loop.mp4
 ```
 
 ```bash

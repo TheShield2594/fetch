@@ -534,8 +534,8 @@ function RemoteLoop({ reduced }: { reduced: boolean }) {
         playsInline
         preload="none"
         poster="/landing/remote-loop-poster.webp"
-        width={960}
-        height={540}
+        width={1280}
+        height={720}
         aria-hidden="true"
       >
         <source src="/landing/remote-loop.webm" type="video/webm" />
@@ -654,9 +654,15 @@ export function LandingPage({
       <main>
         <section className="landing-hero" aria-labelledby="landing-title">
           <picture className="landing-atmosphere">
-            <source srcSet="/landing/room-evening.avif" type="image/avif" />
+            <source
+              srcSet="/landing/room-evening.avif 1600w, /landing/room-evening-2x.avif 3200w"
+              sizes="100vw"
+              type="image/avif"
+            />
             <img
               src="/landing/room-evening.webp"
+              srcSet="/landing/room-evening.webp 1600w, /landing/room-evening-2x.webp 3200w"
+              sizes="100vw"
               alt=""
               width={1600}
               height={900}
@@ -683,7 +689,7 @@ export function LandingPage({
               width={960}
               height={720}
               className="landing-shot-kids"
-              alt="A corner of a dark living room in the early evening: a beanbag and a few toys in the glow of the TV."
+              alt="A corner of the living room in the early evening: a beanbag, a folded blanket, a plush bear and a knitted rabbit on the rug, lit by the TV."
             />
             {PROFILES.map((p) => (
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV

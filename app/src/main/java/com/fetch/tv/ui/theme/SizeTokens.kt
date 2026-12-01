@@ -47,10 +47,17 @@ data class FetchSettingsSizes(
 )
 
 @Immutable
+data class FetchPlayerSizes(
+    /** A frame of the video above the seek time (#769). */
+    val seekThumbnailWidth: Dp
+)
+
+@Immutable
 data class FetchSizeTokens(
     val icons: FetchIconSizes,
     val controls: FetchControlSizes,
-    val settings: FetchSettingsSizes
+    val settings: FetchSettingsSizes,
+    val player: FetchPlayerSizes
 )
 
 object FetchSizes {
@@ -74,6 +81,9 @@ object FetchSizes {
             shortListMaxHeight = 260.dp,
             switchWidth = 46.dp,
             rowIcon = 20.dp
+        ),
+        player = FetchPlayerSizes(
+            seekThumbnailWidth = 192.dp
         )
     )
 }

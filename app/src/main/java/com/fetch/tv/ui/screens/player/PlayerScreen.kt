@@ -3836,7 +3836,6 @@ private fun SeekOverlayHost(
 }
 
 private val SEEK_FEEDBACK_BUBBLE_ROOM = 56.dp
-private val SEEK_THUMBNAIL_WIDTH = 192.dp
 
 /**
  * Where a seek will land and how far that is ("12:34", "+0:30"), floated above the playhead
@@ -3890,7 +3889,7 @@ private fun SeekFeedbackBubble(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .padding(top = FetchTheme.spacing.xs, bottom = FetchTheme.spacing.xs)
-                            .width(SEEK_THUMBNAIL_WIDTH)
+                            .width(FetchTheme.sizes.player.seekThumbnailWidth)
                             .aspectRatio(thumbnail.width.toFloat() / thumbnail.height.coerceAtLeast(1))
                             .clip(RoundedCornerShape(FetchTheme.radii.sm))
                     )

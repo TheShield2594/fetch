@@ -64,8 +64,9 @@ version, by one run of the Release workflow. 1.9.7 was the first; the website wa
 4. The workflow:
    - checks the tag is `v<versionName>`, that `versionCode` went up, that the website's packages
      carry the same version and that `web/CHANGELOG.md` has a section for it;
-   - runs the unit tests and builds the per-ABI APKs and a universal APK, named
-     `fetch-<tag>-<abi>.apk`;
+   - checks that CI's "Unit tests and debug APK" and "Lint" passed on the commit being released
+     (they aren't run again; release a commit CI has finished on);
+   - builds the per-ABI APKs and a universal APK, named `fetch-<tag>-<abi>.apk`;
    - runs the website's verification (migrations included) and publishes its `api`, `migrate`,
      `addon` and `web` images tagged `v<version>`;
    - only then publishes one GitHub release with the APKs, generated notes and the website's

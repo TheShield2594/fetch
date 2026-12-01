@@ -1743,6 +1743,7 @@
     <string name="player_error_no_more_sources">No other source would play. Pick one from All sources.</string>
     <string name="player_switch_to_mpv">Switch to mpv player</string>
     <string name="player_switch_to_exoplayer">Switch to ExoPlayer</string>
+    <string name="player_mpv_hdr_as_sdr_notice">This title is HDR. mpv shows it as SDR; switch the player engine in More to see it in HDR.</string>
     <string name="player_speed_title">Playback Speed</string>
     <string name="player_error_no_stream_url">This source has no stream link. Choose another source.</string>
 

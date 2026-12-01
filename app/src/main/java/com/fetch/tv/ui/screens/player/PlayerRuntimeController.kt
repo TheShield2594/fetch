@@ -713,6 +713,8 @@ class PlayerRuntimeController(
     internal var mpvForceOpticalPassthroughSetting: Boolean = false
     /** The passthrough list last given to mpv, so a route change only reloads audio when it differs. */
     internal var mpvAppliedSpdifCodecs: String? = null
+    /** The stream whose dynamic range mpv was last checked for (#913), so it's checked once. */
+    internal var mpvHdrCheckedStream: String? = null
     internal var mpvHi10pGnextSoftwareFallbackEnabledSetting: Boolean = false
     internal var mpvHardwareDecodeModeSetting: MpvHardwareDecodeMode = MpvHardwareDecodeMode.AUTO_SAFE
     /** The user's own target buffer for mpv's demuxer cache; null leaves it to the memory budget. */

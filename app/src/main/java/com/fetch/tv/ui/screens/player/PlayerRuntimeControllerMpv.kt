@@ -536,6 +536,7 @@ internal fun PlayerRuntimeController.markMpvTracksStale() {
  */
 internal fun PlayerRuntimeController.updateMpvTracksOnTick() {
     updateMpvHdrVideoState()
+    checkMpvHdrRouting()
     if (mpvTrackRefreshGate.isStale) {
         updateMpvAvailableTracks()
         return
@@ -1036,3 +1037,75 @@ internal fun mpvVideoCodecName(codec: String?): String? {
         else -> codec.trim()
     }
 }
+
+/** What to do with a title mpv found to be HDR or Dolby Vision (#913). */
+internal enum class MpvHdrAction {
+    /** SDR, or nothing better to offer: mpv keeps playing. */
+    KEEP,
+    /** Move to ExoPlayer at the same position, which shows HDR and Dolby Vision as they are. */
+    SWITCH_TO_EXOPLAYER,
+    /** mpv was chosen: say once that it shows this title as SDR, and how to switch. */
+    NOTIFY
+}
+
+/**
+ * mpv tone-maps HDR10, HDR10+ and HLG to SDR, and draws Dolby Vision profile 5 (no HDR10 base
+ * layer) in the wrong colours (#913). Auto picked mpv from the stream's text alone, so an
+ * untagged HDR title moves to ExoPlayer once mpv has decoded it. mpv chosen in Settings or by
+ * hand keeps playing with a notice, except profile 5, whose picture is wrong. When mpv is
+ * playing because ExoPlayer already failed on this stream, nothing moves back.
+ */
+internal fun mpvHdrAction(
+    chosenByAuto: Boolean,
+    exoPlayerFailedHere: Boolean,
+    transfer: String?,
+    dolbyVisionProfile: Int?
+): MpvHdrAction {
+    val hdrTransfer = transfer?.trim()?.lowercase(java.util.Locale.ROOT) in setOf("pq", "hlg")
+    val dolbyVision = dolbyVisionProfile != null && dolbyVisionProfile > 0
+    if (!hdrTransfer && !dolbyVision) return MpvHdrAction.KEEP
+    if (exoPlayerFailedHere) return MpvHdrAction.NOTIFY
+    if (chosenByAuto || dolbyVisionProfile == 5) return MpvHdrAction.SWITCH_TO_EXOPLAYER
+    return MpvHdrAction.NOTIFY
+}
+
+/** Checks a stream's dynamic range once mpv has decoded it, and acts on [mpvHdrAction]. */
+private fun PlayerRuntimeController.checkMpvHdrRouting() {
+    if (!isUsingMpvEngine() || !hasRenderedFirstFrame || isReleasingPlayer) return
+    val stream = currentStreamUrl.takeIf { it.isNotBlank() } ?: return
+    if (mpvHdrCheckedStream == stream) return
+    val signal = mpvView?.readHdrSignal() ?: return
+    mpvHdrCheckedStream = stream
+    val action = mpvHdrAction(
+        chosenByAuto = resolvedAutoPlayerEngine == InternalPlayerEngine.MVP_PLAYER &&
+            runtimeInternalPlayerEngineOverride == null,
+        exoPlayerFailedHere = runtimeInternalPlayerEngineOverride == InternalPlayerEngine.MVP_PLAYER &&
+            !runtimeInternalPlayerEngineOverrideIsManual,
+        transfer = signal.transfer,
+        dolbyVisionProfile = signal.dolbyVisionProfile
+    )
+    Log.i(
+        PlayerRuntimeController.TAG,
+        "mpv HDR check: transfer=${signal.transfer} dv=${signal.dolbyVisionProfile} -> $action"
+    )
+    when (action) {
+        MpvHdrAction.KEEP -> Unit
+        MpvHdrAction.SWITCH_TO_EXOPLAYER -> switchToInternalPlayerEngine(InternalPlayerEngine.EXOPLAYER)
+        MpvHdrAction.NOTIFY -> {
+            hidePlayerEngineSwitchInfoJob?.cancel()
+            _uiState.update {
+                it.copy(
+                    showPlayerEngineSwitchInfo = true,
+                    playerEngineSwitchInfoText = context.getString(com.fetch.tv.R.string.player_mpv_hdr_as_sdr_notice)
+                )
+            }
+            hidePlayerEngineSwitchInfoJob = scope.launch {
+                delay(MPV_HDR_NOTICE_MS)
+                _uiState.update { state -> state.copy(showPlayerEngineSwitchInfo = false) }
+            }
+        }
+    }
+}
+
+/** Long enough to read the HDR notice and find the switch. */
+private const val MPV_HDR_NOTICE_MS = 8_000L

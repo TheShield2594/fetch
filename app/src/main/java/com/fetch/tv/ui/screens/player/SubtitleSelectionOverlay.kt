@@ -684,7 +684,8 @@ private fun SubtitleSelectionOverlaySession(
                         },
                         onEvent = onEvent,
                         isStyleDisabledByLibass = isStyleDisabledByLibass,
-                        isLookFromSystemStyle = !isUsingMpv && systemCaptionStyleApplies(metaContext, subtitleStyle)
+                        // mpv draws the system caption style too (#936), so its look is greyed out alike.
+                        isLookFromSystemStyle = systemCaptionStyleApplies(metaContext, subtitleStyle)
                     )
                 }
             }

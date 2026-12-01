@@ -274,6 +274,26 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         )
     }
 
+    /**
+     * What mpv decoded (#913): the picture's transfer ("pq", "hlg", "bt.1886"…, null until mpv
+     * knows the video) and the playing video track's Dolby Vision profile, when it has one.
+     */
+    fun readHdrSignal(): MpvHdrSignal? {
+        if (!initialized) return null
+        val transfer = runCatching { mpv.getPropertyString("video-params/gamma") }.getOrNull()
+            ?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val count = runCatching { mpv.getPropertyInt("track-list/count") }.getOrNull() ?: 0
+        var dvProfile: Int? = null
+        for (i in 0 until count) {
+            if (runCatching { mpv.getPropertyString("track-list/$i/type") }.getOrNull() != "video") continue
+            if (runCatching { mpv.getPropertyBoolean("track-list/$i/selected") }.getOrNull() != true) continue
+            dvProfile = runCatching { mpv.getPropertyInt("track-list/$i/dolby-vision-profile") }.getOrNull()
+                ?.takeIf { it > 0 }
+            break
+        }
+        return MpvHdrSignal(transfer = transfer, dolbyVisionProfile = dvProfile)
+    }
+
     /** The container's frame rate, or null while mpv doesn't know it. */
     fun containerFps(): Double? {
         if (!initialized) return null
@@ -1008,6 +1028,9 @@ data class MpvTrackSnapshot(
 
 /** The label of the AC-3 encoder Force AC-3 transcoding adds to mpv's audio filters (#767). */
 private const val MPV_AC3_TRANSCODE_LABEL = "fetch-ac3"
+
+/** What mpv decoded about the picture's dynamic range (#913). */
+data class MpvHdrSignal(val transfer: String, val dolbyVisionProfile: Int?)
 
 /** mpv's view of the video it plays, for Stream Info and the debug overlay (#767). */
 data class MpvVideoInfo(

@@ -985,7 +985,6 @@
     <string name="sources_close">Fechar</string>
     <string name="sources_playing">A reproduzir</string>
     <string name="sources_no_streams">Nenhum stream encontrado</string>
-    <string name="episodes_panel_close">Fechar</string>
     <string name="episodes_panel_back">Voltar</string>
     <string name="episodes_panel_no_streams">Nenhum stream encontrado</string>
     <string name="episodes_panel_no_episodes">Nenhum episódio disponível</string>

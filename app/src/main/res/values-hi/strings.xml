@@ -557,7 +557,6 @@
     <string name="sources_no_streams">कोई स्ट्रीम नहीं मिली</string>
 
     <!-- EpisodesSidePanel -->
-    <string name="episodes_panel_close">बंद करें</string>
     <string name="episodes_panel_back">वापस</string>
     <string name="episodes_panel_no_streams">कोई स्ट्रीम नहीं मिली</string>
     <string name="episodes_panel_no_episodes">कोई एपिसोड उपलब्ध नहीं</string>

@@ -922,7 +922,6 @@
 	<string name="sources_playing">Predvajanje</string>											   
     <string name="sources_no_streams">Prenosi niso najdeni</string>
 	<!-- EpisodesSidePanel -->
-    <string name="episodes_panel_close">Zapri</string>
     <string name="episodes_panel_back">Nazaj</string>
     <string name="episodes_panel_no_streams">Prenosi niso najdeni</string>
     <string name="episodes_panel_no_episodes">Epizode niso na voljo</string>

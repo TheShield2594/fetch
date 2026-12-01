@@ -12,19 +12,17 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -249,241 +246,222 @@ internal fun StreamSourcesSidePanel(
         }
     }
 
-    Box(
+    // Panel content only; PlayerSidePanel draws the scrim, surface and width.
+    Column(
         modifier = modifier
             .onFocusChanged { panelHasFocus = it.hasFocus }
-            .fillMaxHeight()
-            .width(PlayerSidePanelListWidth)
-            .clip(RoundedCornerShape(topStart = FetchTheme.spacing.lg, bottomStart = FetchTheme.spacing.lg))
-            .background(FetchTheme.colors.BackgroundElevated)
+            .fillMaxSize()
     ) {
-        Column(modifier = Modifier.padding(FetchTheme.spacing.xl)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.sources_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = FetchTheme.colors.TextPrimary
-                )
+        PlayerPanelHeader(
+            title = stringResource(R.string.sources_title),
+            onClose = onClose,
+            closeModifier = Modifier
+                .focusRequester(closeButtonFocusRequester)
+                .onFocusChanged { closeButtonHasFocus = it.isFocused }
+                .onKeyEvent { event ->
+                    if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                        event.key == Key.DirectionDown
+                    ) {
+                        val activeIdx = if (uiState.sourceSelectedAddonFilter == null) 1
+                            else (orderedAddonNames.indexOf(uiState.sourceSelectedAddonFilter) + 2).coerceAtLeast(1)
+                        requestChipFocus(activeIdx)
+                        true
+                    } else false
+                }
+        )
 
-                DialogButton(
-                    text = stringResource(R.string.sources_close),
-                    onClick = onClose,
-                    isPrimary = false,
-                    modifier = Modifier
-                        .focusRequester(closeButtonFocusRequester)
-                        .onFocusChanged { closeButtonHasFocus = it.isFocused }
-                        .onKeyEvent { event ->
-                            if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
-                                event.key == Key.DirectionDown
-                            ) {
-                                val activeIdx = if (uiState.sourceSelectedAddonFilter == null) 1
-                                    else (orderedAddonNames.indexOf(uiState.sourceSelectedAddonFilter) + 2).coerceAtLeast(1)
-                                requestChipFocus(activeIdx)
-                                true
-                            } else false
-                        }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(FetchTheme.spacing.lg))
-
-            // Current content info
-            val context = LocalContext.current
-            val seasonEpisodeCode = if (uiState.currentSeason != null && uiState.currentEpisode != null) {
-                stringResource(
-                    R.string.season_episode_format,
-                    uiState.currentSeason,
-                    uiState.currentEpisode
-                )
-            } else {
-                null
-            }
-            val localizedEpisodeTitle = uiState.currentEpisodeTitle
-                ?.takeIf { it.isNotBlank() }
-                ?.localizeEpisodeTitle(context)
-            val contentInfoText = when {
-                seasonEpisodeCode != null -> joinPlayerMeta(seasonEpisodeCode, localizedEpisodeTitle)
-                else -> uiState.title
-            }
-            Text(
-                text = contentInfoText,
-                style = MaterialTheme.typography.bodyLarge,
-                color = FetchTheme.extendedColors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        // Current content info
+        val context = LocalContext.current
+        val seasonEpisodeCode = if (uiState.currentSeason != null && uiState.currentEpisode != null) {
+            stringResource(
+                R.string.season_episode_format,
+                uiState.currentSeason,
+                uiState.currentEpisode
             )
+        } else {
+            null
+        }
+        val localizedEpisodeTitle = uiState.currentEpisodeTitle
+            ?.takeIf { it.isNotBlank() }
+            ?.localizeEpisodeTitle(context)
+        val contentInfoText = when {
+            seasonEpisodeCode != null -> joinPlayerMeta(seasonEpisodeCode, localizedEpisodeTitle)
+            else -> uiState.title
+        }
+        Text(
+            text = contentInfoText,
+            style = MaterialTheme.typography.bodyLarge,
+            color = FetchTheme.extendedColors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
 
-            Spacer(modifier = Modifier.height(FetchTheme.spacing.lg))
+        Spacer(modifier = Modifier.height(FetchTheme.spacing.lg))
 
-            AnimatedVisibility(
-                visible = uiState.sourceChips.isNotEmpty() || uiState.sourceAvailableAddons.isNotEmpty(),
-                enter = fadeIn(animationSpec = tween(FetchMotion.tokens.durations.fast)),
-                exit = fadeOut(animationSpec = tween(FetchMotion.tokens.durations.quick))
-            ) {
-                Box(modifier = Modifier.onFocusChanged { chipsHasFocus = it.hasFocus }) {
-                    AddonFilterChips(
-                        addons = uiState.sourceAvailableAddons,
-                        sourceChips = uiState.sourceChips,
-                        selectedAddon = uiState.sourceSelectedAddonFilter,
-                        isStillFetching = uiState.isLoadingSourceStreams ||
-                            uiState.sourceChips.any { it.status == SourceChipStatus.LOADING },
-                        onRefresh = {
-                            userMovedFromFirstResult = false
-                            firstResultFocusAssigned = false
-                            onReload()
-                        },
-                        onAddonSelected = { onAddonFilterSelected(it) },
-                        externalFocusRequesters = chipFocusRequesters,
-                        externalOrderedNames = orderedAddonNames,
-                        onUpKey = {
-                            try { closeButtonFocusRequester.requestFocus() } catch (_: Exception) {}
-                        }
-                    )
+        AnimatedVisibility(
+            visible = uiState.sourceChips.isNotEmpty() || uiState.sourceAvailableAddons.isNotEmpty(),
+            enter = fadeIn(animationSpec = tween(FetchMotion.tokens.durations.fast)),
+            exit = fadeOut(animationSpec = tween(FetchMotion.tokens.durations.quick))
+        ) {
+            Box(modifier = Modifier.onFocusChanged { chipsHasFocus = it.hasFocus }) {
+                AddonFilterChips(
+                    addons = uiState.sourceAvailableAddons,
+                    sourceChips = uiState.sourceChips,
+                    selectedAddon = uiState.sourceSelectedAddonFilter,
+                    isStillFetching = uiState.isLoadingSourceStreams ||
+                        uiState.sourceChips.any { it.status == SourceChipStatus.LOADING },
+                    onRefresh = {
+                        userMovedFromFirstResult = false
+                        firstResultFocusAssigned = false
+                        onReload()
+                    },
+                    onAddonSelected = { onAddonFilterSelected(it) },
+                    externalFocusRequesters = chipFocusRequesters,
+                    externalOrderedNames = orderedAddonNames,
+                    onUpKey = {
+                        try { closeButtonFocusRequester.requestFocus() } catch (_: Exception) {}
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(FetchTheme.spacing.lg))
+
+        when {
+            uiState.isLoadingSourceStreams -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = FetchTheme.spacing.xl),
+                    contentAlignment = Alignment.Center
+                ) {
+                    LoadingIndicator()
                 }
             }
 
-            Spacer(modifier = Modifier.height(FetchTheme.spacing.lg))
+            uiState.sourceStreamsError != null -> {
+                Text(
+                    text = uiState.sourceStreamsError,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = FetchTheme.colors.Player.TextSecondary
+                )
+            }
 
-            when {
-                uiState.isLoadingSourceStreams -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = FetchTheme.spacing.xl),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingIndicator()
+            uiState.sourceFilteredStreams.isEmpty() -> {
+                Text(
+                    text = stringResource(R.string.sources_no_streams),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = FetchTheme.colors.Player.TextTertiary
+                )
+            }
+
+            else -> {
+
+                val lastVisibleIndex = remember(streamListState) {
+                    androidx.compose.runtime.derivedStateOf {
+                        streamListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                    }
+                }
+                LaunchedEffect(lastVisibleIndex.value, uiState.sourceFilteredStreams.size) {
+                    if (lastVisibleIndex.value >= uiState.sourceFilteredStreams.size - 20) {
+                        onExpandStreams()
                     }
                 }
 
-                uiState.sourceStreamsError != null -> {
-                    Text(
-                        text = uiState.sourceStreamsError,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = FetchTheme.colors.Player.TextSecondary
-                    )
-                }
+                LazyColumn(
+                    state = streamListState,
+                    verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
+                    contentPadding = PaddingValues(
+                        start = FetchTheme.spacing.sm,
+                        top = 14.dp,
+                        end = FetchTheme.spacing.sm,
+                        bottom = FetchTheme.spacing.sm
+                    ),
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .onFocusChanged { listHasFocus = it.hasFocus }
+                        .dpadRepeatThrottle(moveFocusOnRepeat = false)
+                        .onKeyEvent { event ->
+                            if (event.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
 
-                uiState.sourceFilteredStreams.isEmpty() -> {
-                    Text(
-                        text = stringResource(R.string.sources_no_streams),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = FetchTheme.colors.Player.TextTertiary
-                    )
-                }
-
-                else -> {
-
-                    val lastVisibleIndex = remember(streamListState) {
-                        androidx.compose.runtime.derivedStateOf {
-                            streamListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                        }
-                    }
-                    LaunchedEffect(lastVisibleIndex.value, uiState.sourceFilteredStreams.size) {
-                        if (lastVisibleIndex.value >= uiState.sourceFilteredStreams.size - 20) {
-                            onExpandStreams()
-                        }
-                    }
-
-                    LazyColumn(
-                        state = streamListState,
-                        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
-                        contentPadding = PaddingValues(
-                            start = FetchTheme.spacing.sm,
-                            top = 14.dp,
-                            end = FetchTheme.spacing.sm,
-                            bottom = FetchTheme.spacing.sm
-                        ),
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .onFocusChanged { listHasFocus = it.hasFocus }
-                            .dpadRepeatThrottle(moveFocusOnRepeat = false)
-                            .onKeyEvent { event ->
-                                if (event.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
-
-                                if (event.key == Key.DirectionDown) {
-                                    userMovedFromFirstResult = true
-                                }
-
-                                if (orderedAddonNames.isEmpty()) return@onKeyEvent false
-                                val allOptions = listOf<String?>(null) + orderedAddonNames
-                                val currentIdx = allOptions.indexOf(uiState.sourceSelectedAddonFilter)
-                                when (event.key) {
-                                    Key.DirectionLeft -> {
-                                        if (isRtl) {
-                                            if (currentIdx < allOptions.lastIndex) {
-                                                onAddonFilterSelectedGuarded(allOptions[currentIdx + 1])
-                                                true
-                                            } else {
-                                                // Boundary hit on rightmost tab in RTL
-                                                true
-                                            }
-                                        } else {
-                                            if (currentIdx > 0) {
-                                                onAddonFilterSelectedGuarded(allOptions[currentIdx - 1])
-                                                true
-                                            } else {
-                                                true
-                                            }
-                                        }
-                                    }
-                                    Key.DirectionRight -> {
-                                        if (isRtl) {
-                                            if (currentIdx > 0) {
-                                                onAddonFilterSelectedGuarded(allOptions[currentIdx - 1])
-                                                true
-                                            } else {
-                                                true
-                                            }
-                                        } else {
-                                            if (currentIdx < allOptions.lastIndex) {
-                                                onAddonFilterSelectedGuarded(allOptions[currentIdx + 1])
-                                                true
-                                            } else {
-                                                // Boundary hit on rightmost tab in LTR: consume so focus doesn't escape overlay
-                                                true
-                                            }
-                                        }
-                                    }
-                                    else -> false
-                                }
+                            if (event.key == Key.DirectionDown) {
+                                userMovedFromFirstResult = true
                             }
-                    ) {
-                        itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
-                            streamKeys[index]
-                        }) { index, stream ->
-                            val isCurrentStream = index == currentStreamIndex
-                            // The same card as the Sources screen, so a stream reads the same in both.
-                            StreamCard(
-                                stream = stream,
-                                focusRequester = streamFocusRequesters.getValue(streamKeys[index]),
-                                marked = isCurrentStream,
-                                markedLabel = if (isCurrentStream) stringResource(R.string.sources_playing) else null,
-                                showFileSizeBadges = uiState.showFileSizeBadges,
-                                showAddonLogo = uiState.showAddonLogo,
-                                badgePlacement = uiState.streamBadgePlacement,
-                                exclusion = uiState.sourceStreamExclusions.takeIf { it.isNotEmpty() }?.get(stream.stableKey()),
-                                onClick = { onStreamSelected(stream) },
-                                onFocusChanged = { focused ->
-                                    val key = streamKeys[index]
-                                    if (focused) {
-                                        focusedStreamKey = key
-                                        focusedNowKey = key
-                                    } else if (focusedNowKey == key) {
-                                        focusedNowKey = null
+
+                            if (orderedAddonNames.isEmpty()) return@onKeyEvent false
+                            val allOptions = listOf<String?>(null) + orderedAddonNames
+                            val currentIdx = allOptions.indexOf(uiState.sourceSelectedAddonFilter)
+                            when (event.key) {
+                                Key.DirectionLeft -> {
+                                    if (isRtl) {
+                                        if (currentIdx < allOptions.lastIndex) {
+                                            onAddonFilterSelectedGuarded(allOptions[currentIdx + 1])
+                                            true
+                                        } else {
+                                            // Boundary hit on rightmost tab in RTL
+                                            true
+                                        }
+                                    } else {
+                                        if (currentIdx > 0) {
+                                            onAddonFilterSelectedGuarded(allOptions[currentIdx - 1])
+                                            true
+                                        } else {
+                                            true
+                                        }
                                     }
-                                },
-                                onUpKey = if (index == 0 && chipFocusRequesters.isNotEmpty()) {{
-                                    val idx = if (uiState.sourceSelectedAddonFilter == null) 1
-                                              else orderedAddonNames.indexOf(uiState.sourceSelectedAddonFilter) + 2
-                                    requestChipFocus(idx)
-                                }} else null
-                            )
+                                }
+                                Key.DirectionRight -> {
+                                    if (isRtl) {
+                                        if (currentIdx > 0) {
+                                            onAddonFilterSelectedGuarded(allOptions[currentIdx - 1])
+                                            true
+                                        } else {
+                                            true
+                                        }
+                                    } else {
+                                        if (currentIdx < allOptions.lastIndex) {
+                                            onAddonFilterSelectedGuarded(allOptions[currentIdx + 1])
+                                            true
+                                        } else {
+                                            // Boundary hit on rightmost tab in LTR: consume so focus doesn't escape overlay
+                                            true
+                                        }
+                                    }
+                                }
+                                else -> false
+                            }
                         }
+                ) {
+                    itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
+                        streamKeys[index]
+                    }) { index, stream ->
+                        val isCurrentStream = index == currentStreamIndex
+                        // The same card as the Sources screen, so a stream reads the same in both.
+                        StreamCard(
+                            stream = stream,
+                            focusRequester = streamFocusRequesters.getValue(streamKeys[index]),
+                            marked = isCurrentStream,
+                            markedLabel = if (isCurrentStream) stringResource(R.string.sources_playing) else null,
+                            showFileSizeBadges = uiState.showFileSizeBadges,
+                            showAddonLogo = uiState.showAddonLogo,
+                            badgePlacement = uiState.streamBadgePlacement,
+                            exclusion = uiState.sourceStreamExclusions.takeIf { it.isNotEmpty() }?.get(stream.stableKey()),
+                            onClick = { onStreamSelected(stream) },
+                            onFocusChanged = { focused ->
+                                val key = streamKeys[index]
+                                if (focused) {
+                                    focusedStreamKey = key
+                                    focusedNowKey = key
+                                } else if (focusedNowKey == key) {
+                                    focusedNowKey = null
+                                }
+                            },
+                            onUpKey = if (index == 0 && chipFocusRequesters.isNotEmpty()) {{
+                                val idx = if (uiState.sourceSelectedAddonFilter == null) 1
+                                          else orderedAddonNames.indexOf(uiState.sourceSelectedAddonFilter) + 2
+                                requestChipFocus(idx)
+                            }} else null
+                        )
                     }
                 }
             }

@@ -1009,7 +1009,6 @@
     <string name="sources_playing">Afspiller</string>
     <string name="sources_no_streams">Ingen streams fundet</string>
 
-    <string name="episodes_panel_close">Luk</string>
     <string name="episodes_panel_back">Tilbage</string>
     <string name="episodes_panel_no_streams">Ingen streams fundet</string>
     <string name="episodes_panel_no_episodes">Ingen episoder tilgængelige</string>

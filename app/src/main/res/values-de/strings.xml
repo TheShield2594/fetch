@@ -982,7 +982,6 @@
     <string name="sources_no_streams">Keine Streams gefunden</string>
 
     <!-- EpisodesSidePanel -->
-    <string name="episodes_panel_close">Schließen</string>
     <string name="episodes_panel_back">Zurück</string>
     <string name="episodes_panel_no_streams">Keine Streams gefunden</string>
     <string name="episodes_panel_no_episodes">Keine Episoden verfügbar</string>

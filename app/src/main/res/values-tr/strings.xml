@@ -1321,7 +1321,6 @@
     <string name="sources_no_streams">Kaynak bulunamadı</string>
 
     <!-- EpisodesSidePanel -->
-    <string name="episodes_panel_close">Kapat</string>
     <string name="episodes_panel_back">Geri</string>
     <string name="episodes_panel_no_streams">Kaynak bulunamadı</string>
     <string name="episodes_panel_no_episodes">Henüz bölüm yok</string>

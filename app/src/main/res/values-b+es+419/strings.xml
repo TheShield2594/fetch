@@ -1318,7 +1318,6 @@
     <string name="sources_playing">Reproduciendo</string>
     <string name="sources_no_streams">No se encontraron fuentes</string>
 
-    <string name="episodes_panel_close">Cerrar</string>
     <string name="episodes_panel_back">Atrás</string>
     <string name="episodes_panel_no_streams">No se encontraron enlaces</string>
     <string name="episodes_panel_no_episodes">No hay episodios disponibles</string>

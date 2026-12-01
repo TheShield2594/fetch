@@ -1000,7 +1000,6 @@
     <string name="sources_no_streams">Tidak ada stream ditemukan</string>
 
     <!-- EpisodesSidePanel -->
-    <string name="episodes_panel_close">Tutup</string>
     <string name="episodes_panel_back">Kembali</string>
     <string name="episodes_panel_no_streams">Tidak ada stream ditemukan</string>
     <string name="episodes_panel_no_episodes">Tidak ada episode tersedia</string>

@@ -1216,7 +1216,6 @@
     <string name="sources_playing">播放中</string>
     <string name="sources_no_streams">找不到串流</string>
 
-    <string name="episodes_panel_close">關閉</string>
     <string name="episodes_panel_back">返回</string>
     <string name="episodes_panel_no_streams">找不到串流</string>
     <string name="episodes_panel_no_episodes">沒有可用的集數</string>

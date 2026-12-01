@@ -1007,7 +1007,6 @@
     <string name="sources_playing">再生中</string>
     <string name="sources_no_streams">ストリームが見つかりません</string>
 
-    <string name="episodes_panel_close">閉じる</string>
     <string name="episodes_panel_back">戻る</string>
     <string name="episodes_panel_no_streams">ストリームが見つかりません</string>
     <string name="episodes_panel_no_episodes">エピソードがありません</string>

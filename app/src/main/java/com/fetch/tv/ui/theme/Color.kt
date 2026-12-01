@@ -157,6 +157,16 @@ class FetchColorScheme(
      */
     val Highlight = FetchPrimitives.white
     val OnHighlight = FetchPrimitives.neutral925
+
+    /**
+     * The row in use in a player panel or choice list (the current track, speed, mode): the
+     * accent fill and its content colour. Focus is drawn by the ring, so a selected row keeps
+     * its fill while focused and the two states never swap colours between panels (#938).
+     */
+    val SelectedRow = Secondary
+    val OnSelectedRow = OnSecondary
+    /** Secondary lines (language, codec, source) on a [SelectedRow]. */
+    val OnSelectedRowMuted = OnSecondary.copy(alpha = 0.72f)
     val FocusScrim = FetchPrimitives.black.copy(alpha = 0.32f)
 
     val Rating = FetchPrimitives.rating

@@ -1214,7 +1214,6 @@
     <string name="sources_close">বন্ধ করুন</string>
     <string name="sources_playing">চলছে</string>
     <string name="sources_no_streams">কোনো স্ট্রিম পাওয়া যায়নি</string>
-    <string name="episodes_panel_close">বন্ধ করুন</string>
     <string name="episodes_panel_back">পিছনে</string>
     <string name="episodes_panel_no_streams">কোনো স্ট্রিম পাওয়া যায়নি</string>
     <string name="episodes_panel_no_episodes">কোনো পর্ব উপলব্ধ নেই</string>

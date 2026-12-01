@@ -1298,7 +1298,6 @@
     <string name="sources_playing">Đang phát</string>
     <string name="sources_no_streams">Không tìm thấy luồng</string>
 
-    <string name="episodes_panel_close">Đóng</string>
     <string name="episodes_panel_back">Quay lại</string>
     <string name="episodes_panel_no_streams">Không tìm thấy luồng</string>
     <string name="episodes_panel_no_episodes">Không có tập nào</string>

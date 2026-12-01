@@ -178,10 +178,9 @@ com/fetch/tv/ui/screens/library/LibraryScreen.kt|DP|2
 com/fetch/tv/ui/screens/library/LibraryServerContent.kt|DP|2
 com/fetch/tv/ui/screens/phone/PhoneAddonConfirmDialog.kt|DP|2
 com/fetch/tv/ui/screens/phone/PhoneHubScreen.kt|DP|1
-com/fetch/tv/ui/screens/player/AudioSelectionOverlay.kt|ALPHA|2
 com/fetch/tv/ui/screens/player/AudioSelectionOverlay.kt|DP|8
 com/fetch/tv/ui/screens/player/AudioSelectionOverlay.kt|FOCUS_SCALE|3
-com/fetch/tv/ui/screens/player/AudioSelectionOverlay.kt|SPACING_AS_STROKE|3
+com/fetch/tv/ui/screens/player/AudioSelectionOverlay.kt|SPACING_AS_STROKE|2
 com/fetch/tv/ui/screens/player/DisplayModeOverlay.kt|DP|3
 com/fetch/tv/ui/screens/player/DisplayModeOverlay.kt|SPACING_AS_STROKE|1
 com/fetch/tv/ui/screens/player/EpisodesSidePanel.kt|DP|11
@@ -197,8 +196,8 @@ com/fetch/tv/ui/screens/player/PauseOverlay.kt|DP|6
 com/fetch/tv/ui/screens/player/PlayerDebugStatsOverlay.kt|DP|2
 com/fetch/tv/ui/screens/player/PlayerProgressFill.kt|ALPHA|1
 com/fetch/tv/ui/screens/player/PlayerProgressFill.kt|DP|4
-com/fetch/tv/ui/screens/player/PlayerScreen.kt|ALPHA|5
-com/fetch/tv/ui/screens/player/PlayerScreen.kt|DP|42
+com/fetch/tv/ui/screens/player/PlayerScreen.kt|ALPHA|4
+com/fetch/tv/ui/screens/player/PlayerScreen.kt|DP|41
 com/fetch/tv/ui/screens/player/PlayerScreen.kt|FOCUS_SCALE|2
 com/fetch/tv/ui/screens/player/PlayerScreen.kt|SPACING_AS_STROKE|3
 com/fetch/tv/ui/screens/player/PlayerSidePanel.kt|DP|3
@@ -220,10 +219,10 @@ com/fetch/tv/ui/screens/player/StreamInfoOverlay.kt|ALPHA|2
 com/fetch/tv/ui/screens/player/StreamInfoOverlay.kt|DP|12
 com/fetch/tv/ui/screens/player/StreamInfoOverlay.kt|FOCUS_SCALE|1
 com/fetch/tv/ui/screens/player/StreamSourcesSidePanel.kt|DP|1
-com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|ALPHA|6
+com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|ALPHA|5
 com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|DP|21
 com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|FOCUS_SCALE|7
-com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|SPACING_AS_STROKE|3
+com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|SPACING_AS_STROKE|2
 com/fetch/tv/ui/screens/player/SubtitleTimingDialog.kt|ALPHA|1
 com/fetch/tv/ui/screens/player/SubtitleTimingDialog.kt|DP|9
 com/fetch/tv/ui/screens/player/SubtitleTimingDialog.kt|FOCUS_SCALE|1

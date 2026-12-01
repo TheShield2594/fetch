@@ -555,7 +555,6 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="sources_no_streams">Srautų nerasta</string>
 
     <!-- EpisodesSidePanel -->
-    <string name="episodes_panel_close">Uždaryti</string>
     <string name="episodes_panel_back">Atgal</string>
     <string name="episodes_panel_no_streams">Srautų nerasta</string>
     <string name="episodes_panel_no_episodes">Serijų nėra</string>

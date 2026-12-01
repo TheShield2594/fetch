@@ -124,53 +124,30 @@ internal fun EpisodesSidePanel(
         }
     }
 
-    // Right panel only (scrim is handled in PlayerScreen)
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(PlayerSidePanelListWidth)
-            .clip(RoundedCornerShape(topStart = FetchTheme.spacing.lg, bottomStart = FetchTheme.spacing.lg))
-            .background(FetchTheme.colors.BackgroundElevated)
-    ) {
-        Column(modifier = Modifier.padding(FetchTheme.spacing.xl)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (uiState.showEpisodeStreams) stringResource(R.string.episodes_panel_streams_title) else stringResource(R.string.episodes_panel_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = FetchTheme.colors.TextPrimary
-                    )
+    // Panel content only; PlayerSidePanel draws the scrim, surface and width.
+    Column(modifier = modifier.fillMaxSize()) {
+        PlayerPanelHeader(
+            title = if (uiState.showEpisodeStreams) stringResource(R.string.episodes_panel_streams_title) else stringResource(R.string.episodes_panel_title),
+            onClose = onClose
+        )
 
-                    DialogButton(
-                        text = stringResource(R.string.episodes_panel_close),
-                        onClick = onClose,
-                        isPrimary = false
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(FetchTheme.spacing.lg))
-
-                if (uiState.showEpisodeStreams) {
-                    EpisodeStreamsView(
-                        uiState = uiState,
-                        onBackToEpisodes = onBackToEpisodes,
-                        onReload = onReloadEpisodeStreams,
-                        onAddonFilterSelected = onAddonFilterSelected,
-                        onStreamSelected = onStreamSelected
-                    )
-                } else {
-                    EpisodesListView(
-                        uiState = uiState,
-                        episodesFocusRequester = episodesFocusRequester,
-                        onSeasonSelected = onSeasonSelected,
-                        onEpisodeSelected = onEpisodeSelected
-                    )
-                }
-            }
+        if (uiState.showEpisodeStreams) {
+            EpisodeStreamsView(
+                uiState = uiState,
+                onBackToEpisodes = onBackToEpisodes,
+                onReload = onReloadEpisodeStreams,
+                onAddonFilterSelected = onAddonFilterSelected,
+                onStreamSelected = onStreamSelected
+            )
+        } else {
+            EpisodesListView(
+                uiState = uiState,
+                episodesFocusRequester = episodesFocusRequester,
+                onSeasonSelected = onSeasonSelected,
+                onEpisodeSelected = onEpisodeSelected
+            )
         }
+    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

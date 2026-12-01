@@ -77,6 +77,12 @@ class StreamBadgesState(
     var importing: Boolean by mutableStateOf(false)
         private set
 
+    /**
+     * Called after a change made on this computer, with the settings before and after it, so it can
+     * go to the Fetch website. Not called for [applyRemote].
+     */
+    var onChanged: ((before: StreamBadgeSettings, after: StreamBadgeSettings) -> Unit)? = null
+
     /** True while [refreshAll] runs. */
     var refreshing: Boolean by mutableStateOf(false)
         private set
@@ -197,6 +203,24 @@ class StreamBadgesState(
 
     fun setBadgePlacement(placement: StreamBadgePlacement) = save(data.copy(badgePlacement = placement))
 
+    /**
+     * Applies settings pulled from the Fetch website, without reporting them back through
+     * [onChanged]. Packs it doesn't know yet are named after their URL.
+     */
+    fun applyRemote(remote: com.fetch.desktop.sync.RemoteStreamBadges) {
+        val applied = remote.applyTo(settings)
+        if (applied == settings) return
+        save(
+            data.copy(
+                rules = applied.rules,
+                showFileSizeBadges = applied.showFileSizeBadges,
+                showAddonLogo = applied.showAddonLogo,
+                badgePlacement = applied.badgePlacement
+            ),
+            report = false
+        )
+    }
+
     fun clearError() {
         error = null
     }
@@ -227,7 +251,8 @@ class StreamBadgesState(
         )
     }
 
-    private fun save(updated: StreamBadgesFile) {
+    private fun save(updated: StreamBadgesFile, report: Boolean = true) {
+        val before = settings
         val rules = updated.rules.normalized()
         // Drop metadata for URLs the rules no longer hold (e.g. past the import limit).
         val kept = updated.copy(
@@ -236,6 +261,7 @@ class StreamBadgesState(
         )
         data = kept
         runCatching { store.save(kept) }
+        if (report) settings.takeIf { it != before }?.let { after -> onChanged?.invoke(before, after) }
     }
 
     companion object {

@@ -573,6 +573,29 @@ class AppState(
     private val websiteSync: com.fetch.desktop.website.FetchWebsiteSync?
         get() = website?.takeIf { it.isPaired }?.sync
 
+    private var badgesBeforePush: com.fetch.tv.core.streams.StreamBadgeSettings? = null
+    private var badgesPushJob: Job? = null
+
+    init {
+        // Badge packs and how badges show sync through the settings blob, as on TV.
+        badges.onChanged = { before, _ -> queueBadgesPush(before) }
+    }
+
+    /** Pushes what changed in the stream badge settings, two seconds after the last change. */
+    private fun queueBadgesPush(before: com.fetch.tv.core.streams.StreamBadgeSettings) {
+        val web = websiteSync ?: return
+        if (badgesBeforePush == null) badgesBeforePush = before
+        badgesPushJob?.cancel()
+        badgesPushJob = scope.launch {
+            delay(2_000)
+            val from = badgesBeforePush ?: return@launch
+            badgesBeforePush = null
+            com.fetch.desktop.sync.RemoteStreamBadges.from(badges.settings)
+                .changedFrom(com.fetch.desktop.sync.RemoteStreamBadges.from(from))
+                ?.let { diff -> runCatching { web.pushSharedSettings(profile.id, com.fetch.desktop.sync.RemoteSharedSettings(streamBadges = diff)) } }
+        }
+    }
+
     /** The Home layout the website last gave this profile, so a push keeps its titles. */
     private var websiteHome: com.fetch.desktop.addons.SyncHomeCatalogPayload? = null
 
@@ -669,13 +692,18 @@ class AppState(
     private suspend fun pullWebsiteSettings(web: com.fetch.desktop.website.FetchWebsiteSync) {
         val remote = web.settings(profile.id) ?: return
         if (remote.version == 0) {
-            web.pushSharedSettings(profile.id, settings.toRemoteSharedSettings())
+            web.pushSharedSettings(
+                profile.id,
+                settings.toRemoteSharedSettings().copy(streamBadges = com.fetch.desktop.sync.RemoteStreamBadges.from(badges.settings))
+            )
             return
         }
         val shared = com.fetch.desktop.sync.SyncSettingsBlob.sharedSettings(remote.settings)
         applyingFromServer = true
         try {
             updateSettings { shared.applyTo(it) }
+            // A badge change still waiting to go out wins over the website's older copy.
+            if (badgesBeforePush == null) shared.streamBadges?.let(badges::applyRemote)
         } finally {
             applyingFromServer = false
         }

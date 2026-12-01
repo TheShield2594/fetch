@@ -1,4 +1,5 @@
-import { AlertCircle, Check, Loader2, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, Check, Loader2, Pencil, RotateCcw } from "lucide-react";
 import { api, type HomeRow } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
 import { StatusBadge } from "../settings/StatusBadge";
@@ -24,6 +25,23 @@ function describeRow(row: HomeRow): string {
       return "Made on the TV";
   }
 }
+
+/** Longest name a row can be given here; the API stores up to 300 characters. */
+const MAX_ROW_TITLE = 80;
+
+/** Only catalog rows can be renamed: the TV shows a list or folder under its own name. */
+const canRename = (row: HomeRow): boolean => row.source === "addon" && row.defaultTitle !== null;
+
+const isRenamed = (row: HomeRow): boolean => row.defaultTitle !== null && row.title !== row.defaultTitle;
+
+/**
+ * What a save sends for a row: its name only when it was renamed, or when the
+ * server can't tell (an unresolved row keeps the name it was stored under).
+ */
+const storedRow = (row: HomeRow): { key: string; hidden: boolean; title?: string } =>
+  row.defaultTitle !== null && !isRenamed(row)
+    ? { key: row.key, hidden: row.hidden }
+    : { key: row.key, hidden: row.hidden, title: row.title };
 
 /**
  * The order of a profile's Home rows on the TV, and which are hidden. Every row
@@ -61,7 +79,7 @@ export function HomeLayoutSettings() {
     save: async (next, version) => {
       const layout = await api.saveHomeLayout(
         profileId!,
-        next.map((row) => ({ key: row.key, hidden: row.hidden, title: row.title })),
+        next.map(storedRow),
         version
       );
       return { doc: layout.rows, version: layout.version };
@@ -75,6 +93,23 @@ export function HomeLayoutSettings() {
   const toggleHidden = (key: string) =>
     change((current) => current.map((row) => (row.key === key ? { ...row, hidden: !row.hidden } : row)));
   const { rowProps, dragOverIndex } = useDragReorder(move);
+  const [renaming, setRenaming] = useState<{ key: string; draft: string } | null>(null);
+  const renameInput = useRef<HTMLInputElement>(null);
+  const renamingKey = renaming?.key ?? null;
+  // The name field takes focus when it opens, with its text selected to type over.
+  useEffect(() => {
+    if (renamingKey === null) return;
+    renameInput.current?.focus();
+    renameInput.current?.select();
+  }, [renamingKey]);
+  const rename = (key: string, title: string) =>
+    change((current) =>
+      current.map((row) => (row.key === key ? { ...row, title: title.trim() || (row.defaultTitle ?? row.title) } : row))
+    );
+  const finishRenaming = () => {
+    if (renaming) rename(renaming.key, renaming.draft);
+    setRenaming(null);
+  };
 
   if (!profileId) {
     return (
@@ -105,8 +140,8 @@ export function HomeLayoutSettings() {
   return (
     <div className="space-y-4">
       <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
-        Drag rows into the order the TV's Home screen should show them, and switch off the ones you don't want. Rows
-        from new addons and lists appear at the bottom until you place them. {visibleCount} of {rows.length} shown.
+        Drag rows into the order the TV's Home screen should show them, switch off the ones you don't want, and rename
+        catalog rows. Rows from new addons and lists appear at the bottom until you place them. {visibleCount} of {rows.length} shown.
       </p>
 
       {rows.length === 0 ? (
@@ -129,13 +164,61 @@ export function HomeLayoutSettings() {
               <div className="flex flex-wrap items-center gap-2">
                 <ReorderControls index={index} count={rows.length} label={row.title} disabled={saving} onMove={move} />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium" style={{ color: "var(--text)" }}>
-                    {row.title}
-                  </span>
+                  {renaming?.key === row.key ? (
+                    <input
+                      type="text"
+                      className="w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-sm field-control"
+                      value={renaming.draft}
+                      maxLength={MAX_ROW_TITLE}
+                      placeholder={row.defaultTitle ?? undefined}
+                      aria-label={`New name for ${row.defaultTitle ?? row.title}`}
+                      ref={renameInput}
+                      onChange={(event) => setRenaming({ key: row.key, draft: event.target.value })}
+                      onBlur={finishRenaming}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          finishRenaming();
+                        } else if (event.key === "Escape") {
+                          event.preventDefault();
+                          setRenaming(null);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <span className="block truncate text-sm font-medium" style={{ color: "var(--text)" }}>
+                      {row.title}
+                    </span>
+                  )}
                   <span className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
                     {describeRow(row)}
+                    {isRenamed(row) ? ` · Was “${row.defaultTitle}”` : ""}
                   </span>
                 </span>
+                {canRename(row) && renaming?.key !== row.key && (
+                  <span className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      disabled={saving}
+                      onClick={() => setRenaming({ key: row.key, draft: row.title })}
+                      aria-label={`Rename ${row.title}`}
+                    >
+                      <Pencil size={14} /> Rename
+                    </button>
+                    {isRenamed(row) && (
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        disabled={saving}
+                        onClick={() => rename(row.key, row.defaultTitle!)}
+                        aria-label={`Give ${row.title} back its own name`}
+                      >
+                        <RotateCcw size={14} /> Reset name
+                      </button>
+                    )}
+                  </span>
+                )}
                 {!row.available && <StatusBadge ok={false} label="Not reachable from here" />}
                 <label className="ml-auto flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
                   Show

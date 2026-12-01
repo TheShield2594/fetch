@@ -125,6 +125,36 @@ class FetchWebsiteTvMappingsTest {
         assertEquals("com.new:addon", payload.items[2].addonId)
     }
 
+    @Test
+    fun `a pull takes a catalog row's name from the website once it says what the row's own name is`() {
+        val local = SyncHomeCatalogPayload(
+            items = listOf(
+                catalog("com.cinemeta", "movie", "top", customTitle = "Films"),
+                catalog("com.cinemeta", "series", "top", order = 1),
+                catalog("com.cinemeta", "movie", "year", customTitle = "By year", order = 2)
+            )
+        )
+        val rows = listOf(
+            // Renamed back on the website: the TV's own name goes.
+            WebsiteHomeRow(key = "addon:com.cinemeta:movie:top", title = "Popular", defaultTitle = "Popular"),
+            // Renamed on the website.
+            WebsiteHomeRow(key = "addon:com.cinemeta:series:top", title = "Shows", defaultTitle = "Popular"),
+            // An older website, or a row it can't resolve: the TV's name stands.
+            WebsiteHomeRow(key = "addon:com.cinemeta:movie:year", title = "Year")
+        )
+
+        val payload = FetchWebsiteTvMappings.fromWebsiteRows(rows, local)
+
+        assertEquals(listOf("", "Shows", "By year"), payload.items.map { it.customTitle })
+    }
+
+    @Test
+    fun `a push does not send back the website's own names for the rows it keeps`() {
+        val remote = listOf(WebsiteHomeRow(key = "list:l1", title = "Watchlist", source = "list", defaultTitle = "Watchlist"))
+        val rows = FetchWebsiteTvMappings.toWebsiteRows(SyncHomeCatalogPayload(), remote, installedAddonIds = emptySet())
+        assertEquals(listOf(WebsiteHomeRow(key = "list:l1", title = "Watchlist")), rows)
+    }
+
     // ─── Settings ───
 
     private val json = Json

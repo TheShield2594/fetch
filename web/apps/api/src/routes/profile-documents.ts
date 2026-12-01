@@ -18,6 +18,7 @@ import {
   MAX_ROW_KEY_LENGTH,
   isValidRowKey,
   loadHomeRowContext,
+  keepRenamedTitles,
   mergeHomeLayout,
   pruneRows,
   readStoredRows,
@@ -163,7 +164,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
 
       const profileId = request.profileId!;
       const context = await loadHomeRowContext(profileId);
-      const rows = pruneRows(readStoredRows({ rows: request.body.rows }), context);
+      const rows = keepRenamedTitles(pruneRows(readStoredRows({ rows: request.body.rows }), context), context);
 
       const result = await writeProfileDocument(
         profileId,

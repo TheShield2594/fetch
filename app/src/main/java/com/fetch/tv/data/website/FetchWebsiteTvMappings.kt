@@ -99,7 +99,7 @@ internal object FetchWebsiteTvMappings {
         remote.forEachIndexed { index, row ->
             val keep = !isTvRow(row.key) ||
                 (row.key !in sentKeys && addonIdOf(row.key)?.let { it in installedAddonIds } == true)
-            if (keep) result.add(index.coerceAtMost(result.size), row.copy(source = null))
+            if (keep) result.add(index.coerceAtMost(result.size), row.copy(source = null, defaultTitle = null))
         }
         return result
     }
@@ -113,7 +113,7 @@ internal object FetchWebsiteTvMappings {
 
     /**
      * The website's layout as the TV's payload. Only addon catalogs and collections become items;
-     * a renamed row keeps the name it was given on this TV, which the website doesn't edit.
+     * a catalog row takes the name it was given on the website or another device ([remoteCustomTitle]).
      */
     fun fromWebsiteRows(rows: List<WebsiteHomeRow>, local: SyncHomeCatalogPayload): SyncHomeCatalogPayload {
         val localByKey = local.items.associateBy { rowKey(it) }
@@ -122,9 +122,22 @@ internal object FetchWebsiteTvMappings {
         return local.copy(items = items)
     }
 
+    /**
+     * The name a catalog row was given on the website or another device: "" when it carries the
+     * catalog's own name again. Null when the website doesn't say what that own name is (an older
+     * server), so the name given here stands.
+     */
+    internal fun remoteCustomTitle(row: WebsiteHomeRow): String? {
+        val default = row.defaultTitle ?: return null
+        val title = row.title?.trim().orEmpty()
+        return if (title.isEmpty() || title == default) "" else title
+    }
+
     private fun itemFor(row: WebsiteHomeRow, local: SyncCatalogItem?): SyncCatalogItem? {
         val enabled = !row.hidden
-        if (local != null) return local.copy(enabled = enabled)
+        // Only catalog rows are renamed; a Home folder keeps the name it has as a folder.
+        val title = if (row.key.startsWith(ADDON_PREFIX)) remoteCustomTitle(row) else null
+        if (local != null) return local.copy(enabled = enabled, customTitle = title ?: local.customTitle)
         if (row.key.startsWith(COLLECTION_PREFIX)) {
             val id = decode(row.key.removePrefix(COLLECTION_PREFIX)) ?: return null
             return SyncCatalogItem(addonId = "", type = "", catalogId = "", enabled = enabled, isCollection = true, collectionId = id)
@@ -132,7 +145,7 @@ internal object FetchWebsiteTvMappings {
         val parts = row.key.removePrefix(ADDON_PREFIX).split(":")
         if (parts.size != 3) return null
         val (addonId, type, catalogId) = parts.map { decode(it) ?: return null }
-        return SyncCatalogItem(addonId = addonId, type = type, catalogId = catalogId, enabled = enabled)
+        return SyncCatalogItem(addonId = addonId, type = type, catalogId = catalogId, enabled = enabled, customTitle = title.orEmpty())
     }
 
     private fun decode(part: String): String? = runCatching {

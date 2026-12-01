@@ -77,6 +77,8 @@ data class RemoteSharedSettings(
      * (`{"type":…,"value":…}`) by `feature/key`; only the ones present.
      */
     val layoutValues: Map<String, kotlinx.serialization.json.JsonObject>? = null,
+    /** `stream_badge_settings`: the badge packs and how badges show ([RemoteStreamBadges]). */
+    val streamBadges: RemoteStreamBadges? = null,
     /** `trakt_settings` strings by key (`library_source_mode`, `watch_progress_source`, …); only the ones present. */
     val trackingStrings: Map<String, String>? = null,
     /** `trakt_settings` ints by key (`continue_watching_days_cap`). */
@@ -104,3 +106,47 @@ data class RemoteAddon(
     /** A name the user set; null keeps the manifest's. */
     val name: String? = null,
 )
+
+/**
+ * The TV's `stream_badge_settings`, which the website's stream-list switches edit too. Null means
+ * "not in the blob" on a pull and "leave it as it is" on a push. A pull without
+ * `stream_badge_rules` leaves this computer's badge packs alone; a push of [rules] with no import
+ * removes the key, as the TV stores "no packs".
+ */
+data class RemoteStreamBadges(
+    val rules: com.fetch.tv.core.streams.StreamBadgeRules? = null,
+    val showFileSizeBadges: Boolean? = null,
+    val showAddonLogo: Boolean? = null,
+    /** A [com.fetch.tv.core.streams.StreamBadgePlacement] name. */
+    val placement: String? = null,
+) {
+    /** Only the fields that differ from [before]; null when none do. */
+    fun changedFrom(before: RemoteStreamBadges?): RemoteStreamBadges? {
+        fun <T> pick(now: T?, then: T?): T? = now.takeIf { it != then }
+        return RemoteStreamBadges(
+            rules = pick(rules, before?.rules),
+            showFileSizeBadges = pick(showFileSizeBadges, before?.showFileSizeBadges),
+            showAddonLogo = pick(showAddonLogo, before?.showAddonLogo),
+            placement = pick(placement, before?.placement),
+        ).takeUnless { it == RemoteStreamBadges() }
+    }
+
+    /** [settings] with every field present applied; an unknown placement keeps the current one. */
+    fun applyTo(settings: com.fetch.tv.core.streams.StreamBadgeSettings): com.fetch.tv.core.streams.StreamBadgeSettings =
+        settings.copy(
+            rules = rules?.normalized() ?: settings.rules,
+            showFileSizeBadges = showFileSizeBadges ?: settings.showFileSizeBadges,
+            showAddonLogo = showAddonLogo ?: settings.showAddonLogo,
+            badgePlacement = com.fetch.tv.core.streams.StreamBadgePlacement.entries
+                .firstOrNull { it.name.equals(placement, ignoreCase = true) } ?: settings.badgePlacement,
+        )
+
+    companion object {
+        fun from(settings: com.fetch.tv.core.streams.StreamBadgeSettings) = RemoteStreamBadges(
+            rules = settings.rules.normalized(),
+            showFileSizeBadges = settings.showFileSizeBadges,
+            showAddonLogo = settings.showAddonLogo,
+            placement = settings.badgePlacement.name,
+        )
+    }
+}

@@ -184,6 +184,25 @@ class FetchWebsiteTrackingProjectionTest {
     }
 
     @Test
+    fun `a list's description reaches its tab and a blank one is dropped`() {
+        val lists = listOf(
+            WebsiteList("a", "A", "custom", description = "Short ones"),
+            WebsiteList("b", "B", "custom", description = "  ")
+        )
+        val tabs = FetchWebsiteLibraryProjection(snapshot(lists = lists)).tabs.associateBy { it.key }
+        assertEquals("Short ones", tabs.getValue("fetch:list:a").description)
+        assertNull(tabs.getValue("fetch:list:b").description)
+    }
+
+    @Test
+    fun `a description is trimmed and cut to what the API takes`() {
+        assertNull(websiteListDescription(null))
+        assertEquals("", websiteListDescription("   "))
+        assertEquals("Hi", websiteListDescription("  Hi  "))
+        assertEquals(WEBSITE_LIST_DESCRIPTION_MAX, websiteListDescription("x".repeat(400))!!.length)
+    }
+
+    @Test
     fun `list keys round-trip and foreign keys are not ours`() {
         assertEquals("abc", fetchWebsiteListId(fetchWebsiteListKey("abc")))
         assertNull(fetchWebsiteListId("mdblist:list:7"))

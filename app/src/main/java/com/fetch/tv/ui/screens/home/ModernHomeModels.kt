@@ -408,6 +408,7 @@ internal fun buildContinueWatchingItem(
                     context.getString(R.string.detail_btn_resume)
                 },
                 resumeTimeLeftText = timeLeft,
+                resumeRemainingMs = timeLeft?.let { continueWatchingRemainingMs(item.progress) },
                 resumeProgressFraction = item.progress.progressPercentage
                     .takeIf { it > 0f && !item.progress.isCompleted() },
                 bestMatchKey = com.fetch.tv.data.local.BestMatchCacheDataStore.contentKey(

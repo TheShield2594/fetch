@@ -434,10 +434,11 @@ class FetchWebsiteClient internal constructor(
         return items
     }
 
-    suspend fun createList(profileId: String, profileToken: String?, name: String): WebsiteList {
+    suspend fun createList(profileId: String, profileToken: String?, name: String, description: String? = null): WebsiteList {
         val body = buildJsonObject {
             put("name", name)
             put("kind", "custom")
+            websiteListDescription(description)?.takeIf { it.isNotEmpty() }?.let { put("description", it) }
         }.toString()
         return json.decodeFromString(
             WebsiteCreatedListBody.serializer(),
@@ -445,8 +446,12 @@ class FetchWebsiteClient internal constructor(
         ).list
     }
 
-    suspend fun renameList(profileId: String, profileToken: String?, listId: String, name: String) {
-        val body = buildJsonObject { put("name", name) }.toString()
+    /** Renames a list and sets its description; a null or blank [description] clears it. */
+    suspend fun updateList(profileId: String, profileToken: String?, listId: String, name: String, description: String?) {
+        val body = buildJsonObject {
+            put("name", name)
+            put("description", websiteListDescription(description).orEmpty())
+        }.toString()
         authed("lists/$listId", method = "PATCH", body = body, profileId = profileId, profileToken = profileToken).close()
     }
 

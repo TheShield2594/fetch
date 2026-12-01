@@ -164,6 +164,21 @@ class FetchWebsiteSyncTest {
         )
     }
 
+    @Test
+    fun `a catalog row renamed on the website or another device is renamed here`() {
+        val local = SyncHomeCatalogPayload(items = listOf(SyncCatalogItem("com.a", "movie", "top", customTitle = "Films")))
+        val renamed = FetchWebsiteMappings.fromWebsiteRows(
+            listOf(WebsiteHomeRow("addon:com.a:movie:top", title = "Movies", defaultTitle = "Popular")), local
+        )
+        assertEquals("Movies", renamed.items.single().customTitle)
+        val reset = FetchWebsiteMappings.fromWebsiteRows(
+            listOf(WebsiteHomeRow("addon:com.a:movie:top", title = "Popular", defaultTitle = "Popular")), local
+        )
+        assertEquals("", reset.items.single().customTitle)
+        val older = FetchWebsiteMappings.fromWebsiteRows(listOf(WebsiteHomeRow("addon:com.a:movie:top", title = "Popular")), local)
+        assertEquals("Films", older.items.single().customTitle)
+    }
+
     // --- Transport ---
 
     private val profilesJson =

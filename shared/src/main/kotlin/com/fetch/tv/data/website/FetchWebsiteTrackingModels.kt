@@ -53,8 +53,17 @@ data class WebsiteWatchState(
 data class WebsiteList(
     val id: String,
     val name: String,
-    val kind: String = "custom"
+    val kind: String = "custom",
+    /** A line or two the profile wrote about the list; at most [WEBSITE_LIST_DESCRIPTION_MAX] characters. */
+    val description: String? = null
 )
+
+/** The API refuses a longer list description. */
+const val WEBSITE_LIST_DESCRIPTION_MAX = 280
+
+/** A description as the API takes it: trimmed and cut to [WEBSITE_LIST_DESCRIPTION_MAX]; null stays null. */
+fun websiteListDescription(description: String?): String? =
+    description?.trim()?.take(WEBSITE_LIST_DESCRIPTION_MAX)?.trim()
 
 @Serializable
 data class WebsiteListItemMetadata(

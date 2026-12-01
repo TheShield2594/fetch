@@ -126,6 +126,7 @@ describe("mergeHomeLayout", () => {
   const row = (key: string, hidden = false): HomeRow => ({
     key,
     title: key.toUpperCase(),
+    defaultTitle: key.toUpperCase(),
     hidden,
     source: "builtin",
     addonName: null,

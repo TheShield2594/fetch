@@ -196,8 +196,11 @@ private fun ListEditorDialog(provider: ListProvider, initial: LibraryList?, onSa
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.width(460.dp)) {
                 InputField(name, { name = it.take(60) }, tr("Name"))
-                // MDBList's and the Fetch website's lists have no description Fetch can set (as on TV).
-                if (provider != ListProvider.MDBLIST && provider != ListProvider.FETCH_WEBSITE) InputField(description, { description = it.take(300) }, tr("Description (optional)"))
+                // MDBList's lists have no description Fetch can set (as on TV); the website takes 280 characters.
+                if (provider != ListProvider.MDBLIST) {
+                    val limit = if (provider == ListProvider.FETCH_WEBSITE) com.fetch.tv.data.website.WEBSITE_LIST_DESCRIPTION_MAX else 300
+                    InputField(description, { description = it.take(limit) }, tr("Description (optional)"))
+                }
                 if (provider == ListProvider.TRAKT) {
                     FilterDropdown("Privacy", privacy, ListPrivacy.entries.map { DropdownOption(it, it.label) }, onSelect = { privacy = it })
                 }

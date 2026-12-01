@@ -20,6 +20,7 @@ const saveHomeLayout = vi.mocked(api.saveHomeLayout);
 const row = (over: Partial<HomeRow>): HomeRow => ({
   key: "builtin:continue_watching",
   title: "Continue Watching",
+  defaultTitle: over.title ?? "Continue Watching",
   hidden: false,
   source: "builtin",
   addonName: null,
@@ -61,9 +62,9 @@ describe("HomeLayoutSettings", () => {
     expect(saveHomeLayout).toHaveBeenCalledWith(
       PROFILE.id,
       [
-        { key: "builtin:continue_watching", hidden: false, title: "Continue Watching" },
-        { key: "list:l1", hidden: false, title: "Watchlist" },
-        { key: "addon:com.cinemeta:movie:top", hidden: true, title: "Popular" },
+        { key: "builtin:continue_watching", hidden: false },
+        { key: "list:l1", hidden: false },
+        { key: "addon:com.cinemeta:movie:top", hidden: true },
       ],
       3
     );
@@ -88,9 +89,9 @@ describe("HomeLayoutSettings", () => {
     expect(saveHomeLayout.mock.calls[1]).toEqual([
       PROFILE.id,
       [
-        { key: "builtin:continue_watching", hidden: false, title: "Continue Watching" },
-        { key: "list:l1", hidden: false, title: "Watchlist" },
-        { key: "addon:com.cinemeta:movie:top", hidden: true, title: "Popular" },
+        { key: "builtin:continue_watching", hidden: false },
+        { key: "list:l1", hidden: false },
+        { key: "addon:com.cinemeta:movie:top", hidden: true },
       ],
       4,
     ]);
@@ -126,9 +127,44 @@ describe("HomeLayoutSettings", () => {
     expect(saveHomeLayout.mock.calls[1]![2]).toBe(4);
   });
 
+  it("renames a catalog row, saves the new name and gives it back its own", async () => {
+    saveHomeLayout.mockImplementation(async (_profileId, rows) => ({
+      rows: rows.map((r) => {
+        const source = ROWS.find((x) => x.key === r.key)!;
+        return { ...source, hidden: r.hidden, title: r.title ?? source.defaultTitle! };
+      }),
+      version: 4,
+      updatedAt: null,
+    }));
+    await renderLayout();
+
+    // Lists and built-in rows keep their own names.
+    expect(screen.queryByRole("button", { name: "Rename Watchlist" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Rename Popular" }));
+    const input = screen.getByRole("textbox", { name: "New name for Popular" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "Films{Enter}");
+    expect(screen.getByText(/Was “Popular”/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Save layout/ }));
+
+    expect(saveHomeLayout).toHaveBeenCalledWith(
+      PROFILE.id,
+      [
+        { key: "builtin:continue_watching", hidden: false },
+        { key: "addon:com.cinemeta:movie:top", hidden: false, title: "Films" },
+        { key: "list:l1", hidden: false },
+      ],
+      3
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Give Films back its own name" }));
+    expect(screen.getByText("Popular")).toBeInTheDocument();
+    expect(screen.queryByText(/Was “Popular”/)).not.toBeInTheDocument();
+  });
+
   it("marks a row it can't reach but keeps it", async () => {
     getHomeLayout.mockResolvedValue({
-      rows: [row({ key: "addon:gone:movie:x", title: "Old row", source: "addon", available: false })],
+      rows: [row({ key: "addon:gone:movie:x", title: "Old row", defaultTitle: null, source: "addon", available: false })],
       version: 1,
       updatedAt: null,
     });

@@ -212,6 +212,7 @@ class FetchWebsiteLibraryProjection(snapshot: FetchWebsiteTrackingSnapshot?) {
             LibraryListTab(
                 key = fetchWebsiteListKey(list.id),
                 title = list.name,
+                description = list.description?.takeIf { it.isNotBlank() },
                 type = if (list.kind == "watchlist") LibraryListTab.Type.WATCHLIST else LibraryListTab.Type.PERSONAL,
                 privacy = LibraryListPrivacy.PRIVATE,
                 trackingProviderId = FETCH_WEBSITE_PROVIDER_STORAGE_ID,

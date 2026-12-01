@@ -761,8 +761,26 @@ private fun HeroTitleContent(
         preview.resumeActionText?.let { actionText ->
             val cachedMatch = preview.bestMatchKey?.let(bestMatchFor)
             val cachedLabel = stringResource(R.string.best_match_cached)
-            val specLine = remember(preview.resumeTimeLeftText, cachedMatch, cachedLabel) {
-                heroResumeSpecLine(preview.resumeTimeLeftText, cachedMatch, cachedLabel)
+            val finishContext = LocalContext.current
+            val kidsRules = LocalHeroKidsRules.current
+            val doneByTemplate = stringResource(R.string.cw_done_by)
+            val afterBedtime = stringResource(R.string.cw_ends_after_bedtime)
+            // Worked out when the item is shown, not on a ticking clock.
+            val leading = remember(preview.resumeTimeLeftText, preview.resumeRemainingMs, kidsRules, doneByTemplate, afterBedtime) {
+                val finish = heroFinishText(
+                    remainingMs = preview.resumeRemainingMs,
+                    nowMs = System.currentTimeMillis(),
+                    zone = java.time.ZoneId.systemDefault(),
+                    locale = java.util.Locale.getDefault(),
+                    is24Hour = android.text.format.DateFormat.is24HourFormat(finishContext),
+                    kidsRules = kidsRules,
+                    doneByTemplate = doneByTemplate,
+                    afterBedtimeText = afterBedtime
+                )
+                listOfNotNull(preview.resumeTimeLeftText, finish).joinToString(" · ").ifEmpty { null }
+            }
+            val specLine = remember(leading, cachedMatch, cachedLabel) {
+                heroResumeSpecLine(leading, cachedMatch, cachedLabel)
             }
             HeroResumeRow(
                 actionText = actionText,

@@ -832,6 +832,7 @@ fun ModernHomeContent(
                             frozenLogoUrl = activeCarouselItem?.heroPreview?.frozenLogoUrl,
                             resumeActionText = activeCarouselItem?.heroPreview?.resumeActionText,
                             resumeTimeLeftText = activeCarouselItem?.heroPreview?.resumeTimeLeftText,
+                            resumeRemainingMs = activeCarouselItem?.heroPreview?.resumeRemainingMs,
                             resumeProgressFraction = activeCarouselItem?.heroPreview?.resumeProgressFraction,
                             bestMatchKey = activeCarouselItem?.heroPreview?.bestMatchKey,
                             resumeEpisodeTitle = activeCarouselItem?.heroPreview?.resumeEpisodeTitle,

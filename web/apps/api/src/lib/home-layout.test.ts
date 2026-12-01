@@ -4,6 +4,7 @@ vi.mock("./prisma.js", () => ({ prisma: {} }));
 import {
   addonRowKey,
   isValidRowKey,
+  keepRenamedTitles,
   listRowKey,
   mergeHomeLayout,
   parseRowKey,
@@ -107,6 +108,33 @@ describe("mergeHomeLayout", () => {
   it("keeps a row whose catalog it can't resolve, by its stored title", () => {
     const stored = [{ key: addonRowKey("com.cinemeta", "movie", "gone"), hidden: false, title: "Old row" }];
     const [row] = mergeHomeLayout(stored, context());
-    expect(row).toMatchObject({ title: "Old row", available: false, source: "addon", type: "movie" });
+    expect(row).toMatchObject({ title: "Old row", defaultTitle: null, available: false, source: "addon", type: "movie" });
+  });
+
+  it("shows a renamed row by its new name and says what its own name is", () => {
+    const key = addonRowKey("com.cinemeta", "movie", "top");
+    const [renamed] = mergeHomeLayout([{ key, hidden: false, title: "Films" }], context());
+    expect(renamed).toMatchObject({ key, title: "Films", defaultTitle: "Popular" });
+    const [plain] = mergeHomeLayout([{ key, hidden: false }], context());
+    expect(plain).toMatchObject({ title: "Popular", defaultTitle: "Popular" });
+    const unplaced = mergeHomeLayout([], context()).find((row) => row.key === listRowKey(LIST_ID));
+    expect(unplaced).toMatchObject({ title: "Watchlist", defaultTitle: "Watchlist" });
+  });
+});
+
+describe("keepRenamedTitles", () => {
+  it("drops a stored title that is just the row's own name and keeps renames and unresolved rows' titles", () => {
+    const rows = [
+      { key: addonRowKey("com.cinemeta", "movie", "top"), hidden: false, title: "Popular" },
+      { key: addonRowKey("com.cinemeta", "series", "top"), hidden: false, title: "Shows" },
+      { key: addonRowKey("com.cinemeta", "movie", "gone"), hidden: false, title: "Old row" },
+      { key: listRowKey(LIST_ID), hidden: true },
+    ];
+    expect(keepRenamedTitles(rows, context())).toEqual([
+      { key: addonRowKey("com.cinemeta", "movie", "top"), hidden: false },
+      { key: addonRowKey("com.cinemeta", "series", "top"), hidden: false, title: "Shows" },
+      { key: addonRowKey("com.cinemeta", "movie", "gone"), hidden: false, title: "Old row" },
+      { key: listRowKey(LIST_ID), hidden: true },
+    ]);
   });
 });

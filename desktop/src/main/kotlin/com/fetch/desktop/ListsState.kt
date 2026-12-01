@@ -279,7 +279,7 @@ class ListsState(
             }
             ListProvider.SIMKL -> Unit
             ListProvider.MDBLIST -> remote("Created $clean") { mdblist?.createList(clean, privacy) }
-            ListProvider.FETCH_WEBSITE -> remote("Created $clean") { website?.createList(clean) }
+            ListProvider.FETCH_WEBSITE -> remote("Created $clean") { website?.createList(clean, description) }
         }
     }
 
@@ -299,7 +299,7 @@ class ListsState(
             }
             ListProvider.SIMKL -> Unit
             ListProvider.MDBLIST -> remote("Saved $clean") { mdblist?.updateList(list.key, clean, privacy) }
-            ListProvider.FETCH_WEBSITE -> remote("Saved $clean") { website?.renameList(list.key, clean) }
+            ListProvider.FETCH_WEBSITE -> remote("Saved $clean") { website?.updateList(list.key, clean, description) }
         }
     }
 

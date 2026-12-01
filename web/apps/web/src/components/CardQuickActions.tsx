@@ -45,11 +45,19 @@ export type CardActionsConfig = {
     member: boolean;
     /** Called optimistically, and again with the opposite value if the write fails. */
     onChange: (member: boolean) => void;
+    /** Called once the card's own write has stuck, with where it left the title. */
+    onSaved?: ((member: boolean) => void) | undefined;
   } | null;
   /** Already watched: the action then reads "Mark watched again" for a film. */
   watched: boolean;
   /** A watch went in (or was queued offline). */
   onWatched?: (() => void) | undefined;
+  /**
+   * A watch was taken back (the Undo on a show's next-episode mark). Not
+   * `onWatched`: whether the title is still watched depends on what other
+   * plays it has, so a page re-reads rather than marks.
+   */
+  onUnwatched?: (() => void) | undefined;
   /** The sheet's "Open details". */
   onOpen?: (() => void) | undefined;
   /** A page's shared instance, so a pending add on one card is pending everywhere. */
@@ -94,14 +102,20 @@ export function useCardActions(config: CardActionsConfig | null): {
   const title = config?.title;
   const watchlist = config?.watchlist ?? null;
   const onWatchedRef = useRef(config?.onWatched);
+  const onUnwatchedRef = useRef(config?.onUnwatched);
   useEffect(() => {
     onWatchedRef.current = config?.onWatched;
+    onUnwatchedRef.current = config?.onUnwatched;
   });
 
   const toggleWatchlist = useCallback(() => {
     if (!title || !watchlist) return;
     if (membership.isPending(watchlist.list.id, title)) return;
-    void membership.setMembership(watchlist.list, title, !watchlist.member, watchlist.onChange);
+    const want = !watchlist.member;
+    const onSaved = watchlist.onSaved;
+    void membership.setMembership(watchlist.list, title, want, watchlist.onChange).then((stuck) => {
+      if (stuck) onSaved?.(want);
+    });
   }, [membership, title, watchlist]);
 
   /**
@@ -132,7 +146,7 @@ export function useCardActions(config: CardActionsConfig | null): {
             }
             void api
               .unmarkEpisodeWatched(title.imdbId, marked.season, marked.episode)
-              .then(() => onWatchedRef.current?.())
+              .then(() => onUnwatchedRef.current?.())
               .catch((err: unknown) => showToast(err instanceof Error ? err.message : `Couldn't unmark ${episode}`, "error"));
           },
         },
@@ -140,6 +154,8 @@ export function useCardActions(config: CardActionsConfig | null): {
     } catch (err) {
       if (err instanceof OfflineWriteQueuedError) {
         showToast(err.message, "info");
+        // Queued is as good as written for the card, as it is for a film.
+        onWatchedRef.current?.();
         return;
       }
       showToast(err instanceof Error ? err.message : "Couldn't mark that episode", "error");

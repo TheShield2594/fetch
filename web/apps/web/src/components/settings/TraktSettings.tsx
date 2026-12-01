@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { Link, Loader2, Check, AlertCircle, Unplug } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
@@ -46,14 +46,25 @@ export function TraktSettings() {
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A failed status check is kept apart from a failed import or connection
+  // action, so a refresh that succeeds only clears its own message.
+  const [statusError, setStatusError] = useState<string | null>(null);
+  // Numbers each status request. Mount and every return to the tab both ask,
+  // and a slow earlier answer must not overwrite a newer one; disconnecting
+  // also bumps it, so a check that read "connected" before the disconnect
+  // cannot put the panel back to Connected.
+  const statusRequestRef = useRef(0);
 
   const fetchStatus = useCallback(async () => {
+    const request = ++statusRequestRef.current;
     try {
       const s = await api.getTraktStatus();
+      if (request !== statusRequestRef.current) return;
       setStatus(s);
-      setError(null);
+      setStatusError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch Trakt status");
+      if (request !== statusRequestRef.current) return;
+      setStatusError(err instanceof Error ? err.message : "Failed to fetch Trakt status");
     } finally {
       setLoading(false);
     }
@@ -87,6 +98,7 @@ export function TraktSettings() {
   const disconnect = async () => {
     try {
       await api.traktDisconnect();
+      statusRequestRef.current += 1;
       setStatus((prev) => prev ? { ...prev, connected: false } : prev);
       setImportResult(null);
     } catch (err) {
@@ -185,9 +197,9 @@ export function TraktSettings() {
           <Check size={16} className="shrink-0 mt-0.5" /> {importResult}
         </p>
       )}
-      {error && (
+      {(error ?? statusError) && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">
-          <AlertCircle size={16} /> {error}
+          <AlertCircle size={16} /> {error ?? statusError}
         </p>
       )}
     </div>

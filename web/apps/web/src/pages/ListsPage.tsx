@@ -1185,14 +1185,19 @@ export function ListsPage() {
     [setSearchParams]
   );
 
+  // Numbers each load, so only the newest answer is applied: the mount's
+  // request can still be out when a panel write asks again, and landing last
+  // it would put back the counts and covers from before the write.
+  const listsRequestRef = useRef(0);
   const loadLists = useCallback(async (signal?: AbortSignal) => {
+    const request = ++listsRequestRef.current;
     setError(null);
     try {
       const { lists: loaded } = await api.getLists(signal, { covers: true });
       // `setLists` writes through to the shared cache, so a response that
       // outlives the page has to be dropped here rather than filed under
       // whichever profile is active when it lands.
-      if (signal?.aborted) return [];
+      if (signal?.aborted || request !== listsRequestRef.current) return [];
       setLists(loaded);
       // Only a *successful* load can judge an unknown ID: marking this on
       // failure too would report a list missing when what failed was the
@@ -1200,7 +1205,7 @@ export function ListsPage() {
       setListsLoaded(true);
       return loaded;
     } catch (err) {
-      if (signal?.aborted) return [];
+      if (signal?.aborted || request !== listsRequestRef.current) return [];
       setError(reasonOf(err, "Failed to load lists"));
       return [];
     }

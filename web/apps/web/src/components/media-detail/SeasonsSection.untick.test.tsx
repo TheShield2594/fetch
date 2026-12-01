@@ -136,6 +136,90 @@ describe("unticking an episode", () => {
     expect(await screen.findByRole("alertdialog", { name: "Remove all 3 plays of Good News About Hell?" })).toBeInTheDocument();
   });
 
+  // The panel can move to another show while the delete is out. That show's
+  // state is left alone, but the plays removed are still the first show's,
+  // and the Undo is the only way back to them.
+  it("still offers Undo when the untick lands after the panel moved on", async () => {
+    const user = userEvent.setup();
+    getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 1, episode: 1, plays: 1 }] });
+    let finishUntick!: (value: unknown) => void;
+    unmarkEpisodeWatched.mockReturnValue(new Promise((resolve) => { finishUntick = resolve; }));
+    const onToast = vi.fn();
+    const onWatched = vi.fn();
+    const { rerender } = render(
+      <SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} onToast={onToast} onWatched={onWatched} />
+    );
+
+    await waitFor(() => expect(toggle("Good News About Hell")).toHaveAttribute("aria-pressed", "true"));
+    await user.click(toggle("Good News About Hell"));
+    rerender(<SeasonsSection imdbId="tt2" seasons={SEASONS} loading={false} onToast={onToast} onWatched={onWatched} />);
+    await waitFor(() => expect(getWatchedEpisodes).toHaveBeenLastCalledWith("tt2"));
+
+    await act(async () => {
+      finishUntick({ removed: [{ watchedAt: "2022-03-01T21:00:00.000Z", dateUnknown: false, plays: 1, note: null }] });
+    });
+
+    expect(onToast).toHaveBeenLastCalledWith("Unmarked Good News About Hell", "info", expect.anything());
+    // The history beside the show now on screen isn't refreshed for a write
+    // that wasn't its own.
+    expect(onWatched).not.toHaveBeenCalled();
+
+    await act(async () => undoFrom(onToast)());
+    expect(logWatch).toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt1", season: 1, episode: 1 }));
+  });
+
+  // A play logged again between the untick and the Undo is still there after
+  // it: the count comes back from the server, not from what the Undo removed.
+  it("takes the play count from the server after an Undo", async () => {
+    const user = userEvent.setup();
+    getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 1, episode: 1, plays: 1 }] });
+    unmarkEpisodeWatched.mockResolvedValue({
+      removed: [{ watchedAt: "2022-03-01T21:00:00.000Z", dateUnknown: false, plays: 1, note: null }],
+    });
+    const onToast = vi.fn();
+    render(<SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} onToast={onToast} />);
+
+    await waitFor(() => expect(toggle("Good News About Hell")).toHaveAttribute("aria-pressed", "true"));
+    await user.click(toggle("Good News About Hell"));
+    await waitFor(() => expect(onToast).toHaveBeenCalled());
+
+    getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 1, episode: 1, plays: 2 }] });
+    await act(async () => undoFrom(onToast)());
+    await waitFor(() => expect(toggle("Good News About Hell")).toHaveAttribute("aria-pressed", "true"));
+
+    await user.click(toggle("Good News About Hell"));
+    expect(await screen.findByRole("alertdialog", { name: "Remove all 2 plays of Good News About Hell?" })).toBeInTheDocument();
+  });
+
+  // Closed and opened again on the same show before the Undo: the toast
+  // belongs to the first section, and the one on screen is a new one.
+  it("puts the tick back in a section opened since the untick", async () => {
+    const user = userEvent.setup();
+    getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 1, episode: 1, plays: 1 }] });
+    unmarkEpisodeWatched.mockResolvedValue({
+      removed: [{ watchedAt: "2022-03-01T21:00:00.000Z", dateUnknown: false, plays: 1, note: null }],
+    });
+    const onToast = vi.fn();
+    const first = render(<SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} onToast={onToast} />);
+    await waitFor(() => expect(toggle("Good News About Hell")).toHaveAttribute("aria-pressed", "true"));
+    await user.click(toggle("Good News About Hell"));
+    await waitFor(() => expect(onToast).toHaveBeenCalled());
+    const undo = undoFrom(onToast);
+    first.unmount();
+
+    getWatchedEpisodes.mockResolvedValue({ episodes: [] });
+    render(<SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} onToast={vi.fn()} />);
+    await waitFor(() => expect(toggle("Good News About Hell")).toHaveAttribute("aria-pressed", "false"));
+
+    getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 1, episode: 1, plays: 1 }] });
+    await act(async () => undo());
+
+    await waitFor(() => expect(toggle("Good News About Hell")).toHaveAttribute("aria-pressed", "true"));
+    // Asked with a signal of its own, which keeps it from joining a read of
+    // the same show issued before the restore (see `request` in api/client).
+    expect(getWatchedEpisodes).toHaveBeenLastCalledWith("tt1", expect.any(AbortSignal));
+  });
+
   it("says so when the Undo could not put the plays back", async () => {
     const user = userEvent.setup();
     getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 1, episode: 1 }] });

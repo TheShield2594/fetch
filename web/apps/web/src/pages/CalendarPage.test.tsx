@@ -264,6 +264,37 @@ describe("CalendarPage agenda", () => {
     expect(await screen.findByText("Nothing coming up")).toBeInTheDocument();
   });
 
+  it("clears a failed first load's error when a panel close's refresh succeeds", async () => {
+    getCalendar.mockRejectedValueOnce(new Error("Server unavailable"));
+    renderPage();
+    expect(await screen.findByText("Server unavailable")).toBeInTheDocument();
+
+    getCalendar.mockResolvedValueOnce({ calendar: [] });
+    act(() => titleClose.current?.({ wrote: true }));
+
+    expect(await screen.findByText("Nothing coming up")).toBeInTheDocument();
+    expect(screen.queryByText("Server unavailable")).not.toBeInTheDocument();
+  });
+
+  // A quiet refresh that supersedes a first load still out has nothing on
+  // screen to leave in place, so its failure is the page's.
+  it("keeps Retry when a panel close's refresh replaces a first load and both fail", async () => {
+    let rejectFirst!: (err: Error) => void;
+    getCalendar.mockReturnValueOnce(new Promise((_, reject) => { rejectFirst = reject; }));
+    getCalendar.mockRejectedValueOnce(new Error("Still unavailable"));
+    renderPage();
+    await waitFor(() => expect(getCalendar).toHaveBeenCalledTimes(1));
+
+    act(() => titleClose.current?.({ wrote: true }));
+    await act(async () => {
+      rejectFirst(new Error("Server unavailable"));
+    });
+
+    expect(await screen.findByText("Still unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.queryByText("Nothing coming up")).not.toBeInTheDocument();
+  });
+
   it("asks from the reader's own date, not the server's UTC midnight", async () => {
     renderPage();
     await waitFor(() => expect(getCalendar).toHaveBeenCalled());

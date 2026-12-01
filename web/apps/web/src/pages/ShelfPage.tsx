@@ -442,16 +442,6 @@ export function ShelfPage() {
     onCheckedIn: setCheckin,
   });
 
-  // The panel can mark episodes watched and change lists, which moves the rows
-  // on this page — and rate things, which moves the Library under "My rating".
-  // Only then: a panel opened to read and closed again changed none of it, and
-  // the reload is every request the page opens with.
-  useOnTitleClose(({ wrote }) => {
-    if (!wrote) return;
-    void load();
-    setRatings(null);
-  });
-
   useEffect(() => {
     if (sort !== "rating" || ratings !== null) return;
     let cancelled = false;
@@ -513,10 +503,11 @@ export function ShelfPage() {
   // And with nothing on the watchlist either, the next thing airing.
   const airing = useMemo(() => {
     if (hasLead || narrowed || watchlistPick) return null;
-    const next = nextAiring(calendar);
-    if (!next) return null;
-    const kind = next.kind === "movie" ? "film" : "show";
-    return filter === "all" || filter === kind ? next : null;
+    // Filtered before the pick, so an earlier entry of the other kind doesn't
+    // hide a later one of the kind on show.
+    const matching =
+      filter === "all" ? calendar : calendar.filter((entry) => (entry.kind === "movie" ? "film" : "show") === filter);
+    return nextAiring(matching);
   }, [hasLead, narrowed, watchlistPick, calendar, filter]);
 
   /*
@@ -579,15 +570,32 @@ export function ShelfPage() {
   // the same question under the same key, so often it is already here.
   const calendarAsked = useRef(false);
   const wantsCalendar = loaded && !loading && !hasLead && !narrowed && !watchlistPick && calendar.length === 0;
-  useEffect(() => {
-    if (!wantsCalendar || calendarAsked.current) return;
-    calendarAsked.current = true;
+  const loadCalendar = useCallback(() => {
     const range = agendaWindow(14);
     void api
       .getCalendar(range.days, range.start)
       .then((res) => setCalendar(res.calendar ?? []))
       .catch(() => undefined);
-  }, [wantsCalendar, setCalendar]);
+  }, [setCalendar]);
+  useEffect(() => {
+    if (!wantsCalendar || calendarAsked.current) return;
+    calendarAsked.current = true;
+    loadCalendar();
+  }, [wantsCalendar, loadCalendar]);
+
+  // The panel can mark episodes watched and change lists, which moves the rows
+  // on this page — and rate things, which moves the Library under "My rating".
+  // Only then: a panel opened to read and closed again changed none of it, and
+  // the reload is every request the page opens with.
+  useOnTitleClose(({ wrote }) => {
+    if (!wrote) return;
+    void load();
+    setRatings(null);
+    // The load doesn't cover the calendar, whose entries carry their own
+    // watched flag: a hero leading with a film just logged in the panel would
+    // keep offering it. Asked again only while the hero is drawn from it.
+    if (airing) loadCalendar();
+  });
 
   // An imported Letterboxd collection can carry thousands of rows, and the
   // cost is the DOM nodes rather than the fetch: past a few hundred titles only
@@ -639,13 +647,19 @@ export function ShelfPage() {
     [setItems]
   );
 
+  /** A title with a watch just logged (or queued), for its tick and the hero's pick. */
+  const addWatched = useCallback(
+    (imdbId: string) => setWatchedTitles((prev) => (prev.includes(imdbId) ? prev : [...prev, imdbId])),
+    [setWatchedTitles]
+  );
+
   /** A watch logged from a card: the tick goes on, and a show may now be Up next. */
   const markedWatched = useCallback(
     (imdbId: string, type: string) => {
-      setWatchedTitles((prev) => (prev.includes(imdbId) ? prev : [...prev, imdbId]));
+      addWatched(imdbId);
       if (type === "series") void refreshProgress();
     },
-    [setWatchedTitles, refreshProgress]
+    [addWatched, refreshProgress]
   );
 
   const cardActions = (entry: ShelfEntry): CardActionsConfig | null => {
@@ -694,11 +708,15 @@ export function ShelfPage() {
         // The watch will land when the connection does, and clear the point
         // then. Until it has, the card would only offer to log it twice.
         setPlayback((prev) => prev.filter((row) => row.id !== p.id));
+        // Watched too, or a film that was on the watchlist comes straight
+        // back as the hero's unwatched pick.
+        addWatched(p.imdbId);
         showToast(err.message, "info");
         return;
       }
       showToast(`Marked ${label} watched`, "success");
       setPlayback((prev) => prev.filter((row) => row.id !== p.id));
+      addWatched(p.imdbId);
       // The resume point goes from here as well as from the API's own clear
       // (see above), and an episode moves its show's Up next card on, which is
       // the only other thing a watch changes on this page. Both at once.

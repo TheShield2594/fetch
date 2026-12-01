@@ -95,6 +95,46 @@ describe("CardQuickActions", () => {
     expect(onWatched).toHaveBeenCalled();
   });
 
+  it("tells the page when a show's next episode is queued offline", async () => {
+    const user = userEvent.setup();
+    const { OfflineWriteQueuedError } = await import("../api");
+    vi.mocked(api.markNextEpisodeWatched).mockRejectedValueOnce(new OfflineWriteQueuedError());
+    const onWatched = vi.fn();
+    renderCard(config({ onWatched }));
+
+    await user.click(screen.getByRole("button", { name: "Mark the next episode of The Long Shore watched" }));
+
+    expect(await screen.findByText(/saved offline/i)).toBeInTheDocument();
+    expect(onWatched).toHaveBeenCalledTimes(1);
+  });
+
+  // Whether the show is still watched after the Undo depends on its other
+  // plays, so the page is told the watch went, not that one came in.
+  it("reports an undone episode as unwatched, not watched", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.unmarkEpisodeWatched).mockResolvedValue(undefined);
+    const onWatched = vi.fn();
+    const onUnwatched = vi.fn();
+    renderCard(config({ onWatched, onUnwatched }));
+
+    await user.click(screen.getByRole("button", { name: "Mark the next episode of The Long Shore watched" }));
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(onUnwatched).toHaveBeenCalledTimes(1));
+    expect(api.unmarkEpisodeWatched).toHaveBeenCalledWith("tt9", 1, 1);
+    expect(onWatched).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the page once its watchlist write has stuck", async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    renderCard(config({ watchlist: { list: { id: "wl", name: "Watchlist" }, member: false, onChange: vi.fn(), onSaved } }));
+
+    await user.click(screen.getByRole("button", { name: "Add The Long Shore to Watchlist" }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(true));
+  });
+
   it("asks when a film was watched before logging it", async () => {
     const user = userEvent.setup();
     vi.mocked(api.logWatch).mockResolvedValue({ watchEvent: { id: "w1" } });

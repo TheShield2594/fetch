@@ -320,7 +320,7 @@ com/fetch/tv/ui/screens/settings/TrackingProviderDialogs.kt|WHITE_BLACK|25
 com/fetch/tv/ui/screens/settings/TrackingSettingsScreen.kt|DP|13
 com/fetch/tv/ui/screens/settings/UpdateChannelSettings.kt|DP|2
 com/fetch/tv/ui/screens/settings/YouTubeSettingsScreen.kt|DP|7
-com/fetch/tv/ui/screens/setup/FirstRunSteps.kt|DP|7
+com/fetch/tv/ui/screens/setup/FirstRunSteps.kt|DP|6
 com/fetch/tv/ui/screens/setup/FirstRunSteps.kt|FOCUS_SCALE|1
 com/fetch/tv/ui/screens/setup/FirstRunSteps.kt|SPACING_AS_STROKE|2
 com/fetch/tv/ui/screens/stats/InsightsComponents.kt|ALPHA|2

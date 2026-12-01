@@ -104,6 +104,8 @@
     <string name="action_retry">மீண்டும் முயற்சி</string>
     <string name="error_state_generic_issue">ஏதோ தவறு ஏற்பட்டது.</string>
     <string name="error_state_possible_fix">சாத்தியமான தீர்வு: %1$s</string>
+    <string name="error_state_details">விவரங்கள்</string>
+    <string name="error_state_hide_details">விவரங்களை மறை</string>
     <string name="error_state_fix_retry_soon">சிறிது நேரத்தில் மீண்டும் முயற்சிக்கவும்.</string>
     <string name="error_state_issue_no_metadata_any_addon">நிறுவப்பட்ட எந்த ஆடானும் metadata வழங்காததால் இந்த id விவரங்களை ஏற்ற முடியவில்லை.</string>
     <string name="error_state_fix_no_metadata_any_addon">வேறு ஆடானை முயற்சிக்கவும், \"Prefer external meta addon\" ஐ Layout settings-ல் முடக்கவும், அல்லது நிறுவப்பட்ட ஆடான் இந்த id-ஐ ஆதரிக்கிறதா உறுதிப்படுத்தவும்.</string>

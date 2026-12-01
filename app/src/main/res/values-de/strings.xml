@@ -104,6 +104,8 @@
     <string name="action_retry">Wiederholen</string>
     <string name="error_state_generic_issue">Es ist ein Fehler aufgetreten.</string>
     <string name="error_state_possible_fix">Mögliche Lösung: %1$s</string>
+    <string name="error_state_details">Details</string>
+    <string name="error_state_hide_details">Details ausblenden</string>
     <string name="error_state_fix_retry_soon">Versuchen Sie es in Kürze erneut.</string>
     <string name="error_state_issue_no_metadata_any_addon">Die Details zu dieser ID konnten nicht geladen werden, da keines der installierten Add-ons Metadaten zurückgegeben hat.</string>
     <string name="error_state_fix_no_metadata_any_addon">Versuchen Sie es mit einem anderen Add-on, deaktivieren Sie „Externes Meta-Add-on bevorzugen” in den Layout-Einstellungen oder überprüfen Sie, ob ein installiertes Add-on diese ID unterstützt.</string>

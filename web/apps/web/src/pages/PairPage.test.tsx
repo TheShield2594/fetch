@@ -28,4 +28,37 @@ describe("PairPage", () => {
     expect(await screen.findByText("TV is signed in.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Manage your TVs" })).toHaveAttribute("href", "/tv");
   });
+
+  it("asks for the code when the link brought none, and says to check it when it did", () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/pair"]}>
+        <PairPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/Type the code your TV shows\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Check that the code matches/)).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/pair?code=wxyz-2345"]}>
+        <PairPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/Check that the code matches the one on the TV/)).toBeInTheDocument();
+  });
+
+  it("stacks the code, the name and the button on a phone, and lays them in one row from sm up", () => {
+    render(
+      <MemoryRouter initialEntries={["/pair"]}>
+        <PairPage />
+      </MemoryRouter>
+    );
+    const controls = screen.getByTestId("pairing-controls");
+    expect(controls).toHaveClass("flex-col", "sm:flex-row");
+    // Nothing caps the code field's width on a phone, and the name field can't
+    // be squeezed to nothing beside it.
+    expect(screen.getByLabelText("Code shown on the TV").className).not.toMatch(/max-w-/);
+    expect(screen.getByLabelText("Name for this TV")).toHaveClass("w-full", "sm:min-w-[12rem]");
+    expect(screen.getByRole("button", { name: "Sign in TV" })).toHaveClass("w-full", "sm:w-auto");
+  });
 });

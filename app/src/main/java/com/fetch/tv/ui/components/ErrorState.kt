@@ -4,6 +4,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Row
 import com.fetch.tv.ui.theme.FetchPrimitives
 import com.fetch.tv.ui.theme.FetchTheme
 
@@ -48,10 +53,11 @@ fun ErrorState(
     if (requestInitialFocus) {
         LaunchedEffect(Unit) { runCatching { retryFocus.requestFocus() } }
     }
-    val displayMessage = buildErrorStatePresentation(
+    val presentation = buildErrorStatePresentation(
         message = message,
         strings = rememberErrorStateStrings()
-    ).annotated
+    )
+    var showDetails by rememberSaveable(message) { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -68,22 +74,44 @@ fun ErrorState(
         )
         Spacer(modifier = Modifier.height(FetchTheme.spacing.lg))
         Text(
-            text = displayMessage,
-            style = MaterialTheme.typography.bodyLarge,
-            color = FetchTheme.colors.TextSecondary,
+            text = presentation.annotated,
+            style = if (presentation.details != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+            color = if (presentation.details != null) FetchTheme.colors.TextPrimary else FetchTheme.colors.TextSecondary,
             textAlign = TextAlign.Center
         )
+        // The technical why (which addon, which id) for whoever runs the setup, one press away
+        // rather than in front of everyone.
+        if (showDetails && presentation.details != null) {
+            Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
+            Text(
+                text = presentation.details,
+                style = MaterialTheme.typography.bodyMedium,
+                color = FetchTheme.colors.TextTertiary,
+                textAlign = TextAlign.Center
+            )
+        }
         Spacer(modifier = Modifier.height(FetchTheme.spacing.xl))
-        StateActionButton(
-            StateAction(stringResource(R.string.action_retry), onRetry),
-            modifier = Modifier.focusRequester(retryFocus)
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)) {
+            StateActionButton(
+                StateAction(stringResource(R.string.action_retry), onRetry),
+                modifier = Modifier.focusRequester(retryFocus)
+            )
+            if (presentation.details != null) {
+                StateActionButton(
+                    StateAction(
+                        stringResource(if (showDetails) R.string.error_state_hide_details else R.string.error_state_details)
+                    ) { showDetails = !showDetails }
+                )
+            }
+        }
     }
 }
 
 private data class ErrorStatePresentation(
     val text: String,
-    val boldRanges: List<IntRange>
+    val boldRanges: List<IntRange>,
+    /** The technical detail behind a plain [text], shown on request. */
+    val details: String? = null
 ) {
     val annotated: AnnotatedString
         get() = buildAnnotatedString {
@@ -124,7 +152,8 @@ private data class ErrorStateStrings(
     val addonCleartextFix: String,
     val addonGenericFix: String,
     val addonIssueTemplate: String,
-    val metaNotFound: String
+    val metaNotFound: String,
+    val titleNotFound: String
 )
 
 @Composable
@@ -152,7 +181,8 @@ private fun rememberErrorStateStrings(): ErrorStateStrings {
         addonCleartextFix = stringResource(R.string.error_state_fix_addon_cleartext),
         addonGenericFix = stringResource(R.string.error_state_fix_addon_generic),
         addonIssueTemplate = stringResource(R.string.error_state_addon_issue_template, "%1\$s", "%2\$s"),
-        metaNotFound = stringResource(R.string.error_meta_not_found)
+        metaNotFound = stringResource(R.string.error_meta_not_found),
+        titleNotFound = stringResource(R.string.detail_error_meta_not_found)
     )
 }
 
@@ -183,36 +213,29 @@ private fun buildErrorStatePresentation(
         return withPossibleFix(issue, fix, strings)
     }
 
-    val displayMessage = when {
+    // A title with no details anywhere: one plain sentence for everyone, and the addons and ids
+    // involved behind Details.
+    val notFoundDetails = when {
         trimmed.equals(strings.metaNotFound, ignoreCase = true) ||
-            trimmed.startsWith(strings.noAddonForIdPrefix, ignoreCase = true) -> {
-            messageWithFix(
-                issue = strings.noMetadataAnyAddonIssue,
-                fix = strings.noMetadataAnyAddonFix
-            )
-        }
-
-        trimmed.startsWith(strings.noSupportedMetadataPrefix, ignoreCase = true) -> {
-            messageWithFix(
-                issue = trimmed,
-                fix = strings.noSupportedMetadataFix
-            )
-        }
-
-        trimmed.startsWith(strings.triedMetaAddonsPrefix, ignoreCase = true) -> {
-            messageWithFix(
-                issue = trimmed,
-                fix = strings.triedMetaAddonsFix
-            )
-        }
-
+            trimmed.startsWith(strings.noAddonForIdPrefix, ignoreCase = true) ->
+            messageWithFix(issue = strings.noMetadataAnyAddonIssue, fix = strings.noMetadataAnyAddonFix)
+        trimmed.startsWith(strings.noSupportedMetadataPrefix, ignoreCase = true) ->
+            messageWithFix(issue = trimmed, fix = strings.noSupportedMetadataFix)
+        trimmed.startsWith(strings.triedMetaAddonsPrefix, ignoreCase = true) ->
+            messageWithFix(issue = trimmed, fix = strings.triedMetaAddonsFix)
         reason.equals("returned no metadata for this id", ignoreCase = true) ||
-            reason.equals("metadata was not found", ignoreCase = true) -> {
+            reason.equals("metadata was not found", ignoreCase = true) ->
             messageWithFix(
                 issue = buildAddonIssue(addonName, strings.missingMetadataForIdIssue, strings),
                 fix = strings.missingMetadataForIdFix
             )
-        }
+        else -> null
+    }
+    if (notFoundDetails != null) {
+        return ErrorStatePresentation(text = strings.titleNotFound, boldRanges = emptyList(), details = notFoundDetails)
+    }
+
+    val displayMessage = when {
 
         reason.contains("could not reach the addon server", ignoreCase = true) ||
             trimmed.contains("Unable to resolve host", ignoreCase = true) -> {

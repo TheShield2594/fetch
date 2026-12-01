@@ -337,6 +337,9 @@ services:
       # at a different address — e.g. one set per-browser in Settings.
       CSP_CONNECT_SRC_EXTRA: ${CSP_CONNECT_SRC_EXTRA:-}
       SENTRY_DSN: ${SENTRY_DSN}
+      # The address the signed-out page's "Request an invite" opens a message
+      # to. Left empty, that tile asks visitors to contact whoever runs the site.
+      FETCH_INVITE_EMAIL: ${FETCH_INVITE_EMAIL:-}
     ports:
       - "7002:7002"
     depends_on:

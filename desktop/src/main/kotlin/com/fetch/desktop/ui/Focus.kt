@@ -43,9 +43,15 @@ object KeyboardFocus {
     var visible by mutableStateOf(false)
         internal set
 
-    private val focusKeys = setOf(Key.Tab, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+    private val focusKeys = setOf(
+        Key.Tab, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Enter, Key.NumPadEnter
+    )
 
-    /** Tab and the arrows: the keys that say "I am finding my way with the keyboard". */
+    /**
+     * Tab, the arrows and Enter: the keys that say "I am finding my way with the keyboard". Enter
+     * is here because pressing it moves on (a wizard step, a dialog) to a screen that puts focus
+     * somewhere, and that somewhere should show.
+     */
     fun movesFocus(key: Key): Boolean = key in focusKeys
 }
 

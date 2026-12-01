@@ -107,8 +107,10 @@
     <string name="action_retry">Retry</string>
     <string name="error_state_generic_issue">Something went wrong.</string>
     <string name="error_state_possible_fix">Possible fix: %1$s</string>
+    <string name="error_state_details">Details</string>
+    <string name="error_state_hide_details">Hide details</string>
     <string name="error_state_fix_retry_soon">retry in a moment.</string>
-    <string name="error_state_issue_no_metadata_any_addon">This id could not load details because none of the installed addons returned metadata.</string>
+    <string name="error_state_issue_no_metadata_any_addon">None of the installed addons returned details for this title.</string>
     <string name="error_state_fix_no_metadata_any_addon">try another addon, disable \"Prefer external meta addon\" in Layout settings, or confirm an installed addon supports this id.</string>
     <string name="error_state_prefix_no_supported_metadata">No installed addon supports metadata for </string>
     <string name="error_state_prefix_no_addon_for_id">No installed addon could provide metadata for id=</string>
@@ -127,7 +129,7 @@
     <string name="error_state_fix_addon_cleartext">switch the addon URL to HTTPS or update the addon configuration.</string>
     <string name="error_state_fix_addon_generic">retry, update or reinstall the addon, or try a different addon.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
-    <string name="error_meta_not_found">Meta not found</string>
+    <string name="error_meta_not_found">This title couldn’t be found.</string>
     <string name="error_meta_no_supported_addon">No installed addon supports metadata for \"%1$s\".</string>
     <string name="error_meta_no_addon_for_id">No installed addon could provide metadata for this title.</string>
     <string name="error_meta_tried_none">Tried meta addons: %1$s. None of them provided metadata for this title.</string>

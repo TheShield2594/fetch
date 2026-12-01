@@ -1,0 +1,6 @@
+User-agent: *
+# The front page is public. Invites, TV pairing and sign-in links are not for search.
+Disallow: /invite/
+Disallow: /pair
+Disallow: /link
+Disallow: /signin

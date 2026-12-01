@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0a0a0b" />
+    <meta name="description" content="Fetch is a movies-and-shows app for your TV. Press Play and it plays. Self-hosted, with profiles for everyone and PIN-locked kids profiles." />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -15,6 +16,10 @@
          (anonymous, no credentials) — without it the browser would warm a
          connection the image requests can't reuse. -->
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
+    <!-- The interface face, asked for with the HTML rather than once the CSS
+         has been parsed: every first screen is text in it, and without this
+         the text paints twice (fallback, then swap) on a cold load. -->
+    <link rel="preload" href="/fonts/schibsted-grotesk-variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <!-- Preferred by every browser that understands it: one 4 kB file for every
          tab-strip size, and its ink follows the browser's light/dark UI. The
@@ -180,6 +185,26 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Without JavaScript the app can't run, and signing in goes through it.
+         This says so plainly and still gives a stranger both ways in. -->
+    <noscript>
+      <style>
+        #initial-loader { display: none; }
+        .noscript { max-width: 34rem; margin: 0 auto; padding: 64px 20px; color: #fff; background: #0a0a0b; font-family: "Schibsted Grotesk", system-ui, sans-serif; line-height: 1.5; }
+        .noscript h1 { margin: 0; font-size: 2.5rem; letter-spacing: 0.2em; }
+        .noscript p { color: #b4b7bd; }
+        .noscript a { color: #fff; }
+      </style>
+      <main class="noscript">
+        <h1>FETCH</h1>
+        <p>Movies &amp; shows, on your TV.</p>
+        <p>Signing in needs JavaScript. Turn it on for this site and reload the page.</p>
+        <p>Accounts are by invite: ask whoever runs this Fetch for one. Or
+          <a href="https://github.com/TheShield2594/fetch#the-fetch-website">run your own</a>
+          for your household.</p>
+        <p><a href="https://github.com/TheShield2594/fetch/blob/main/PRIVACY.md">Privacy</a></p>
+      </main>
+    </noscript>
     <div id="initial-loader" aria-hidden="true"><svg viewBox="0 0 33 7" width="83" height="18"><g style="animation-delay:0ms"><circle cx="0.5" cy="0.5" r=".42"/><circle cx="0.5" cy="1.5" r=".42"/><circle cx="0.5" cy="2.5" r=".42"/><circle cx="0.5" cy="3.5" r=".42"/><circle cx="0.5" cy="4.5" r=".42"/><circle cx="0.5" cy="5.5" r=".42"/><circle cx="0.5" cy="6.5" r=".42"/></g><g style="animation-delay:45ms"><circle cx="1.5" cy="0.5" r=".42"/><circle cx="1.5" cy="3.5" r=".42"/></g><g style="animation-delay:90ms"><circle cx="2.5" cy="0.5" r=".42"/><circle cx="2.5" cy="3.5" r=".42"/></g><g style="animation-delay:135ms"><circle cx="3.5" cy="0.5" r=".42"/><circle cx="3.5" cy="3.5" r=".42"/></g><g style="animation-delay:180ms"><circle cx="4.5" cy="0.5" r=".42"/></g><g style="animation-delay:315ms"><circle cx="7.5" cy="0.5" r=".42"/><circle cx="7.5" cy="1.5" r=".42"/><circle cx="7.5" cy="2.5" r=".42"/><circle cx="7.5" cy="3.5" r=".42"/><circle cx="7.5" cy="4.5" r=".42"/><circle cx="7.5" cy="5.5" r=".42"/><circle cx="7.5" cy="6.5" r=".42"/></g><g style="animation-delay:360ms"><circle cx="8.5" cy="0.5" r=".42"/><circle cx="8.5" cy="3.5" r=".42"/><circle cx="8.5" cy="6.5" r=".42"/></g><g style="animation-delay:405ms"><circle cx="9.5" cy="0.5" r=".42"/><circle cx="9.5" cy="3.5" r=".42"/><circle cx="9.5" cy="6.5" r=".42"/></g><g style="animation-delay:450ms"><circle cx="10.5" cy="0.5" r=".42"/><circle cx="10.5" cy="3.5" r=".42"/><circle cx="10.5" cy="6.5" r=".42"/></g><g style="animation-delay:495ms"><circle cx="11.5" cy="0.5" r=".42"/><circle cx="11.5" cy="6.5" r=".42"/></g><g style="animation-delay:630ms"><circle cx="14.5" cy="0.5" r=".42"/></g><g style="animation-delay:675ms"><circle cx="15.5" cy="0.5" r=".42"/></g><g style="animation-delay:720ms"><circle cx="16.5" cy="0.5" r=".42"/><circle cx="16.5" cy="1.5" r=".42"/><circle cx="16.5" cy="2.5" r=".42"/><circle cx="16.5" cy="3.5" r=".42"/><circle cx="16.5" cy="4.5" r=".42"/><circle cx="16.5" cy="5.5" r=".42"/><circle cx="16.5" cy="6.5" r=".42"/></g><g style="animation-delay:765ms"><circle cx="17.5" cy="0.5" r=".42"/></g><g style="animation-delay:810ms"><circle cx="18.5" cy="0.5" r=".42"/></g><g style="animation-delay:945ms"><circle cx="21.5" cy="1.5" r=".42"/><circle cx="21.5" cy="2.5" r=".42"/><circle cx="21.5" cy="3.5" r=".42"/><circle cx="21.5" cy="4.5" r=".42"/><circle cx="21.5" cy="5.5" r=".42"/></g><g style="animation-delay:990ms"><circle cx="22.5" cy="0.5" r=".42"/><circle cx="22.5" cy="6.5" r=".42"/></g><g style="animation-delay:1035ms"><circle cx="23.5" cy="0.5" r=".42"/><circle cx="23.5" cy="6.5" r=".42"/></g><g style="animation-delay:1080ms"><circle cx="24.5" cy="0.5" r=".42"/><circle cx="24.5" cy="6.5" r=".42"/></g><g style="animation-delay:1125ms"><circle cx="25.5" cy="1.5" r=".42"/><circle cx="25.5" cy="5.5" r=".42"/></g><g style="animation-delay:1260ms"><circle cx="28.5" cy="0.5" r=".42"/><circle cx="28.5" cy="1.5" r=".42"/><circle cx="28.5" cy="2.5" r=".42"/><circle cx="28.5" cy="3.5" r=".42"/><circle cx="28.5" cy="4.5" r=".42"/><circle cx="28.5" cy="5.5" r=".42"/><circle cx="28.5" cy="6.5" r=".42"/></g><g style="animation-delay:1305ms"><circle cx="29.5" cy="3.5" r=".42"/></g><g style="animation-delay:1350ms"><circle cx="30.5" cy="3.5" r=".42"/></g><g style="animation-delay:1395ms"><circle cx="31.5" cy="3.5" r=".42"/></g><g style="animation-delay:1440ms"><circle cx="32.5" cy="0.5" r=".42"/><circle cx="32.5" cy="1.5" r=".42"/><circle cx="32.5" cy="2.5" r=".42"/><circle cx="32.5" cy="3.5" r=".42"/><circle cx="32.5" cy="4.5" r=".42"/><circle cx="32.5" cy="5.5" r=".42"/><circle cx="32.5" cy="6.5" r=".42"/></g></svg></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

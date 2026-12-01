@@ -1,6 +1,7 @@
 package com.fetch.desktop.data
 
 import com.fetch.desktop.SettingsPage
+import com.fetch.desktop.ui.FirstRunPath
 import com.fetch.desktop.ui.FirstRunState
 import com.fetch.desktop.ui.FirstRunStatus
 import com.fetch.desktop.ui.FirstRunStep
@@ -74,11 +75,25 @@ class ExperienceSettingsTest {
     @Test
     fun `a profile with limits only picks the experience`() {
         assertEquals(listOf(FirstRunStep.EXPERIENCE), FirstRunState.steps(restricted = true))
-        assertEquals(FirstRunStep.entries, FirstRunState.steps(restricted = false))
+        // One question first; the answer picks the rest.
+        assertEquals(listOf(FirstRunStep.INVITE), FirstRunState.steps(restricted = false))
+        assertEquals(
+            listOf(FirstRunStep.INVITE, FirstRunStep.SERVER, FirstRunStep.SOURCES, FirstRunStep.EXPERIENCE),
+            FirstRunState.steps(restricted = false, path = FirstRunPath.OWN)
+        )
         assertFalse(FirstRunState.isDone(FirstRunStep.SOURCES, FirstRunStatus()))
         assertTrue(FirstRunState.isDone(FirstRunStep.SOURCES, FirstRunStatus(mediaServers = listOf("Home"))))
-        assertTrue(FirstRunState.isDone(FirstRunStep.METADATA, FirstRunStatus(trackingConnected = listOf("Trakt"))))
         assertFalse(FirstRunState.isDone(FirstRunStep.SERVER, FirstRunStatus()))
+        assertTrue(FirstRunState.isDone(FirstRunStep.PAIR, FirstRunStatus(serverSignedIn = true)))
+    }
+
+    @Test
+    fun `the invite path pairs and goes Home, skipping sources and the rest of setup`() {
+        val steps = FirstRunState.steps(restricted = false, path = FirstRunPath.INVITED)
+        assertEquals(listOf(FirstRunStep.INVITE, FirstRunStep.PAIR), steps)
+        assertFalse(FirstRunStep.SOURCES in steps)
+        assertFalse(FirstRunStep.SERVER in steps)
+        assertFalse(FirstRunStep.EXPERIENCE in steps)
     }
 
     @Test

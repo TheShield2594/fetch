@@ -78,15 +78,16 @@ fun Sidebar(
             )
     ) {
         Column(Modifier.padding(top = 28.dp, start = 18.dp, end = 18.dp)) {
-            Text(
-                if (expanded) "FETCH" else "F",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 6.sp,
-                maxLines = 1,
-                modifier = Modifier.padding(start = 14.dp).height(32.dp)
-            )
+            // The dog alone while the rail is narrow: the name squeezed into 52dp is too small to
+            // read. Opened, the dot-matrix wordmark joins it, and the dog stays put.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.height(36.dp).padding(start = 8.dp)
+            ) {
+                FetchMark(size = 36.dp)
+                if (expanded) FetchWordmark(height = 14.dp)
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(top = 48.dp)

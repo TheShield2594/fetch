@@ -40,10 +40,11 @@ describe("dotMatrix", () => {
   it("covers the digits the 404 and stat numerals use", () => {
     expect(hasDotGlyphs("0123456789")).toBe(true);
     expect(hasDotGlyphs("fetch")).toBe(true);
-    expect(hasDotGlyphs("dog")).toBe(false);
+    expect(hasDotGlyphs("dog")).toBe(true);
+    expect(hasDotGlyphs("tv?")).toBe(false);
   });
 
   it("refuses a character it has no glyph for rather than drawing a gap", () => {
-    expect(() => dotMatrix("4X4")).toThrow(/X/);
+    expect(() => dotMatrix("4?4")).toThrow(/\?/);
   });
 });

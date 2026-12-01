@@ -25,7 +25,7 @@ import {
   PASSWORD_INPUT_CLASS as INPUT_CLASS,
   PasswordField,
 } from "../components/PasswordField";
-import { formatCountdown, useCountdown } from "../hooks/useCountdown";
+import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
 import { clearSetupProgress, readSetupProgress, writeSetupProgress } from "../utils/setupProgress";
 
 type Step = "account" | "profile" | "tmdb" | "history" | "tv" | "done";
@@ -41,32 +41,6 @@ export const WIZARD_STEPS: Step[] = ["account", "profile", "tmdb", "history", "t
 export function previousStep(step: Step): Step | null {
   const index = WIZARD_STEPS.indexOf(step);
   return index > 0 ? (WIZARD_STEPS[index - 1] ?? null) : null;
-}
-
-/** When a sign-in failure is a lockout with a known wait, the moment it ends. */
-function lockoutEnd(err: unknown): number | null {
-  return err instanceof ApiError && err.status === 429 && err.retryAfterSec ? Date.now() + err.retryAfterSec * 1000 : null;
-}
-
-/**
- * "Too many tries" with the time left, ticking, as the PIN prompt shows it, in
- * place of a fixed "try again later" (#1160). Renders nothing, and calls
- * `onExpired`, once the wait is over.
- */
-function SignInLockout({ until, onExpired }: { until: number; onExpired: () => void }) {
-  const left = useCountdown(until);
-  useEffect(() => {
-    if (left === 0) onExpired();
-  }, [left, onExpired]);
-  if (left === 0) return null;
-  return (
-    <p role="status" className="flex items-center gap-2 text-sm text-danger">
-      <AlertCircle size={16} aria-hidden="true" />
-      <span>
-        Too many tries. Try again in <span className="font-semibold tabular-nums">{formatCountdown(left)}</span>.
-      </span>
-    </p>
-  );
 }
 
 function BackButton({ onBack }: { onBack: () => void }) {
@@ -199,10 +173,6 @@ function TextField({
 }
 
 type AccountField = "apiToken" | "username" | "password" | "confirm";
-
-/** Where an admin who forgot their password is sent: the server-side reset. */
-export const RECOVERY_GUIDE_URL =
-  "https://github.com/TheShield2594/fetch/blob/main/web/docs/troubleshooting.md#forgotten-password-or-pin";
 
 const ACCOUNT_COPY: Record<AccountMode, { title: string; body: string; submit: string }> = {
   bootstrap: {
@@ -392,148 +362,21 @@ function AccountStep({
       <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
         {submitting ? <><Loader2 size={16} className="animate-spin" /> Working…</> : <>{copy.submit} <ArrowRight size={16} /></>}
       </button>
+      {/* Behind a disclosure: the admin's recovery guide is for one person,
+          and every friend signing in would otherwise read it. */}
       {mode === "login" && (
-        <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
-          Forgot your password? Ask the admin to set a temporary one. If you are the admin, see the{" "}
-          <a href={RECOVERY_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">
-            recovery guide
-          </a>
-          .
-        </p>
-      )}
-    </form>
-  );
-}
-
-/**
- * The second half of signing in with two-factor on: a code from the
- * authenticator app, or one of the recovery codes for a lost phone.
- */
-function SecondFactorStep({
-  challenge,
-  onSignedIn,
-  onRestart,
-}: {
-  challenge: string;
-  onSignedIn: (account: Account) => void;
-  /** Back to the password, with why: the challenge expired, or the person chose to. */
-  onRestart: (message: string | null) => void;
-}) {
-  const [useRecovery, setUseRecovery] = useState(false);
-  const [value, setValue] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const id = useId();
-  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
-  const clearLockout = useCallback(() => setLockedUntil(null), []);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, [useRecovery]);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const entered = value.trim();
-    if (!entered) {
-      setError(useRecovery ? "Enter one of your recovery codes." : "Enter the 6-digit code from your authenticator app.");
-      inputRef.current?.focus();
-      return;
-    }
-    setSubmitting(true);
-    setError(null);
-    try {
-      const account = await api.loginWithSecondFactor(
-        challenge,
-        useRecovery ? { recoveryCode: entered } : { code: entered }
-      );
-      onSignedIn(account);
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "totp_challenge_invalid") {
-        onRestart("Sign-in timed out. Enter your password again.");
-        return;
-      }
-      const lockedOutUntil = lockoutEnd(err);
-      if (lockedOutUntil !== null) {
-        setLockedUntil(lockedOutUntil);
-        setValue("");
-        return;
-      }
-      setError(err instanceof Error ? err.message : "Could not reach the Fetch server.");
-      setValue("");
-      inputRef.current?.focus();
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit} noValidate className="space-y-4">
-      <div>
-        <h1 className={SECTION_TITLE}>{useRecovery ? "Use a recovery code" : "Enter your code"}</h1>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
-          {useRecovery
-            ? "Enter one of the recovery codes you saved when you turned on two-factor sign-in. Each works once."
-            : "Open your authenticator app and enter the 6-digit code it shows for Fetch."}
-        </p>
-      </div>
-      <div>
-        <label htmlFor={id} className={LABEL_CLASS}>
-          {useRecovery ? "Recovery code" : "Code"}
-        </label>
-        <input
-          id={id}
-          ref={inputRef}
-          type="text"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          inputMode={useRecovery ? "text" : "numeric"}
-          autoComplete="one-time-code"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={useRecovery ? 16 : 7}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          className={`mt-1.5 ${INPUT_CLASS} font-mono tracking-widest`}
-        />
-        <FieldError id={`${id}-error`} message={error ?? undefined} />
-      </div>
-      {lockedUntil !== null && <SignInLockout key={lockedUntil} until={lockedUntil} onExpired={clearLockout} />}
-      <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
-        {submitting ? <><Loader2 size={16} className="animate-spin" /> Checking…</> : <>Sign in <ArrowRight size={16} /></>}
-      </button>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <button
-          type="button"
-          onClick={() => {
-            setUseRecovery((v) => !v);
-            setValue("");
-            setError(null);
-          }}
-          className="font-medium text-accent-text underline"
-        >
-          {useRecovery ? "Use a code from the app instead" : "Lost your phone? Use a recovery code"}
-        </button>
-        <button
-          type="button"
-          onClick={() => onRestart(null)}
-          // A pending check that succeeds still signs this browser in, so it
-          // can't be abandoned half-way.
-          disabled={submitting}
-          className="font-medium underline disabled:opacity-50"
-          style={{ color: "var(--text-mute)" }}
-        >
-          Back
-        </button>
-      </div>
-      {useRecovery && (
-        <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
-          No recovery codes left? The admin can turn off two-factor sign-in for your account. If you are the admin, see the{" "}
-          <a href={RECOVERY_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">
-            recovery guide
-          </a>
-          .
-        </p>
+        <details className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+          <summary className="tap-target inline-flex min-h-11 cursor-pointer items-center rounded underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            Forgot password?
+          </summary>
+          <p className="[text-wrap:pretty]">
+            Ask whoever invited you to set a temporary one. Running this Fetch yourself? The{" "}
+            <a href={RECOVERY_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">
+              recovery guide
+            </a>{" "}
+            covers it.
+          </p>
+        </details>
       )}
     </form>
   );

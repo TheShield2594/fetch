@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.tv.material3.Icon
 import com.fetch.tv.R
 import com.fetch.tv.ui.components.FloatingSidebarButton
+import com.fetch.tv.ui.components.FetchMark
 import com.fetch.tv.ui.components.FetchWordmark
 import com.fetch.tv.ui.components.sidebarScrimBrush
 import com.fetch.tv.ui.components.ProfileAvatarCircle
@@ -121,11 +122,17 @@ class ReadmeScreenshots {
             Box(Modifier.fillMaxSize().padding(start = FetchComponents.tokens.sidebar.contentOffset)) { SampleHome() }
             // Same fade and column as FetchSidebarScaffold while the sidebar has focus.
             Box(Modifier.fillMaxSize().background(sidebarScrimBrush(FetchTheme.colors.Background, FetchTheme.focus.railContentDim)))
-            FetchWordmark(
+            // The open rail's logo, as MainActivity draws it: the mark, then the name.
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = FetchComponents.tokens.sidebar.floatingInset + FetchTheme.spacing.xs, top = FetchTheme.spacing.xl)
-            )
+                    .padding(start = FetchComponents.tokens.sidebar.floatingInset + FetchTheme.spacing.xs, top = FetchTheme.spacing.xl),
+                horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FetchMark(size = FetchTheme.sizes.controls.icon - FetchTheme.spacing.xs)
+                FetchWordmark()
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -274,20 +281,19 @@ class ReadmeScreenshots {
 
     @Test
     fun firstRun() = render("first-run", focusFirst = false) {
-        val qr = remember { QrCodeGenerator.generate("http://192.168.1.20:8090/pair?token=sample", 512) }
+        // The first screen a fresh install shows: the one question.
         Box(Modifier.fillMaxSize().background(FetchTheme.colors.Background)) {
             FirstRunWizardContent(
-                step = FirstRunStep.SOURCES,
-                steps = FirstRunStep.entries,
-                status = FirstRunStatus(addonCount = 2, streamAddonCount = 1, mediaServers = listOf("Jellyfin")),
-                qrCode = qr,
-                phoneState = PhoneHubState(url = "http://192.168.1.20:8090", running = true),
-                tmdbAvailable = true,
+                step = FirstRunStep.INVITE,
+                steps = listOf(FirstRunStep.INVITE),
+                status = FirstRunStatus(),
+                qrCode = null,
+                phoneState = PhoneHubState(),
                 websiteSignedIn = null,
                 serverPairing = {},
+                onAnswer = {},
                 onBack = {},
                 onNext = {},
-                onToggleTmdb = {},
                 onChoose = {}
             )
         }

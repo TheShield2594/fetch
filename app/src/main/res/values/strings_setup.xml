@@ -1,41 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- First-run setup wizard: Server → Sources → Metadata → Experience. -->
+    <!--
+        First-run setup. One question first ("Have a Fetch invite?"), then either:
+        - the invite path: sign this TV in to that Fetch, then Home; or
+        - set it up yourself: your own Fetch website → where Fetch finds things to play → Experience.
+        The invite path is for anyone, so its words are plain. Technical words (addon, debrid)
+        appear only on the set-it-up-yourself path, which is the advanced one, and in Settings.
+    -->
     <string name="first_run_step_label" translatable="false">%1$d  %2$s</string>
-    <string name="first_run_step_server">Server</string>
-    <string name="first_run_step_sources">Sources</string>
-    <string name="first_run_step_metadata">Metadata</string>
+    <string name="first_run_step_invite">Start</string>
+    <string name="first_run_step_pair">Sign in</string>
+    <string name="first_run_step_server">Your Fetch</string>
+    <string name="first_run_step_sources">Things to play</string>
     <string name="first_run_step_experience">Experience</string>
     <string name="first_run_back">Back</string>
     <string name="first_run_skip">Skip for now</string>
     <string name="first_run_continue">Continue</string>
 
-    <string name="first_run_server_title">Connect your Fetch server</string>
-    <string name="first_run_server_body">A self-hosted Fetch website keeps profiles, parental limits, Home folders and watch history in sync across your TVs. No server? Skip this and Fetch works on this TV on its own.</string>
+    <string name="first_run_invite_title">Have a Fetch invite?</string>
+    <string name="first_run_invite_body">If someone runs Fetch for your household, sign this TV in to theirs. Your profile, your lists and everything that makes Play work come with it.</string>
+    <string name="first_run_invite_yes">Yes, I have an invite</string>
+    <string name="first_run_invite_yes_subtitle">Sign this TV in with your phone. It takes a minute.</string>
+    <string name="first_run_invite_no">Set it up yourself</string>
+    <string name="first_run_invite_no_subtitle">Use Fetch on this TV on its own, or with a Fetch website you run.</string>
 
-    <string name="first_run_sources_title">Add something to watch</string>
-    <string name="first_run_sources_step_addons">Open Addons and paste a stream addon’s link</string>
+    <string name="first_run_pair_title">Sign this TV in</string>
+    <string name="first_run_pair_body">Scan the code with your phone, or type it on your Fetch website under TV. Your profile and lists arrive a few seconds later.</string>
+    <string name="first_run_pair_done_title">This TV is signed in</string>
+    <string name="first_run_pair_done_body">Your profile and lists are on their way. Continue to Home.</string>
+
+    <string name="first_run_server_title">Connect your own Fetch website</string>
+    <string name="first_run_server_body">If you run a Fetch website, sign this TV in to it and profiles, kids’ limits and watch history stay the same on every TV. Not running one? Skip this. Fetch works on this TV on its own.</string>
+
+    <string name="first_run_sources_title">Choose where Fetch finds things to play</string>
+    <string name="first_run_sources_step_addons">Open Addons and paste an addon’s link</string>
     <string name="first_run_sources_step_confirm">Confirm it here on the TV</string>
-    <string name="first_run_sources_stream_addons">Stream addons</string>
+    <string name="first_run_sources_stream_addons">Addons that play</string>
     <plurals name="first_run_sources_stream_count">
         <item quantity="one">%d installed</item>
         <item quantity="other">%d installed</item>
     </plurals>
-    <string name="first_run_sources_stream_none">None yet. Movies and shows will list, but won’t play.</string>
+    <string name="first_run_sources_stream_none">None yet. Films and shows will list, but won’t play.</string>
     <string name="first_run_sources_media_servers">Media servers</string>
     <string name="first_run_sources_media_servers_none">None yet. Jellyfin and Emby connect on the phone under Accounts; Plex later in Settings on the TV.</string>
-    <string name="first_run_sources_debrid">Real-Debrid, Premiumize and TorBox sign in on a stream addon’s own setup page, which the phone opens for you when the addon has one.</string>
-
-    <string name="first_run_metadata_title">Ratings and tracking</string>
-    <string name="first_run_metadata_step_accounts">Open Accounts</string>
-    <string name="first_run_metadata_step_keys">Add an MDBList key, or sign in to Trakt or Simkl</string>
-    <string name="first_run_metadata_tmdb">Richer details from TMDB</string>
-    <string name="first_run_metadata_tmdb_subtitle">Artwork, cast, episode titles and trailers on top of what addons give.</string>
-    <string name="first_run_metadata_mdblist">MDBList ratings</string>
-    <string name="first_run_metadata_mdblist_set">Key added</string>
-    <string name="first_run_metadata_mdblist_unset">No key yet</string>
-    <string name="first_run_metadata_trakt" translatable="false">Trakt</string>
-    <string name="first_run_metadata_trakt_connected_as">Connected as %1$s</string>
-    <string name="first_run_metadata_trakt_connected">Connected</string>
-    <string name="first_run_metadata_trakt_unset">Not connected</string>
+    <string name="first_run_sources_debrid">Ratings, tracking and debrid sign-ins are in Settings whenever you want them.</string>
 </resources>

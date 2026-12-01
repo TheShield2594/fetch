@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +57,7 @@ private fun BigCode(code: String) {
  * website can be collection sources. Sign out keeps everything here as it is.
  */
 @Composable
-fun FetchWebsiteSection(state: AppState) {
+fun FetchWebsiteSection(state: AppState, firstFocus: androidx.compose.ui.focus.FocusRequester? = null) {
     val website = FetchWebsiteState.shared
     LaunchedEffect(Unit) { website.checkSession() }
     val session = website.session
@@ -118,7 +119,17 @@ fun FetchWebsiteSection(state: AppState) {
                             color = FetchPalette.TextSecondary
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PrimaryButton("Pair with a Fetch website", icon = null, onClick = { website.startHubPairing(onPaired) })
+                            PrimaryButton(
+                                "Pair with a Fetch website",
+                                icon = null,
+                                onClick = { website.startHubPairing(onPaired) },
+                                modifier = if (firstFocus != null) {
+                                    Modifier.focusRequester(firstFocus)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            if (firstFocus != null) LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
                             SecondaryButton("Enter the address instead", onClick = { manual = true })
                         }
                         return@Column

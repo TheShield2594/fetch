@@ -23,8 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +36,7 @@ import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.core.server.PhoneHubState
 import com.fetch.tv.domain.model.ExperienceMode
+import com.fetch.tv.ui.components.FetchMark
 import com.fetch.tv.ui.components.FetchWordmark
 import com.fetch.tv.ui.components.LoadingIndicator
 import com.fetch.tv.ui.theme.FetchTheme
@@ -65,11 +64,7 @@ internal fun InviteStep(yesFocus: FocusRequester, onAnswer: (FirstRunPath) -> Un
                 horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.lg),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(
-                    painter = painterResource(R.drawable.app_logo_mark),
-                    contentDescription = null,
-                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(FetchTheme.radii.md))
-                )
+                FetchMark(size = StepColumnGap)
                 FetchWordmark(size = 32.dp)
             }
             Spacer(Modifier.height(FetchTheme.spacing.md))

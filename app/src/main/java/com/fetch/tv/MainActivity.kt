@@ -109,6 +109,7 @@ import com.fetch.tv.ui.components.LocalStartupLoadingState
 import com.fetch.tv.ui.components.LocalStartupSplashEnabled
 import com.fetch.tv.ui.components.StartupLoadingState
 import com.fetch.tv.ui.components.FloatingSidebarButton
+import com.fetch.tv.ui.components.FetchMark
 import com.fetch.tv.ui.components.FetchWordmark
 import com.fetch.tv.ui.components.sidebarFocusEntry
 import com.fetch.tv.ui.components.sidebarScrimBrush
@@ -1670,12 +1671,19 @@ private fun FetchSidebarScaffold(
                             }
                         }
                 ) {
-                    // The logo, above the rail on every root page.
-                    FetchWordmark(
+                    // The logo, above the rail on every root page: the dog alone while the rail is
+                    // narrow (the name at that size was too small to read across a room), and the
+                    // dot-matrix name beside it once the rail opens. Both follow the theme's colour.
+                    Row(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(start = sidebarTokens.floatingInset + FetchTheme.spacing.xs, top = FetchTheme.spacing.xl)
-                    )
+                            .padding(start = sidebarTokens.floatingInset + FetchTheme.spacing.xs, top = FetchTheme.spacing.xl),
+                        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FetchMark(size = FetchTheme.sizes.controls.icon - FetchTheme.spacing.xs)
+                        if (isExpanded) FetchWordmark()
+                    }
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterStart)

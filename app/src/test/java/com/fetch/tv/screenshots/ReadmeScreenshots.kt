@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.tv.material3.Icon
 import com.fetch.tv.R
 import com.fetch.tv.ui.components.FloatingSidebarButton
+import com.fetch.tv.ui.components.FetchMark
 import com.fetch.tv.ui.components.FetchWordmark
 import com.fetch.tv.ui.components.sidebarScrimBrush
 import com.fetch.tv.ui.components.ProfileAvatarCircle
@@ -121,11 +122,17 @@ class ReadmeScreenshots {
             Box(Modifier.fillMaxSize().padding(start = FetchComponents.tokens.sidebar.contentOffset)) { SampleHome() }
             // Same fade and column as FetchSidebarScaffold while the sidebar has focus.
             Box(Modifier.fillMaxSize().background(sidebarScrimBrush(FetchTheme.colors.Background, FetchTheme.focus.railContentDim)))
-            FetchWordmark(
+            // The open rail's logo, as MainActivity draws it: the mark, then the name.
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = FetchComponents.tokens.sidebar.floatingInset + FetchTheme.spacing.xs, top = FetchTheme.spacing.xl)
-            )
+                    .padding(start = FetchComponents.tokens.sidebar.floatingInset + FetchTheme.spacing.xs, top = FetchTheme.spacing.xl),
+                horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FetchMark(size = FetchTheme.sizes.controls.icon - FetchTheme.spacing.xs)
+                FetchWordmark()
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)

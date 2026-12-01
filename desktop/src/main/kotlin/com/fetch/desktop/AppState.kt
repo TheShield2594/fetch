@@ -1984,14 +1984,23 @@ class AppState(
         sourcesPanelOpen = true
     }
 
+    /**
+     * The link "Reuse Last Link" would play for [videoId]: fresh enough, and not from an addon that
+     * is switched off now. An addon that is merely missing (its manifest failed to load) doesn't
+     * rule it out. Home asks this too, so Resume stays on offer when only this link can play.
+     */
+    fun reusableLink(videoId: String): com.fetch.desktop.playback.CachedLink? {
+        val ap = settings.autoPlay
+        if (!ap.reuseLastLink || ServerItemRef.isServerId(videoId)) return null
+        val link = linkCache.validLink(videoId, ap.reuseLastLinkCacheHours) ?: return null
+        if (activeAddons.none { it.displayName == link.addonName } && addons.any { !it.enabled && it.displayName == link.addonName }) return null
+        return link
+    }
+
     /** "Reuse Last Link": plays the link that last worked for these sources' video, if it's fresh enough. */
     private fun reuseLastLink(): Boolean {
-        val ap = settings.autoPlay
         val current = sources ?: return false
-        if (!ap.reuseLastLink || ServerItemRef.isServerId(current.videoId)) return false
-        val link = linkCache.validLink(current.videoId, ap.reuseLastLinkCacheHours) ?: return false
-        // Not a link from an addon that is switched off now.
-        if (activeAddons.none { it.displayName == link.addonName } && addons.any { !it.enabled && it.displayName == link.addonName }) return false
+        val link = reusableLink(current.videoId) ?: return false
         stopAutoPlayWait()
         // Replayed, it keeps the age it had: reusing it doesn't restart its expiry.
         playStream(link.toStream(), builtIn = null, reusedSavedAtMs = link.savedAtMs)

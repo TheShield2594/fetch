@@ -206,7 +206,8 @@ private fun HomeContent(state: AppState) {
                             height = heroHeight,
                             onPlay = { cwActions.onPlay(hero.entry) },
                             onDetails = { cwActions.onDetails(hero.entry) },
-                            blocked = playback
+                            // A fresh last link plays without any source, so Resume stays.
+                            blocked = playback?.takeIf { state.reusableLink(hero.entry.videoId) == null }
                         )
                         null -> Spacer(Modifier.height(heroHeight))
                     }

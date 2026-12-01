@@ -592,6 +592,12 @@ export function DiscoverPage() {
               onChange: (next) => {
                 setOnWatchlist(item.id, next);
               },
+              // Again once it has stuck: a watchlist read that began before
+              // the write and landed during it drops the overlay, and its
+              // answer predates the change. The card stays where it is.
+              onSaved: (next) => {
+                setOnWatchlist(item.id, next);
+              },
             }
           : null,
         watched: seen.has(item.id),
@@ -599,6 +605,10 @@ export function DiscoverPage() {
           markWatchedFromCard(item.id);
           if (type === "series") void refreshProgress();
         },
+        // An Undo can leave the show with other plays or with none, and
+        // `seen` folds in progress and history as well, so all of it is read
+        // again rather than the id dropped.
+        onUnwatched: () => void load(),
         onOpen: () => openMeta({ ...item, type }),
         membership: listMembership,
       },

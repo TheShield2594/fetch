@@ -18,6 +18,7 @@ vi.mock("../api", async (importOriginal) => {
       removeFromList: vi.fn(),
       createList: vi.fn(),
       getWatchedTitles: vi.fn(),
+      getAllListItems: vi.fn(),
     },
   };
 });
@@ -47,6 +48,7 @@ const search = vi.fn<(type: "movie" | "series", query: string, signal?: AbortSig
 const addToList = vi.mocked(api.addToList);
 const createList = vi.mocked(api.createList);
 const getWatchedTitles = vi.mocked(api.getWatchedTitles);
+const getAllListItems = vi.mocked(api.getAllListItems);
 
 const WATCHLIST: CatalogList = { id: "l-watch", name: "Watchlist", kind: "watchlist", itemCount: 3 };
 const SCIFI: CatalogList = { id: "l-scifi", name: "Sci-Fi Night", kind: "custom", itemCount: 1 };
@@ -109,6 +111,7 @@ beforeEach(() => {
   getTrending.mockResolvedValue({ metas: [] });
   addToList.mockResolvedValue(undefined as never);
   getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
+  getAllListItems.mockResolvedValue({ items: [] });
 });
 
 describe("SearchPage query handling", () => {
@@ -465,6 +468,27 @@ describe("SearchPage browse state", () => {
     expect(await screen.findByRole("heading", { name: "Trending this week" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View details for Dune" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Dune to a list" })).toBeInTheDocument();
+  });
+
+  // Trending rows carry no membership of their own, so a title already on the
+  // watchlist would otherwise offer "Add" and carry no list mark.
+  it("marks a trending title that is already on the watchlist", async () => {
+    getTrending.mockImplementation(async (type) => ({
+      metas: type === "movie" ? [{ id: "tt1", type: "movie", name: "Dune", year: 2021, rating: 8 }] : [],
+    }));
+    getAllListItems.mockResolvedValue({
+      items: [
+        { listId: WATCHLIST.id, type: "movie", imdbId: "tt1", addedAt: "2026-01-01T00:00:00.000Z", metadata: null },
+        // The same id as a show is a different title.
+        { listId: SCIFI.id, type: "series", imdbId: "tt1", addedAt: "2026-01-01T00:00:00.000Z", metadata: null },
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByText("In Watchlist")).toBeInTheDocument();
+    expect(screen.queryByText(/Sci-Fi Night/)).not.toBeInTheDocument();
+    const actions = screen.getByRole("group", { name: "Quick actions for Dune" });
+    expect(within(actions).getByRole("button", { name: "Remove Dune from Watchlist" })).toBeInTheDocument();
   });
 });
 

@@ -211,7 +211,10 @@ export function HistoryPage() {
   };
 
   // The months there are to jump to. Best-effort: an API older than the route
-  // has none to offer, and the page is whole without the menu.
+  // has none to offer, and the page is whole without the menu. Asked again
+  // after a panel close that wrote (`monthsReload`): a backdated watch can
+  // open a month the menu lacks, and a delete moves the counts.
+  const [monthsReload, setMonthsReload] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     api
@@ -219,7 +222,7 @@ export function HistoryPage() {
       .then((list) => { if (!controller.signal.aborted) setMonths(list); })
       .catch(() => { if (!controller.signal.aborted) setMonths([]); });
     return () => controller.abort();
-  }, [typeFilter]);
+  }, [typeFilter, monthsReload]);
 
   // The filter goes to the server, not to the loaded page: filtering in memory
   // only ever saw the rows already fetched, so picking "Movies" on a history
@@ -258,7 +261,9 @@ export function HistoryPage() {
    * the first page again, and paging restarts from it (#993).
    */
   useOnTitleClose(({ wrote }) => {
-    if (wrote) setReloadToken((n) => n + 1);
+    if (!wrote) return;
+    setReloadToken((n) => n + 1);
+    setMonthsReload((n) => n + 1);
   });
   const { isFresh: firstPageFresh } = firstPageMeta;
   /*

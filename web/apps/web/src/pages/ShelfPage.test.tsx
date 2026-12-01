@@ -852,6 +852,94 @@ describe("ShelfPage", () => {
       expect(within(hero).getByText("S2 E5 · Tomorrow")).toBeInTheDocument();
       expect(getCalendar).toHaveBeenCalledTimes(1);
     });
+
+    const dayFromToday = (days: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const airingFilm = (name: string, airDate: string, watched = false) => ({
+      kind: "movie" as const,
+      seriesImdbId: `tt-${name.toLowerCase()}`,
+      seriesName: name,
+      poster: null,
+      still: null,
+      backdrop: null,
+      season: null,
+      episode: null,
+      episodeName: null,
+      airDate,
+      airsAt: null,
+      watched,
+      overview: null,
+    });
+
+    // The kind filter applies before the pick: an earlier film doesn't hide
+    // the next episode from the Shows filter.
+    it("leads with the next airing of the kind on show", async () => {
+      getListItems.mockResolvedValue({ items: [item("tt2", "Nightjar")] });
+      getCalendar.mockResolvedValue({
+        calendar: [
+          airingFilm("Arrival", dayFromToday(0)),
+          {
+            kind: "episode",
+            seriesImdbId: "tt7",
+            seriesName: "Harbour Lights",
+            poster: null,
+            still: null,
+            backdrop: null,
+            season: 2,
+            episode: 5,
+            episodeName: "Low Tide",
+            airDate: dayFromToday(1),
+            airsAt: null,
+            watched: false,
+            overview: null,
+          },
+        ],
+      });
+      renderShelf("/?kind=show");
+
+      const hero = await screen.findByRole("region", { name: "Airing next" });
+      expect(within(hero).getByText("Harbour Lights")).toBeInTheDocument();
+      expect(within(hero).queryByText("Arrival")).toBeNull();
+    });
+
+    // The calendar's entries carry their own watched flag, which the page's
+    // reload after a panel write doesn't touch.
+    it("asks the calendar again after the panel logged the film the hero leads with", async () => {
+      const user = userEvent.setup();
+      getListItems.mockResolvedValue({ items: [item("tt2", "Nightjar")] });
+      getCalendar.mockResolvedValue({ calendar: [airingFilm("Arrival", dayFromToday(1))] });
+      renderShelf();
+
+      const hero = await screen.findByRole("region", { name: "Airing next" });
+      await user.click(within(hero).getByRole("button", { name: "Open details for Arrival" }));
+      await screen.findByText("Detail panel: Arrival");
+      getCalendar.mockResolvedValue({ calendar: [airingFilm("Arrival", dayFromToday(1), true)] });
+      writes.count += 1;
+      await user.click(screen.getByRole("button", { name: "close panel" }));
+
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Airing next" })).not.toBeInTheDocument());
+      expect(getCalendar).toHaveBeenCalledTimes(2);
+    });
+
+    // Finishing a paused film is a watch: it mustn't come straight back as
+    // the watchlist's unwatched pick once Continue watching is empty.
+    it("doesn't offer a film just finished from Up next as the watchlist pick", async () => {
+      const user = userEvent.setup();
+      getLists.mockResolvedValue({ lists: [watchlist] });
+      getListItems.mockResolvedValue({ items: [item("tt1", "Understudy", { listId: "wl" })] });
+      getPlayback.mockResolvedValue({ playback: [paused()] });
+      renderShelf();
+
+      await user.click(await screen.findByRole("button", { name: "Mark Understudy watched" }));
+      await user.click(await screen.findByRole("button", { name: "Just now" }));
+
+      await waitFor(() => expect(deletePlayback).toHaveBeenCalledWith("p1"));
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Up next" })).not.toBeInTheDocument());
+      expect(screen.queryByRole("region", { name: "From your watchlist" })).not.toBeInTheDocument();
+    });
   });
 
   // #1089: the library's cells say what you have done with a title and let

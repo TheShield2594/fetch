@@ -1,7 +1,7 @@
-import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronUp, Clock, Search, SlidersHorizontal, X } from "lucide-react";
-import { api, type CatalogList, type SearchResult, type TrendingMeta } from "../api";
+import { api, type CatalogList, type ListItem, type SearchResult, type TrendingMeta } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { type ShowToast, useToast } from "../hooks/useToast";
 import { useAddToList } from "../components/AddToListControl";
@@ -98,7 +98,8 @@ const trendingToResult = (meta: TrendingMeta): SearchResult => ({
   rating: meta.rating ?? null,
   inWatchlist: false,
   inCollection: false,
-  // Trending rows don't carry membership; an add made here still marks the card.
+  // Trending rows don't carry membership; the browse load fills it in from
+  // the profile's list rows, and an add made here still marks the card.
   lists: [],
 });
 
@@ -176,6 +177,14 @@ export function SearchPage() {
   }, [watchedFresh, setWatchedTitles]);
   const watchedSet = useMemo(() => new Set(watchedTitles), [watchedTitles]);
   const markWatched = (imdbId: string) => setWatchedTitles((prev) => (prev.includes(imdbId) ? prev : [...prev, imdbId]));
+  // Asked again rather than patched when a watch is taken back: a show leaves
+  // the set only once its last play is gone, which only the server knows.
+  const refreshWatched = useCallback(() => {
+    api
+      .getWatchedTitles()
+      .then((res) => setWatchedTitles([...res.movies, ...res.series]))
+      .catch(() => undefined);
+  }, [setWatchedTitles]);
   // One for every card's list controls, so a pending add is pending on all.
   const membership = useListMembership(showToast);
   const watchlistList = useMemo(() => lists.find((l) => l.kind === "watchlist") ?? null, [lists]);
@@ -190,8 +199,22 @@ export function SearchPage() {
     void Promise.all([
       api.getTrending("movie").catch(() => ({ metas: [] as TrendingMeta[] })),
       api.getTrending("series").catch(() => ({ metas: [] as TrendingMeta[] })),
-    ]).then(([movies, series]) => {
-      setTrending(interleave(movies.metas.map(trendingToResult), series.metas.map(trendingToResult)).slice(0, 21));
+      // Trending rows carry no membership, and without it a title already on
+      // the watchlist offers "Add" and no list mark. Best-effort, like the rest.
+      api.getAllListItems().catch(() => ({ items: [] as ListItem[] })),
+    ]).then(([movies, series, rows]) => {
+      const memberOf = new Map<string, string[]>();
+      for (const row of rows.items) {
+        const key = `${row.type}:${row.imdbId}`;
+        memberOf.set(key, [...(memberOf.get(key) ?? []), row.listId]);
+      }
+      const withLists = (result: SearchResult): SearchResult => ({
+        ...result,
+        lists: memberOf.get(`${result.type}:${result.imdbId}`) ?? [],
+      });
+      setTrending(
+        interleave(movies.metas.map(trendingToResult), series.metas.map(trendingToResult)).slice(0, 21).map(withLists)
+      );
     });
   }, [active]);
 
@@ -333,6 +356,8 @@ export function SearchPage() {
    */
   useOnTitleClose(({ wrote, titles }) => {
     if (!wrote) return;
+    // The panel logs and removes watches too, and the cards' ticks read this.
+    refreshWatched();
     api.getLists().then(({ lists: loaded }) => setLists(loaded)).catch(() => { /* best-effort */ });
     for (const title of titles) {
       api.getItemLists(title.imdbId)
@@ -393,6 +418,7 @@ export function SearchPage() {
       onSelect={openTitle}
       watched={watchedSet.has(result.imdbId)}
       onWatched={() => markWatched(result.imdbId)}
+      onUnwatched={refreshWatched}
       watchlist={watchlistList}
       membership={membership}
     />
@@ -838,6 +864,7 @@ function ResultCard({
   onSelect,
   watched,
   onWatched,
+  onUnwatched,
   watchlist,
   membership,
 }: {
@@ -851,6 +878,7 @@ function ResultCard({
   onSelect: (result: SearchResult) => void;
   watched: boolean;
   onWatched: () => void;
+  onUnwatched: () => void;
   /** The profile's watchlist, for the quick actions' bookmark; null when there is none. */
   watchlist: CatalogList | null;
   membership: ListMembership;
@@ -869,6 +897,7 @@ function ResultCard({
       : null,
     watched,
     onWatched,
+    onUnwatched,
     onOpen: () => onSelect(result),
     membership,
   });

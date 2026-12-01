@@ -104,9 +104,11 @@ describe("HistoryPage", () => {
     renderPage();
     await screen.findByText("Alien");
     const calls = getWatchHistory.mock.calls.length;
+    const monthCalls = getWatchHistoryMonths.mock.calls.length;
 
     act(() => titleClose.current?.({ wrote: false }));
     expect(getWatchHistory.mock.calls.length).toBe(calls);
+    expect(getWatchHistoryMonths.mock.calls.length).toBe(monthCalls);
 
     // The watch of Alien was deleted in the panel.
     getWatchHistory.mockResolvedValue([SOLARIS]);
@@ -116,6 +118,8 @@ describe("HistoryPage", () => {
     expect(screen.getByText("Solaris")).toBeInTheDocument();
     // From the top: offsets counted from the stale rows mean nothing now.
     expect(getWatchHistory).toHaveBeenLastCalledWith(25, 0, expect.anything());
+    // The month menu too: a backdated watch can open a month it lacks.
+    expect(getWatchHistoryMonths.mock.calls.length).toBe(monthCalls + 1);
   });
 
   it("asks the server for the filtered type rather than filtering the loaded page", async () => {

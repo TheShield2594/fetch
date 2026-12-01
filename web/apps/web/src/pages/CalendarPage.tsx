@@ -404,9 +404,14 @@ export function CalendarPage() {
   // older one finishing last would paint the previous window's entries under
   // this one's header, and file them under this window's cache key.
   const latestLoad = useRef(0);
+  // The window the page last had a real answer for. A quiet refresh can only
+  // leave "what is there" when something is: one that supersedes a first load
+  // still out, and fails with it, has nothing to fall back on but the error.
+  const answeredWindow = useRef<string | null>(null);
   const load = useCallback(async (days: number, start: string | undefined, quiet = false) => {
     const request = ++latestLoad.current;
     const isCurrent = () => request === latestLoad.current;
+    const windowKey = `${days}|${start ?? ""}`;
     // Quiet is a refresh of a window already on screen: no skeleton over it,
     // and a failure leaves what is there rather than replacing it.
     if (!quiet) {
@@ -415,9 +420,17 @@ export function CalendarPage() {
     }
     try {
       const res = await api.getCalendar(days, start);
-      if (isCurrent()) setEntries(res.calendar);
+      if (isCurrent()) {
+        setEntries(res.calendar);
+        // Quiet or not: an answer that landed is the page now, and an earlier
+        // failure's message would stand over it (or over its empty state).
+        setError(null);
+        answeredWindow.current = windowKey;
+      }
     } catch (err) {
-      if (isCurrent() && !quiet) setError(err instanceof Error ? err.message : "Failed to load calendar");
+      if (isCurrent() && (!quiet || answeredWindow.current !== windowKey)) {
+        setError(err instanceof Error ? err.message : "Failed to load calendar");
+      }
     } finally {
       if (isCurrent()) setLoading(false);
     }
@@ -436,6 +449,7 @@ export function CalendarPage() {
     if (entriesFresh()) {
       // Supersede anything still in flight for a window just left.
       latestLoad.current++;
+      answeredWindow.current = `${queryDays}|${queryStart}`;
       setLoading(false);
       setError(null);
       return;

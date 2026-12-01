@@ -245,11 +245,20 @@ export function SeasonsSection({
    * do to someone who is mid-scroll through season four.
    */
   useEffect(() => {
+    // With a signal of its own, which also keeps the read out of the client's
+    // sharing of identical GETs: joined to one already on the wire, issued
+    // before the write that raised the event, it would hand back the ticks and
+    // play counts from before that write. A newer event replaces an older
+    // read, and leaving the show drops whatever is still out.
+    let controller: AbortController | null = null;
     const revalidate = () => {
       const requestImdbId = imdbId;
-      api.getWatchedEpisodes(requestImdbId)
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      api.getWatchedEpisodes(requestImdbId, current.signal)
         .then((res) => {
-          if (imdbIdRef.current !== requestImdbId) return;
+          if (current.signal.aborted || imdbIdRef.current !== requestImdbId) return;
           setWatched(new Set(res.episodes.map((e) => episodeKey(e.season, e.episode))));
           setPlayCounts(playCountsOf(res.episodes));
         })
@@ -260,7 +269,10 @@ export function SeasonsSection({
         });
     };
     window.addEventListener(WATCH_STATE_STALE_EVENT, revalidate);
-    return () => window.removeEventListener(WATCH_STATE_STALE_EVENT, revalidate);
+    return () => {
+      window.removeEventListener(WATCH_STATE_STALE_EVENT, revalidate);
+      controller?.abort();
+    };
   }, [imdbId]);
 
   /*
@@ -380,10 +392,14 @@ export function SeasonsSection({
     setPendingEpisode((p) => ({ ...p, [k]: true }));
     try {
       const res = await api.unmarkEpisodeWatched(imdbId, seasonNumber, episodeNumber);
-      if (imdbIdRef.current !== requestImdbId) return;
-      setWatched((prev) => { const next = new Set(prev ?? []); next.delete(k); return next; });
-      setPlayCounts((prev) => { const next = { ...prev }; delete next[k]; return next; });
-      onWatched?.();
+      // Only this show's state is guarded: the panel may have moved on while
+      // the delete was out, but the plays it removed are still the original
+      // show's, and the Undo below is still the way to get them back.
+      if (imdbIdRef.current === requestImdbId) {
+        setWatched((prev) => { const next = new Set(prev ?? []); next.delete(k); return next; });
+        setPlayCounts((prev) => { const next = { ...prev }; delete next[k]; return next; });
+        onWatched?.();
+      }
       const removed = res?.removed ?? [];
       if (removed.length > 0) {
         const plays = totalPlays(removed);
@@ -415,6 +431,7 @@ export function SeasonsSection({
     removed: RemovedEpisodePlay[]
   ) => {
     const k = episodeKey(seasonNumber, ep.episodeNumber);
+    let queued = false;
     try {
       // One at a time: rows on the same day fold into one on the server, and
       // two writes racing for that row is what the dedup retry is there for
@@ -436,6 +453,7 @@ export function SeasonsSection({
           // Held by the worker, which will send it: what will be true, so the
           // rest are queued behind it and the tick goes back on.
           if (!(err instanceof OfflineWriteQueuedError)) throw err;
+          queued = true;
         }
       }
     } catch {
@@ -445,9 +463,16 @@ export function SeasonsSection({
       markWatchStateStale();
       return;
     }
+    // Landed: every surface showing this show's ticks re-reads them, before
+    // the guard below. The panel may have been closed and opened on the same
+    // show since the toast went up, and that newer section is not this one.
+    // Not for a queued restore, which the server can't confirm yet.
+    if (!queued) markWatchStateStale();
     if (!mountedRef.current || imdbIdRef.current !== showImdbId) return;
     setWatched((prev) => new Set(prev ?? []).add(k));
-    setPlayCounts((prev) => ({ ...prev, [k]: totalPlays(removed) }));
+    // Online, the re-read above settles the count: a play logged again since
+    // the untick is the server's to add up. Until it lands, what is known.
+    setPlayCounts((prev) => ({ ...prev, [k]: (queued ? 0 : (prev[k] ?? 0)) + totalPlays(removed) }));
     onWatched?.();
   };
 

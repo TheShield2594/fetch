@@ -146,6 +146,24 @@ describe("ListsPage after the title panel closes", () => {
     expect(getListItems.mock.calls.length).toBe(itemCalls);
     expect(getLists.mock.calls.length).toBe(listCalls);
   });
+
+  // The mount's read can still be out when a panel write asks again; landing
+  // last, it would put back the count from before the write.
+  it("keeps the newer lists answer when the mount's read lands after it", async () => {
+    let resolveMount!: (value: { lists: CatalogList[] }) => void;
+    getLists.mockReturnValueOnce(new Promise((resolve) => { resolveMount = resolve; }));
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, itemCount: 2 }] });
+    renderPage();
+
+    closeTitlePanel(true);
+    const card = await screen.findByRole("button", { name: /^sci-fi night/i });
+    await waitFor(() => expect(card).toHaveTextContent("2 titles"));
+
+    await act(async () => {
+      resolveMount({ lists: [WATCHLIST, SCIFI] });
+    });
+    expect(screen.getByRole("button", { name: /^sci-fi night/i })).toHaveTextContent("2 titles");
+  });
 });
 
 describe("ListsPage selection in the URL", () => {

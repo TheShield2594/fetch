@@ -61,8 +61,9 @@ internal object MpvBluetoothAudioPolicy {
 /**
  * The codecs mpv passes through to the receiver undecoded (#767), as mpv's `audio-spdif` list.
  * Empty on Bluetooth (A2DP can't carry it) and with Downmix on (a stereo mix needs the PCM). The
- * others follow what the HDMI or optical route reports, as ExoPlayer's audio capabilities do;
- * Force optical passthrough adds AC-3, E-AC-3 and DTS as it does for ExoPlayer.
+ * others follow what the HDMI or optical route reports, as ExoPlayer's audio capabilities do.
+ * With Force AC-3 transcoding on, only AC-3 passes through: everything else is decoded and
+ * encoded to AC-3 ([mpvTranscodesToAc3]), since an optical link carries nothing richer.
  */
 internal fun mpvAudioSpdifCodecs(
     isBluetooth: Boolean,
@@ -75,17 +76,25 @@ internal fun mpvAudioSpdifCodecs(
     supportsTrueHd: Boolean
 ): String {
     if (isBluetooth || downmix) return ""
+    if (forceOptical) return "ac3"
     return buildList {
-        if (supportsAc3 || forceOptical) add("ac3")
-        if (supportsEac3 || forceOptical) add("eac3")
+        if (supportsAc3) add("ac3")
+        if (supportsEac3) add("eac3")
         // mpv's dts-hd passes the core to receivers that only take DTS, so it covers both.
         when {
-            supportsDtsHd || forceOptical -> add("dts-hd")
+            supportsDtsHd -> add("dts-hd")
             supportsDts -> add("dts")
         }
         if (supportsTrueHd) add("truehd")
     }.joinToString(",")
 }
+
+/**
+ * Force AC-3 transcoding on mpv (#767): every track that isn't AC-3 already is encoded to Dolby
+ * Digital 5.1 (mpv's lavcac3enc), as the setting promises. Not on Bluetooth or with Downmix on.
+ */
+internal fun mpvTranscodesToAc3(isBluetooth: Boolean, downmix: Boolean, forceOptical: Boolean): Boolean =
+    forceOptical && !isBluetooth && !downmix
 
 /** [mpvAudioSpdifCodecs] for the route playing now, from the platform's audio capabilities. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -117,11 +126,14 @@ internal fun PlayerRuntimeController.applyMpvAudioRoute(
     isBluetooth: Boolean,
     reloadOutput: Boolean = false
 ) {
+    val spdif = mpvSpdifCodecsForCurrentRoute(isBluetooth)
+    mpvAppliedSpdifCodecs = spdif
     view.applyBluetoothAudioRoute(
         isBluetooth = isBluetooth,
         reloadOutput = reloadOutput,
-        spdifCodecs = mpvSpdifCodecsForCurrentRoute(isBluetooth),
-        downmix = mpvDownmixSetting
+        spdifCodecs = spdif,
+        downmix = mpvDownmixSetting,
+        transcodeToAc3 = mpvTranscodesToAc3(isBluetooth, mpvDownmixSetting, mpvForceOpticalPassthroughSetting)
     )
 }
 
@@ -232,6 +244,12 @@ private fun PlayerRuntimeController.onAudioOutputRouteMaybeChanged(
                     PlayerRuntimeController.TAG,
                     "Audio route after device $reason: bluetooth=$isBluetooth (was=$wasBluetooth); player stays running"
                 )
+                // Another wired output (a receiver for the TV's speakers, say) takes other
+                // formats: mpv's passthrough list follows it, in place (#767).
+                if (isUsingMpvEngine() && mpvSpdifCodecsForCurrentRoute(isBluetooth) != mpvAppliedSpdifCodecs) {
+                    Log.i(PlayerRuntimeController.TAG, "Audio output after device $reason takes other formats; updating mpv passthrough")
+                    applyMpvBluetoothAudioRouteInPlace(isBluetooth)
+                }
             }
             BluetoothRoutePlaybackAction.UPDATE_SINK_IN_PLACE -> {
                 if (_exoPlayer == null) return@launch

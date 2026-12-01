@@ -64,8 +64,13 @@ class MpvParityTest {
     }
 
     @Test
-    fun forcedOpticalAddsTheOpticalCodecs() {
-        assertEquals("ac3,eac3,dts-hd", spdif(forceOptical = true))
+    fun forcedAc3PassesOnlyAc3AndTranscodesTheRest() {
+        assertEquals("ac3", spdif(forceOptical = true))
+        assertEquals("ac3", spdif(forceOptical = true, eac3 = true, dtsHd = true, trueHd = true))
+        assertTrue(mpvTranscodesToAc3(isBluetooth = false, downmix = false, forceOptical = true))
+        assertFalse(mpvTranscodesToAc3(isBluetooth = true, downmix = false, forceOptical = true))
+        assertFalse(mpvTranscodesToAc3(isBluetooth = false, downmix = true, forceOptical = true))
+        assertFalse(mpvTranscodesToAc3(isBluetooth = false, downmix = false, forceOptical = false))
     }
 
     @Test

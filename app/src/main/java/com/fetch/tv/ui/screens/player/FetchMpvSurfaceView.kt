@@ -360,11 +360,29 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
      * kept and the boost no longer clips; mpv's own `volume` stays at 100% unless the filter
      * could not be set.
      */
+    /** Force AC-3 transcoding is on for the current route. */
+    private var ac3TranscodeOn = false
+
+    /**
+     * Puts mpv's AC-3 encoder at the end of the audio filters while [ac3TranscodeOn], or takes it
+     * out. Removed and added again so it follows any filter added since.
+     */
+    private fun applyAc3TranscodeFilter() {
+        if (!initialized) return
+        runCatching { mpv.command("af", "remove", "@$MPV_AC3_TRANSCODE_LABEL") }
+        if (ac3TranscodeOn) {
+            runCatching { mpv.command("af", "add", "@$MPV_AC3_TRANSCODE_LABEL:lavcac3enc") }
+                .onFailure { Log.w(TAG, "mpv AC-3 transcoding unavailable: ${it.message}") }
+        }
+    }
+
     fun applyAudioDynamics(amplificationDb: Int, nightMode: Boolean) {
         if (!initialized) return
         val clampedDb = amplificationDb.coerceIn(AUDIO_AMPLIFICATION_MIN_DB, AUDIO_AMPLIFICATION_MAX_DB)
         val filterApplied = runCatching {
             MpvAudioDynamicsFilter.commands(clampedDb, nightMode).forEach { mpv.command(*it) }
+            // The encoder must stay last: the dynamics filter was just added after it.
+            applyAc3TranscodeFilter()
         }.onFailure {
             Log.w(TAG, "Failed to apply audio filter on mpv (db=$clampedDb night=$nightMode): ${it.message}")
         }.isSuccess
@@ -468,8 +486,11 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         /** Codecs to pass through encoded ([mpvAudioSpdifCodecs]); empty decodes everything. */
         spdifCodecs: String = "",
         /** The Downmix setting: a stereo mix on any route, as ExoPlayer's FFmpeg path gives. */
-        downmix: Boolean = false
+        downmix: Boolean = false,
+        /** Force AC-3 transcoding: encode what isn't passed through to AC-3 ([mpvTranscodesToAc3]). */
+        transcodeToAc3: Boolean = false
     ) {
+        ac3TranscodeOn = transcodeToAc3
         if (!initialized) return
         val wasPaused = !isPlayingNow()
         runCatching {
@@ -478,6 +499,7 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
                 "audio-spdif",
                 if (MpvBluetoothAudioPolicy.shouldClearAudioSpdif(isBluetooth)) "" else spdifCodecs
             )
+            applyAc3TranscodeFilter()
             if (reloadOutput) {
                 reloadAudioOutput()
                 if (wasPaused) {
@@ -983,6 +1005,9 @@ data class MpvTrackSnapshot(
     val audioTracks: List<MpvTrack>,
     val subtitleTracks: List<MpvTrack>
 )
+
+/** The label of the AC-3 encoder Force AC-3 transcoding adds to mpv's audio filters (#767). */
+private const val MPV_AC3_TRANSCODE_LABEL = "fetch-ac3"
 
 /** mpv's view of the video it plays, for Stream Info and the debug overlay (#767). */
 data class MpvVideoInfo(

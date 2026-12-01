@@ -4357,6 +4357,9 @@ private fun ErrorOverlay(
     val retryFocusRequester = remember { FocusRequester() }
     // A stream that failed mid-playback offers Retry, Try next source and All sources instead.
     val onSwitchMpvAction = onSwitchToMpv.takeIf { showSwitchToMpvAction && !showRecoveryActions }
+    // The other engine stays on offer beside the recovery actions: a stream mpv fails on
+    // mid-playback may play on ExoPlayer, and the reverse (#767).
+    val onSwitchEngineInRecovery = onSwitchToMpv.takeIf { showSwitchToMpvAction && showRecoveryActions }
     val targetFocusRequester = when {
         showRecoveryActions -> retryFocusRequester
         onSwitchMpvAction != null -> mpvFocusRequester
@@ -4469,6 +4472,13 @@ private fun ErrorOverlay(
                         onClick = onAllSources,
                         primary = false
                     )
+                    if (onSwitchEngineInRecovery != null) {
+                        PlayerOverlayButton(
+                            text = switchEngineLabel ?: stringResource(R.string.player_switch_to_mpv),
+                            onClick = onSwitchEngineInRecovery,
+                            primary = false
+                        )
+                    }
                 }
             } else {
                 Row(

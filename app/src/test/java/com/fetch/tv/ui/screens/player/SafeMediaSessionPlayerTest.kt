@@ -131,4 +131,41 @@ class SafeMediaSessionPlayerTest {
 
         verify(exactly = 1) { listener.onAvailableCommandsChanged(any()) }
     }
+
+    @Test
+    fun theWrappedPlayersCommandsReachTheSessionRewritten() {
+        val player = mockk<Player>(relaxed = true)
+        val registered = io.mockk.slot<Player.Listener>()
+        every { player.addListener(capture(registered)) } returns Unit
+        val wrapped = SafeMediaSessionPlayer(player, routes = routes(mutableListOf(), hasNext = { true }))
+        val listener = mockk<Player.Listener>(relaxed = true)
+        wrapped.addListener(listener)
+        val native = mockk<Player.Commands>(relaxed = true)
+        val rewritten = mockk<Player.Commands>(relaxed = true)
+        val builder = mockk<Player.Commands.Builder>(relaxed = true)
+        every { native.buildUpon() } returns builder
+        every { builder.addAll(*anyIntVararg()) } returns builder
+        every { builder.removeAll(*anyIntVararg()) } returns builder
+        every { builder.build() } returns rewritten
+
+        registered.captured.onAvailableCommandsChanged(native)
+
+        verify { listener.onAvailableCommandsChanged(rewritten) }
+        verify(exactly = 0) { listener.onAvailableCommandsChanged(native) }
+    }
+
+    @Test
+    fun aRemovedListenerTakesItsWrapperWithIt() {
+        val player = mockk<Player>(relaxed = true)
+        val registered = io.mockk.slot<Player.Listener>()
+        every { player.addListener(capture(registered)) } returns Unit
+        val wrapped = SafeMediaSessionPlayer(player, routes = routes(mutableListOf()))
+        val listener = mockk<Player.Listener>(relaxed = true)
+
+        wrapped.addListener(listener)
+        wrapped.removeListener(listener)
+        wrapped.refreshAvailableCommands()
+
+        verify(exactly = 0) { listener.onAvailableCommandsChanged(any()) }
+    }
 }

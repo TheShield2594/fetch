@@ -49,7 +49,8 @@ internal class SafeMediaSessionPlayer(
     private val routes: MediaSessionRoutes? = null,
 ) : ForwardingPlayer(player) {
 
-    private val listeners = mutableListOf<Player.Listener>()
+    /** The session's listeners, each with the wrapper the wrapped player calls instead. */
+    private val listeners = LinkedHashMap<Player.Listener, Player.Listener>()
 
     override fun getBufferedPercentage(): Int {
         return try {
@@ -61,13 +62,21 @@ internal class SafeMediaSessionPlayer(
     }
 
     override fun addListener(listener: Player.Listener) {
-        super.addListener(listener)
-        listeners += listener
+        if (routes == null) {
+            super.addListener(listener)
+            return
+        }
+        if (listener in listeners) return
+        // The wrapped player reports its own commands (mpv's when it becomes seekable, say),
+        // which leave out next; the session must hear the routed set instead (#768).
+        val wrapper = CommandsRewritingListener(listener) { native -> sessionCommands(native, routes) }
+        listeners[listener] = wrapper
+        super.addListener(wrapper)
     }
 
     override fun removeListener(listener: Player.Listener) {
-        super.removeListener(listener)
-        listeners -= listener
+        val wrapper = listeners.remove(listener)
+        super.removeListener(wrapper ?: listener)
     }
 
     override fun play() {
@@ -164,7 +173,7 @@ internal class SafeMediaSessionPlayer(
     fun refreshAvailableCommands() {
         if (routes == null) return
         val commands = availableCommands
-        listeners.toList().forEach { runCatching { it.onAvailableCommandsChanged(commands) } }
+        listeners.keys.toList().forEach { runCatching { it.onAvailableCommandsChanged(commands) } }
     }
 
     private fun sessionCommands(base: Player.Commands, r: MediaSessionRoutes): Player.Commands {
@@ -196,4 +205,17 @@ internal fun sessionCommandChange(canSeekInItem: Boolean, hasNext: Boolean): Ses
         if (hasNext) addAll(next)
     }
     return SessionCommandChange(added = added, removed = if (hasNext) emptyList() else next)
+}
+
+/**
+ * Passes every event on to [listener] unchanged, except the available commands, which go through
+ * [rewrite] first.
+ */
+internal class CommandsRewritingListener(
+    private val listener: Player.Listener,
+    private val rewrite: (Player.Commands) -> Player.Commands
+) : Player.Listener by listener {
+    override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+        listener.onAvailableCommandsChanged(rewrite(availableCommands))
+    }
 }

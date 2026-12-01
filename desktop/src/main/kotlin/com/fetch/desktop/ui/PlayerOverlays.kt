@@ -315,7 +315,8 @@ internal fun PlayerSidePanel(state: AppState, session: PlayerSession, panel: Pla
                                 ?.let { tr("Not auto-played: %1\$s", it) }
                             PanelRow(
                                 title = ranked.stream.addonName.ifBlank { "Source" } + (if (playing) " · Playing" else ""),
-                                detail = listOfNotNull(spec, ranked.stream.behaviorHints?.filename ?: ranked.stream.title, excluded).joinToString("\n"),
+                                // The reason before the filename, which is what gets cut short when it runs long.
+                                detail = listOfNotNull(spec, excluded, ranked.stream.behaviorHints?.filename ?: ranked.stream.title).joinToString("\n"),
                                 selected = playing
                             ) { if (!playing) state.switchSource(ranked) }
                         }

@@ -711,6 +711,8 @@ class PlayerRuntimeController(
     /** Downmix and Force optical passthrough, as mpv's audio route applies them (#767). */
     internal var mpvDownmixSetting: Boolean = false
     internal var mpvForceOpticalPassthroughSetting: Boolean = false
+    /** The passthrough list last given to mpv, so a route change only reloads audio when it differs. */
+    internal var mpvAppliedSpdifCodecs: String? = null
     internal var mpvHi10pGnextSoftwareFallbackEnabledSetting: Boolean = false
     internal var mpvHardwareDecodeModeSetting: MpvHardwareDecodeMode = MpvHardwareDecodeMode.AUTO_SAFE
     /** The user's own target buffer for mpv's demuxer cache; null leaves it to the memory budget. */

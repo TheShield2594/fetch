@@ -34,6 +34,8 @@ internal fun PlayerRuntimeController.tryNextSourceAfterFailure(
 ): Boolean {
     // A stream that had started playing, or a replacement for one, recovers at its position.
     if (tryRecoverAfterPlaybackStarted(httpStatus, isSourceError, showError)) return true
+    // A reused link that never started would otherwise be replayed on every open (#969).
+    if (!hasRenderedFirstFrame && firstFramePlayedUrl != currentStreamUrl) forgetReusedStreamLink()
     if (!nextSourceOnFailureEnabled) return false
     // Only a stream that never started: one that fails mid-film keeps its error and position.
     // A retry re-creates the player and clears hasRenderedFirstFrame, so the url is checked too.
@@ -77,22 +79,74 @@ internal fun PlayerRuntimeController.tryNextSourceAfterFailure(
     return true
 }
 
+/**
+ * The stream on screen is a debrid placeholder clip (#969) and was picked automatically: it counts
+ * as a failed source and the next ranked one plays, as for a stream that never started. Returns
+ * false when that doesn't apply (the fallback is off, or the title's attempts are used up), and
+ * the caller tells the user instead.
+ */
+internal fun PlayerRuntimeController.failOverFromPlaceholderClip(): Boolean {
+    if (!nextSourceOnFailureEnabled) return false
+    if (nextSourceJob?.isActive == true) return true
+    val request = currentSourceStreamsRequest() ?: return false
+    val requestKey = buildSourceRequestKey(request.type, request.videoId, request.season, request.episode)
+    rememberFailedSource(requestKey)
+    if (failedSourceKeys.size >= MAX_NEXT_SOURCE_ATTEMPTS) return false
+
+    val failedUrl = currentStreamUrl
+    // The clip stops while the sources are looked up; it plays on if none is left.
+    setPlaybackPaused(true)
+    showRecoveryOverlay()
+    nextSourceJob = scope.launch {
+        val next = try {
+            nextPlayableSource(request, requestKey)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(PlayerRuntimeController.TAG, "Next-source lookup after a placeholder failed: ${error.message}")
+            null
+        }
+        nextSourceJob = null
+        val stillOnTitle = currentSourceStreamsRequest()?.let {
+            buildSourceRequestKey(it.type, it.videoId, it.season, it.episode)
+        } == requestKey
+        if (currentStreamUrl != failedUrl || !stillOnTitle) return@launch
+        if (next == null) {
+            _uiState.update { it.copy(isBuffering = false, showLoadingOverlay = false, loadingMessage = null) }
+            setPlaybackPaused(false)
+            showPlaceholderNotice(context.getString(R.string.player_placeholder_clip_manual))
+            return@launch
+        }
+        Log.i(PlayerRuntimeController.TAG, "Stream was a placeholder clip; trying the next source: ${next.sourceLabel()}")
+        switchToRecoverySource(next, resumePositionMs = null, afterPlaceholder = true)
+    }
+    return true
+}
+
 private fun Stream.sourceLabel(): String = (name?.takeIf { it.isNotBlank() } ?: addonName).trim()
 
 /** Plays [next] in place of a failed stream, saying so on screen; at [resumePositionMs] when given. */
-private fun PlayerRuntimeController.switchToRecoverySource(next: Stream, resumePositionMs: Long?) {
+private fun PlayerRuntimeController.switchToRecoverySource(
+    next: Stream,
+    resumePositionMs: Long?,
+    /** The stream it replaces played, but was a placeholder clip rather than the title. */
+    afterPlaceholder: Boolean = false
+) {
     val label = next.sourceLabel()
     hidePlayerEngineSwitchInfoJob?.cancel()
     _uiState.update {
         it.copy(
             showPlayerEngineSwitchInfo = true,
-            playerEngineSwitchInfoText = if (label.isBlank()) {
-                context.getString(R.string.player_next_source_trying_generic)
-            } else {
-                context.getString(R.string.player_next_source_trying, label)
+            playerEngineSwitchInfoText = when {
+                afterPlaceholder && label.isBlank() -> context.getString(R.string.player_placeholder_clip_trying_generic)
+                afterPlaceholder -> context.getString(R.string.player_placeholder_clip_trying, label)
+                label.isBlank() -> context.getString(R.string.player_next_source_trying_generic)
+                else -> context.getString(R.string.player_next_source_trying, label)
             }
         )
     }
+    // Picked by the fallback, not by hand: a placeholder from it fails over in turn.
+    currentStreamPickedByUser = false
     // A fresh start on the user's own player, so the engine fallback applies to it again.
     startupEngineFailoverTriggered = false
     switchToSourceStream(next, resumePositionMs = resumePositionMs)

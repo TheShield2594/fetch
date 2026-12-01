@@ -3299,6 +3299,9 @@
     <string name="resume_choice_origin_other">Another device</string>
     <string name="player_waiting_for_network">Waiting for network…</string>
     <string name="player_next_source_trying_generic">That stream didn\'t play. Trying the next one…</string>
+    <string name="player_placeholder_clip_trying">That source sent a placeholder clip, not the title. Trying %1$s…</string>
+    <string name="player_placeholder_clip_trying_generic">That source sent a placeholder clip, not the title. Trying the next one…</string>
+    <string name="player_placeholder_clip_manual">This source returned a placeholder clip</string>
     <string name="autoplay_start_early_sub">Plays the best stream so far as soon as it reaches your preferred quality, and is cached when you prefer cached streams. A slower addon may have had a better one. Peer-to-peer torrents never start early.</string>
     <string name="ready_check_sub">On Wi-Fi or Ethernet, asks your addons about up to 6 titles from Continue Watching and your Watchlist, each at most every 12 hours, so Home can mark the ones that start instantly.</string>
     <string name="empty_state_add_addon">Add an addon</string>

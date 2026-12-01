@@ -570,6 +570,9 @@ internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, 
     // The item's own scope: a redirect resolved after the episode changed is dropped (#777).
     itemScope.launch {
         if (requestedUrl != currentStreamUrl) return@launch
+        lastStreamRedirect = requestedUrl to resolvedUrl
+        // A redirect to a stand-in clip ("/static/downloading.mp4") is known before it plays.
+        checkForPlaceholderClip(durationMs = 0L)
         val addonName = currentAddonName
         val target = findRedirectTargetStream(_uiState.value.sourceAllStreams, addonName, requestedUrl, resolvedUrl)
             ?: currentSourceStreamsRequest()?.let { request ->
@@ -621,6 +624,8 @@ private fun PlayerRuntimeController.persistSelectedStreamForReuse(
     headers: Map<String, String>
 ) {
     if (!streamReuseLastLinkEnabled || stream.serverTarget != null) return
+    // A stand-in clip is never remembered (#969).
+    if (url == placeholderStreamUrl) return
 
     val key = streamCacheKey ?: return
     val streamName = (stream.name?.takeIf { it.isNotBlank() } ?: stream.addonName)?.takeIf { it.isNotBlank() }
@@ -1722,6 +1727,8 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                         playbackEnded = false,
                     )
                 }
+                // The episode may be the user's call; the stream for it was picked automatically.
+                currentStreamPickedByUser = false
                 switchToEpisodeStream(
                     stream = streamToPlay,
                     forcedTargetVideo = nextVideo,

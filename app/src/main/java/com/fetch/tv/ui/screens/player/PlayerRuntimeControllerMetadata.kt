@@ -41,6 +41,7 @@ internal fun PlayerRuntimeController.fetchMetaDetails(id: String?, type: String?
 internal fun PlayerRuntimeController.applyMetaDetails(meta: Meta) {
     metaVideos = meta.videos
     metaGenres = meta.genres
+    metaRuntimeMinutes = com.fetch.tv.core.util.parseRuntimeMinutes(meta.runtime)
     metaCountry = meta.country
     // Fill in content language from meta if not provided via navigation args.
     if (contentLanguage == null) {

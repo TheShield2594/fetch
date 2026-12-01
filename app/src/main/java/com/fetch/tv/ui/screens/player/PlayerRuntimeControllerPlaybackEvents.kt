@@ -1683,6 +1683,7 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             filterEpisodeStreamsByAddon(event.addonName)
         }
         is PlayerEvent.OnEpisodeStreamSelected -> {
+            currentStreamPickedByUser = true
             switchToEpisodeStream(event.stream)
         }
         PlayerEvent.OnShowSourcesPanel -> {
@@ -1727,6 +1728,8 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
                     device = com.fetch.tv.core.streams.ranking.DeviceDecodeCapabilities.current
                 )
             }
+            // A placeholder clip from a source picked by hand plays on, with a notice (#969).
+            currentStreamPickedByUser = true
             // Start the new source where this one is now. Reloading the saved progress races the
             // save that the switch itself fires, and can land on the last 30 s save point.
             switchToSourceStream(

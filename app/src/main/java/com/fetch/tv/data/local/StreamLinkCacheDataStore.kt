@@ -140,6 +140,16 @@ class StreamLinkCacheDataStore @Inject constructor(
         return parsed
     }
 
+    /**
+     * Forgets the saved link for [contentKey]: a stream that turned out to be a placeholder clip
+     * or never started would otherwise be replayed on every open until it ages out (#969).
+     */
+    suspend fun remove(contentKey: String) {
+        store(profileManager.currentProfileId()).edit { prefs ->
+            prefs.remove(cachePrefKey(contentKey))
+        }
+    }
+
     private fun cachePrefKey(contentKey: String): Preferences.Key<String> {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(contentKey.toByteArray(Charsets.UTF_8))

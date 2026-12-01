@@ -59,7 +59,7 @@ internal suspend fun PlayerRuntimeController.fetchAddonSubtitlesNow(
             val key = streamCacheKey
             if (key != null) {
                 val state = _uiState.value
-                if (currentStreamUrl.isNotBlank() && !isServerStream) {
+                if (currentStreamUrl.isNotBlank() && !isServerStream && currentStreamUrl != placeholderStreamUrl) {
                     streamLinkCacheDataStore.save(
                         contentKey = key,
                         url = currentStreamUrl,

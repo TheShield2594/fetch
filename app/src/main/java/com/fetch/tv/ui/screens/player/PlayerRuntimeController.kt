@@ -360,6 +360,10 @@ class PlayerRuntimeController(
         if (_uiState.value.isLive != isLive || _uiState.value.isLiveSeekable != liveSeekable) {
             _uiState.update { it.copy(isLive = isLive, isLiveSeekable = liveSeekable) }
         }
+        // The first known duration decides whether a stream is a stand-in clip (#969).
+        if (duration > 0L && placeholderCheckedUrl != currentStreamUrl && hasRenderedFirstFrame) {
+            checkForPlaceholderClip(durationMs = duration)
+        }
         _playbackTimeline.update {
             it.copy(
                 currentPosition = currentPosition.coerceAtLeast(0L),
@@ -684,6 +688,16 @@ class PlayerRuntimeController(
     internal var nextSourceJob: Job? = null
     /** A stream that failed after it started playing, being recovered at its position. */
     internal var midPlaybackRecovery: MidPlaybackRecovery? = null
+    /** The stream on screen was chosen by hand, so a placeholder clip plays on with a notice (#969). */
+    internal var currentStreamPickedByUser: Boolean = !navigationArgs.autoPlayNav
+    /** The stream url already judged placeholder-or-not, so the check runs once per stream. */
+    internal var placeholderCheckedUrl: String? = null
+    /** The stream url judged a placeholder clip: never saved for "Reuse last link". */
+    internal var placeholderStreamUrl: String? = null
+    /** A requested stream url and where it was redirected to (a debrid "downloading" clip, say). */
+    internal var lastStreamRedirect: Pair<String, String>? = null
+    /** The title's runtime from its meta, for telling a stand-in clip from the title. */
+    internal var metaRuntimeMinutes: Int? = null
     /** The error left on screen when the sources panel was opened from it, shown again if nothing is picked. */
     internal var errorBeforeSourcesPanel: String? = null
     /**

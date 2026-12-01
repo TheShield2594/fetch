@@ -50,6 +50,38 @@ class FetchWebsiteStore internal constructor(
         _versionMismatch.value = mismatch
     }
 
+    /**
+     * Set when a profile's first sync with the website replaced settings this TV held with the
+     * website's (#1032): which profile, and how many settings. The Account screen says so until
+     * it has been seen. Kept on disk, as that sync usually runs while nobody looks.
+     */
+    private val _firstSyncNotice = MutableStateFlow(readFirstSyncNotice())
+    val firstSyncNotice: StateFlow<FirstSyncNotice?> = _firstSyncNotice.asStateFlow()
+
+    @Synchronized
+    fun setFirstSyncNotice(notice: FirstSyncNotice) {
+        prefs.edit {
+            putString(KEY_FIRST_SYNC_PROFILE, notice.profileName).putInt(KEY_FIRST_SYNC_COUNT, notice.settingsReplaced)
+        }
+        _firstSyncNotice.value = notice
+    }
+
+    /**
+     * Clears [shown], the notice the screen showed; a newer one that replaced it stays. Synchronized
+     * with [setFirstSyncNotice], so a notice the sync writes between the check and the clear isn't lost.
+     */
+    @Synchronized
+    fun dismissFirstSyncNotice(shown: FirstSyncNotice) {
+        if (_firstSyncNotice.value != shown) return
+        prefs.edit { remove(KEY_FIRST_SYNC_PROFILE).remove(KEY_FIRST_SYNC_COUNT) }
+        _firstSyncNotice.value = null
+    }
+
+    private fun readFirstSyncNotice(): FirstSyncNotice? {
+        val count = prefs.getInt(KEY_FIRST_SYNC_COUNT, 0).takeIf { it > 0 } ?: return null
+        return FirstSyncNotice(prefs.getString(KEY_FIRST_SYNC_PROFILE, null).orEmpty(), count)
+    }
+
     /** The last server address used, so pairing again doesn't mean typing it again. */
     val lastServerUrl: String? get() = prefs.getString(KEY_SERVER_URL, null)
 
@@ -170,7 +202,10 @@ class FetchWebsiteStore internal constructor(
         prefs.edit { putString(KEY_PROVIDER_KEYS_BASE_PREFIX + websiteProfileId, blob) }
     }
 
-    /** A new pairing, or the website a TV left, starts from the TV's own settings and collections again. */
+    /**
+     * A new pairing, or the website a TV left, starts without a merge base again: the first sync
+     * then keeps the website's settings where it has them (#1032) and adds the TV's own.
+     */
     private fun clearSettingsBases() {
         val keys = prefs.all.keys.filter {
             it.startsWith(KEY_SETTINGS_BASE_PREFIX) || it.startsWith(KEY_COLLECTIONS_BASE_PREFIX) ||
@@ -197,5 +232,10 @@ class FetchWebsiteStore internal constructor(
         const val KEY_PROVIDER_KEYS_BASE_PREFIX = "provider_keys_base_"
         const val KEY_PROFILES_REVISION = "profiles_revision"
         const val KEY_PENDING_PROFILE_DELETES = "pending_profile_deletes"
+        const val KEY_FIRST_SYNC_PROFILE = "first_sync_notice_profile"
+        const val KEY_FIRST_SYNC_COUNT = "first_sync_notice_count"
     }
 }
+
+/** A profile's first sync kept the website's value for [settingsReplaced] settings this TV had set differently. */
+data class FirstSyncNotice(val profileName: String, val settingsReplaced: Int)

@@ -379,6 +379,8 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
             autoPlayCountdownSecondsSetting = settings.autoPlayCountdownSeconds
             controlsAutoHideMsSetting = settings.controlsAutoHideSeconds * 1_000L
             seekFeedbackLingerMs = settings.seekFeedbackLingerMs.toLong()
+            if (seekThumbnailsEnabledSetting && !settings.seekThumbnailsEnabled) seekThumbnails.clear()
+            seekThumbnailsEnabledSetting = settings.seekThumbnailsEnabled
             pauseOverlayDelayMs = settings.pauseOverlayDelaySeconds * 1_000L
             if (_uiState.value.showTimeRemaining != settings.showTimeRemaining) {
                 _uiState.update { it.copy(showTimeRemaining = settings.showTimeRemaining) }

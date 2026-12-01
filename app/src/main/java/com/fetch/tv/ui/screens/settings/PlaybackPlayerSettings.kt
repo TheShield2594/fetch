@@ -178,6 +178,13 @@ internal fun PlaybackPlayerInterfaceSection(
         onToggle = { onUpdate { setOsdClockEnabled(!settings.osdClockEnabled) } },
         enabled = internalPlayer
     )
+    SettingsToggleRow(
+        title = stringResource(R.string.playback_seek_thumbnails),
+        subtitle = stringResource(R.string.playback_seek_thumbnails_sub),
+        checked = settings.seekThumbnailsEnabled,
+        onToggle = { onUpdate { setSeekThumbnailsEnabled(!settings.seekThumbnailsEnabled) } },
+        enabled = internalPlayer
+    )
     // One pair of seek steps for the D-pad, the remote's media keys and the on-screen buttons.
     SliderSettingsItem(
         title = stringResource(R.string.playback_seek_back_step),

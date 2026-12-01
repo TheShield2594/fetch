@@ -10,8 +10,17 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNames
+import kotlinx.serialization.json.JsonPrimitive
 
 const val STREAM_BADGE_IMPORT_LIMIT = 3
+
+/**
+ * The most one parsed badge import may take up once stored. The imports travel inside the
+ * profile's settings document, which the website caps at 768 KB, so three of these, measured as
+ * escaped into that document's string value, leave room for every other setting (#1030). Real
+ * packs are a few tens of KB.
+ */
+const val STREAM_BADGE_IMPORT_MAX_STORED_BYTES = 160 * 1024
 
 @Serializable
 data class StreamBadgeRules(
@@ -135,6 +144,26 @@ sealed interface StreamBadgeImportResult {
 }
 
 object StreamBadgeRulesParser {
+    /**
+     * [filters] less those the matcher would never compile: past [RegexGuard.MAX_BADGE_FILTERS]
+     * enabled ones, and disabled ones beyond that many in all, so a run of disabled filters
+     * never pushes an enabled one out. Order is kept.
+     */
+    internal fun keepCompilable(filters: List<StreamBadgeFilter>): List<StreamBadgeFilter> {
+        var enabled = 0
+        val kept = ArrayList<StreamBadgeFilter>(minOf(filters.size, RegexGuard.MAX_BADGE_FILTERS))
+        for (filter in filters) {
+            if (filter.isEnabled) {
+                if (enabled >= RegexGuard.MAX_BADGE_FILTERS) continue
+                enabled++
+                kept += filter
+            } else if (kept.size < RegexGuard.MAX_BADGE_FILTERS) {
+                kept += filter
+            }
+        }
+        return kept
+    }
+
     @OptIn(ExperimentalSerializationApi::class)
     private val json = Json {
         ignoreUnknownKeys = true
@@ -184,11 +213,22 @@ object StreamBadgeRulesParser {
             )
         }
 
-        return StreamBadgeImport(
+        val import = StreamBadgeImport(
             sourceUrl = sourceUrl.trim(),
-            filters = filters,
+            filters = keepCompilable(filters),
             groups = groups
         )
+        // Measured as the settings document holds it: the import's JSON escaped once more into a
+        // string value, which can double a pattern dense in quotes and backslashes (#1030).
+        val encoded = json.encodeToString(StreamBadgeImport.serializer(), import)
+        val storedBytes = JsonPrimitive(encoded).toString().toByteArray(Charsets.UTF_8).size
+        if (storedBytes > STREAM_BADGE_IMPORT_MAX_STORED_BYTES) {
+            throw IllegalArgumentException(
+                "This badge pack is too large to sync (${storedBytes / 1024} KB; " +
+                    "the most is ${STREAM_BADGE_IMPORT_MAX_STORED_BYTES / 1024} KB)."
+            )
+        }
+        return import
     }
 }
 

@@ -58,6 +58,65 @@ describe("profile document routes", () => {
       expect(response.json()).toEqual({ settings: {}, version: 0, updatedAt: null });
     });
 
+    it("answers 304 to If-None-Match naming the stored version, from the version alone", async () => {
+      prismaMock.profileDocument.findUnique.mockResolvedValue({ version: 4 });
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "GET",
+        url: `/profiles/${PROFILE_ID}/settings/tv`,
+        headers: { "if-none-match": '"4"' },
+      });
+      expect(response.statusCode).toBe(304);
+      expect(response.headers.etag).toBe('"4"');
+      expect(prismaMock.profileDocument.findUnique.mock.calls[0]![0].select).toEqual({ version: true });
+    });
+
+    it.each([['"3", "4"'], ['W/"4"'], ["*"]])("answers 304 to If-None-Match %s matching version 4", async (header) => {
+      prismaMock.profileDocument.findUnique.mockResolvedValue({ version: 4 });
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "GET",
+        url: `/profiles/${PROFILE_ID}/settings/tv`,
+        headers: { "if-none-match": header },
+      });
+      expect(response.statusCode).toBe(304);
+    });
+
+    it("compares entity tags as strings, so \"04\" is not version 4", async () => {
+      prismaMock.profileDocument.findUnique.mockResolvedValue({ document: SETTINGS, version: 4, updatedAt: UPDATED_AT });
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "GET",
+        url: `/profiles/${PROFILE_ID}/settings/tv`,
+        headers: { "if-none-match": '"04"' },
+      });
+      expect(response.statusCode).toBe(200);
+    });
+
+    it("answers If-None-Match * with 304 at version 0 too", async () => {
+      prismaMock.profileDocument.findUnique.mockResolvedValue(null);
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "GET",
+        url: `/profiles/${PROFILE_ID}/settings/tv`,
+        headers: { "if-none-match": "*" },
+      });
+      expect(response.statusCode).toBe(304);
+      expect(response.headers.etag).toBe('"0"');
+    });
+
+    it("sends the document when If-None-Match names an older version", async () => {
+      prismaMock.profileDocument.findUnique.mockResolvedValue({ document: SETTINGS, version: 5, updatedAt: UPDATED_AT });
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "GET",
+        url: `/profiles/${PROFILE_ID}/settings/tv`,
+        headers: { "if-none-match": '"4"' },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ settings: SETTINGS, version: 5 });
+    });
+
     it("stores settings it doesn't know, nested ones included, exactly as sent", async () => {
       const withUnknown = {
         ...SETTINGS,

@@ -338,6 +338,8 @@ data class PlayerSettings(
     val showPlayerLoadingStatus: Boolean = true,
     val pauseOverlayEnabled: Boolean = true,
     val osdClockEnabled: Boolean = true,
+    /** Frames of the stream above the seek bubble, where the device and stream allow (#769). */
+    val seekThumbnailsEnabled: Boolean = true,
     /** How far one press of Back / rewind goes, in seconds; keys and buttons share it (#407). */
     val seekBackSeconds: Int = DEFAULT_SEEK_BACK_SECONDS,
     /** How far one press of Forward / fast-forward goes, in seconds. */
@@ -700,6 +702,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val showPlayerLoadingStatusKey = booleanPreferencesKey("show_player_loading_status")
     private val pauseOverlayEnabledKey = booleanPreferencesKey("pause_overlay_enabled")
     private val osdClockEnabledKey = booleanPreferencesKey("osd_clock_enabled")
+    private val seekThumbnailsEnabledKey = booleanPreferencesKey("seek_thumbnails_enabled")
     private val seekBackSecondsKey = intPreferencesKey("seek_back_seconds")
     private val seekForwardSecondsKey = intPreferencesKey("seek_forward_seconds")
     private val controlsAutoHideSecondsKey = intPreferencesKey("controls_auto_hide_seconds")
@@ -1168,6 +1171,7 @@ class PlayerSettingsDataStore @Inject constructor(
                 showPlayerLoadingStatus = prefs[showPlayerLoadingStatusKey] ?: true,
                 pauseOverlayEnabled = prefs[pauseOverlayEnabledKey] ?: true,
                 osdClockEnabled = prefs[osdClockEnabledKey] ?: true,
+                seekThumbnailsEnabled = prefs[seekThumbnailsEnabledKey] ?: true,
                 seekBackSeconds = PlayerSettings.normalizeSeekSeconds(
                     prefs[seekBackSecondsKey],
                     PlayerSettings.SEEK_BACK_SECONDS_VALUES,
@@ -1517,6 +1521,12 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setOsdClockEnabled(enabled: Boolean) {
         store(profileManager.currentProfileId()).edit { prefs ->
             prefs[osdClockEnabledKey] = enabled
+        }
+    }
+
+    suspend fun setSeekThumbnailsEnabled(enabled: Boolean) {
+        store(profileManager.currentProfileId()).edit { prefs ->
+            prefs[seekThumbnailsEnabledKey] = enabled
         }
     }
 

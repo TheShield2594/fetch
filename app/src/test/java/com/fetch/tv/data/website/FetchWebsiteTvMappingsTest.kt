@@ -172,6 +172,33 @@ class FetchWebsiteTvMappingsTest {
     }
 
     @Test
+    fun `a first sync keeps the website's value for a key both sides hold, and the TV's for the rest`() {
+        val local = blob("""{"features":{"player_settings":{"size":{"type":"int","value":90},"bold":{"type":"boolean","value":true},"same":{"type":"int","value":1}}}}""")
+        val remote = blob("""{"features":{"player_settings":{"size":{"type":"int","value":120},"same":{"type":"int","value":1},"web_only":{"type":"int","value":3}}}}""")
+
+        val merged = FetchWebsiteTvMappings.mergeSettings(base = null, local = local, remote = remote)
+
+        assertEquals("120", value(merged, "player_settings", "size"))
+        assertEquals("true", value(merged, "player_settings", "bold"))
+        assertEquals("3", value(merged, "player_settings", "web_only"))
+        assertEquals(
+            listOf("player_settings/size"),
+            FetchWebsiteTvMappings.firstSyncDifferences(local, remote)
+        )
+    }
+
+    @Test
+    fun `a first sync against an empty website document changes nothing on the TV`() {
+        val local = blob("""{"features":{"player_settings":{"size":{"type":"int","value":90}}}}""")
+        val remote = blob("""{}""")
+
+        val merged = FetchWebsiteTvMappings.mergeSettings(base = null, local = local, remote = remote)
+
+        assertEquals("90", value(merged, "player_settings", "size"))
+        assertEquals(emptyList<String>(), FetchWebsiteTvMappings.firstSyncDifferences(local, remote))
+    }
+
+    @Test
     fun `a key this TV never syncs keeps the website's value instead of reading as removed`() {
         val base = blob("""{"features":{"mdblist_settings":{"mdblist_api_key":{"type":"string","value":"k"},"enabled":{"type":"boolean","value":true}}}}""")
         val local = blob("""{"features":{"mdblist_settings":{"enabled":{"type":"boolean","value":true}}}}""")

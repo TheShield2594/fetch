@@ -57,11 +57,37 @@ export const getProfileDocument = async (
  * version this API issued. `*` is deliberately not accepted — "whatever is
  * there" is exactly the blind overwrite the header exists to prevent.
  */
+/** Just the version of a stored document, for a caller that only asks whether it changed. */
+export const getProfileDocumentVersion = async (profileId: string, kind: ProfileDocumentKind): Promise<number> => {
+  const row = await prisma.profileDocument.findUnique({
+    where: { profileId_kind: { profileId, kind } },
+    select: { version: true },
+  });
+  return row?.version ?? 0;
+};
+
 export const parseIfMatch = (header: string | string[] | undefined): number | null | undefined => {
   const value = Array.isArray(header) ? header[0] : header;
   if (value === undefined) return undefined;
   const match = /^\s*(?:W\/)?"?(\d{1,9})"?\s*$/.exec(value);
   return match ? Number(match[1]) : null;
+};
+
+/**
+ * Whether an `If-None-Match` header names `version`: any entity tag in its
+ * comma-separated list that is exactly this version's ETag, weak or strong
+ * (tags are opaque, so `"04"` is not `"4"`), or `*`, which always matches:
+ * the route answers every read with a representation, `{}` at version 0
+ * included. Undefined when the header is absent, so the caller reads as usual.
+ */
+export const ifNoneMatchHits = (header: string | string[] | undefined, version: number): boolean | undefined => {
+  if (header === undefined) return undefined;
+  const value = Array.isArray(header) ? header.join(",") : header;
+  if (value.trim() === "*") return true;
+  const etag = etagFor(version);
+  // Tags are quoted, so a comma inside one is not a separator.
+  const tags = value.match(/(?:W\/)?"[^"]*"/g) ?? [];
+  return tags.some((tag) => tag.replace(/^W\//, "") === etag);
 };
 
 /**
@@ -140,10 +166,14 @@ export const sendVersionConflict = (reply: FastifyReply, current: StoredDocument
 // ─── Shape checks for documents the API doesn't interpret ───
 
 /**
- * The TV's settings blob is a few KB today; this leaves room for it to grow
+ * The TV's settings are a few KB, but the document also carries up to three
+ * imported stream badge packs, each of which the TV caps at 160 KB stored
+ * (`STREAM_BADGE_IMPORT_MAX_STORED_BYTES`) and which grow a little more when
+ * escaped into a string value (#1030). This leaves room for all three and the
+ * settings, below the smallest body limit `MAX_BODY_SIZE_MB` allows (1 MB),
  * without letting a document the size of a database dump through.
  */
-export const MAX_TV_SETTINGS_BYTES = 256 * 1024;
+export const MAX_TV_SETTINGS_BYTES = 768 * 1024;
 
 /** How deep an opaque document may nest; the TV's own settings blob is three. */
 const MAX_DEPTH = 12;

@@ -155,7 +155,10 @@ internal object FetchWebsiteTvMappings {
      *   as is anything outside `features` — that is what lets a newer TV's settings survive an
      *   older one.
      *
-     * With no [base] (the first sync after pairing) every key the TV has wins.
+     * With no [base] (the first sync after pairing, or after signing in again) there is no telling
+     * which side changed a key, so a key the website already holds keeps the website's value: it
+     * was set there, or by another device on the account (#1032). Keys only this TV has are the
+     * TV's. [firstSyncDifferences] counts what the TV gives up that way, so it can say so.
      *
      * [isNotSynced] names the keys this TV leaves out of its blob on purpose (device-only and
      * credential settings): their absence from [local] says nothing, so the website's value
@@ -194,6 +197,26 @@ internal object FetchWebsiteTvMappings {
         }
     }
 
+    /**
+     * The keys, as `feature/key`, that a merge with no base ([mergeSettings]) takes from [remote]
+     * although this TV holds a different value: the TV settings a first sync replaces.
+     */
+    fun firstSyncDifferences(
+        local: JsonObject,
+        remote: JsonObject,
+        isNotSynced: (feature: String, key: String) -> Boolean = { _, _ -> false }
+    ): List<String> {
+        val localFeatures = local[FEATURES] as? JsonObject ?: return emptyList()
+        val remoteFeatures = remote[FEATURES] as? JsonObject ?: return emptyList()
+        return localFeatures.flatMap { (feature, localFeature) ->
+            val remoteFeature = remoteFeatures[feature] as? JsonObject ?: return@flatMap emptyList()
+            (localFeature as? JsonObject ?: return@flatMap emptyList()).mapNotNull { (key, value) ->
+                val remoteValue = remoteFeature[key] ?: return@mapNotNull null
+                "$feature/$key".takeIf { remoteValue != value && !isNotSynced(feature, key) }
+            }
+        }
+    }
+
     private fun mergeFeature(
         base: JsonObject?,
         local: JsonObject,
@@ -207,7 +230,7 @@ internal object FetchWebsiteTvMappings {
                 val chosen = if (isNotSynced(key)) {
                     remote[key]
                 } else if (!hasBase) {
-                    localValue ?: remote[key]
+                    remote[key] ?: localValue
                 } else if (localValue != base?.get(key)) {
                     if (key in JSON_DOCUMENT_KEYS && localValue != null && remote[key] != base?.get(key)) {
                         mergeJsonDocument(base?.get(key), localValue, remote[key]) ?: localValue

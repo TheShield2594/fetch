@@ -172,6 +172,9 @@ class PlayerViewModel @Inject constructor(
     val seekPreview: StateFlow<SeekPreviewState>
         get() = controller.seekPreview
 
+    val seekThumbnail: StateFlow<SeekThumbnailFrame?>
+        get() = controller.seekThumbnail
+
     val postPlayRecommendationUiState: StateFlow<PostPlayRecommendationUiState>
         get() = postPlayRecommendationController.uiState
 

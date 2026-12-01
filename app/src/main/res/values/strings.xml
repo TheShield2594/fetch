@@ -753,6 +753,8 @@
     <string name="playback_pause_overlay_sub">Show details overlay after 5 seconds while paused.</string>
     <string name="playback_show_clock_sub">Show current time and end time while controls are visible.</string>
     <string name="playback_osd_clock">OSD clock</string>
+    <string name="playback_seek_thumbnails">Seek thumbnails</string>
+    <string name="playback_seek_thumbnails_sub">A frame of the video above the seek time. Not over metered connections, on low-memory devices, or for live and HLS/DASH streams.</string>
     <string name="playback_skip_intro">Skip intro</string>
     <string name="playback_skip_intro_sub">Use introdb.app to detect intros and recaps.</string>
     <string name="playback_parental_guide">Content warnings</string>

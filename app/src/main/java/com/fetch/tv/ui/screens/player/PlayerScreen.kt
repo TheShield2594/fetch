@@ -27,6 +27,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -116,6 +117,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -3238,13 +3240,15 @@ private fun PlayerControlsProgressBarHost(
 ) {
     val playbackTimeline by viewModel.playbackTimeline.collectAsStateWithLifecycle()
     val seekFeedback = viewModel.seekPreview.collectAsStateWithLifecycle().value.seekFeedback
+    val seekThumbnail by viewModel.seekThumbnail.collectAsStateWithLifecycle()
 
     if (seekFeedback != null) {
         SeekFeedbackBubble(
             feedback = seekFeedback,
             durationMs = playbackTimeline.duration,
             skipSegments = skipSegments,
-            liveEdgeMs = playbackTimeline.liveEdgeMs.takeIf { playbackTimeline.isLive }
+            liveEdgeMs = playbackTimeline.liveEdgeMs.takeIf { playbackTimeline.isLive },
+            thumbnail = SeekThumbnailPolicy.frameFor(seekThumbnail, seekFeedback.targetMs)?.image
         )
     }
     ProgressBar(
@@ -3755,7 +3759,8 @@ private fun SeekOverlay(
     chapters: List<com.fetch.tv.core.player.Chapter> = emptyList(),
     /** Seeking a DVR live window: times read as distance behind live (#714). */
     isLive: Boolean = false,
-    liveEdgeMs: Long = 0L
+    liveEdgeMs: Long = 0L,
+    seekThumbnail: SeekThumbnailFrame? = null
 ) {
     Column(
         modifier = Modifier
@@ -3764,14 +3769,21 @@ private fun SeekOverlay(
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             if (seekFeedback != null) {
-                // Room for the bubble, which floats above the playhead.
-                Spacer(modifier = Modifier.height(SEEK_FEEDBACK_BUBBLE_ROOM))
+                val thumbnail = SeekThumbnailPolicy.frameFor(seekThumbnail, seekFeedback.targetMs)?.image
+                // Room for the bubble, which floats above the playhead, and its frame when it has
+                // one: the overlay's top is what lifts subtitles clear of it.
+                val bubbleRoom = thumbnail?.let {
+                    SEEK_FEEDBACK_BUBBLE_ROOM + FetchTheme.spacing.xs * 2 +
+                        FetchTheme.sizes.player.seekThumbnailWidth * (it.height.toFloat() / it.width.coerceAtLeast(1))
+                } ?: SEEK_FEEDBACK_BUBBLE_ROOM
+                Spacer(modifier = Modifier.height(bubbleRoom))
                 SeekFeedbackBubble(
                     feedback = seekFeedback,
                     durationMs = duration,
                     skipSegments = skipSegments,
                     liveEdgeMs = if (isLive) liveEdgeMs else null,
-                    announce = true
+                    announce = true,
+                    thumbnail = thumbnail
                 )
             }
             ProgressBar(
@@ -3814,6 +3826,7 @@ private fun SeekOverlayHost(
 ) {
     val playbackTimeline by viewModel.playbackTimeline.collectAsStateWithLifecycle()
     val seekFeedback = viewModel.seekPreview.collectAsStateWithLifecycle().value.seekFeedback
+    val seekThumbnail by viewModel.seekThumbnail.collectAsStateWithLifecycle()
 
     SeekOverlay(
         currentPosition = playbackTimeline.currentPosition,
@@ -3823,7 +3836,8 @@ private fun SeekOverlayHost(
         skipSegments = skipSegments,
         chapters = chapters,
         isLive = playbackTimeline.isLive,
-        liveEdgeMs = playbackTimeline.liveEdgeMs
+        liveEdgeMs = playbackTimeline.liveEdgeMs,
+        seekThumbnail = seekThumbnail
     )
 }
 
@@ -3844,7 +3858,9 @@ private fun SeekFeedbackBubble(
      * Read the target out as it changes (#739). For the seek overlay, where nothing has focus;
      * a focused seek bar already speaks its own position.
      */
-    announce: Boolean = false
+    announce: Boolean = false,
+    /** A frame near the target, drawn above the time when there is one (#769). */
+    thumbnail: ImageBitmap? = null
 ) {
     // The segment the target lands in ("Intro / Opening"), so a seek into a marked band says what it is (#776).
     val segmentLabel = segmentLabelRes(skipSegments, feedback.targetMs)?.let { stringResource(it) }
@@ -3872,6 +3888,18 @@ private fun SeekFeedbackBubble(
                     .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.xs),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                if (thumbnail != null) {
+                    Image(
+                        bitmap = thumbnail,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .padding(top = FetchTheme.spacing.xs, bottom = FetchTheme.spacing.xs)
+                            .width(FetchTheme.sizes.player.seekThumbnailWidth)
+                            .aspectRatio(thumbnail.width.toFloat() / thumbnail.height.coerceAtLeast(1))
+                            .clip(RoundedCornerShape(FetchTheme.radii.sm))
+                    )
+                }
                 Text(
                     text = if (liveEdgeMs != null) {
                         liveEdgeLabel(LivePlaybackUiPolicy.behindLiveMs(feedback.targetMs, liveEdgeMs))

@@ -37,6 +37,10 @@ overrides:
   # GHSA-mrhx-c7xc-m3w5 (zod). Reached only through eslint-plugin-react-hooks,
   # a lint-time dependency, but it fails `pnpm audit --audit-level=high` in CI.
   zod: "^4.6.6"
+  # GHSA-ghv9-86vm-4v8m (cross-spawn; Windows batch files only). Reached only
+  # through dev tooling (eslint, execa and the like), but it fails
+  # `pnpm audit --audit-level=high` in CI.
+  cross-spawn: "^7.1.2"
 
 # pnpm does not run a dependency's install scripts unless it is approved here.
 # Prisma downloads its query engine that way, esbuild its platform binary.

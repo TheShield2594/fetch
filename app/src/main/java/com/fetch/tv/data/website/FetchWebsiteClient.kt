@@ -307,6 +307,24 @@ class FetchWebsiteClient internal constructor(
             json.decodeFromString(WebsiteTvSettings.serializer(), response.body?.string().orEmpty())
         }
 
+    /**
+     * The version of the profile's settings on the website when it isn't [held], or null when
+     * it is. Sends `If-None-Match`, so a current website answers an unchanged one with a bodiless
+     * 304 (#1027); an older one sends the whole document, whose version is compared here.
+     */
+    suspend fun tvSettingsVersionIfChanged(profileId: String, profileToken: String?, held: Int): Int? {
+        val response = try {
+            authed(profilePath(profileId, "settings/tv"), profileToken = profileToken, ifNoneMatch = held)
+        } catch (error: FetchWebsiteException) {
+            if (error.status == 304) return null
+            throw error
+        }
+        return response.use {
+            val version = json.decodeFromString(WebsiteTvSettings.serializer(), it.body?.string().orEmpty()).version
+            version.takeIf { v -> v != held }
+        }
+    }
+
     /** Saves the settings blob as the next version after [version]; a 412 means it changed since. */
     suspend fun putTvSettings(profileId: String, profileToken: String?, settings: JsonObject, version: Int): WebsiteTvSettings {
         val body = buildJsonObject { put("settings", settings) }.toString()
@@ -539,7 +557,8 @@ class FetchWebsiteClient internal constructor(
         profileId: String? = null,
         profileToken: String? = null,
         ifMatch: Int? = null,
-        targetProfileToken: String? = null
+        targetProfileToken: String? = null,
+        ifNoneMatch: Int? = null
     ): Response = call {
         val session = store.session.value ?: throw FetchWebsiteSignedOutException()
         val builder = Request.Builder()
@@ -551,6 +570,7 @@ class FetchWebsiteClient internal constructor(
         if (!profileToken.isNullOrBlank()) builder.header("x-profile-token", profileToken)
         if (!targetProfileToken.isNullOrBlank()) builder.header("x-target-profile-token", targetProfileToken)
         if (ifMatch != null) builder.header("If-Match", "\"$ifMatch\"")
+        if (ifNoneMatch != null) builder.header("If-None-Match", "\"$ifNoneMatch\"")
         val response = http.newCall(builder.build()).execute()
         try {
             ensureOk(response, session = true)

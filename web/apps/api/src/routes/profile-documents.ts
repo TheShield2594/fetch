@@ -5,6 +5,8 @@ import {
   MAX_TV_SETTINGS_BYTES,
   etagFor,
   getProfileDocument,
+  getProfileDocumentVersion,
+  ifNoneMatchHits,
   opaqueDocumentProblem,
   requireIfMatch,
   sendVersionConflict,
@@ -83,6 +85,15 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
   // keys they know while carrying the rest through untouched.
 
   app.get<{ Params: { id: string } }>("/profiles/:id/settings/tv", async (request, reply) => {
+    // A TV checking in the foreground for a change made here sends the version it
+    // holds; an unchanged document is a 304 read from the version alone (#1027).
+    const ifNoneMatch = request.headers["if-none-match"];
+    if (ifNoneMatch !== undefined) {
+      const version = await getProfileDocumentVersion(request.profileId!, "tv-settings");
+      if (ifNoneMatchHits(ifNoneMatch, version)) {
+        return reply.code(304).header("ETag", etagFor(version)).header("Cache-Control", "no-store").send();
+      }
+    }
     const stored = await getProfileDocument(request.profileId!, "tv-settings");
     const version = stored?.version ?? 0;
     reply.header("ETag", etagFor(version)).header("Cache-Control", "no-store");

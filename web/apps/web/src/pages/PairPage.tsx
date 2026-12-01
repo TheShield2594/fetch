@@ -10,6 +10,7 @@ import { PageFrame, PageHeader } from "../components/PageFrame";
  */
 export function PairPage() {
   const [searchParams] = useSearchParams();
+  const initialCode = searchParams.get("code") ?? "";
   const [pairedName, setPairedName] = useState<string | null>(null);
 
   return (
@@ -28,10 +29,12 @@ export function PairPage() {
       ) : (
         <>
           <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
-            Check that the code matches the one on the TV, then confirm. The TV gets its own sign-in, which you can
-            revoke without affecting anything else.
+            {/* Without a code in the link there is nothing on screen to check
+                yet, so the first words say what to do instead. */}
+            {initialCode.trim() ? "Check that the code matches the one on the TV, then confirm." : "Type the code your TV shows."}{" "}
+            The TV gets its own sign-in, which you can revoke without affecting anything else.
           </p>
-          <PairingCodeForm initialCode={searchParams.get("code") ?? ""} onPaired={setPairedName} />
+          <PairingCodeForm initialCode={initialCode} onPaired={setPairedName} />
         </>
       )}
     </PageFrame>

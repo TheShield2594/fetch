@@ -18,6 +18,8 @@ const isCompleteCode = (code: string) => code.replace("-", "").length === 8;
 
 const INPUT =
   "w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-sm field-control";
+/** A 44px floor under a finger (WCAG 2.5.8 and Apple's minimum); a mouse keeps the compact size. */
+const COARSE_TARGET = "[@media(pointer:coarse)]:min-h-11";
 const INPUT_STYLE = { borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" };
 
 /**
@@ -62,7 +64,10 @@ export function PairingCodeForm({
 
   return (
     <form onSubmit={submit} className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+      {/* Stacked on a phone, which is where a TV's QR code sends people: in one
+          wrapping row the name field shrank to a few pixels ("Na"). One row
+          from `sm` up, the name field taking the room the code leaves. */}
+      <div data-testid="pairing-controls" className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
           type="text"
           value={code}
@@ -72,7 +77,7 @@ export function PairingCodeForm({
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          className={`${INPUT} max-w-[11rem] font-mono tracking-[0.12em]`}
+          className={`${INPUT} ${COARSE_TARGET} font-mono tracking-[0.12em] sm:w-44 sm:flex-none`}
           style={INPUT_STYLE}
         />
         <input
@@ -82,10 +87,14 @@ export function PairingCodeForm({
           placeholder="Name (optional, e.g. Living room)"
           aria-label="Name for this TV"
           maxLength={80}
-          className={`${INPUT} flex-1`}
+          className={`${INPUT} ${COARSE_TARGET} sm:min-w-[12rem] sm:flex-1`}
           style={INPUT_STYLE}
         />
-        <button type="submit" disabled={saving || !isCompleteCode(code)} className="btn-primary btn-sm">
+        <button
+          type="submit"
+          disabled={saving || !isCompleteCode(code)}
+          className={`btn-primary btn-sm w-full sm:w-auto sm:flex-none ${COARSE_TARGET}`}
+        >
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Sign in TV
         </button>
       </div>
@@ -225,7 +234,7 @@ function DeviceRow({
               type="button"
               onClick={() => setEditing(false)}
               aria-label="Cancel renaming"
-              className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)]"
+              className="tap-target rounded-lg p-1.5 hover:bg-[var(--surface-strong)]"
               style={{ color: "var(--text-mute)" }}
             >
               <X size={16} />
@@ -245,7 +254,7 @@ function DeviceRow({
                 type="button"
                 onClick={startEditing}
                 aria-label={`Rename ${device.name}`}
-                className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)]"
+                className="tap-target rounded-lg p-1.5 hover:bg-[var(--surface-strong)]"
                 style={{ color: "var(--text-mute)" }}
               >
                 <Pencil size={16} />

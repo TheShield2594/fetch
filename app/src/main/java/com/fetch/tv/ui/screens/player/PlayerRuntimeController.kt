@@ -612,6 +612,13 @@ class PlayerRuntimeController(
     internal var nextEpisodeVideo: Video? = null
     internal var nextEpisodePreloadJob: Job? = null
     internal var nextEpisodePreloadTriggered: Boolean = false
+    /** The next episode's source, picked ahead during the last minutes for [playNextEpisode] (#944). */
+    internal val nextEpisodePickCache =
+        NextEpisodePickCache<kotlinx.coroutines.Deferred<com.fetch.tv.domain.model.Stream?>>(
+            nowMs = android.os.SystemClock::elapsedRealtime
+        )
+    /** The ending episode's display mode, offered to the preflight of a pre-resolved next one. */
+    internal var displayModeHandoff: DisplayModeHandoff? = null
     internal var userPausedManually = false
     /** When the sleep timer's prompt closes the player, on [sleepTimer]'s clock. */
     internal var sleepTimerPromptEndsAtMs: Long = 0L
@@ -835,6 +842,8 @@ class PlayerRuntimeController(
     /** An AFR preflight probe is in flight for the current stream. Controller-only, like [pendingSeekPosition]. */
     @Volatile
     internal var afrProbeRunning: Boolean = false
+    /** Whether resolution matching was on for the display mode the last preflight applied. */
+    internal var afrAppliedWithResolutionMatching: Boolean? = null
     // Retry budgets of the stream playing now: they survive its automatic retries (#777).
     internal var hasRetriedCurrentStreamAfter416: Boolean
         get() = playbackItem.attemptFor(currentStreamUrl).hasRetriedAfter416

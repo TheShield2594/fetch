@@ -186,18 +186,16 @@ internal fun AudioSelectionOverlay(
         pendingControlFocusTarget = null
     }
 
-    PlayerSidePanel(visible = visible, modifier = modifier, drawSurface = true) {
+    PlayerSidePanel(visible = visible, width = PlayerPanelWidth.Detail, modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .onFocusChanged { panelHasFocus = it.hasFocus },
             verticalArrangement = Arrangement.Top
         ) {
-            Text(
-                text = stringResource(R.string.audio_dialog_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = FetchTheme.colors.Player.TextPrimary,
-                modifier = Modifier.padding(bottom = FetchTheme.spacing.sm)
+            PlayerPanelHeader(
+                title = stringResource(R.string.audio_dialog_title),
+                onClose = onDismiss
             )
 
             Row(
@@ -322,31 +320,19 @@ private fun AudioTrackCard(
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .focusProperties { right = rightFocusRequester },
-        colors = CardDefaults.colors(
-            containerColor = if (isSelected) FetchTheme.colors.Secondary else Color.Transparent,
-            focusedContainerColor = if (isSelected) FetchTheme.colors.Secondary else Color.Transparent
-        ),
+        colors = playerChoiceRowColors(selected = isSelected),
         shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
-        border = CardDefaults.border(
-            border = Border(
-                border = BorderStroke(FetchTheme.spacing.xxs, Color.Transparent),
-                shape = RoundedCornerShape(FetchTheme.radii.md)
-            ),
-            focusedBorder = Border(
-                border = FetchTheme.focusRing.border(),
-                shape = RoundedCornerShape(FetchTheme.radii.md)
-            )
-        ),
+        border = playerChoiceRowBorder(),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
-        val primaryTextColor = if (isSelected) FetchTheme.colors.OnSecondary else FetchTheme.colors.Player.TextPrimary
+        val primaryTextColor = playerChoiceRowContentColor(selected = isSelected)
         val secondaryTextColor = if (isSelected) {
-            FetchTheme.colors.OnSecondary.copy(alpha = 0.82f)
+            FetchTheme.colors.OnSelectedRowMuted
         } else {
             FetchTheme.colors.Player.TextTertiary
         }
         val metadataTextColor = if (isSelected) {
-            FetchTheme.colors.OnSecondary.copy(alpha = 0.72f)
+            FetchTheme.colors.OnSelectedRowMuted
         } else {
             FetchTheme.colors.TextTertiary
         }
@@ -387,7 +373,7 @@ private fun AudioTrackCard(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = FetchTheme.colors.OnSecondary
+                    tint = FetchTheme.colors.OnSelectedRow
                 )
             }
         }

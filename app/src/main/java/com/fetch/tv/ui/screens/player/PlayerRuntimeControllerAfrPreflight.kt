@@ -136,8 +136,12 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
     fun isStale() = !afrPreflightGate.isCurrent(preflightToken)
     if (isStale()) return
     delayStartAfterAfrSwitch = false
+    // Single use: offered by the switch to a pre-resolved next episode, for its url only (#944).
+    val handoff = displayModeHandoff?.takeIf { it.forUrl == url }
+    displayModeHandoff = null
 
     if (frameRateMatchingMode == FrameRateMatchingMode.OFF) {
+        afrAppliedWithResolutionMatching = null
         afrProbeRunning = false
         _uiState.update { it.clearFrameRateDetection() }
         return
@@ -156,6 +160,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
     }
     if (!afrPreflightWorthRunning(displayModeCount)) {
         Log.d(PlayerRuntimeController.TAG, "AFR preflight skipped: the display has one mode")
+        afrAppliedWithResolutionMatching = null
         return
     }
     if (isStale()) return
@@ -165,6 +170,38 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
         return
     }
 
+    if (handoff != null) {
+        val next = FrameRateUtils.getCachedFrameRate(url, headers, currentFilename)
+        val activeMode = withContext(Dispatchers.Main) {
+            runSuspendCatching {
+                activity.window?.decorView?.display?.mode?.let {
+                    ActiveDisplayMode(width = it.physicalWidth, height = it.physicalHeight, refreshRate = it.refreshRate)
+                }
+            }.getOrNull()
+        }
+        if (isStale()) return
+        if (next != null && NextEpisodeDisplayModeReuse.canReuse(handoff, next, resolutionMatchingEnabled, activeMode)) {
+            // Same rate and size as the episode that just ended, already on screen: no probe, no
+            // switch, no settle delay, and no display-mode toast for a mode that didn't change.
+            Log.d(
+                PlayerRuntimeController.TAG,
+                "AFR preflight: next episode matches (${next.snapped}fps ${next.videoWidth}x${next.videoHeight}); " +
+                    "keeping the display mode"
+            )
+            afrAppliedWithResolutionMatching = resolutionMatchingEnabled
+            _uiState.update {
+                it.copy(
+                    detectedFrameRateRaw = next.raw,
+                    detectedFrameRate = next.snapped,
+                    detectedFrameRateSource = FrameRateSource.PROBE,
+                    displayModeInfo = handoff.appliedMode
+                )
+            }
+            return
+        }
+    }
+
+    afrAppliedWithResolutionMatching = null
     afrProbeRunning = true
     _uiState.update { it.clearFrameRateDetection() }
 
@@ -210,6 +247,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
                 val switchedDisplayMode = initialDisplayModeId != null &&
                     initialDisplayModeId != result.appliedMode.modeId
                 delayStartAfterAfrSwitch = switchedDisplayMode
+                afrAppliedWithResolutionMatching = resolutionMatchingEnabled
 
                 _uiState.update {
                     it.copy(
@@ -312,6 +350,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
             val switchedDisplayMode = initialDisplayModeId != null &&
                 initialDisplayModeId != result.appliedMode.modeId
             delayStartAfterAfrSwitch = switchedDisplayMode
+            afrAppliedWithResolutionMatching = resolutionMatchingEnabled
 
             _uiState.update {
                 it.copy(

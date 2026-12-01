@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,7 +62,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import kotlin.math.roundToInt
 import androidx.tv.material3.Card
-import androidx.tv.material3.Border
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -467,7 +465,7 @@ private fun SubtitleSelectionOverlaySession(
         requestStyleFocus(targetKey = styleTargetKey, reason = "option_to_style")
     }
 
-    PlayerSidePanel(visible = visible, modifier = modifier, drawSurface = true) {
+    PlayerSidePanel(visible = visible, width = PlayerPanelWidth.Detail, modifier = modifier) {
         LaunchedEffect(visible) {
             if (!visible) return@LaunchedEffect
             if (sessionInitialLanguageKey != SubtitleOffLanguageKey && sessionInitialSelectedOptionId != null) {
@@ -528,11 +526,9 @@ private fun SubtitleSelectionOverlaySession(
         }
 
         Column(verticalArrangement = Arrangement.Top) {
-            Text(
-                text = stringResource(R.string.subtitle_dialog_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = FetchTheme.colors.Player.TextPrimary,
-                modifier = Modifier.padding(bottom = FetchTheme.spacing.md)
+            PlayerPanelHeader(
+                title = stringResource(R.string.subtitle_dialog_title),
+                onClose = onDismiss
             )
 
             SubtitleModeSwitch(
@@ -980,7 +976,7 @@ private fun SubtitleStyleRail(
             item {
                 Card(
                     onClick = { onEvent(PlayerEvent.OnShowSubtitleDelayOverlay) },
-                    colors = overlayCardColors(selected = false),
+                    colors = playerChoiceRowColors(selected = false),
                     shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1209,7 +1205,7 @@ private fun SubtitleStyleRail(
             item {
                 Card(
                     onClick = { dispatchStyleEvent(PlayerEvent.OnResetSubtitleDefaults) },
-                    colors = overlayCardColors(selected = false),
+                    colors = playerChoiceRowColors(selected = false),
                     shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
                     modifier = Modifier
                         .then(styleCardModifier)
@@ -1275,7 +1271,7 @@ private fun SubtitleLanguageCard(
     onMoveRight: (() -> Unit)?,
     onFocused: () -> Unit
 ) {
-    val textColor = if (isSelected) FetchTheme.colors.OnSecondary else FetchTheme.colors.Player.TextPrimary
+    val textColor = playerChoiceRowContentColor(selected = isSelected)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val moveToOptionsKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_LEFT else android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 
@@ -1308,9 +1304,9 @@ private fun SubtitleLanguageCard(
                     onFocused()
                 }
             },
-        colors = overlayCardColors(selected = isSelected),
+        colors = playerChoiceRowColors(selected = isSelected),
         shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
-        border = overlayCardBorder(),
+        border = playerChoiceRowBorder(),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Row(
@@ -1347,9 +1343,9 @@ private fun SubtitleOptionCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val titleColor = if (item.isSelected) FetchTheme.colors.OnSecondary else FetchTheme.colors.Player.TextPrimary
+    val titleColor = playerChoiceRowContentColor(selected = item.isSelected)
     val metaColor = if (item.isSelected) {
-        FetchTheme.colors.OnSecondary.copy(alpha = 0.72f)
+        FetchTheme.colors.OnSelectedRowMuted
     } else {
         FetchTheme.colors.TextTertiary
     }
@@ -1398,9 +1394,9 @@ private fun SubtitleOptionCard(
                     onFocused()
                 }
             },
-        colors = overlayCardColors(selected = item.isSelected),
+        colors = playerChoiceRowColors(selected = item.isSelected),
         shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
-        border = overlayCardBorder(),
+        border = playerChoiceRowBorder(),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Row(
@@ -1440,7 +1436,7 @@ private fun SubtitleOptionCard(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = FetchTheme.colors.OnSecondary
+                    tint = FetchTheme.colors.OnSelectedRow
                 )
             }
         }
@@ -1783,14 +1779,14 @@ private fun ToggleChip(
                     if (it.isFocused && focusKey != null) onFocused?.invoke(focusKey)
                 }
         }),
-        colors = overlayCardColors(selected = isEnabled),
+        colors = playerChoiceRowColors(selected = isEnabled),
         shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (isEnabled) FetchTheme.colors.OnSecondary else FetchTheme.colors.Player.TextPrimary,
+            color = playerChoiceRowContentColor(selected = isEnabled),
             modifier = Modifier.padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm)
         )
     }
@@ -1889,24 +1885,6 @@ private fun ColorChip(
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {}
 }
-
-@Composable
-private fun overlayCardColors(selected: Boolean) = CardDefaults.colors(
-    containerColor = if (selected) FetchTheme.colors.Secondary else Color.Transparent,
-    focusedContainerColor = if (selected) FetchTheme.colors.Secondary else Color.Transparent
-)
-
-@Composable
-private fun overlayCardBorder() = CardDefaults.border(
-    border = Border(
-        border = BorderStroke(FetchTheme.spacing.xxs, Color.Transparent),
-        shape = RoundedCornerShape(FetchTheme.radii.md)
-    ),
-    focusedBorder = Border(
-        border = FetchTheme.focusRing.border(),
-        shape = RoundedCornerShape(FetchTheme.radii.md)
-    )
-)
 
 private object StyleFocusKey {
     const val FontSizeDecrease = "font_size_decrease"

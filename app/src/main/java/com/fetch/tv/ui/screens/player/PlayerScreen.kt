@@ -160,6 +160,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.CardScale
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
@@ -1896,7 +1897,7 @@ fun PlayerScreen(
         }
 
         // Episodes/streams side panel
-        PlayerSidePanel(visible = uiState.showEpisodesPanel && uiState.error == null, width = PlayerSidePanelListWidth) {
+        PlayerSidePanel(visible = uiState.showEpisodesPanel && uiState.error == null, width = PlayerPanelWidth.List) {
                 EpisodesSidePanel(
                     uiState = uiState,
                     episodesFocusRequester = episodesFocusRequester,
@@ -1911,7 +1912,7 @@ fun PlayerScreen(
         }
 
         // Sources panel
-        PlayerSidePanel(visible = uiState.showSourcesPanel && uiState.error == null, width = PlayerSidePanelListWidth) {
+        PlayerSidePanel(visible = uiState.showSourcesPanel && uiState.error == null, width = PlayerPanelWidth.List) {
                 StreamSourcesSidePanel(
                     uiState = uiState,
                     onClose = {
@@ -1929,7 +1930,7 @@ fun PlayerScreen(
         }
 
         // Queue panel
-        PlayerSidePanel(visible = uiState.showQueuePanel && uiState.error == null, width = PlayerSidePanelListWidth) {
+        PlayerSidePanel(visible = uiState.showQueuePanel && uiState.error == null, width = PlayerPanelWidth.List) {
             QueueSidePanel(
                 items = uiState.queueItems,
                 currentVideoId = uiState.currentVideoId,
@@ -4602,78 +4603,34 @@ internal fun PlayerOverlayButton(
     }
 }
 
+/** The speed list, a [PlayerChoiceListDialog]. Focus starts on the step nearest the current speed. */
 @Composable
 private fun SpeedSelectionDialog(
     currentSpeed: Float,
     onSpeedSelected: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val selectedIndex = remember(currentSpeed) {
+    val nearestIndex = remember(currentSpeed) {
         PLAYBACK_SPEEDS.indices.minByOrNull { index ->
             abs(PLAYBACK_SPEEDS[index] - currentSpeed)
         } ?: 0
     }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
-    val speedFocusRequesters = remember {
-        PLAYBACK_SPEEDS.map { FocusRequester() }
-    }
-
-    Dialog(onDismissRequest = onDismiss) {
-        // Inside the dialog's own window, retried over a few frames: the list items are not
-        // attached yet on the first frame, and a single request outside the Dialog could miss.
-        LaunchedEffect(selectedIndex) {
-            speedFocusRequesters[selectedIndex].requestFocusAfterFrames(frames = 1)
-        }
-        Box(
-            modifier = Modifier
-                .width(300.dp)
-                .clip(RoundedCornerShape(FetchTheme.radii.xl))
-                .background(FetchTheme.colors.BackgroundElevated)
-        ) {
-            Column(
-                modifier = Modifier.padding(FetchTheme.spacing.xl)
-            ) {
-                Text(
-                    text = stringResource(R.string.player_speed_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = FetchTheme.colors.TextPrimary,
-                    modifier = Modifier.padding(bottom = FetchTheme.spacing.lg)
-                )
-
-                LazyColumn(
-                    state = listState,
-                    verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
-                    contentPadding = PaddingValues(top = FetchTheme.spacing.xs)
-                ) {
-                    itemsIndexed(PLAYBACK_SPEEDS) { index, speed ->
-                        SpeedItem(
-                            modifier = Modifier.focusRequester(speedFocusRequesters[index]),
-                            speed = speed,
-                            isSelected = isPlaybackSpeedSelected(speed, currentSpeed),
-                            onClick = { onSpeedSelected(speed) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SpeedItem(
-    modifier: Modifier = Modifier,
-    speed: Float,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    ChoiceItem(
-        modifier = modifier,
-        label = if (speed == 1f) stringResource(R.string.player_speed_normal) else formatSpeedLabel(speed),
-        isSelected = isSelected,
-        onClick = onClick
+    PlayerChoiceListDialog(
+        title = stringResource(R.string.player_speed_title),
+        labels = PLAYBACK_SPEEDS.map { speed ->
+            if (speed == 1f) stringResource(R.string.player_speed_normal) else formatSpeedLabel(speed)
+        },
+        selectedIndex = PLAYBACK_SPEEDS.indexOfFirst { isPlaybackSpeedSelected(it, currentSpeed) },
+        initialFocusIndex = nearestIndex,
+        onSelected = { index -> onSpeedSelected(PLAYBACK_SPEEDS[index]) },
+        onDismiss = onDismiss
     )
 }
 
+/**
+ * A row in a choice dialog, in the side panels' selected-row style: the row in use keeps the
+ * selected fill and a check, and focus is the ring (#938).
+ */
 @Composable
 private fun ChoiceItem(
     modifier: Modifier = Modifier,
@@ -4681,19 +4638,16 @@ private fun ChoiceItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    var isFocused by remember { mutableStateOf(false) }
-
+    val contentColor = playerChoiceRowContentColor(selected = isSelected)
     Card(
         onClick = onClick,
         modifier = modifier
             .playerChoiceSemantics(selected = isSelected)
-            .fillMaxWidth()
-            .onFocusChanged { isFocused = it.isFocused },
-        colors = CardDefaults.colors(
-            containerColor = if (isSelected) FetchTheme.colors.Secondary.copy(alpha = 0.2f) else FetchTheme.colors.BackgroundCard,
-            focusedContainerColor = FetchTheme.colors.Player.Focus
-        ),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(FetchTheme.radii.sm))
+            .fillMaxWidth(),
+        colors = playerChoiceRowColors(selected = isSelected),
+        shape = CardDefaults.shape(shape = RoundedCornerShape(FetchTheme.radii.md)),
+        border = playerChoiceRowBorder(),
+        scale = CardScale.None
     ) {
         Row(
             modifier = Modifier
@@ -4705,14 +4659,14 @@ private fun ChoiceItem(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (isFocused) FetchTheme.colors.Player.OnFocus else FetchTheme.colors.TextPrimary
+                color = contentColor
             )
 
             if (isSelected) {
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = stringResource(R.string.cd_selected),
-                    tint = if (isFocused) FetchTheme.colors.Player.OnFocus else FetchTheme.colors.Secondary,
+                    tint = contentColor,
                     modifier = Modifier.size(FetchTheme.spacing.xl)
                 )
             }
@@ -4802,7 +4756,12 @@ private fun AspectChoiceDialog(
     )
 }
 
-/** A short single-choice list in a dialog, in the same style as the speed list. */
+/**
+ * A short single-choice list (speed, sleep timer, aspect) in a small centred dialog. These stay
+ * dialogs rather than side panels: they are a few quick picks opened from the More menu, and the
+ * dialog window already traps focus, closes on Back and hands focus back when it goes. Their
+ * title and rows use the side panels' styles (#938).
+ */
 @Composable
 private fun PlayerChoiceListDialog(
     title: String,
@@ -4817,7 +4776,8 @@ private fun PlayerChoiceListDialog(
     val focusRequesters = remember(labels.size) { List(labels.size) { FocusRequester() } }
 
     Dialog(onDismissRequest = onDismiss) {
-        // Inside the dialog's own window, retried over a few frames (see SpeedSelectionDialog).
+        // Inside the dialog's own window, retried over a few frames: the list items are not
+        // attached yet on the first frame, and a single request outside the Dialog could miss.
         LaunchedEffect(Unit) {
             focusRequesters.getOrNull(focusIndex)?.requestFocusAfterFrames(frames = 1)
         }
@@ -4828,10 +4788,8 @@ private fun PlayerChoiceListDialog(
                 .background(FetchTheme.colors.BackgroundElevated)
         ) {
             Column(modifier = Modifier.padding(FetchTheme.spacing.xl)) {
-                Text(
+                PlayerPanelTitle(
                     text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = FetchTheme.colors.TextPrimary,
                     modifier = Modifier.padding(bottom = FetchTheme.spacing.lg)
                 )
                 LazyColumn(

@@ -112,48 +112,30 @@ internal fun QueueSidePanel(
         }
     }
 
+    // Panel content only; PlayerSidePanel draws the scrim, surface and width.
     Column(
         modifier = modifier
             .onFocusChanged { panelHasFocus = it.hasFocus }
             .fillMaxSize()
-            .clip(RoundedCornerShape(topStart = FetchTheme.spacing.lg, bottomStart = FetchTheme.spacing.lg))
-            .background(FetchTheme.colors.BackgroundElevated)
-            .padding(FetchTheme.spacing.xl)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        PlayerPanelHeader(
+            title = stringResource(R.string.player_queue),
+            onClose = onClose,
+            closeModifier = Modifier.focusRequester(closeFocusRequester)
         ) {
-            Text(
-                text = stringResource(R.string.player_queue),
-                style = MaterialTheme.typography.headlineSmall,
-                color = FetchTheme.colors.TextPrimary
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (upcoming.size > 1) {
-                    DialogButton(
-                        text = stringResource(R.string.player_queue_clear_all),
-                        onClick = {
-                            lastRemoved = upcoming.map { item ->
-                                RemovedQueueItem(
-                                    item = item,
-                                    index = items.indexOfFirst { it.videoId == item.videoId }.coerceAtLeast(0)
-                                )
-                            }
-                            upcoming.forEach(onRemove)
-                        },
-                        isPrimary = false
-                    )
-                }
+            if (upcoming.size > 1) {
                 DialogButton(
-                    text = stringResource(R.string.sources_close),
-                    onClick = onClose,
-                    isPrimary = false,
-                    modifier = Modifier.focusRequester(closeFocusRequester)
+                    text = stringResource(R.string.player_queue_clear_all),
+                    onClick = {
+                        lastRemoved = upcoming.map { item ->
+                            RemovedQueueItem(
+                                item = item,
+                                index = items.indexOfFirst { it.videoId == item.videoId }.coerceAtLeast(0)
+                            )
+                        }
+                        upcoming.forEach(onRemove)
+                    },
+                    isPrimary = false
                 )
             }
         }
@@ -162,7 +144,7 @@ internal fun QueueSidePanel(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = FetchTheme.spacing.lg),
+                    .padding(bottom = FetchTheme.spacing.lg),
                 horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -197,15 +179,14 @@ internal fun QueueSidePanel(
                 text = stringResource(R.string.player_queue_empty),
                 style = MaterialTheme.typography.bodyLarge,
                 color = FetchTheme.colors.TextSecondary,
-                modifier = Modifier.padding(top = FetchTheme.spacing.xl)
+                // The header already leaves lg below it; together they keep the old xl gap.
+                modifier = Modifier.padding(top = FetchTheme.spacing.sm)
             )
             return@Column
         }
 
         LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = FetchTheme.spacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
         ) {
             itemsIndexed(upcoming, key = { _, item -> item.videoId }) { index, item ->

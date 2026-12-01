@@ -44,6 +44,9 @@ const GLYPHS: Record<string, readonly string[]> = {
   " ": [".....", ".....", ".....", ".....", ".....", ".....", "....."],
   ".": [".....", ".....", ".....", ".....", ".....", "..#..", "....."],
   "'": ["..#..", "..#..", ".....", ".....", ".....", ".....", "....."],
+  // Two columns, not five: a full cell would set "1,204" as "1 , 204".
+  ",": ["..", "..", "..", "..", "..", ".#", "#."],
+  "/": ["....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."],
   "0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."],
   "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
   "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
@@ -86,16 +89,21 @@ export function hasDotGlyphs(text: string): boolean {
  */
 export function dotMatrix(text: string): { dots: Dot[]; width: number } {
   const chars = [...text.toUpperCase()];
-  const dots = chars.flatMap((char, index) => {
+  // Each glyph advances by its own width plus the two-column gap. Every glyph
+  // but the comma is five wide, so this is `index * DOT_PITCH` for them.
+  let left = 0;
+  const dots = chars.flatMap((char) => {
     const rows = GLYPHS[char];
     if (!rows) throw new Error(`No dot-matrix glyph for "${char}"`);
+    const start = left;
+    left += (rows[0]?.length ?? GLYPH_WIDTH) + (DOT_PITCH - GLYPH_WIDTH);
     return rows.flatMap((row, y) =>
       [...row].flatMap((cell, x) => {
         if (cell !== "#") return [];
-        const column = index * DOT_PITCH + x;
+        const column = start + x;
         return [{ cx: column + 0.5, cy: y + 0.5, column }];
       }),
     );
   });
-  return { dots, width: Math.max(0, chars.length * DOT_PITCH - 2) };
+  return { dots, width: Math.max(0, left - (DOT_PITCH - GLYPH_WIDTH)) };
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DotNumber } from "../components/DotNumber";
 import { Link } from "react-router";
 import { Award, BarChart3, Film, Flame, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { api, type DetailedWatchStats, type SearchResult, type WatchStats, type YearInReviewStats } from "../api";
@@ -535,10 +536,10 @@ export function StatsPage() {
           {/* One ruled row of figures rather than four bordered tiles. */}
           <dl className={`${PANEL} grid grid-cols-2 gap-y-4 sm:grid-cols-4`} style={PANEL_STYLE}>
             {[
-              { label: "Films", value: stats.totalMovies.toLocaleString() },
-              { label: "Episodes", value: stats.totalEpisodes.toLocaleString() },
-              { label: "Current streak", value: plural(detailed?.currentStreak ?? 0, "day", "days") },
-              { label: "Longest streak", value: plural(detailed?.longestStreak ?? 0, "day", "days") },
+              { label: "Films", value: stats.totalMovies, unit: null },
+              { label: "Episodes", value: stats.totalEpisodes, unit: null },
+              { label: "Current streak", value: detailed?.currentStreak ?? 0, unit: ["day", "days"] as const },
+              { label: "Longest streak", value: detailed?.longestStreak ?? 0, unit: ["day", "days"] as const },
             ].map((figure, i) => (
               <div
                 key={figure.label}
@@ -546,7 +547,16 @@ export function StatsPage() {
                 style={{ borderColor: "var(--border)" }}
               >
                 <dt className="meta-row" style={{ color: "var(--text-mute)" }}>{figure.label}</dt>
-                <dd className="text-[2rem] font-extrabold leading-none tracking-[-0.02em] lining-nums" style={{ color: "var(--text)" }}>{figure.value}</dd>
+                {/* The number in the wordmark's dots, the unit in type: the
+                    figure is what the screen is for, and "days" is a word. */}
+                <dd className="flex items-end gap-2 leading-none" style={{ color: "var(--text)" }}>
+                  <DotNumber value={figure.value.toLocaleString()} className="text-[1.75rem]" />
+                  {figure.unit && (
+                    <span className="text-[0.9375rem] font-semibold" style={{ color: "var(--text-dim)" }}>
+                      {figure.value === 1 ? figure.unit[0] : figure.unit[1]}
+                    </span>
+                  )}
+                </dd>
               </div>
             ))}
           </dl>

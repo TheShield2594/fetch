@@ -452,6 +452,11 @@ export function AiSettings() {
             <input
               id="ai-key"
               type="password"
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              spellCheck={false}
               value={apiKey}
               onChange={(e) => {
                 setApiKey(e.target.value);
@@ -467,7 +472,6 @@ export function AiSettings() {
               placeholder={keySaved ? "Saved. Paste a new key to replace it" : "sk-…"}
               // Cleared when the save lands: a key typed meanwhile would go with it.
               disabled={saving}
-              autoComplete="off"
               aria-invalid={fieldErrors.apiKey ? true : undefined}
               aria-describedby={fieldErrors.apiKey ? "ai-key-error" : undefined}
             />

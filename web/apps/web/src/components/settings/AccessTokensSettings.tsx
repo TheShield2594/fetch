@@ -3,6 +3,7 @@ import { AlertCircle, Check, Copy, KeyRound, Loader2, Trash2 } from "lucide-reac
 import { api, type AccessToken } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
+import { copyText } from "../../utils/copyText";
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 
@@ -20,7 +21,7 @@ function NewToken({ name, token }: { name: string; token: string }) {
   const [copyError, setCopyError] = useTransientFlag(3000);
 
   const copy = () => {
-    navigator.clipboard.writeText(token).then(() => setCopied(true)).catch(() => setCopyError(true));
+    copyText(token).then(() => setCopied(true)).catch(() => setCopyError(true));
   };
 
   return (
@@ -57,7 +58,7 @@ function NewToken({ name, token }: { name: string; token: string }) {
  */
 export function AccessTokensSettings() {
   const [tokens, setTokens] = useState<AccessToken[] | null>(null);
-  const [created, setCreated] = useState<{ name: string; token: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; name: string; token: string } | null>(null);
   const [name, setName] = useState("");
   const [readOnly, setReadOnly] = useState(true);
   const [lifetime, setLifetime] = useState(DEFAULT_LIFETIME);
@@ -86,7 +87,7 @@ export function AccessTokensSettings() {
         readOnly,
         expiresInDays: LIFETIMES[Number(lifetime)]?.days ?? null,
       });
-      setCreated({ name: made.accessToken.name, token: made.token });
+      setCreated({ id: made.accessToken.id, name: made.accessToken.name, token: made.token });
       setTokens((current) => [...(current ?? []), made.accessToken]);
       setName("");
     } catch (err) {
@@ -102,7 +103,9 @@ export function AccessTokensSettings() {
     try {
       await api.revokeAccessToken(token.id);
       setTokens((current) => (current ?? []).filter((entry) => entry.id !== token.id));
-      setCreated((current) => (current?.name === token.name ? null : current));
+      // By id: two tokens can share a name, and revoking the older one must not
+      // hide the newer one's secret, which is shown only this once.
+      setCreated((current) => (current?.id === token.id ? null : current));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't revoke the access token.");
     } finally {

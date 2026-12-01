@@ -61,6 +61,7 @@ import com.fetch.tv.data.local.PlayerSettings
 import com.fetch.tv.data.local.NextEpisodeThresholdMode
 import com.fetch.tv.data.local.StreamAutoPlayMode
 import com.fetch.tv.ui.components.FetchDialog
+import com.fetch.tv.core.player.AutoPlayPattern
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -889,7 +890,9 @@ private fun StreamRegexDialog(
                         onClick = {
                             val value = regex.trim()
                             if (value.isNotEmpty()) {
-                                val valid = runCatching { Regex(value, RegexOption.IGNORE_CASE) }.isSuccess
+                                // The compile auto-play matches with: linear-time RE2 syntax, so
+                                // a pattern accepted here is one it can actually run (#1025).
+                                val valid = AutoPlayPattern.compile(value) != null
                                 if (!valid) {
                                     regexError = strInvalidRegex
                                     return@Button

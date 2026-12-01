@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Award, BarChart3, Film, Flame, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { api, type DetailedWatchStats, type SearchResult, type WatchStats, type YearInReviewStats } from "../api";
@@ -10,6 +10,7 @@ import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { SelectField } from "../components/SelectField";
 import { SectionError } from "../components/SectionError";
+import { LoadErrorBanner } from "../components/LoadErrorBanner";
 import { PosterGrid } from "../components/PosterGrid";
 import { kindWord, metaRun, PosterCard } from "../components/PosterCard";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
@@ -90,6 +91,13 @@ export function StatsPage() {
   const [openedFromCache] = useState(() => statsMeta.hadCachedValue && detailedMeta.hadCachedValue);
   const [loading, setLoading] = useState(!openedFromCache);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  // Read inside `load` without making it a dependency, which would re-run the
+  // mount effect each time an answer lands.
+  const hasDataRef = useRef(stats !== null && detailed !== null);
+  useEffect(() => {
+    hasDataRef.current = stats !== null && detailed !== null;
+  }, [stats, detailed]);
   const { openTitle } = useTitlePanel();
 
   // The year you're in, not the one that just ended. A "year in review" that
@@ -111,9 +119,16 @@ export function StatsPage() {
       if (signal?.aborted) return;
       setStats(s);
       setDetailed(d);
+      setError(null);
+      setRefreshError(null);
     } catch (err) {
       if (signal?.aborted) return;
-      setError(err instanceof Error ? err.message : "Failed to load stats");
+      const message = err instanceof Error ? err.message : "Failed to load stats";
+      // A refresh that fails over figures already on screen (from the cache, or
+      // an earlier load) says so above them rather than replacing the page:
+      // the last answer is still good (#1133).
+      if (hasDataRef.current) setRefreshError(message);
+      else setError(message);
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -157,11 +172,52 @@ export function StatsPage() {
     return () => { cancelled = true; };
   }, [year, yearReload]);
 
+  // Every year with history, not just the last six: imported history from
+  // years back was otherwise unreachable here (#1134). The last six stay listed
+  // whatever the answer, so the picker works before it lands or if it fails.
+  const [historyYears, setHistoryYears] = useState<number[]>([]);
+  const [historyYearsFailed, setHistoryYearsFailed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => api.getWatchHistoryMonths())
+      .then((months) => {
+        if (cancelled) return;
+        setHistoryYearsFailed(false);
+        setHistoryYears(months.map((m) => Number(m.month.slice(0, 4))).filter((y) => Number.isInteger(y) && y > 1900));
+      })
+      // The recent years stay listed either way; this only says older ones may be missing, and
+      // keeps whatever an earlier answer listed.
+      .catch(() => {
+        if (!cancelled) setHistoryYearsFailed(true);
+      });
+    return () => { cancelled = true; };
+  }, [yearReload]);
+  const yearOptions = useMemo(() => {
+    const thisYear = new Date().getFullYear();
+    const recent = Array.from({ length: 6 }, (_, i) => thisYear - i);
+    return [...new Set([...recent, ...historyYears, year])].sort((a, b) => b - a);
+  }, [historyYears, year]);
+
   const review = yearReview?.year === year ? yearReview : null;
   const reviewError = yearError?.year === year ? yearError.message : null;
 
   // "Stats", as the navigation calls it.
   const header = <PageHeader title="Stats" className="" />;
+
+  // Over figures already on screen, populated or empty: a refresh that failed says so with Retry,
+  // which also asks for the year list again.
+  const refreshBanner = refreshError ? (
+    <LoadErrorBanner
+      className=""
+      message={`Couldn't refresh your stats: ${refreshError}`}
+      onRetry={() => {
+        setRefreshError(null);
+        setYearReload((n) => n + 1);
+        void load();
+      }}
+    />
+  ) : null;
 
   if (error) {
     return (
@@ -211,6 +267,7 @@ export function StatsPage() {
     return (
       <PageFrame width="reading" className="space-y-6">
         {header}
+        {refreshBanner}
         <EmptyState
           title="Nothing watched yet"
           action={<Link to="/search" className={EMPTY_STATE_ACTION}>Find something to watch &rarr;</Link>}
@@ -250,6 +307,7 @@ export function StatsPage() {
           The page is a record of a year of watching, so it opens on the year
           and on the picker that changes it. That picker used to sit beside the
           last block on the page, below everything it didn't affect. */}
+      {refreshBanner}
       <section aria-labelledby="stats-year" className="space-y-6">
         <PageHeader
           title="Stats"
@@ -261,12 +319,25 @@ export function StatsPage() {
             onChange={(e) => setYear(Number(e.target.value))}
             className="rounded-lg px-3 py-1.5 text-sm"
           >
-            {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i).map((y) => (
+            {yearOptions.map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
           </SelectField>
           }
         />
+
+        {historyYearsFailed && (
+          <p role="status" className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+            Couldn&apos;t check for older years with history, so some may be missing.
+            <button
+              type="button"
+              className="font-medium text-accent-text underline-offset-2 hover:underline"
+              onClick={() => setYearReload((n) => n + 1)}
+            >
+              Retry
+            </button>
+          </p>
+        )}
 
         <div>
           <h2 id="stats-year" className={KICKER} style={{ color: "var(--text-mute)" }}>{year} in review</h2>

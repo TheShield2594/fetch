@@ -105,10 +105,10 @@ export default {
         e2: "var(--elevation-2)",
         e3: "var(--elevation-3)",
       },
-      // The one curve anything that travels a distance eases on — see the
-      // --ease-ios note in src/index.css.
+      // The one curve anything that travels a distance eases on: the
+      // --ease-settle token in src/index.css.
       transitionTimingFunction: {
-        ios: "var(--ease-ios)",
+        settle: "var(--ease-settle)",
       },
       // Three tiers of motion, same source of truth as the CSS below. `base`
       // matches the 200ms the base layer gives every button, link and input,

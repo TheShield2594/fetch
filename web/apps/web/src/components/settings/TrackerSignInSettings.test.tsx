@@ -51,6 +51,21 @@ describe("SimklSettings", () => {
     await waitFor(() => expect(screen.getByText("Connected as sam")).toBeInTheDocument(), { timeout: 3000 });
   });
 
+  it("keeps checking after one check fails, and connects when the code is entered", async () => {
+    vi.mocked(api.pollSimklPin)
+      .mockRejectedValueOnce(new Error("Network error"))
+      .mockResolvedValue({ result: "connected", status: status({ connected: true, username: "sam" }) });
+    const user = userEvent.setup();
+    render(<SimklSettings />);
+
+    await user.click(await screen.findByRole("button", { name: /connect simkl/i }));
+
+    expect(await screen.findByText("Network error", {}, { timeout: 3000 })).toBeInTheDocument();
+    // The next check is backed off to 2s rather than abandoned.
+    await waitFor(() => expect(screen.getByText("Connected as sam")).toBeInTheDocument(), { timeout: 4000 });
+    expect(screen.queryByText("Network error")).not.toBeInTheDocument();
+  });
+
   it("says when Simkl isn't set up on the server, and offers no sign-in", async () => {
     vi.mocked(api.getSimklStatus).mockResolvedValue(status({ configured: false }));
     render(<SimklSettings />);

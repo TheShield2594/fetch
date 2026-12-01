@@ -41,6 +41,34 @@ describe("StremioImportSection", () => {
     expect(mocked.pollStremioImport).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps checking, further apart, after a check fails", async () => {
+    mocked.startStremioImport.mockResolvedValue({ state: "waiting", code: "ABCD", link: "https://link.stremio.com/ABCD", expiresAt: "" });
+    mocked.pollStremioImport
+      .mockRejectedValueOnce(new Error("Could not reach the server."))
+      .mockResolvedValueOnce({ state: "importing" });
+
+    render(<StremioImportSection profileName="Alex" />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Import from Stremio/ }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(screen.getByRole("alert").textContent).toMatch(/Could not reach the server/);
+
+    // Backed off to 6s: nothing at 3s, the next check by 6s.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(mocked.pollStremioImport).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(mocked.pollStremioImport).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(/Importing your Stremio library/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("offers to start again when the code expires", async () => {
     mocked.startStremioImport.mockResolvedValue({ state: "waiting", code: "ABCD", link: "https://link.stremio.com/ABCD", expiresAt: "" });
     mocked.pollStremioImport.mockResolvedValue({ state: "expired" });

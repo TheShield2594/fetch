@@ -5,11 +5,22 @@ All notable changes to the Fetch website (formerly Cataloggy) are documented in 
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates are UTC.
 
 Each released version is a git tag (`vX.Y.Z`), and each tag is a set of Docker
-images you can pin `FETCH_IMAGE_TAG` to. See [docs/releasing.md](docs/releasing.md)
+images you can pin `FETCH_IMAGE_TAG` to. After 0.6.1 the website ships with the
+TV app under the same version, from the same release. See [docs/releasing.md](docs/releasing.md)
 for how a release is cut, and for the entry style this file follows from 0.1.0
 onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
+
+## [1.9.7] - 2026-11-30
+
+The website now ships with the TV app under one version: this release follows
+0.6.1, and its images are `FETCH_IMAGE_TAG=v1.9.7`. Nothing to migrate for the
+renumbering.
+
+**Action needed:** if you reach the site through port 7002, set
+`TRUST_PROXY=172.16.0.0/12` so the API's rate limit stays per browser (see
+Changed).
 
 ### Added
 
@@ -18,6 +29,21 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 ### Changed
 
 - **A plain LAN install works with no URL configured.** The `web` container now answers `/api` and `/addon` itself, passing them to the `api` and `addon` services with a small dependency-free Node server that replaces `serve` and sends the same headers, so the page calls its API on its own address in every layout and the Content-Security-Policy needs only `'self'` for it; explicit `FETCH_PUBLIC_URL`, `VITE_API_BASE` and `VITE_ADDON_BASE` still win. Port 7002 now reaches the API and the add-on as well, and the API sees browsers arrive from the `web` container, so set `TRUST_PROXY=172.16.0.0/12` to keep its rate limit per browser ([#790](https://github.com/TheShield2594/fetch/issues/790)).
+
+### Fixed
+
+- **Calendar and Discover's "Coming up" no longer lose tonight's episodes** west of UTC: they ask from your own date, not the server's midnight ([#985](https://github.com/TheShield2594/fetch/issues/985)).
+- **A failed load no longer replaces a live secret.** The webhook link and calendar feed show Retry instead of offering to make a new one, and Language & region no longer saves its defaults over your settings ([#983](https://github.com/TheShield2594/fetch/issues/983), [#982](https://github.com/TheShield2594/fetch/issues/982)).
+- **Copy buttons work on a plain-http LAN install**, and say when a copy fails ([#981](https://github.com/TheShield2594/fetch/issues/981)).
+- **History stops retrying in a loop** when loading more fails; Retry asks again ([#989](https://github.com/TheShield2594/fetch/issues/989)).
+- **Deleting the profile you're in** takes you to "Who's watching?" instead of leaving every request failing ([#1151](https://github.com/TheShield2594/fetch/issues/1151)).
+- **Stremio addon settings are per profile**, so invited members can reach them ([#1155](https://github.com/TheShield2594/fetch/issues/1155)).
+- **The episode tick and next-up card animate again** ([#984](https://github.com/TheShield2594/fetch/issues/984)).
+- **Stremio, Simkl and MDBList sign-ins keep checking** after one failed check, further apart each time ([#1153](https://github.com/TheShield2594/fetch/issues/1153)).
+- **Stats keeps its figures** when a refresh fails, with Retry, and the year picker lists every year with history ([#1133](https://github.com/TheShield2594/fetch/issues/1133), [#1134](https://github.com/TheShield2594/fetch/issues/1134)).
+- **Calendar and the title panel's episode list** say when they failed to load, with Retry, instead of showing an empty state ([#1126](https://github.com/TheShield2594/fetch/issues/1126), [#1120](https://github.com/TheShield2594/fetch/issues/1120)).
+- **Sign-in counts down a lockout** instead of "try again in a moment" ([#1160](https://github.com/TheShield2594/fetch/issues/1160)).
+- **Smaller fixes:** recent searches no longer fill with half-typed prefixes and can be removed one at a time; revoking a token no longer hides another token's new secret; API-key fields aren't offered to password managers; a bedtime can't end when it starts; page content no longer sits flush against the sidebar ([#1122](https://github.com/TheShield2594/fetch/issues/1122), [#1158](https://github.com/TheShield2594/fetch/issues/1158), [#1169](https://github.com/TheShield2594/fetch/issues/1169), [#1150](https://github.com/TheShield2594/fetch/issues/1150), [#1054](https://github.com/TheShield2594/fetch/issues/1054)).
 
 ## [0.6.1] - 2026-11-26
 
@@ -644,7 +670,8 @@ name.
 - The addon's mutation-token check no longer assumes the incoming token is a string — a repeated query param (`?token=a&token=b`) would have thrown instead of being rejected cleanly.
 - `dockerpublish.yml` reads the git ref type/name from the runner's `GITHUB_REF_TYPE`/`GITHUB_REF_NAME` environment variables instead of interpolating `github.ref_type`/`github.ref_name` into a shell script.
 
-[Unreleased]: https://github.com/TheShield2594/fetch/compare/web-v0.6.1...HEAD
+[Unreleased]: https://github.com/TheShield2594/fetch/compare/v1.9.7...HEAD
+[1.9.7]: https://github.com/TheShield2594/fetch/compare/web-v0.6.1...v1.9.7
 [0.6.1]: https://github.com/TheShield2594/fetch/compare/web-v0.6.0...web-v0.6.1
 [0.6.0]: https://github.com/TheShield2594/fetch/compare/web-v0.5.0...web-v0.6.0
 [0.5.0]: https://github.com/TheShield2594/fetch/compare/web-v0.4.0...web-v0.5.0

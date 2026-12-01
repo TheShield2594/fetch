@@ -2021,7 +2021,7 @@ body {
 }
 .tick-fill {
   transform-origin: left center;
-  animation: tick-fill var(--duration-slow) var(--ease-ios);
+  animation: tick-fill var(--duration-slow) var(--ease-settle);
 }
 
 /*
@@ -2036,7 +2036,7 @@ body {
   }
 }
 .card-advance {
-  animation: card-advance var(--duration-slow) var(--ease-ios);
+  animation: card-advance var(--duration-slow) var(--ease-settle);
 }
 
 /*
@@ -2071,7 +2071,7 @@ body {
 }
 ::view-transition-group(title-art) {
   animation-duration: var(--duration-slow);
-  animation-timing-function: var(--ease-ios);
+  animation-timing-function: var(--ease-settle);
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {

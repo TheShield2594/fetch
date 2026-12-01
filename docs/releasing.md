@@ -45,11 +45,38 @@ the keystore outside GitHub: if it is lost, every user has to uninstall to move 
 
 ## Publishing a release
 
-1. Bump `versionName` and `versionCode` as described above and merge to `main`.
-2. Go to **Actions → Release → Run workflow**. Enter the tag (`v1.2.0-beta.9`), and tick
-   "pre-release" for betas.
-3. The workflow builds the per-ABI APKs and a universal APK, names them
-   `fetch-<tag>-<abi>.apk`, and attaches them to a new GitHub release with generated notes.
+The TV app, the desktop app and the website (its Docker images) are released together, under one
+version, by one run of the Release workflow. 1.9.7 was the first; the website was on its own
+`0.x` line up to 0.6.1.
+
+1. Set the version for all of them, and close the website's changelog:
+
+   ```bash
+   scripts/set-version.sh 1.9.8        # versionName, versionCode and every web package.json
+   ```
+
+   Then rename `## [Unreleased]` in `web/CHANGELOG.md` to `## [1.9.8] - YYYY-MM-DD` and open a
+   fresh `[Unreleased]` above it. The script works out `versionCode` from the scheme above; pass
+   it as a second argument when the scheme doesn't fit (a minor version of 10 or more).
+2. Commit and merge to `main`.
+3. Go to **Actions → Release → Run workflow**. Enter the tag (`v1.9.8`, or `v2.0.0-beta.1`), and
+   tick "pre-release" for betas.
+4. The workflow:
+   - checks the tag is `v<versionName>`, that `versionCode` went up, that the website's packages
+     carry the same version and that `web/CHANGELOG.md` has a section for it;
+   - runs the unit tests and builds the per-ABI APKs and a universal APK, named
+     `fetch-<tag>-<abi>.apk`;
+   - runs the website's verification (migrations included) and publishes its `api`, `migrate`,
+     `addon` and `web` images tagged `v<version>`;
+   - only then publishes one GitHub release with the APKs, generated notes and the website's
+     changelog section;
+   - builds and attaches the desktop packages.
+
+   If the APKs fail, nothing is published. If the images fail part-way, the images pushed before
+   the failure stay in the registry under the version, but there is no GitHub release or tag yet.
+   Either way, fix it and run the workflow again with the same tag from the same commit: the rerun
+   pushes the remaining images (and the same ones again) before publishing the release. Once the
+   tag exists, a run for it from any other commit is refused.
 
 ## Desktop packages
 

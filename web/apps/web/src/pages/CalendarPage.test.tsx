@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEntry } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { CalendarPage } from "./CalendarPage";
+import { agendaWindow } from "../utils/calendarDate";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -136,6 +137,16 @@ describe("CalendarPage agenda", () => {
     expect(screen.getAllByRole("button", { name: /, S2 E\d/ })).toHaveLength(4);
   });
 
+  it("shows only the range picked, though it asks a day past it", async () => {
+    getCalendar.mockResolvedValue({
+      calendar: [film("Arrival", daysFromToday(13)), film("Dune", daysFromToday(14))],
+    });
+    renderPage("/calendar?days=14");
+
+    expect(await screen.findByRole("button", { name: /arrival, film release/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /dune, film release/i })).not.toBeInTheDocument();
+  });
+
   it("puts a watchlisted film on its release date", async () => {
     getCalendar.mockResolvedValue({ calendar: [film("Arrival", daysFromToday(10))] });
     renderPage();
@@ -215,12 +226,34 @@ describe("CalendarPage agenda", () => {
     expect(screen.queryByText(/what happens in severance/i)).not.toBeInTheDocument();
   });
 
+  it("shows a failed first load with Retry, not \"Nothing coming up\"", async () => {
+    getCalendar.mockRejectedValueOnce(new Error("Server unavailable"));
+    renderPage();
+
+    expect(await screen.findByText("Server unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing coming up")).not.toBeInTheDocument();
+
+    getCalendar.mockResolvedValueOnce({ calendar: [] });
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Nothing coming up")).toBeInTheDocument();
+  });
+
+  it("asks from the reader's own date, not the server's UTC midnight", async () => {
+    renderPage();
+    await waitFor(() => expect(getCalendar).toHaveBeenCalled());
+
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const key = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+    expect(getCalendar).toHaveBeenCalledWith(32, key);
+  });
+
   it("keeps the range in the URL", async () => {
     const user = userEvent.setup();
     renderPage("/calendar?days=60");
 
     expect(await screen.findByRole("button", { name: "60 days" })).toHaveAttribute("aria-pressed", "true");
-    expect(getCalendar).toHaveBeenCalledWith(60, undefined);
+    expect(getCalendar).toHaveBeenCalledWith(62, agendaWindow(60).start);
 
     await user.click(screen.getByRole("button", { name: "14 days" }));
     expect(currentSearch()).toBe("?days=14");
@@ -340,8 +373,9 @@ describe("CalendarPage month view", () => {
   it("keeps only the newest window's answer when two land out of order", async () => {
     const user = userEvent.setup();
     let resolveSlow: (value: { calendar: CalendarEntry[] }) => void = () => {};
+    // The default 30-day agenda, as the page asks for it: padded a day each side (agendaWindow).
     getCalendar.mockImplementation((days?: number) =>
-      days === 30
+      days === agendaWindow(30).days
         ? new Promise((resolve) => { resolveSlow = resolve; })
         : Promise.resolve({ calendar: [episode("Silo", 4, daysFromToday(2))] })
     );
@@ -350,6 +384,7 @@ describe("CalendarPage month view", () => {
     await user.click(await screen.findByRole("button", { name: "14 days" }));
     expect(await screen.findByText("Silo")).toBeInTheDocument();
 
+    expect(getCalendar).toHaveBeenCalledWith(agendaWindow(30).days, expect.any(String));
     resolveSlow({ calendar: [episode("Severance", 4, daysFromToday(2))] });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByText("Silo")).toBeInTheDocument();

@@ -1,5 +1,6 @@
 import { Check, Copy } from "lucide-react";
 import { useTransientFlag } from "../hooks/useTransientFlag";
+import { copyText } from "../utils/copyText";
 
 /** A read-only link with a Copy button, for an address the user hands to something else. */
 export function CopyLinkField({ label, url }: { label: string; url: string }) {
@@ -7,7 +8,7 @@ export function CopyLinkField({ label, url }: { label: string; url: string }) {
   const [copyError, setCopyError] = useTransientFlag(3000);
 
   const copy = () => {
-    navigator.clipboard.writeText(url).then(() => setCopied(true)).catch(() => setCopyError(true));
+    copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true));
   };
 
   return (

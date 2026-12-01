@@ -50,4 +50,15 @@ describe("CalendarFeedSettings", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Profile is locked");
   });
+
+  it("offers Retry, not a new address, when the feed couldn't be loaded", async () => {
+    getCalendarFeed.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ enabled: true, path: PATH });
+    render(<CalendarFeedSettings />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+    expect(screen.queryByRole("button", { name: /turn on the calendar feed/i })).not.toBeInTheDocument();
+    expect(await screen.findByLabelText("Calendar feed address")).toHaveValue(`https://fetch.example/api${PATH}`);
+    expect(enableCalendarFeed).not.toHaveBeenCalled();
+  });
 });

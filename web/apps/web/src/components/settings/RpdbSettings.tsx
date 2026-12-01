@@ -88,6 +88,11 @@ export function RpdbSettings() {
               type={showKey ? "text" : "password"}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              spellCheck={false}
               placeholder="Paste your RPDB API key"
               aria-label="RPDB API key"
               className="w-full rounded-xl border px-4 py-3 pr-20 text-sm field-control"

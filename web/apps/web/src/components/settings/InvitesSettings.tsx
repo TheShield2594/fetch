@@ -6,6 +6,7 @@ import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { ConfirmReview } from "../ConfirmReview";
 import { newPasswordProblem, PasswordField } from "../PasswordField";
 import { SelectField } from "../SelectField";
+import { copyText } from "../../utils/copyText";
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 
@@ -42,7 +43,7 @@ function NewInvite({ url }: { url: string }) {
   const [copyError, setCopyError] = useTransientFlag(3000);
 
   const copy = () => {
-    navigator.clipboard.writeText(url).then(() => setCopied(true)).catch(() => setCopyError(true));
+    copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true));
   };
 
   return (

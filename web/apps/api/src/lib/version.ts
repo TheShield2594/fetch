@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 /**
  * What this server is, and which TV apps it works with (#639).
  *
- * The server and the TV app are released on their own version lines (the server
- * is 0.x, the TV 1.x), so neither version says anything about the other. What
- * they agree on is `API_VERSION`: a single integer the server raises whenever it
+ * The server and the TV app now ship under one version, but a TV and a server
+ * are still updated at different times (the TV updates itself; a self-hoster
+ * pulls when they choose), so the version alone can't say whether they work
+ * together. What they agree on is `API_VERSION`: a single integer the server raises whenever it
  * changes a route the TV calls in a way an older TV can't cope with. The TV
  * carries the lowest `API_VERSION` it needs; the server carries the lowest TV
  * build it still serves (`MIN_TV_APP`). Each side checks the other's, so a

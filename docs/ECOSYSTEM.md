@@ -185,5 +185,7 @@ Phases 2 to 7 were tracked in #4, then #203; all are done or dropped.
 
 Run every `pnpm` command from `web/`. Its README covers setup, Docker Compose
 and configuration; `web/docs/api.md` documents every endpoint. CI for it lives
-in `.github/workflows/web-*.yml` and only runs when `web/` changes. Website
-releases are tagged `web-vX.Y.Z`, separate from the APK's `vX.Y.Z`.
+in `.github/workflows/web-*.yml` and only runs when `web/` changes. The website
+is released with the apps: one `vX.Y.Z` release builds the APKs, the desktop
+packages and the website's images (see [releasing.md](releasing.md#publishing-a-release)).
+Releases up to 0.6.1 were tagged `web-vX.Y.Z`.

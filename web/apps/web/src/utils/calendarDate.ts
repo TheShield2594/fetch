@@ -48,3 +48,20 @@ function isoDateParts(value: string): [number, number, number] | null {
   if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
   return [year, month, day];
 }
+
+/**
+ * The window to ask the API for when showing "the next `days` days" from the
+ * reader's today.
+ *
+ * Without a `start` the API counts from *its* midnight, which is UTC: at 17:00
+ * in Los Angeles that is already tomorrow, so tonight's episodes went missing.
+ * So the reader's local date is always sent, a day early, and the window runs
+ * a day longer at the far end too — the API windows by the dated day, and an
+ * instant near midnight can move an entry a day either way here. Callers drop
+ * what falls before local today themselves.
+ */
+export function agendaWindow(days: number, today: Date = new Date()): { start: string; days: number } {
+  const dayBefore = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const start = `${dayBefore.getFullYear()}-${String(dayBefore.getMonth() + 1).padStart(2, "0")}-${String(dayBefore.getDate()).padStart(2, "0")}`;
+  return { start, days: days + 2 };
+}

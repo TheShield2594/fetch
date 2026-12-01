@@ -4,6 +4,8 @@ import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { Loader2, Check, AlertCircle, Shield } from "lucide-react";
 import { SelectField } from "../SelectField";
 import { useAccount } from "../../hooks/useAccount";
+import { LoadErrorBanner } from "../LoadErrorBanner";
+import { loadErrorMessage } from "../../utils/loadError";
 
 const COMMON_LANGUAGES = [
   { code: "en-US", label: "English (US)" },
@@ -44,21 +46,29 @@ export function PreferencesSettings() {
   const [language, setLanguage] = useState("en-US");
   const [region, setRegion] = useState("US");
   const [spoilerProtection, setSpoilerProtection] = useState(false);
+  // A failed load must not leave an editable form showing the defaults: a
+  // change would then post them over the real values (for the admin, resetting
+  // the server-wide metadata language and clearing every cache).
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
       try {
         const prefs = await api.getPreferences();
+        if (cancelled) return;
         setLanguage(prefs.language);
         setRegion(prefs.region);
         setSpoilerProtection(prefs.spoilerProtection);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load preferences");
+        if (!cancelled) setLoadError(loadErrorMessage(err, "your preferences"));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
-  }, []);
+    return () => { cancelled = true; };
+  }, [attempt]);
 
   /**
    * Saves on change, like every other section in Settings. These three were
@@ -68,13 +78,16 @@ export function PreferencesSettings() {
    *
    * Takes the changed field as an argument rather than reading it back from
    * state: a `setLanguage` immediately followed by a save would otherwise post
-   * the previous language, since the state update hasn't landed yet.
+   * the previous language, since the state update hasn't landed yet. Posts
+   * only that field, so a member changing their region never sends the
+   * metadata language (admin-only) back, and nothing stale overwrites a value
+   * another tab changed meanwhile.
    */
   const save = async (patch: Partial<{ language: string; region: string; spoilerProtection: boolean }>) => {
     setSaving(true);
     setError(null);
     try {
-      const updated = await api.updatePreferences({ language, region, spoilerProtection, ...patch });
+      const updated = await api.updatePreferences(patch);
       setLanguage(updated.language);
       setRegion(updated.region);
       setSpoilerProtection(updated.spoilerProtection);
@@ -87,6 +100,10 @@ export function PreferencesSettings() {
       setSaving(false);
     }
   };
+
+  if (loadError) {
+    return <LoadErrorBanner message={loadError} onRetry={() => { setLoadError(null); setLoading(true); setAttempt((n) => n + 1); }} className="" />;
+  }
 
   if (loading) {
     return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Loading preferences…</div>;

@@ -12,6 +12,7 @@ import {
   calendarEntryTime,
 } from "../../utils/calendarEntry";
 import { openWithTransition } from "../../utils/viewTransition";
+import { useClockBoundary } from "../../hooks/useClockBoundary";
 
 /** "Today", "Tomorrow", or the weekday and date. */
 function dayLabel(day: Date, now = new Date()): string {
@@ -97,13 +98,19 @@ export function UpcomingTimeline({
   // sorts by air date, but an entry's local day comes from its air instant
   // where one is known, and the two orders can disagree across a midnight.
   const byDay = new Map<string, { time: number; label: string; entries: CalendarEntry[] }>();
+  // Re-renders at local midnight, so a page left open overnight drops yesterday's entries.
+  const now = useClockBoundary();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   for (const entry of entries) {
     const day = calendarEntryDay(entry);
     const time = day.getTime();
+    // The window is asked for from the day before (so tonight is never lost to
+    // the server's UTC midnight); what aired before today here isn't upcoming.
+    if (time < startOfToday) continue;
     const key = Number.isNaN(time) ? "unknown" : day.toDateString();
     const group = byDay.get(key);
     if (group) group.entries.push(entry);
-    else byDay.set(key, { time: Number.isNaN(time) ? Infinity : time, label: dayLabel(day), entries: [entry] });
+    else byDay.set(key, { time: Number.isNaN(time) ? Infinity : time, label: dayLabel(day, now), entries: [entry] });
   }
   const days = [...byDay.entries()]
     .map(([key, group]) => ({ key, ...group }))

@@ -1003,7 +1003,7 @@
     <string name="autoplay_threshold_min_desc">Show this many minutes before episode end when no outro timestamp is available.</string>
     <string name="autoplay_regex_matches">Matches against stream name/title/description/addon/url. Example: 4K|2160p|Remux</string>
     <string name="autoplay_regex_presets">Presets</string>
-    <string name="autoplay_invalid_regex">Invalid regex pattern</string>
+    <string name="autoplay_invalid_regex">That pattern can\u2019t be used. Check it, and leave out lookbehind, backreferences and any lookahead other than a leading \u201cnot these words\u201d one.</string>
 
     <string name="layout_title">Layout</string>
     <string name="layout_subtitle">Adjust home layout, content visibility, and poster behavior</string>

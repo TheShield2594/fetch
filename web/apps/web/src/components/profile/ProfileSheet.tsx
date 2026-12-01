@@ -824,6 +824,12 @@ export function ProfileSheet({
   const preview = { name: draft.name.trim() || saved.name, ...draft.look };
   const approvedTitles = saved.parental?.kidsRules?.approvedTitles ?? [];
   const hasBedtime = draft.rules.bedtimeStartMinute !== null && draft.rules.bedtimeEndMinute !== null;
+  // A bedtime that starts when it ends is an empty window: saved, it would
+  // look set and never apply (#1150).
+  // Only while the rules apply: turned off, a kids profile's rules aren't saved, so they mustn't
+  // block saving.
+  const bedtimeEmpty =
+    draft.parental.isKidsProfile && hasBedtime && draft.rules.bedtimeStartMinute === draft.rules.bedtimeEndMinute;
 
   return (
     <div className="fixed inset-0 z-[150]" role="presentation">
@@ -1056,11 +1062,18 @@ export function ProfileSheet({
                           const minute = minuteOf(e.target.value);
                           if (minute !== null) setRules({ bedtimeEndMinute: minute });
                         }}
+                        aria-invalid={bedtimeEmpty || undefined}
+                        aria-describedby={bedtimeEmpty ? `${nameId}-bed-error` : undefined}
                         className={`mt-1.5 ${FIELD_CLASS}`}
                         style={FIELD_STYLE}
                       />
                     </div>
                   </div>
+                )}
+                {bedtimeEmpty && (
+                  <p id={`${nameId}-bed-error`} role="alert" className="text-xs text-danger">
+                    Bedtime has to end at a different time than it starts.
+                  </p>
                 )}
                 {(draft.rules.dailyMinutes !== null || hasBedtime) && (
                   <SwitchRow
@@ -1094,7 +1107,7 @@ export function ProfileSheet({
 
           {error && <p id={errorId} role="alert" className="flex items-start gap-1.5 text-sm text-danger"><AlertCircle size={15} className="mt-0.5 flex-none" /> {error}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary">
+            <button type="button" onClick={() => void save()} disabled={saving || !dirty || bedtimeEmpty} className="btn-primary">
               {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Save changes
             </button>
             <button type="button" onClick={requestClose} className="btn-secondary">Cancel</button>

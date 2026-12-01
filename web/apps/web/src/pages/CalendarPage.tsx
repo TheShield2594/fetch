@@ -6,6 +6,8 @@ import { useTitlePanel } from "../components/media-detail/titlePanel";
 import { Poster } from "../components/Poster";
 import { LandscapeCard } from "../components/LandscapeCard";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
+import { LoadErrorBanner } from "../components/LoadErrorBanner";
+import { SectionError } from "../components/SectionError";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -17,6 +19,7 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
 import { calendarAgendaCacheKey } from "../utils/routePrefetch";
+import { agendaWindow } from "../utils/calendarDate";
 import { SECTION_TITLE, KICKER, MICRO_LABEL } from "../components/typography";
 import {
   calendarEntryBadge,
@@ -373,17 +376,21 @@ export function CalendarPage() {
   // 01:00 UTC belongs on the 1st for a reader in Europe — without the margin
   // neither month would show it. The grid draws only the month's own days.
   const monthKey = monthParam(monthCursor);
+  // The agenda sends the reader's own date too (see `agendaWindow`): left to
+  // the server, "today" began at UTC midnight and evening viewers west of UTC
+  // lost tonight's episodes.
+  const agenda = agendaWindow(agendaDays, today);
   const queryStart =
-    view === "month" ? dateKey(new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 0)) : undefined;
+    view === "month" ? dateKey(new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 0)) : agenda.start;
   const queryDays =
-    view === "month" ? new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate() + 2 : agendaDays;
+    view === "month" ? new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate() + 2 : agenda.days;
 
   // Keyed by the question, because seeding one window's answer into another's
   // view would paint the wrong thing for a frame. The agenda's question
   // includes the day it starts on: across midnight the same range is a new
   // window, and a fresh answer for yesterday's must not stand in for it.
   const [entries, setEntries, entriesMeta] = useCachedState<CalendarEntry[]>(
-    queryStart ? `calendar:entries:month:${queryStart}` : calendarAgendaCacheKey(queryDays, today),
+    view === "month" ? `calendar:entries:month:${queryStart}` : calendarAgendaCacheKey(agendaDays, today),
     []
   );
   const [loading, setLoading] = useState(!entriesMeta.hadCachedValue);
@@ -449,6 +456,7 @@ export function CalendarPage() {
     return map;
   }, [entries]);
 
+  const lastAgendaDay = agendaDays - 1;
   const buckets = useMemo(() => {
     // By local day, then by time within it: the order the API sent is by
     // dated day, and an instant can move an entry across midnight.
@@ -460,7 +468,9 @@ export function CalendarPage() {
       // An entry dated today whose instant was yesterday evening here has
       // already aired; the agenda is what is still to come.
       const diff = dayDiff(date, today);
-      if (diff < 0) continue;
+      // The request runs a day past the range (see `agendaWindow`) so an entry that moves across
+      // midnight here isn't lost; what lands past the range's last day isn't shown.
+      if (diff < 0 || diff > lastAgendaDay) continue;
       const label = bucketFor(diff);
       let bucket = result[result.length - 1];
       if (!bucket || bucket.label !== label) {
@@ -473,7 +483,7 @@ export function CalendarPage() {
       else bucket.days.push({ date, label: longDate(date), entries: [entry] });
     }
     return result;
-  }, [entries, today]);
+  }, [entries, today, lastAgendaDay]);
 
   const monthWeeks = useMemo(() => {
     const first = monthCursor;
@@ -500,6 +510,7 @@ export function CalendarPage() {
   }, [monthKey]);
 
   const handleSelect = (entry: CalendarEntry) => openTitle(toSearchResult(entry));
+  const retry = () => void load(queryDays, queryStart);
   const monthTitle = monthCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const thumbsPerCell = compact ? MONTH_CELL_THUMBS_COMPACT : MONTH_CELL_THUMBS;
   let cardIndex = 0;
@@ -511,8 +522,12 @@ export function CalendarPage() {
         actions={<SegmentedControl label="Calendar view" options={VIEW_OPTIONS} value={view} onChange={setView} className="w-44" />}
       />
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-rose-500/5 border border-rose-500/20 px-4 py-3 text-danger text-sm">{error}</p>
+      {/* A failure over entries still on screen (the cache, or a month that
+          loaded) is a banner above them. A failed agenda with nothing to show
+          is the error card below, in place of "Nothing coming up", which would
+          claim an empty calendar it never read (#1126). */}
+      {error && !(view === "agenda" && buckets.length === 0) && (
+        <LoadErrorBanner className="" message={error} onRetry={retry} />
       )}
 
       {view === "agenda" ? (
@@ -534,6 +549,8 @@ export function CalendarPage() {
                 ))}
               </div>
             </div>
+          ) : buckets.length === 0 && error ? (
+            <SectionError variant="page" message={error} onRetry={retry} />
           ) : buckets.length === 0 ? (
             <EmptyState
               title="Nothing coming up"

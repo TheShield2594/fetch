@@ -6,7 +6,7 @@ import { useTitlePanel } from "../components/media-detail/titlePanel";
 import { type ShowToast, useToast } from "../hooks/useToast";
 import { useAddToList } from "../components/AddToListControl";
 import { mergeByRelevance } from "../utils/mergeSearchResults";
-import { clearRecentSearches, loadRecentSearches, rememberSearch } from "../utils/recentSearches";
+import { clearRecentSearches, forgetSearch, loadRecentSearches, rememberSearch } from "../utils/recentSearches";
 import {
   useSearchFilters,
   type FilterType,
@@ -509,6 +509,7 @@ export function SearchPage() {
         <SearchBrowse
           recent={recent}
           onPickRecent={(q) => setFilters({ query: q })}
+          onForgetRecent={(q) => setRecent(forgetSearch(q))}
           onClearRecent={() => {
             clearRecentSearches();
             setRecent([]);
@@ -622,6 +623,7 @@ export function SearchPage() {
 function SearchBrowse({
   recent,
   onPickRecent,
+  onForgetRecent,
   onClearRecent,
   onPickGenre,
   onPickDecade,
@@ -630,6 +632,7 @@ function SearchBrowse({
 }: {
   recent: string[];
   onPickRecent: (query: string) => void;
+  onForgetRecent: (query: string) => void;
   onClearRecent: () => void;
   onPickGenre: (genre: string) => void;
   onPickDecade: (start: number) => void;
@@ -654,10 +657,24 @@ function SearchBrowse({
           </div>
           <ul className="flex flex-wrap gap-2">
             {recent.map((q) => (
-              <li key={q}>
-                <button type="button" onClick={() => onPickRecent(q)} className={`${chip} inline-flex items-center gap-1.5`} style={chipStyle}>
+              <li key={q} className="inline-flex items-center rounded-full" style={chipStyle}>
+                <button
+                  type="button"
+                  onClick={() => onPickRecent(q)}
+                  className={`${chip} inline-flex items-center gap-1.5 pr-1.5`}
+                  style={{ color: "var(--text-dim)" }}
+                >
                   <Clock aria-hidden="true" className="h-3.5 w-3.5" />
                   {q}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onForgetRecent(q)}
+                  aria-label={`Remove "${q}" from recent searches`}
+                  className="mr-1 grid h-7 w-7 place-items-center rounded-full transition-colors duration-base hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  style={{ color: "var(--text-mute)" }}
+                >
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
               </li>
             ))}

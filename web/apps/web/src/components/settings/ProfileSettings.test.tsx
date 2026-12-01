@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -487,17 +487,25 @@ describe("ProfileSettings deletion", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Edit Kid" })).not.toBeInTheDocument());
   });
 
-  it("reopens the switcher when the profile you were using is deleted", async () => {
+  it("forgets the profile you were using when it is deleted, and asks who's watching", async () => {
     const user = userEvent.setup();
     activeProfile = KID;
+    const { runtimeConfig } = await import("../../api");
+    const clearProfileId = vi.spyOn(runtimeConfig, "clearProfileId");
+    const locked = vi.fn();
+    window.addEventListener("fetch:profile-locked", locked);
     await renderSettings();
 
     const dialog = await startDelete(user, "Kid");
     await user.click(await within(dialog).findByRole("button", { name: "Delete permanently" }));
 
-    // Every request from here is scoped to a profile that no longer exists, so
-    // the app has to ask which one you are now.
-    await waitFor(() => expect(openSwitcher).toHaveBeenCalled());
+    // Every request from here would be scoped to a profile that no longer
+    // exists: the stored id goes, and the picker that can't be closed opens.
+    await waitFor(() => expect(locked).toHaveBeenCalled());
+    expect(clearProfileId).toHaveBeenCalled();
+    expect(openSwitcher).not.toHaveBeenCalled();
+    window.removeEventListener("fetch:profile-locked", locked);
+    clearProfileId.mockRestore();
   });
 
   it("reports a refusal that isn't about the PIN", async () => {
@@ -581,6 +589,33 @@ describe("ProfileSettings adding", () => {
           },
         }))
       );
+    });
+
+    it("won't save a bedtime that ends when it starts", async () => {
+      const user = userEvent.setup();
+      getProfiles.mockResolvedValue({ profiles: [ALEX, KIDS_KID] });
+      await renderSettings();
+
+      const sheet = await openSheet(user, "Kid");
+      await user.click(sheet.getByRole("switch", { name: "Bedtime" }));
+      fireEvent.change(sheet.getByLabelText("Until"), { target: { value: "20:00" } });
+
+      expect(await sheet.findByText(/end at a different time than it starts/)).toBeInTheDocument();
+      expect(sheet.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+
+    it("doesn't let an empty bedtime block saving once the kids profile is turned off", async () => {
+      const user = userEvent.setup();
+      getProfiles.mockResolvedValue({ profiles: [ALEX, KIDS_KID] });
+      updateProfile.mockResolvedValue({ profile: KIDS_KID });
+      await renderSettings();
+
+      const sheet = await openSheet(user, "Kid");
+      await user.click(sheet.getByRole("switch", { name: "Bedtime" }));
+      fireEvent.change(sheet.getByLabelText("Until"), { target: { value: "20:00" } });
+      await user.click(sheet.getByRole("switch", { name: /kids profile/i }));
+
+      expect(sheet.getByRole("button", { name: "Save changes" })).toBeEnabled();
     });
 
     it("leaves a TV's rules alone when they weren't changed here", async () => {

@@ -53,12 +53,12 @@ describe("calendar routes", () => {
     expect(daysArg()).toBe(7);
   });
 
-  it("clamps a window longer than 90 days", async () => {
+  it("clamps a window longer than 92 days", async () => {
     const app = await buildApp();
 
     await app.inject({ method: "GET", url: "/calendar?days=365" });
 
-    expect(daysArg()).toBe(90);
+    expect(daysArg()).toBe(92);
   });
 
   it("clamps a zero or negative window up to a day", async () => {

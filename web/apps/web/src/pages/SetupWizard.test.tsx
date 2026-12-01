@@ -353,6 +353,21 @@ describe("SetupWizard, an install that is already set up", () => {
     expect(login).toHaveBeenCalledWith("friend", "friend-password");
   });
 
+  it("counts down a sign-in lockout instead of saying \"try again in a moment\"", async () => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false });
+    login.mockRejectedValueOnce(new ApiError("Too many incorrect attempts. Try again later.", 429, undefined, 300));
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    await user.type(await screen.findByLabelText("Username"), "friend");
+    await user.type(screen.getByLabelText("Password"), "wrong");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    expect(await screen.findByText("5:00")).toBeInTheDocument();
+    expect(screen.getByText(/too many tries/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /sign in/i })).toBeDisabled();
+  });
+
   it("asks for a code after the password when two-factor sign-in is on", async () => {
     getAuthStatus.mockResolvedValue({ setupRequired: false });
     login.mockResolvedValue({ totpRequired: true, challenge: "the-challenge" });

@@ -8,7 +8,9 @@
 // never published to a registry, so their versions exist purely to answer
 // "which build is this".
 //
-// Run with `pnpm version:set 0.2.0`, or `--check` to assert they already agree.
+// Run with `pnpm version:set 2.0.0`, or `--check [version]` to assert they
+// already agree (and, given a version, that they are at it). A release sets the
+// TV app and the website together with scripts/set-version.sh at the repo root.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
@@ -25,12 +27,13 @@ const MANIFESTS = [
   "packages/migrate/package.json",
 ];
 
-// Plain `major.minor.patch`, each component either `0` or without a leading
-// zero — `01.2.3` is not the same string as `1.2.3` and only one of them will
-// be a published image tag. Pre-release and build metadata are deliberately
-// unsupported: `FETCH_IMAGE_TAG` is what a self-hoster types into a `.env`,
-// and a tag with a `+` in it is not a valid Docker tag.
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+// `major.minor.patch`, each component either `0` or without a leading zero —
+// `01.2.3` is not the same string as `1.2.3` and only one of them will be a
+// published image tag — with an optional pre-release (`-beta.3`), because the
+// website now ships under the TV app's version and the app has betas. Build
+// metadata is deliberately unsupported: `FETCH_IMAGE_TAG` is what a self-hoster
+// types into a `.env`, and a tag with a `+` in it is not a valid Docker tag.
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$/;
 
 const read = (relPath) => {
   const path = join(repoRoot, relPath);
@@ -39,16 +42,22 @@ const read = (relPath) => {
 
 const versionOf = (raw) => JSON.parse(raw).version;
 
-const check = () => {
+const check = (expected) => {
   const versions = MANIFESTS.map((relPath) => {
     const { raw } = read(relPath);
     return { relPath, version: versionOf(raw) };
   });
 
   const distinct = [...new Set(versions.map((v) => v.version))];
-  if (distinct.length === 1) {
+  if (distinct.length === 1 && (expected === undefined || distinct[0] === expected)) {
     console.log(`All ${versions.length} manifests are at ${distinct[0]}.`);
     return 0;
+  }
+  if (distinct.length === 1) {
+    // The release workflow asks for the TV app's versionName: the two ship
+    // together under one version.
+    console.error(`The workspace is at ${distinct[0]}, not ${expected}. Run scripts/set-version.sh ${expected} from the repository root.`);
+    return 1;
   }
 
   console.error("Workspace versions disagree:");
@@ -95,14 +104,14 @@ const setVersion = (version) => {
     console.log(`${relative(repoRoot, path)} → ${version}`);
   }
 
-  console.log(`\nNext: update CHANGELOG.md, commit, then tag v${version}.`);
+  console.log(`\nNext: close CHANGELOG.md's [Unreleased] as [${version}], commit, then run the Release workflow with v${version}.`);
   return 0;
 };
 
-const [arg] = process.argv.slice(2);
+const [arg, expected] = process.argv.slice(2);
 if (!arg) {
-  console.error("Usage: pnpm version:set <major.minor.patch> | --check");
+  console.error("Usage: pnpm version:set <major.minor.patch[-pre]> | --check [expected-version]");
   process.exit(1);
 }
 
-process.exit(arg === "--check" ? check() : setVersion(arg));
+process.exit(arg === "--check" ? check(expected) : setVersion(arg));

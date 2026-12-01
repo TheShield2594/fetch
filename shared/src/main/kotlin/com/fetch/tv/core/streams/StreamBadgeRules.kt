@@ -2,8 +2,6 @@ package com.fetch.tv.core.streams
 
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.StreamBadge
-import java.util.regex.Pattern
-import java.util.regex.Matcher
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -197,14 +195,17 @@ object StreamBadgeRulesParser {
 object StreamBadgeMatcher {
     fun compile(rules: StreamBadgeRules): List<CompiledStreamBadgeFilter> {
         if (!rules.hasImport) return emptyList()
-        return rules.normalized().imports.filter { it.isActive }.flatMap { import ->
-            import.filters.mapNotNull { filter ->
+        // Lazily, so the cap stops compiling at MAX_BADGE_FILTERS rather than compiling every
+        // filter of a huge import and then throwing most of them away.
+        return rules.normalized().imports.asSequence().filter { it.isActive }.flatMap { import ->
+            import.filters.asSequence().mapNotNull { filter ->
                 if (!filter.isEnabled || filter.name.isBlank() || filter.pattern.isBlank()) {
                     return@mapNotNull null
                 }
-                val pattern = runCatching {
-                    Pattern.compile(filter.pattern)
-                }.getOrNull() ?: return@mapNotNull null
+                // Third-party patterns are compiled for linear-time matching (see RegexGuard), so
+                // none can stall matching however it is written. One that needs syntax RE2 lacks
+                // (lookaround, backreferences) is skipped, as an invalid one always was.
+                val pattern = RegexGuard.compile(filter.pattern) ?: return@mapNotNull null
                 CompiledStreamBadgeFilter(
                     name = filter.name,
                     badge = StreamBadge(
@@ -222,7 +223,7 @@ object StreamBadgeMatcher {
                     literalHint = extractLiteralHint(filter.pattern)
                 )
             }
-        }
+        }.take(RegexGuard.MAX_BADGE_FILTERS).toList()
     }
 
     private fun extractLiteralHint(pattern: String): String? {
@@ -257,7 +258,7 @@ object StreamBadgeMatcher {
         if (candidates.isEmpty()) return emptyList()
 
         val matched = linkedMapOf<String, StreamBadge>()
-        // Reuse a single Matcher instance per filter across all candidates.
+        // Each filter is tried against the candidates until one matches.
         filters.forEach { filter ->
             if (matchesAnyCandidateReusable(filter, candidates)) {
                 val key = filter.badge.dedupeKey()
@@ -316,12 +317,10 @@ object StreamBadgeMatcher {
         candidates: List<String>
     ): Boolean {
         val hint = filter.literalHint
-        val matcher = filter.threadLocalMatcher.get() ?: return false
         for (candidate in candidates) {
             // Fast pre-screen: skip regex if the literal hint isn't present.
             if (hint != null && !containsIgnoreCase(candidate, hint)) continue
-            matcher.reset(candidate)
-            if (matcher.find()) return true
+            if (filter.pattern.containsMatchIn(candidate)) return true
         }
         return false
     }
@@ -385,19 +384,10 @@ object StreamBadgeMatcher {
 class CompiledStreamBadgeFilter(
     val name: String,
     val badge: StreamBadge,
-    val pattern: Pattern,
+    /** Linear-time and thread-safe, so matching can run on any dispatcher thread. */
+    val pattern: SafeRegex,
     val literalHint: String?
-) {
-    /**
-     * Per-thread reusable Matcher. [Matcher.reset] is called before each use
-     * to rebind to a new input without allocating a new Matcher object.
-     * ThreadLocal ensures thread-safety when matching runs on Dispatchers.Default
-     * (which may use multiple threads from the coroutine pool).
-     */
-    val threadLocalMatcher: ThreadLocal<Matcher> = ThreadLocal.withInitial {
-        pattern.matcher("")
-    }
-}
+)
 
 fun StreamBadge.dedupeKey(): String =
     imageURL.takeIf { it.isNotBlank() } ?: name

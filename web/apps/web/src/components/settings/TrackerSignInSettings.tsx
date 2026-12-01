@@ -72,23 +72,32 @@ export function TrackerSignInSettings({
   // While a code is waiting to be entered, check every `interval` seconds.
   // Each answer replaces `status`, which schedules the next check, or stops
   // once it is connected or the code has expired.
+  //
+  // A failed check counts in `failedPolls`, which schedules the next one too,
+  // further apart each time (up to 8×). Without it one dropped request stopped
+  // the checks for good, and a code approved afterwards was never noticed (#1153).
   const pending = status && !status.connected ? status.pending : null;
+  const [failedPolls, setFailedPolls] = useState(0);
   useEffect(() => {
     if (!pending) return;
+    const backoff = 2 ** Math.min(failedPolls, 3);
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
           const { result: outcome, status: next } = await client.poll();
+          setFailedPolls(0);
           if (outcome === "expired") setError("The code expired before it was entered. Start again.");
-          if (outcome === "denied") setError(`The sign-in was declined on ${name}.`);
+          else if (outcome === "denied") setError(`The sign-in was declined on ${name}.`);
+          else setError(null);
           setStatus(outcome === "pending" ? { ...next, pending: next.pending ?? pending } : next);
         } catch (err) {
           setError(err instanceof Error ? err.message : `Couldn't check the ${name} sign-in.`);
+          setFailedPolls((n) => n + 1);
         }
       })();
-    }, pending.interval * 1000);
+    }, pending.interval * 1000 * backoff);
     return () => window.clearTimeout(timer);
-  }, [client, name, pending, status]);
+  }, [client, name, pending, status, failedPolls]);
 
   const connect = async () => {
     setBusy("connect");

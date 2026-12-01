@@ -5,7 +5,7 @@ update breaks it". That advice needs versions to exist. This is how one is cut.
 
 - [Why tags matter here](#why-tags-matter-here)
 - [Cutting a release](#cutting-a-release)
-- [What the tag push does](#what-the-tag-push-does)
+- [What a release run does](#what-a-release-run-does)
 - [Cadence and numbering](#cadence-and-numbering)
 - [Writing changelog entries](#writing-changelog-entries)
 - [If a release turns out to be broken](#if-a-release-turns-out-to-be-broken)
@@ -25,62 +25,59 @@ unanswerable against a changelog with one open `[Unreleased]` heading.
 
 ## Cutting a release
 
-Everything happens on `main`, after the work being released is merged.
+The website is released together with the TV and desktop apps, under the same
+version: `v1.9.7` is the APKs, the desktop packages and these images, built by
+one run of the Release workflow. Up to 0.6.1 the website had its own `0.x` line
+and `web-vX.Y.Z` tags; those tags and images stay where they are, and 1.9.7 is
+the first shared release. The examples below use 1.9.8.
 
-1. **Set the version.** All six `package.json` files carry it, and nothing keeps
-   them in step but this script:
+Everything happens on `main`, after the work being released is merged. The full
+checklist, the app's side included, is in the repository's
+[docs/releasing.md](../../docs/releasing.md#publishing-a-release).
+
+1. **Set the version** for the app and all six `package.json` files at once,
+   from the repository root:
 
    ```bash
-   pnpm version:set 0.2.0
-   pnpm version:set --check   # asserts they agree, e.g. from CI or a hook
+   scripts/set-version.sh 1.9.8
+   pnpm version:set --check 1.9.8   # from web/: asserts they agree
    ```
 
-2. **Close the changelog.** Rename `## [Unreleased]` to `## [0.2.0] - YYYY-MM-DD`
+2. **Close the changelog.** Rename `## [Unreleased]` to `## [1.9.8] - YYYY-MM-DD`
    (UTC), open a fresh empty `[Unreleased]` above it, and add both link
    definitions at the bottom of the file:
 
    ```markdown
-   [Unreleased]: https://github.com/TheShield2594/fetch/compare/web-v0.2.0...HEAD
-   [0.2.0]: https://github.com/TheShield2594/fetch/compare/web-v0.1.0...web-v0.2.0
+   [Unreleased]: https://github.com/TheShield2594/fetch/compare/v1.9.8...HEAD
+   [1.9.8]: https://github.com/TheShield2594/fetch/compare/v1.9.7...v1.9.8
    ```
+
+   The Release workflow refuses to start without this section: it is the
+   website's part of the release notes.
 
 3. **Commit and push** the version bump and the changelog together, so the tag
    points at a commit that describes itself.
 
-   ```bash
-   git commit -am "Release 0.2.0"
-   git push origin main
-   ```
+4. **Run Actions → Release** with the tag `v1.9.8`. The image tag is the same,
+   `v` included: `FETCH_IMAGE_TAG=v1.9.8` is what a self-hoster will write.
 
-4. **Tag and push the tag.** Website tags carry a `web-` prefix, because plain
-   `vX.Y.Z` tags in this repository are the Android app's APK releases. The
-   image tag is the git tag without that prefix, `v` included —
-   `FETCH_IMAGE_TAG=v0.2.0` is what a self-hoster will write.
+5. **The GitHub release is written for you**, once the APKs and the images have
+   all built: the APKs, generated notes, and this version's changelog section
+   under "Website and server".
 
-   ```bash
-   git tag -a web-v0.2.0 -m "Fetch website v0.2.0"
-   git push origin web-v0.2.0
-   ```
+## What a release run does
 
-5. **The GitHub release is written for you.** Once the tag's images are
-   published, `web-dockerpublish.yml` creates the release for the tag with that
-   version's changelog section as the body (or refreshes the notes of one that
-   already exists). This is the page people land on from the repo, and it is
-   what makes the tag discoverable at all. It is never marked "Latest": that
-   stays with the app's `vX.Y.Z` releases, which the apps check for updates.
-
-## What the tag push does
-
-`.github/workflows/web-dockerpublish.yml` triggers on `web-v*` tags as well as on
-pushes to `main`. On a tag it runs the same verification job as CI — including
-applying every Prisma migration against a real Postgres, because an image
-published past a broken migration leaves a self-hoster with an API that never
-starts — and then publishes each of the four images (`api`, `migrate`, `addon`,
-`web`) three times over:
+`.github/workflows/release.yml` calls `.github/workflows/web-dockerpublish.yml`
+with the version, after the APKs have built. That runs the same verification job
+as CI — including applying every Prisma migration against a real Postgres,
+because an image published past a broken migration leaves a self-hoster with an
+API that never starts — and then publishes each of the four images (`api`,
+`migrate`, `addon`, `web`). Pushes to `main` run the same workflow without a
+version:
 
 | Tag | Moves | Use |
 | --- | --- | --- |
-| `latest` | Every build of `main` | Trying it out |
+| `latest` | Every build of `main` (not release runs) | Trying it out |
 | `sha-<short-sha>` | Never | Pinning to an exact commit |
 | `vX.Y.Z` | Never | Pinning to a release |
 
@@ -92,7 +89,10 @@ Keep all four images on the same tag: the `migrate` image applies the schema the
 Monthly is the target. At roughly 40 commits a week, a longer gap makes the
 release notes unreadable and a shorter one makes them not worth reading.
 
-Numbering is semver as it applies to an application rather than a library — the
+There is one version for the app and the website, so the number reflects the
+larger change of the two: a server change that needs a self-hoster to act is a
+major version even if the TV app barely changed. For the server's part,
+numbering is semver as it applies to an application rather than a library — the
 public surface is the HTTP API, the environment variables, the compose file and
 the database schema:
 

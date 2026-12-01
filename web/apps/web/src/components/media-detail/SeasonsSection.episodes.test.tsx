@@ -50,6 +50,18 @@ beforeEach(() => {
 });
 
 describe("episode rows", () => {
+  it("says the episode list failed to load, with Retry, rather than 'No episode data'", async () => {
+    const user = userEvent.setup();
+    getSeasonEpisodes.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ episodes: EPISODES });
+    render(<SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} />);
+
+    expect(await screen.findByText("Couldn't load the episodes.")).toBeInTheDocument();
+    expect(screen.queryByText("No episode data")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Half Loop")).toBeInTheDocument();
+  });
+
   it("shows a still for each episode that has one, and keeps the column for one that doesn't", async () => {
     const { container } = render(<SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} />);
 

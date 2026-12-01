@@ -348,7 +348,7 @@ export function Sidebar({
         <div className="flex items-center gap-2.5 px-4 pb-5" style={{ color: "var(--text)" }}>
           <BrandMark className="h-8 w-8 flex-none" />
           <BrandWordmark
-            className="h-4 w-auto flex-none transition-opacity"
+            className="vt-wordmark h-4 w-auto flex-none transition-opacity"
             style={{ opacity: expanded ? 1 : 0 }}
           />
         </div>

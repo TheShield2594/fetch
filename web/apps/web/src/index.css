@@ -2106,6 +2106,19 @@ body {
     view-transition-name: title-art;
   }
 }
+/*
+ * The wordmark across a hand-off between whole screens: the front page's big
+ * FETCH becomes the next screen's wordmark rather than vanishing in a
+ * crossfade (handOffWithTransition in utils/viewTransition.ts). Named only
+ * while a hand-off runs.
+ */
+.vt-wordmark-handoff .vt-wordmark {
+  view-transition-name: fetch-wordmark;
+}
+::view-transition-group(fetch-wordmark) {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-emphasized);
+}
 ::view-transition-group(title-art) {
   animation-duration: var(--duration-slow);
   animation-timing-function: var(--ease-settle);

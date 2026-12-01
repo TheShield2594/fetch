@@ -136,7 +136,7 @@ export function BrandLockup() {
   return (
     <div className="flex flex-col items-center text-center">
       <BrandMark className="h-16 w-16" />
-      <BrandWordmark className="mt-4 h-6 w-auto" style={{ color: "var(--text)" }} />
+      <BrandWordmark className="vt-wordmark mt-4 h-6 w-auto" style={{ color: "var(--text)" }} />
       <span
         className="mt-1.5 text-2xs font-semibold uppercase tracking-[0.2em]"
         style={{ color: "var(--text-mute)" }}

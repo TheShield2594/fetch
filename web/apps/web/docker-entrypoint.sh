@@ -21,6 +21,13 @@ INVITE_EMAIL_JSON=$(FETCH_INVITE_EMAIL="${FETCH_INVITE_EMAIL:-}" node -e 'consol
 # API base, which config.js already gives every browser that opens the site.
 printf '{"service":"web","api":%s}\n' "$API_BASE_JSON" > /app/dist/fetch-server.json
 
+# The share card's image wants an absolute URL. Rewritten on every start, so a
+# changed FETCH_PUBLIC_URL replaces the last one rather than piling up.
+if [ -n "${FETCH_PUBLIC_URL:-}" ]; then
+  OG_BASE=$(printf '%s' "$FETCH_PUBLIC_URL" | sed 's:/*$::; s:[&|]:\\&:g')
+  sed -i -E "s|content=\"[^\"]*/og\.png\"|content=\"${OG_BASE}/og.png\"|g" /app/dist/index.html
+fi
+
 # The CSP's connect-src names the API/addon/Sentry origins this container was
 # configured with, so it is rendered here for the same reason config.js is —
 # those values only exist at container start. scripts/server.mjs reads it.

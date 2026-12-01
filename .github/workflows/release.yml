@@ -3,7 +3,7 @@ name: Release
 # Run by hand from Actions → Release → Run workflow. One version, one run, every part of Fetch:
 #
 #   version  the tag must be v<versionName>, and the website's packages must carry that version
-#   apk      the release APKs, after the unit tests
+#   apk      the release APKs (the version job requires CI's unit tests and lint to have passed)
 #   web      the website's Docker images, tagged v<version> (web-dockerpublish.yml)
 #   publish  one GitHub Release with the APKs, and the website's changelog section in its notes
 #   linux    the desktop packages, attached afterwards
@@ -39,6 +39,10 @@ jobs:
     name: Check versions
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      # Reads CI's results for the commit being released (below).
+      checks: read
     outputs:
       version: ${{ steps.check.outputs.version }}
     steps:
@@ -86,6 +90,30 @@ jobs:
             fi
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The unit tests and lint already ran in CI (ci.yml) on every push, on this exact commit.
+      # Requiring their result rather than running them again here keeps a release from failing on
+      # a download rate limit or a slow runner after CI was green, and saves ~20 minutes (#354).
+      - name: Check CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          status=0
+          for check in "Unit tests and debug APK" "Lint"; do
+            # filter=latest: a re-run's result replaces the attempt before it.
+            result="$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" \
+              -f check_name="$check" -f filter=latest \
+              --jq '[.check_runs[] | (.conclusion // .status)] | first // "missing"')"
+            case "$result" in
+              success) echo "$check: passed on ${SHA:0:12}." ;;
+              skipped) echo "::warning::$check was skipped on ${SHA:0:12} (CI saw no app changes); its last run on main stands." ;;
+              missing) echo "::error::$check hasn't run on ${SHA:0:12}. Release a commit CI has finished on."; status=1 ;;
+              queued|in_progress|waiting|pending) echo "::error::$check is still running on ${SHA:0:12}. Wait for CI, then run the release again."; status=1 ;;
+              *) echo "::error::$check finished as \"$result\" on ${SHA:0:12}. Fix it before releasing."; status=1 ;;
+            esac
+          done
+          exit $status
 
   apk:
     name: Build APKs
@@ -162,9 +190,9 @@ jobs:
               echo "::warning::Secret $key is not set; that integration will be unavailable in this build."
             fi
           done
-          # Releases are run by hand from any ref, so the unit tests run here too rather
-          # than trusting that CI passed on it (#354).
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
+          # The unit tests aren't run again here: the version job required CI's result for this
+          # commit.
+          ./gradlew --no-daemon :app:assembleRelease
 
       # A release whose native libraries won't load on 16 KB-page devices doesn't ship (#663).
       - name: Check 16 KB page alignment

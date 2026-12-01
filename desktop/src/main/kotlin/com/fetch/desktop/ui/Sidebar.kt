@@ -78,10 +78,15 @@ fun Sidebar(
             )
     ) {
         Column(Modifier.padding(top = 28.dp, start = 18.dp, end = 18.dp)) {
-            // The dot-matrix wordmark, as on the TV's rail: the whole name, small, when the rail
-            // is narrow, and larger once it opens.
-            Box(Modifier.padding(start = 14.dp).height(32.dp), contentAlignment = Alignment.CenterStart) {
-                FetchWordmark(height = if (expanded) 12.dp else 7.dp)
+            // The dog alone while the rail is narrow: the name squeezed into 52dp is too small to
+            // read. Opened, the dot-matrix wordmark joins it, and the dog stays put.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.height(36.dp).padding(start = 8.dp)
+            ) {
+                FetchMark(size = 36.dp)
+                if (expanded) FetchWordmark(height = 14.dp)
             }
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),

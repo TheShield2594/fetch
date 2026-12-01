@@ -448,11 +448,9 @@
    *
    * Metadata used to take this too: "S3 E4", "42 MIN LEFT", "Synced 4m ago"
    * were all set in mono and uppercased, on the argument that a number which
-   * changes on every render should not reflow the row it sits in. The argument
-   * was right and the remedy was wrong — `font-variant-numeric: tabular-nums`
-   * holds the column still in any face, including this one's replacement, and
-   * a system interface sets its captions in the interface face. See `.meta`
-   * below.
+   * changes on every render should not reflow the row it sits in. A system
+   * interface sets its captions in the interface face; the few elements that
+   * are nothing but a changing number take `.num` instead. See `.meta` below.
    */
   --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -1131,19 +1129,12 @@ body {
    * Every numeral, date, duration and source name goes here: "S3 E4",
    * "42 min left", "18.4 h", "Synced 2 min ago", "Plex".
    *
-   * This used to be set in mono and, on two of the three classes, uppercased.
-   * The argument for it was tabular and it was a good one — a row's right edge
-   * carries a number that changes on every render, and a proportional face
-   * reflows the row each time it does — but `font-variant-numeric: tabular-nums`
-   * is what actually holds that column still, and it does so in any face. The
-   * mono was buying a second, weaker thing: a visible rank change between what
-   * the app was told and what it knows.
-   *
-   * Size and colour buy that rank instead, and the face is spent on being
-   * one voice: a 12px caption in the secondary label colour sits with the rest
-   * of the interface, and a run of SMALL-CAPS MONO beside it was the one thing
-   * on the screen that spoke in a different one. So all three keep the tabular figures and give
-   * up the face, and two of the three give up the uppercasing with it.
+   * This used to be set in mono and, on two of the three classes, uppercased,
+   * and then in this face with `tabular-nums`. Schibsted Grotesk's tabular
+   * set gives ",", "." and ":" a digit's width too, so a caption read
+   * "TV : which ones ," and "TMDB 7 . 8" (#1081). Captions are prose with
+   * numbers in them, so they take the face's ordinary figures. Size and
+   * colour give them their rank.
    *
    * Three classes, one face:
    *
@@ -1166,7 +1157,6 @@ body {
   .meta,
   .meta-row,
   .eyebrow {
-    font-variant-numeric: tabular-nums;
     /* 0.75rem = 12px, the caption size — and one step *up* from the
        11px the mono ran at, which it could afford because a mono face sets
        visibly larger than the interface face at the same size. */
@@ -1179,6 +1169,17 @@ body {
     font-weight: 600;
     line-height: 1.2;
     color: var(--text-mute);
+  }
+
+  /*
+   * Tabular figures, for an element that is nothing but digits and changes in
+   * place: a list's count, an episode number, a toast's "×3". Every digit
+   * takes one width, so the number can climb without moving what is beside
+   * it. Never on prose, and never on a value with ",", "." or ":" in it: this
+   * face's tabular set widens those too ("5 . 6", "9 : 00", "1 , 204").
+   */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
   }
 
   /*

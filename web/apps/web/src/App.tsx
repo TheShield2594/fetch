@@ -534,7 +534,7 @@ function AppShell({
               >
                 <Search className="h-3.5 w-3.5 flex-none" />
                 <span>Search</span>
-                <kbd className="ml-auto text-2xs font-medium tabular-nums" style={{ color: "var(--text-mute)" }} aria-hidden="true">
+                <kbd className="ml-auto text-2xs font-medium" style={{ color: "var(--text-mute)" }} aria-hidden="true">
                   {SHORTCUT_HINT}
                 </kbd>
               </button>

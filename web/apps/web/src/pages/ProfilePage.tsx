@@ -56,7 +56,7 @@ function Figure({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
       <dt className="eyebrow">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums" style={{ color: "var(--text)" }}>
+      <dd className="mt-1 text-2xl font-semibold" style={{ color: "var(--text)" }}>
         {value ?? "–"}
       </dd>
     </div>
@@ -212,7 +212,7 @@ export function ProfilePage() {
               <li key={list.id} className="flex items-center gap-3 py-2.5" style={{ borderColor: "var(--border)" }}>
                 <ListIcon size={16} aria-hidden="true" style={{ color: "var(--text-mute)" }} />
                 <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{list.name}</span>
-                <span className="text-sm tabular-nums" style={{ color: "var(--text-mute)" }}>
+                <span className="text-sm" style={{ color: "var(--text-mute)" }}>
                   {list.itemCount.toLocaleString()} {list.itemCount === 1 ? "title" : "titles"}
                 </span>
               </li>

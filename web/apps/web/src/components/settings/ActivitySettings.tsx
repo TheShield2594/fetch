@@ -106,7 +106,7 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
               <time
                 dateTime={event.createdAt}
                 title={new Date(event.createdAt).toLocaleString()}
-                className="flex-none text-xs tabular-nums"
+                className="flex-none text-xs"
                 style={{ color: "var(--text-mute)" }}
               >
                 {timeAgo(event.createdAt)}

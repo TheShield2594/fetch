@@ -59,9 +59,7 @@ export function CardRatingMark({ rating }: { rating: CardRating }) {
   if (rating.source === "mine") return <MyRating rating={rating.value} size={11} />;
   const label = `TMDB: ${ratingLabel(rating.value)}`;
   return (
-    // Proportional figures: the meta run is tabular, which gives the decimal
-    // point a digit's width and reads "7 . 4".
-    <span role="img" aria-label={label} title={label} className="proportional-nums">
+    <span role="img" aria-label={label} title={label}>
       <span aria-hidden="true">TMDB {formatRating(rating.value)}</span>
     </span>
   );

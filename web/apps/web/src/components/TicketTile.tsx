@@ -53,12 +53,10 @@ export function TicketTile({
           {label}
         </span>
       </div>
-      {/* Mono, like every other number in the app. A stat tile is the one
-          place where that is not only a family resemblance: five of these sit
-          in a row, and proportional figures put each value's digits at a
-          different width, so the row reads as five differently-sized numbers
-          rather than as one measurement taken five ways. */}
-      <span className="truncate text-[2rem] font-extrabold leading-none tracking-[-0.02em] tabular-nums lining-nums" style={{ color: "var(--text)" }}>
+      {/* Proportional figures. Tabular ones would hold five tiles' digits to
+          one width, but this face gives "," and "." a digit's width with them,
+          and "1,204" reads "1 , 204". Lining figures keep the heights level. */}
+      <span className="truncate text-[2rem] font-extrabold leading-none tracking-[-0.02em] lining-nums" style={{ color: "var(--text)" }}>
         {typeof value === "number" ? value.toLocaleString() : value}
       </span>
       {bars && bars.length > 0 ? (

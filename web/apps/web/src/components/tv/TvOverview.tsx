@@ -186,7 +186,7 @@ export function TvOverview() {
                   {profile.name}
                 </th>
                 {COUNT_LABELS.map((column) => (
-                  <td key={column.key} className="py-2 pr-4 text-right font-mono tabular-nums" style={{ color: "var(--text-dim)" }}>
+                  <td key={column.key} className="py-2 pr-4 text-right font-mono num" style={{ color: "var(--text-dim)" }}>
                     {column.key === "addons" && profile.counts.addons !== profile.counts.enabledAddons
                       ? `${profile.counts.enabledAddons}/${profile.counts.addons}`
                       : profile.counts[column.key]}

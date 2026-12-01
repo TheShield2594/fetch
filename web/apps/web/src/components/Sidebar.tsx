@@ -451,7 +451,7 @@ export function Sidebar({
                       />
                     </span>
                     <span className="min-w-0 flex-1 truncate">{list.name}</span>
-                    <span className="flex-none tabular-nums" style={{ color: "var(--text-mute)" }}>
+                    <span className="num flex-none" style={{ color: "var(--text-mute)" }}>
                       {list.itemCount}
                     </span>
                   </Link>

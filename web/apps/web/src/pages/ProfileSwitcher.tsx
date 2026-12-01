@@ -108,7 +108,7 @@ function LockoutNotice({ until, onExpired }: { until: number; onExpired: () => v
     <p role="status" className="flex items-center justify-center gap-2 text-sm text-danger">
       <Lock size={15} aria-hidden="true" />
       <span>
-        Too many wrong PINs. Try again in <span className="font-semibold tabular-nums">{formatCountdown(left)}</span>.
+        Too many wrong PINs. Try again in <span className="font-semibold">{formatCountdown(left)}</span>.
       </span>
     </p>
   );

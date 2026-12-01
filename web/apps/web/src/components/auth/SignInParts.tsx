@@ -36,7 +36,7 @@ export function SignInLockout({ until, onExpired }: { until: number; onExpired: 
     <p role="status" className="flex items-center gap-2 text-sm text-danger">
       <AlertCircle size={16} aria-hidden="true" />
       <span>
-        Too many tries. Try again in <span className="font-semibold tabular-nums">{formatCountdown(left)}</span>.
+        Too many tries. Try again in <span className="font-semibold">{formatCountdown(left)}</span>.
       </span>
     </p>
   );

@@ -660,7 +660,7 @@ export function SettingsPage() {
   );
 
   const searchStatus = searching && (
-    <p role="status" className="px-3 text-sm tabular-nums" style={{ color: "var(--text-dim)" }}>
+    <p role="status" className="px-3 text-sm" style={{ color: "var(--text-dim)" }}>
       {listed.length === 0
         ? `No settings match "${query.trim()}".`
         : `${listed.length} ${listed.length === 1 ? "section" : "sections"} match.`}

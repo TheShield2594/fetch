@@ -568,8 +568,8 @@ export function DetailPanel({
                       title={ratingLabel(item.rating!)}
                     >
                       <Star className="h-3 w-3 fill-warning" />
-                      <span className="tabular-nums">{formatRating(item.rating!)}</span>
-                      <span className="font-normal tabular-nums" style={{ color: "var(--text-mute)" }}>
+                      <span>{formatRating(item.rating!)}</span>
+                      <span className="font-normal" style={{ color: "var(--text-mute)" }}>
                         /{RATING_MAX}
                       </span>
                     </span>

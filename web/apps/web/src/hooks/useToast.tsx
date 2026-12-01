@@ -175,7 +175,7 @@ function ToastRegion({
             {toast.count != null && toast.count > 1 && (
               // Says how many times, quietly, after the sentence it counts —
               // the screen reader hears "×3" as "times 3", which is right.
-              <span className="ml-1.5 tabular-nums" style={{ color: "var(--text-mute)" }}>
+              <span className="ml-1.5 num" style={{ color: "var(--text-mute)" }}>
                 &times;{toast.count}
               </span>
             )}

@@ -63,7 +63,14 @@ const val WEBSITE_LIST_DESCRIPTION_MAX = 280
 
 /** A description as the API takes it: trimmed and cut to [WEBSITE_LIST_DESCRIPTION_MAX]; null stays null. */
 fun websiteListDescription(description: String?): String? =
-    description?.trim()?.take(WEBSITE_LIST_DESCRIPTION_MAX)?.trim()
+    description?.trim()?.takeWhole(WEBSITE_LIST_DESCRIPTION_MAX)?.trim()
+
+/** At most [max] UTF-16 units, never ending between the two halves of a surrogate pair. */
+fun String.takeWhole(max: Int): String {
+    if (length <= max) return this
+    val end = if (max > 0 && this[max - 1].isHighSurrogate()) max - 1 else max
+    return substring(0, end)
+}
 
 @Serializable
 data class WebsiteListItemMetadata(

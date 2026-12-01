@@ -573,26 +573,40 @@ class AppState(
     private val websiteSync: com.fetch.desktop.website.FetchWebsiteSync?
         get() = website?.takeIf { it.isPaired }?.sync
 
+    /** The badge settings the website last took; non-null while a change here hasn't reached it. */
     private var badgesBeforePush: com.fetch.tv.core.streams.StreamBadgeSettings? = null
     private var badgesPushJob: Job? = null
+
+    /** One badge write to the website at a time, so an older value can never land after a newer one. */
+    private val badgesPushMutex = kotlinx.coroutines.sync.Mutex()
 
     init {
         // Badge packs and how badges show sync through the settings blob, as on TV.
         badges.onChanged = { before, _ -> queueBadgesPush(before) }
     }
 
-    /** Pushes what changed in the stream badge settings, two seconds after the last change. */
+    /**
+     * Pushes what changed in the stream badge settings, two seconds after the last change. The
+     * change stays pending until the website takes it: a failed push is tried again on the next
+     * sync, and a pull meanwhile doesn't apply the website's older copy.
+     */
     private fun queueBadgesPush(before: com.fetch.tv.core.streams.StreamBadgeSettings) {
         val web = websiteSync ?: return
         if (badgesBeforePush == null) badgesBeforePush = before
         badgesPushJob?.cancel()
         badgesPushJob = scope.launch {
             delay(2_000)
-            val from = badgesBeforePush ?: return@launch
-            badgesBeforePush = null
-            com.fetch.desktop.sync.RemoteStreamBadges.from(badges.settings)
-                .changedFrom(com.fetch.desktop.sync.RemoteStreamBadges.from(from))
-                ?.let { diff -> runCatching { web.pushSharedSettings(profile.id, com.fetch.desktop.sync.RemoteSharedSettings(streamBadges = diff)) } }
+            badgesPushMutex.withLock {
+                val from = badgesBeforePush ?: return@withLock
+                val now = badges.settings
+                val diff = com.fetch.desktop.sync.RemoteStreamBadges.from(now)
+                    .changedFrom(com.fetch.desktop.sync.RemoteStreamBadges.from(from))
+                val pushed = diff == null || runCatching {
+                    web.pushSharedSettings(profile.id, com.fetch.desktop.sync.RemoteSharedSettings(streamBadges = diff))
+                }.isSuccess
+                // Only what was sent is acknowledged; an edit made during the push stays pending.
+                if (pushed) badgesBeforePush = if (badges.settings == now) null else now
+            }
         }
     }
 
@@ -692,18 +706,27 @@ class AppState(
     private suspend fun pullWebsiteSettings(web: com.fetch.desktop.website.FetchWebsiteSync) {
         val remote = web.settings(profile.id) ?: return
         if (remote.version == 0) {
-            web.pushSharedSettings(
-                profile.id,
-                settings.toRemoteSharedSettings().copy(streamBadges = com.fetch.desktop.sync.RemoteStreamBadges.from(badges.settings))
-            )
+            // Under the badge lock, with the badges read inside it: a debounced badge push can't
+            // land before this and be overwritten by an older copy.
+            badgesPushMutex.withLock {
+                val sent = badges.settings
+                web.pushSharedSettings(
+                    profile.id,
+                    settings.toRemoteSharedSettings().copy(streamBadges = com.fetch.desktop.sync.RemoteStreamBadges.from(sent))
+                )
+                if (badges.settings == sent) badgesBeforePush = null
+            }
             return
         }
         val shared = com.fetch.desktop.sync.SyncSettingsBlob.sharedSettings(remote.settings)
         applyingFromServer = true
         try {
             updateSettings { shared.applyTo(it) }
-            // A badge change still waiting to go out wins over the website's older copy.
-            if (badgesBeforePush == null) shared.streamBadges?.let(badges::applyRemote)
+            // A badge change still waiting to go out wins over the website's older copy, and is
+            // tried again now if an earlier push of it failed.
+            val pendingBadges = badgesBeforePush
+            if (pendingBadges == null) shared.streamBadges?.let(badges::applyRemote)
+            else if (badgesPushJob?.isActive != true) queueBadgesPush(pendingBadges)
         } finally {
             applyingFromServer = false
         }
@@ -2441,6 +2464,8 @@ class AppState(
         while (playbackFollowers > 0) delay(50)
         endingWork.toList().joinAll()
         syncJob?.join()
+        // A badge change made just before closing still reaches the website.
+        badgesPushJob?.join()
         // A sync that was already running may have missed the last progress: one more.
         if (syncAgain) {
             syncAccount()

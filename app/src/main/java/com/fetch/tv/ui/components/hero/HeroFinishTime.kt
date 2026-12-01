@@ -3,9 +3,10 @@ package com.fetch.tv.ui.components.hero
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.fetch.tv.data.local.KidsRules
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -13,8 +14,6 @@ import java.util.Locale
  * profiles. Provided by Home.
  */
 internal val LocalHeroKidsRules = staticCompositionLocalOf<KidsRules?> { null }
-
-private const val MINUTES_PER_DAY = 24 * 60
 
 /**
  * What the hero says after the time left on a Continue Watching item (#971): "done by 10:32 PM"
@@ -33,27 +32,24 @@ internal fun heroFinishText(
 ): String? {
     if (remainingMs == null || remainingMs <= 0L) return null
     val now = Instant.ofEpochMilli(nowMs).atZone(zone)
+    if (kidsRules != null && endsAfterBedtime(kidsRules, now, remainingMs)) return afterBedtimeText
+    // The device's 12/24 h setting decides, not the locale's habit.
+    val pattern = if (is24Hour) "HH:mm" else "h:mm a"
     val finish = now.plusNanos(remainingMs * 1_000_000L)
-    if (kidsRules != null && endsAfterBedtime(kidsRules, now.hour * 60 + now.minute, remainingMs)) {
-        return afterBedtimeText
-    }
-    val formatter = if (is24Hour) {
-        DateTimeFormatter.ofPattern("HH:mm", locale)
-    } else {
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
-    }
-    return doneByTemplate.format(formatter.format(finish))
+    return doneByTemplate.format(DateTimeFormatter.ofPattern(pattern, locale).format(finish))
 }
 
 /**
- * True when bedtime starts between [nowMinute] and the end of what is left, or it is bedtime
- * already when the title ends.
+ * True when the next bedtime starts before what is left ends, or it is bedtime already when the
+ * title ends. Compared as instants on [now]'s zone, so a clock change in between is counted. A
+ * window whose start and end are equal is no bedtime, as [KidsRules.isBedtime] has it.
  */
-internal fun endsAfterBedtime(rules: KidsRules, nowMinute: Int, remainingMs: Long): Boolean {
+internal fun endsAfterBedtime(rules: KidsRules, now: ZonedDateTime, remainingMs: Long): Boolean {
     val start = rules.bedtimeStartMinute ?: return false
-    if (!rules.hasBedtime) return false
-    val remainingMinutes = (remainingMs + 59_999L) / 60_000L
-    val untilBedtime = ((start - nowMinute) % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY
-    val finishMinute = ((nowMinute + remainingMinutes) % MINUTES_PER_DAY).toInt()
-    return (untilBedtime in 1..remainingMinutes) || rules.isBedtime(finishMinute)
+    if (!rules.hasBedtime || start == rules.bedtimeEndMinute) return false
+    val finish = now.plusNanos(remainingMs * 1_000_000L)
+    var bedtime = now.toLocalDate().atTime(LocalTime.of(start / 60, start % 60)).atZone(now.zone)
+    if (!bedtime.isAfter(now)) bedtime = bedtime.plusDays(1)
+    if (bedtime.isBefore(finish)) return true
+    return rules.isBedtime(finish.hour * 60 + finish.minute)
 }

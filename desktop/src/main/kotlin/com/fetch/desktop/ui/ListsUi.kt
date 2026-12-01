@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.tv.data.website.takeWhole
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -199,7 +200,7 @@ private fun ListEditorDialog(provider: ListProvider, initial: LibraryList?, onSa
                 // MDBList's lists have no description Fetch can set (as on TV); the website takes 280 characters.
                 if (provider != ListProvider.MDBLIST) {
                     val limit = if (provider == ListProvider.FETCH_WEBSITE) com.fetch.tv.data.website.WEBSITE_LIST_DESCRIPTION_MAX else 300
-                    InputField(description, { description = it.take(limit) }, tr("Description (optional)"))
+                    InputField(description, { description = it.takeWhole(limit) }, tr("Description (optional)"))
                 }
                 if (provider == ListProvider.TRAKT) {
                     FilterDropdown("Privacy", privacy, ListPrivacy.entries.map { DropdownOption(it, it.label) }, onSelect = { privacy = it })

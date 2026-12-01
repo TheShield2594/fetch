@@ -200,6 +200,8 @@ class FetchWebsiteTrackingProjectionTest {
         assertEquals("", websiteListDescription("   "))
         assertEquals("Hi", websiteListDescription("  Hi  "))
         assertEquals(WEBSITE_LIST_DESCRIPTION_MAX, websiteListDescription("x".repeat(400))!!.length)
+        // An emoji across the limit is left out whole, not cut in half.
+        assertEquals("x".repeat(279), websiteListDescription("x".repeat(279) + "\uD83D\uDE00"))
     }
 
     @Test

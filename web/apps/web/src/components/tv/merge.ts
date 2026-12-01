@@ -199,8 +199,15 @@ export function mergeTvSettings(
 
 // ─── Home layout ───
 
+/**
+ * A row's name merges as its rename: a row showing its own name has none, so
+ * a reset here and a new catalog name there don't bring the old name back.
+ */
+const titleOverride = (row: HomeRow): string | undefined =>
+  row.defaultTitle !== null && row.title === row.defaultTitle ? undefined : row.title;
+
 const flattenRows = (rows: HomeRow[]): Record<string, unknown> =>
-  Object.fromEntries(rows.flatMap((row) => [[`hidden${SEP}${row.key}`, row.hidden], [`title${SEP}${row.key}`, row.title]]));
+  Object.fromEntries(rows.flatMap((row) => [[`hidden${SEP}${row.key}`, row.hidden], [`title${SEP}${row.key}`, titleOverride(row)]]));
 
 /**
  * The Home layout: whether each row is shown and what it's called merge per
@@ -227,7 +234,7 @@ export function mergeHomeLayout(
     return {
       ...row,
       hidden: typeof hidden === "boolean" ? hidden : row.hidden,
-      title: typeof title === "string" ? title : row.title,
+      title: typeof title === "string" ? title : (row.defaultTitle ?? row.title),
     };
   });
   const titleOf = (key: string) => byKey.get(key)?.title ?? mine.find((row) => row.key === key)?.title ?? key;

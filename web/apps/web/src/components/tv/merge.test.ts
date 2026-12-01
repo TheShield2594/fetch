@@ -168,6 +168,23 @@ describe("mergeHomeLayout", () => {
     expect(merged.map((r) => r.key)).toEqual(["b", "c"]);
   });
 
+  it("keeps a reset name reset when the catalog's own name changed meanwhile", () => {
+    const renamedBase = [{ ...row("a"), title: "Films" }, row("b"), row("c")];
+    const reset = [row("a"), row("b"), row("c")];
+    const theirs = [{ ...row("a"), title: "Films", defaultTitle: "Popular" }, row("b"), row("c")];
+    // The server's own name moved on; the rename made before is still there.
+    const { merged, conflicts } = mergeHomeLayout(renamedBase, reset, theirs);
+    expect(conflicts).toEqual([]);
+    expect(merged[0]).toMatchObject({ title: "Popular", defaultTitle: "Popular" });
+  });
+
+  it("keeps a rename made here when the catalog's own name changed meanwhile", () => {
+    const renamed = [{ ...row("a"), title: "Films" }, row("b"), row("c")];
+    const theirs = [{ ...row("a"), title: "Popular", defaultTitle: "Popular" }, row("b"), row("c")];
+    const { merged } = mergeHomeLayout(base, renamed, theirs);
+    expect(merged[0]).toMatchObject({ title: "Films", defaultTitle: "Popular" });
+  });
+
   it("reports the order when both sides moved rows differently", () => {
     const { conflicts } = mergeHomeLayout(base, [row("b"), row("a"), row("c")], [row("c"), row("b"), row("a")]);
     expect(conflicts).toEqual(["The order of the rows"]);

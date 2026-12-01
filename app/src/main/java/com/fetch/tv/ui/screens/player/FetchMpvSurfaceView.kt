@@ -251,6 +251,36 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         return (video + audio).toLong().takeIf { it > 0L }
     }
 
+    /**
+     * What Stream Info and the debug overlay show for mpv (#767), read from mpv's properties.
+     * Null before mpv is up; each field is null while mpv doesn't know it yet.
+     */
+    fun readVideoInfo(): MpvVideoInfo? {
+        if (!initialized) return null
+        fun string(name: String) = runCatching { mpv.getPropertyString(name) }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+        fun int(name: String) = runCatching { mpv.getPropertyInt(name) }.getOrNull()
+        fun double(name: String) = runCatching { mpv.getPropertyDouble(name) }.getOrNull()
+        val dropped = listOfNotNull(int("frame-drop-count"), int("decoder-frame-drop-count"))
+        return MpvVideoInfo(
+            codec = string("video-format") ?: string("video-codec"),
+            width = int("video-params/w")?.takeIf { it > 0 },
+            height = int("video-params/h")?.takeIf { it > 0 },
+            fps = (double("container-fps") ?: double("estimated-vf-fps"))?.takeIf { it > 0.0 && it.isFinite() },
+            videoBitrateBps = double("video-bitrate")?.toLong()?.takeIf { it > 0L },
+            audioBitrateBps = double("audio-bitrate")?.toLong()?.takeIf { it > 0L },
+            cacheAheadMs = double("demuxer-cache-duration")?.takeIf { it >= 0.0 }?.let { (it * 1000.0).toLong() },
+            durationMs = durationMs().takeIf { it > 0L },
+            droppedFrames = if (dropped.isEmpty()) null else dropped.sum()
+        )
+    }
+
+    /** The container's frame rate, or null while mpv doesn't know it. */
+    fun containerFps(): Double? {
+        if (!initialized) return null
+        return runCatching { mpv.getPropertyDouble("container-fps") }.getOrNull()
+            ?.takeIf { it > 0.0 && it.isFinite() }
+    }
+
     fun isCoreIdleNow(): Boolean {
         if (!initialized) return false
         return observedFlag(MPV_CORE_IDLE_PROPERTY) == true
@@ -280,10 +310,13 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         return observedFlag(MPV_EOF_REACHED_PROPERTY) == true
     }
 
-    fun seekToMs(positionMs: Long) {
+    /**
+     * Seeks to [positionMs]. [exact] lands on that frame (a step, skip intro, a resume); otherwise
+     * it lands on the nearest keyframe, which is much faster on 4K or software decode (#767).
+     */
+    fun seekToMs(positionMs: Long, exact: Boolean = true) {
         if (!initialized) return
-        val seconds = (positionMs.coerceAtLeast(0L) / 1000.0)
-        mpv.setPropertyDouble("time-pos", seconds)
+        mpv.command("seek", mpvSeekSeconds(positionMs), mpvSeekFlags(exact))
     }
 
     fun currentPositionMs(): Long {
@@ -429,14 +462,22 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
      * Mid-session route changes pass [reloadOutput] so AudioTrack follows the new device
      * without restarting video.
      */
-    fun applyBluetoothAudioRoute(isBluetooth: Boolean, reloadOutput: Boolean = false) {
+    fun applyBluetoothAudioRoute(
+        isBluetooth: Boolean,
+        reloadOutput: Boolean = false,
+        /** Codecs to pass through encoded ([mpvAudioSpdifCodecs]); empty decodes everything. */
+        spdifCodecs: String = "",
+        /** The Downmix setting: a stereo mix on any route, as ExoPlayer's FFmpeg path gives. */
+        downmix: Boolean = false
+    ) {
         if (!initialized) return
         val wasPaused = !isPlayingNow()
         runCatching {
-            mpv.setPropertyString("audio-channels", MpvBluetoothAudioPolicy.audioChannels(isBluetooth))
-            if (MpvBluetoothAudioPolicy.shouldClearAudioSpdif(isBluetooth)) {
-                mpv.setPropertyString("audio-spdif", "")
-            }
+            mpv.setPropertyString("audio-channels", MpvBluetoothAudioPolicy.audioChannels(isBluetooth || downmix))
+            mpv.setPropertyString(
+                "audio-spdif",
+                if (MpvBluetoothAudioPolicy.shouldClearAudioSpdif(isBluetooth)) "" else spdifCodecs
+            )
             if (reloadOutput) {
                 reloadAudioOutput()
                 if (wasPaused) {
@@ -697,6 +738,20 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
             val channelCount = mpv.getPropertyInt("track-list/$i/demux-channel-count")
                 ?: mpv.getPropertyInt("track-list/$i/audio-channels")
                 ?: mpv.getPropertyInt("track-list/$i/channels")
+            val codecProfile = if (type == "audio") {
+                runCatching { mpv.getPropertyString("track-list/$i/codec-profile") }.getOrNull()
+                    ?.trim()?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+            val sampleRate = if (type == "audio") {
+                runCatching { mpv.getPropertyInt("track-list/$i/demux-samplerate") }.getOrNull()?.takeIf { it > 0 }
+            } else {
+                null
+            }
+            // The stream's own flag for a narrated track (mpv 0.37+); absent on older builds.
+            val visualImpaired = type == "audio" &&
+                runCatching { mpv.getPropertyBoolean("track-list/$i/visual-impaired") }.getOrNull() == true
             val forced = (mpv.getPropertyBoolean("track-list/$i/forced") == true) || listOfNotNull(title, language).any {
                 it.contains("forced", ignoreCase = true)
             }
@@ -717,7 +772,11 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
                         channelCount = channelCount,
                         isSelected = selected,
                         isForced = false,
-                        isExternal = external
+                        isExternal = external,
+                        title = title,
+                        codecProfile = codecProfile,
+                        sampleRate = sampleRate,
+                        describesVideo = visualImpaired
                     )
                 }
 
@@ -925,6 +984,21 @@ data class MpvTrackSnapshot(
     val subtitleTracks: List<MpvTrack>
 )
 
+/** mpv's view of the video it plays, for Stream Info and the debug overlay (#767). */
+data class MpvVideoInfo(
+    /** ffmpeg's codec id ("hevc"), or mpv's description when it has no id. */
+    val codec: String?,
+    val width: Int?,
+    val height: Int?,
+    /** The container's frame rate, else mpv's estimate. */
+    val fps: Double?,
+    val videoBitrateBps: Long?,
+    val audioBitrateBps: Long?,
+    val cacheAheadMs: Long?,
+    val durationMs: Long?,
+    val droppedFrames: Int?
+)
+
 data class MpvTrack(
     val id: Int,
     val type: String,
@@ -934,7 +1008,14 @@ data class MpvTrack(
     val channelCount: Int?,
     val isSelected: Boolean,
     val isForced: Boolean,
-    val isExternal: Boolean
+    val isExternal: Boolean,
+    /** The stream's own title, without the language fallback [name] gets. */
+    val title: String? = null,
+    /** ffmpeg's profile name ("DTS-HD MA", "HE-AAC"), for the codec label. */
+    val codecProfile: String? = null,
+    val sampleRate: Int? = null,
+    /** Flagged by the stream as audio description. */
+    val describesVideo: Boolean = false
 )
 
 /**

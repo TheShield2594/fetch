@@ -49,7 +49,7 @@ internal fun PlayerRuntimeController.attachMpvView(view: FetchMpvSurfaceView?) {
         )
         view.applySubtitleStyle(_uiState.value.effectiveSubtitleStyle)
         view.setSubtitleDelayMs(_uiState.value.subtitleDelayMs)
-        view.applyBluetoothAudioRoute(currentAudioOutputRoute?.isBluetooth == true)
+        applyMpvAudioRoute(view, currentAudioOutputRoute?.isBluetooth == true)
         view.setAudioDelayMs(_uiState.value.audioDelayMs)
         view.applyAspectMode(_uiState.value.aspectMode)
         // initializePlayer sets userPausedManually for startPaused; honour it, or a retry while
@@ -202,7 +202,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
         )
         view.applySubtitleStyle(_uiState.value.effectiveSubtitleStyle)
         view.setSubtitleDelayMs(_uiState.value.subtitleDelayMs)
-        view.applyBluetoothAudioRoute(currentAudioOutputRoute?.isBluetooth == true)
+        applyMpvAudioRoute(view, currentAudioOutputRoute?.isBluetooth == true)
         view.setAudioDelayMs(_uiState.value.audioDelayMs)
         view.applyAspectMode(_uiState.value.aspectMode)
         // initializePlayer sets userPausedManually for startPaused; honour it, or a retry while
@@ -419,13 +419,31 @@ private fun PlayerRuntimeController.startMpvForLifecycle() {
     initializeMpvPlayer(currentStreamUrl, currentHeaders, allowEngineFailover = false)
 }
 
-/** The player the MediaSession drives: its play and pause take the remote's path (#705). */
+/**
+ * The player the MediaSession drives, for either engine: its play and pause (#705) and its seeks,
+ * next, previous and stop (#768) take the remote's path.
+ */
 internal fun PlayerRuntimeController.mediaSessionPlayer(player: androidx.media3.common.Player): SafeMediaSessionPlayer =
     SafeMediaSessionPlayer(
         player = player,
-        onPlay = { onEvent(PlayerEvent.OnPlay) },
-        onPause = { onEvent(PlayerEvent.OnPause) },
-    )
+        routes = MediaSessionRoutes(
+            play = { onEvent(PlayerEvent.OnPlay) },
+            pause = { onEvent(PlayerEvent.OnPause) },
+            seekTo = { onEvent(PlayerEvent.OnSeekTo(it)) },
+            seekStep = { forward -> onEvent(if (forward) PlayerEvent.OnSeekForward else PlayerEvent.OnSeekBackward) },
+            seekBackIncrementMs = { seekStepsSetting.backMs },
+            seekForwardIncrementMs = { seekStepsSetting.forwardMs },
+            hasNext = { sessionHasNextEpisode() },
+            next = { onEvent(PlayerEvent.OnPlayNextEpisode) },
+            previous = { onEvent(PlayerEvent.OnSeekTo(0L)) },
+            // A pause, as mpv's session has always taken it: leaving is the user's call.
+            stop = { onEvent(PlayerEvent.OnPause) },
+        ),
+    ).also { sessionPlayer = it }
+
+/** Session "next" goes to the next episode once it has aired, as the Next button does. */
+internal fun PlayerRuntimeController.sessionHasNextEpisode(): Boolean =
+    _uiState.value.nextEpisode?.hasAired == true
 
 internal fun PlayerRuntimeController.resumeForLifecycle() {
     isInBackground = false
@@ -554,6 +572,7 @@ internal fun PlayerRuntimeController.updateMpvAvailableTracks() {
             val snapshot = view.readTrackSnapshot()
             if (!isUsingMpvEngine() || mpvView !== view || currentStreamUrl != streamUrlAtRefresh) return@launch
             applyMpvTrackSnapshot(snapshot)
+            applyMpvFrameRateFallback(view)
             tryAutoSelectPreferredSubtitleFromAvailableTracks()
         } catch (error: CancellationException) {
             throw error
@@ -565,29 +584,61 @@ internal fun PlayerRuntimeController.updateMpvAvailableTracks() {
     }
 }
 
+/**
+ * The frame rate from mpv's container when the network probe found none (#767), as ExoPlayer
+ * takes it from the selected track: Stream Info and the frame-rate badge show it. A probe's
+ * result is never replaced.
+ */
+private fun PlayerRuntimeController.applyMpvFrameRateFallback(view: FetchMpvSurfaceView) {
+    if (_uiState.value.detectedFrameRate > 0f) return
+    val raw = view.containerFps()?.toFloat()?.takeIf { it > 0f } ?: return
+    val snapped = com.fetch.tv.core.player.FrameRateUtils.snapToStandardRate(raw)
+    _uiState.update { state ->
+        if (state.detectedFrameRate > 0f) {
+            state
+        } else {
+            state.copy(
+                detectedFrameRateRaw = raw,
+                detectedFrameRate = snapped,
+                detectedFrameRateSource = FrameRateSource.TRACK
+            )
+        }
+    }
+}
+
 private fun PlayerRuntimeController.applyMpvTrackSnapshot(snapshot: MpvTrackSnapshot) {
     val switchPending = pendingEngineSwitchTrackPreference
         ?.takeIf { it.streamUrl == currentStreamUrl && it.sourceEngine == InternalPlayerEngine.EXOPLAYER }
 
     val audioTracks = snapshot.audioTracks
         .mapIndexed { index, track ->
-            val codecSuffix = buildList {
-                track.codec?.takeIf { it.isNotBlank() }?.let { add(it) }
-                track.channelCount?.takeIf { it > 0 }?.let { add("${it}ch") }
-            }.joinToString(" ")
-            val displayName = if (codecSuffix.isBlank()) {
-                track.name
+            // Labelled as ExoPlayer labels its tracks (#767): the codec's name rather than
+            // ffmpeg's id, the channel layout, the language's name, and audio description said.
+            val codecName = mpvAudioCodecName(track.codec, track.codecProfile)
+            val channelLayout = track.channelCount?.takeIf { it > 0 }
+                ?.let { CustomDefaultTrackNameProvider.getChannelLayoutName(it) }
+            val langDisplay = track.language?.takeIf { it != "und" }?.let {
+                com.fetch.tv.ui.util.languageCodeToName(it)
+            }
+            val baseName = track.title ?: langDisplay ?: track.name
+            val suffix = listOfNotNull(codecName, channelLayout).joinToString(" ")
+            val namedName = if (suffix.isNotEmpty()) "$baseName ($suffix)" else baseName
+            val describesVideo = track.describesVideo
+            val displayName = if (describesVideo) {
+                context.getString(com.fetch.tv.R.string.player_track_audio_description, namedName)
             } else {
-                "${track.name} ($codecSuffix)"
+                namedName
             }
             TrackInfo(
                 index = index,
                 name = displayName,
                 language = track.language,
                 trackId = track.id.toString(),
-                codec = track.codec,
+                codec = codecName,
                 channelCount = track.channelCount,
-                isSelected = track.isSelected
+                isSelected = track.isSelected,
+                sampleRate = track.sampleRate,
+                describesVideo = describesVideo
             )
         }
 
@@ -801,7 +852,8 @@ internal fun PlayerRuntimeController.seekPlaybackTo(
 ) {
     if (isUsingMpvEngine()) {
         mpvView?.let { view ->
-            view.seekToMs(positionMs)
+            // The parameters ExoPlayer would get decide mpv's precision too (#767).
+            view.seekToMs(positionMs, exact = mpvSeekIsExact(seekParameters))
             // Keep subtitle/audio delay sticky during FF/RW seeks.
             view.setSubtitleDelayMs(_uiState.value.subtitleDelayMs)
             view.setAudioDelayMs(_uiState.value.audioDelayMs)
@@ -909,5 +961,67 @@ internal fun PlayerRuntimeController.scheduleSeekSuppressTimeout() {
     scope.launch {
         delay(FetchExoPlayerPerformanceHelper.SEEK_SUPPRESS_TIMEOUT_MS)
         suppressBufferingUiForSeek = false
+    }
+}
+
+/** Whether a seek with [seekParameters] lands on its exact frame in mpv, or on a keyframe. */
+internal fun mpvSeekIsExact(seekParameters: SeekParameters): Boolean =
+    seekParameters.toleranceBeforeUs == 0L && seekParameters.toleranceAfterUs == 0L
+
+/** mpv's seek flags: absolute, and exact or to the nearest keyframe. */
+internal fun mpvSeekFlags(exact: Boolean): String = if (exact) "absolute+exact" else "absolute+keyframes"
+
+/** A position as mpv's seek command reads it: seconds, with a dot whatever the locale. */
+internal fun mpvSeekSeconds(positionMs: Long): String =
+    String.format(java.util.Locale.ROOT, "%.3f", positionMs.coerceAtLeast(0L) / 1000.0)
+
+/**
+ * ffmpeg's audio codec id as ExoPlayer's track names spell the codec (#767): "eac3" is "E-AC-3",
+ * and a DTS track whose profile says HD or MA is "DTS-HD". Unknown ids are shown upper-cased.
+ */
+internal fun mpvAudioCodecName(codec: String?, profile: String? = null): String? {
+    val id = codec?.trim()?.lowercase(java.util.Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
+    val profileLower = profile?.lowercase(java.util.Locale.ROOT).orEmpty()
+    return when {
+        id == "dts" && ("ma" in profileLower.split(' ', '-') || "hd" in profileLower) -> "DTS-HD"
+        id == "dts" && "express" in profileLower -> "DTS Express"
+        id == "dts" -> "DTS"
+        id == "truehd" || id == "mlp" -> "TrueHD"
+        id == "ac3" -> "AC-3"
+        id == "eac3" && "atmos" in profileLower -> "E-AC-3-JOC"
+        id == "eac3" -> "E-AC-3"
+        id == "ac4" -> "AC-4"
+        id == "aac" || id == "aac_latm" -> "AAC"
+        id == "mp3" || id == "mp3float" -> "MP3"
+        id == "mp2" -> "MP2"
+        id == "vorbis" -> "Vorbis"
+        id == "opus" -> "Opus"
+        id == "flac" -> "FLAC"
+        id == "alac" -> "ALAC"
+        id.startsWith("pcm_") -> "PCM"
+        id.startsWith("amr_nb") -> "AMR-NB"
+        id.startsWith("amr_wb") -> "AMR-WB"
+        id == "wmav2" || id == "wmapro" || id == "wmav1" -> "WMA"
+        else -> id.uppercase(java.util.Locale.ROOT)
+    }
+}
+
+/** mpv's video info while mpv plays, else null. */
+internal fun PlayerRuntimeController.mpvVideoInfoOrNull(): MpvVideoInfo? =
+    if (isUsingMpvEngine()) runCatching { mpvView?.readVideoInfo() }.getOrNull() else null
+
+/** ffmpeg's video codec id as ExoPlayer's Stream Info spells it ("hevc" is "HEVC"). */
+internal fun mpvVideoCodecName(codec: String?): String? {
+    val id = codec?.trim()?.lowercase(java.util.Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
+    return when (id) {
+        "h264" -> "AVC"
+        "hevc", "h265" -> "HEVC"
+        "av1" -> "AV1"
+        "vp8" -> "VP8"
+        "vp9" -> "VP9"
+        "mpeg2video" -> "MPEG-2"
+        "mpeg4" -> "MPEG-4"
+        "vc1", "wmv3" -> "VC-1"
+        else -> codec.trim()
     }
 }

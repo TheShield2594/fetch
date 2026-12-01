@@ -25,7 +25,7 @@ internal fun PlayerRuntimeController.startScreenTimeTracking() {
             if (state.isPlaying) screenTime.recordPlayback(now - lastTickMs)
             lastTickMs = now
             if (state.screenTimeBlock != null) {
-                // A MediaSession / remote "play" bypasses the modal; keep playback paused behind it.
+                // OnPlay refuses while the modal is up; anything else that starts playback is paused again.
                 if (hasActivePlayIntent()) pauseForStillWatchingPrompt()
                 continue
             }

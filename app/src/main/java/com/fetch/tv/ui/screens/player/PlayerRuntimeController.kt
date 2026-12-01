@@ -309,6 +309,7 @@ class PlayerRuntimeController(
 
     init {
         startScreenTimeTracking()
+        observeSessionNextEpisode()
         startSleepTimerTracking()
     }
 
@@ -707,6 +708,9 @@ class PlayerRuntimeController(
     /** Settings › Playback › Hide controls after. */
     internal var controlsAutoHideMsSetting: Long = PLAYER_CONTROLS_AUTO_HIDE_MS
     internal var seekStepsSetting: SeekSteps = SeekSteps()
+    /** Downmix and Force optical passthrough, as mpv's audio route applies them (#767). */
+    internal var mpvDownmixSetting: Boolean = false
+    internal var mpvForceOpticalPassthroughSetting: Boolean = false
     internal var mpvHi10pGnextSoftwareFallbackEnabledSetting: Boolean = false
     internal var mpvHardwareDecodeModeSetting: MpvHardwareDecodeMode = MpvHardwareDecodeMode.AUTO_SAFE
     /** The user's own target buffer for mpv's demuxer cache; null leaves it to the memory budget. */
@@ -739,6 +743,8 @@ class PlayerRuntimeController(
     internal var mpvMediaLoadPrepared: Boolean = false
     /** mpv's MediaSession player, audio focus and route handling, and the job feeding them (#766). */
     internal var mpvSessionPlayer: MpvSessionPlayer? = null
+    /** The wrapper the current MediaSession drives (#768), told when "next" comes and goes. */
+    internal var sessionPlayer: SafeMediaSessionPlayer? = null
     internal var mpvAudioFocus: MpvAudioFocusAndRouting? = null
     internal var mpvPlatformJob: Job? = null
     /** mpv's file was stopped in the background to free the decoder; reloaded paused on start. */

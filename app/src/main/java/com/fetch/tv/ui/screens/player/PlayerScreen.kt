@@ -1476,9 +1476,26 @@ fun PlayerScreen(
         if (uiState.error != null) {
             ErrorOverlay(
                 display = playerErrorDisplay(uiState.error!!, uiState.currentErrorKind()),
-                showSwitchToMpvAction = uiState.showSwitchToMpvErrorAction &&
-                    uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER,
-                onSwitchToMpv = { viewModel.onEvent(PlayerEvent.OnSwitchToMpvPlayer) },
+                showSwitchToMpvAction = (uiState.showSwitchToMpvErrorAction &&
+                    uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER) ||
+                    (uiState.showSwitchToExoPlayerErrorAction &&
+                        uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER),
+                switchEngineLabel = stringResource(
+                    if (uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER) {
+                        R.string.player_switch_to_exoplayer
+                    } else {
+                        R.string.player_switch_to_mpv
+                    }
+                ),
+                onSwitchToMpv = {
+                    viewModel.onEvent(
+                        if (uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER) {
+                            PlayerEvent.OnSwitchToExoPlayer
+                        } else {
+                            PlayerEvent.OnSwitchToMpvPlayer
+                        }
+                    )
+                },
                 onBack = exitPlayerFromError,
                 showRecoveryActions = uiState.showErrorRecoveryActions,
                 onRetry = { viewModel.onEvent(PlayerEvent.OnRetry) },
@@ -4326,6 +4343,8 @@ private fun SubtitleDelayOverlay(
 private fun ErrorOverlay(
     display: PlayerErrorDisplay,
     showSwitchToMpvAction: Boolean = false,
+    /** The other engine's button: "Switch to mpv player", or "Switch to ExoPlayer" from mpv. */
+    switchEngineLabel: String? = null,
     onSwitchToMpv: (() -> Unit)? = null,
     onBack: () -> Unit,
     showRecoveryActions: Boolean = false,
@@ -4466,7 +4485,7 @@ private fun ErrorOverlay(
                     )
                     if (onSwitchMpvAction != null) {
                         PlayerOverlayButton(
-                            text = stringResource(R.string.player_switch_to_mpv),
+                            text = switchEngineLabel ?: stringResource(R.string.player_switch_to_mpv),
                             onClick = onSwitchMpvAction,
                             primary = true,
                             modifier = Modifier

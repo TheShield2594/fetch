@@ -58,6 +58,73 @@ internal object MpvBluetoothAudioPolicy {
     fun shouldClearAudioSpdif(isBluetooth: Boolean): Boolean = isBluetooth
 }
 
+/**
+ * The codecs mpv passes through to the receiver undecoded (#767), as mpv's `audio-spdif` list.
+ * Empty on Bluetooth (A2DP can't carry it) and with Downmix on (a stereo mix needs the PCM). The
+ * others follow what the HDMI or optical route reports, as ExoPlayer's audio capabilities do;
+ * Force optical passthrough adds AC-3, E-AC-3 and DTS as it does for ExoPlayer.
+ */
+internal fun mpvAudioSpdifCodecs(
+    isBluetooth: Boolean,
+    downmix: Boolean,
+    forceOptical: Boolean,
+    supportsAc3: Boolean,
+    supportsEac3: Boolean,
+    supportsDts: Boolean,
+    supportsDtsHd: Boolean,
+    supportsTrueHd: Boolean
+): String {
+    if (isBluetooth || downmix) return ""
+    return buildList {
+        if (supportsAc3 || forceOptical) add("ac3")
+        if (supportsEac3 || forceOptical) add("eac3")
+        // mpv's dts-hd passes the core to receivers that only take DTS, so it covers both.
+        when {
+            supportsDtsHd || forceOptical -> add("dts-hd")
+            supportsDts -> add("dts")
+        }
+        if (supportsTrueHd) add("truehd")
+    }.joinToString(",")
+}
+
+/** [mpvAudioSpdifCodecs] for the route playing now, from the platform's audio capabilities. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun PlayerRuntimeController.mpvSpdifCodecsForCurrentRoute(isBluetooth: Boolean): String {
+    if (isBluetooth || mpvDownmixSetting) return ""
+    val caps = runCatching {
+        androidx.media3.exoplayer.audio.AudioCapabilities.getCapabilities(
+            context,
+            androidx.media3.common.AudioAttributes.DEFAULT,
+            null
+        )
+    }.getOrNull() ?: return ""
+    return mpvAudioSpdifCodecs(
+        isBluetooth = false,
+        downmix = false,
+        forceOptical = mpvForceOpticalPassthroughSetting,
+        supportsAc3 = caps.supportsEncoding(androidx.media3.common.C.ENCODING_AC3),
+        supportsEac3 = caps.supportsEncoding(androidx.media3.common.C.ENCODING_E_AC3) ||
+            caps.supportsEncoding(androidx.media3.common.C.ENCODING_E_AC3_JOC),
+        supportsDts = caps.supportsEncoding(androidx.media3.common.C.ENCODING_DTS),
+        supportsDtsHd = caps.supportsEncoding(androidx.media3.common.C.ENCODING_DTS_HD),
+        supportsTrueHd = caps.supportsEncoding(androidx.media3.common.C.ENCODING_DOLBY_TRUEHD)
+    )
+}
+
+/** Applies the route's channels and passthrough to mpv (#767). */
+internal fun PlayerRuntimeController.applyMpvAudioRoute(
+    view: FetchMpvSurfaceView,
+    isBluetooth: Boolean,
+    reloadOutput: Boolean = false
+) {
+    view.applyBluetoothAudioRoute(
+        isBluetooth = isBluetooth,
+        reloadOutput = reloadOutput,
+        spdifCodecs = mpvSpdifCodecsForCurrentRoute(isBluetooth),
+        downmix = mpvDownmixSetting
+    )
+}
+
 internal fun audioDelayMsToSeconds(delayMs: Int): Double {
     return delayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS) / 1000.0
 }
@@ -261,7 +328,7 @@ internal fun PlayerRuntimeController.applyBluetoothAudioRouteInPlace(isBluetooth
 internal fun PlayerRuntimeController.applyMpvBluetoothAudioRouteInPlace(isBluetooth: Boolean) {
     val view = mpvView ?: return
     val wasPlaying = hasActivePlayIntent() && !userPausedManually
-    view.applyBluetoothAudioRoute(isBluetooth, reloadOutput = true)
+    applyMpvAudioRoute(view, isBluetooth, reloadOutput = true)
     // ao-reload can drop live properties; re-pin the current per-route delay.
     view.setAudioDelayMs(_uiState.value.audioDelayMs)
     view.applyAudioDynamics(_uiState.value.audioAmplificationDb, _uiState.value.nightModeEnabled)

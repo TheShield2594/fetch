@@ -219,6 +219,8 @@ data class PlayerUiState(
     /** What [error] means for the user, when that is known; see [currentErrorKind]. */
     val errorTag: PlayerErrorTag? = null,
     val showSwitchToMpvErrorAction: Boolean = false,
+    /** An mpv failure offers ExoPlayer, as an ExoPlayer failure offers mpv (#767). */
+    val showSwitchToExoPlayerErrorAction: Boolean = false,
     /** The error is a mid-playback failure that recovery couldn't fix: Retry, Try next source, All sources. */
     val showErrorRecoveryActions: Boolean = false,
     // Parental guide overlay
@@ -469,6 +471,7 @@ sealed class PlayerEvent {
     data object OnToggleAspectRatio : PlayerEvent()
     data object OnSwitchInternalPlayerEngine : PlayerEvent()
     data object OnSwitchToMpvPlayer : PlayerEvent()
+    data object OnSwitchToExoPlayer : PlayerEvent()
     data object OnShowStreamInfo : PlayerEvent()
     data object OnDismissStreamInfo : PlayerEvent()
     data object OnTogglePlayerStatsHud : PlayerEvent()

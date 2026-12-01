@@ -90,6 +90,11 @@ internal fun PlayerPage(state: AppState) {
             p.videoFit,
             VideoFit.entries.map { DropdownOption(it, it.label) }
         ) { v -> state.updatePlayerSettings { it.copy(videoFit = v) } }
+        SettingsToggle(
+            "Match frame rate",
+            "Time each frame to your display's refresh, so films don't judder. Audio is resampled slightly to keep up.",
+            p.matchFrameRate
+        ) { v -> state.updatePlayerSettings { it.copy(matchFrameRate = v) } }
     }
     SettingsSection("Player interface") {
         SettingsToggle("Pause overlay", "The title, episode and synopsis after a few seconds paused (built-in player).", p.pauseOverlay) { v ->

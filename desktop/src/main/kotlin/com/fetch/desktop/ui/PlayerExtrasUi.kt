@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,6 +81,8 @@ import java.util.Locale
 class PlayerSessionExtras {
     /** The live subtitle style panel is open. */
     var stylePanelOpen by mutableStateOf(false)
+    /** "Sync to a line" is open (#764), with the video time it was opened at. */
+    var lineSyncAtMs by mutableStateOf<Long?>(null)
     /** The playing video is HDR (mpv's video-params/gamma is PQ or HLG). */
     var hdr by mutableStateOf(false)
     /** The addon subtitle auto sync matched, and the delay it applied. */
@@ -110,6 +113,10 @@ val PlayerSession.extras: PlayerSessionExtras
 /** Closes the style panel if it's open (Esc); true when it was. */
 fun closeExtraPanels(session: PlayerSession): Boolean {
     val extras = session.extras
+    if (extras.lineSyncAtMs != null) {
+        extras.lineSyncAtMs = null
+        return true
+    }
     if (!extras.stylePanelOpen) return false
     extras.stylePanelOpen = false
     return true
@@ -207,6 +214,9 @@ fun BoxScope.PlayerExtrasLayer(state: AppState, session: PlayerSession, controls
 fun BoxScope.PlayerExtrasPanels(state: AppState, session: PlayerSession) {
     if (session.extras.stylePanelOpen) {
         SubtitleStylePanel(state, session, Modifier.align(Alignment.CenterEnd))
+    }
+    session.extras.lineSyncAtMs?.let { at ->
+        SubtitleLineSyncPanel(session, at, Modifier.align(Alignment.CenterEnd))
     }
 }
 
@@ -440,6 +450,14 @@ internal fun LazyListScope.subtitlePanelItems(state: AppState, session: PlayerSe
                 session.panel = null
                 extras.stylePanelOpen = true
             })
+            // The TV's manual timing (#764): pause where a line is spoken and pick that line.
+            if (mpv.tracks.any { it.type == "sub" && it.selected }) {
+                SecondaryButton("Sync to a line", onClick = {
+                    mpv.pause(true)
+                    session.panel = null
+                    extras.lineSyncAtMs = (mpv.position * 1000).toLong().coerceAtLeast(0L)
+                })
+            }
         }
     }
     extras.autoSyncStatus?.let { status -> item { LoadingRow(status) } }
@@ -711,4 +729,81 @@ private fun ColorChip(hex: String, selected: Boolean, dim: Boolean = false, onCl
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     )
+}
+
+// --- Sync to a line (#764) ---
+
+/**
+ * The TV's manual subtitle timing: opened paused at the moment a line is spoken, it lists the
+ * subtitle file's lines around there; picking the one being said sets the delay so it shows now.
+ * It needs the subtitle as a file (an addon's, or one added from disk); a built-in track is moved
+ * with Z / X instead.
+ */
+@Composable
+private fun SubtitleLineSyncPanel(session: PlayerSession, capturedMs: Long, modifier: Modifier) {
+    val mpv = session.mpv
+    val extras = session.extras
+    val track = mpv.tracks.firstOrNull { it.type == "sub" && it.selected }
+    val file = track?.takeIf { it.external }?.externalFilename
+    val cues by produceState<List<com.fetch.desktop.player.autosync.Cue>?>(null, file) {
+        value = if (file == null) emptyList() else withContext(Dispatchers.IO) {
+            val raw = if (file.startsWith("http://") || file.startsWith("https://")) downloadSubtitle(file)
+            else runCatching { java.io.File(file.removePrefix("file://")).readText() }.getOrNull()
+            raw?.let { com.fetch.desktop.player.autosync.CueParser.parse(it) }.orEmpty()
+        }
+    }
+    val (lines, nearest) = remember(cues, capturedMs) {
+        com.fetch.desktop.player.SubtitleLineSync.window(cues.orEmpty(), capturedMs, mpv.subtitleDelay)
+    }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(lines) { if (lines.isNotEmpty()) listState.scrollToItem((nearest - 2).coerceAtLeast(0)) }
+    Column(
+        modifier
+            .width(440.dp)
+            .fillMaxHeight()
+            .background(FetchPalette.Background.copy(alpha = 0.96f))
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(tr("Sync to a line"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            tr("Paused at %1\$s. Pick the line being spoken now.", clock(capturedMs / 1000.0)),
+            color = FetchPalette.TextMuted,
+            fontSize = 13.sp
+        )
+        when {
+            file == null -> Text(
+                tr("This needs a subtitle file (an addon's or one you added). Move a built-in track with Z / X."),
+                color = FetchPalette.TextSecondary,
+                fontSize = 14.sp
+            )
+            cues == null -> LoadingRow(tr("Reading the subtitles…"))
+            lines.isEmpty() -> Text(tr("Couldn't read lines from this subtitle."), color = FetchPalette.TextSecondary, fontSize = 14.sp)
+            else -> androidx.compose.foundation.lazy.LazyColumn(
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                items(lines.size) { i ->
+                    val cue = lines[i]
+                    PanelRow(
+                        title = com.fetch.desktop.player.SubtitleLineSync.lineText(cue),
+                        detail = clock(cue.startMs / 1000.0),
+                        selected = i == nearest
+                    ) {
+                        val delay = com.fetch.desktop.player.SubtitleLineSync.delayFor(capturedMs, cue.startMs)
+                        mpv.changeSubtitleDelay(delay)
+                        extras.lineSyncAtMs = null
+                        mpv.pause(false)
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton("Cancel", onClick = {
+                extras.lineSyncAtMs = null
+                mpv.pause(false)
+            })
+        }
+    }
 }

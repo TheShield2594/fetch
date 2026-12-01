@@ -67,6 +67,7 @@ object MpvArgs {
         // Dialogue level when surround is mixed down.
         addAll(AudioExtras.mpvArgs(settings.extras))
         addAll(fitArgs(settings.videoFit))
+        if (settings.matchFrameRate) add("--video-sync=display-resample")
         settings.cacheMb?.let {
             add("--cache=yes")
             add("--demuxer-max-bytes=${it}MiB")

@@ -1,6 +1,8 @@
 package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
+import com.fetch.desktop.SettingsPage
+import com.fetch.desktop.data.givesStreams
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -179,12 +181,20 @@ private fun HomeContent(state: AppState) {
             ) {
                 if (!showHero) item(key = "top") { Spacer(Modifier.height(24.dp)) }
                 if (showHero) item(key = "hero") {
+                    // Nothing that can play yet (no addon that plays, no media server): the hero
+                    // says so instead of offering a red Play that would fail.
+                    val playback = if (state.activeAddons.any { it.givesStreams() } || state.servers.accounts.isNotEmpty()) {
+                        null
+                    } else {
+                        PlaybackBlocked(onSetUp = { state.navigate(Screen.Settings(SettingsPage.ADDONS)) })
+                    }
                     when (hero) {
                         is HeroSubject.Title -> Hero(
                             item = heroTitle ?: hero.preview,
                             height = heroHeight,
                             onPlay = { state.navigate(Screen.Detail(hero.preview, autoPlay = hero.preview.type != ContentType.SERIES)) },
                             onDetails = { state.navigate(Screen.Detail(hero.preview)) },
+                            blocked = playback,
                             mdbListRatings = state.mdbListRatings.forHero(hero.preview.imdbId ?: hero.preview.id, hero.preview.apiType)
                                 ?.takeIf { layout.homeRatings.showRatings },
                             mdbListOrder = settings.mdblist.enabledOrder(),
@@ -195,7 +205,8 @@ private fun HomeContent(state: AppState) {
                             entry = hero.entry,
                             height = heroHeight,
                             onPlay = { cwActions.onPlay(hero.entry) },
-                            onDetails = { cwActions.onDetails(hero.entry) }
+                            onDetails = { cwActions.onDetails(hero.entry) },
+                            blocked = playback
                         )
                         null -> Spacer(Modifier.height(heroHeight))
                     }
@@ -318,9 +329,29 @@ private fun HomeContent(state: AppState) {
     }
 }
 
+/** Why the hero can't offer Play, and what fixes it. */
+class PlaybackBlocked(val onSetUp: () -> Unit)
+
+/**
+ * In place of the red Play when nothing can play yet: a neutral, disabled pill that says why,
+ * then "Set up playback", the desktop's version of the TV's "Set up addons" recovery. Red is for
+ * an action that works.
+ */
+@Composable
+private fun CantPlayYet(blocked: PlaybackBlocked) {
+    PrimaryButton("Can't play yet", onClick = {}, enabled = false, icon = null, detail = tr("Fetch has nowhere to play from"))
+    SecondaryButton("Set up playback", onClick = blocked.onSetUp)
+}
+
 /** The hero for a Continue Watching entry: "Resume S2 E5" with the time left and a progress line. */
 @Composable
-private fun ResumeHero(entry: ProgressEntry, height: Dp, onPlay: () -> Unit, onDetails: () -> Unit) {
+private fun ResumeHero(
+    entry: ProgressEntry,
+    height: Dp,
+    onPlay: () -> Unit,
+    onDetails: () -> Unit,
+    blocked: PlaybackBlocked? = null
+) {
     Box(Modifier.fillMaxWidth().height(height)) {
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -335,6 +366,8 @@ private fun ResumeHero(entry: ProgressEntry, height: Dp, onPlay: () -> Unit, onD
                 val upcoming = com.fetch.desktop.data.WatchHistory.isUpcoming(entry, java.time.LocalDate.now())
                 if (upcoming) {
                     PrimaryButton("Details", onClick = onDetails, icon = FetchIcons.Info, detail = entry.nextUpBadge())
+                } else if (blocked != null) {
+                    CantPlayYet(blocked)
                 } else {
                     PrimaryButton(entry.playLabel(), onClick = onPlay, detail = remainingLabel(entry) ?: entry.nextUpBadge().takeIf { entry.upNext })
                 }
@@ -395,7 +428,9 @@ private fun Hero(
     /** Layout › Overall Ratings on Home. */
     showRatings: Boolean = true,
     /** Layout › Show full release date. */
-    fullReleaseDate: Boolean = false
+    fullReleaseDate: Boolean = false,
+    /** Set when nothing can play yet: the hero shows why, and the way to fix it, in place of Play. */
+    blocked: PlaybackBlocked? = null
 ) {
     Box(Modifier.fillMaxWidth().height(height)) {
         Crossfade(targetState = item, animationSpec = tween(300), label = "hero", modifier = Modifier.align(Alignment.BottomStart)) { shown ->
@@ -425,6 +460,9 @@ private fun Hero(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                     if (shown.type == ContentType.SERIES) {
                         PrimaryButton("Episodes", onClick = onDetails)
+                    } else if (blocked != null) {
+                        CantPlayYet(blocked)
+                        SecondaryButton("More info", onClick = onDetails, icon = FetchIcons.Info)
                     } else {
                         PrimaryButton("Play", onClick = onPlay)
                         SecondaryButton("More info", onClick = onDetails, icon = FetchIcons.Info)

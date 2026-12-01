@@ -75,20 +75,19 @@ export const parseIfMatch = (header: string | string[] | undefined): number | nu
 
 /**
  * Whether an `If-None-Match` header names `version`: any entity tag in its
- * comma-separated list, weak or strong, or `*` when a document exists
- * (version above 0). Undefined when the header is absent, so the caller reads
- * as usual.
+ * comma-separated list that is exactly this version's ETag, weak or strong
+ * (tags are opaque, so `"04"` is not `"4"`), or `*`, which always matches:
+ * the route answers every read with a representation, `{}` at version 0
+ * included. Undefined when the header is absent, so the caller reads as usual.
  */
 export const ifNoneMatchHits = (header: string | string[] | undefined, version: number): boolean | undefined => {
   if (header === undefined) return undefined;
   const value = Array.isArray(header) ? header.join(",") : header;
-  if (value.trim() === "*") return version > 0;
+  if (value.trim() === "*") return true;
+  const etag = etagFor(version);
   // Tags are quoted, so a comma inside one is not a separator.
-  const tags = value.match(/(?:W\/)?"[^"]*"|[^,\s]+/g) ?? [];
-  return tags.some((tag) => {
-    const match = /^(?:W\/)?"?(\d{1,9})"?$/.exec(tag.trim());
-    return match !== null && Number(match[1]) === version;
-  });
+  const tags = value.match(/(?:W\/)?"[^"]*"/g) ?? [];
+  return tags.some((tag) => tag.replace(/^W\//, "") === etag);
 };
 
 /**

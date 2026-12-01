@@ -58,6 +58,7 @@ class FetchWebsiteStore internal constructor(
     private val _firstSyncNotice = MutableStateFlow(readFirstSyncNotice())
     val firstSyncNotice: StateFlow<FirstSyncNotice?> = _firstSyncNotice.asStateFlow()
 
+    @Synchronized
     fun setFirstSyncNotice(notice: FirstSyncNotice) {
         prefs.edit {
             putString(KEY_FIRST_SYNC_PROFILE, notice.profileName).putInt(KEY_FIRST_SYNC_COUNT, notice.settingsReplaced)
@@ -65,7 +66,11 @@ class FetchWebsiteStore internal constructor(
         _firstSyncNotice.value = notice
     }
 
-    /** Clears [shown], the notice the screen showed; a newer one that replaced it stays. */
+    /**
+     * Clears [shown], the notice the screen showed; a newer one that replaced it stays. Synchronized
+     * with [setFirstSyncNotice], so a notice the sync writes between the check and the clear isn't lost.
+     */
+    @Synchronized
     fun dismissFirstSyncNotice(shown: FirstSyncNotice) {
         if (_firstSyncNotice.value != shown) return
         prefs.edit { remove(KEY_FIRST_SYNC_PROFILE).remove(KEY_FIRST_SYNC_COUNT) }

@@ -101,4 +101,14 @@ class MpvParityTest {
         assertEquals("theora", mpvVideoCodecName("theora"))
         assertNull(mpvVideoCodecName(null))
     }
+
+    @Test
+    fun aPassthroughListIsRecordedOnlyOnceMpvTookIt() {
+        assertEquals("ac3,eac3", nextAppliedSpdifCodecs(previous = null, requested = "ac3,eac3", applied = true))
+        // mpv wasn't up, or the update failed: the old list stays, so the next change retries.
+        assertNull(nextAppliedSpdifCodecs(previous = null, requested = "ac3,eac3", applied = false))
+        assertEquals("truehd", nextAppliedSpdifCodecs(previous = "truehd", requested = "ac3", applied = false))
+        // Retried once mpv takes it.
+        assertEquals("ac3", nextAppliedSpdifCodecs(previous = "truehd", requested = "ac3", applied = true))
+    }
 }

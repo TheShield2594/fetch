@@ -498,7 +498,7 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
     /**
      * Bluetooth A2DP/LE cannot carry encoded passthrough. Force a stereo PCM mix.
      * Mid-session route changes pass [reloadOutput] so AudioTrack follows the new device
-     * without restarting video.
+     * without restarting video. True when mpv took the channels and passthrough list.
      */
     fun applyBluetoothAudioRoute(
         isBluetooth: Boolean,
@@ -509,11 +509,11 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         downmix: Boolean = false,
         /** Force AC-3 transcoding: encode what isn't passed through to AC-3 ([mpvTranscodesToAc3]). */
         transcodeToAc3: Boolean = false
-    ) {
+    ): Boolean {
         ac3TranscodeOn = transcodeToAc3
-        if (!initialized) return
+        if (!initialized) return false
         val wasPaused = !isPlayingNow()
-        runCatching {
+        return runCatching {
             mpv.setPropertyString("audio-channels", MpvBluetoothAudioPolicy.audioChannels(isBluetooth || downmix))
             mpv.setPropertyString(
                 "audio-spdif",
@@ -528,7 +528,7 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
             }
         }.onFailure {
             Log.w(TAG, "Failed to apply bluetooth audio route on mpv (bt=$isBluetooth): ${it.message}")
-        }
+        }.isSuccess
     }
 
     private fun reloadAudioOutput() {

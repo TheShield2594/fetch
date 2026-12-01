@@ -127,15 +127,22 @@ internal fun PlayerRuntimeController.applyMpvAudioRoute(
     reloadOutput: Boolean = false
 ) {
     val spdif = mpvSpdifCodecsForCurrentRoute(isBluetooth)
-    mpvAppliedSpdifCodecs = spdif
-    view.applyBluetoothAudioRoute(
+    val applied = view.applyBluetoothAudioRoute(
         isBluetooth = isBluetooth,
         reloadOutput = reloadOutput,
         spdifCodecs = spdif,
         downmix = mpvDownmixSetting,
         transcodeToAc3 = mpvTranscodesToAc3(isBluetooth, mpvDownmixSetting, mpvForceOpticalPassthroughSetting)
     )
+    mpvAppliedSpdifCodecs = nextAppliedSpdifCodecs(mpvAppliedSpdifCodecs, spdif, applied)
 }
+
+/**
+ * The passthrough list mpv now has: [requested] once it took it, else what it had. A failed or
+ * early update (mpv not up yet) leaves the old value, so the next output change tries again.
+ */
+internal fun nextAppliedSpdifCodecs(previous: String?, requested: String, applied: Boolean): String? =
+    if (applied) requested else previous
 
 internal fun audioDelayMsToSeconds(delayMs: Int): Double {
     return delayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS) / 1000.0

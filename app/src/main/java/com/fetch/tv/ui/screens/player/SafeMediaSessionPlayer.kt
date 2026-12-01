@@ -176,15 +176,18 @@ internal class SafeMediaSessionPlayer(
         listeners.keys.toList().forEach { runCatching { it.onAvailableCommandsChanged(commands) } }
     }
 
+    // sessionCommandChange only ever lists Player.COMMAND_* constants; lint can't follow them
+    // through the list, so it would flag each one as an unknown command.
+    @android.annotation.SuppressLint("WrongConstant")
     private fun sessionCommands(base: Player.Commands, r: MediaSessionRoutes): Player.Commands {
         val change = sessionCommandChange(
             canSeekInItem = base.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
             hasNext = r.hasNext()
         )
-        return base.buildUpon()
-            .addAll(*change.added.toIntArray())
-            .removeAll(*change.removed.toIntArray())
-            .build()
+        val builder = base.buildUpon()
+        change.added.forEach { builder.add(it) }
+        change.removed.forEach { builder.remove(it) }
+        return builder.build()
     }
 }
 

@@ -144,8 +144,8 @@ class SafeMediaSessionPlayerTest {
         val rewritten = mockk<Player.Commands>(relaxed = true)
         val builder = mockk<Player.Commands.Builder>(relaxed = true)
         every { native.buildUpon() } returns builder
-        every { builder.addAll(*anyIntVararg()) } returns builder
-        every { builder.removeAll(*anyIntVararg()) } returns builder
+        every { builder.add(any()) } returns builder
+        every { builder.remove(any()) } returns builder
         every { builder.build() } returns rewritten
 
         registered.captured.onAvailableCommandsChanged(native)

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { defineConfig } from "vite";
@@ -75,11 +75,30 @@ const serviceProxy = {
   "^/addon(?:[/?]|$)": { target: process.env.FETCH_ADDON_UPSTREAM || "http://localhost:7001", xfwd: true },
 };
 
+/*
+ * public/theme-init.js inlined into index.html. It has to run before the first
+ * paint (it picks the page's background colour), and as its own file it was a
+ * request the first paint waited on: on a phone, a round trip spent before
+ * anything showed. Inlined, it costs nothing extra; the CSP allows it by hash
+ * (scripts/csp.mjs hashes every inline script in the built page). The file
+ * stays the one source.
+ */
+const inlineThemeInit = {
+  name: "fetch-inline-theme-init",
+  transformIndexHtml(html: string) {
+    const tag = '<script src="/theme-init.js"></script>';
+    if (!html.includes(tag)) return html;
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "public/theme-init.js"), "utf8");
+    return html.replace(tag, () => `<script>\n${source.trim()}\n</script>`);
+  },
+};
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version)
   },
   plugins: [
+    inlineThemeInit,
     react(),
     VitePWA({
       registerType: "prompt",

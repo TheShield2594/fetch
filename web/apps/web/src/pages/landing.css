@@ -301,7 +301,8 @@
   max-width: 56ch;
 }
 
-.landing-forgot summary {
+.landing-forgot summary,
+.landing-forgot-summary {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -371,8 +372,14 @@
 /* The time leads the label, a step brighter than the title, as in a guide. */
 .landing-row-label {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: calc(var(--landing-label-h) * 1.4);
+  gap: calc(var(--landing-label-h) * 0.8) calc(var(--landing-label-h) * 1.4);
+  max-width: 100%;
+}
+
+.landing-row-dots {
+  max-width: 100%;
 }
 
 .landing-row-time {
@@ -836,7 +843,8 @@
 
   /* A link's subtitle is extra on a phone; the unconfigured invite tile's is its only
      instruction, so that one stays. */
-  a.landing-alt .landing-alt-sub {
+  a.landing-alt .landing-alt-sub,
+  .landing-alt-sub.is-link-sub {
     display: none;
   }
 

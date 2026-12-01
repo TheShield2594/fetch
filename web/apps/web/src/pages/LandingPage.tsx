@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -12,6 +13,7 @@ import { api, isTotpChallenge, runtimeConfig } from "../api";
 import { BrandMark } from "../components/BrandMark";
 import { DOT_RADIUS } from "../components/dotMatrix";
 import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
+import { clearBootLanding } from "../utils/bootLanding";
 import { handOffWithTransition } from "../utils/viewTransition";
 import {
   DotDisplay,
@@ -22,7 +24,6 @@ import {
   usePrefersReducedMotion,
   useRowEntrance,
 } from "./LandingDisplay";
-import "./landing.css";
 
 /*
  * The signed-out front page: what a stranger, or a friend whose session ran
@@ -612,6 +613,8 @@ export function LandingPage({
   const onKeyDown = useRowNavigation();
   const reduced = usePrefersReducedMotion();
   useRowEntrance(rootRef, reduced);
+  // Takes over from index.html's static first screen before this paints.
+  useLayoutEffect(clearBootLanding, []);
 
   useEffect(() => {
     document.title = "Fetch: movies & shows, on your TV";

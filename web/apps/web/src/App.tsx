@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { clearBootLanding } from "./utils/bootLanding";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Search } from "lucide-react";
 import { api, inviteCodeFromPath, type Profile, runtimeConfig } from "./api";
@@ -144,6 +145,17 @@ export function App() {
     () => !runtimeConfig.hasSession() || inviteCodeFromPath(location.pathname) !== null || shouldResumeSetup()
   );
   const [needsProfile, setNeedsProfile] = useState(() => !runtimeConfig.getProfileId());
+  // index.html paints the front page's first screen for a signed-out visitor
+  // at `/` before this runs; anything other than the front page clears it.
+  const showsLanding =
+    needsSetup &&
+    location.pathname === "/" &&
+    !runtimeConfig.hasSession() &&
+    !runtimeConfig.getLegacyApiToken() &&
+    !shouldResumeSetup();
+  useLayoutEffect(() => {
+    if (!showsLanding) clearBootLanding();
+  }, [showsLanding]);
   const { theme, setTheme } = useTheme();
   const { open: paletteOpen, setOpen: setPaletteOpen } = useCommandPalette();
   // Open from `lg` up until someone unpins it; see `initialPinned`.

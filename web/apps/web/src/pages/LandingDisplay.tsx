@@ -348,6 +348,13 @@ export function TravellingRing({ rootRef }: { rootRef: RefObject<HTMLElement | n
       }
     };
     const onMove = () => place(true);
+    // A tile that was still sliding in when focus reached it: follow it to
+    // where it settled.
+    const onSettled = (event: Event) => {
+      const target = event.target instanceof Node ? event.target : null;
+      if (current && target && (target === current || target.contains(current))) place(true);
+    };
+    root.addEventListener("transitionend", onSettled);
     // Layout settling under the ring (a web font arriving, a row wrapping)
     // moves the tile without any event; follow it.
     const layout = new ResizeObserver(() => place(true));
@@ -365,6 +372,7 @@ export function TravellingRing({ rootRef }: { rootRef: RefObject<HTMLElement | n
     }
     return () => {
       layout.disconnect();
+      root.removeEventListener("transitionend", onSettled);
       delete root.dataset.ring;
       root.removeEventListener("focusin", onFocusIn);
       root.removeEventListener("focusout", onFocusOut);

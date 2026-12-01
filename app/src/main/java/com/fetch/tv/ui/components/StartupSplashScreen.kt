@@ -39,7 +39,7 @@ fun StartupSplashScreen(
     val avatarColor = remember(profileColorHex) {
         profileColorHex?.let {
             runCatching { Color(it.toColorInt()) }.getOrNull()
-        } ?: FetchPrimitives.blue500
+        } ?: FetchPrimitives.profileNeutral
     }
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {

@@ -24,9 +24,9 @@ import com.fetch.tv.ui.theme.FetchTheme
 /**
  * Fetch's chip: a filter or a choice in a row of options (search type filters, source filters,
  * genres). It draws exactly as the Sources screen's addon chips do, so chips look the same on the
- * detail page, in Search and on Sources: a card fill with a hairline edge at rest, the neutral
- * Highlight pair when focused or selected, and the focus ring. Selection is also announced, so it
- * never rests on colour alone.
+ * detail page, in Search and on Sources: a card fill with a hairline edge at rest, a light wash
+ * with a white edge when selected, and the white Highlight fill and the ring only when focused, so
+ * the current choice and the chip the remote is on never look alike. Selection is also announced.
  */
 @Composable
 fun FetchChip(
@@ -74,7 +74,13 @@ internal fun FetchChipSurface(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val shape = FetchTheme.shapes.chip
-    val textColor = if (isFocused || selected) FetchTheme.colors.OnHighlight else FetchTheme.colors.TextSecondary
+    // Focus alone fills the chip white. A selected chip at rest is a light wash with white text
+    // and a white edge, so the current filter and the chip the remote is on never look alike.
+    val textColor = when {
+        isFocused -> FetchTheme.colors.OnHighlight
+        selected -> FetchTheme.colors.OnSelectedContainer
+        else -> FetchTheme.colors.TextSecondary
+    }
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -89,7 +95,7 @@ internal fun FetchChipSurface(
         colors = FilterChipDefaults.colors(
             containerColor = FetchTheme.colors.BackgroundCard,
             focusedContainerColor = FetchTheme.colors.Highlight,
-            selectedContainerColor = FetchTheme.colors.Highlight,
+            selectedContainerColor = FetchTheme.colors.SelectedContainer,
             focusedSelectedContainerColor = FetchTheme.colors.Highlight,
             contentColor = textColor,
             focusedContentColor = textColor,
@@ -100,7 +106,7 @@ internal fun FetchChipSurface(
             border = FetchFocusSpec.restingBorder(shape),
             focusedBorder = FetchFocusSpec.border(shape, FetchTheme.colors.Highlight),
             selectedBorder = Border(
-                border = BorderStroke(FetchTheme.strokes.hairline, FetchTheme.colors.Primary),
+                border = BorderStroke(FetchTheme.strokes.medium, FetchTheme.colors.OnSelectedContainer),
                 shape = shape
             ),
             focusedSelectedBorder = FetchFocusSpec.border(shape, FetchTheme.colors.Highlight)

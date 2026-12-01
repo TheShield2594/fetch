@@ -326,7 +326,7 @@ fun ProfileSelectionScreen(
             }
         }
     }
-    var focusedAvatarColor by remember { mutableStateOf(FetchPrimitives.blue500) }
+    var focusedAvatarColor by remember { mutableStateOf(FetchPrimitives.profileNeutral) }
     var focusedProfileId by remember { mutableStateOf<Int?>(null) }
     var showCreateProfile by remember { mutableStateOf(false) }
     var longPressedProfile by remember { mutableStateOf<UserProfile?>(null) }
@@ -1850,7 +1850,7 @@ private fun ProfileCard(
 
 private fun parseProfileColor(colorHex: String): Color {
     return runCatching { Color(colorHex.toColorInt()) }
-        .getOrDefault(FetchPrimitives.blue500)
+        .getOrDefault(FetchPrimitives.profileNeutral)
 }
 
 @Composable

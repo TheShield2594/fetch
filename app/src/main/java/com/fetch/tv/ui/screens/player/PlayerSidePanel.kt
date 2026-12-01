@@ -140,6 +140,8 @@ internal fun PlayerPanelHeader(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     closeModifier: Modifier = Modifier,
+    /** The Close button's text; each panel keeps its own string, so its translations stand. */
+    closeLabel: String = stringResource(R.string.sources_close),
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
@@ -152,7 +154,7 @@ internal fun PlayerPanelHeader(
         PlayerPanelTitle(text = title, modifier = Modifier.weight(1f))
         actions()
         DialogButton(
-            text = stringResource(R.string.sources_close),
+            text = closeLabel,
             onClick = onClose,
             isPrimary = false,
             modifier = closeModifier

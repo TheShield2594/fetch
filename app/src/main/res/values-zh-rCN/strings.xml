@@ -1216,6 +1216,7 @@
     <string name="sources_playing">播放中</string>
     <string name="sources_no_streams">找不到流</string>
 
+    <string name="episodes_panel_close">关闭</string>
     <string name="episodes_panel_back">返回</string>
     <string name="episodes_panel_no_streams">找不到流</string>
     <string name="episodes_panel_no_episodes">没有可用的剧集</string>

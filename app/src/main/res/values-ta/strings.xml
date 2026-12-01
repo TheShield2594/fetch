@@ -975,6 +975,7 @@
     <string name="sources_no_streams">ஸ்ட்ரீம்கள் எதுவும் கிடைக்கவில்லை</string>
 
     <!-- EpisodesSidePanel -->
+    <string name="episodes_panel_close">மூடு</string>
     <string name="episodes_panel_back">பின்செல்</string>
     <string name="episodes_panel_no_streams">ஸ்ட்ரீம்கள் எதுவும் கிடைக்கவில்லை</string>
     <string name="episodes_panel_no_episodes">எபிசோடுகள் எதுவும் இல்லை</string>

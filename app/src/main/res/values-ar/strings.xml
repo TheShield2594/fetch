@@ -1021,6 +1021,7 @@
     <string name="sources_no_streams">لم يتم العثور على نتائج</string>
 
     <!-- EpisodesSidePanel -->
+    <string name="episodes_panel_close">إغلاق</string>
     <string name="episodes_panel_back">رجوع</string>
     <string name="episodes_panel_no_streams">لم يتم العثور على نتائج</string>
     <string name="episodes_panel_no_episodes">لا توجد حلقات متاحة</string>

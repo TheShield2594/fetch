@@ -1027,6 +1027,7 @@
     <string name="sources_close">Mbyll</string>
     <string name="sources_playing">Duke luajtur</string>
     <string name="sources_no_streams">Nuk u gjetën transmetime</string>
+    <string name="episodes_panel_close">Mbyll</string>
     <string name="episodes_panel_back">Kthehu</string>
     <string name="episodes_panel_no_streams">Nuk u gjetën transmetime</string>
     <string name="episodes_panel_no_episodes">Nuk ka episode të disponueshme</string>

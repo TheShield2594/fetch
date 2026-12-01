@@ -1222,6 +1222,7 @@
   <string name="sources_playing">Παίζει</string>
   <string name="sources_no_streams">Δεν βρέθηκαν ροές</string>
   <!-- EpisodesSidePanel -->
+  <string name="episodes_panel_close">Κλείσιμο</string>
   <string name="episodes_panel_back">Πίσω</string>
   <string name="episodes_panel_no_streams">Δεν βρέθηκαν ροές</string>
   <string name="episodes_panel_no_episodes">Δεν υπάρχουν διαθέσιμα επεισόδια</string>

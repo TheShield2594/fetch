@@ -978,6 +978,7 @@
     <string name="sources_no_streams">Nenašli sa žiadne streamy</string>
 
     
+    <string name="episodes_panel_close">Zavrieť</string>
     <string name="episodes_panel_back">Späť</string>
     <string name="episodes_panel_no_streams">Nenašli sa žiadne streamy</string>
     <string name="episodes_panel_no_episodes">Žiadne epizódy nie sú dostupné</string>

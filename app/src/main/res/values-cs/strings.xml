@@ -1025,6 +1025,7 @@
     <string name="sources_playing">Přehrává se</string>
     <string name="sources_no_streams">Nenalezeny žádné streamy</string>
 
+    <string name="episodes_panel_close">Zavřít</string>
     <string name="episodes_panel_back">Zpět</string>
     <string name="episodes_panel_no_streams">Nenalezeny žádné streamy</string>
     <string name="episodes_panel_no_episodes">Žádné dostupné epizody</string>

@@ -1187,6 +1187,7 @@
     <string name="sources_playing">Assistindo</string>
     <string name="sources_no_streams">Nenhuma fonte disponível</string>
 
+    <string name="episodes_panel_close">Fechar</string>
     <string name="episodes_panel_back">Voltar</string>
     <string name="episodes_panel_no_streams">Fontes não encontradas</string>
     <string name="episodes_panel_no_episodes">Nenhum episódio disponível</string>

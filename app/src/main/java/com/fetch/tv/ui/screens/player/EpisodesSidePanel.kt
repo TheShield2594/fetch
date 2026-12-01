@@ -128,7 +128,8 @@ internal fun EpisodesSidePanel(
     Column(modifier = modifier.fillMaxSize()) {
         PlayerPanelHeader(
             title = if (uiState.showEpisodeStreams) stringResource(R.string.episodes_panel_streams_title) else stringResource(R.string.episodes_panel_title),
-            onClose = onClose
+            onClose = onClose,
+            closeLabel = stringResource(R.string.episodes_panel_close)
         )
 
         if (uiState.showEpisodeStreams) {

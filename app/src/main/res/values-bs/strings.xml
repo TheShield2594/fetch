@@ -721,6 +721,7 @@
     <string name="sources_no_streams">Streamovi nisu pronađeni</string>
 
     <!-- EpisodesSidePanel -->
+    <string name="episodes_panel_close">Zatvori</string>
     <string name="episodes_panel_back">Nazad</string>
     <string name="episodes_panel_no_streams">Streamovi nisu pronađeni</string>
     <string name="episodes_panel_no_episodes">Nema dostupnih epizoda</string>

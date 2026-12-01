@@ -621,6 +621,7 @@
     <string name="sources_no_streams">Ingen strømmer funnet</string>
 
     <!-- EpisodesSidePanel -->
+    <string name="episodes_panel_close">Lukk</string>
     <string name="episodes_panel_back">Tilbake</string>
     <string name="episodes_panel_no_streams">Ingen strømmer funnet</string>
     <string name="episodes_panel_no_episodes">Ingen episoder tilgjengelig</string>

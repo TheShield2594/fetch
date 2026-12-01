@@ -1157,6 +1157,7 @@
     <string name="sources_playing">Wordt afgespeeld</string>
     <string name="sources_no_streams">Geen streams gevonden</string>
 
+    <string name="episodes_panel_close">Sluiten</string>
     <string name="episodes_panel_back">Terug</string>
     <string name="episodes_panel_no_streams">Geen streams gevonden</string>
     <string name="episodes_panel_no_episodes">Geen afleveringen beschikbaar</string>

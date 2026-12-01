@@ -562,6 +562,7 @@
     <string name="sources_no_streams">Inga strömmar hittades</string>
 
     <!-- EpisodesSidePanel -->
+    <string name="episodes_panel_close">Stäng</string>
     <string name="episodes_panel_back">Tillbaka</string>
     <string name="episodes_panel_no_streams">Inga strömmar hittades</string>
     <string name="episodes_panel_no_episodes">Inga avsnitt tillgängliga</string>

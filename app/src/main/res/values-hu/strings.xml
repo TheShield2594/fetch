@@ -1293,6 +1293,7 @@
     <string name="sources_playing">Lejátszás alatt</string>
     <string name="sources_no_streams">Nem található forrás</string>
 
+    <string name="episodes_panel_close">Bezárás</string>
     <string name="episodes_panel_back">Vissza</string>
     <string name="episodes_panel_no_streams">Nem található forrás</string>
     <string name="episodes_panel_no_episodes">Nincsenek elérhető részek</string>

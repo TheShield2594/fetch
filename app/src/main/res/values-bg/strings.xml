@@ -1012,6 +1012,7 @@
     <string name="sources_playing">Възпроизвежда се</string>
     <string name="sources_no_streams">Не са намерени потоци</string>
 
+    <string name="episodes_panel_close">Затвори</string>
     <string name="episodes_panel_back">Назад</string>
     <string name="episodes_panel_no_streams">Не са намерени потоци</string>
     <string name="episodes_panel_no_episodes">Няма налични епизоди</string>

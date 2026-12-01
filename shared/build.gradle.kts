@@ -30,6 +30,8 @@ dependencies {
     api(libs.retrofit.moshi)
     api(libs.moshi)
     ksp(libs.moshi.codegen)
+    // Badge and auto-play patterns are matched in linear time; see RegexGuard.
+    implementation(libs.re2j)
 
     testImplementation("junit:junit:4.13.2")
 }

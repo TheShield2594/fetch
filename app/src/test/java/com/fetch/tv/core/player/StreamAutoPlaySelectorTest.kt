@@ -6,6 +6,7 @@ import com.fetch.tv.domain.model.AddonStreams
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.StreamBehaviorHints
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -295,8 +296,10 @@ class StreamAutoPlaySelectorTest {
     }
 
     @Test
-    fun `regex mode keeps a lookahead after a word positional`() {
-        // "extras" comes before 1080p, so the pattern matches; it must not become a global exclusion.
+    fun `regex mode refuses a lookahead after other text rather than guessing`() {
+        // Patterns run in linear time (#1025), and RE2 has no lookaround: a leading lookahead is
+        // checked separately, but one after other text can't be, so the pattern isn't used and
+        // auto-play leaves the choice to the list (the settings say why when it is entered).
         val extrasBefore = stream(addonName = "AddonA", url = "https://example.com/a.m3u8", name = "Extras 1080p")
 
         val selected = StreamAutoPlaySelector.selectAutoPlayStream(
@@ -307,7 +310,8 @@ class StreamAutoPlaySelectorTest {
             selectedAddons = emptySet()
         )
 
-        assertEquals(extrasBefore, selected)
+        assertNull(selected)
+        assertFalse(StreamAutoPlayPolicy.isRegexSelectionConfigured("1080p(?!.*(extras))"))
     }
 
     private fun stream(

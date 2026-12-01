@@ -1,44 +1,57 @@
 package com.fetch.tv.core.streams
 
+import com.fetch.tv.core.player.AutoPlayPattern
 import com.fetch.tv.domain.model.Stream
-import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RegexGuardTest {
-    // Polynomial backtracking (~n^30 ways to place the a's before the missing "x" fails it). The
-    // classic (a+)+$ is no use here: the JDK memoises that shape and answers it at once.
-    private val runaway = "(.*a){30}x"
-    private val longInput = "a".repeat(40) + "!"
+    // Shapes that backtrack catastrophically in java.util.regex. Under RE2 every one is linear.
+    private val runaways = listOf("(a+)+\$", "(a|aa)+\$", "(.*a){30}x", "(a|a?)+b", "((ab)*)+c")
+    private val longNearMiss = "a".repeat(5_000) + "!"
 
     @Test
-    fun `a normal match answers as usual`() {
-        val matcher = Pattern.compile("dolby\\s*vision", Pattern.CASE_INSENSITIVE).matcher("")
-        assertEquals(true, RegexGuard.find(matcher, "Movie.2024.2160p.Dolby Vision.mkv"))
-        assertEquals(false, RegexGuard.find(matcher, "Movie.2024.1080p.mkv"))
+    fun `patterns that run away in a backtracking engine finish at once`() {
+        for (pattern in runaways) {
+            val regex = RegexGuard.compile(pattern)
+            assertNotNull(pattern, regex)
+            val started = System.nanoTime()
+            assertFalse(pattern, regex!!.containsMatchIn(longNearMiss))
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000
+            assertTrue("$pattern took ${elapsedMs}ms", elapsedMs < 1_000)
+        }
     }
 
     @Test
-    fun `runaway backtracking gives up within its budget instead of hanging`() {
-        val started = System.nanoTime()
-        val result = RegexGuard.find(Pattern.compile(runaway).matcher(""), longInput, budgetNanos = 20_000_000L)
-        val elapsedMs = (System.nanoTime() - started) / 1_000_000
-
-        assertNull(result)
-        assertTrue("took ${elapsedMs}ms", elapsedMs < 2_000)
-        assertNull(RegexGuard.containsMatchIn(Regex(runaway), longInput, budgetNanos = 20_000_000L))
+    fun `ordinary badge patterns match as before`() {
+        val dv = RegexGuard.compile("(?i)\\b(?:dv|dovi|dolby[ ._-]?vision)\\b")!!
+        assertTrue(dv.containsMatchIn("Movie.2024.2160p.Dolby Vision.mkv"))
+        assertTrue(dv.containsMatchIn("Movie 2024 DV HDR10"))
+        assertFalse(dv.containsMatchIn("Movie.2024.1080p.mkv"))
+        assertTrue(RegexGuard.compile("2160p|4k", ignoreCase = true)!!.containsMatchIn("Movie 4K"))
     }
 
     @Test
-    fun `a badge pattern shaped to run away is refused and the others still match`() {
+    fun `refuses what RE2 can't run, and what is too long`() {
+        assertNull(RegexGuard.compile("(?<![A-Za-z])ts"))
+        assertNull(RegexGuard.compile("(a)\\1"))
+        assertNull(RegexGuard.compile("a".repeat(RegexGuard.MAX_PATTERN_LENGTH + 1)))
+        assertNull(RegexGuard.compile("  "))
+    }
+
+    @Test
+    fun `badge filters RE2 can't compile are skipped and the others still match`() {
         val rules = StreamBadgeRules(
             imports = listOf(
                 StreamBadgeImport(
                     sourceUrl = "https://example.com/badges.json",
                     filters = listOf(
-                        StreamBadgeFilter(id = "bad", name = "Bad", pattern = runaway, isEnabled = true),
+                        StreamBadgeFilter(id = "look", name = "Look", pattern = "(?<!x)HDR", isEnabled = true),
+                        StreamBadgeFilter(id = "bad", name = "Bad", pattern = "(a|aa)+\$", isEnabled = true),
                         StreamBadgeFilter(id = "hdr", name = "HDR", pattern = "(?i)hdr", isEnabled = true),
                     ),
                     isActive = true,
@@ -47,8 +60,8 @@ class RegexGuardTest {
         )
         val filters = StreamBadgeMatcher.compile(rules)
         val stream = Stream(
-            name = longInput,
-            title = "HDR $longInput",
+            name = longNearMiss,
+            title = "HDR $longNearMiss",
             description = null,
             url = "https://example.com/movie.mkv",
             ytId = null,
@@ -60,51 +73,56 @@ class RegexGuardTest {
             addonLogo = null
         )
 
-        // Refused before compiling, which is what protects Android: its native regex engine never
-        // reads the deadline-guarded input, so the time budget can't stop it there.
-        assertEquals(listOf("HDR"), filters.map { it.name })
+        assertEquals(listOf("Bad", "HDR"), filters.map { it.name })
+        val started = System.nanoTime()
         assertEquals(listOf("HDR"), StreamBadgeMatcher.matchedNames(stream, filters))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 2_000)
     }
 
     @Test
-    fun `refuses a pattern longer than the cap`() {
-        val rules = StreamBadgeRules(
-            imports = listOf(
-                StreamBadgeImport(
-                    sourceUrl = "https://example.com/badges.json",
-                    filters = listOf(
-                        StreamBadgeFilter(id = "long", name = "Long", pattern = "a".repeat(RegexGuard.MAX_PATTERN_LENGTH + 1), isEnabled = true),
-                    ),
-                    isActive = true,
-                )
-            )
-        )
-        assertTrue(StreamBadgeMatcher.compile(rules).isEmpty())
+    fun `auto-play presets keep working without lookahead support`() {
+        val noCam = AutoPlayPattern.compile("^(?!.*\\b(cam|hdcam|ts|telesync)\\b).*\$")!!
+        assertTrue(noCam.matches("Movie 2024 1080p WEB-DL"))
+        assertFalse(noCam.matches("Movie 2024 HDCAM"))
+        assertFalse(noCam.matches("Movie.2024.TS.x264"))
+        // A word inside another word isn't excluded, as \b wouldn't have.
+        assertTrue(noCam.matches("Movie 2024 tsunami edition"))
+        // The whole text, not only its first line.
+        assertFalse(noCam.matches("Movie 2024\nCAM"))
+
+        val noHdr = AutoPlayPattern.compile("(?is)^(?!.*\\b(hdr|hdr10|dv|dolby|vision|hevc|remux|2160p)\\b).+\$")!!
+        assertTrue(noHdr.matches("Movie 1080p x264"))
+        assertFalse(noHdr.matches("Movie 2160p HDR10"))
     }
 
     @Test
-    fun `spots repetition nested around an unbounded quantifier`() {
-        for (bad in listOf("(a+)+", "(a+)+\$", "(.*a){30}x", "((ab)*)+", "(?:\\w+\\s?)*\$", "(x[a-z]*){2,}")) {
-            assertTrue(bad, RegexGuard.hasNestedRepetition(bad))
-        }
+    fun `auto-play refuses other lookaround and runs a runaway shape in linear time`() {
+        assertNull(AutoPlayPattern.compile("1080p(?!.*cam)"))
+        assertNull(AutoPlayPattern.compile("   "))
+        assertNull(AutoPlayPattern.compile("^.*\$"))
+        val runaway = AutoPlayPattern.compile("(a|aa)+\$")!!
+        val started = System.nanoTime()
+        assertFalse(runaway.matches(longNearMiss))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_000)
+        assertTrue(AutoPlayPattern.compile("2160p.*REMUX")!!.matches("Movie 2160p UHD BluRay REMUX"))
     }
 
     @Test
-    fun `leaves ordinary badge and auto-play patterns alone`() {
-        val fine = listOf(
-            "^(?!.*\\b(cam|ts|hdcam)\\b).*\$",
-            "(?i)\\b(?:dv|dovi|dolby[ ._-]?vision)\\b",
-            "(?i)2160p|4k",
-            "(?:hdr10\\+|hdr10plus)",
-            "(a+)?",
-            "(\\d{3,4}p)+",
-            "[(+*]{2}",
-            "\\Q(a+)+\\E",
-            "(?i)\\bWEB[ .-]?DL\\b.*",
-        )
-        for (pattern in fine) {
-            assertTrue(pattern, !RegexGuard.hasNestedRepetition(pattern))
-            assertTrue(pattern, RegexGuard.isAcceptable(pattern))
-        }
+    fun `leading lookaheads of any shape are checked exactly, after flags too`() {
+        val nested = AutoPlayPattern.compile("^(?!.*(a(b|c))).*")!!
+        assertFalse(nested.matches("Movie abc 1080p"))
+        assertTrue(nested.matches("Movie 1080p"))
+
+        val wordsAnyLine = AutoPlayPattern.compile("^(?!.*(hdr10+)).*")!!
+        assertFalse(wordsAnyLine.matches("Movie\nHDR10+"))
+        assertTrue(wordsAnyLine.matches("Movie SDR"))
+
+        val mustHave = AutoPlayPattern.compile("(?i)^(?=.*2160p)(?!.*cam).*remux")!!
+        assertTrue(mustHave.matches("Movie 2160p UHD REMUX"))
+        assertFalse(mustHave.matches("Movie 1080p REMUX"))
+        assertFalse(mustHave.matches("Movie 2160p CAM REMUX"))
+
+        // A lookahead's own parentheses and classes don't end it early.
+        assertNotNull(AutoPlayPattern.compile("^(?![^)]*\\)x).*"))
     }
 }

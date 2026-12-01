@@ -57,8 +57,11 @@ junit = "4.13.2"
 orgJson = "20240303"
 mockk = "1.13.12"
 robolectric = "4.17"
+# Linear-time regex for user- and third-party-authored patterns (badges, auto-play): #1025.
+re2j = "1.8"
 
 [libraries]
+re2j = { group = "com.google.re2j", name = "re2j", version.ref = "re2j" }
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }

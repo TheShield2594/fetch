@@ -17,9 +17,7 @@ object StreamAutoPlayPolicy {
         }
     }
 
-    fun isRegexSelectionConfigured(regexPattern: String): Boolean {
-        val pattern = regexPattern.trim()
-        if (pattern.isEmpty() || !pattern.any { it.isLetterOrDigit() }) return false
-        return runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.isSuccess
-    }
+    /** Whether the pattern is one auto-play can run: the same compile it matches with. */
+    fun isRegexSelectionConfigured(regexPattern: String): Boolean =
+        AutoPlayPattern.compile(regexPattern) != null
 }

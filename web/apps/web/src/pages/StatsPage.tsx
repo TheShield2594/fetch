@@ -328,7 +328,7 @@ export function StatsPage() {
 
         {historyYearsFailed && (
           <p role="status" className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
-            Couldn&apos;t check for older years with history; only recent years are listed.
+            Couldn&apos;t check for older years with history, so some may be missing.
             <button
               type="button"
               className="font-medium text-accent-text underline-offset-2 hover:underline"

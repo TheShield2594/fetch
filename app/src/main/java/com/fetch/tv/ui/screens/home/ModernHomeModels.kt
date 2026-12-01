@@ -26,6 +26,7 @@ import com.fetch.tv.ui.util.formatHeroRuntime
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.R
 import com.fetch.tv.ui.components.formatContinueWatchingProgressLabel
+import com.fetch.tv.ui.components.continueWatchingRemainingMs
 import com.fetch.tv.ui.util.StableList
 import com.fetch.tv.ui.util.StableMap
 import com.fetch.tv.ui.util.StableSet
@@ -408,6 +409,7 @@ internal fun buildContinueWatchingItem(
                     context.getString(R.string.detail_btn_resume)
                 },
                 resumeTimeLeftText = timeLeft,
+                resumeRemainingMs = timeLeft?.let { continueWatchingRemainingMs(item.progress) },
                 resumeProgressFraction = item.progress.progressPercentage
                     .takeIf { it > 0f && !item.progress.isCompleted() },
                 bestMatchKey = com.fetch.tv.data.local.BestMatchCacheDataStore.contentKey(

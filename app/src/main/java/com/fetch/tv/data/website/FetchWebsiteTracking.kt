@@ -383,10 +383,13 @@ internal class FetchWebsiteListManager(
     private val client: FetchWebsiteClient
 ) : TrackingListManager {
     // Website lists belong to the profile and are never shared, so there is one privacy.
-    override val capabilities = TrackingListManagementCapabilities(privacyOptions = listOf(LibraryListPrivacy.PRIVATE))
+    override val capabilities = TrackingListManagementCapabilities(
+        privacyOptions = listOf(LibraryListPrivacy.PRIVATE),
+        supportsDescription = true
+    )
 
     override suspend fun createList(name: String, description: String?, privacy: LibraryListPrivacy) {
-        val created = repository.asProfile(repository.activeSlot()) { profileId, token -> client.createList(profileId, token, name.trim()) }
+        val created = repository.asProfile(repository.activeSlot()) { profileId, token -> client.createList(profileId, token, name.trim(), description) }
             ?: throw IllegalStateException("Sign in to the Fetch website first")
         repository.mutate { it.copy(lists = it.lists + created, listItems = it.listItems + (created.id to emptyList())) }
         repository.refresh(TrackingRefreshIntent.USER_INITIATED)
@@ -394,10 +397,12 @@ internal class FetchWebsiteListManager(
 
     override suspend fun updateList(key: String, name: String, description: String?, privacy: LibraryListPrivacy) {
         val listId = fetchWebsiteListId(key) ?: throw IllegalArgumentException("Not a Fetch website list")
-        repository.asProfile(repository.activeSlot()) { profileId, token -> client.renameList(profileId, token, listId, name.trim()) }
-            ?: throw IllegalStateException("Sign in to the Fetch website first")
+        repository.asProfile(repository.activeSlot()) { profileId, token ->
+            client.updateList(profileId, token, listId, name.trim(), description)
+        } ?: throw IllegalStateException("Sign in to the Fetch website first")
+        val saved = websiteListDescription(description)?.ifEmpty { null }
         repository.mutate { snapshot ->
-            snapshot.copy(lists = snapshot.lists.map { if (it.id == listId) it.copy(name = name.trim()) else it })
+            snapshot.copy(lists = snapshot.lists.map { if (it.id == listId) it.copy(name = name.trim(), description = saved) else it })
         }
         repository.refresh(TrackingRefreshIntent.USER_INITIATED)
     }

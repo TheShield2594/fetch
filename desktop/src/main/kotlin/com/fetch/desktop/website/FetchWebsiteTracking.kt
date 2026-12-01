@@ -24,6 +24,7 @@ import com.fetch.tv.data.website.fetchWebsiteContentId
 import com.fetch.tv.data.website.fetchWebsiteItemType
 import com.fetch.tv.data.website.fetchWebsiteListId
 import com.fetch.tv.data.website.fetchWebsiteListKey
+import com.fetch.tv.data.website.websiteListDescription
 import com.fetch.tv.data.website.fetchWebsitePlaybackBody
 import com.fetch.tv.data.website.isFetchWebsiteImdbId
 import com.fetch.tv.data.website.playbackIdsFor
@@ -215,6 +216,7 @@ object FetchWebsiteLibrary {
                     .filter { tab.key in it.listKeys }
                     .sortedBy { it.listRanks[tab.key] ?: Int.MAX_VALUE }
                     .map(::toEntry),
+                description = tab.description,
                 // The profile's watchlist and collection stay; its own lists are renamed and deleted here.
                 editable = kinds[tab.key] == "custom",
                 types = setOf("movie", "series")
@@ -486,16 +488,18 @@ class FetchWebsiteTracker(
     }
 
     /** Makes a list of the profile's own on the website. */
-    suspend fun createList(name: String) {
-        val created = asProfile { id, token -> createList(id, token, name.trim()) } ?: throw IllegalStateException(SIGN_IN_FIRST)
+    suspend fun createList(name: String, description: String? = null) {
+        val created = asProfile { id, token -> createList(id, token, name.trim(), description) } ?: throw IllegalStateException(SIGN_IN_FIRST)
         mutate { it.copy(lists = it.lists + created, listItems = it.listItems + (created.id to emptyList())) }
         refresh(force = true)
     }
 
-    suspend fun renameList(key: String, name: String) {
+    /** Renames one of the profile's lists and sets its description (null or blank clears it). */
+    suspend fun updateList(key: String, name: String, description: String?) {
         val listId = fetchWebsiteListId(key) ?: throw IllegalArgumentException("Not a Fetch website list")
-        asProfile { id, token -> renameList(id, token, listId, name.trim()) } ?: throw IllegalStateException(SIGN_IN_FIRST)
-        mutate { s -> s.copy(lists = s.lists.map { if (it.id == listId) it.copy(name = name.trim()) else it }) }
+        asProfile { id, token -> updateList(id, token, listId, name.trim(), description) } ?: throw IllegalStateException(SIGN_IN_FIRST)
+        val saved = websiteListDescription(description)?.ifEmpty { null }
+        mutate { s -> s.copy(lists = s.lists.map { if (it.id == listId) it.copy(name = name.trim(), description = saved) else it }) }
         refresh(force = true)
     }
 

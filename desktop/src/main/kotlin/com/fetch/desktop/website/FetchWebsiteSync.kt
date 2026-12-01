@@ -136,20 +136,23 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     /**
      * Writes [settings]' non-null fields into the profile's blob on the website, keeping every
      * other key (the TV's own and the website's). Read just before, so the version sent is
-     * current; a save that still races another is tried once more on the newer blob.
+     * current; a save that still races another is tried once more on the newer blob. True when
+     * the website took it; false when nothing was written (no website profile in [slot], or it is
+     * locked), so a caller keeping a change pending can keep it.
      */
-    suspend fun pushSharedSettings(slot: Int, settings: RemoteSharedSettings) {
-        val remote = website.profileFor(slot) ?: return
+    suspend fun pushSharedSettings(slot: Int, settings: RemoteSharedSettings): Boolean {
+        val remote = website.profileFor(slot) ?: return false
         val token = website.profileToken(remote.id)
         repeat(2) { attempt ->
-            val current = unlessLocked { client.tvSettings(remote.id, token) } ?: return
+            val current = unlessLocked { client.tvSettings(remote.id, token) } ?: return false
             try {
                 client.putTvSettings(remote.id, token, SyncSettingsBlob.withSharedSettings(current.settings, settings), current.version)
-                return
+                return true
             } catch (e: FetchWebsiteException) {
                 if (e.status != 412 || attempt == 1) throw e
             }
         }
+        return false
     }
 
     // --- API keys ---
@@ -439,7 +442,7 @@ object FetchWebsiteMappings {
         remote.forEachIndexed { index, row ->
             val keep = !isAppRow(row.key) ||
                 (row.key !in sentKeys && addonIdOf(row.key)?.let { it in installedAddonIds } == true)
-            if (keep) result.add(index.coerceAtMost(result.size), row.copy(source = null))
+            if (keep) result.add(index.coerceAtMost(result.size), row.copy(source = null, defaultTitle = null))
         }
         return result
     }
@@ -453,7 +456,7 @@ object FetchWebsiteMappings {
 
     /**
      * The website's layout as the TV's payload. Only addon catalogs and collections become items;
-     * a renamed row keeps the name it was given in the apps, which the website doesn't edit.
+     * a catalog row takes the name it was given on the website or another device ([remoteCustomTitle]).
      */
     fun fromWebsiteRows(rows: List<WebsiteHomeRow>, local: SyncHomeCatalogPayload): SyncHomeCatalogPayload {
         val localByKey = local.items.associateBy { rowKey(it) }
@@ -462,9 +465,22 @@ object FetchWebsiteMappings {
         return local.copy(items = items)
     }
 
+    /**
+     * The name a catalog row was given on the website or another device: "" when it carries the
+     * catalog's own name again. Null when the website doesn't say what that own name is (an older
+     * server), so the name given here stands.
+     */
+    internal fun remoteCustomTitle(row: WebsiteHomeRow): String? {
+        val default = row.defaultTitle ?: return null
+        val title = row.title?.trim().orEmpty()
+        return if (title.isEmpty() || title == default) "" else title
+    }
+
     private fun itemFor(row: WebsiteHomeRow, local: SyncCatalogItem?): SyncCatalogItem? {
         val enabled = !row.hidden
-        if (local != null) return local.copy(enabled = enabled)
+        // Only catalog rows are renamed; a Home folder keeps the name it has as a folder.
+        val title = if (row.key.startsWith(ADDON_PREFIX)) remoteCustomTitle(row) else null
+        if (local != null) return local.copy(enabled = enabled, customTitle = title ?: local.customTitle)
         if (row.key.startsWith(COLLECTION_PREFIX)) {
             val id = decode(row.key.removePrefix(COLLECTION_PREFIX)) ?: return null
             return SyncCatalogItem(addonId = "", type = "", catalogId = "", enabled = enabled, isCollection = true, collectionId = id)
@@ -472,7 +488,7 @@ object FetchWebsiteMappings {
         val parts = row.key.removePrefix(ADDON_PREFIX).split(":")
         if (parts.size != 3) return null
         val (addonId, type, catalogId) = parts.map { decode(it) ?: return null }
-        return SyncCatalogItem(addonId = addonId, type = type, catalogId = catalogId, enabled = enabled)
+        return SyncCatalogItem(addonId = addonId, type = type, catalogId = catalogId, enabled = enabled, customTitle = title.orEmpty())
     }
 
     private fun decode(part: String): String? = runCatching {

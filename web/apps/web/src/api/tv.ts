@@ -41,7 +41,10 @@ export type HomeRowSource = "addon" | "list" | "collection" | "builtin" | "other
 
 export type HomeRow = {
   key: string;
+  /** The name shown: a rename made here or on a device, else `defaultTitle`. */
   title: string;
+  /** The name the row's catalog, list or folder gives it; null when the server can't resolve the row. */
+  defaultTitle: string | null;
   hidden: boolean;
   source: HomeRowSource;
   addonName: string | null;
@@ -137,7 +140,7 @@ export const tvApi = {
   getHomeLayout(profileId: string) {
     return request<HomeLayout>(profilePath(profileId, "home-layout"));
   },
-  saveHomeLayout(profileId: string, rows: Pick<HomeRow, "key" | "hidden" | "title">[], version: number) {
+  saveHomeLayout(profileId: string, rows: { key: string; hidden: boolean; title?: string }[], version: number) {
     return request<HomeLayout>(profilePath(profileId, "home-layout"), {
       method: "PUT",
       headers: ifMatch(version),

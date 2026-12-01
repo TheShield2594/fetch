@@ -38,7 +38,14 @@ export type HomeRowSource = "addon" | "list" | "collection" | "builtin" | "other
 
 export type HomeRow = {
   key: string;
+  /** The name shown: one given on the website or a device, else `defaultTitle`. */
   title: string;
+  /**
+   * The name the row's catalog, list or folder gives it; `title` differs when
+   * the row was renamed. Null when this server can't resolve the row, so it
+   * can't tell a rename from the stored name.
+   */
+  defaultTitle: string | null;
   hidden: boolean;
   source: HomeRowSource;
   /** The addon's name, for addon rows. */
@@ -112,7 +119,7 @@ export const readStoredRows = (document: unknown): StoredRow[] => {
   });
 };
 
-type SourceRow = Omit<HomeRow, "hidden">;
+type SourceRow = Omit<HomeRow, "hidden" | "defaultTitle">;
 
 /** What a profile's addons and lists can put on Home, plus what decides pruning. */
 export type HomeRowContext = {
@@ -237,11 +244,12 @@ export const mergeHomeLayout = (stored: StoredRow[], context: HomeRowContext): H
   const sourcesByKey = new Map(context.sources.map((row) => [row.key, row]));
   const placed = pruneRows(stored, context).map((row): HomeRow => {
     const source = sourcesByKey.get(row.key);
-    if (source) return { ...source, hidden: row.hidden };
+    if (source) return { ...source, hidden: row.hidden, title: row.title ?? source.title, defaultTitle: source.title };
     const parsed = parseRowKey(row.key);
     return {
       key: row.key,
       title: row.title ?? (parsed.source === "addon" ? parsed.catalogId : row.key),
+      defaultTitle: null,
       hidden: row.hidden,
       source: parsed.source,
       addonName: null,
@@ -254,8 +262,21 @@ export const mergeHomeLayout = (stored: StoredRow[], context: HomeRowContext): H
   const placedKeys = new Set(placed.map((row) => row.key));
   const unplaced = context.sources
     .filter((row) => !placedKeys.has(row.key))
-    .map((row): HomeRow => ({ ...row, hidden: false }));
+    .map((row): HomeRow => ({ ...row, hidden: false, defaultTitle: row.title }));
   return [...placed, ...unplaced];
+};
+
+/**
+ * Stored rows keep a `title` only when it's a rename: a title that is just the
+ * row's own name (as older websites and the TV's round trip of rows it doesn't
+ * own sent) is dropped, so a later rename of the catalog or list shows through.
+ */
+export const keepRenamedTitles = (rows: StoredRow[], context: HomeRowContext): StoredRow[] => {
+  const sourceTitles = new Map(context.sources.map((row) => [row.key, row.title]));
+  return rows.map((row) => {
+    if (row.title === undefined || sourceTitles.get(row.key) !== row.title) return row;
+    return { key: row.key, hidden: row.hidden };
+  });
 };
 
 /**

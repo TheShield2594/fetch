@@ -7,6 +7,7 @@ import com.fetch.tv.ui.components.FetchButtonDefaults
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -129,11 +131,23 @@ internal fun ManageListsDialog(
                             .semantics { selected = isSelected },
                         selected = isSelected
                     ) {
-                        Text(
-                            text = tab.localizedTitle(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        // A list's description (written here or on the website) under its name.
+                        Column {
+                            Text(
+                                text = tab.localizedTitle(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            tab.description?.takeIf { it.isNotBlank() }?.let { description ->
+                                Text(
+                                    text = description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.alpha(0.8f)
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -7,6 +7,7 @@ import com.fetch.desktop.data.AppDirs
 import com.fetch.desktop.data.PrivateFiles
 import com.fetch.desktop.parental.PinGate
 import com.fetch.tv.data.website.FetchPairingHub
+import com.fetch.tv.data.website.websiteListDescription
 import com.fetch.tv.data.website.FetchServerAddress
 import com.fetch.tv.data.website.HubPairingPoll
 import com.fetch.tv.data.website.ResolvedFetchServer
@@ -171,7 +172,15 @@ data class WebsiteAddonsBody(
 
 /** One Home row on the website. [source] is only read, never sent back. */
 @Serializable
-data class WebsiteHomeRow(val key: String, val hidden: Boolean = false, val title: String? = null, val source: String? = null)
+data class WebsiteHomeRow(
+    val key: String,
+    val hidden: Boolean = false,
+    /** The name shown for the row: a name given on a device or the website, else [defaultTitle]. */
+    val title: String? = null,
+    val source: String? = null,
+    /** The name the row's catalog, list or folder gives it; only read, never sent. */
+    val defaultTitle: String? = null
+)
 
 /** A profile's Home layout; [version] 0 means the website was never given one. */
 @Serializable
@@ -475,10 +484,11 @@ class FetchWebsiteClient(
         return items
     }
 
-    suspend fun createList(profileId: String, profileToken: String?, name: String): WebsiteList {
+    suspend fun createList(profileId: String, profileToken: String?, name: String, description: String? = null): WebsiteList {
         val body = buildJsonObject {
             put("name", name)
             put("kind", "custom")
+            websiteListDescription(description)?.takeIf { it.isNotEmpty() }?.let { put("description", it) }
         }.toString()
         return json.decodeFromString(
             WebsiteCreatedListBody.serializer(),
@@ -486,8 +496,12 @@ class FetchWebsiteClient(
         ).list
     }
 
-    suspend fun renameList(profileId: String, profileToken: String?, listId: String, name: String) {
-        val body = buildJsonObject { put("name", name) }.toString()
+    /** Renames a list and sets its description; a null or blank [description] clears it. */
+    suspend fun updateList(profileId: String, profileToken: String?, listId: String, name: String, description: String?) {
+        val body = buildJsonObject {
+            put("name", name)
+            put("description", websiteListDescription(description).orEmpty())
+        }.toString()
         authedText("lists/${encode(listId)}", "PATCH", body, profileId = profileId, profileToken = profileToken)
     }
 

@@ -1,6 +1,7 @@
 package com.fetch.desktop.sync
 
 import com.fetch.tv.core.parental.CertificationLevel
+import com.fetch.tv.core.streams.StreamBadgeRules
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -66,7 +67,14 @@ object SyncSettingsBlob {
     val TRACKING_INTS = listOf("continue_watching_days_cap")
     val TRACKING_FLAGS = listOf("show_meta_comments")
 
-    private val rankingJson =Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    /** The TV's `stream_badge_settings` (`StreamBadgeSettingsDataStore` there). */
+    const val STREAM_BADGES = "stream_badge_settings"
+    private const val BADGE_RULES_KEY = "stream_badge_rules"
+
+    private val rankingJson = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+    /** As the TV writes badge rules: defaults left out, nulls dropped. */
+    private val badgeJson = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
     /** The shared settings in [blob]; fields the blob doesn't have are null. */
     fun sharedSettings(blob: JsonObject?): RemoteSharedSettings {
@@ -118,6 +126,14 @@ object SyncSettingsBlob {
                 val (feature, key) = com.fetch.desktop.data.LayoutSync.split(id)
                 ((features?.get(feature) as? JsonObject)?.get(key) as? JsonObject)?.let { id to it }
             }.toMap().takeIf { it.isNotEmpty() },
+            streamBadges = RemoteStreamBadges(
+                rules = string(STREAM_BADGES, BADGE_RULES_KEY)?.let { raw ->
+                    runCatching { badgeJson.decodeFromString(StreamBadgeRules.serializer(), raw).normalized() }.getOrNull()
+                },
+                showFileSizeBadges = boolean(STREAM_BADGES, "show_file_size_badges"),
+                showAddonLogo = boolean(STREAM_BADGES, "show_addon_logo"),
+                placement = string(STREAM_BADGES, "stream_badge_placement"),
+            ).takeUnless { it == RemoteStreamBadges() },
             trackingStrings = TRACKING_STRINGS.mapNotNull { key -> string(TRACKING, key)?.let { key to it } }.toMap().takeIf { it.isNotEmpty() },
             trackingInts = TRACKING_INTS.mapNotNull { key -> int(TRACKING, key)?.let { key to it } }.toMap().takeIf { it.isNotEmpty() },
             trackingFlags = TRACKING_FLAGS.mapNotNull { key -> boolean(TRACKING, key)?.let { key to it } }.toMap().takeIf { it.isNotEmpty() },
@@ -165,12 +181,28 @@ object SyncSettingsBlob {
         settings.trackingInts?.forEach { (key, value) -> if (key in TRACKING_INTS) set(TRACKING, key, intValue(value)) }
         settings.trackingFlags?.forEach { (key, value) -> if (key in TRACKING_FLAGS) set(TRACKING, key, booleanValue(value)) }
 
+        val removals = mutableListOf<Pair<String, String>>()
+        settings.streamBadges?.let { badges ->
+            badges.rules?.normalized()?.let { rules ->
+                // The TV keeps no key at all for "no badge packs".
+                if (rules.hasImport) set(STREAM_BADGES, BADGE_RULES_KEY, stringValue(badgeJson.encodeToString(StreamBadgeRules.serializer(), rules)))
+                else removals += STREAM_BADGES to BADGE_RULES_KEY
+            }
+            set(STREAM_BADGES, "show_file_size_badges", badges.showFileSizeBadges?.let(::booleanValue))
+            set(STREAM_BADGES, "show_addon_logo", badges.showAddonLogo?.let(::booleanValue))
+            set(STREAM_BADGES, "stream_badge_placement", badges.placement?.let(::stringValue))
+        }
+
         val base = blob ?: JsonObject(emptyMap())
         val features = (base[FEATURES] as? JsonObject).orEmpty().toMutableMap()
         edits.groupBy { it.first }.forEach { (feature, entries) ->
             val current = (features[feature] as? JsonObject).orEmpty().toMutableMap()
             entries.forEach { (_, key, encoded) -> current[key] = encoded }
             features[feature] = JsonObject(current)
+        }
+        removals.forEach { (feature, key) ->
+            val current = features[feature] as? JsonObject ?: return@forEach
+            features[feature] = JsonObject(current - key)
         }
         return base.with(FEATURES, JsonObject(features))
     }

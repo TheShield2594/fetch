@@ -153,6 +153,10 @@
     <string name="cw_percent_watched">%1$d%% Watched</string>
     <string name="cw_hours_min_left">%1$dh %2$dm left</string>
     <string name="cw_min_left">%1$dm left</string>
+    <!-- After the time left on the Home hero: when the title will end, e.g. "done by 10:32 PM". -->
+    <string name="cw_done_by">done by %1$s</string>
+    <!-- After the time left on the Home hero, for a kids profile whose bedtime starts first. -->
+    <string name="cw_ends_after_bedtime">ends after bedtime</string>
     <string name="cw_airs_date">Airs %1$s</string>
     <string name="cw_airs_today">Airs Today</string>
     <string name="cw_airs_tomorrow">Airs Tomorrow</string>

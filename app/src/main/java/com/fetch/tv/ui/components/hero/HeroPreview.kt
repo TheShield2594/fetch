@@ -34,6 +34,8 @@ data class HeroPreview(
     val resumeActionText: String? = null,
     /** Continue Watching only: time left ("38m left"), the first part of the spec line. */
     val resumeTimeLeftText: String? = null,
+    /** Continue Watching only: what is left to watch, for "done by 10:32 PM"; null when unknown. */
+    val resumeRemainingMs: Long? = null,
     /** Continue Watching only: how much is watched, 0..1, drawn as the hero's progress line. */
     val resumeProgressFraction: Float? = null,
     /**

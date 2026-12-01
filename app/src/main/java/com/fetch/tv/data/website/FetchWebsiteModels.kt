@@ -144,8 +144,11 @@ data class WebsiteAddonsBody(
 data class WebsiteHomeRow(
     val key: String,
     val hidden: Boolean = false,
+    /** The name shown for the row: a name given on a device or the website, else [defaultTitle]. */
     val title: String? = null,
-    val source: String? = null
+    val source: String? = null,
+    /** The name the row's catalog, list or folder gives it; only read, never sent. */
+    val defaultTitle: String? = null
 )
 
 @Serializable

@@ -90,6 +90,9 @@ internal fun PlayerRuntimeController.updateSeekFeedback(
     stepMs: Long? = null
 ) {
     seekFeedbackJob?.cancel()
+    if (seekThumbnailsEnabledSetting) {
+        seekThumbnails.request(currentStreamUrl, currentHeaders, targetMs, isLive = _playbackTimeline.value.isLive)
+    }
     _seekPreview.update {
         val origin = it.seekFeedback?.originMs ?: originMs
         it.copy(seekFeedback = SeekFeedback(originMs = origin, targetMs = targetMs, stepMs = stepMs.takeIf { !committed }))

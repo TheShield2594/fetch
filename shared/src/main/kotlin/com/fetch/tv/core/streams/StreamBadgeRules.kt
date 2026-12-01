@@ -13,6 +13,13 @@ import kotlinx.serialization.json.JsonNames
 
 const val STREAM_BADGE_IMPORT_LIMIT = 3
 
+/**
+ * The most one parsed badge import may take up once stored. The imports travel inside the
+ * profile's settings document, which the website caps at 768 KB, so three of these (escaped into a
+ * string value) leave room for every other setting (#1030). Real packs are a few tens of KB.
+ */
+const val STREAM_BADGE_IMPORT_MAX_STORED_BYTES = 160 * 1024
+
 @Serializable
 data class StreamBadgeRules(
     val imports: List<StreamBadgeImport> = emptyList()
@@ -184,11 +191,20 @@ object StreamBadgeRulesParser {
             )
         }
 
-        return StreamBadgeImport(
+        // Filters past MAX_BADGE_FILTERS are never compiled, so they aren't kept either.
+        val import = StreamBadgeImport(
             sourceUrl = sourceUrl.trim(),
-            filters = filters,
+            filters = filters.take(RegexGuard.MAX_BADGE_FILTERS),
             groups = groups
         )
+        val storedBytes = json.encodeToString(StreamBadgeImport.serializer(), import).toByteArray(Charsets.UTF_8).size
+        if (storedBytes > STREAM_BADGE_IMPORT_MAX_STORED_BYTES) {
+            throw IllegalArgumentException(
+                "This badge pack is too large to sync (${storedBytes / 1024} KB; " +
+                    "the most is ${STREAM_BADGE_IMPORT_MAX_STORED_BYTES / 1024} KB)."
+            )
+        }
+        return import
     }
 }
 

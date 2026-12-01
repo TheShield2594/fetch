@@ -1,0 +1,229 @@
+package com.fetch.tv.ui.screens.player
+
+import android.app.ActivityManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.ConnectivityManager
+import android.net.Uri
+import android.os.Build
+import android.util.Log
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+private const val TAG = "SeekThumbnails"
+
+/** A frame of the playing stream near [positionMs], for the seek bubble (#769). */
+data class SeekThumbnailFrame(val positionMs: Long, val image: ImageBitmap)
+
+/** The rules of [SeekThumbnails], kept free of Android so they can be tested. */
+internal object SeekThumbnailPolicy {
+    /** Frames are taken at most once per this stretch of the title, at its start. */
+    const val BUCKET_MS = 10_000L
+
+    /** A frame further than this from the seek target isn't shown: it would mislead. */
+    const val SHOW_WITHIN_MS = 30_000L
+
+    /** Failed frames in a row before a stream is given up on (a decoder playback holds, say). */
+    const val MAX_CONSECUTIVE_FAILURES = 3
+
+    fun bucketOf(positionMs: Long): Long = positionMs.coerceAtLeast(0L) / BUCKET_MS * BUCKET_MS
+
+    /**
+     * Whether a frame of [url] may be fetched. Never for live streams or adaptive manifests
+     * (HLS, DASH, Smooth Streaming), which the platform's frame retriever can't read; over a
+     * metered network only for a local file, as each frame means fetching part of the stream.
+     */
+    fun canThumbnail(url: String, isLive: Boolean, meteredNetwork: Boolean): Boolean {
+        if (isLive) return false
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        val path = uri.path?.lowercase().orEmpty()
+        if (path.endsWith(".m3u8") || path.endsWith(".mpd") || path.contains(".ism")) return false
+        return when (uri.scheme?.lowercase()) {
+            "http", "https" -> !meteredNetwork
+            "file", "content" -> true
+            else -> false
+        }
+    }
+
+    /** [frame] when it is close enough to [targetMs] to show, else null. */
+    fun frameFor(frame: SeekThumbnailFrame?, targetMs: Long): SeekThumbnailFrame? =
+        frame?.takeIf { abs(it.positionMs - targetMs) <= SHOW_WITHIN_MS }
+}
+
+/**
+ * Scrub thumbnails for addon and debrid streams, for both engines (#769). Frames come from the
+ * platform's [MediaMetadataRetriever] on a connection of its own, at the keyframe nearest each
+ * 10 s of the title, scaled down and kept in a small cache.
+ *
+ * So the extra connection doesn't compete with playback (debrid hosts limit connections):
+ * frames are only fetched while a seek is in progress, one at a time, for the latest target
+ * only, and the retriever is closed [IDLE_RELEASE_MS] after the last one. Never on a low-RAM
+ * device or a metered network, and a stream that fails [SeekThumbnailPolicy.MAX_CONSECUTIVE_FAILURES]
+ * times running (no decoder free beside playback, a format the retriever can't read) is left
+ * alone for the rest of its playback.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class SeekThumbnails(private val context: Context) {
+    private data class Request(val url: String, val headers: Map<String, String>, val bucketMs: Long)
+
+    private class Source(val url: String, val retriever: MediaMetadataRetriever)
+
+    // One thread: the retriever is not thread-safe, and only one frame is fetched at a time.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val cache = LruCache<Long, ImageBitmap>(CACHE_ENTRIES)
+    private val wanted = MutableStateFlow<Request?>(null)
+    private val _frame = MutableStateFlow<SeekThumbnailFrame?>(null)
+
+    /** The latest frame fetched for the playing stream; see [SeekThumbnailPolicy.frameFor]. */
+    val frame: StateFlow<SeekThumbnailFrame?> = _frame.asStateFlow()
+
+    @Volatile private var cacheUrl: String? = null
+    @Volatile private var failedUrl: String? = null
+    private var worker: Job? = null
+    private var idleRelease: Job? = null
+    // Touched only on [scope]'s thread.
+    private var source: Source? = null
+    private var consecutiveFailures = 0
+
+    private val lowRamDevice: Boolean by lazy {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice ?: true
+    }
+
+    /** Asks for a frame near [targetMs] of [url]; [frame] gets it when it arrives. */
+    fun request(url: String, headers: Map<String, String>, targetMs: Long, isLive: Boolean) {
+        if (lowRamDevice || url == failedUrl) return
+        if (!SeekThumbnailPolicy.canThumbnail(url, isLive, isMeteredNetwork())) return
+        if (url != cacheUrl) {
+            cache.evictAll()
+            cacheUrl = url
+            _frame.value = null
+        }
+        val bucket = SeekThumbnailPolicy.bucketOf(targetMs)
+        cache.get(bucket)?.let {
+            _frame.value = SeekThumbnailFrame(bucket, it)
+            return
+        }
+        wanted.value = Request(url, headers, bucket)
+        ensureWorker()
+    }
+
+    /** Ends every fetch and frees the retriever and the frames; the instance can't be reused. */
+    fun close() {
+        worker?.cancel()
+        idleRelease?.cancel()
+        cache.evictAll()
+        _frame.value = null
+        scope.launch {
+            releaseSource()
+            scope.cancel()
+        }
+    }
+
+    private fun ensureWorker() {
+        if (worker?.isActive == true) return
+        // A StateFlow collector skips values it was too busy for: only the latest target is fetched.
+        worker = scope.launch {
+            wanted.filterNotNull().collect { request ->
+                idleRelease?.cancel()
+                fetch(request)
+                idleRelease = scope.launch {
+                    delay(IDLE_RELEASE_MS)
+                    releaseSource()
+                }
+            }
+        }
+    }
+
+    private fun fetch(request: Request) {
+        if (request.url == failedUrl || request.url != cacheUrl) return
+        cache.get(request.bucketMs)?.let {
+            _frame.value = SeekThumbnailFrame(request.bucketMs, it)
+            return
+        }
+        val retriever = retrieverFor(request) ?: return
+        val bitmap = runCatching { grab(retriever, request.bucketMs) }
+            .onFailure { Log.d(TAG, "No frame at ${request.bucketMs} ms", it) }
+            .getOrNull()
+        if (bitmap == null) {
+            if (++consecutiveFailures >= SeekThumbnailPolicy.MAX_CONSECUTIVE_FAILURES) giveUp(request.url)
+            return
+        }
+        consecutiveFailures = 0
+        val image = bitmap.asImageBitmap()
+        if (request.url != cacheUrl) return
+        cache.put(request.bucketMs, image)
+        _frame.value = SeekThumbnailFrame(request.bucketMs, image)
+    }
+
+    private fun retrieverFor(request: Request): MediaMetadataRetriever? {
+        source?.takeIf { it.url == request.url }?.let { return it.retriever }
+        releaseSource()
+        val retriever = MediaMetadataRetriever()
+        return try {
+            val scheme = Uri.parse(request.url).scheme?.lowercase()
+            if (scheme == "http" || scheme == "https") {
+                retriever.setDataSource(request.url, request.headers)
+            } else {
+                retriever.setDataSource(context, Uri.parse(request.url))
+            }
+            source = Source(request.url, retriever)
+            consecutiveFailures = 0
+            retriever
+        } catch (error: Exception) {
+            Log.d(TAG, "Can't read frames from this stream; no seek thumbnails for it", error)
+            runCatching { retriever.release() }
+            giveUp(request.url)
+            null
+        }
+    }
+
+    private fun grab(retriever: MediaMetadataRetriever, positionMs: Long): Bitmap? {
+        val timeUs = positionMs * 1_000L
+        val option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            retriever.getScaledFrameAtTime(timeUs, option, FRAME_WIDTH_PX, FRAME_HEIGHT_PX)
+        } else {
+            retriever.getFrameAtTime(timeUs, option)?.let { full ->
+                val scale = minOf(FRAME_WIDTH_PX / full.width.toFloat(), FRAME_HEIGHT_PX / full.height.toFloat(), 1f)
+                Bitmap.createScaledBitmap(full, (full.width * scale).toInt().coerceAtLeast(1), (full.height * scale).toInt().coerceAtLeast(1), true)
+                    .also { if (it !== full) full.recycle() }
+            }
+        }
+    }
+
+    private fun giveUp(url: String) {
+        failedUrl = url
+        releaseSource()
+    }
+
+    private fun releaseSource() {
+        val current = source ?: return
+        source = null
+        runCatching { current.retriever.release() }
+    }
+
+    private fun isMeteredNetwork(): Boolean =
+        (context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.isActiveNetworkMetered ?: true
+
+    private companion object {
+        const val CACHE_ENTRIES = 24
+        const val FRAME_WIDTH_PX = 320
+        const val FRAME_HEIGHT_PX = 180
+        const val IDLE_RELEASE_MS = 15_000L
+    }
+}

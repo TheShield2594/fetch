@@ -6,6 +6,7 @@ import com.fetch.tv.core.server.PhoneHubController
 import com.fetch.tv.data.website.DiscoveredFetchServer
 import com.fetch.tv.data.website.FetchServerDiscovery
 import com.fetch.tv.data.website.FetchWebsiteClient
+import com.fetch.tv.data.website.FirstSyncNotice
 import com.fetch.tv.data.website.FetchWebsitePairing
 import com.fetch.tv.data.website.FetchWebsiteSession
 import com.fetch.tv.data.website.FetchWebsiteStore
@@ -43,6 +44,11 @@ class FetchWebsiteViewModel @Inject constructor(
 
     /** Set when this TV or its server needs updating before they sync again (#639). */
     val versionMismatch: StateFlow<WebsiteVersionMismatch?> = store.versionMismatch
+
+    /** Set when a first sync kept the website's settings over ones set on this TV (#1032). */
+    val firstSyncNotice: StateFlow<FirstSyncNotice?> = store.firstSyncNotice
+
+    fun dismissFirstSyncNotice() = store.dismissFirstSyncNotice()
 
     val pairing: StateFlow<WebsitePairingState> = pairingFlow.state
 

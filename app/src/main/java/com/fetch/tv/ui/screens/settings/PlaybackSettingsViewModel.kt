@@ -152,6 +152,10 @@ class PlaybackSettingsViewModel @Inject constructor(
         playerSettingsDataStore.setOsdClockEnabled(enabled)
     }
 
+    suspend fun setSeekThumbnailsEnabled(enabled: Boolean) {
+        playerSettingsDataStore.setSeekThumbnailsEnabled(enabled)
+    }
+
     suspend fun setSeekBackSeconds(seconds: Int) {
         playerSettingsDataStore.setSeekBackSeconds(seconds)
     }

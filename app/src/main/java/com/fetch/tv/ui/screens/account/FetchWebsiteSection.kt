@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +61,7 @@ fun FetchWebsiteSection(viewModel: FetchWebsiteViewModel = hiltViewModel()) {
     val session by viewModel.session.collectAsStateWithLifecycle()
     val signedOutByWebsite by viewModel.signedOutByWebsite.collectAsStateWithLifecycle()
     val versionMismatch by viewModel.versionMismatch.collectAsStateWithLifecycle()
+    val firstSyncNotice by viewModel.firstSyncNotice.collectAsStateWithLifecycle()
     var showPairing by rememberSaveable { mutableStateOf(false) }
     var showManage by rememberSaveable { mutableStateOf(false) }
 
@@ -87,6 +89,22 @@ fun FetchWebsiteSection(viewModel: FetchWebsiteViewModel = hiltViewModel()) {
                 color = FetchTheme.colors.Error,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = FetchTheme.spacing.md)
             )
+        }
+        val notice = firstSyncNotice
+        if (notice != null && session != null) {
+            Text(
+                text = pluralStringResource(
+                    R.plurals.website_first_sync_notice,
+                    notice.settingsReplaced,
+                    notice.settingsReplaced,
+                    notice.profileName
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.TextSecondary,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = FetchTheme.spacing.md)
+            )
+            // Said once: seen here, it goes when the screen does.
+            DisposableEffect(notice) { onDispose { viewModel.dismissFirstSyncNotice() } }
         }
         val current = session
         if (current != null) {

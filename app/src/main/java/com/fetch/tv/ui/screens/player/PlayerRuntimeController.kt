@@ -339,6 +339,10 @@ class PlayerRuntimeController(
     internal val _seekPreview = MutableStateFlow(SeekPreviewState())
     val seekPreview: StateFlow<SeekPreviewState> = _seekPreview.asStateFlow()
 
+    /** Frames for the seek bubble (#769); fetched only while a seek is in progress. */
+    internal val seekThumbnails = SeekThumbnails(context)
+    val seekThumbnail: StateFlow<SeekThumbnailFrame?> get() = seekThumbnails.frame
+
     internal val liveWatchClock = LivePlaybackWatchClock()
     internal val liveEdgeTracker = LiveEdgeTracker()
     internal var livePlaybackLatched: Boolean = false
@@ -787,6 +791,7 @@ class PlayerRuntimeController(
     /** From the player settings (#776); the defaults until they load. */
     internal var pauseOverlayDelayMs = PlayerSettings.DEFAULT_PAUSE_OVERLAY_DELAY_SECONDS * 1_000L
     internal var seekFeedbackLingerMs = PlayerSettings.DEFAULT_SEEK_FEEDBACK_LINGER_MS.toLong()
+    internal var seekThumbnailsEnabledSetting = true
     internal val seekProgressSyncDebounceMs = 700L
     internal val audioDelayUs = AtomicLong(0L)
     internal val subtitleDelayUs = AtomicLong(0L)
@@ -928,6 +933,7 @@ class PlayerRuntimeController(
 
     fun onCleared() {
         subtitleBodyMemo.clear()
+        seekThumbnails.close()
         screenTime.save()
         // "End of this title" belongs to the title it was set on, not whatever plays next time.
         if (sleepTimer.stopsAtEndOfTitle) sleepTimer.cancel()

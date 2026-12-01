@@ -31,6 +31,27 @@ class StreamBadgeRulesTest {
     }
 
     @Test
+    fun `keeps at most the filters the matcher compiles`() {
+        val filters = (1..RegexGuard.MAX_BADGE_FILTERS + 50).joinToString(",") { """{"name":"B$it","pattern":"P$it"}""" }
+        val import = StreamBadgeRulesParser.parse("https://example.com/many.json", """{"filters":[$filters]}""")
+
+        assertEquals(RegexGuard.MAX_BADGE_FILTERS, import.filters.size)
+    }
+
+    @Test
+    fun `refuses a pack too large to sync`() {
+        val longUrl = "https://cdn.example/" + "x".repeat(900)
+        val filters = (1..250).joinToString(",") { """{"name":"B$it","pattern":"P$it","imageURL":"$longUrl"}""" }
+
+        val error = runCatching {
+            StreamBadgeRulesParser.parse("https://example.com/huge.json", """{"filters":[$filters]}""")
+        }.exceptionOrNull()
+
+        assertTrue(error is IllegalArgumentException)
+        assertTrue(error!!.message!!.contains("too large"))
+    }
+
+    @Test
     fun `normalizes imports with one active source and import limit`() {
         val rules = StreamBadgeRules(
             imports = listOf(

@@ -317,7 +317,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
           </button>
         )}
         <span aria-live="polite" className="text-xs text-success">
-          {saved && !dirty ? "Saved. The TV picks this up on its next sync." : ""}
+          {saved && !dirty ? "Saved. The TV picks this up within a minute while it's on." : ""}
         </span>
       </div>
 

@@ -92,13 +92,16 @@ class SafeMediaSessionPlayerTest {
     fun nextIsAdvertisedOnlyWithANextEpisode() {
         val withoutNext = sessionCommandChange(canSeekInItem = true, hasNext = false)
         assertEquals(
-            listOf(Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD, Player.COMMAND_SEEK_TO_PREVIOUS),
+            listOf(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD, Player.COMMAND_SEEK_TO_PREVIOUS),
             withoutNext.added
         )
         assertEquals(listOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM), withoutNext.removed)
 
         val withNext = sessionCommandChange(canSeekInItem = false, hasNext = true)
-        assertEquals(listOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM), withNext.added)
+        assertEquals(
+            listOf(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM),
+            withNext.added
+        )
         assertTrue(withNext.removed.isEmpty())
     }
 

@@ -1122,7 +1122,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     stopMpvPlatformIntegration()
                     currentMediaSession?.release()
                     if (canAdvertiseSession()) {
-                        currentMediaSession = MediaSession.Builder(context, mediaSessionPlayer(this)).build()
+                        currentMediaSession = buildPlayerMediaSession(this)
                     }
                     updateMediaSessionMetadata()
                 } catch (e: Exception) {

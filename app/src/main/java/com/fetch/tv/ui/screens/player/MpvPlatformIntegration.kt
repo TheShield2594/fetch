@@ -378,7 +378,7 @@ internal fun PlayerRuntimeController.ensureMpvMediaSession() {
             onStop = { onEvent(PlayerEvent.OnPause) }
         ).also { mpvSessionPlayer = it }
         // Wrapped as ExoPlayer's is, so seek steps, next and previous route the same way (#768).
-        currentMediaSession = MediaSession.Builder(context, mediaSessionPlayer(player)).build()
+        currentMediaSession = buildPlayerMediaSession(player)
     }.onFailure {
         Log.w(PlayerRuntimeController.TAG, "mpv MediaSession failed: ${it.message}")
         currentMediaSession = null

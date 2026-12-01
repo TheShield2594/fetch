@@ -441,6 +441,17 @@ internal fun PlayerRuntimeController.mediaSessionPlayer(player: androidx.media3.
         ),
     ).also { sessionPlayer = it }
 
+/**
+ * The player's MediaSession over [player] (#768): commands routed as [mediaSessionPlayer] routes
+ * them, and a search from a controller ("play … on Fetch") opens Fetch's search for it.
+ */
+internal fun PlayerRuntimeController.buildPlayerMediaSession(
+    player: androidx.media3.common.Player
+): androidx.media3.session.MediaSession =
+    androidx.media3.session.MediaSession.Builder(context, mediaSessionPlayer(player))
+        .setCallback(PlayFromSearchSessionCallback { query -> openSearchFromSession(context, query) })
+        .build()
+
 /** Session "next" goes to the next episode once it has aired, as the Next button does. */
 internal fun PlayerRuntimeController.sessionHasNextEpisode(): Boolean =
     _uiState.value.nextEpisode?.hasAired == true
@@ -502,7 +513,7 @@ internal fun PlayerRuntimeController.resumeForLifecycle() {
         // Re-create the MediaSession so media controls work in the foreground.
         if (currentMediaSession == null) {
             try {
-                currentMediaSession = androidx.media3.session.MediaSession.Builder(context, mediaSessionPlayer(player)).build()
+                currentMediaSession = buildPlayerMediaSession(player)
                 updateMediaSessionMetadata()
             } catch (e: Exception) {
                 e.printStackTrace()

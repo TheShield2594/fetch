@@ -183,12 +183,15 @@ internal class SafeMediaSessionPlayer(
 internal data class SessionCommandChange(val added: List<Int>, val removed: List<Int>)
 
 /**
- * Seek back, forward and previous (restart) wherever the title can be seeked in; next only with
- * a next episode to go to, and withdrawn otherwise.
+ * Set media item, for play-from-search; seek back, forward and previous (restart) wherever the
+ * title can be seeked in; next only with a next episode to go to, and withdrawn otherwise.
  */
 internal fun sessionCommandChange(canSeekInItem: Boolean, hasNext: Boolean): SessionCommandChange {
     val next = listOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
     val added = buildList {
+        // Lets a controller's play-from-search reach the session callback, which takes it to
+        // Fetch's search and never changes what is playing (PlayFromSearchSessionCallback).
+        add(Player.COMMAND_SET_MEDIA_ITEM)
         if (canSeekInItem) addAll(listOf(Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD, Player.COMMAND_SEEK_TO_PREVIOUS))
         if (hasNext) addAll(next)
     }

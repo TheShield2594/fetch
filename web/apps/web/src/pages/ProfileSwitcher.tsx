@@ -7,7 +7,8 @@ import { useExitAnimation } from "../hooks/useExitAnimation";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { lockActiveProfile } from "../hooks/useProfile";
-import { formatCountdown, useCountdown } from "../hooks/useCountdown";
+import { useCountdown } from "../hooks/useCountdown";
+import { Countdown } from "../components/auth/SignInParts";
 import { PAGE_TITLE, SECTION_TITLE } from "../components/typography";
 import { ProfileAvatar } from "../components/ProfileAvatar";
 import { KidsChip } from "../components/profile/ProfileBadges";
@@ -108,7 +109,7 @@ function LockoutNotice({ until, onExpired }: { until: number; onExpired: () => v
     <p role="status" className="flex items-center justify-center gap-2 text-sm text-danger">
       <Lock size={15} aria-hidden="true" />
       <span>
-        Too many wrong PINs. Try again in <span className="font-semibold">{formatCountdown(left)}</span>.
+        Too many wrong PINs. Try again in <Countdown seconds={left} />.
       </span>
     </p>
   );

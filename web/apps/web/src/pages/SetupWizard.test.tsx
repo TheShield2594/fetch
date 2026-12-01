@@ -5,6 +5,10 @@ import { SetupWizard, WIZARD_STEPS, previousStep } from "./SetupWizard";
 import { ApiError } from "../api/client";
 import { readSetupProgress, shouldResumeSetup } from "../utils/setupProgress";
 
+/** The lockout countdown, whose digits and colon are separate spans (tabular digits). */
+const countdownText = (time: string) => (_: string, el: Element | null) =>
+  el?.classList.contains("font-semibold") === true && el.textContent === time;
+
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
@@ -484,7 +488,7 @@ describe("SetupWizard, an install that is already set up", () => {
     await user.type(screen.getByLabelText("Password"), "wrong");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
-    expect(await screen.findByText("5:00")).toBeInTheDocument();
+    expect(await screen.findByText(countdownText("5:00"))).toBeInTheDocument();
     expect(screen.getByText(/too many tries/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /sign in/i })).toBeDisabled();
   });

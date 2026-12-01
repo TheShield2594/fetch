@@ -466,6 +466,7 @@ function PressPlayRow({ reduced }: { reduced: boolean }) {
                 winner={quality === WINNER}
                 resolve={picked}
                 started={shownStage !== "waiting"}
+                reduced={reduced}
               >
                 <span className="landing-candidate-quality">{quality}</span>
               </MosaicCandidate>
@@ -515,13 +516,21 @@ function RemoteLoop({ reduced }: { reduced: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = ref.current;
-    if (!video || reduced || typeof IntersectionObserver === "undefined") return;
+    if (!video) return;
+    // Reduced motion, from the start or switched on while it plays: the poster frame.
+    if (reduced || typeof IntersectionObserver === "undefined") {
+      video.pause();
+      return;
+    }
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) void video.play().catch(() => {});
       else video.pause();
     });
     observer.observe(video);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      video.pause();
+    };
   }, [reduced]);
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV

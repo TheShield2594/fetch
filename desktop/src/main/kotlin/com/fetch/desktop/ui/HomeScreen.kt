@@ -167,16 +167,17 @@ private fun HomeContent(state: AppState) {
     androidx.compose.runtime.CompositionLocalProvider(LocalContinueWatchingStyle provides cwStyle, LocalCardStyle provides cardStyle) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     // Home opens with focus on the hero's first button, as on the TV, so the arrow keys start from
-    // somewhere. Nothing shows until a key is pressed (see KeyboardFocus). Once per hero subject
-    // kind: the hero arrives after the catalogs, and a Title hero turning into a Resume one is a
-    // different button.
+    // somewhere. Nothing shows until a key is pressed (see KeyboardFocus). Once per visit to
+    // Home, when the hero first arrives (after the catalogs): a card that changes the hero later,
+    // such as a Continue Watching card turning it into a Resume hero, keeps its own focus.
     val heroFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val heroKind = hero?.let { it::class }
-    if (showHero && heroKind != null) {
-        LaunchedEffect(heroKind) {
-            withFrameNanos { }
-            runCatching { heroFocus.requestFocus() }
-        }
+    var heroFocused by remember { mutableStateOf(false) }
+    val heroReady = showHero && hero != null
+    LaunchedEffect(heroReady) {
+        if (!heroReady || heroFocused) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { heroFocus.requestFocus() }
+        heroFocused = true
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val heroHeight = (maxHeight * 0.56f).coerceIn(340.dp, 600.dp)

@@ -67,8 +67,11 @@ fun Sidebar(
     val interaction = remember { MutableInteractionSource() }
     val expanded by interaction.collectIsHoveredAsState()
     val width by animateDpAsState(if (expanded) SidebarExpandedWidth else SidebarWidth, tween(180))
+    // On the whole rail, so the profile entry at the bottom (outside the column) answers too.
+    val focusManager = LocalFocusManager.current
     Box(
         modifier
+            .railArrowKeys(focusManager)
             .fillMaxHeight()
             .width(width)
             .hoverable(interaction)
@@ -80,8 +83,7 @@ fun Sidebar(
                 }
             )
     ) {
-        val focusManager = LocalFocusManager.current
-        Column(Modifier.padding(top = 28.dp, start = 18.dp, end = 18.dp).railArrowKeys(focusManager)) {
+        Column(Modifier.padding(top = 28.dp, start = 18.dp, end = 18.dp)) {
             // The dog alone while the rail is narrow: the name squeezed into 52dp is too small to
             // read. Opened, the dot-matrix wordmark joins it, and the dog stays put.
             Row(

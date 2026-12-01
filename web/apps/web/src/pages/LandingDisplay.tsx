@@ -177,6 +177,7 @@ export function MosaicCandidate({
   winner,
   resolve,
   started,
+  reduced = false,
   children,
 }: {
   /** The picture, as WebP: sampled for the mosaic and shown once resolved. */
@@ -186,6 +187,8 @@ export function MosaicCandidate({
   resolve: boolean;
   /** True once the row has started: load and sample the picture. */
   started: boolean;
+  /** Reduced motion: the winner is the picture at once, with no steps between. */
+  reduced?: boolean;
   children?: React.ReactNode;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -238,12 +241,16 @@ export function MosaicCandidate({
       draw(MOSAIC_STEPS[0]);
       return;
     }
+    if (reduced) {
+      setResolved(true);
+      return;
+    }
     const timers = MOSAIC_STEPS.slice(1).map((cols, i) => window.setTimeout(() => draw(cols), (i + 1) * DURATION_FAST));
     timers.push(window.setTimeout(() => setResolved(true), MOSAIC_STEPS.length * DURATION_FAST));
     return () => timers.forEach(clearTimeout);
-  }, [sampled, winner, resolve]);
+  }, [sampled, winner, resolve, reduced]);
 
-  const showPicture = noCanvas ? winner || !started : resolved;
+  const showPicture = noCanvas ? winner || !started : resolved || (reduced && winner);
   return (
     <>
       <picture className={`landing-candidate-picture ${showPicture ? "is-shown" : ""}`}>

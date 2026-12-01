@@ -21,11 +21,10 @@ class FocusedAccentFillTest {
     }
 
     @Test
-    fun `a lightened fill keeps the label at 4_5 to 1`() {
+    fun `the focused fill keeps the label at 4_5 to 1, lightened or darkened`() {
         accents.forEach { (accent, label) ->
             val fill = focusedAccentFill(accent, label)
-            val lightened = fill.red + fill.green + fill.blue > accent.red + accent.green + accent.blue
-            if (lightened) assertTrue("$accent", contrastRatio(label, fill) >= MIN_TEXT_CONTRAST)
+            assertTrue("$accent -> $fill", contrastRatio(label, fill) >= MIN_TEXT_CONTRAST)
         }
     }
 }

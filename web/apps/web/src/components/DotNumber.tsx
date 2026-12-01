@@ -35,7 +35,7 @@ export function DotNumber({
   const { dots, width } = dotMatrix(value);
   return (
     <span
-      className={`inline-flex items-center ${className}`.trimEnd()}
+      className={`inline-flex min-w-0 max-w-full items-center ${className}`.trimEnd()}
       aria-hidden={hidden}
     >
       <span className="sr-only">{value}</span>
@@ -44,7 +44,9 @@ export function DotNumber({
         aria-hidden="true"
         focusable="false"
         fill="currentColor"
-        style={{ height: "1em", width: `${width / DOT_ROWS}em` }}
+        // One em tall, unless that is wider than the room it has: then it
+        // scales down to fit, keeping its shape (a 5-digit count on a phone).
+        style={{ width: `${width / DOT_ROWS}em`, maxWidth: "100%", height: "auto", aspectRatio: `${width} / ${DOT_ROWS}` }}
       >
         {dots.map(({ cx, cy }) => (
           <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={DOT_RADIUS} />

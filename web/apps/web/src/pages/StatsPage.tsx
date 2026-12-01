@@ -549,7 +549,7 @@ export function StatsPage() {
                 <dt className="meta-row" style={{ color: "var(--text-mute)" }}>{figure.label}</dt>
                 {/* The number in the wordmark's dots, the unit in type: the
                     figure is what the screen is for, and "days" is a word. */}
-                <dd className="flex items-end gap-2 leading-none" style={{ color: "var(--text)" }}>
+                <dd className="flex min-w-0 items-end gap-2 leading-none" style={{ color: "var(--text)" }}>
                   <DotNumber value={figure.value.toLocaleString()} className="text-[1.75rem]" />
                   {figure.unit && (
                     <span className="text-[0.9375rem] font-semibold" style={{ color: "var(--text-dim)" }}>

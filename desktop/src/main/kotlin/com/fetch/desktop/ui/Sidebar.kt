@@ -78,15 +78,11 @@ fun Sidebar(
             )
     ) {
         Column(Modifier.padding(top = 28.dp, start = 18.dp, end = 18.dp)) {
-            Text(
-                if (expanded) "FETCH" else "F",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 6.sp,
-                maxLines = 1,
-                modifier = Modifier.padding(start = 14.dp).height(32.dp)
-            )
+            // The dot-matrix wordmark, as on the TV's rail: the whole name, small, when the rail
+            // is narrow, and larger once it opens.
+            Box(Modifier.padding(start = 14.dp).height(32.dp), contentAlignment = Alignment.CenterStart) {
+                FetchWordmark(height = if (expanded) 12.dp else 7.dp)
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(top = 48.dp)

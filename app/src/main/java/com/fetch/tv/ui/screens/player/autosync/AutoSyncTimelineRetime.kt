@@ -78,7 +78,6 @@ internal object AutoSyncTimelineRetimer {
 
     // Cheap delay-only fast path. It always APPLIES scale=1.0; the segment drift tolerance
     // merely allows near-1.0 timelines to qualify when one constant delay remains visually valid.
-    private const val DELAY_ONLY_MIN_CUES = 4
     private const val DELAY_ONLY_SCALE_TOLERANCE = 0.0015
     private const val DELAY_ONLY_MIN_SCORE = 0.78
     private const val DELAY_ONLY_MIN_MARGIN = 0.02
@@ -756,23 +755,6 @@ internal object AutoSyncTimelineRetimer {
             confident = confident,
             medianGroupResidualMs = groupResiduals[groupResiduals.size / 2],
             rejectReason = rejectReasons.joinToString(",").ifEmpty { null },
-        )
-    }
-
-    internal fun findDelayOnlyAlignment(
-        reference: List<SubtitleSyncCue>,
-        target: List<SubtitleSyncCue>,
-        allowAmbiguousMargin: Boolean = false,
-    ): AutoSyncDelayOnlyAlignment? {
-        if (reference.size < DELAY_ONLY_MIN_CUES || target.size < DELAY_ONLY_MIN_CUES) return null
-        val referenceActivity = prepareUnitActivity(reference) ?: return null
-        val targetActivity = prepareUnitActivity(target) ?: return null
-        return findDelayOnlyAlignmentPrepared(
-            referenceActivity = referenceActivity,
-            targetActivity = targetActivity,
-            targetSize = target.size,
-            allowAmbiguousMargin = allowAmbiguousMargin,
-            seed = null,
         )
     }
 

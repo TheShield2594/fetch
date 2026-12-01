@@ -1330,8 +1330,12 @@ open class MainActivity : ComponentActivity() {
     }
 
     private fun captureDeepLinkIntent(intent: Intent?) {
-        // The system search and the Assistant send ACTION_SEARCH with the words as an extra.
-        if (intent?.action == Intent.ACTION_SEARCH) {
+        // The system search and the Assistant send ACTION_SEARCH with the words as an extra;
+        // "Play … on Fetch" sends MEDIA_PLAY_FROM_SEARCH the same way (#768). Either opens the
+        // search for those words. A play request with no words just opens Fetch.
+        if (intent?.action == Intent.ACTION_SEARCH ||
+            intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
+        ) {
             val query = intent.getStringExtra(android.app.SearchManager.QUERY)?.trim()?.takeIf(String::isNotBlank) ?: return
             pendingDeepLinkUrl.value = DeepLinkParser.searchUrl(query)
             return

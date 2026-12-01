@@ -852,7 +852,8 @@ class FrameRateUtilsAfrTest {
             assertTrue(FrameRateUtils.hasFtypAtom(tempFile))
             assertFalse("moov is not in the head", FrameRateUtils.hasMoovAtom(tempFile))
 
-            val tailStart = FrameRateUtils.findNextBoxOffsetAfterMdat(tempFile, payload.size.toLong())
+            val walk = FrameRateUtils.walkMp4BoxesForMdatEnd(tempFile, payload.size.toLong())
+            val tailStart = (walk as? FrameRateUtils.Mp4MdatWalkResult.Found)?.mdatEnd
             assertEquals("Tail must start right after mdat", moovOffset, tailStart)
 
             val tail = FrameRateUtils.fetchHttpRangeToFile(
@@ -903,7 +904,7 @@ class FrameRateUtilsAfrTest {
     }
 
     @Test
-    fun `findNextBoxOffsetAfterMdat resolves offset for 32-bit mdat size`() {
+    fun `walkMp4BoxesForMdatEnd resolves the end of a 32-bit mdat`() {
         val temp = java.io.File.createTempFile("test_mdat32_", ".tmp")
         try {
             val bos = java.io.ByteArrayOutputStream()
@@ -919,15 +920,15 @@ class FrameRateUtilsAfrTest {
             
             temp.writeBytes(bos.toByteArray())
             
-            val offset = FrameRateUtils.findNextBoxOffsetAfterMdat(temp, 2000L)
-            assertEquals(1032L, offset)
+            val walk = FrameRateUtils.walkMp4BoxesForMdatEnd(temp, 2000L)
+            assertEquals(FrameRateUtils.Mp4MdatWalkResult.Found(1032L), walk)
         } finally {
             temp.delete()
         }
     }
 
     @Test
-    fun `findNextBoxOffsetAfterMdat resolves offset for 64-bit mdat size`() {
+    fun `walkMp4BoxesForMdatEnd resolves the end of a 64-bit mdat`() {
         val temp = java.io.File.createTempFile("test_mdat64_", ".tmp")
         try {
             val bos = java.io.ByteArrayOutputStream()
@@ -944,15 +945,15 @@ class FrameRateUtilsAfrTest {
             
             temp.writeBytes(bos.toByteArray())
             
-            val offset = FrameRateUtils.findNextBoxOffsetAfterMdat(temp, 6_000_000_000L)
-            assertEquals(5_000_000_032L, offset)
+            val walk = FrameRateUtils.walkMp4BoxesForMdatEnd(temp, 6_000_000_000L)
+            assertEquals(FrameRateUtils.Mp4MdatWalkResult.Found(5_000_000_032L), walk)
         } finally {
             temp.delete()
         }
     }
 
     @Test
-    fun `findNextBoxOffsetAfterMdat returns null when mdat is absent`() {
+    fun `walkMp4BoxesForMdatEnd asks for the next header when mdat is not in the local head`() {
         val temp = java.io.File.createTempFile("test_mdat_absent_", ".tmp")
         try {
             val bos = java.io.ByteArrayOutputStream()
@@ -967,8 +968,8 @@ class FrameRateUtilsAfrTest {
             dos.writeInt(0)
             
             temp.writeBytes(bos.toByteArray())
-            val offset = FrameRateUtils.findNextBoxOffsetAfterMdat(temp, 1000L)
-            assertNull(offset)
+            val walk = FrameRateUtils.walkMp4BoxesForMdatEnd(temp, 1000L)
+            assertEquals(FrameRateUtils.Mp4MdatWalkResult.NeedHeaderAt(48L), walk)
         } finally {
             temp.delete()
         }

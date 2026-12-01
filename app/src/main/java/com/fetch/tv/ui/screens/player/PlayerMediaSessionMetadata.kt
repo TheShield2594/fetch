@@ -4,6 +4,9 @@ import android.util.Log
 import androidx.core.net.toUri
 import androidx.media3.common.MediaMetadata
 import com.fetch.tv.R
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * Builds a [MediaMetadata] from the current playback information so that
@@ -36,15 +39,50 @@ internal fun PlayerRuntimeController.buildMediaSessionMetadata(): MediaMetadata 
         ?: backdrop?.takeIf { it.isNotBlank() })
         ?.let { runCatching { it.toUri() }.getOrNull() }
 
+    // Season and episode numbers (#768): Media3 has a field for the episode (its track number)
+    // but none for the season, so both also go in the extras under the platform's keys.
+    val season = state.currentSeason?.takeIf { isSeries }
+    val episode = state.currentEpisode?.takeIf { isSeries }
+    val extras = if (season != null || episode != null) {
+        android.os.Bundle().apply {
+            season?.let { putInt(MEDIA_SESSION_EXTRA_SEASON, it) }
+            episode?.let { putInt(MEDIA_SESSION_EXTRA_EPISODE, it) }
+        }
+    } else {
+        null
+    }
+
+    // The session's bitmap loader fetches the artwork from its URI for the notification and
+    // the system's Now Playing, so no bitmap is decoded here.
     return MediaMetadata.Builder()
         .setTitle(displayTitle)
+        .setDisplayTitle(displayTitle)
         .setArtist(displaySubtitle)
+        .setSubtitle(displaySubtitle)
+        .setTrackNumber(episode)
+        .setExtras(extras)
         .setArtworkUri(artworkUri)
         .setMediaType(
             if (isSeries) MediaMetadata.MEDIA_TYPE_TV_SHOW
             else MediaMetadata.MEDIA_TYPE_MOVIE
         )
         .build()
+}
+
+internal const val MEDIA_SESSION_EXTRA_SEASON = "com.fetch.tv.extra.SEASON_NUMBER"
+internal const val MEDIA_SESSION_EXTRA_EPISODE = "com.fetch.tv.extra.EPISODE_NUMBER"
+
+/**
+ * Keeps the session's "next" command in step with the next episode (#768): advertised once one
+ * has aired, withdrawn when there is none.
+ */
+internal fun PlayerRuntimeController.observeSessionNextEpisode() {
+    scope.launch {
+        _uiState
+            .map { it.nextEpisode?.hasAired == true }
+            .distinctUntilChanged()
+            .collect { sessionPlayer?.refreshAvailableCommands() }
+    }
 }
 
 /**

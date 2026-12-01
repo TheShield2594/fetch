@@ -54,6 +54,7 @@ import com.fetch.desktop.PlayerPanel
 import com.fetch.desktop.PlayerSession
 import com.fetch.desktop.data.episodeTag
 import com.fetch.desktop.player.embedded.MpvTrack
+import com.fetch.desktop.playback.PlayerPanelRules
 import com.fetch.tv.core.streams.SpecLine
 import com.fetch.tv.core.streams.ranking.StreamLanguage
 import kotlinx.coroutines.Dispatchers
@@ -257,6 +258,13 @@ internal fun PlayerSidePanel(state: AppState, session: PlayerSession, panel: Pla
             if (panel == PlayerPanel.AUDIO) com.fetch.desktop.player.AudioDevices.parse(session.mpv.property("audio-device-list")) else emptyList()
         }
         var output by remember(panel) { mutableStateOf(if (panel == PlayerPanel.AUDIO) session.mpv.property("audio-device") ?: "auto" else "auto") }
+        // The Episodes panel's season (#764): the playing episode's when it opens.
+        val allEpisodes = session.target?.episodes.orEmpty().filter { it.season != null }
+        var episodeSeason by remember(panel, session.target?.video?.id) {
+            mutableStateOf(PlayerPanelRules.startSeason(allEpisodes, session.target?.video))
+        }
+        // The Sources panel's addon chip (#764); null is All.
+        var sourceAddon by remember(panel) { mutableStateOf<String?>(null) }
         ScrollbarBox(listState, Modifier.weight(1f)) {
             LazyColumn(
                 state = listState,
@@ -289,30 +297,61 @@ internal fun PlayerSidePanel(state: AppState, session: PlayerSession, panel: Pla
                     PlayerPanel.SUBTITLES -> subtitlePanelItems(state, session)
                     PlayerPanel.SOURCES -> {
                         if (session.sourcesLoading) item { LoadingRow(tr("Asking your addons…")) }
-                        items(session.sources, key = { it.stream.stableKey(it.originalIndex) }) { ranked ->
+                        // One chip per addon, as the TV's sources panel (#764).
+                        val addons = PlayerPanelRules.addons(session.sources)
+                        if (addons.isNotEmpty()) {
+                            item(key = "addon-chips") {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                                    item { PanelTab(tr("All"), selected = sourceAddon == null) { sourceAddon = null } }
+                                    items(addons) { addon -> PanelTab(addon, selected = sourceAddon == addon) { sourceAddon = addon } }
+                                }
+                            }
+                        }
+                        items(PlayerPanelRules.filter(session.sources, sourceAddon), key = { it.stream.stableKey(it.originalIndex) }) { ranked ->
                             val playing = session.stream?.let { it.url == ranked.stream.url && it.addonName == ranked.stream.addonName } == true
                             val spec = SpecLine.of(labels = ranked.descriptor.summaryLabels(), isCached = ranked.descriptor.isDebridCached, cachedLabel = "Cached")?.text
+                            // Why Best match passed it over, as the TV says it.
+                            val excluded = PlayerPanelRules.exclusionLabel(ranked.exclusion, ranked.descriptor)
+                                ?.let { tr("Not auto-played: %1\$s", it) }
                             PanelRow(
                                 title = ranked.stream.addonName.ifBlank { "Source" } + (if (playing) " · Playing" else ""),
-                                detail = listOfNotNull(spec, ranked.stream.behaviorHints?.filename ?: ranked.stream.title).joinToString("\n"),
+                                // The reason before the filename, which is what gets cut short when it runs long.
+                                detail = listOfNotNull(spec, excluded, ranked.stream.behaviorHints?.filename ?: ranked.stream.title).joinToString("\n"),
                                 selected = playing
                             ) { if (!playing) state.switchSource(ranked) }
                         }
                     }
                     PlayerPanel.EPISODES -> {
                         val target = session.target
-                        val episodes = target?.episodes.orEmpty().filter { it.season != null }
-                            .sortedWith(compareBy({ if (it.season == 0) Int.MAX_VALUE else it.season }, { it.episode }))
-                        items(episodes, key = { it.id }) { ep ->
+                        val seasons = PlayerPanelRules.seasons(allEpisodes)
+                        // A season picker over the list (#764), when there is more than one.
+                        if (seasons.size > 1) {
+                            item(key = "season-chips") {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                                    items(seasons) { season ->
+                                        PanelTab(
+                                            if (season == 0) tr("Specials") else tr("Season %1\$s", season),
+                                            selected = season == episodeSeason
+                                        ) { episodeSeason = season }
+                                    }
+                                }
+                            }
+                        }
+                        items(PlayerPanelRules.episodesIn(allEpisodes, episodeSeason), key = { it.id }) { ep ->
                             val current = ep.id == target?.video?.id
+                            val resume = if (current) null else state.resumeEntry(ep.id)
+                            val fraction = resume?.let { PlayerPanelRules.progressFraction(it.positionMs, it.durationMs) }
                             PanelRow(
                                 title = listOfNotNull(episodeTag(ep.season, ep.episode), ep.title.takeIf { it.isNotBlank() }).joinToString(" · "),
                                 detail = when {
                                     current -> "Playing"
                                     state.isWatched(ep.id) -> "Watched"
+                                    resume != null && fraction != null ->
+                                        tr("%1\$s min left", PlayerPanelRules.minutesLeft(resume.positionMs, resume.durationMs))
                                     else -> ep.overview?.take(90)
                                 },
-                                selected = current
+                                selected = current,
+                                progress = fraction
                             ) { if (!current) state.playEpisodeInPlayer(ep) }
                         }
                     }
@@ -356,7 +395,14 @@ internal fun LoadingRow(text: String) {
 }
 
 @Composable
-internal fun PanelRow(title: String, detail: String? = null, selected: Boolean, onClick: () -> Unit) {
+internal fun PanelRow(
+    title: String,
+    detail: String? = null,
+    selected: Boolean,
+    /** A saved position, 0–1, drawn as a bar under the text (the Episodes panel, #764). */
+    progress: Float? = null,
+    onClick: () -> Unit
+) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Row(
@@ -381,6 +427,14 @@ internal fun PanelRow(title: String, detail: String? = null, selected: Boolean, 
             Text(title, color = Color.White, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             detail?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = FetchPalette.TextMuted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            progress?.let { fraction ->
+                Box(
+                    Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp)
+                        .clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))
+                ) {
+                    Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(FetchPalette.Accent))
+                }
             }
         }
         if (selected) Icon(FetchIcons.Check, contentDescription = null, tint = FetchPalette.Accent, modifier = Modifier.size(20.dp))

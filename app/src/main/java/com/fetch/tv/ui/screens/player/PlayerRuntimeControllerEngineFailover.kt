@@ -81,6 +81,7 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(targetEngine: 
             activeOverlay = it.activeOverlay.closing(PlayerOverlay.AUDIO, PlayerOverlay.SUBTITLES, PlayerOverlay.SUBTITLE_DELAY, PlayerOverlay.SPEED, PlayerOverlay.MORE),
             error = null,
             showSwitchToMpvErrorAction = false,
+            showSwitchToExoPlayerErrorAction = false,
             showPauseOverlay = false,
             showLoadingOverlay = it.loadingOverlayEnabled,
             showControls = false,

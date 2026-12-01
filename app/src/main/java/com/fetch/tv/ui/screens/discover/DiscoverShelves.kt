@@ -20,6 +20,20 @@ import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.ui.screens.search.isLibraryItem
 import com.fetch.tv.domain.model.CatalogRow
+import com.fetch.tv.domain.model.ContentType
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import com.fetch.tv.core.util.runSuspendCatching
+import com.fetch.tv.ui.components.BrowseDefaults
+import kotlinx.coroutines.launch
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.ui.components.CatalogRowSection
 import com.fetch.tv.ui.components.FetchChip
@@ -74,7 +88,10 @@ internal fun resolveDiscoverShelfFocus(key: String?, shelves: List<DiscoverShelf
     return if (index >= 0) shelfId to index else null
 }
 
-/** The shelves for what Discover shows now; empty when [enabled] is false or none has titles. */
+/**
+ * The shelves for what Discover shows now; empty when [enabled] is false or none has titles. With
+ * no grid results (an error or empty state, #906) only Trending and Genres can have any.
+ */
 @Composable
 internal fun rememberDiscoverShelves(
     enabled: Boolean,
@@ -97,8 +114,9 @@ internal fun rememberDiscoverShelves(
         enabled, type, results, trending, seeds, libraryIds, watchedMovieIds, watchedSeriesIds,
         uiState.catalogs, currentYear, trendingTitle, genresTitle, libraryTitle, newTitle
     ) {
-        if (!enabled || results.isEmpty()) return@remember emptyList()
-        val contentType = results.first().type
+        if (!enabled) return@remember emptyList()
+        // Over an error or empty state there is no title to read the type from: the tab says it.
+        val contentType = results.firstOrNull()?.type ?: ContentType.fromString(type)
         fun shelfRow(id: String, title: String, items: List<MetaPreview>) = CatalogRow(
             addonId = "discover_shelf",
             addonName = "",
@@ -119,6 +137,7 @@ internal fun rememberDiscoverShelves(
             if (genres.isNotEmpty()) {
                 add(DiscoverShelf(DISCOVER_SHELF_GENRES, shelfRow(DISCOVER_SHELF_GENRES, genresTitle, emptyList()), genres = genres))
             }
+            if (results.isEmpty()) return@buildList
             discoverBecauseInLibrary(
                 items = results,
                 seedGenres = seeds,
@@ -167,47 +186,21 @@ internal fun LazyGridScope.discoverShelfItems(
         ) {
             // The grid insets its cells by the screen margin and the row pads itself by the same
             // margin, so the shelf spans the margins to line up with the cards below.
-            val margin = FetchTheme.spacing.screen.horizontal
-            val fullBleed = Modifier.spanScreenMargins(margin)
-            if (shelf.genres.isNotEmpty()) {
-                DiscoverGenreShelf(
-                    title = shelf.row.catalogName,
-                    genres = shelf.genres,
-                    onSelectGenre = onSelectGenre
-                )
-            } else {
-                val restoreIndex = restoreTarget?.takeIf { it.first == shelf.id }?.second ?: -1
-                if (restoreIndex >= 0) {
-                    // The row puts focus back itself; the screen's restore is done once it has.
-                    LaunchedEffect(restoreIndex) {
-                        delay(SHELF_RESTORE_SETTLE_MS)
-                        onRestoreHandled()
-                    }
-                }
-                CatalogRowSection(
-                    catalogRow = shelf.row,
-                    onItemClick = { id, _, _ ->
-                        shelf.row.items.firstOrNull { it.id == id }?.let(onItemClick)
-                    },
-                    modifier = fullBleed,
-                    // Scrolls as the Genres shelf, the filters and the tabs do, not snapped to the edge.
-                    pinFocusToStart = false,
-                    onSeeAll = { shelf.seeAllYearRange?.let(onSelectYearRange) },
-                    showSeeAll = shelf.seeAllYearRange != null,
-                    posterCardStyle = posterCardStyle,
-                    showPosterLabels = showPosterLabels,
-                    showAddonName = false,
-                    showCatalogTypeSuffix = false,
-                    isItemWatched = isWatched,
-                    onItemLongPress = { item, _ -> onItemLongPress(item) },
-                    focusedItemIndex = restoreIndex,
-                    onItemFocused = { index ->
-                        shelf.row.items.getOrNull(index)?.let { item ->
-                            onItemFocused(discoverShelfFocusKey(shelf.id, discoverItemKey(item)), item)
-                        }
-                    }
-                )
-            }
+            DiscoverShelfBlock(
+                shelf = shelf,
+                rowModifier = Modifier.spanScreenMargins(FetchTheme.spacing.screen.horizontal),
+                genreModifier = Modifier,
+                posterCardStyle = posterCardStyle,
+                showPosterLabels = showPosterLabels,
+                restoreTarget = restoreTarget,
+                onRestoreHandled = onRestoreHandled,
+                isWatched = isWatched,
+                onItemFocused = onItemFocused,
+                onItemClick = onItemClick,
+                onItemLongPress = onItemLongPress,
+                onSelectGenre = onSelectGenre,
+                onSelectYearRange = onSelectYearRange
+            )
         }
     }
     item(
@@ -222,6 +215,130 @@ internal fun LazyGridScope.discoverShelfItems(
             modifier = Modifier.padding(top = FetchTheme.spacing.md)
         )
     }
+}
+
+/**
+ * The Trending and Genres shelves over Discover's error or empty state (#906), when the grid has
+ * nothing to show but the shelves loaded on their own. [state] is the state card, below them.
+ * Down from the tabs goes through the shelves to the card's action; Back from any of them goes to
+ * the tabs, as the grid's ladder does from its top rows.
+ */
+@Composable
+internal fun DiscoverShelvesOverState(
+    shelves: List<DiscoverShelf>,
+    posterCardStyle: PosterCardStyle,
+    showPosterLabels: Boolean,
+    restoreTarget: Pair<String, Int>?,
+    onRestoreHandled: () -> Unit,
+    isWatched: (MetaPreview) -> Boolean,
+    onItemFocused: (key: String, item: MetaPreview) -> Unit,
+    onItemClick: (MetaPreview) -> Unit,
+    onItemLongPress: (MetaPreview) -> Unit,
+    onSelectGenre: (String) -> Unit,
+    onSelectYearRange: (DiscoverYearRange) -> Unit,
+    backEnabled: Boolean,
+    onFocusHeader: suspend () -> Unit,
+    state: @Composable () -> Unit
+) {
+    var hasFocus by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    BackHandler(enabled = backEnabled && hasFocus) {
+        scope.launch {
+            runSuspendCatching { scrollState.scrollTo(0) }
+            onFocusHeader()
+        }
+    }
+    val margin = FetchTheme.spacing.screen.horizontal
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .onFocusChanged { hasFocus = it.hasFocus }
+            .verticalScroll(scrollState)
+            .padding(top = BrowseDefaults.gridTopPadding),
+        verticalArrangement = Arrangement.spacedBy(BrowseDefaults.rowGap)
+    ) {
+        shelves.forEach { shelf ->
+            key(shelf.id) {
+                DiscoverShelfBlock(
+                    shelf = shelf,
+                    // Outside the grid the row's own margin is the screen's; the chips take it here.
+                    rowModifier = Modifier,
+                    genreModifier = Modifier.padding(horizontal = margin),
+                    posterCardStyle = posterCardStyle,
+                    showPosterLabels = showPosterLabels,
+                    restoreTarget = restoreTarget,
+                    onRestoreHandled = onRestoreHandled,
+                    isWatched = isWatched,
+                    onItemFocused = onItemFocused,
+                    onItemClick = onItemClick,
+                    onItemLongPress = onItemLongPress,
+                    onSelectGenre = onSelectGenre,
+                    onSelectYearRange = onSelectYearRange
+                )
+            }
+        }
+        state()
+    }
+}
+
+/** One shelf: the genre chips, or a title row with its focus restore. */
+@Composable
+private fun DiscoverShelfBlock(
+    shelf: DiscoverShelf,
+    rowModifier: Modifier,
+    genreModifier: Modifier,
+    posterCardStyle: PosterCardStyle,
+    showPosterLabels: Boolean,
+    restoreTarget: Pair<String, Int>?,
+    onRestoreHandled: () -> Unit,
+    isWatched: (MetaPreview) -> Boolean,
+    onItemFocused: (key: String, item: MetaPreview) -> Unit,
+    onItemClick: (MetaPreview) -> Unit,
+    onItemLongPress: (MetaPreview) -> Unit,
+    onSelectGenre: (String) -> Unit,
+    onSelectYearRange: (DiscoverYearRange) -> Unit
+) {
+    if (shelf.genres.isNotEmpty()) {
+        DiscoverGenreShelf(
+            title = shelf.row.catalogName,
+            genres = shelf.genres,
+            onSelectGenre = onSelectGenre,
+            modifier = genreModifier
+        )
+        return
+    }
+    val restoreIndex = restoreTarget?.takeIf { it.first == shelf.id }?.second ?: -1
+    if (restoreIndex >= 0) {
+        // The row puts focus back itself; the screen's restore is done once it has.
+        LaunchedEffect(restoreIndex) {
+            delay(SHELF_RESTORE_SETTLE_MS)
+            onRestoreHandled()
+        }
+    }
+    CatalogRowSection(
+        catalogRow = shelf.row,
+        onItemClick = { id, _, _ ->
+            shelf.row.items.firstOrNull { it.id == id }?.let(onItemClick)
+        },
+        modifier = rowModifier,
+        // Scrolls as the Genres shelf, the filters and the tabs do, not snapped to the edge.
+        pinFocusToStart = false,
+        onSeeAll = { shelf.seeAllYearRange?.let(onSelectYearRange) },
+        showSeeAll = shelf.seeAllYearRange != null,
+        posterCardStyle = posterCardStyle,
+        showPosterLabels = showPosterLabels,
+        showAddonName = false,
+        showCatalogTypeSuffix = false,
+        isItemWatched = isWatched,
+        onItemLongPress = { item, _ -> onItemLongPress(item) },
+        focusedItemIndex = restoreIndex,
+        onItemFocused = { index ->
+            shelf.row.items.getOrNull(index)?.let { item ->
+                onItemFocused(discoverShelfFocusKey(shelf.id, discoverItemKey(item)), item)
+            }
+        }
+    )
 }
 
 /** Long enough for the row's own restore (a scroll and a focus request) to have run. */
@@ -240,10 +357,11 @@ private fun Modifier.spanScreenMargins(margin: Dp): Modifier = layout { measurab
 private fun DiscoverGenreShelf(
     title: String,
     genres: List<String>,
-    onSelectGenre: (String) -> Unit
+    onSelectGenre: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
     ) {
         Text(

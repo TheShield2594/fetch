@@ -85,7 +85,10 @@ internal fun PlayerDebugStatsOverlay(
         // Hold off until playback is running so the first samples are not startup noise, but give up
         // waiting on the mpv engine, which never exposes an ExoPlayer.
         var waited = 0L
-        while (viewModel.exoPlayer?.playbackState != Player.STATE_READY && waited < 30_000L) {
+        while (viewModel.exoPlayer?.playbackState != Player.STATE_READY &&
+            viewModel.mpvVideoInfo()?.width == null &&
+            waited < 30_000L
+        ) {
             delay(250L)
             waited += 250L
         }
@@ -104,7 +107,19 @@ internal fun PlayerDebugStatsOverlay(
         while (true) {
             // Player fields must be read on this thread; everything else blocks, so it goes to IO.
             val player = viewModel.exoPlayer
-            val snapshot = player?.let {
+            // mpv reports through its properties (#767): before, the overlay was blank for 30 s
+            // and then showed system stats only.
+            val mpv = if (player == null) viewModel.mpvVideoInfo() else null
+            val snapshot = mpv?.let { info ->
+                PlayerSnapshot(
+                    aheadMs = info.cacheAheadMs ?: 0L,
+                    videoBitrate = info.videoBitrateBps?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt() ?: -1,
+                    audioBitrate = info.audioBitrateBps?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt() ?: -1,
+                    durationMs = info.durationMs ?: -1L,
+                    droppedFrames = info.droppedFrames ?: 0,
+                    fileSizeBytes = viewModel.getCurrentFileSizeBytes() ?: probedFileSize
+                )
+            } ?: player?.let {
                 PlayerSnapshot(
                     aheadMs = (it.bufferedPosition - it.currentPosition).coerceAtLeast(0L),
                     videoBitrate = runCatching { it.videoFormat?.bitrate }.getOrNull() ?: -1,

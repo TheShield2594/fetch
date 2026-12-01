@@ -55,20 +55,7 @@ object DolbyVisionBaseLayerPolicy {
         val isXiaomi: Boolean,
         val bridgeReady: Boolean,
         val apiLevel: Int
-    ) {
-        /** True when DV7 streams should be diverted away from the native DV7 decoder path. */
-        val divertsFromNativeDv7: Boolean
-            get() = decision != Decision.NATIVE_DV7
-
-        /** True when DV7 should be mapped to its HEVC base layer at the codec selector. */
-        val mapToHevc: Boolean
-            get() = when (decision) {
-                Decision.STRIP_TO_HDR10,
-                Decision.STRIP_BEST_EFFORT,
-                Decision.STRIP_AND_TONEMAP -> true
-                else -> false
-            }
-    }
+    )
 
     fun resolveFromCapabilities(
         hdrCapsKnown: Boolean,

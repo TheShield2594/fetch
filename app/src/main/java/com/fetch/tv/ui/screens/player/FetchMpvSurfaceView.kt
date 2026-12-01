@@ -251,6 +251,56 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         return (video + audio).toLong().takeIf { it > 0L }
     }
 
+    /**
+     * What Stream Info and the debug overlay show for mpv (#767), read from mpv's properties.
+     * Null before mpv is up; each field is null while mpv doesn't know it yet.
+     */
+    fun readVideoInfo(): MpvVideoInfo? {
+        if (!initialized) return null
+        fun string(name: String) = runCatching { mpv.getPropertyString(name) }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+        fun int(name: String) = runCatching { mpv.getPropertyInt(name) }.getOrNull()
+        fun double(name: String) = runCatching { mpv.getPropertyDouble(name) }.getOrNull()
+        val dropped = listOfNotNull(int("frame-drop-count"), int("decoder-frame-drop-count"))
+        return MpvVideoInfo(
+            codec = string("video-format") ?: string("video-codec"),
+            width = int("video-params/w")?.takeIf { it > 0 },
+            height = int("video-params/h")?.takeIf { it > 0 },
+            fps = (double("container-fps") ?: double("estimated-vf-fps"))?.takeIf { it > 0.0 && it.isFinite() },
+            videoBitrateBps = double("video-bitrate")?.toLong()?.takeIf { it > 0L },
+            audioBitrateBps = double("audio-bitrate")?.toLong()?.takeIf { it > 0L },
+            cacheAheadMs = double("demuxer-cache-duration")?.takeIf { it >= 0.0 }?.let { (it * 1000.0).toLong() },
+            durationMs = durationMs().takeIf { it > 0L },
+            droppedFrames = if (dropped.isEmpty()) null else dropped.sum()
+        )
+    }
+
+    /**
+     * What mpv decoded (#913): the picture's transfer ("pq", "hlg", "bt.1886"…, null until mpv
+     * knows the video) and the playing video track's Dolby Vision profile, when it has one.
+     */
+    fun readHdrSignal(): MpvHdrSignal? {
+        if (!initialized) return null
+        val transfer = runCatching { mpv.getPropertyString("video-params/gamma") }.getOrNull()
+            ?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val count = runCatching { mpv.getPropertyInt("track-list/count") }.getOrNull() ?: 0
+        var dvProfile: Int? = null
+        for (i in 0 until count) {
+            if (runCatching { mpv.getPropertyString("track-list/$i/type") }.getOrNull() != "video") continue
+            if (runCatching { mpv.getPropertyBoolean("track-list/$i/selected") }.getOrNull() != true) continue
+            dvProfile = runCatching { mpv.getPropertyInt("track-list/$i/dolby-vision-profile") }.getOrNull()
+                ?.takeIf { it > 0 }
+            break
+        }
+        return MpvHdrSignal(transfer = transfer, dolbyVisionProfile = dvProfile)
+    }
+
+    /** The container's frame rate, or null while mpv doesn't know it. */
+    fun containerFps(): Double? {
+        if (!initialized) return null
+        return runCatching { mpv.getPropertyDouble("container-fps") }.getOrNull()
+            ?.takeIf { it > 0.0 && it.isFinite() }
+    }
+
     fun isCoreIdleNow(): Boolean {
         if (!initialized) return false
         return observedFlag(MPV_CORE_IDLE_PROPERTY) == true
@@ -280,10 +330,13 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
         return observedFlag(MPV_EOF_REACHED_PROPERTY) == true
     }
 
-    fun seekToMs(positionMs: Long) {
+    /**
+     * Seeks to [positionMs]. [exact] lands on that frame (a step, skip intro, a resume); otherwise
+     * it lands on the nearest keyframe, which is much faster on 4K or software decode (#767).
+     */
+    fun seekToMs(positionMs: Long, exact: Boolean = true) {
         if (!initialized) return
-        val seconds = (positionMs.coerceAtLeast(0L) / 1000.0)
-        mpv.setPropertyDouble("time-pos", seconds)
+        mpv.command("seek", mpvSeekSeconds(positionMs), mpvSeekFlags(exact))
     }
 
     fun currentPositionMs(): Long {
@@ -327,11 +380,29 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
      * kept and the boost no longer clips; mpv's own `volume` stays at 100% unless the filter
      * could not be set.
      */
+    /** Force AC-3 transcoding is on for the current route. */
+    private var ac3TranscodeOn = false
+
+    /**
+     * Puts mpv's AC-3 encoder at the end of the audio filters while [ac3TranscodeOn], or takes it
+     * out. Removed and added again so it follows any filter added since.
+     */
+    private fun applyAc3TranscodeFilter() {
+        if (!initialized) return
+        runCatching { mpv.command("af", "remove", "@$MPV_AC3_TRANSCODE_LABEL") }
+        if (ac3TranscodeOn) {
+            runCatching { mpv.command("af", "add", "@$MPV_AC3_TRANSCODE_LABEL:lavcac3enc") }
+                .onFailure { Log.w(TAG, "mpv AC-3 transcoding unavailable: ${it.message}") }
+        }
+    }
+
     fun applyAudioDynamics(amplificationDb: Int, nightMode: Boolean) {
         if (!initialized) return
         val clampedDb = amplificationDb.coerceIn(AUDIO_AMPLIFICATION_MIN_DB, AUDIO_AMPLIFICATION_MAX_DB)
         val filterApplied = runCatching {
             MpvAudioDynamicsFilter.commands(clampedDb, nightMode).forEach { mpv.command(*it) }
+            // The encoder must stay last: the dynamics filter was just added after it.
+            applyAc3TranscodeFilter()
         }.onFailure {
             Log.w(TAG, "Failed to apply audio filter on mpv (db=$clampedDb night=$nightMode): ${it.message}")
         }.isSuccess
@@ -427,16 +498,28 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
     /**
      * Bluetooth A2DP/LE cannot carry encoded passthrough. Force a stereo PCM mix.
      * Mid-session route changes pass [reloadOutput] so AudioTrack follows the new device
-     * without restarting video.
+     * without restarting video. True when mpv took the channels and passthrough list.
      */
-    fun applyBluetoothAudioRoute(isBluetooth: Boolean, reloadOutput: Boolean = false) {
-        if (!initialized) return
+    fun applyBluetoothAudioRoute(
+        isBluetooth: Boolean,
+        reloadOutput: Boolean = false,
+        /** Codecs to pass through encoded ([mpvAudioSpdifCodecs]); empty decodes everything. */
+        spdifCodecs: String = "",
+        /** The Downmix setting: a stereo mix on any route, as ExoPlayer's FFmpeg path gives. */
+        downmix: Boolean = false,
+        /** Force AC-3 transcoding: encode what isn't passed through to AC-3 ([mpvTranscodesToAc3]). */
+        transcodeToAc3: Boolean = false
+    ): Boolean {
+        ac3TranscodeOn = transcodeToAc3
+        if (!initialized) return false
         val wasPaused = !isPlayingNow()
-        runCatching {
-            mpv.setPropertyString("audio-channels", MpvBluetoothAudioPolicy.audioChannels(isBluetooth))
-            if (MpvBluetoothAudioPolicy.shouldClearAudioSpdif(isBluetooth)) {
-                mpv.setPropertyString("audio-spdif", "")
-            }
+        return runCatching {
+            mpv.setPropertyString("audio-channels", MpvBluetoothAudioPolicy.audioChannels(isBluetooth || downmix))
+            mpv.setPropertyString(
+                "audio-spdif",
+                if (MpvBluetoothAudioPolicy.shouldClearAudioSpdif(isBluetooth)) "" else spdifCodecs
+            )
+            applyAc3TranscodeFilter()
             if (reloadOutput) {
                 reloadAudioOutput()
                 if (wasPaused) {
@@ -445,7 +528,7 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
             }
         }.onFailure {
             Log.w(TAG, "Failed to apply bluetooth audio route on mpv (bt=$isBluetooth): ${it.message}")
-        }
+        }.isSuccess
     }
 
     private fun reloadAudioOutput() {
@@ -697,6 +780,20 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
             val channelCount = mpv.getPropertyInt("track-list/$i/demux-channel-count")
                 ?: mpv.getPropertyInt("track-list/$i/audio-channels")
                 ?: mpv.getPropertyInt("track-list/$i/channels")
+            val codecProfile = if (type == "audio") {
+                runCatching { mpv.getPropertyString("track-list/$i/codec-profile") }.getOrNull()
+                    ?.trim()?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+            val sampleRate = if (type == "audio") {
+                runCatching { mpv.getPropertyInt("track-list/$i/demux-samplerate") }.getOrNull()?.takeIf { it > 0 }
+            } else {
+                null
+            }
+            // The stream's own flag for a narrated track (mpv 0.37+); absent on older builds.
+            val visualImpaired = type == "audio" &&
+                runCatching { mpv.getPropertyBoolean("track-list/$i/visual-impaired") }.getOrNull() == true
             val forced = (mpv.getPropertyBoolean("track-list/$i/forced") == true) || listOfNotNull(title, language).any {
                 it.contains("forced", ignoreCase = true)
             }
@@ -717,7 +814,11 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
                         channelCount = channelCount,
                         isSelected = selected,
                         isForced = false,
-                        isExternal = external
+                        isExternal = external,
+                        title = title,
+                        codecProfile = codecProfile,
+                        sampleRate = sampleRate,
+                        describesVideo = visualImpaired
                     )
                 }
 
@@ -925,6 +1026,27 @@ data class MpvTrackSnapshot(
     val subtitleTracks: List<MpvTrack>
 )
 
+/** The label of the AC-3 encoder Force AC-3 transcoding adds to mpv's audio filters (#767). */
+private const val MPV_AC3_TRANSCODE_LABEL = "fetch-ac3"
+
+/** What mpv decoded about the picture's dynamic range (#913). */
+data class MpvHdrSignal(val transfer: String, val dolbyVisionProfile: Int?)
+
+/** mpv's view of the video it plays, for Stream Info and the debug overlay (#767). */
+data class MpvVideoInfo(
+    /** ffmpeg's codec id ("hevc"), or mpv's description when it has no id. */
+    val codec: String?,
+    val width: Int?,
+    val height: Int?,
+    /** The container's frame rate, else mpv's estimate. */
+    val fps: Double?,
+    val videoBitrateBps: Long?,
+    val audioBitrateBps: Long?,
+    val cacheAheadMs: Long?,
+    val durationMs: Long?,
+    val droppedFrames: Int?
+)
+
 data class MpvTrack(
     val id: Int,
     val type: String,
@@ -934,7 +1056,14 @@ data class MpvTrack(
     val channelCount: Int?,
     val isSelected: Boolean,
     val isForced: Boolean,
-    val isExternal: Boolean
+    val isExternal: Boolean,
+    /** The stream's own title, without the language fallback [name] gets. */
+    val title: String? = null,
+    /** ffmpeg's profile name ("DTS-HD MA", "HE-AAC"), for the codec label. */
+    val codecProfile: String? = null,
+    val sampleRate: Int? = null,
+    /** Flagged by the stream as audio description. */
+    val describesVideo: Boolean = false
 )
 
 /**

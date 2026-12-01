@@ -62,10 +62,12 @@ object MpvArgs {
         if (settings.audioPassthrough) add("--audio-spdif=ac3,eac3,dts,dts-hd,truehd")
         if (settings.audioChannels != AudioChannels.AUTO) add("--audio-channels=${settings.audioChannels.mpvValue}")
         if (settings.normalizeDownmix) add("--audio-normalize-downmix=yes")
-        if (settings.volumeBoostDb > 0) add("--af=lavfi=[volume=${settings.volumeBoostDb.coerceAtMost(20)}dB]")
+        // Labelled, so the player's Audio panel can change it while playing (#764).
+        AudioExtras.boostFilter(settings.volumeBoostDb)?.let { add("--af=$it") }
         // Dialogue level when surround is mixed down.
         addAll(AudioExtras.mpvArgs(settings.extras))
         addAll(fitArgs(settings.videoFit))
+        if (settings.matchFrameRate) add("--video-sync=display-resample")
         settings.cacheMb?.let {
             add("--cache=yes")
             add("--demuxer-max-bytes=${it}MiB")

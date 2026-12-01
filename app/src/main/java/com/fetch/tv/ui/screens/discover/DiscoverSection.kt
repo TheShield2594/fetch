@@ -168,7 +168,9 @@ internal fun DiscoverSection(
     val restoreSettled = uiState.initialized && !uiState.loading &&
         !(results.isEmpty() && uiState.loadingMore)
     // A title focused on a shelf (#858) comes back there while the shelves are still up.
-    val shelvesAllowed = discoverShowsShelves(filters, uiState.selectedGenre) && results.isNotEmpty()
+    // An error or empty state keeps the shelves that loaded on their own, Trending and Genres
+    // (#906); a loading grid and a Discover with no catalogs show none.
+    val shelvesAllowed = discoverShelvesAllowed(uiState)
     val shelves = rememberDiscoverShelves(
         enabled = shelvesAllowed,
         uiState = uiState,
@@ -258,6 +260,24 @@ internal fun DiscoverSection(
         }
     }
     val collapsed = com.fetch.tv.ui.components.rememberBrowseHeaderCollapsed(gridState)
+    val onShelfGenre: (String) -> Unit = { genre ->
+        openFilter = null
+        onSelectGenre(genre)
+        // The shelves go with the genre set; the type tab holds focus until the genre's first
+        // cards are in.
+        pendingGridFocus = true
+        shelfScope.launch { typeFocusRequester.requestFocusAfterFrames(frames = 1) }
+    }
+    val onShelfYearRange: (DiscoverYearRange) -> Unit = { range ->
+        openFilter = null
+        onSelectYearRange(range)
+        pendingGridFocus = true
+        shelfScope.launch { typeFocusRequester.requestFocusAfterFrames(frames = 1) }
+    }
+    val onShelfItemClick: (MetaPreview) -> Unit = { item ->
+        HeroBackdropState.update(item.backdropUrl)
+        onNavigateToDetail(item.id, item.apiType, item.sourceAddonBaseUrl.orEmpty())
+    }
 
     // The hero band (#852): the focused title, else the first, filled in from the cached meta once
     // the focus prefetch lands. Off in Layout and on low-RAM devices.
@@ -386,6 +406,29 @@ internal fun DiscoverSection(
         )
         // States other than the grid sit inside the screen's side margins, as the grid's cards do.
         val stateModifier = Modifier.padding(horizontal = FetchTheme.spacing.screen.horizontal)
+        // An error or empty state under the Trending and Genres shelves when they loaded (#906).
+        val withShelves: @Composable (@Composable () -> Unit) -> Unit = { stateCard ->
+            if (shelves.isEmpty()) {
+                stateCard()
+            } else {
+                DiscoverShelvesOverState(
+                    shelves = shelves,
+                    posterCardStyle = posterCardStyle,
+                    showPosterLabels = uiState.posterLabelsEnabled,
+                    restoreTarget = shelfFocusTarget.takeIf { shouldRestoreFocusedItem },
+                    onRestoreHandled = onRestoreFocusedItemHandled,
+                    isWatched = ::isWatchedItem,
+                    onItemFocused = onShelfItemFocused,
+                    onItemClick = onShelfItemClick,
+                    onItemLongPress = { item -> onItemLongPress(item, item.sourceAddonBaseUrl.orEmpty()) },
+                    onSelectGenre = onShelfGenre,
+                    onSelectYearRange = onShelfYearRange,
+                    backEnabled = openFilter == null,
+                    onFocusHeader = { typeFocusRequester.requestFocusAfterFrames(frames = 0) },
+                    state = stateCard
+                )
+            }
+        }
         // The first page fades in over where the skeleton was (#853), but coming back from a
         // title the grid is simply there.
         var sawSkeleton by remember { mutableStateOf(false) }
@@ -442,25 +485,10 @@ internal fun DiscoverSection(
                                     onRestoreHandled = onRestoreFocusedItemHandled,
                                     isWatched = ::isWatchedItem,
                                     onItemFocused = onShelfItemFocused,
-                                    onItemClick = { item ->
-                                        HeroBackdropState.update(item.backdropUrl)
-                                        onNavigateToDetail(item.id, item.apiType, item.sourceAddonBaseUrl.orEmpty())
-                                    },
+                                    onItemClick = onShelfItemClick,
                                     onItemLongPress = { item -> onItemLongPress(item, item.sourceAddonBaseUrl.orEmpty()) },
-                                    onSelectGenre = { genre ->
-                                        openFilter = null
-                                        onSelectGenre(genre)
-                                        // The shelves go with the genre set; the type tab holds
-                                        // focus until the genre's first cards are in.
-                                        pendingGridFocus = true
-                                        shelfScope.launch { typeFocusRequester.requestFocusAfterFrames(frames = 1) }
-                                    },
-                                    onSelectYearRange = { range ->
-                                        openFilter = null
-                                        onSelectYearRange(range)
-                                        pendingGridFocus = true
-                                        shelfScope.launch { typeFocusRequester.requestFocusAfterFrames(frames = 1) }
-                                    }
+                                    onSelectGenre = onShelfGenre,
+                                    onSelectYearRange = onShelfYearRange
                                 )
                             }
                         }
@@ -479,13 +507,15 @@ internal fun DiscoverSection(
             }
 
             uiState.error != null -> {
-                // A failed load isn't "No content found" or "No catalogs": say what went wrong
-                // and offer Retry, which reads the addons again when there are no catalogs (#845).
-                ErrorState(
-                    message = uiState.error,
-                    onRetry = onRetry,
-                    modifier = stateModifier.height(com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight)
-                )
+                withShelves {
+                    // A failed load isn't "No content found" or "No catalogs": say what went wrong
+                    // and offer Retry, which reads the addons again when there are no catalogs (#845).
+                    ErrorState(
+                        message = uiState.error,
+                        onRetry = onRetry,
+                        modifier = stateModifier.height(com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight)
+                    )
+                }
             }
 
             uiState.initialized && uiState.catalogs.isEmpty() -> {
@@ -500,39 +530,45 @@ internal fun DiscoverSection(
             }
 
             uiState.initialized && uiState.hasMore && uiState.sourceCount > 0 -> {
-                // Every title loaded so far is hidden or filtered out, and later pages may hold
-                // more. There is no grid to scroll, so paging needs a way on, paused or not (#789).
-                EmptyScreenState(
-                    title = stringResource(R.string.discover_empty_hidden_title),
-                    subtitle = stringResource(R.string.discover_empty_hidden_subtitle),
-                    icon = Icons.Default.VisibilityOff,
-                    action = StateAction(stringResource(R.string.discover_load_more), onLoadMore),
-                    height = com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight,
-                    modifier = stateModifier
-                )
+                withShelves {
+                    // Every title loaded so far is hidden or filtered out, and later pages may hold
+                    // more. There is no grid to scroll, so paging needs a way on, paused or not (#789).
+                    EmptyScreenState(
+                        title = stringResource(R.string.discover_empty_hidden_title),
+                        subtitle = stringResource(R.string.discover_empty_hidden_subtitle),
+                        icon = Icons.Default.VisibilityOff,
+                        action = StateAction(stringResource(R.string.discover_load_more), onLoadMore),
+                        height = com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight,
+                        modifier = stateModifier
+                    )
+                }
             }
 
             uiState.initialized && filters.narrowsResults && uiState.sourceCount > 0 -> {
-                EmptyScreenState(
-                    title = stringResource(R.string.discover_empty_filtered_title),
-                    subtitle = unratedNote?.let {
-                        stringResource(R.string.discover_empty_filtered_subtitle_with_note, stringResource(R.string.discover_empty_filtered_subtitle), it)
-                    } ?: stringResource(R.string.discover_empty_filtered_subtitle),
-                    icon = Icons.Default.FilterListOff,
-                    action = StateAction(stringResource(R.string.discover_clear_filters), onClearFilters),
-                    height = com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight,
-                    modifier = stateModifier
-                )
+                withShelves {
+                    EmptyScreenState(
+                        title = stringResource(R.string.discover_empty_filtered_title),
+                        subtitle = unratedNote?.let {
+                            stringResource(R.string.discover_empty_filtered_subtitle_with_note, stringResource(R.string.discover_empty_filtered_subtitle), it)
+                        } ?: stringResource(R.string.discover_empty_filtered_subtitle),
+                        icon = Icons.Default.FilterListOff,
+                        action = StateAction(stringResource(R.string.discover_clear_filters), onClearFilters),
+                        height = com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight,
+                        modifier = stateModifier
+                    )
+                }
             }
 
             uiState.initialized -> {
-                EmptyScreenState(
-                    title = stringResource(R.string.discover_empty_no_content_title),
-                    subtitle = stringResource(R.string.discover_empty_no_content_subtitle),
-                    icon = Icons.Default.Explore,
-                    height = com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight,
-                    modifier = stateModifier
-                )
+                withShelves {
+                    EmptyScreenState(
+                        title = stringResource(R.string.discover_empty_no_content_title),
+                        subtitle = stringResource(R.string.discover_empty_no_content_subtitle),
+                        icon = Icons.Default.Explore,
+                        height = com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight,
+                        modifier = stateModifier
+                    )
+                }
             }
         }
     }

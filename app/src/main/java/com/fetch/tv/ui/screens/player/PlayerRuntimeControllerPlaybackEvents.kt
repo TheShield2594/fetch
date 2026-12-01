@@ -1248,6 +1248,9 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             showControlsTemporarily()
         }
         PlayerEvent.OnPlay -> {
+            // Behind "That's all for today" only a parent's added time resumes: a play from the
+            // MediaSession or a media key used to start playback under the modal (#768).
+            if (_uiState.value.screenTimeBlock != null) return
             if (!hasActivePlayIntent()) onEvent(PlayerEvent.OnPlayPause)
         }
         PlayerEvent.OnPause -> {
@@ -1925,6 +1928,9 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         PlayerEvent.OnSwitchToMpvPlayer -> {
             switchToInternalPlayerEngine(InternalPlayerEngine.MVP_PLAYER)
         }
+        PlayerEvent.OnSwitchToExoPlayer -> {
+            switchToInternalPlayerEngine(InternalPlayerEngine.EXOPLAYER)
+        }
         PlayerEvent.OnShowStreamInfo -> {
             val info = buildStreamInfoData()
             _uiState.update {
@@ -1982,13 +1988,18 @@ internal fun PlayerRuntimeController.buildStreamInfoData(): StreamInfoData {
                 .firstOrNull { it.id == activeVideoFormat?.id || (it.bitrate > 0 && it.bitrate == activeVideoFormat?.bitrate) }
         }
 
-    val videoWidth = matchedFormat?.width?.takeIf { it > 0 } ?: activeVideoFormat?.width?.takeIf { it > 0 } ?: currentVideoWidth
-    val videoHeight = matchedFormat?.height?.takeIf { it > 0 } ?: activeVideoFormat?.height?.takeIf { it > 0 } ?: currentVideoHeight
-    val videoBitrate = activeVideoFormat?.bitrate?.takeIf { it > 0 } ?: currentVideoBitrate
+    // mpv has no ExoPlayer formats: its own properties fill the video section (#767).
+    val mpvInfo = mpvVideoInfoOrNull()
+    val videoWidth = matchedFormat?.width?.takeIf { it > 0 } ?: activeVideoFormat?.width?.takeIf { it > 0 }
+        ?: mpvInfo?.width ?: currentVideoWidth
+    val videoHeight = matchedFormat?.height?.takeIf { it > 0 } ?: activeVideoFormat?.height?.takeIf { it > 0 }
+        ?: mpvInfo?.height ?: currentVideoHeight
+    val videoBitrate = activeVideoFormat?.bitrate?.takeIf { it > 0 }
+        ?: mpvInfo?.videoBitrateBps?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt() ?: currentVideoBitrate
     val videoCodec = activeVideoFormat?.let { format ->
         CustomDefaultTrackNameProvider.formatNameFromMime(format.sampleMimeType)
             ?: CustomDefaultTrackNameProvider.formatNameFromMime(format.codecs)
-    } ?: currentVideoCodec
+    } ?: mpvVideoCodecName(mpvInfo?.codec) ?: currentVideoCodec
 
     return StreamInfoData(
         addonName = currentAddonName,
@@ -2000,7 +2011,7 @@ internal fun PlayerRuntimeController.buildStreamInfoData(): StreamInfoData {
         videoCodec = videoCodec,
         videoWidth = videoWidth,
         videoHeight = videoHeight,
-        videoFrameRate = state.detectedFrameRate.takeIf { it > 0f },
+        videoFrameRate = state.detectedFrameRate.takeIf { it > 0f } ?: mpvInfo?.fps?.toFloat(),
         videoBitrate = videoBitrate,
         fileBitrate = PlayerBitrateEstimator.fileBitrateBps(
             currentVideoSize,

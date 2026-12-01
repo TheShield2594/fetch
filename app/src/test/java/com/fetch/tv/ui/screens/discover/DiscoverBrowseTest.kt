@@ -437,6 +437,21 @@ class DiscoverBrowseTest {
         assertEquals(filters, filters.toStored().toDiscoverFilters())
     }
 
+    @Test
+    fun `shelves stay up over an error or empty grid, not while loading (#906)`() {
+        val ready = DiscoverUiState(initialized = true, catalogs = listOf(catalog("popular", "movie")))
+        assertTrue(discoverShelvesAllowed(ready.copy(error = "Couldn't load")))
+        assertTrue(discoverShelvesAllowed(ready))
+        assertTrue(discoverShelvesAllowed(ready.copy(results = listOf(item("a")))))
+        assertFalse(discoverShelvesAllowed(ready.copy(loading = true)))
+        assertFalse(discoverShelvesAllowed(ready.copy(loadingMore = true)))
+        assertFalse(discoverShelvesAllowed(ready.copy(catalogs = emptyList())))
+        assertFalse(discoverShelvesAllowed(DiscoverUiState(catalogs = ready.catalogs)))
+        // A genre or a filter leaves no room for shelves, grid or not.
+        assertFalse(discoverShelvesAllowed(ready.copy(selectedGenre = "Action", error = "x")))
+        assertFalse(discoverShelvesAllowed(ready.copy(filters = DiscoverFilters(minRating = 7))))
+    }
+
     private fun item(
         id: String,
         type: ContentType = ContentType.MOVIE,

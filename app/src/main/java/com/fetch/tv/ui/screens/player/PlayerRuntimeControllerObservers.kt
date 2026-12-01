@@ -385,6 +385,9 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
             }
             val seekSteps = SeekSteps.fromSeconds(settings.seekBackSeconds, settings.seekForwardSeconds)
             seekStepsSetting = seekSteps
+            // mpv decodes with ffmpeg whatever the decoder priority, so Downmix applies as set.
+            mpvDownmixSetting = settings.downmixEnabled
+            mpvForceOpticalPassthroughSetting = settings.forceOpticalPassthrough
             if (_uiState.value.seekSteps != seekSteps) _uiState.update { it.copy(seekSteps = seekSteps) }
 
             // VOD cache config is gated by the "Custom Playback Buffers" master.

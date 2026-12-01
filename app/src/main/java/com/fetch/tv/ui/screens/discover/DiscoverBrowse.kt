@@ -268,6 +268,17 @@ internal fun discoverShowsShelves(filters: DiscoverFilters, genre: String?): Boo
     genre.isNullOrBlank() && !filters.anySet
 
 /**
+ * Whether Discover shows its shelves now: with no genre or filter set, over the grid, and over an
+ * error or empty state too (#906), where Trending and Genres may have loaded though the grid
+ * didn't. Not while the grid loads, and not with no catalogs at all.
+ */
+internal fun discoverShelvesAllowed(state: DiscoverUiState): Boolean {
+    if (!discoverShowsShelves(state.filters, state.selectedGenre)) return false
+    if (state.results.isNotEmpty()) return true
+    return state.initialized && !state.loading && !state.loadingMore && state.catalogs.isNotEmpty()
+}
+
+/**
  * The catalog the Trending shelf reads: the first catalog of [type] whose id or name says it is
  * popular or trending and that can be browsed without a genre. Null when no addon has one.
  */

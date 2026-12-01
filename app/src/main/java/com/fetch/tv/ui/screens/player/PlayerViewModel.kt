@@ -195,6 +195,9 @@ class PlayerViewModel @Inject constructor(
 
     fun getCurrentFileSizeBytes(): Long? = controller.currentVideoSize
 
+    /** mpv's video info while mpv plays (#767), for the debug overlay; null on ExoPlayer. */
+    internal fun mpvVideoInfo(): MpvVideoInfo? = controller.mpvVideoInfoOrNull()
+
     internal fun playbackDetailsSnapshot(): PlaybackDetailsSnapshot = controller.playbackDetailsSnapshot()
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

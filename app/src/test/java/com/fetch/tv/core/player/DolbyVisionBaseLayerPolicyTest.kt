@@ -52,8 +52,6 @@ class DolbyVisionBaseLayerPolicyTest {
             bridgeReady = true
         )
         assertEquals(Decision.STRIP_BEST_EFFORT, r.decision)
-        assertTrue(r.divertsFromNativeDv7)
-        assertTrue(r.mapToHevc)
     }
 
     // ── NATIVE_DV7: native DV7 decoder (Shield) ──
@@ -67,8 +65,6 @@ class DolbyVisionBaseLayerPolicyTest {
             bridgeReady = true
         )
         assertEquals(Decision.NATIVE_DV7, r.decision)
-        assertFalse(r.divertsFromNativeDv7)
-        assertFalse(r.mapToHevc)
     }
 
     @Test
@@ -109,8 +105,6 @@ class DolbyVisionBaseLayerPolicyTest {
             bridgeReady = true
         )
         assertEquals(Decision.CONVERT_TO_DV81, r.decision)
-        assertTrue(r.divertsFromNativeDv7)
-        assertFalse(r.mapToHevc)
     }
 
     @Test
@@ -152,8 +146,6 @@ class DolbyVisionBaseLayerPolicyTest {
             bridgeReady = true
         )
         assertEquals(Decision.CONVERT_TO_DV81, r.decision)
-        assertTrue(r.divertsFromNativeDv7)
-        assertFalse(r.mapToHevc)
     }
 
     @Test
@@ -220,8 +212,6 @@ class DolbyVisionBaseLayerPolicyTest {
             bridgeReady = true
         )
         assertEquals(Decision.CONVERT_TO_DV81, r.decision)
-        assertTrue(r.divertsFromNativeDv7)
-        assertFalse(r.mapToHevc)
     }
 
     @Test
@@ -248,8 +238,6 @@ class DolbyVisionBaseLayerPolicyTest {
             bridgeReady = true
         )
         assertEquals(Decision.CONVERT_TO_DV81, r.decision)
-        assertTrue(r.divertsFromNativeDv7)
-        assertFalse(r.mapToHevc)
     }
 
     @Test
@@ -290,7 +278,6 @@ class DolbyVisionBaseLayerPolicyTest {
             bridgeReady = true
         )
         assertEquals(Decision.STRIP_TO_HDR10, r.decision)
-        assertTrue(r.mapToHevc)
     }
 
     @Test
@@ -319,7 +306,6 @@ class DolbyVisionBaseLayerPolicyTest {
     fun `HDR10 panel with nothing useful strips to HDR10`() {
         val r = resolve(displayHdr10 = true)
         assertEquals(Decision.STRIP_TO_HDR10, r.decision)
-        assertTrue(r.mapToHevc)
     }
 
     @Test
@@ -334,7 +320,6 @@ class DolbyVisionBaseLayerPolicyTest {
     fun `SDR-only display returns STRIP_AND_TONEMAP`() {
         val r = resolve(codecSupportsDvheSt = true, bridgeReady = true)
         assertEquals(Decision.STRIP_AND_TONEMAP, r.decision)
-        assertTrue(r.mapToHevc)
     }
 
     @Test

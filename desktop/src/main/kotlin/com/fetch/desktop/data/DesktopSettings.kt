@@ -243,6 +243,11 @@ data class PlayerSettings(
     /** Amplify the sound by this many dB (0 to 12), for quiet files. */
     val volumeBoostDb: Int = 0,
     val videoFit: VideoFit = VideoFit.FIT,
+    /**
+     * Match frame rate (#764): mpv times each frame to the display's refresh and resamples the
+     * audio to keep up (--video-sync=display-resample), so 24p doesn't judder on a 60 Hz screen.
+     */
+    val matchFrameRate: Boolean = false,
     /** Forward cache, in MiB; null keeps mpv's default. */
     val cacheMb: Int? = null,
     /** Show the Skip button for intros and credits that aren't skipped automatically. */

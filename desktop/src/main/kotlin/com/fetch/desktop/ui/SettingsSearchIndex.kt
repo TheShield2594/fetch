@@ -80,6 +80,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = listOf(
     e("Start in fullscreen", PLAYER, "full screen", "window"),
     e("Hardware Decoding", PLAYER, "hwdec", "gpu", "vaapi", "decoder"),
     e("Picture", PLAYER, "aspect", "zoom", "crop", "stretch", "fit"),
+    e("Match frame rate", PLAYER, "refresh rate", "judder", "24p", "video sync", "display-resample"),
     e("Pause overlay", PLAYER, "paused", "synopsis", section = "Player interface"),
     e("Content warnings", PLAYER, "parents guide", "parental guide", "rating", "violence", section = "Player interface"),
     e("Cache size", PLAYER, "buffer", "memory", "read ahead", section = "Buffer"),

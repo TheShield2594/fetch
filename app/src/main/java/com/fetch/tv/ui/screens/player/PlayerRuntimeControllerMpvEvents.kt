@@ -313,6 +313,8 @@ internal fun PlayerRuntimeController.handleMpvPlaybackError(
                     error = detailedError,
                     errorTag = mpvErrorKind?.let { kind -> PlayerErrorTag(detailedError, kind) },
                     showSwitchToMpvErrorAction = false,
+                    // The way back to ExoPlayer for a stream mpv can't play (#767).
+                    showSwitchToExoPlayerErrorAction = currentStreamUrl.isNotBlank(),
                     showLoadingOverlay = false,
                     showPauseOverlay = false,
                     isBuffering = false,

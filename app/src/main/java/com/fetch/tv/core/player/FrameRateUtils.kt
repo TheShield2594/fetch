@@ -1265,18 +1265,6 @@ object FrameRateUtils {
         }.getOrDefault(Mp4MdatWalkResult.Failed)
     }
 
-    /**
-     * Parses top-level MP4 boxes from a local head file to determine the end offset of the 'mdat'
-     * box. This allows pinpointing the start of the next box (typically 'moov') for tail range probing.
-     * Returns null when the mdat header is not present locally (use [walkMp4BoxesForMdatEnd] + peek).
-     */
-    internal fun findNextBoxOffsetAfterMdat(file: java.io.File, contentLength: Long): Long? {
-        return when (val walk = walkMp4BoxesForMdatEnd(file, contentLength)) {
-            is Mp4MdatWalkResult.Found -> walk.mdatEnd
-            else -> null
-        }
-    }
-
     internal fun fetchHttpRangeToFile(
         url: String,
         headers: Map<String, String>,

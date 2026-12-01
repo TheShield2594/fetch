@@ -601,9 +601,10 @@ class AppState(
                 val now = badges.settings
                 val diff = com.fetch.desktop.sync.RemoteStreamBadges.from(now)
                     .changedFrom(com.fetch.desktop.sync.RemoteStreamBadges.from(from))
+                // A push that threw or wrote nothing (a locked profile) leaves the change pending.
                 val pushed = diff == null || runCatching {
                     web.pushSharedSettings(profile.id, com.fetch.desktop.sync.RemoteSharedSettings(streamBadges = diff))
-                }.isSuccess
+                }.getOrDefault(false)
                 // Only what was sent is acknowledged; an edit made during the push stays pending.
                 if (pushed) badgesBeforePush = if (badges.settings == now) null else now
             }
@@ -710,11 +711,11 @@ class AppState(
             // land before this and be overwritten by an older copy.
             badgesPushMutex.withLock {
                 val sent = badges.settings
-                web.pushSharedSettings(
+                val written = web.pushSharedSettings(
                     profile.id,
                     settings.toRemoteSharedSettings().copy(streamBadges = com.fetch.desktop.sync.RemoteStreamBadges.from(sent))
                 )
-                if (badges.settings == sent) badgesBeforePush = null
+                if (written && badges.settings == sent) badgesBeforePush = null
             }
             return
         }

@@ -275,13 +275,30 @@ class FetchWebsiteSyncTest {
             }
         }
         val website = paired(fake)
-        website.sync.pushSharedSettings(1, RemoteSharedSettings(showPosterLabels = false))
+        assertTrue(website.sync.pushSharedSettings(1, RemoteSharedSettings(showPosterLabels = false)))
         val puts = fake.sent.filter { it.request.method == "PUT" }
         assertEquals(listOf("\"3\"", "\"4\""), puts.map { it.request.header("If-Match") })
         val features = json(puts.last().body)["settings"]!!.jsonObject["features"]!!.jsonObject
         // The TV's own keys are kept; only the changed one is set.
         assertEquals(1, features["tv_only"]!!.jsonObject.size)
         assertEquals("false", features["layout_settings"]!!.jsonObject["poster_labels_enabled"]!!.jsonObject["value"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `a settings push says when nothing was written`() = runBlocking {
+        val fake = FakeHttp { request ->
+            when (request.url.encodedPath) {
+                "/devices/me/profiles" -> 200 to profilesJson
+                "/profiles/p-kid/settings/tv" -> 403 to lockedJson
+                else -> 404 to "{}"
+            }
+        }
+        val website = paired(fake)
+        website.sync.profiles()
+        // Locked, and a slot with no website profile: a pending change must stay pending.
+        assertFalse(website.sync.pushSharedSettings(2, RemoteSharedSettings(showPosterLabels = false)))
+        assertFalse(website.sync.pushSharedSettings(9, RemoteSharedSettings(showPosterLabels = false)))
+        assertTrue(fake.sent.none { it.request.method == "PUT" })
     }
 
     // --- API keys ---

@@ -136,20 +136,23 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     /**
      * Writes [settings]' non-null fields into the profile's blob on the website, keeping every
      * other key (the TV's own and the website's). Read just before, so the version sent is
-     * current; a save that still races another is tried once more on the newer blob.
+     * current; a save that still races another is tried once more on the newer blob. True when
+     * the website took it; false when nothing was written (no website profile in [slot], or it is
+     * locked), so a caller keeping a change pending can keep it.
      */
-    suspend fun pushSharedSettings(slot: Int, settings: RemoteSharedSettings) {
-        val remote = website.profileFor(slot) ?: return
+    suspend fun pushSharedSettings(slot: Int, settings: RemoteSharedSettings): Boolean {
+        val remote = website.profileFor(slot) ?: return false
         val token = website.profileToken(remote.id)
         repeat(2) { attempt ->
-            val current = unlessLocked { client.tvSettings(remote.id, token) } ?: return
+            val current = unlessLocked { client.tvSettings(remote.id, token) } ?: return false
             try {
                 client.putTvSettings(remote.id, token, SyncSettingsBlob.withSharedSettings(current.settings, settings), current.version)
-                return
+                return true
             } catch (e: FetchWebsiteException) {
                 if (e.status != 412 || attempt == 1) throw e
             }
         }
+        return false
     }
 
     // --- API keys ---

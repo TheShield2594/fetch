@@ -356,8 +356,8 @@ function AppShell({
   // break the limit someone chose.
   useIdleLock(profile ? Boolean(profile.hasPin) : true, lockActiveProfile);
 
-  // Warm the chunks a tap can reach with no hover to warn us first. Runs on
-  // idle, so it queues behind Discover's own render and requests.
+  // Warm the title panel and ⌘K, which open with no hover to warn us first.
+  // Runs on idle, so it queues behind the page's own render and requests.
   useEffect(() => { schedulePrefetchOnIdle(); }, []);
 
   // Latches on first open and never unmounts after — see the lazy import above.
@@ -379,9 +379,8 @@ function AppShell({
   // this effect took the focus straight back off the field; suspended, the
   // fallback committed first, this effect focused `<main>`, and the field then
   // mounted and won. Navigating to Search therefore sometimes landed you typing
-  // and sometimes didn't, with no rule a user could learn — and since
-  // `schedulePrefetchOnIdle` warms that chunk, the losing case was the common
-  // one. Yielding here makes the field win both ways, and needs no second
+  // and sometimes didn't, with no rule a user could learn — and a hover
+  // warms that chunk, so the losing case was the common one. Yielding here makes the field win both ways, and needs no second
   // per-route list to stay in sync with: any page that focuses its own content
   // gets the same deference.
   //

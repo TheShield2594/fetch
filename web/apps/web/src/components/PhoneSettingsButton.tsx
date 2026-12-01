@@ -14,8 +14,7 @@ import { useIsKidsProfile } from "../hooks/useProfile";
  * board would show as a dot, so a broken source is visible from every page
  * without opening anything. The rail is the same control from `sm` up.
  *
- * The chunk is warmed on touch rather than on idle: it is the largest route
- * and most sessions never open it (see `IDLE_PREFETCH`).
+ * The chunk is warmed on touch, like every route (see `IDLE_PREFETCH`).
  */
 export function PhoneSettingsButton() {
   const { sections } = useSettingsHealth();

@@ -1,6 +1,6 @@
 import type { Profile } from "../api";
 import { avatarColor, initials } from "../utils/avatar";
-import { avatarImageUrl, builtinAvatar } from "../utils/builtinAvatars";
+import { avatarImageSources, avatarImageUrl, builtinAvatar } from "../utils/builtinAvatars";
 
 const SIZES = {
   // The rail's row: one letter at the 12px floor rather than two below it.
@@ -38,7 +38,13 @@ export function ProfileAvatar({
       style={{ backgroundColor: background }}
     >
       {avatar ? (
-        <img src={avatarImageUrl(avatar.id)} alt="" className="h-[78%] w-[78%] object-contain" loading="lazy" />
+        <img
+          // The picker's circles are up to 100px across: always the 128px file.
+          {...(size === "xl" ? { src: avatarImageUrl(avatar.id, 128) } : avatarImageSources(avatar.id))}
+          alt=""
+          className="h-[78%] w-[78%] object-contain"
+          loading="lazy"
+        />
       ) : (
         size === "xs" ? initials(profile.name).charAt(0) : initials(profile.name)
       )}

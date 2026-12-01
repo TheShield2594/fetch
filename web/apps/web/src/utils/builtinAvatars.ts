@@ -55,7 +55,20 @@ const BY_ID = new Map(BUILTIN_AVATARS.map((avatar) => [avatar.id, avatar]));
 
 export const builtinAvatar = (id: string | null | undefined): BuiltinAvatar | null => (id ? BY_ID.get(id) ?? null : null);
 
-export const avatarImageUrl = (id: string): string => `/avatars/${id.replace(/^fetch:/, "")}.webp`;
+/** The two sizes the web ships (see `scripts/avatars/web_sizes.py`). */
+export type AvatarSize = 64 | 128;
+
+export const avatarImageUrl = (id: string, size: AvatarSize = 64): string =>
+  `/avatars/${size}/${id.replace(/^fetch:/, "")}.webp`;
+
+/**
+ * `src` and `srcSet` for an avatar drawn at most 64 CSS px across: the 64px
+ * file, and the 128px one on a 2x screen.
+ */
+export const avatarImageSources = (id: string) => ({
+  src: avatarImageUrl(id, 64),
+  srcSet: `${avatarImageUrl(id, 64)} 1x, ${avatarImageUrl(id, 128)} 2x`,
+});
 
 /** The colours the TV offers for a profile (`PROFILE_AVATAR_COLORS`). */
 export const PROFILE_COLORS: { hex: string; name: string }[] = [

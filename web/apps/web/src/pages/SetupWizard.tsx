@@ -362,14 +362,21 @@ function AccountStep({
       <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
         {submitting ? <><Loader2 size={16} className="animate-spin" /> Working…</> : <>{copy.submit} <ArrowRight size={16} /></>}
       </button>
+      {/* Behind a disclosure: the admin's recovery guide is for one person,
+          and every friend signing in would otherwise read it. */}
       {mode === "login" && (
-        <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
-          Forgot your password? Ask the admin to set a temporary one. If you are the admin, see the{" "}
-          <a href={RECOVERY_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">
-            recovery guide
-          </a>
-          .
-        </p>
+        <details className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+          <summary className="tap-target inline-flex min-h-11 cursor-pointer items-center rounded underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            Forgot password?
+          </summary>
+          <p className="[text-wrap:pretty]">
+            Ask whoever invited you to set a temporary one. Running this Fetch yourself? The{" "}
+            <a href={RECOVERY_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">
+              recovery guide
+            </a>{" "}
+            covers it.
+          </p>
+        </details>
       )}
     </form>
   );

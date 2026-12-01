@@ -551,11 +551,16 @@ describe("SetupWizard, an install that is already set up", () => {
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
   });
 
-  it("says where to go when the password is forgotten", async () => {
+  it("says where to go when the password is forgotten, behind a disclosure", async () => {
     getAuthStatus.mockResolvedValue({ setupRequired: false });
+    const user = userEvent.setup();
     render(<SetupWizard onComplete={vi.fn()} />);
 
-    expect(await screen.findByText(/forgot your password\? ask the admin/i)).toBeInTheDocument();
+    const summary = await screen.findByText("Forgot password?");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    await user.click(summary);
+    expect(summary.closest("details")).toHaveAttribute("open");
+    expect(screen.getByText(/ask whoever invited you/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /recovery guide/i })).toHaveAttribute(
       "href",
       expect.stringContaining("troubleshooting.md")

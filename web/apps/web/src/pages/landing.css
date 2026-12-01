@@ -635,3 +635,15 @@
     border-radius: 20px;
   }
 }
+
+/* From a laptop up, both screenshots fit the row side by side; below it they
+   scroll as a rail, as the TV's rows do. */
+@media (min-width: 1024px) {
+  .landing-shot:first-child {
+    width: calc(58% - 8px);
+  }
+
+  .landing-shot:nth-child(2) {
+    width: calc(42% - 8px);
+  }
+}

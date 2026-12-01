@@ -5,23 +5,39 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { api, isTotpChallenge, runtimeConfig } from "../api";
 import { BrandMark } from "../components/BrandMark";
-import { DOT_PITCH, DOT_RADIUS, DOT_ROWS, dotMatrix } from "../components/dotMatrix";
+import { DOT_RADIUS } from "../components/dotMatrix";
 import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
-import "./landing.css";
+import { clearBootLanding } from "../utils/bootLanding";
+import { handOffWithTransition } from "../utils/viewTransition";
+import {
+  DotDisplay,
+  Dots,
+  MosaicCandidate,
+  TravellingRing,
+  TypedLine,
+  usePrefersReducedMotion,
+  useRowEntrance,
+} from "./LandingDisplay";
 
 /*
  * The signed-out front page: what a stranger, or a friend whose session ran
  * out, sees at `/`.
  *
  * It is laid out like the TV's Home: a stack of rows, each with a label, and
- * one focus ring that moves across the tiles with the arrow keys as it does
+ * one focus ring that travels across the tiles with the arrow keys as it does
  * with a remote. The first row is the sign-in form, so a friend can sign in
  * without reading anything; a stranger finds out what Fetch is below it.
+ *
+ * Below the first row the page is one evening in one house, labelled like a
+ * TV listings guide: the kids at half six, Play at eight, the rest of the
+ * episode before bed, the room at midnight. Dense rows (pictures, the Play
+ * sequence) take turns with quiet ones (a sentence on the dark).
  *
  * Everything on it is true of the product today. It never names where films
  * and shows come from; it never shows a count, a quote or a price.
@@ -41,49 +57,7 @@ const REASON_SAME_RELEASE = "Same release as last episode";
 const WINNER = "4K · Dolby Vision";
 const CANDIDATES = ["1080p · SDR", "4K · HDR10", WINNER, "720p · SDR"] as const;
 
-// ── Dot-matrix type ──────────────────────────────────────────────────────────
-
-/**
- * Text drawn on the dot matrix, with the display's unlit dots faintly behind
- * the lit ones when `unlit` is set, the way a real panel looks with the power
- * on. Always hidden from screen readers: the caller puts the same words in
- * the DOM as text.
- */
-function Dots({ text, className, unlit = false }: { text: string; className?: string; unlit?: boolean }) {
-  const { dots, width } = dotMatrix(text);
-  let off: { cx: number; cy: number }[] = [];
-  if (unlit) {
-    const lit = new Set(dots.map((d) => `${d.cx},${d.cy}`));
-    off = [...text].flatMap((char, index) =>
-      char === " "
-        ? []
-        : Array.from({ length: 5 * DOT_ROWS }, (_, cell) => ({
-            cx: index * DOT_PITCH + (cell % 5) + 0.5,
-            cy: Math.floor(cell / 5) + 0.5,
-          })).filter((d) => !lit.has(`${d.cx},${d.cy}`))
-    );
-  }
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${DOT_ROWS}`}
-      className={className}
-      aria-hidden="true"
-      focusable="false"
-      fill="currentColor"
-    >
-      {off.length > 0 && (
-        <g className="landing-dots-off">
-          {off.map(({ cx, cy }) => (
-            <circle key={`o${cx}-${cy}`} cx={cx} cy={cy} r={DOT_RADIUS} />
-          ))}
-        </g>
-      )}
-      {dots.map(({ cx, cy }) => (
-        <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={DOT_RADIUS} />
-      ))}
-    </svg>
-  );
-}
+// ── Dot-matrix glyphs ─────────────────────────────────────────────────────────
 
 /** The padlock on the kids tile, drawn on the same 5×7 grid as the letters. */
 const LOCK_ROWS = [".###.", "#...#", "#...#", "#####", "##.##", "##.##", "#####"];
@@ -165,34 +139,60 @@ function useRowNavigation() {
   }, []);
 }
 
-function RowLabel({ id, children }: { id: string; children: string }) {
+/**
+ * A row's label, like a channel guide's: the time in the evening and what is
+ * on, set in small dot-matrix caps. Screen readers hear the words.
+ */
+function RowLabel({ id, time, children }: { id: string; time?: string | undefined; children: string }) {
+  const caps = (text: string) => text.toUpperCase().replace(/[^A-Z0-9 .':]/g, "");
   return (
     <h2 id={id} className="landing-row-label">
-      <span className="landing-sr">{children}</span>
-      <Dots text={children.toUpperCase().replace(/[^A-Z0-9 .']/g, "")} className="landing-row-dots" />
+      <span className="landing-sr">{[time, children].filter(Boolean).join(". ")}</span>
+      {time && <Dots text={caps(time)} className="landing-row-dots landing-row-time" />}
+      {children && <Dots text={caps(children)} className="landing-row-dots" />}
     </h2>
   );
 }
 
 function Row({
   label,
+  time,
   line,
   children,
   className = "",
 }: {
   label: string;
+  time?: string | undefined;
   line?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   className?: string;
 }) {
   const id = useId();
   return (
     <section className={`landing-row ${className}`} aria-labelledby={id} data-landing-row>
       <div className="landing-row-head">
-        <RowLabel id={id}>{label}</RowLabel>
+        <RowLabel id={id} time={time}>
+          {label}
+        </RowLabel>
         {line && <p className="landing-row-line">{line}</p>}
       </div>
       {children}
+    </section>
+  );
+}
+
+/**
+ * A quiet row: one sentence on the dark, between two busy ones. The time is
+ * its label, so the evening keeps moving.
+ */
+function QuietRow({ time, children }: { time: string; children: string }) {
+  const id = useId();
+  return (
+    <section className="landing-row landing-row-quiet" aria-labelledby={id}>
+      <RowLabel id={id} time={time}>
+        {""}
+      </RowLabel>
+      <p className="landing-quiet-line landing-enter">{children}</p>
     </section>
   );
 }
@@ -396,31 +396,19 @@ function SignInRow({
   );
 }
 
-// ── Row 2: Press Play ────────────────────────────────────────────────────────
+// ── Press Play ───────────────────────────────────────────────────────────────
 
 type PlayStage = "waiting" | "fetching" | "picked" | "done";
+/** When each stage starts, in ms: the four copies arrive, one is picked, the button explains. */
 const STAGE_TIMES: [PlayStage, number][] = [
   ["fetching", 0],
-  ["picked", 1500],
-  ["done", 2300],
+  ["picked", 1440],
+  ["done", 1920],
 ];
 
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(
-    () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    query.addEventListener?.("change", update);
-    return () => query.removeEventListener?.("change", update);
-  }, []);
-  return reduced;
-}
+const PICK = { avif: "/landing/pick.avif", webp: "/landing/pick.webp" };
 
-function PressPlayRow() {
-  const reduced = usePrefersReducedMotion();
+function PressPlayRow({ reduced }: { reduced: boolean }) {
   const [stage, setStage] = useState<PlayStage>("waiting");
   const [run, setRun] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -436,11 +424,7 @@ function PressPlayRow() {
     const start = () => {
       timers = STAGE_TIMES.map(([s, at]) => window.setTimeout(() => setStage(s), at));
     };
-    if (run > 0) {
-      start();
-      return () => timers.forEach(clearTimeout);
-    }
-    if (typeof IntersectionObserver === "undefined") {
+    if (run > 0 || typeof IntersectionObserver === "undefined") {
       start();
       return () => timers.forEach(clearTimeout);
     }
@@ -451,7 +435,7 @@ function PressPlayRow() {
           start();
         }
       },
-      { threshold: 0.5 }
+      { threshold: 0.5 },
     );
     observer.observe(el);
     return () => {
@@ -460,12 +444,16 @@ function PressPlayRow() {
     };
   }, [reduced, run]);
 
+  const picked = shownStage === "picked" || shownStage === "done";
   return (
     <Row
-      label="Press Play. It plays."
-      line="Fetch checks what your TV can actually play and starts the best one. The button says why it picked it."
+      time="8:00 PM"
+      label="Press Play"
+      line="Four copies of the same episode turn up. Fetch plays the one this TV can actually show, and the button says why."
     >
       <div ref={ref} className="landing-play" data-stage={shownStage}>
+        <RemoteLoop reduced={reduced} />
+        <div className="landing-play-stage">
         <div className="landing-candidates" aria-hidden="true">
           {CANDIDATES.map((quality, i) => (
             <div
@@ -473,11 +461,15 @@ function PressPlayRow() {
               className={`landing-candidate ${quality === WINNER ? "is-winner" : ""}`}
               style={{ "--i": i } as React.CSSProperties}
             >
-              <picture>
-                <source srcSet="/landing/pick.avif" type="image/avif" />
-                <img src="/landing/pick.webp" alt="" width={440} height={248} loading="lazy" decoding="async" />
-              </picture>
-              <span className="landing-candidate-quality">{quality}</span>
+              <MosaicCandidate
+                src={PICK}
+                winner={quality === WINNER}
+                resolve={picked}
+                started={shownStage !== "waiting"}
+                reduced={reduced}
+              >
+                <span className="landing-candidate-quality">{quality}</span>
+              </MosaicCandidate>
             </div>
           ))}
         </div>
@@ -487,7 +479,7 @@ function PressPlayRow() {
             <span>
               <span className="landing-play-title">Play S2 E6</span>
               <span className="landing-play-reason">
-                {WINNER} · {REASON_SAME_RELEASE}
+                <TypedLine text={`${WINNER} · ${REASON_SAME_RELEASE}`} active={shownStage === "done"} reduced={reduced} />
               </span>
             </span>
           </div>
@@ -510,17 +502,76 @@ function PressPlayRow() {
             </button>
           )}
         </div>
+        </div>
       </div>
     </Row>
   );
 }
 
-// ── Rows 3–6 ─────────────────────────────────────────────────────────────────
-
-function Screenshot({ name, alt, width, height }: { name: string; alt: string; width: number; height: number }) {
+/**
+ * The remote, pressed: the one thing on the page that loops. Muted, inline,
+ * and paused while off screen; under reduced motion it is its poster frame.
+ */
+function RemoteLoop({ reduced }: { reduced: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    // Reduced motion, from the start or switched on while it plays: the poster frame.
+    if (reduced || typeof IntersectionObserver === "undefined") {
+      video.pause();
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) void video.play().catch(() => {});
+      else video.pause();
+    });
+    observer.observe(video);
+    return () => {
+      observer.disconnect();
+      video.pause();
+    };
+  }, [reduced]);
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
-    <figure className="landing-tile landing-shot" data-tile tabIndex={0}>
+    <figure className="landing-tile landing-remote" data-tile tabIndex={0}>
+      {/* Decorative: the row's line says what it shows. */}
+      <video
+        ref={ref}
+        muted
+        loop
+        playsInline
+        preload="none"
+        poster="/landing/remote-loop-poster.webp"
+        width={1280}
+        height={720}
+        aria-hidden="true"
+      >
+        <source src="/landing/remote-loop.webm" type="video/webm" />
+        <source src="/landing/remote-loop.mp4" type="video/mp4" />
+      </video>
+    </figure>
+  );
+}
+
+// ── Pictures, profiles, the facts ────────────────────────────────────────────
+
+function Screenshot({
+  name,
+  alt,
+  width,
+  height,
+  className = "",
+}: {
+  name: string;
+  alt: string;
+  width: number;
+  height: number;
+  className?: string;
+}) {
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
+    <figure className={`landing-tile landing-shot ${className}`} data-tile tabIndex={0}>
       <picture>
         <source srcSet={`/landing/${name}.avif`} type="image/avif" />
         <img src={`/landing/${name}.webp`} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
@@ -567,7 +618,12 @@ export function LandingPage({
   onNeedsWizard: () => void;
 }) {
   const usernameRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const onKeyDown = useRowNavigation();
+  const reduced = usePrefersReducedMotion();
+  useRowEntrance(rootRef, reduced);
+  // Takes over from index.html's static first screen before this paints.
+  useLayoutEffect(clearBootLanding, []);
 
   useEffect(() => {
     document.title = "Fetch: movies & shows, on your TV";
@@ -587,24 +643,35 @@ export function LandingPage({
       (status) => {
         if (!cancelled && status.setupRequired) needsWizard.current();
       },
-      () => {}
+      () => {},
     );
     return () => {
       cancelled = true;
     };
   }, []);
 
+  // Signed in: the big FETCH carries over into the next screen's wordmark.
+  const signedIn = () => handOffWithTransition(onSignedIn);
+  const toSetupCard = () => handOffWithTransition(onNeedsWizard);
+
   return (
     // Not a control: one keydown listener for the arrow keys of every tile
     // inside, which are the controls.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div className="landing" data-theme="fetch" onKeyDown={onKeyDown}>
+    <div ref={rootRef} className="landing" data-theme="fetch" onKeyDown={onKeyDown}>
+      <TravellingRing rootRef={rootRef} />
       <main>
         <section className="landing-hero" aria-labelledby="landing-title">
           <picture className="landing-atmosphere">
-            <source srcSet="/landing/room-evening.avif" type="image/avif" />
+            <source
+              srcSet="/landing/room-evening.avif 1600w, /landing/room-evening-2x.avif 3200w"
+              sizes="100vw"
+              type="image/avif"
+            />
             <img
               src="/landing/room-evening.webp"
+              srcSet="/landing/room-evening.webp 1600w, /landing/room-evening-2x.webp 3200w"
+              sizes="100vw"
               alt=""
               width={1600}
               height={900}
@@ -614,19 +681,46 @@ export function LandingPage({
           </picture>
           <h1 id="landing-title" className="landing-headline">
             <span className="landing-sr">Fetch</span>
-            <Dots text="FETCH" unlit className="landing-headline-dots" />
+            <DotDisplay text="FETCH" reduced={reduced} className="landing-headline-dots vt-wordmark" />
           </h1>
           <p className="landing-tagline">Movies &amp; shows, on your TV.</p>
-          <SignInRow
-            usernameRef={usernameRef}
-            onSignedIn={onSignedIn}
-            onNeedsWizard={onNeedsWizard}
-          />
+          <SignInRow usernameRef={usernameRef} onSignedIn={signedIn} onNeedsWizard={toSetupCard} />
         </section>
 
-        <PressPlayRow />
+        <Row
+          time="6:30 PM"
+          label="Kids first"
+          line="Their own profile, their own row of cartoons. A parent picks what's on it, and when it stops."
+        >
+          <div className="landing-tiles">
+            <Screenshot
+              name="kids-corner"
+              width={960}
+              height={720}
+              className="landing-shot-kids"
+              alt="A corner of the living room in the early evening: a beanbag, a folded blanket, a plush bear and a knitted rabbit on the rug, lit by the TV."
+            />
+            {PROFILES.map((p) => (
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
+              <div key={p.name} className="landing-tile landing-profile" data-tile tabIndex={0}>
+                {"kids" in p && <DotLock className="landing-lock" />}
+                <img src={`/avatars/${p.avatar}.webp`} alt="" width={84} height={84} loading="lazy" decoding="async" />
+                <span>
+                  {p.name}
+                  {"kids" in p && <span className="landing-sr">, a kids' profile locked with a PIN</span>}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Row>
 
-        <Row label="Pick up where you left off" line="The episode you stopped in, with the minutes left on it.">
+        <QuietRow time="7:55 PM">Four people, one TV, and nobody loses their place.</QuietRow>
+
+        <PressPlayRow reduced={reduced} />
+
+        <QuietRow time="9:40 PM">Asleep before the credits? It kept the minute.</QuietRow>
+
+        <Row time="9:41 PM" label="Pick up where you left off" line="The episode you stopped in, with the minutes left on it, first thing on Home.">
           <div className="landing-tiles">
             <Screenshot
               name="home"
@@ -643,36 +737,31 @@ export function LandingPage({
           </div>
         </Row>
 
-        <Row
-          label="Everyone gets their own"
-          line="Each person keeps their own place and their own list. Kids' profiles lock with a PIN, and a parent sets what they can watch."
-        >
-          <div className="landing-tiles">
-            {PROFILES.map((p) => (
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
-              <div key={p.name} className="landing-tile landing-profile" data-tile tabIndex={0}>
-                {"kids" in p && <DotLock className="landing-lock" />}
-                <img src={`/avatars/${p.avatar}.webp`} alt="" width={84} height={84} loading="lazy" decoding="async" />
-                <span>
-                  {p.name}
-                  {"kids" in p && <span className="landing-sr">, a kids' profile locked with a PIN</span>}
-                </span>
-              </div>
-            ))}
-          </div>
-        </Row>
-
-        <Row label="Nothing leaves the house" className="landing-row-quiet">
-          <div className="landing-tiles">
+        <section className="landing-row landing-midnight" aria-labelledby="landing-midnight">
+          <picture className="landing-midnight-room">
+            <source srcSet="/landing/room-midnight.avif" type="image/avif" />
+            <img
+              src="/landing/room-midnight.webp"
+              alt="The same living room at midnight, the TV off and the room dark."
+              width={1600}
+              height={900}
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <RowLabel id="landing-midnight" time="12:00 AM">
+            {""}
+          </RowLabel>
+          <p className="landing-quiet-line landing-midnight-line">Nothing about tonight left the house.</p>
+          <ul className="landing-facts">
             {[firstFact(), ...FACTS].map((f) => (
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
-              <div key={f.title} className="landing-tile landing-fact" data-tile tabIndex={0}>
+              <li key={f.title} className="landing-fact landing-enter">
                 <p className="landing-fact-title">{f.title}</p>
                 <p className="landing-fact-body">{f.body}</p>
-              </div>
+              </li>
             ))}
-          </div>
-        </Row>
+          </ul>
+        </section>
 
         <Row label="Get Fetch">
           <div className="landing-tiles landing-tiles-stack">
@@ -682,8 +771,11 @@ export function LandingPage({
               href="#landing-title"
               onClick={(e) => {
                 e.preventDefault();
-                window.scrollTo({ top: 0 });
-                usernameRef.current?.focus({ preventScroll: true });
+                // Back up to the sign-in row, the wordmark staying where it is.
+                handOffWithTransition(() => {
+                  window.scrollTo({ top: 0 });
+                  usernameRef.current?.focus({ preventScroll: true });
+                });
               }}
             >
               <PlayGlyph />

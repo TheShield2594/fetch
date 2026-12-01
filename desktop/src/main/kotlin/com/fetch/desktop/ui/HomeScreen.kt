@@ -27,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -163,6 +165,20 @@ private fun HomeContent(state: AppState) {
     val cardStyle = LocalCardStyle.current.let { if (kids) it.copy(scale = com.fetch.desktop.home.HomeLayout.KIDS_CARD_SCALE) else it }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalContinueWatchingStyle provides cwStyle, LocalCardStyle provides cardStyle) {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    // Home opens with focus on the hero's first button, as on the TV, so the arrow keys start from
+    // somewhere. Nothing shows until a key is pressed (see KeyboardFocus). Once per visit to
+    // Home, when the hero first arrives (after the catalogs): a card that changes the hero later,
+    // such as a Continue Watching card turning it into a Resume hero, keeps its own focus.
+    val heroFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var heroFocused by remember { mutableStateOf(false) }
+    val heroReady = showHero && hero != null
+    LaunchedEffect(heroReady) {
+        if (!heroReady || heroFocused) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { heroFocus.requestFocus() }
+        heroFocused = true
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val heroHeight = (maxHeight * 0.56f).coerceIn(340.dp, 600.dp)
         if (showHero) {
@@ -177,7 +193,7 @@ private fun HomeContent(state: AppState) {
                 state = listState,
                 contentPadding = PaddingValues(bottom = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(36.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().arrowKeyFocus(focusManager)
             ) {
                 if (!showHero) item(key = "top") { Spacer(Modifier.height(24.dp)) }
                 if (showHero) item(key = "hero") {
@@ -199,7 +215,8 @@ private fun HomeContent(state: AppState) {
                                 ?.takeIf { layout.homeRatings.showRatings },
                             mdbListOrder = settings.mdblist.enabledOrder(),
                             showRatings = layout.homeRatings.showRatings,
-                            fullReleaseDate = layout.showFullReleaseDate
+                            fullReleaseDate = layout.showFullReleaseDate,
+                            first = Modifier.focusRequester(heroFocus)
                         )
                         is HeroSubject.Resume -> ResumeHero(
                             entry = hero.entry,
@@ -207,7 +224,8 @@ private fun HomeContent(state: AppState) {
                             onPlay = { cwActions.onPlay(hero.entry) },
                             onDetails = { cwActions.onDetails(hero.entry) },
                             // A fresh last link plays without any source, so Resume stays.
-                            blocked = playback?.takeIf { state.reusableLink(hero.entry.videoId) == null }
+                            blocked = playback?.takeIf { state.reusableLink(hero.entry.videoId) == null },
+                            first = Modifier.focusRequester(heroFocus)
                         )
                         null -> Spacer(Modifier.height(heroHeight))
                     }
@@ -339,9 +357,10 @@ class PlaybackBlocked(val onSetUp: () -> Unit)
  * an action that works.
  */
 @Composable
-private fun CantPlayYet(blocked: PlaybackBlocked) {
+private fun CantPlayYet(blocked: PlaybackBlocked, first: Modifier = Modifier) {
     PrimaryButton("Can't play yet", onClick = {}, enabled = false, icon = null, detail = tr("Fetch has nowhere to play from"))
-    SecondaryButton("Set up playback", onClick = blocked.onSetUp)
+    // The disabled pill can't take focus, so Home's first focus is the way to fix it.
+    SecondaryButton("Set up playback", onClick = blocked.onSetUp, modifier = first)
 }
 
 /** The hero for a Continue Watching entry: "Resume S2 E5" with the time left and a progress line. */
@@ -351,7 +370,9 @@ private fun ResumeHero(
     height: Dp,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
-    blocked: PlaybackBlocked? = null
+    blocked: PlaybackBlocked? = null,
+    /** On the hero's first button: where Home puts focus when it opens. */
+    first: Modifier = Modifier
 ) {
     Box(Modifier.fillMaxWidth().height(height)) {
         Column(
@@ -363,14 +384,14 @@ private fun ResumeHero(
             TitleArt(entry.name, entry.logo)
             val line = listOfNotNull(episodeTag(entry.season, entry.episode), entry.episodeTitle).joinToString(" · ")
             if (line.isNotEmpty()) FactsLine(facts = listOf(line), imdbRating = null)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp).arrowKeyRow()) {
                 val upcoming = com.fetch.desktop.data.WatchHistory.isUpcoming(entry, java.time.LocalDate.now())
                 if (upcoming) {
-                    PrimaryButton("Details", onClick = onDetails, icon = FetchIcons.Info, detail = entry.nextUpBadge())
+                    PrimaryButton("Details", onClick = onDetails, icon = FetchIcons.Info, detail = entry.nextUpBadge(), modifier = first)
                 } else if (blocked != null) {
-                    CantPlayYet(blocked)
+                    CantPlayYet(blocked, first)
                 } else {
-                    PrimaryButton(entry.playLabel(), onClick = onPlay, detail = remainingLabel(entry) ?: entry.nextUpBadge().takeIf { entry.upNext })
+                    PrimaryButton(entry.playLabel(), onClick = onPlay, detail = remainingLabel(entry) ?: entry.nextUpBadge().takeIf { entry.upNext }, modifier = first)
                 }
                 if (!upcoming) SecondaryButton("Details", onClick = onDetails, icon = FetchIcons.Info)
             }
@@ -431,7 +452,9 @@ private fun Hero(
     /** Layout › Show full release date. */
     fullReleaseDate: Boolean = false,
     /** Set when nothing can play yet: the hero shows why, and the way to fix it, in place of Play. */
-    blocked: PlaybackBlocked? = null
+    blocked: PlaybackBlocked? = null,
+    /** On the hero's first button: where Home puts focus when it opens. */
+    first: Modifier = Modifier
 ) {
     Box(Modifier.fillMaxWidth().height(height)) {
         Crossfade(targetState = item, animationSpec = tween(300), label = "hero", modifier = Modifier.align(Alignment.BottomStart)) { shown ->
@@ -458,14 +481,14 @@ private fun Hero(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp).arrowKeyRow()) {
                     if (shown.type == ContentType.SERIES) {
-                        PrimaryButton("Episodes", onClick = onDetails)
+                        PrimaryButton("Episodes", onClick = onDetails, modifier = first)
                     } else if (blocked != null) {
-                        CantPlayYet(blocked)
+                        CantPlayYet(blocked, first)
                         SecondaryButton("More info", onClick = onDetails, icon = FetchIcons.Info)
                     } else {
-                        PrimaryButton("Play", onClick = onPlay)
+                        PrimaryButton("Play", onClick = onPlay, modifier = first)
                         SecondaryButton("More info", onClick = onDetails, icon = FetchIcons.Info)
                     }
                 }

@@ -147,7 +147,12 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                     wasShowing
                 }
         ) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalPosterActions provides posterActions, LocalCardStyle provides cardStyleFor(state)) {
+        val railFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalPosterActions provides posterActions,
+            LocalCardStyle provides cardStyleFor(state),
+            LocalRailFocus provides railFocus
+        ) {
         Scaffold(
             snackbarHost = {
                 SnackbarHost(snackbar) { data ->

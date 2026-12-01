@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.tv.ui.brand.FocusSpec
 import androidx.compose.foundation.LocalScrollbarStyle
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +45,7 @@ object FetchPalette {
     val CustomAccent: Color get() = customAccent(appearance.customColors)
 
     /** The keyboard focus ring: the TV app's near-white (`neutral100`), white with Increase contrast. */
-    val FocusRing: Color get() = if (HighContrast) Color.White else Color(0xFFF5F5F5)
+    val FocusRing: Color get() = Color(if (HighContrast) FocusSpec.HIGH_CONTRAST_RING_ARGB else FocusSpec.RING_ARGB)
 
     /** Appearance › Increase contrast. */
     val HighContrast: Boolean get() = highContrastState.value
@@ -71,7 +72,8 @@ object FetchPalette {
         setTheme(theme)
     }
     val Imdb = Color(0xFFF5C518)
-    val Error = Color(0xFFFF6B6B)
+    /** The TV's error red (see FocusSpec.ERROR_ARGB): softer than the accent, so it can't pass for a button. */
+    val Error = Color(FocusSpec.ERROR_ARGB)
     val Warning = Color(0xFFFFB74D)
 }
 

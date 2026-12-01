@@ -348,7 +348,7 @@ export function Sidebar({
         <div className="flex items-center gap-2.5 px-4 pb-5" style={{ color: "var(--text)" }}>
           <BrandMark className="h-8 w-8 flex-none" />
           <BrandWordmark
-            className="h-4 w-auto flex-none transition-opacity"
+            className="vt-wordmark h-4 w-auto flex-none transition-opacity"
             style={{ opacity: expanded ? 1 : 0 }}
           />
         </div>
@@ -369,7 +369,7 @@ export function Sidebar({
           {marker && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-2.5 top-0 rounded-[0.4375rem] transition-transform duration-slow"
+              className="pointer-events-none absolute inset-x-2.5 top-0 rounded-[0.4375rem] transition-transform duration-base"
               style={{
                 height: marker.height,
                 transform: `translateY(${marker.top}px)`,
@@ -451,7 +451,7 @@ export function Sidebar({
                       />
                     </span>
                     <span className="min-w-0 flex-1 truncate">{list.name}</span>
-                    <span className="flex-none tabular-nums" style={{ color: "var(--text-mute)" }}>
+                    <span className="num flex-none" style={{ color: "var(--text-mute)" }}>
                       {list.itemCount}
                     </span>
                   </Link>

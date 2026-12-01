@@ -80,3 +80,49 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
     open();
   }
 }
+
+/**
+ * The wordmark staying put across a hand-off between whole screens: the
+ * front page to the app, or back up to the front page's sign-in row. Every
+ * wordmark that can be on either side carries `.vt-wordmark`; for the length
+ * of the transition the root's `vt-wordmark-handoff` class names them
+ * `fetch-wordmark` (index.css), so the browser carries one into the other and
+ * crossfades the rest. Outside a hand-off they carry no name, so they stay out
+ * of the title panel's transitions.
+ *
+ * Falls back to calling `update` directly, and under reduced motion.
+ */
+export function handOffWithTransition(update: () => void): void {
+  const doc = document as ViewTransitionDocument;
+  if (running || typeof doc.startViewTransition !== "function" || reducedMotion()) {
+    update();
+    return;
+  }
+  running = true;
+  const root = document.documentElement;
+  root.classList.add("vt-wordmark-handoff");
+  const done = () => {
+    root.classList.remove("vt-wordmark-handoff");
+    running = false;
+  };
+  try {
+    const transition = doc.startViewTransition(async () => {
+      update();
+      // The next screen may be a lazy chunk: give it a moment to put its
+      // wordmark down, then crossfade whatever is there.
+      await new Promise<void>((resolve) => {
+        const start = performance.now();
+        const tick = () => {
+          if (document.querySelectorAll(".vt-wordmark").length === 1 || performance.now() - start > WAIT_MS) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+    });
+    transition.finished.then(done, done);
+  } catch {
+    done();
+    update();
+  }
+}
+

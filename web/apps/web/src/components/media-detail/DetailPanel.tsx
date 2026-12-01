@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
-  Check, Film, Play, Star, X,
+  Check, Film, Play, X,
 } from "lucide-react";
 import { Poster } from "../Poster";
 import { parseSizedTmdbImage, tmdbImageAtWidth } from "../../poster-widths";
@@ -561,15 +561,17 @@ export function DetailPanel({
                   ))}
                   {/* The score keeps its colour — it is the one value in the
                       row that is a judgement rather than a fact, and it is
-                      half of what the panel gets opened to check. */}
+                      half of what the panel gets opened to check. It is named
+                      for where it comes from, as on the cards, not starred:
+                      stars are the profile's own rating. */}
                   {hasRating && (
                     <span
                       className="inline-flex items-center gap-1 font-semibold text-warning"
                       title={ratingLabel(item.rating!)}
                     >
-                      <Star className="h-3 w-3 fill-warning" />
-                      <span className="tabular-nums">{formatRating(item.rating!)}</span>
-                      <span className="font-normal tabular-nums" style={{ color: "var(--text-mute)" }}>
+                      <span className="text-[0.6875rem] font-bold tracking-[0.02em]">TMDB</span>
+                      <span>{formatRating(item.rating!)}</span>
+                      <span className="font-normal" style={{ color: "var(--text-mute)" }}>
                         /{RATING_MAX}
                       </span>
                     </span>

@@ -67,4 +67,4 @@ internal fun createFocusRingStyle(highContrast: Boolean = false): FetchFocusRing
     }
 }
 
-private const val HIGH_CONTRAST_RING_SCALE = 1.5f
+private const val HIGH_CONTRAST_RING_SCALE = com.fetch.tv.ui.brand.FocusSpec.HIGH_CONTRAST_RING_SCALE

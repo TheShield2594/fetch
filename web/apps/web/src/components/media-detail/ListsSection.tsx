@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Heart, X } from "lucide-react";
+import { Bookmark, Check, X } from "lucide-react";
 import { api, type CatalogList, type MediaType } from "../../api";
 import { useListMembership } from "../../hooks/useListMembership";
 import type { ShowToast } from "../../hooks/useToast";
 import { AddToListControl } from "../AddToListControl";
+
+/*
+ * One shape for every chip in the row. Red is kept for the panel's one primary
+ * action, "Log a watch", so adding to the Watchlist is an outline pill like
+ * "Add to list", and a list the title is on is a check-and-× chip, whichever
+ * list it is. The bookmark is the Watchlist's glyph everywhere: the poster
+ * cards' quick action uses it too.
+ */
+const PILL =
+  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-11";
 
 export function ListsSection({
   imdbId, type, name, initialListIds, onError, onToast, showToast,
@@ -95,7 +105,7 @@ export function ListsSection({
           onClick={() => toggle(list)}
           disabled={membership.isPending(list.id, title)}
           aria-label={`Remove from ${list.name}`}
-          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-success ring-1 ring-emerald-500/20 transition-colors hover:bg-emerald-500/20 disabled:opacity-50"
+          className={`status-chip status-chip--ok ${PILL} disabled:opacity-50`}
         >
           <Check className="h-3 w-3" />{list.name}
           <X className="h-3 w-3" />
@@ -108,9 +118,10 @@ export function ListsSection({
           onClick={() => toggle(watchlist)}
           disabled={membership.isPending(watchlist.id, title)}
           aria-label={`Add ${name} to Watchlist`}
-          className="inline-flex items-center gap-1.5 rounded-full bg-accent-500 px-3 py-1.5 text-xs font-semibold text-accent-on transition-colors hover:bg-accent-600 disabled:opacity-50"
+          className={`${PILL} border hover:text-[var(--text)] disabled:opacity-50`}
+          style={{ borderColor: "var(--border-strong)", color: "var(--text-dim)" }}
         >
-          <Heart className="h-3 w-3" /> Watchlist
+          <Bookmark className="h-3 w-3" aria-hidden="true" /> Add to Watchlist
         </button>
       )}
 

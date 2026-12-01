@@ -36,7 +36,7 @@ export function SignInLockout({ until, onExpired }: { until: number; onExpired: 
     <p role="status" className="flex items-center gap-2 text-sm text-danger">
       <AlertCircle size={16} aria-hidden="true" />
       <span>
-        Too many tries. Try again in <span className="font-semibold tabular-nums">{formatCountdown(left)}</span>.
+        Too many tries. Try again in <Countdown seconds={left} />.
       </span>
     </p>
   );
@@ -173,5 +173,18 @@ export function SecondFactorStep({
         </p>
       )}
     </form>
+  );
+}
+
+/**
+ * A lockout's time left, "4:59". The digits are tabular so the line doesn't
+ * twitch as they tick; the colon isn't, because this face widens it too.
+ */
+export function Countdown({ seconds }: { seconds: number }) {
+  const [minutes, rest] = formatCountdown(seconds).split(":");
+  return (
+    <span className="font-semibold">
+      <span className="num">{minutes}</span>:<span className="num">{rest}</span>
+    </span>
   );
 }

@@ -1,5 +1,7 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -11,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,8 +67,11 @@ fun Sidebar(
     val interaction = remember { MutableInteractionSource() }
     val expanded by interaction.collectIsHoveredAsState()
     val width by animateDpAsState(if (expanded) SidebarExpandedWidth else SidebarWidth, tween(180))
+    // On the whole rail, so the profile entry at the bottom (outside the column) answers too.
+    val focusManager = LocalFocusManager.current
     Box(
         modifier
+            .railArrowKeys(focusManager)
             .fillMaxHeight()
             .width(width)
             .hoverable(interaction)
@@ -95,7 +101,11 @@ fun Sidebar(
                 if (profile != null && profileFirst) {
                     ProfileEntry(profile, expanded, onProfile, Modifier.padding(bottom = 14.dp))
                 }
-                items.forEach { SidebarEntry(it, expanded) }
+                // The current page's entry is where Left from a row lands (see LocalRailFocus).
+                val rail = LocalRailFocus.current
+                items.forEach { item ->
+                    SidebarEntry(item, expanded, if (item.selected && rail != null) Modifier.focusRequester(rail) else Modifier)
+                }
             }
         }
         // The profile at the bottom, as on TV: click to switch.
@@ -109,6 +119,7 @@ fun Sidebar(
 private fun ProfileEntry(profile: DesktopProfile, expanded: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -119,7 +130,8 @@ private fun ProfileEntry(profile: DesktopProfile, expanded: Boolean, onClick: ()
             .pointerHoverIcon(PointerIcon.Hand)
     ) {
         Box(
-            Modifier.size(52.dp).clip(CircleShape).border(if (hovered) 3.dp else 0.dp, Color.White, CircleShape).padding(4.dp)
+            Modifier.size(52.dp).clip(CircleShape).border(if (hovered) 3.dp else 0.dp, Color.White, CircleShape)
+                .fetchFocusRing(focused, CircleShape).padding(4.dp)
         ) { ProfileAvatar(profile, 44.dp) }
         AnimatedVisibility(visible = expanded, enter = fadeIn(), exit = fadeOut()) {
             Column {
@@ -131,15 +143,17 @@ private fun ProfileEntry(profile: DesktopProfile, expanded: Boolean, onClick: ()
 }
 
 @Composable
-private fun SidebarEntry(item: SidebarItem, expanded: Boolean) {
+private fun SidebarEntry(item: SidebarItem, expanded: Boolean, focus: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(14.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .then(focus)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = item.onClick)
             .pointerHoverIcon(PointerIcon.Hand)
@@ -157,6 +171,8 @@ private fun SidebarEntry(item: SidebarItem, expanded: Boolean) {
                     }
                 )
                 .then(if (hovered) Modifier.border(2.dp, Color.White, shape) else Modifier)
+                // The keyboard's ring, on the glyph's tile as the TV rail draws it.
+                .fetchFocusRing(focused, shape)
         ) {
             Icon(
                 item.icon,

@@ -9,11 +9,19 @@
  */
 
 .landing {
-  /* One type scale for the page. */
+  /*
+   * One type scale for the page, and nothing on it sized outside it. The
+   * display (the big FETCH) is the dot panel, sized by width in
+   * .landing-headline-dots; everything readable is Schibsted Grotesk.
+   */
   --landing-fs-label: 0.8125rem;
   --landing-fs-body: 1rem;
   --landing-fs-tile: 1.25rem;
   --landing-fs-lead: clamp(1.25rem, 1rem + 0.9vw, 1.75rem);
+  --landing-fs-fact: clamp(1.375rem, 1.2rem + 0.4vw, 1.75rem);
+  --landing-fs-quiet: clamp(1.75rem, 1.1rem + 2.6vw, 3.5rem);
+  /* The dot-caps row labels: a TV guide's small print. */
+  --landing-label-h: 11px;
   --landing-gutter: clamp(16px, 4.4vw, 64px);
   --landing-tile-h: 96px;
   --landing-radius: 12px;
@@ -84,9 +92,14 @@
   margin: 0;
 }
 
+/*
+ * The display: FETCH across the whole width, 33 dots by 7, which puts its
+ * height at about 20vw on every screen from a phone to a wall. The canvas
+ * holds its own aspect ratio, so nothing below it moves when it draws.
+ */
 .landing-headline-dots {
   display: block;
-  width: min(76vw, 1080px);
+  width: 100%;
   height: auto;
   color: var(--text);
 }
@@ -112,7 +125,7 @@
   background: var(--bg-1);
   color: var(--text);
   outline: none;
-  transition: transform var(--duration-base) var(--ease-settle), box-shadow var(--duration-fast) ease-out;
+  transition: box-shadow var(--duration-fast) ease-out, border-color var(--duration-fast) ease-out;
 }
 
 /* The ring: on the tile itself, or on the field tile whose input has focus. */
@@ -123,11 +136,42 @@
   z-index: 1;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .landing-tile:focus-visible,
-  .landing-field:focus-within {
-    transform: scale(1.03);
-  }
+/*
+ * The travelling ring (TravellingRing in LandingDisplay.tsx): one ring for
+ * the page, which flies from tile to tile on the emphasized curve. While it
+ * runs, the tiles' own ring above is off; without script, it is all there is.
+ */
+.landing {
+  position: relative;
+}
+
+.landing[data-ring="travel"] .landing-tile:focus-visible,
+.landing[data-ring="travel"] .landing-field:focus-within {
+  box-shadow: none;
+}
+
+.landing-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 3px var(--focus-ring);
+  opacity: 0;
+  transition:
+    transform var(--duration-base) var(--ease-emphasized),
+    width var(--duration-base) var(--ease-emphasized),
+    height var(--duration-base) var(--ease-emphasized),
+    border-radius var(--duration-base) var(--ease-emphasized),
+    opacity var(--duration-fast) ease-out;
+}
+
+.landing-ring[data-shown="true"] {
+  opacity: 1;
+}
+
+.landing-ring[data-instant="true"] {
+  transition: opacity var(--duration-fast) ease-out;
 }
 
 @media (hover: hover) {
@@ -257,7 +301,8 @@
   max-width: 56ch;
 }
 
-.landing-forgot summary {
+.landing-forgot summary,
+.landing-forgot-summary {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -319,9 +364,26 @@
 
 /* Small dot-matrix caps, like the row labels of a TV's channel guide. */
 .landing-row-dots {
-  height: 11px;
+  height: var(--landing-label-h);
   width: auto;
   color: var(--text-mute);
+}
+
+/* The time leads the label, a step brighter than the title, as in a guide. */
+.landing-row-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--landing-label-h) * 0.8) calc(var(--landing-label-h) * 1.4);
+  max-width: 100%;
+}
+
+.landing-row-dots {
+  max-width: 100%;
+}
+
+.landing-row-time {
+  color: var(--text-dim);
 }
 
 .landing-row-line {
@@ -404,7 +466,7 @@
 
 .landing-fact-title {
   margin: 0;
-  font-size: clamp(1.375rem, 1.2rem + 0.4vw, 1.75rem);
+  font-size: var(--landing-fs-fact);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -439,11 +501,35 @@
     filter var(--duration-slow) ease-out;
 }
 
-.landing-candidate img {
+.landing-candidate img,
+.landing-candidate-mosaic {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* The picture sits under its mosaic and shows once the winner resolves. */
+.landing-candidate-picture {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-emphasized);
+}
+
+.landing-candidate-picture.is-shown {
+  opacity: 1;
+}
+
+.landing-candidate-mosaic {
+  position: absolute;
+  inset: 0;
+  background: #050505;
+  transition: opacity var(--duration-base) var(--ease-emphasized);
+}
+
+.landing-candidate-mosaic.is-resolved {
+  opacity: 0;
 }
 
 .landing-candidate-quality {
@@ -464,7 +550,7 @@
 }
 
 .landing-play[data-stage="fetching"] .landing-candidate {
-  transition-delay: calc(var(--i) * 240ms);
+  transition-delay: calc(var(--i) * var(--duration-base));
 }
 
 /* Picked: the winner stays lit, the rest step back. */
@@ -511,12 +597,11 @@
   display: block;
   font-size: var(--landing-fs-body);
   font-weight: 600;
-  clip-path: inset(0 0 0 0);
-  transition: clip-path 640ms steps(24, end);
 }
 
-.landing-play:not([data-stage="done"]) .landing-play-reason {
-  clip-path: inset(0 100% 0 0);
+/* The untyped rest of the line holds its width, invisibly. */
+.landing-typed-rest {
+  visibility: hidden;
 }
 
 .landing-replay {
@@ -532,8 +617,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .landing-candidate,
+  .landing-candidate-picture,
+  .landing-candidate-mosaic,
   .landing-play-button,
-  .landing-play-reason,
+  .landing-ring,
   .landing-tile {
     transition: none;
   }
@@ -541,8 +628,142 @@
 
 /* ── Quiet row, last row, footer ─────────────────────────────────────────── */
 
+/* A quiet row: the time, then one sentence on the dark. */
 .landing-row-quiet {
-  padding-top: 96px;
+  padding-top: 120px;
+  padding-bottom: 56px;
+}
+
+.landing-quiet-line {
+  margin: 20px 0 0;
+  max-width: 22ch;
+  font-size: var(--landing-fs-quiet);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* ── Press Play: the remote beside the copies ────────────────────────────── */
+
+.landing-play {
+  display: grid;
+  gap: 24px;
+}
+
+.landing-play-stage {
+  min-width: 0;
+}
+
+.landing-remote {
+  margin: 0;
+  overflow: hidden;
+  padding: 0;
+  width: min(560px, 100%);
+  aspect-ratio: 16 / 9;
+}
+
+.landing-remote video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (min-width: 1024px) {
+  .landing-play {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+  }
+
+  .landing-remote {
+    width: 100%;
+  }
+
+  .landing-candidates {
+    flex-wrap: wrap;
+  }
+
+  .landing-candidate {
+    width: calc(50% - 8px);
+  }
+}
+
+/* ── Kids first ──────────────────────────────────────────────────────────── */
+
+/* Beats the screenshot row's first-child sizing below: this one is a 4:3 still. */
+.landing-tiles > .landing-shot.landing-shot-kids {
+  width: min(320px, 64vw);
+  aspect-ratio: 4 / 3;
+}
+
+.landing-tiles {
+  align-items: flex-start;
+}
+
+/* ── Midnight: the room, the sentence, the facts ─────────────────────────── */
+
+.landing-midnight {
+  position: relative;
+  isolation: isolate;
+  padding-top: clamp(160px, 28vw, 360px);
+  padding-bottom: 24px;
+}
+
+.landing-midnight-room {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--bg-0);
+}
+
+.landing-midnight-room img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 50%;
+}
+
+/* The room fades in from the page above and back out into it below. */
+.landing-midnight-room::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--bg-0), transparent 30%, transparent 55%, var(--bg-0));
+}
+
+.landing-midnight-line {
+  max-width: 18ch;
+}
+
+.landing-facts {
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 40px;
+}
+
+.landing-facts .landing-fact {
+  padding: 0;
+  width: min(300px, 100%);
+  border: 0;
+}
+
+/* ── Rows arriving (useRowEntrance) ──────────────────────────────────────── */
+
+.landing-row[data-enter="pending"] :is([data-tile], .landing-candidate, .landing-enter) {
+  opacity: 0;
+  transform: translateX(32px);
+}
+
+.landing-row[data-enter="in"] :is([data-tile], .landing-candidate, .landing-enter) {
+  transition:
+    opacity var(--duration-slow) var(--ease-emphasized),
+    transform var(--duration-slow) var(--ease-emphasized);
+  transition-delay: calc(var(--i, 0) * var(--duration-fast) / 2);
 }
 
 .landing-footer {
@@ -622,7 +843,8 @@
 
   /* A link's subtitle is extra on a phone; the unconfigured invite tile's is its only
      instruction, so that one stays. */
-  a.landing-alt .landing-alt-sub {
+  a.landing-alt .landing-alt-sub,
+  .landing-alt-sub.is-link-sub {
     display: none;
   }
 
@@ -631,7 +853,8 @@
   }
 
   .landing-row-quiet {
-    padding-top: 64px;
+    padding-top: 80px;
+    padding-bottom: 32px;
   }
 
   .landing-play-button {

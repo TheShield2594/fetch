@@ -30,7 +30,10 @@ enum class FetchButtonStyle {
     /** The default: a card-coloured fill that turns to the neutral Highlight pair on focus. */
     Secondary,
 
-    /** The screen's main action, in the theme's accent. */
+    /**
+     * A strong neutral fill, for the main action of a panel or dialog. Not the accent: that is
+     * kept for Play on the title hero, the one "go" on a screen. Turns to Highlight on focus.
+     */
     Primary,
 
     /** Deletes or removes something. Stays red when focused, so the danger shows as it is pressed. */
@@ -52,15 +55,16 @@ object FetchButtonDefaults {
     fun shape(): Shape = FetchTheme.shapes.button
 
     /**
-     * [selected] marks the current choice in a set of buttons: it takes the Highlight pair at rest,
-     * so selection doesn't depend on a FocusBackground fill about 1.16:1 from its neighbours.
+     * [selected] marks the current choice in a set of buttons: a light wash with white text, a
+     * white edge (see [selectedBorder]) and a check. Only focus fills a button with Highlight, so
+     * the current choice and the focused button can't be confused.
      */
     @Composable
     fun colors(style: FetchButtonStyle = FetchButtonStyle.Secondary, selected: Boolean = false): ButtonColors =
         when (style) {
             FetchButtonStyle.Secondary -> ButtonDefaults.colors(
-                containerColor = if (selected) FetchTheme.colors.Highlight else FetchTheme.colors.BackgroundCard,
-                contentColor = if (selected) FetchTheme.colors.OnHighlight else FetchTheme.colors.TextPrimary,
+                containerColor = if (selected) FetchTheme.colors.SelectedContainer else FetchTheme.colors.BackgroundCard,
+                contentColor = if (selected) FetchTheme.colors.OnSelectedContainer else FetchTheme.colors.TextPrimary,
                 focusedContainerColor = FetchTheme.colors.Highlight,
                 focusedContentColor = FetchTheme.colors.OnHighlight
             )
@@ -83,6 +87,14 @@ object FetchButtonDefaults {
                 focusedContentColor = FetchTheme.colors.OnHighlight
             )
         }
+
+    /** The white edge a selected button keeps at rest; focus draws the ring instead. */
+    @Composable
+    @ReadOnlyComposable
+    fun selectedBorder(shape: Shape): androidx.tv.material3.Border = androidx.tv.material3.Border(
+        border = androidx.compose.foundation.BorderStroke(FetchTheme.strokes.medium, FetchTheme.colors.OnSelectedContainer),
+        shape = shape
+    )
 
     /** The fill a focused button of [style] takes, for [FetchFocusSpec.border]'s ring gap. */
     @Composable
@@ -129,9 +141,16 @@ fun FetchButton(
         },
         shape = ButtonDefaults.shape(shape),
         colors = FetchButtonDefaults.colors(style, selected),
-        border = ButtonDefaults.border(
-            focusedBorder = FetchFocusSpec.border(shape, FetchButtonDefaults.focusedContainer(style))
-        ),
+        border = if (selected) {
+            ButtonDefaults.border(
+                border = FetchButtonDefaults.selectedBorder(shape),
+                focusedBorder = FetchFocusSpec.border(shape, FetchButtonDefaults.focusedContainer(style))
+            )
+        } else {
+            ButtonDefaults.border(
+                focusedBorder = FetchFocusSpec.border(shape, FetchButtonDefaults.focusedContainer(style))
+            )
+        },
         contentPadding = contentPadding
     ) {
         if (selected && showSelectedCheck) {

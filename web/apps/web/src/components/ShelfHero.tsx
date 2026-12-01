@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Check, Info, Play, RotateCw, X } from "lucide-react";
 import { Poster } from "./Poster";
+import { DotNumber } from "./DotNumber";
 import { ProgressRuler } from "./ProgressRuler";
 import { DISPLAY_TITLE } from "./typography";
 import { HERO_BACKDROP_SIZES } from "./discover/hero";
@@ -108,15 +109,27 @@ export function ShelfHero({
           </p>
         )}
         {ruler && (
-          <div className="mt-3 max-w-[20rem]">
-            <ProgressRuler
-              value={ruler.value}
-              total={ruler.total}
-              partial={ruler.partial}
-              discrete={ruler.discrete}
-              label={ruler.label}
-              onArt
-            />
+          <div className="mt-3 flex max-w-[24rem] items-center gap-3">
+            {/* Episodes as a count in the wordmark's dots, "4/8": the one
+                number on the Shelf that is the reason to open it. The
+                ruler's label already says it, so the dots aren't spoken. */}
+            {ruler.discrete && (
+              <DotNumber
+                value={`${Math.min(Math.max(Math.floor(ruler.value), 0), ruler.total)}/${ruler.total}`}
+                spoken={false}
+                className="flex-none text-base text-white"
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <ProgressRuler
+                value={ruler.value}
+                total={ruler.total}
+                partial={ruler.partial}
+                discrete={ruler.discrete}
+                label={ruler.label}
+                onArt
+              />
+            </div>
           </div>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-2">

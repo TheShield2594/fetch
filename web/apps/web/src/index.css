@@ -377,10 +377,11 @@
    * Motion — three tiers, and every transition picks one.
    *
    *   fast  120ms  a state that only repaints: chip fills, icon tint, opacity
-   *   base  200ms  the default, and what the base layer already gives every
+   *   base  240ms  the default, and what the base layer already gives every
    *                button/link/input. Anything that doesn't know better.
-   *   slow  300ms  motion with distance to cover: card lift, poster scale,
-   *                progress fills, the sliding nav indicator
+   *   slow  480ms  motion with distance to cover and nothing waiting on it:
+   *                progress fills, a card moving up a rail, an image fading in.
+   *                Never a hover or a focus: those answer in base.
    *
    * Tailwind's bare `transition-all` is 150ms, which sat a hair off the base
    * layer's 200ms — so two adjacent controls, one of them opted into
@@ -388,8 +389,8 @@
    * Every call site now names a tier.
    */
   --duration-fast: 120ms;
-  --duration-base: 200ms;
-  --duration-slow: 300ms;
+  --duration-base: 240ms;
+  --duration-slow: 480ms;
 
   /*
    * The curve, singular.
@@ -405,6 +406,14 @@
    * transitions keep `ease-in-out`; there is no distance to decelerate over.
    */
   --ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /*
+   * The second curve, for the few moments that are the point of a screen:
+   * a row arriving, the focus ring travelling between tiles, a page handing
+   * over to the next. It leaves sooner and lands as softly as --ease-settle.
+   * Nothing overshoots: there is no bounce curve in Fetch.
+   */
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
 
   /*
    * The poster card — Discover's repeating rail unit.
@@ -448,11 +457,9 @@
    *
    * Metadata used to take this too: "S3 E4", "42 MIN LEFT", "Synced 4m ago"
    * were all set in mono and uppercased, on the argument that a number which
-   * changes on every render should not reflow the row it sits in. The argument
-   * was right and the remedy was wrong — `font-variant-numeric: tabular-nums`
-   * holds the column still in any face, including this one's replacement, and
-   * a system interface sets its captions in the interface face. See `.meta`
-   * below.
+   * changes on every render should not reflow the row it sits in. A system
+   * interface sets its captions in the interface face; the few elements that
+   * are nothing but a changing number take `.num` instead. See `.meta` below.
    */
   --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -873,7 +880,7 @@ body {
     transform: rotate(-45deg) scale(0.4);
     transition:
       opacity var(--duration-fast) ease-out,
-      transform var(--duration-base) cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform var(--duration-base) var(--ease-emphasized);
   }
 
   .checkbox-control:checked {
@@ -937,7 +944,7 @@ body {
     background: var(--bg-0);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
     transform: translate(0, -50%);
-    transition: transform var(--duration-base) cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: transform var(--duration-base) var(--ease-settle);
   }
 
   .switch-control:checked {
@@ -1131,19 +1138,12 @@ body {
    * Every numeral, date, duration and source name goes here: "S3 E4",
    * "42 min left", "18.4 h", "Synced 2 min ago", "Plex".
    *
-   * This used to be set in mono and, on two of the three classes, uppercased.
-   * The argument for it was tabular and it was a good one — a row's right edge
-   * carries a number that changes on every render, and a proportional face
-   * reflows the row each time it does — but `font-variant-numeric: tabular-nums`
-   * is what actually holds that column still, and it does so in any face. The
-   * mono was buying a second, weaker thing: a visible rank change between what
-   * the app was told and what it knows.
-   *
-   * Size and colour buy that rank instead, and the face is spent on being
-   * one voice: a 12px caption in the secondary label colour sits with the rest
-   * of the interface, and a run of SMALL-CAPS MONO beside it was the one thing
-   * on the screen that spoke in a different one. So all three keep the tabular figures and give
-   * up the face, and two of the three give up the uppercasing with it.
+   * This used to be set in mono and, on two of the three classes, uppercased,
+   * and then in this face with `tabular-nums`. Schibsted Grotesk's tabular
+   * set gives ",", "." and ":" a digit's width too, so a caption read
+   * "TV : which ones ," and "TMDB 7 . 8" (#1081). Captions are prose with
+   * numbers in them, so they take the face's ordinary figures. Size and
+   * colour give them their rank.
    *
    * Three classes, one face:
    *
@@ -1166,7 +1166,6 @@ body {
   .meta,
   .meta-row,
   .eyebrow {
-    font-variant-numeric: tabular-nums;
     /* 0.75rem = 12px, the caption size — and one step *up* from the
        11px the mono ran at, which it could afford because a mono face sets
        visibly larger than the interface face at the same size. */
@@ -1179,6 +1178,17 @@ body {
     font-weight: 600;
     line-height: 1.2;
     color: var(--text-mute);
+  }
+
+  /*
+   * Tabular figures, for an element that is nothing but digits and changes in
+   * place: a list's count, an episode number, a toast's "×3". Every digit
+   * takes one width, so the number can climb without moving what is beside
+   * it. Never on prose, and never on a value with ",", "." or ":" in it: this
+   * face's tabular set widens those too ("5 . 6", "9 : 00", "1 , 204").
+   */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
   }
 
   /*
@@ -1596,7 +1606,7 @@ body {
    being slow to arrive rather than as an arrival. At 300ms the motion is the
    same shape and the row lands when the eye gets there. */
 .animate-slide-in {
-  animation: slide-in var(--duration-slow) ease-out;
+  animation: slide-in var(--duration-base) var(--ease-settle);
 }
 
 /*
@@ -1618,7 +1628,7 @@ body {
 }
 
 .route-enter {
-  animation: route-in 150ms ease-out;
+  animation: route-in var(--duration-fast) ease-out;
 }
 
 /*
@@ -1694,15 +1704,15 @@ body {
 }
 
 .overlay-fade {
-  animation: overlay-fade-in 150ms ease-out;
+  animation: overlay-fade-in var(--duration-fast) ease-out;
 }
 
 .overlay-dialog {
-  animation: overlay-pop-in 200ms ease-out;
+  animation: overlay-pop-in var(--duration-base) var(--ease-settle);
 }
 
 .overlay-sheet {
-  animation: overlay-sheet-in 260ms var(--overlay-sheet-ease);
+  animation: overlay-sheet-in var(--duration-base) var(--overlay-sheet-ease);
 }
 
 /*
@@ -1718,7 +1728,7 @@ body {
 }
 
 .pin-shake {
-  animation: pin-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  animation: pin-shake var(--duration-slow) var(--ease-settle);
 }
 
 /*
@@ -1733,11 +1743,11 @@ body {
 }
 
 .overlay-side-sheet {
-  animation: overlay-sheet-in 260ms var(--overlay-sheet-ease);
+  animation: overlay-sheet-in var(--duration-base) var(--overlay-sheet-ease);
 }
 
 .overlay-side-sheet.overlay-exit {
-  animation: overlay-sheet-out 200ms ease-in forwards;
+  animation: overlay-sheet-out var(--duration-fast) ease-in forwards;
 }
 
 @media (min-width: 640px) {
@@ -1790,7 +1800,7 @@ body {
 /* Detail panels: full-screen sheet on phones, centered dialog from sm: up —
    the same breakpoint their layout switches on. */
 .overlay-panel {
-  animation: overlay-sheet-in 260ms var(--overlay-sheet-ease);
+  animation: overlay-sheet-in var(--duration-base) var(--overlay-sheet-ease);
 }
 
 .overlay-exit {
@@ -1798,28 +1808,28 @@ body {
 }
 
 .overlay-fade.overlay-exit {
-  animation: overlay-fade-out 150ms ease-in forwards;
+  animation: overlay-fade-out var(--duration-fast) ease-in forwards;
 }
 
 .overlay-dialog.overlay-exit {
-  animation: overlay-pop-out 150ms ease-in forwards;
+  animation: overlay-pop-out var(--duration-fast) ease-in forwards;
 }
 
 .overlay-sheet.overlay-exit {
-  animation: overlay-sheet-out 200ms var(--overlay-sheet-ease) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--overlay-sheet-ease) forwards;
 }
 
 .overlay-panel.overlay-exit {
-  animation: overlay-sheet-out 200ms var(--overlay-sheet-ease) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--overlay-sheet-ease) forwards;
 }
 
 @media (min-width: 640px) {
   .overlay-panel {
-    animation: overlay-pop-in 200ms ease-out;
+    animation: overlay-pop-in var(--duration-base) var(--ease-settle);
   }
 
   .overlay-panel.overlay-exit {
-    animation: overlay-pop-out 150ms ease-in forwards;
+    animation: overlay-pop-out var(--duration-fast) ease-in forwards;
   }
 }
 
@@ -1882,24 +1892,21 @@ body {
   }
 }
 
-/* Star rating pop-in + shake animation */
-@keyframes star-pop-in {
-  0% {
-    transform: scale(0.4) rotate(-25deg);
+/* A star filling in when a rating is set: it fades up from slightly small,
+   on the emphasized curve. It used to spin and overshoot to 1.3x. */
+@keyframes star-fill-in {
+  from {
+    transform: scale(0.7);
     opacity: 0;
   }
-  60% {
-    transform: scale(1.3) rotate(10deg);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1) rotate(0deg);
+  to {
+    transform: scale(1);
     opacity: 1;
   }
 }
 
-.star-pop {
-  animation: star-pop-in 0.45s cubic-bezier(0.75, 0.41, 0.82, 1.1);
+.star-fill-in {
+  animation: star-fill-in var(--duration-base) var(--ease-emphasized);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1912,7 +1919,7 @@ body {
     scroll-behavior: auto !important;
   }
 
-  .star-pop {
+  .star-fill-in {
     animation: none;
   }
 
@@ -1930,7 +1937,7 @@ body {
 /* Card hover lift — a card at rest sits at e1, and lifting it moves it to e2,
    which is the whole point of the tier above it. */
 .card-lift {
-  @apply transition-[transform,box-shadow] duration-slow ease-out;
+  @apply transition-[transform,box-shadow] duration-base ease-out;
 }
 .card-lift:hover {
   transform: translateY(-4px);
@@ -1964,7 +1971,7 @@ body {
     inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
     inset 0 0 0 1px var(--border),
     var(--elevation-1);
-  transition: box-shadow var(--duration-slow) ease-out, transform var(--duration-slow) ease-out;
+  transition: box-shadow var(--duration-base) ease-out, transform var(--duration-base) ease-out;
 }
 
 .group:hover .poster-frame {
@@ -2019,11 +2026,11 @@ body {
 }
 
 .landscape-card {
-  transition: transform var(--duration-slow) ease-out, box-shadow var(--duration-slow) ease-out;
+  transition: transform var(--duration-base) ease-out, box-shadow var(--duration-base) ease-out;
   box-shadow: var(--elevation-1);
 }
 .landscape-card .card-art {
-  transition: transform var(--duration-slow) ease-out;
+  transition: transform var(--duration-base) ease-out;
 }
 @media (hover: hover) {
   .landscape-card:hover {
@@ -2051,7 +2058,7 @@ body {
 }
 .tick-fill {
   transform-origin: left center;
-  animation: tick-fill var(--duration-slow) var(--ease-settle);
+  animation: tick-fill var(--duration-base) var(--ease-settle);
 }
 
 /*
@@ -2098,6 +2105,19 @@ body {
   .vt-title-poster {
     view-transition-name: title-art;
   }
+}
+/*
+ * The wordmark across a hand-off between whole screens: the front page's big
+ * FETCH becomes the next screen's wordmark rather than vanishing in a
+ * crossfade (handOffWithTransition in utils/viewTransition.ts). Named only
+ * while a hand-off runs.
+ */
+.vt-wordmark-handoff .vt-wordmark {
+  view-transition-name: fetch-wordmark;
+}
+::view-transition-group(fetch-wordmark) {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-emphasized);
 }
 ::view-transition-group(title-art) {
   animation-duration: var(--duration-slow);

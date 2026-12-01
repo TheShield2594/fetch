@@ -150,6 +150,22 @@ describe("the signed-out front page", () => {
     expect(screen.queryByRole("link", { name: /Request an invite/ })).not.toBeInTheDocument();
   });
 
+  it("takes over from index.html's static first screen as it mounts", () => {
+    const boot = document.createElement("div");
+    boot.id = "boot-landing";
+    document.body.append(boot);
+    document.documentElement.classList.add("boot-landing");
+    renderPage();
+    expect(document.getElementById("boot-landing")).toBeNull();
+    expect(document.documentElement).not.toHaveClass("boot-landing");
+  });
+
+  it("reads the evening as listings, each row's time spoken with its title", () => {
+    renderPage();
+    expect(screen.getByRole("heading", { level: 2, name: "8:00 PM. Press Play" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing about tonight left the house.")).toBeInTheDocument();
+  });
+
   it("doesn't promise no crash reports on a server that sends them", () => {
     window.__FETCH_SENTRY_DSN__ = "https://key@errors.example.com/1";
     renderPage();

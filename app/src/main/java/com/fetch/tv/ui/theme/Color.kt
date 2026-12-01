@@ -159,6 +159,14 @@ class FetchColorScheme(
     val OnHighlight = FetchPrimitives.neutral925
 
     /**
+     * A selected chip or button at rest: a light wash under white text, with a white edge and a
+     * check. Only focus fills a control with [Highlight], so the choice made and the control the
+     * remote is on never look alike.
+     */
+    val SelectedContainer = FetchPrimitives.white.copy(alpha = 0.16f)
+    val OnSelectedContainer = FetchPrimitives.white
+
+    /**
      * The row in use in a player panel or choice list (the current track, speed, mode): the
      * accent fill and its content colour. Focus is drawn by the ring, so a selected row keeps
      * its fill while focused and the two states never swap colours between panels (#938).

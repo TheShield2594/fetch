@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -309,7 +310,12 @@ fun PosterCard(
     val baseSize = style.size(shape)
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    if (hovered) LaunchedEffect(item.id) { onHover(item) }
+    // Keyboard focus lifts the card as the pointer does and tells the page, so the backdrop follows
+    // the arrow keys as it follows the mouse. The ring shows only while the keyboard is in use.
+    val focused by interaction.collectIsFocusedAsState()
+    val keyFocused = focused && KeyboardFocus.visible
+    val lifted = hovered || keyFocused
+    if (lifted) LaunchedEffect(item.id) { onHover(item) }
     // "Expand Focused Poster to Backdrop": a poster held under the pointer grows into its backdrop.
     // With the Expanded card trailer location the expanded card plays the trailer; landscape
     // cards, already the backdrop's shape, play it in place after the same pause (as on TV).
@@ -327,7 +333,7 @@ fun PosterCard(
     val expandedWidth = if (shape == PosterShape.POSTER) baseSize.height * (16f / 9f) else baseSize.width
     val width by androidx.compose.animation.core.animateDpAsState(if (expanded) expandedWidth else baseSize.width, tween(260))
     val size = CardSize(width, baseSize.height)
-    val scale by animateFloatAsState(if (hovered && !expanded) 1.05f else 1f, tween(160))
+    val scale by animateFloatAsState(if (lifted && !expanded) 1.05f else 1f, tween(160))
     val corner = RoundedCornerShape(style.corner)
     val actions = LocalPosterActions.current
     androidx.compose.foundation.ContextMenuArea(items = { actions?.menu(item).orEmpty() }) {
@@ -348,7 +354,8 @@ fun PosterCard(
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(corner)
                 .background(FetchPalette.SurfaceRaised)
-                .then(if (hovered) Modifier.border(3.dp, Color.White, corner) else Modifier)
+                .then(if (hovered && !keyFocused) Modifier.border(3.dp, Color.White, corner) else Modifier)
+                .fetchFocusRing(keyFocused, corner)
         ) {
             // The name stays underneath, so a missing or broken image still shows what this is.
             ArtPlaceholder(item.name)
@@ -496,11 +503,19 @@ fun MediaRowView(
                 )
             }
             if (onSeeAll != null && items.isNotEmpty()) {
+                val seeAll = remember { MutableInteractionSource() }
+                val pill = RoundedCornerShape(8.dp)
                 Text(
                     tr("See all"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (rowHovered) FetchPalette.TextPrimary else FetchPalette.TextMuted,
-                    modifier = Modifier.padding(bottom = 2.dp).clickable(onClick = onSeeAll).pointerHoverIcon(PointerIcon.Hand)
+                    // Padded so the keyboard's ring sits around the words, not on them.
+                    modifier = Modifier
+                        .clip(pill)
+                        .clickable(interactionSource = seeAll, indication = null, onClick = onSeeAll)
+                        .fetchFocusRing(seeAll, pill)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .pointerHoverIcon(PointerIcon.Hand)
                 )
             }
         }
@@ -526,7 +541,8 @@ fun MediaRowView(
                     LazyRow(
                         state = state,
                         contentPadding = PaddingValues(horizontal = PageGutter, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        modifier = Modifier.arrowKeyRow()
                     ) {
                         items(items, key = { it.id }) { item ->
                             PosterCard(item, onClick = { onOpen(item) }, onHover = onHover, shape = shape, showLabels = showLabels)

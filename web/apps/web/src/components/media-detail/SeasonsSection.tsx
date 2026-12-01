@@ -708,10 +708,11 @@ export function SeasonsSection({
                     <span className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold" style={{ color: "var(--text)" }}>
                       {s.name}
                     </span>
-                    {/* The count climbs as episodes are ticked off under it —
-                        tabular figures keep the row still while it does. */}
-                    <span className="flex-none text-[0.8125rem] tabular-nums" style={{ color: "var(--text-dim)" }}>
-                      {watchedCount} of {s.episodeCount}
+                    {/* The count climbs as episodes are ticked off under it.
+                        Tabular figures on the count alone keep the row still
+                        while it does; the rest is prose. */}
+                    <span className="flex-none text-[0.8125rem]" style={{ color: "var(--text-dim)" }}>
+                      <span className="num">{watchedCount}</span> of {s.episodeCount}
                       {s.airYear ? ` · ${s.airYear}` : ""}
                     </span>
                   </button>
@@ -822,7 +823,7 @@ export function SeasonsSection({
                         >
                           <div className="flex items-center gap-3">
                             <span
-                              className={`w-5 flex-none text-[0.9375rem] tabular-nums ${isCurrent ? "font-semibold" : ""}`}
+                              className={`num w-5 flex-none text-[0.9375rem] ${isCurrent ? "font-semibold" : ""}`}
                               style={{
                                 color: isCurrent
                                   ? "var(--accent-text)"

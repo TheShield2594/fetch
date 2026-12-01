@@ -38,7 +38,7 @@ fun ProfileAvatarCircle(
     imageCrossfade: Boolean = true
 ) {
     val avatarColor = runCatching { Color(colorHex.toColorInt()) }
-        .getOrDefault(FetchPrimitives.blue500)
+        .getOrDefault(FetchPrimitives.profileNeutral)
     val initial = remember(name) { profileInitial(name) }
     val fontSize = (size.value * 0.4f).sp
     // The bold initial counts as large text from about 18.7sp.

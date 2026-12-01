@@ -22,11 +22,16 @@ object FetchPrimitives {
     val neutral200 = Color(0xFFE0E0E0)
     val neutral100 = Color(0xFFF5F5F5)
     val red600 = Color(0xFFC62828)
+    /**
+     * A profile with no colour of its own, behind the splash and the profile picker: neutral,
+     * not a blue the app uses nowhere else. Red stays for go, focus and here.
+     */
+    val profileNeutral = neutral700
     val blue500 = Color(0xFF1E88E5)
     val green700 = Color(0xFF2E7D32)
     val green300 = Color(0xFF66BB6A)
     val rating = Color(0xFFFFD700)
-    val error = Color(0xFFF28B82)
+    val error = Color(com.fetch.tv.ui.brand.FocusSpec.ERROR_ARGB)
     val warning = Color(0xFFFFB74D)
     val success = Color(0xFF66BB6A)
     val info = Color(0xFF29B6F6)

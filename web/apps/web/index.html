@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0a0a0b" />
     <meta name="description" content="Fetch is a movies-and-shows app for your TV. Press Play and it plays. Self-hosted, with profiles for everyone and PIN-locked kids profiles." />
+    <!-- The share card. The image path is made absolute at container start
+         from FETCH_PUBLIC_URL (docker-entrypoint.sh): crawlers want a full URL,
+         and only the running server knows its own address. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Fetch" />
+    <meta property="og:title" content="Fetch: movies &amp; shows, on your TV" />
+    <meta property="og:description" content="Press Play and it plays. Profiles for everyone, PIN-locked kids profiles, and nothing about what you watch leaves the house." />
+    <meta property="og:image" content="/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The FETCH wordmark in white dots beside Fetch's Home screen on a TV." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Fetch: movies &amp; shows, on your TV" />
+    <meta name="twitter:description" content="Press Play and it plays. Profiles for everyone, PIN-locked kids profiles, and nothing about what you watch leaves the house." />
+    <meta name="twitter:image" content="/og.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -78,6 +93,28 @@
     <title>Fetch</title>
     <script src="/config.js"></script>
     <script src="/theme-init.js"></script>
+    <!-- The front page's first screen, before any JavaScript: a signed-out
+         visitor at / gets the hero below (#boot-landing) painted straight from
+         this HTML, so the first thing they see doesn't wait for the app bundle.
+         The app swaps its live copy in, in the same frame, and removes this
+         (utils/bootLanding.ts). Anyone else gets the loader as before. The
+         check mirrors App.tsx: no session id and no token from before accounts.
+         It must never throw: a page that can't start is worse than a slow one. -->
+    <script>
+      (function () {
+        try {
+          if (window.location.pathname !== "/") return;
+          var ls = window.localStorage;
+          if (ls.getItem("fetch_session_id") || ls.getItem("fetch_token")) return;
+          document.documentElement.classList.add("boot-landing");
+          // If the app never takes over (its bundle failed), show the loader
+          // and the app's own error rather than a sign-in that does nothing.
+          setTimeout(function () {
+            document.documentElement.classList.remove("boot-landing");
+          }, 15000);
+        } catch (e) {}
+      })();
+    </script>
     <!-- Starts the Shelf's opening requests during HTML parse, before the app
          bundle has finished downloading. Without this the first byte of data
          cannot be asked for until the entry chunk has arrived and been parsed,
@@ -181,9 +218,50 @@
       #root:not(:empty) ~ #initial-loader {
         display: none;
       }
+      #boot-landing {
+        display: none;
+      }
+      .boot-landing #boot-landing {
+        display: block;
+      }
+      .boot-landing #root,
+      .boot-landing #initial-loader {
+        display: none;
+      }
     </style>
   </head>
   <body>
+    <!-- The static first screen for a signed-out visitor; see the script in
+         <head>. Same classes as LandingPage.tsx's hero (landing.css ships in the
+         main stylesheet for this), so the live page lands on it exactly. Not
+         interactive and hidden from screen readers: it is on screen only until
+         the app arrives. Keep its text in step with the hero's. -->
+    <div id="boot-landing" aria-hidden="true">
+      <div class="landing" data-theme="fetch">
+        <section class="landing-hero">
+          <picture class="landing-atmosphere">
+            <source srcset="/landing/room-evening.avif 1600w, /landing/room-evening-2x.avif 3200w" sizes="100vw" type="image/avif" />
+            <img src="/landing/room-evening.webp" srcset="/landing/room-evening.webp 1600w, /landing/room-evening-2x.webp 3200w" sizes="100vw" alt="" width="1600" height="900" fetchpriority="high" decoding="async" />
+          </picture>
+          <div class="landing-headline">
+            <svg viewBox="0 0 33 7" class="landing-headline-dots" fill="currentColor" focusable="false"><g class="landing-dots-off"><circle cx="1.5" cy="1.5" r="0.42"/><circle cx="2.5" cy="1.5" r="0.42"/><circle cx="3.5" cy="1.5" r="0.42"/><circle cx="4.5" cy="1.5" r="0.42"/><circle cx="1.5" cy="2.5" r="0.42"/><circle cx="2.5" cy="2.5" r="0.42"/><circle cx="3.5" cy="2.5" r="0.42"/><circle cx="4.5" cy="2.5" r="0.42"/><circle cx="4.5" cy="3.5" r="0.42"/><circle cx="1.5" cy="4.5" r="0.42"/><circle cx="2.5" cy="4.5" r="0.42"/><circle cx="3.5" cy="4.5" r="0.42"/><circle cx="4.5" cy="4.5" r="0.42"/><circle cx="1.5" cy="5.5" r="0.42"/><circle cx="2.5" cy="5.5" r="0.42"/><circle cx="3.5" cy="5.5" r="0.42"/><circle cx="4.5" cy="5.5" r="0.42"/><circle cx="1.5" cy="6.5" r="0.42"/><circle cx="2.5" cy="6.5" r="0.42"/><circle cx="3.5" cy="6.5" r="0.42"/><circle cx="4.5" cy="6.5" r="0.42"/><circle cx="8.5" cy="1.5" r="0.42"/><circle cx="9.5" cy="1.5" r="0.42"/><circle cx="10.5" cy="1.5" r="0.42"/><circle cx="11.5" cy="1.5" r="0.42"/><circle cx="8.5" cy="2.5" r="0.42"/><circle cx="9.5" cy="2.5" r="0.42"/><circle cx="10.5" cy="2.5" r="0.42"/><circle cx="11.5" cy="2.5" r="0.42"/><circle cx="11.5" cy="3.5" r="0.42"/><circle cx="8.5" cy="4.5" r="0.42"/><circle cx="9.5" cy="4.5" r="0.42"/><circle cx="10.5" cy="4.5" r="0.42"/><circle cx="11.5" cy="4.5" r="0.42"/><circle cx="8.5" cy="5.5" r="0.42"/><circle cx="9.5" cy="5.5" r="0.42"/><circle cx="10.5" cy="5.5" r="0.42"/><circle cx="11.5" cy="5.5" r="0.42"/><circle cx="14.5" cy="1.5" r="0.42"/><circle cx="15.5" cy="1.5" r="0.42"/><circle cx="17.5" cy="1.5" r="0.42"/><circle cx="18.5" cy="1.5" r="0.42"/><circle cx="14.5" cy="2.5" r="0.42"/><circle cx="15.5" cy="2.5" r="0.42"/><circle cx="17.5" cy="2.5" r="0.42"/><circle cx="18.5" cy="2.5" r="0.42"/><circle cx="14.5" cy="3.5" r="0.42"/><circle cx="15.5" cy="3.5" r="0.42"/><circle cx="17.5" cy="3.5" r="0.42"/><circle cx="18.5" cy="3.5" r="0.42"/><circle cx="14.5" cy="4.5" r="0.42"/><circle cx="15.5" cy="4.5" r="0.42"/><circle cx="17.5" cy="4.5" r="0.42"/><circle cx="18.5" cy="4.5" r="0.42"/><circle cx="14.5" cy="5.5" r="0.42"/><circle cx="15.5" cy="5.5" r="0.42"/><circle cx="17.5" cy="5.5" r="0.42"/><circle cx="18.5" cy="5.5" r="0.42"/><circle cx="14.5" cy="6.5" r="0.42"/><circle cx="15.5" cy="6.5" r="0.42"/><circle cx="17.5" cy="6.5" r="0.42"/><circle cx="18.5" cy="6.5" r="0.42"/><circle cx="21.5" cy="0.5" r="0.42"/><circle cx="25.5" cy="0.5" r="0.42"/><circle cx="22.5" cy="1.5" r="0.42"/><circle cx="23.5" cy="1.5" r="0.42"/><circle cx="24.5" cy="1.5" r="0.42"/><circle cx="22.5" cy="2.5" r="0.42"/><circle cx="23.5" cy="2.5" r="0.42"/><circle cx="24.5" cy="2.5" r="0.42"/><circle cx="25.5" cy="2.5" r="0.42"/><circle cx="22.5" cy="3.5" r="0.42"/><circle cx="23.5" cy="3.5" r="0.42"/><circle cx="24.5" cy="3.5" r="0.42"/><circle cx="25.5" cy="3.5" r="0.42"/><circle cx="22.5" cy="4.5" r="0.42"/><circle cx="23.5" cy="4.5" r="0.42"/><circle cx="24.5" cy="4.5" r="0.42"/><circle cx="25.5" cy="4.5" r="0.42"/><circle cx="22.5" cy="5.5" r="0.42"/><circle cx="23.5" cy="5.5" r="0.42"/><circle cx="24.5" cy="5.5" r="0.42"/><circle cx="21.5" cy="6.5" r="0.42"/><circle cx="25.5" cy="6.5" r="0.42"/><circle cx="29.5" cy="0.5" r="0.42"/><circle cx="30.5" cy="0.5" r="0.42"/><circle cx="31.5" cy="0.5" r="0.42"/><circle cx="29.5" cy="1.5" r="0.42"/><circle cx="30.5" cy="1.5" r="0.42"/><circle cx="31.5" cy="1.5" r="0.42"/><circle cx="29.5" cy="2.5" r="0.42"/><circle cx="30.5" cy="2.5" r="0.42"/><circle cx="31.5" cy="2.5" r="0.42"/><circle cx="29.5" cy="4.5" r="0.42"/><circle cx="30.5" cy="4.5" r="0.42"/><circle cx="31.5" cy="4.5" r="0.42"/><circle cx="29.5" cy="5.5" r="0.42"/><circle cx="30.5" cy="5.5" r="0.42"/><circle cx="31.5" cy="5.5" r="0.42"/><circle cx="29.5" cy="6.5" r="0.42"/><circle cx="30.5" cy="6.5" r="0.42"/><circle cx="31.5" cy="6.5" r="0.42"/></g><circle cx="0.5" cy="0.5" r="0.42"/><circle cx="1.5" cy="0.5" r="0.42"/><circle cx="2.5" cy="0.5" r="0.42"/><circle cx="3.5" cy="0.5" r="0.42"/><circle cx="4.5" cy="0.5" r="0.42"/><circle cx="0.5" cy="1.5" r="0.42"/><circle cx="0.5" cy="2.5" r="0.42"/><circle cx="0.5" cy="3.5" r="0.42"/><circle cx="1.5" cy="3.5" r="0.42"/><circle cx="2.5" cy="3.5" r="0.42"/><circle cx="3.5" cy="3.5" r="0.42"/><circle cx="0.5" cy="4.5" r="0.42"/><circle cx="0.5" cy="5.5" r="0.42"/><circle cx="0.5" cy="6.5" r="0.42"/><circle cx="7.5" cy="0.5" r="0.42"/><circle cx="8.5" cy="0.5" r="0.42"/><circle cx="9.5" cy="0.5" r="0.42"/><circle cx="10.5" cy="0.5" r="0.42"/><circle cx="11.5" cy="0.5" r="0.42"/><circle cx="7.5" cy="1.5" r="0.42"/><circle cx="7.5" cy="2.5" r="0.42"/><circle cx="7.5" cy="3.5" r="0.42"/><circle cx="8.5" cy="3.5" r="0.42"/><circle cx="9.5" cy="3.5" r="0.42"/><circle cx="10.5" cy="3.5" r="0.42"/><circle cx="7.5" cy="4.5" r="0.42"/><circle cx="7.5" cy="5.5" r="0.42"/><circle cx="7.5" cy="6.5" r="0.42"/><circle cx="8.5" cy="6.5" r="0.42"/><circle cx="9.5" cy="6.5" r="0.42"/><circle cx="10.5" cy="6.5" r="0.42"/><circle cx="11.5" cy="6.5" r="0.42"/><circle cx="14.5" cy="0.5" r="0.42"/><circle cx="15.5" cy="0.5" r="0.42"/><circle cx="16.5" cy="0.5" r="0.42"/><circle cx="17.5" cy="0.5" r="0.42"/><circle cx="18.5" cy="0.5" r="0.42"/><circle cx="16.5" cy="1.5" r="0.42"/><circle cx="16.5" cy="2.5" r="0.42"/><circle cx="16.5" cy="3.5" r="0.42"/><circle cx="16.5" cy="4.5" r="0.42"/><circle cx="16.5" cy="5.5" r="0.42"/><circle cx="16.5" cy="6.5" r="0.42"/><circle cx="22.5" cy="0.5" r="0.42"/><circle cx="23.5" cy="0.5" r="0.42"/><circle cx="24.5" cy="0.5" r="0.42"/><circle cx="21.5" cy="1.5" r="0.42"/><circle cx="25.5" cy="1.5" r="0.42"/><circle cx="21.5" cy="2.5" r="0.42"/><circle cx="21.5" cy="3.5" r="0.42"/><circle cx="21.5" cy="4.5" r="0.42"/><circle cx="21.5" cy="5.5" r="0.42"/><circle cx="25.5" cy="5.5" r="0.42"/><circle cx="22.5" cy="6.5" r="0.42"/><circle cx="23.5" cy="6.5" r="0.42"/><circle cx="24.5" cy="6.5" r="0.42"/><circle cx="28.5" cy="0.5" r="0.42"/><circle cx="32.5" cy="0.5" r="0.42"/><circle cx="28.5" cy="1.5" r="0.42"/><circle cx="32.5" cy="1.5" r="0.42"/><circle cx="28.5" cy="2.5" r="0.42"/><circle cx="32.5" cy="2.5" r="0.42"/><circle cx="28.5" cy="3.5" r="0.42"/><circle cx="29.5" cy="3.5" r="0.42"/><circle cx="30.5" cy="3.5" r="0.42"/><circle cx="31.5" cy="3.5" r="0.42"/><circle cx="32.5" cy="3.5" r="0.42"/><circle cx="28.5" cy="4.5" r="0.42"/><circle cx="32.5" cy="4.5" r="0.42"/><circle cx="28.5" cy="5.5" r="0.42"/><circle cx="32.5" cy="5.5" r="0.42"/><circle cx="28.5" cy="6.5" r="0.42"/><circle cx="32.5" cy="6.5" r="0.42"/></svg>
+          </div>
+          <p class="landing-tagline">Movies &amp; shows, on your TV.</p>
+          <div class="landing-signin">
+            <div class="landing-signin-form">
+              <span class="landing-tile landing-field"><span class="landing-field-label">Username</span><span class="landing-input">&nbsp;</span></span>
+              <span class="landing-tile landing-field"><span class="landing-field-label">Password</span><span class="landing-input">&nbsp;</span></span>
+              <span class="landing-tile landing-go"><svg viewBox="0 0 10 10" class="landing-play-glyph" fill="currentColor"><path d="M2 1l7 4-7 4z" /></svg>Sign in</span>
+            </div>
+            <div class="landing-strangers">
+              <span class="landing-tile landing-alt"><span class="landing-alt-title">Request an invite</span><span class="landing-alt-sub">Ask whoever runs this Fetch</span></span>
+              <span class="landing-tile landing-alt"><span class="landing-alt-title">Run your own</span><span class="landing-alt-sub is-link-sub">For your household, on GitHub</span></span>
+            </div>
+          </div>
+          <div class="landing-signin-status"><div class="landing-forgot"><span class="landing-forgot-summary">Forgot password?</span></div></div>
+        </section>
+      </div>
+    </div>
     <div id="root"></div>
     <!-- Without JavaScript the app can't run, and signing in goes through it.
          This says so plainly and still gives a stranger both ways in. -->

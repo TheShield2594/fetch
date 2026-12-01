@@ -585,6 +585,7 @@ internal fun PlayButton(
     val playPainter = rememberRawSvgPainter(rawIconRes = com.fetch.tv.R.raw.ic_player_play)
     // Where the button is, so the Fetching panel can grow out of it; not state, nothing redraws.
     val launchBounds = remember { arrayOfNulls<Rect>(1) }
+    val focusedPlayFill = focusedAccentFill(FetchTheme.colors.Secondary, FetchTheme.colors.OnSecondary)
 
     Button(
         enabled = enabled,
@@ -638,10 +639,11 @@ internal fun PlayButton(
                 false
             }
             .focusProperties { up = upFocusRequester },
-        // The primary action is always the accent; focus adds the usual neutral ring.
+        // The primary action is always the accent. Focus lifts it a step towards white as well as
+        // ringing it, so a focused Play reads as focused even where the ring is hard to see.
         colors = ButtonDefaults.colors(
             containerColor = FetchTheme.colors.Secondary,
-            focusedContainerColor = FetchTheme.colors.Secondary,
+            focusedContainerColor = focusedPlayFill,
             contentColor = FetchTheme.colors.OnSecondary,
             focusedContentColor = FetchTheme.colors.OnSecondary
         ),
@@ -655,7 +657,7 @@ internal fun PlayButton(
         border = ButtonDefaults.border(
             focusedBorder = com.fetch.tv.ui.components.FetchFocusSpec.border(
                 FetchTheme.shapes.button,
-                focusedFill = FetchTheme.colors.Secondary
+                focusedFill = focusedPlayFill
             )
         ),
         contentPadding = PaddingValues(horizontal = FetchTheme.spacing.xl, vertical = 14.dp)
@@ -1266,4 +1268,17 @@ private fun rememberBestMatchSpecLine(preview: com.fetch.tv.core.streams.BestMat
     return remember(preview, cachedLabel) {
         SpecLine.of(preview.buttonLabels, preview.isCached, cachedLabel)
     }
+}
+
+/**
+ * Focused Play's fill: the accent a step lighter, as far as its label keeps 4.5:1, or a step darker
+ * where lightening would cost that (a light accent with dark text). Either way the fill moves on
+ * focus, so focus doesn't rest on the ring alone; it stays the accent.
+ */
+internal fun focusedAccentFill(accent: Color, label: Color): Color {
+    val lighter = listOf(0.2f, 0.15f, 0.1f)
+        .map { androidx.compose.ui.graphics.lerp(accent, com.fetch.tv.ui.theme.FetchPrimitives.white, it) }
+        // A white accent can't get lighter; it darkens instead.
+        .firstOrNull { it != accent && com.fetch.tv.ui.theme.contrastRatio(label, it) >= com.fetch.tv.ui.theme.MIN_TEXT_CONTRAST }
+    return lighter ?: androidx.compose.ui.graphics.lerp(accent, com.fetch.tv.ui.theme.FetchPrimitives.black, 0.15f)
 }

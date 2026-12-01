@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Profile, runtimeConfig } from "../api";
 import { ProfileSwitcher } from "./ProfileSwitcher";
 
+/** The lockout countdown, whose digits and colon are separate spans (tabular digits). */
+const countdownText = (time: string) => (_: string, el: Element | null) =>
+  el?.classList.contains("font-semibold") === true && el.textContent === time;
+
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
@@ -194,7 +198,7 @@ describe("ProfileSwitcher", () => {
         fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "0000" } });
         fireEvent.submit(screen.getByLabelText("PIN").closest("form")!);
 
-        expect(await screen.findByText("2:05")).toBeInTheDocument();
+        expect(await screen.findByText(countdownText("2:05"))).toBeInTheDocument();
         // Let the countdown's effect start its clock before moving the time.
         await act(async () => {});
         expect(screen.getByLabelText("PIN")).toBeDisabled();

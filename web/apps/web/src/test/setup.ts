@@ -12,6 +12,14 @@ class ResizeObserverStub {
 }
 window.ResizeObserver ??= ResizeObserverStub;
 
+// jsdom has no canvas: its getContext logs "not implemented" and returns null.
+// Return null quietly, so components take their no-canvas path (the front
+// page's dot display falls back to SVG) without filling the log.
+HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+// Nor media playback: the front page's remote loop pauses itself off screen.
+HTMLMediaElement.prototype.pause = () => {};
+HTMLMediaElement.prototype.play = () => Promise.resolve();
+
 // Node 24+ defines its own `localStorage` global, which is `undefined` unless
 // the process was started with `--localstorage-file`. Vitest's jsdom
 // environment skips any global that already exists, so jsdom's Storage never

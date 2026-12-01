@@ -122,9 +122,9 @@ object FetchMotion {
 
 object FetchFocus {
     val tokens = FetchFocusTokens(
-        scale = 1.02f,
+        scale = com.fetch.tv.ui.brand.FocusSpec.CONTROL_SCALE,
         subtleScale = 1.01f,
-        cardScale = 1.08f,
+        cardScale = com.fetch.tv.ui.brand.FocusSpec.CARD_SCALE,
         cardShadow = 16.dp,
         railContentDim = 0.5f,
         scrollViewportTarget = 0.42f

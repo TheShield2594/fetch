@@ -77,23 +77,14 @@ object DolbyVisionCodecFallback {
                     continue
                 }
 
-                val isHardwareAccelerated = if (Build.VERSION.SDK_INT >= 29) {
-                    info.isHardwareAccelerated
+                val flags = if (Build.VERSION.SDK_INT >= 29) {
+                    DvCodecFlags(info.isHardwareAccelerated, info.isSoftwareOnly, info.isVendor)
                 } else {
-                    !info.name.startsWith("OMX.google.", ignoreCase = true)
+                    dvCodecFlagsFromName(info.name)
                 }
-
-                val isSoftwareOnly = if (Build.VERSION.SDK_INT >= 29) {
-                    info.isSoftwareOnly
-                } else {
-                    info.name.startsWith("OMX.google.", ignoreCase = true)
-                }
-
-                val isVendor = if (Build.VERSION.SDK_INT >= 29) {
-                    info.isVendor
-                } else {
-                    !info.name.startsWith("OMX.google.", ignoreCase = true)
-                }
+                val isHardwareAccelerated = flags.hardwareAccelerated
+                val isSoftwareOnly = flags.softwareOnly
+                val isVendor = flags.vendor
 
                 // Media3 1.9+ uses a 9-parameter newInstance. If your version
                 // uses 7 parameters, remove the last two (forceDisableAdaptive,
@@ -130,16 +121,9 @@ object DolbyVisionCodecFallback {
      */
     // Whether a codec can be created does not change while the app runs, and creating a hardware
     // codec on every selector call is slow and can briefly hold a decoder another app needs.
-    private val instantiationProbeCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val instantiationProbe = SuccessOnlyProbeCache(::probeCodecInstantiationUncached)
 
-    // Only successes are cached: a codec can be briefly unavailable (held by another app), and
-    // caching that failure would hide the decoder until the process restarts.
-    private fun probeCodecInstantiation(componentName: String): Boolean {
-        if (instantiationProbeCache[componentName] == true) return true
-        val usable = probeCodecInstantiationUncached(componentName)
-        if (usable) instantiationProbeCache[componentName] = true
-        return usable
-    }
+    private fun probeCodecInstantiation(componentName: String): Boolean = instantiationProbe.isUsable(componentName)
 
     private fun probeCodecInstantiationUncached(componentName: String): Boolean {
         return runCatching {
@@ -153,4 +137,32 @@ object DolbyVisionCodecFallback {
     }
 
     private const val DV_MIME = MimeTypes.VIDEO_DOLBY_VISION
+}
+/** What Media3 needs to know about a decoder besides its capabilities. */
+internal data class DvCodecFlags(val hardwareAccelerated: Boolean, val softwareOnly: Boolean, val vendor: Boolean)
+
+/**
+ * Below API 29 the platform doesn't say whether a decoder is hardware, software-only or the
+ * vendor's: Google's own `OMX.google.` decoders are software, everything else is taken as the
+ * vendor's hardware decoder.
+ */
+internal fun dvCodecFlagsFromName(name: String): DvCodecFlags {
+    val google = name.startsWith("OMX.google.", ignoreCase = true)
+    return DvCodecFlags(hardwareAccelerated = !google, softwareOnly = google, vendor = !google)
+}
+
+/**
+ * Remembers which codecs could be created. Only successes are kept: a codec can be briefly
+ * unavailable (held by another app), and keeping that failure would hide the decoder until the
+ * process restarts.
+ */
+internal class SuccessOnlyProbeCache(private val probe: (String) -> Boolean) {
+    private val usable = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    fun isUsable(name: String): Boolean {
+        if (usable[name] == true) return true
+        val ok = probe(name)
+        if (ok) usable[name] = true
+        return ok
+    }
 }

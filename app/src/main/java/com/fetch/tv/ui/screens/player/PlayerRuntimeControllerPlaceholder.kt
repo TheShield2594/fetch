@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.player
 
 import android.util.Log
 import com.fetch.tv.R
+import com.fetch.tv.core.util.runSuspendCatching
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -68,7 +69,7 @@ private fun PlayerRuntimeController.onPlaceholderClip() {
 internal fun PlayerRuntimeController.forgetReusedStreamLink() {
     val key = streamCacheKey ?: return
     scope.launch {
-        runCatching { streamLinkCacheDataStore.remove(key) }
+        runSuspendCatching { streamLinkCacheDataStore.remove(key) }
             .onFailure { Log.w(PlayerRuntimeController.TAG, "Couldn't forget the reused link: ${it.message}") }
     }
 }

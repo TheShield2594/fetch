@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.tv.ui.brand.FocusSpec
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -70,7 +75,7 @@ fun Modifier.trackKeyboardFocus(): Modifier = this
     }
 
 /** The ring's width: the TV app's 2 dp, 3 dp with Increase contrast. */
-val FocusRingWidth: Dp get() = if (FetchPalette.HighContrast) 3.dp else 2.dp
+val FocusRingWidth: Dp get() = FocusSpec.ringWidthDp(FetchPalette.HighContrast).dp
 
 /**
  * The focus ring every control draws while it has keyboard focus: the TV app's near-white ring
@@ -127,6 +132,69 @@ fun Modifier.settingsArrowKeys(focus: FocusManager): Modifier = this
         if (!event.isPlainKeyDown()) return@onKeyEvent false
         when (event.key) {
             Key.DirectionLeft -> focus.moveFocus(FocusDirection.Left)
+            Key.DirectionRight -> focus.moveFocus(FocusDirection.Right)
+            else -> false
+        }
+    }
+
+/**
+ * Arrow keys on Home (#889): Up and Down move between the hero and the rows, Left and Right along
+ * a row, as on the TV. Compose on the desktop moves focus only with Tab, so without this a
+ * keyboard user tabs through every poster of a row to reach the next one.
+ *
+ * Taken only when the focused control didn't want the key, so a text field keeps its cursor keys.
+ * Moving focus brings the card into view, and a lazy row composes the next card for it.
+ */
+fun Modifier.arrowKeyFocus(focus: FocusManager): Modifier = this
+    .onKeyEvent { event ->
+        if (!event.isPlainKeyDown()) return@onKeyEvent false
+        val direction = when (event.key) {
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            Key.DirectionLeft -> FocusDirection.Left
+            Key.DirectionRight -> FocusDirection.Right
+            else -> return@onKeyEvent false
+        }
+        focus.moveFocus(direction)
+    }
+
+/**
+ * The rail's way in: the page's current entry, focused when Left runs out of a row (as on the TV).
+ * Null where there is no rail (a dialog, the first run).
+ */
+val LocalRailFocus = staticCompositionLocalOf<FocusRequester?> { null }
+
+/**
+ * A row of cards or buttons, for the arrow keys: Left past its first item goes to the rail, and
+ * Right past its last stays put rather than jumping to whatever is nearest on the next row.
+ */
+@Composable
+fun Modifier.arrowKeyRow(): Modifier {
+    val rail = LocalRailFocus.current
+    return focusProperties {
+        onExit = {
+            when (requestedFocusDirection) {
+                FocusDirection.Left -> {
+                    cancelFocusChange()
+                    rail?.let { runCatching { it.requestFocus() } }
+                }
+                FocusDirection.Right -> cancelFocusChange()
+                else -> Unit
+            }
+        }
+    }.focusGroup()
+}
+
+/**
+ * Arrow keys on the rail: Up and Down along it, Right back into the page. Compose on the desktop
+ * moves focus only with Tab otherwise.
+ */
+fun Modifier.railArrowKeys(focus: FocusManager): Modifier = this
+    .onKeyEvent { event ->
+        if (!event.isPlainKeyDown()) return@onKeyEvent false
+        when (event.key) {
+            Key.DirectionUp -> focus.moveFocus(FocusDirection.Up)
+            Key.DirectionDown -> focus.moveFocus(FocusDirection.Down)
             Key.DirectionRight -> focus.moveFocus(FocusDirection.Right)
             else -> false
         }

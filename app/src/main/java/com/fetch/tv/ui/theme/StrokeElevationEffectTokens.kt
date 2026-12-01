@@ -19,7 +19,7 @@ object FetchStrokes {
         none = 0.dp,
         hairline = 1.dp,
         medium = 2.dp,
-        focus = 2.dp,
+        focus = com.fetch.tv.ui.brand.FocusSpec.RING_WIDTH_DP.dp,
         heavy = 3.dp,
         progress = 4.dp
     )

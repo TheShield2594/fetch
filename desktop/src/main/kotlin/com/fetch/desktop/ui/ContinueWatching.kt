@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,7 +121,8 @@ fun ContinueWatchingRow(
             LazyRow(
                 state = state,
                 contentPadding = PaddingValues(horizontal = PageGutter, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.arrowKeyRow()
             ) {
                 items(entries, key = { it.contentId }) { entry ->
                     ContinueCard(entry, actions, onHover)
@@ -134,8 +136,12 @@ fun ContinueWatchingRow(
 internal fun ContinueCard(entry: ProgressEntry, actions: ContinueWatchingActions, onHover: (ProgressEntry) -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    if (hovered) LaunchedEffect(entry.contentId) { onHover(entry) }
-    val scale by animateFloatAsState(if (hovered) 1.04f else 1f, tween(160))
+    // Keyboard focus lifts the card as the pointer does; the ring shows only from the keyboard.
+    val focused by interaction.collectIsFocusedAsState()
+    val keyFocused = focused && KeyboardFocus.visible
+    val lifted = hovered || keyFocused
+    if (lifted) LaunchedEffect(entry.contentId) { onHover(entry) }
+    val scale by animateFloatAsState(if (lifted) 1.04f else 1f, tween(160))
     val shape = RoundedCornerShape(12.dp)
     // Layout › Continue Watching: card shape, episode stills, blurred Next Up (see ContinueWatchingStyle).
     val style = LocalContinueWatchingStyle.current
@@ -169,7 +175,8 @@ internal fun ContinueCard(entry: ProgressEntry, actions: ContinueWatchingActions
                     .graphicsLayer { scaleX = scale; scaleY = scale }
                     .clip(shape)
                     .background(FetchPalette.SurfaceRaised)
-                    .then(if (hovered) Modifier.border(3.dp, Color.White, shape) else Modifier)
+                    .then(if (hovered && !keyFocused) Modifier.border(3.dp, Color.White, shape) else Modifier)
+                    .fetchFocusRing(keyFocused, shape)
             ) {
                 ArtPlaceholder(entry.name)
                 val (art, isStill) = style.imageFor(entry)

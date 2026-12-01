@@ -26,7 +26,7 @@ object FetchPrimitives {
     val green700 = Color(0xFF2E7D32)
     val green300 = Color(0xFF66BB6A)
     val rating = Color(0xFFFFD700)
-    val error = Color(0xFFF28B82)
+    val error = Color(com.fetch.tv.ui.brand.FocusSpec.ERROR_ARGB)
     val warning = Color(0xFFFFB74D)
     val success = Color(0xFF66BB6A)
     val info = Color(0xFF29B6F6)

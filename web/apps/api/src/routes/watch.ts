@@ -26,8 +26,12 @@ import {
 const MAX_NOTE_LENGTH = 2_000;
 const noteTooLongMessage = `note must be at most ${MAX_NOTE_LENGTH.toLocaleString("en-US")} characters`;
 
-/** The most plays one `POST /watch` may record at once (see `plays` there). */
-const MAX_PLAYS = 1_000;
+/**
+ * The most plays one `POST /watch` may record at once (see `plays` there): the
+ * column's own range. An Undo puts back whatever count a row had reached, and
+ * same-day writes add up, so any lower cap could refuse a row it removed.
+ */
+const MAX_PLAYS = 2_147_483_647;
 
 /** How many of a year's most-watched titles the Year in Review carries. */
 const MOST_WATCHED_LIMIT = 12;
@@ -164,8 +168,8 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     const note = typeof body.note === "string" ? body.note.trim() || null : undefined;
 
     // How many plays this is: one, unless an Undo is putting back a row that
-    // had been played more than once on its day. Bounded so a bad client
-    // cannot write a play count nobody could have watched.
+    // had been played more than once on its day. Bounded by what the column
+    // holds, so a restore never fails on a count the server itself stored.
     if (
       body.plays !== undefined &&
       (!Number.isInteger(body.plays) || (body.plays as number) < 1 || (body.plays as number) > MAX_PLAYS)

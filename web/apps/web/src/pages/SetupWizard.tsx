@@ -1145,13 +1145,41 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
     };
   }, [resumedFrom]);
 
+  // A resumed run shows the server's keys and TV pairing, which a kids profile
+  // is kept from (`KidsGate`): on one, or on a profile that can't be read, the
+  // wizard stands down and the run waits for a grown-up's profile.
+  const [resumeChecked, setResumeChecked] = useState(() => !resumedFrom || !runtimeConfig.getProfileId());
+  useEffect(() => {
+    if (resumeChecked || !resumedFrom) return;
+    const profileId = runtimeConfig.getProfileId();
+    let cancelled = false;
+    const standDown = () => {
+      writeSetupProgress({ step: resumedFrom, dismissed: true });
+      onComplete();
+    };
+    api.getProfiles().then(
+      ({ profiles }) => {
+        if (cancelled) return;
+        const current = profiles.find((p) => p.id === profileId);
+        if (!current || current.parental?.isKidsProfile === true) standDown();
+        else setResumeChecked(true);
+      },
+      () => {
+        if (!cancelled) standDown();
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [resumeChecked, resumedFrom, onComplete]);
+
   // Only the admin's first run has steps past the account; each one reached is
   // written down, so a reload comes back to it.
   const firstRun = mode === "bootstrap" || resumedFrom !== null;
   useEffect(() => {
-    if (!firstRun || step === "account") return;
+    if (!firstRun || step === "account" || !resumeChecked) return;
     writeSetupProgress({ step, dismissed: false });
-  }, [firstRun, step]);
+  }, [firstRun, step, resumeChecked]);
 
   useEffect(() => {
     if (inviteCode) return;
@@ -1186,6 +1214,9 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
     // Only the admin's first run goes on to the server's integrations; anyone
     // signing in to an install that is already set up goes straight in.
     if (mode === "bootstrap") setStep("profile");
+    // A resumed first run that had to change its password first goes back to
+    // the step it was on, rather than ending setup.
+    else if (resumedFrom) setStep(resumedFrom);
     else finish();
   };
 
@@ -1202,6 +1233,16 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
           onComplete();
         }
       : undefined;
+
+  if (!resumeChecked) {
+    return (
+      <WizardShell step={step} showProgress={false}>
+        <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+          <Loader2 size={16} className="animate-spin" /> Connecting…
+        </p>
+      </WizardShell>
+    );
+  }
 
   return (
     <WizardShell step={step} showProgress={firstRun} onFinishLater={finishLater}>

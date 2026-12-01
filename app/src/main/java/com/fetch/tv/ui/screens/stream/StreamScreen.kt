@@ -279,7 +279,7 @@ fun StreamScreen(
             return
         } else {
             pendingRestoreOnResume = true
-            routePlayback(playbackInfo)
+            routePlayback(playbackInfo.copy(autoSelected = true))
             viewModel.onEvent(StreamScreenEvent.OnAutoPlayConsumed)
         }
     }

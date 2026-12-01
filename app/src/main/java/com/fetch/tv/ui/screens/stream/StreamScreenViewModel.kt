@@ -1768,7 +1768,9 @@ data class StreamPlaybackInfo(
     val sources: List<String>? = null,
     val contentLanguage: String? = null,
     val audioDelayMs: Int? = null,
-    val isServerStream: Boolean = false
+    val isServerStream: Boolean = false,
+    /** Picked by auto-play (Best match, a reused link), not by hand: a placeholder clip fails over (#969). */
+    val autoSelected: Boolean = false
 )
 
 private fun playbackUrlFor(playbackInfo: StreamPlaybackInfo): String? =

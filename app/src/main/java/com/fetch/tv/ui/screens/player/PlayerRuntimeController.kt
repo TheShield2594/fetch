@@ -689,7 +689,7 @@ class PlayerRuntimeController(
     /** A stream that failed after it started playing, being recovered at its position. */
     internal var midPlaybackRecovery: MidPlaybackRecovery? = null
     /** The stream on screen was chosen by hand, so a placeholder clip plays on with a notice (#969). */
-    internal var currentStreamPickedByUser: Boolean = !navigationArgs.autoPlayNav
+    internal var currentStreamPickedByUser: Boolean = !navigationArgs.autoPlayNav && !navigationArgs.autoSelected
     /** The stream url already judged placeholder-or-not, so the check runs once per stream. */
     internal var placeholderCheckedUrl: String? = null
     /** The stream url judged a placeholder clip: never saved for "Reuse last link". */

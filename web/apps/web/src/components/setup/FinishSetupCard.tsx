@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ArrowRight, X } from "lucide-react";
 import { RESUME_SETUP_EVENT, clearSetupProgress, readSetupProgress } from "../../utils/setupProgress";
+import { useAccount } from "../../hooks/useAccount";
+import { ProfileContext } from "../../hooks/useProfile";
 
 const STEP_NAMES = {
   profile: "who is watching",
@@ -16,7 +18,12 @@ const STEP_NAMES = {
  */
 export function FinishSetupCard() {
   const [progress, setProgress] = useState(() => readSetupProgress());
-  if (!progress?.dismissed) return null;
+  const { isAdmin } = useAccount();
+  // The wizard holds the server's keys and TV pairing, which `KidsGate` keeps
+  // from a kids profile: only a grown-up's profile, once it is known, is offered it.
+  const profile = useContext(ProfileContext)?.profile ?? null;
+  const grownUp = profile !== null && profile.parental?.isKidsProfile !== true;
+  if (!progress?.dismissed || !isAdmin || !grownUp) return null;
 
   return (
     <section

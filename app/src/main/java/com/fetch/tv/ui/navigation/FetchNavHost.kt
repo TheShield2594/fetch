@@ -599,7 +599,7 @@ private fun PlaybackNavHost(
                         navController.navigate(
                             Screen.Player.createRoute(
                                 requestId = PlaybackRequests.put(
-                                    PlaybackRequest(url, playbackInfo.headers.orEmpty(), playbackInfo.sources)
+                                    PlaybackRequest(url, playbackInfo.headers.orEmpty(), playbackInfo.sources, autoSelected = playbackInfo.autoSelected)
                                 ),
                                 title = playbackInfo.title,
                                 streamName = playbackInfo.streamName,
@@ -642,7 +642,7 @@ private fun PlaybackNavHost(
                         navController.navigate(
                             Screen.Player.createRoute(
                                 requestId = PlaybackRequests.put(
-                                    PlaybackRequest(url, playbackInfo.headers.orEmpty(), playbackInfo.sources)
+                                    PlaybackRequest(url, playbackInfo.headers.orEmpty(), playbackInfo.sources, autoSelected = true)
                                 ),
                                 title = playbackInfo.title,
                                 streamName = playbackInfo.streamName,

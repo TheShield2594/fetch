@@ -40,7 +40,9 @@ internal data class PlayerNavigationArgs(
     val profileId: Int?,
     val audioDelayMs: Int? = null,
     /** The stream was picked automatically (Best match, a reused link), not by hand. */
-    val autoPlayNav: Boolean = false
+    val autoPlayNav: Boolean = false,
+    /** The same, for an auto-play that opened the player through the manual route. */
+    val autoSelected: Boolean = false
 ) {
     companion object {
         fun from(savedStateHandle: SavedStateHandle): PlayerNavigationArgs {
@@ -87,7 +89,8 @@ internal data class PlayerNavigationArgs(
                 launchStartedAtMs = savedStateHandle.get<String>("launchStartedAtMs")?.toLongOrNull(),
                 profileId = savedStateHandle.get<String>("profileId")?.toIntOrNull(),
                 audioDelayMs = savedStateHandle.get<String>("audioDelayMs")?.toIntOrNull(),
-                autoPlayNav = savedStateHandle.get<String>("autoPlayNav")?.toBooleanStrictOrNull() == true
+                autoPlayNav = savedStateHandle.get<String>("autoPlayNav")?.toBooleanStrictOrNull() == true,
+                autoSelected = request?.autoSelected == true
             )
         }
     }

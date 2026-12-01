@@ -140,7 +140,7 @@ describe("watch routes", () => {
       expect(response.json().error).toMatch(/at most 2,000 characters/);
     });
 
-    it.each([0, 1.5, "2", 1_001])("rejects a play count of %s", async (plays) => {
+    it.each([0, 1.5, "2", 2_147_483_648])("rejects a play count of %s", async (plays) => {
       const app = await buildApp();
       const response = await app.inject({
         method: "POST",
@@ -215,6 +215,25 @@ describe("watch routes", () => {
 
       expect(response.statusCode).toBe(201);
       expect(watchEventMock.recordWatchEvent).toHaveBeenCalledWith(expect.objectContaining({ plays: 3 }));
+    });
+
+    // Same-day writes add up, so a row can hold more than any one write sends;
+    // its Undo has to be able to put the whole count back.
+    it("takes back a count past a thousand, as a row can reach one", async () => {
+      watchEventMock.recordWatchEvent.mockResolvedValue({
+        watchEvent: { id: EVENT_ID, traktHistoryId: null },
+        wasCreated: true,
+      });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: { type: "movie", imdbId: "tt1", plays: 1_001 },
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(watchEventMock.recordWatchEvent).toHaveBeenCalledWith(expect.objectContaining({ plays: 1_001 }));
     });
   });
 

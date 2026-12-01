@@ -392,6 +392,41 @@ describe("SetupWizard, resuming a first run", () => {
     expect(shouldResumeSetup()).toBe(false);
   });
 
+  it("stands down on a kids profile, and the run waits for a grown-up's", async () => {
+    signIn();
+    window.localStorage.setItem("fetch_profile_id", "p2");
+    getProfiles.mockResolvedValue({
+      profiles: [DEFAULT_PROFILE, { id: "p2", name: "Kid", hasPin: false, parental: { isKidsProfile: true } }],
+    } as never);
+    storeProgress({ step: "tmdb", dismissed: false, session: "s1" });
+    const onComplete = vi.fn();
+    render(<SetupWizard onComplete={onComplete} />);
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "Artwork and search" })).not.toBeInTheDocument();
+    expect(readSetupProgress()).toEqual({ step: "tmdb", dismissed: true });
+    window.localStorage.removeItem("fetch_profile_id");
+  });
+
+  it("goes back to its step after a required password change", async () => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false });
+    getMe.mockResolvedValue({ account: { ...ADMIN, mustChangePassword: true }, isAdmin: true } as never);
+    changePassword.mockResolvedValue({ ...ADMIN, mustChangePassword: false } as never);
+    signIn();
+    storeProgress({ step: "history", dismissed: false, session: "s1" });
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={onComplete} />);
+
+    await user.type(await screen.findByLabelText("Temporary password"), "temporary-one");
+    await user.type(screen.getByLabelText("New password"), "a-good-password");
+    await user.type(screen.getByLabelText("Confirm new password"), "a-good-password");
+    await user.click(screen.getByRole("button", { name: /save and continue/i }));
+
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
   it("forgets the run once it is finished", async () => {
     signIn();
     storeProgress({ step: "done", dismissed: false, session: "s1" });

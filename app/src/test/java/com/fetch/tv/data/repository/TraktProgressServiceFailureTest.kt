@@ -47,7 +47,7 @@ class TraktProgressServiceFailureTest {
     @Test
     fun `failed playback fetch keeps the previous continue watching snapshot`() = runBlocking {
         val service = createService()
-        withTimeout(TIMEOUT_MS) {
+        withTimeout(HANG_TIMEOUT_MS) {
             service.observeAllProgress().first { items -> items.any { it.contentId == MOVIE_ID } }
         }
 
@@ -57,7 +57,7 @@ class TraktProgressServiceFailureTest {
             Response.error(503, "".toResponseBody())
         }
         service.refreshNow()
-        withTimeout(TIMEOUT_MS) { failed.await() }
+        withTimeout(HANG_TIMEOUT_MS) { failed.await() }
         delay(SETTLE_MS)
 
         val current = service.observeAllProgress().first()
@@ -66,8 +66,12 @@ class TraktProgressServiceFailureTest {
 
     @Test
     fun `failed dropped-shows fetch keeps shows hidden from progress`() = runBlocking {
-        val service = createService()
-        withTimeout(TIMEOUT_MS) {
+        // Waits on the fetch itself rather than on a clock: the service's first refresh runs on its
+        // own dispatcher, and on a loaded CI runner it has taken longer than a fixed budget.
+        val firstFetch = CompletableDeferred<Unit>()
+        val service = createService(onHiddenFetched = { firstFetch.complete(Unit) })
+        withTimeout(HANG_TIMEOUT_MS) {
+            firstFetch.await()
             while (!service.isShowHiddenFromProgress(DROPPED_SHOW_ID)) delay(20)
         }
 
@@ -77,13 +81,13 @@ class TraktProgressServiceFailureTest {
             Response.error(503, "".toResponseBody())
         }
         service.refreshNow()
-        withTimeout(TIMEOUT_MS) { failed.await() }
+        withTimeout(HANG_TIMEOUT_MS) { failed.await() }
         delay(SETTLE_MS)
 
         assertTrue(service.isShowHiddenFromProgress(DROPPED_SHOW_ID))
     }
 
-    private fun createService(): TraktProgressService {
+    private fun createService(onHiddenFetched: () -> Unit = {}): TraktProgressService {
         coEvery { traktApi.getLastActivities(any()) } returns Response.success(
             TraktLastActivitiesResponseDto(
                 movies = TraktLastActivitiesMediaDto(watchedAt = "2026-01-01T00:00:00.000Z"),
@@ -103,9 +107,12 @@ class TraktProgressServiceFailureTest {
         )
         coEvery { traktApi.getPlayback(any(), "episodes", any(), any()) } returns Response.success(emptyList())
         coEvery { traktApi.getEpisodeHistory(any(), any(), any(), any(), any()) } returns Response.success(emptyList())
-        coEvery { traktApi.getHiddenItems(any(), any(), any(), any(), any()) } returns Response.success(
-            listOf(TraktHiddenItemDto(show = TraktShowDto(ids = TraktIdsDto(trakt = 2, imdb = DROPPED_SHOW_ID))))
-        )
+        coEvery { traktApi.getHiddenItems(any(), any(), any(), any(), any()) } answers {
+            onHiddenFetched()
+            Response.success(
+                listOf(TraktHiddenItemDto(show = TraktShowDto(ids = TraktIdsDto(trakt = 2, imdb = DROPPED_SHOW_ID))))
+            )
+        }
         coEvery { traktApi.getWatched(any(), any(), any(), any(), any()) } returns Response.success(emptyList())
         coEvery { traktApi.getWatchedShows(any(), any(), any(), any()) } returns Response.success(emptyList())
 
@@ -144,7 +151,9 @@ class TraktProgressServiceFailureTest {
     private companion object {
         const val MOVIE_ID = "tt0000001"
         const val DROPPED_SHOW_ID = "tt0000002"
-        const val TIMEOUT_MS = 15_000L
+        // Only a backstop for a refresh that never comes: every wait above ends on a signal, so a
+        // passing run takes as long as the refresh does, however slow the runner.
+        const val HANG_TIMEOUT_MS = 60_000L
         const val SETTLE_MS = 500L
     }
 }

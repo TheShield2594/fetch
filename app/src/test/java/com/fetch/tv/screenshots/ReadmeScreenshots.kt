@@ -274,20 +274,19 @@ class ReadmeScreenshots {
 
     @Test
     fun firstRun() = render("first-run", focusFirst = false) {
-        val qr = remember { QrCodeGenerator.generate("http://192.168.1.20:8090/pair?token=sample", 512) }
+        // The first screen a fresh install shows: the one question.
         Box(Modifier.fillMaxSize().background(FetchTheme.colors.Background)) {
             FirstRunWizardContent(
-                step = FirstRunStep.SOURCES,
-                steps = FirstRunStep.entries,
-                status = FirstRunStatus(addonCount = 2, streamAddonCount = 1, mediaServers = listOf("Jellyfin")),
-                qrCode = qr,
-                phoneState = PhoneHubState(url = "http://192.168.1.20:8090", running = true),
-                tmdbAvailable = true,
+                step = FirstRunStep.INVITE,
+                steps = listOf(FirstRunStep.INVITE),
+                status = FirstRunStatus(),
+                qrCode = null,
+                phoneState = PhoneHubState(),
                 websiteSignedIn = null,
                 serverPairing = {},
+                onAnswer = {},
                 onBack = {},
                 onNext = {},
-                onToggleTmdb = {},
                 onChoose = {}
             )
         }

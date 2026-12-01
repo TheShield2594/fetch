@@ -41,10 +41,16 @@ import com.fetch.tv.ui.theme.FetchTheme
 import kotlinx.coroutines.launch
 
 /**
- * First run: Server → Sources → Metadata → Experience, each with Skip for now. The phone code
- * stays live for the whole wizard, so whatever is typed on the phone (an addon link, an API
- * key, a sign-in) shows up on the step as it lands. Skipping everything leaves the app as a
- * fresh install was before the wizard: local only, with the default addons.
+ * First run opens on one plain question, "Have a Fetch invite?".
+ *
+ * - Yes: sign this TV in to that Fetch (QR code or typed code), which brings the profile, its
+ *   lists and the household's playback setup, then straight to Home.
+ * - No: set it up yourself: your own Fetch website, where Fetch finds things to play, and the
+ *   Essential / Advanced choice. The phone code stays live on those steps, so whatever is typed
+ *   on the phone shows up as it lands.
+ *
+ * Every step has Skip for now. Skipping everything leaves the app as a fresh install was before
+ * the wizard: local only, with the default addons, in Essential.
  */
 @Composable
 fun FirstRunWizardScreen(
@@ -54,9 +60,11 @@ fun FirstRunWizardScreen(
     websiteViewModel: FetchWebsiteViewModel = hiltViewModel()
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val steps = viewModel.steps
+    var pathName by rememberSaveable { mutableStateOf<String?>(null) }
+    val path = pathName?.let(FirstRunPath::valueOf)
+    val steps = firstRunSteps(viewModel.restricted, path)
     var stepName by rememberSaveable { mutableStateOf(steps.first().name) }
-    val step = FirstRunStep.valueOf(stepName)
+    val step = FirstRunStep.valueOf(stepName).takeIf { it in steps } ?: steps.first()
     val index = steps.indexOf(step).coerceAtLeast(0)
     val status by viewModel.status.collectAsStateWithLifecycle()
     val phoneState by phoneHubViewModel.state.collectAsStateWithLifecycle()
@@ -95,13 +103,17 @@ fun FirstRunWizardScreen(
         if (following != null) stepName = following.name else finish(ExperienceMode.ESSENTIAL)
     }
 
+    fun answer(answer: FirstRunPath) {
+        pathName = answer.name
+        stepName = firstRunSteps(viewModel.restricted, answer)[1].name
+    }
+
     FirstRunWizardContent(
         step = step,
         steps = steps,
         status = status,
         qrCode = qrCode,
         phoneState = phoneState,
-        tmdbAvailable = viewModel.tmdbAvailable,
         websiteSignedIn = websiteSession?.let { stringResource(R.string.website_signed_in_subtitle, it.deviceName, it.serverUrl) },
         serverPairing = { firstFocus ->
             FetchWebsitePairingContent(
@@ -111,9 +123,9 @@ fun FirstRunWizardScreen(
                 firstFocus = firstFocus
             )
         },
+        onAnswer = { answer(it) },
         onBack = { steps.getOrNull(index - 1)?.let { stepName = it.name } },
         onNext = { next() },
-        onToggleTmdb = { viewModel.setTmdbEnabled(!status.tmdbEnabled) },
         onChoose = { finish(it) }
     )
 
@@ -132,12 +144,11 @@ internal fun FirstRunWizardContent(
     status: FirstRunStatus,
     qrCode: android.graphics.Bitmap?,
     phoneState: PhoneHubState,
-    tmdbAvailable: Boolean,
     websiteSignedIn: String?,
     serverPairing: @Composable (FocusRequester) -> Unit,
+    onAnswer: (FirstRunPath) -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit,
-    onToggleTmdb: () -> Unit,
     onChoose: (ExperienceMode) -> Unit
 ) {
     val index = steps.indexOf(step)
@@ -148,9 +159,9 @@ internal fun FirstRunWizardContent(
     // Land on the step's own first control, or on Skip / Continue when it has none, so the
     // D-pad always has somewhere to start.
     val hasPrimary = when (step) {
-        FirstRunStep.SERVER -> websiteSignedIn == null
+        FirstRunStep.INVITE -> true
+        FirstRunStep.PAIR, FirstRunStep.SERVER -> websiteSignedIn == null
         FirstRunStep.SOURCES -> false
-        FirstRunStep.METADATA -> tmdbAvailable
         FirstRunStep.EXPERIENCE -> true
     }
     LaunchedEffect(step, hasPrimary) {
@@ -163,10 +174,20 @@ internal fun FirstRunWizardContent(
             .padding(horizontal = FetchTheme.spacing.screen.horizontal, vertical = FetchTheme.spacing.xxxl),
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xl)
     ) {
-        if (steps.size > 1) StepIndicator(steps = steps, current = step)
+        // Numbered steps only on the set-it-up-yourself path; the invite path is one screen
+        // after the question and needs no map.
+        if (steps.size > 2) StepIndicator(steps = steps, current = step)
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
             when (step) {
+                FirstRunStep.INVITE -> InviteStep(
+                    yesFocus = primaryFocus,
+                    onAnswer = onAnswer
+                )
+                FirstRunStep.PAIR -> PairStep(
+                    signedIn = websiteSignedIn,
+                    pairing = { serverPairing(primaryFocus) }
+                )
                 FirstRunStep.SERVER -> ServerStep(
                     signedIn = websiteSignedIn,
                     pairing = { serverPairing(primaryFocus) }
@@ -175,14 +196,6 @@ internal fun FirstRunWizardContent(
                     qrCode = qrCode,
                     phoneState = phoneState,
                     status = status
-                )
-                FirstRunStep.METADATA -> MetadataStep(
-                    qrCode = qrCode,
-                    phoneState = phoneState,
-                    status = status,
-                    tmdbAvailable = tmdbAvailable,
-                    onToggleTmdb = onToggleTmdb,
-                    firstFocus = primaryFocus
                 )
                 FirstRunStep.EXPERIENCE -> ExperienceStep(
                     essentialFocusRequester = primaryFocus,
@@ -195,7 +208,14 @@ internal fun FirstRunWizardContent(
             if (index > 0) {
                 SettingsDialogActionButton(text = stringResource(R.string.first_run_back), onClick = onBack)
             }
-            if (isLast) {
+            if (step == FirstRunStep.INVITE) {
+                // The two cards are the answer; skipping sets up nothing and goes Home.
+                SettingsDialogActionButton(
+                    text = stringResource(R.string.first_run_skip),
+                    onClick = { onChoose(ExperienceMode.ESSENTIAL) },
+                    modifier = Modifier.focusRequester(continueFocus)
+                )
+            } else if (isLast && step == FirstRunStep.EXPERIENCE) {
                 // The cards are the answer here; skipping takes the recommended one.
                 SettingsDialogActionButton(
                     text = stringResource(R.string.first_run_skip),
@@ -206,9 +226,9 @@ internal fun FirstRunWizardContent(
                 // Once something is set up the same button reads Continue; skipping and
                 // continuing both just move on.
                 val done = when (step) {
-                    FirstRunStep.SERVER -> websiteSignedIn != null
+                    FirstRunStep.INVITE -> false
+                    FirstRunStep.PAIR, FirstRunStep.SERVER -> websiteSignedIn != null
                     FirstRunStep.SOURCES -> status.streamAddonCount > 0 || status.mediaServers.isNotEmpty()
-                    FirstRunStep.METADATA -> status.tmdbEnabled || status.mdbListKeySet || status.traktConnected
                     FirstRunStep.EXPERIENCE -> true
                 }
                 SettingsDialogActionButton(
@@ -245,8 +265,9 @@ private fun StepIndicator(steps: List<FirstRunStep>, current: FirstRunStep) {
 }
 
 private fun stepTitle(step: FirstRunStep): Int = when (step) {
+    FirstRunStep.INVITE -> R.string.first_run_step_invite
+    FirstRunStep.PAIR -> R.string.first_run_step_pair
     FirstRunStep.SERVER -> R.string.first_run_step_server
     FirstRunStep.SOURCES -> R.string.first_run_step_sources
-    FirstRunStep.METADATA -> R.string.first_run_step_metadata
     FirstRunStep.EXPERIENCE -> R.string.first_run_step_experience
 }

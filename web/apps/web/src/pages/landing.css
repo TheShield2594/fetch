@@ -1,0 +1,641 @@
+/*
+ * The signed-out front page (LandingPage.tsx). Loaded with the page's own
+ * chunk, so the app never pays for it.
+ *
+ * Built only from the Fetch theme's tokens: the page sets data-theme="fetch"
+ * on its root, so it looks like Fetch whatever theme this browser last used.
+ * Red is the go action (Sign in) and nothing else. Focus is the white ring,
+ * as on the TV and in the app.
+ */
+
+.landing {
+  /* One type scale for the page. */
+  --landing-fs-label: 0.8125rem;
+  --landing-fs-body: 1rem;
+  --landing-fs-tile: 1.25rem;
+  --landing-fs-lead: clamp(1.25rem, 1rem + 0.9vw, 1.75rem);
+  --landing-gutter: clamp(16px, 4.4vw, 64px);
+  --landing-tile-h: 96px;
+  --landing-radius: 12px;
+
+  min-height: 100vh;
+  background: var(--bg-0);
+  color: var(--text);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.landing p {
+  text-wrap: pretty;
+}
+
+.landing h1,
+.landing h2 {
+  text-wrap: balance;
+}
+
+.landing-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Hero: row 1 ─────────────────────────────────────────────────────────── */
+
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: var(--landing-gutter);
+  padding-bottom: 56px;
+}
+
+/* The room photo: behind this row only, fading into the page below it. */
+.landing-atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #0d0c0c;
+  overflow: hidden;
+}
+
+.landing-atmosphere img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% 40%;
+}
+
+.landing-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(to bottom, transparent, var(--bg-0));
+}
+
+.landing-headline {
+  margin: 0;
+}
+
+.landing-headline-dots {
+  display: block;
+  width: min(76vw, 1080px);
+  height: auto;
+  color: var(--text);
+}
+
+.landing-dots-off {
+  opacity: 0.08;
+}
+
+.landing-tagline {
+  margin: 20px 0 36px;
+  font-size: var(--landing-fs-lead);
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+/* ── Tiles and the focus ring ────────────────────────────────────────────── */
+
+.landing-tile {
+  position: relative;
+  flex: none;
+  border-radius: var(--landing-radius);
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+  color: var(--text);
+  outline: none;
+  transition: transform var(--duration-base) var(--ease-settle), box-shadow var(--duration-fast) ease-out;
+}
+
+/* The ring: on the tile itself, or on the field tile whose input has focus. */
+.landing-tile:focus-visible,
+.landing-field:has(.landing-input:focus-visible),
+.landing-field:focus-within {
+  box-shadow: 0 0 0 3px var(--bg-0), 0 0 0 6px var(--focus-ring);
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-tile:focus-visible,
+  .landing-field:focus-within {
+    transform: scale(1.03);
+  }
+}
+
+@media (hover: hover) {
+  .landing-tile:is(a, button):hover,
+  .landing-field:hover {
+    border-color: var(--border-strong);
+  }
+}
+
+.landing-signin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.landing-signin-form,
+.landing-strangers {
+  display: flex;
+  gap: 16px;
+}
+
+.landing-field {
+  width: 260px;
+  height: var(--landing-tile-h);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: text;
+}
+
+.landing-field-label {
+  font-size: var(--landing-fs-label);
+  font-weight: 600;
+  color: var(--text-mute);
+}
+
+.landing-input {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--landing-fs-tile);
+  outline: none;
+}
+
+.landing-field:has([aria-invalid="true"]) {
+  border-color: var(--status-bad);
+}
+
+.landing-go {
+  height: var(--landing-tile-h);
+  padding: 0 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: var(--landing-fs-tile);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.landing-go:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .landing-go:not(:disabled):hover {
+    background: rgb(var(--accent-strong-rgb));
+  }
+}
+
+.landing-play-glyph {
+  width: 0.9em;
+  height: 0.9em;
+  flex: none;
+}
+
+.landing-alt {
+  width: 220px;
+  height: var(--landing-tile-h);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: transparent;
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+
+.landing-alt-title {
+  font-size: var(--landing-fs-tile);
+  font-weight: 650;
+}
+
+.landing-alt-sub {
+  font-size: var(--landing-fs-label);
+  color: var(--text-mute);
+}
+
+.landing-signin-status {
+  margin-top: 16px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.landing-error {
+  margin: 0;
+  font-size: var(--landing-fs-body);
+  font-weight: 600;
+  color: var(--status-bad);
+}
+
+.landing-forgot {
+  font-size: var(--landing-fs-label);
+  color: var(--text-mute);
+  max-width: 56ch;
+}
+
+.landing-forgot summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.landing-forgot summary::-webkit-details-marker {
+  display: none;
+}
+
+.landing-forgot summary:focus-visible,
+.landing-forgot a:focus-visible,
+.landing-footer a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.landing-forgot p {
+  margin: 0;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.landing-forgot a {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.landing-second-factor {
+  max-width: 28rem;
+  padding: 24px;
+  border-radius: var(--landing-radius);
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+}
+
+/* ── Rows ────────────────────────────────────────────────────────────────── */
+
+.landing-row {
+  padding: 64px var(--landing-gutter) 0;
+}
+
+.landing-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 18px;
+  margin-bottom: 20px;
+}
+
+.landing-row-label {
+  margin: 0;
+  line-height: 0;
+}
+
+/* Small dot-matrix caps, like the row labels of a TV's channel guide. */
+.landing-row-dots {
+  height: 11px;
+  width: auto;
+  color: var(--text-mute);
+}
+
+.landing-row-line {
+  margin: 0;
+  max-width: 60ch;
+  font-size: var(--landing-fs-body);
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.landing-tiles {
+  display: flex;
+  gap: 16px;
+  /* Room for the ring, which sits outside the tile. */
+  padding: 8px;
+  margin: -8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.landing-tiles::-webkit-scrollbar {
+  display: none;
+}
+
+.landing-shot {
+  margin: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.landing-shot:first-child {
+  width: min(720px, 84vw);
+  aspect-ratio: 16 / 9;
+}
+
+.landing-shot:nth-child(2) {
+  width: min(720px, 84vw);
+  aspect-ratio: 1080 / 315;
+  align-self: flex-end;
+}
+
+.landing-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.landing-profile {
+  width: 150px;
+  padding: 22px 0 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.landing-profile img {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--surface-strong);
+}
+
+.landing-lock {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 15px;
+  height: auto;
+  color: var(--text-dim);
+}
+
+.landing-fact {
+  width: 300px;
+  padding: 22px;
+  background: transparent;
+}
+
+.landing-fact-title {
+  margin: 0;
+  font-size: clamp(1.375rem, 1.2rem + 0.4vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.landing-fact-body {
+  margin: 8px 0 0;
+  font-size: var(--landing-fs-body);
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+/* ── Row 2: Press Play ───────────────────────────────────────────────────── */
+
+.landing-candidates {
+  display: flex;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.landing-candidate {
+  position: relative;
+  flex: none;
+  width: clamp(150px, 18vw, 240px);
+  aspect-ratio: 440 / 248;
+  border-radius: var(--landing-radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+  transition:
+    opacity var(--duration-slow) ease-out,
+    transform var(--duration-slow) var(--ease-settle),
+    filter var(--duration-slow) ease-out;
+}
+
+.landing-candidate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.landing-candidate-quality {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.72);
+  font-size: var(--landing-fs-label);
+  font-weight: 600;
+}
+
+/* Waiting: nothing found yet. Fetching: they arrive one by one. */
+.landing-play[data-stage="waiting"] .landing-candidate {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+.landing-play[data-stage="fetching"] .landing-candidate {
+  transition-delay: calc(var(--i) * 240ms);
+}
+
+/* Picked: the winner stays lit, the rest step back. */
+.landing-play:is([data-stage="picked"], [data-stage="done"]) .landing-candidate:not(.is-winner) {
+  opacity: 0.35;
+  filter: grayscale(0.6);
+}
+
+.landing-play:is([data-stage="picked"], [data-stage="done"]) .is-winner {
+  border-color: var(--text);
+}
+
+.landing-play-result {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.landing-play-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 28px 14px 22px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: opacity var(--duration-slow) ease-out;
+}
+
+.landing-play-button .landing-play-glyph {
+  width: 20px;
+  height: 20px;
+}
+
+.landing-play-title {
+  display: block;
+  font-size: var(--landing-fs-tile);
+  font-weight: 700;
+}
+
+.landing-play-reason {
+  display: block;
+  font-size: var(--landing-fs-body);
+  font-weight: 600;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 640ms steps(24, end);
+}
+
+.landing-play:not([data-stage="done"]) .landing-play-reason {
+  clip-path: inset(0 100% 0 0);
+}
+
+.landing-play:is([data-stage="waiting"], [data-stage="fetching"]) .landing-play-button {
+  opacity: 0.3;
+}
+
+.landing-replay {
+  min-height: 48px;
+  padding: 0 20px;
+  background: transparent;
+  border-color: var(--border-strong);
+  font: inherit;
+  font-size: var(--landing-fs-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-candidate,
+  .landing-play-button,
+  .landing-play-reason,
+  .landing-tile {
+    transition: none;
+  }
+}
+
+/* ── Quiet row, last row, footer ─────────────────────────────────────────── */
+
+.landing-row-quiet {
+  padding-top: 96px;
+}
+
+.landing-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 96px var(--landing-gutter) 40px;
+  font-size: var(--landing-fs-label);
+  color: var(--text-mute);
+}
+
+.landing-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  border-radius: 4px;
+  text-decoration: none;
+}
+
+.landing-footer a:hover {
+  color: var(--text);
+}
+
+.landing-footer-mark {
+  width: 24px;
+  height: 24px;
+}
+
+/* ── Phone: row 1 stacks, and still fits the first screen ────────────────── */
+
+@media (max-width: 640px) {
+  .landing-hero {
+    justify-content: flex-start;
+    padding-top: 48px;
+    padding-bottom: 28px;
+  }
+
+  .landing-headline-dots {
+    width: 100%;
+  }
+
+  .landing-tagline {
+    margin: 14px 0 24px;
+  }
+
+  .landing-signin,
+  .landing-signin-form,
+  .landing-strangers,
+  .landing-tiles-stack {
+    flex-direction: column;
+    width: 100%;
+    gap: 12px;
+  }
+
+  .landing-tiles-stack {
+    overflow: visible;
+  }
+
+  .landing-field {
+    width: 100%;
+    height: 68px;
+    padding: 10px 16px;
+  }
+
+  .landing-go,
+  .landing-alt {
+    width: 100%;
+    height: 56px;
+  }
+
+  .landing-alt {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .landing-alt-sub {
+    display: none;
+  }
+
+  .landing-row {
+    padding-top: 48px;
+  }
+
+  .landing-row-quiet {
+    padding-top: 64px;
+  }
+
+  .landing-play-button {
+    border-radius: 20px;
+  }
+}

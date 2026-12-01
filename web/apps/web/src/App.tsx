@@ -33,6 +33,7 @@ import {
   loadSettingsPage,
   loadProfilePage,
   loadSetupWizard,
+  loadLandingPage,
   loadStatsPage,
   loadCommandPalette,
   loadPairPage,
@@ -54,6 +55,11 @@ const SHORTCUT_HINT = paletteShortcutHint();
 // on hover, before the click that renders it.
 const ProfileSwitcher = lazy(() => loadProfileSwitcher().then((m) => ({ default: m.ProfileSwitcher })));
 const SetupWizard = lazy(() => loadSetupWizard().then((m) => ({ default: m.SetupWizard })));
+// The signed-out front page: only strangers and signed-out friends load it.
+const LandingPage = lazy(() => loadLandingPage().then((m) => ({ default: m.LandingPage })));
+
+/** The plain sign-in card, for anyone the front page is in the way of. */
+const SIGN_IN_PATH = "/signin";
 
 // Closed on every cold start, and plenty of sessions never open it — but once
 // it has been opened it stays mounted, so it keeps its query and results across
@@ -209,18 +215,38 @@ export function App() {
   }
 
   if (needsSetup) {
+    const setupDone = () => {
+      // An invite link, or the plain sign-in card, has done its job; the
+      // app's own routes take over. Through the router: a bare
+      // history.replaceState leaves it on `/invite/<code>`, which no route
+      // matches (#978).
+      if (inviteCodeFromPath(location.pathname) !== null || location.pathname === SIGN_IN_PATH) {
+        navigate("/", { replace: true });
+      }
+      setNeedsSetup(false);
+      setNeedsProfile(!runtimeConfig.getProfileId());
+    };
+
+    // Signed out at `/`: the front page, which signs a friend in from its
+    // first row. Not for a first run on this browser (a token from before
+    // accounts, or a run left part-way), and it hands off to the setup card
+    // for anything only that handles (no admin yet, a temporary password).
+    if (
+      location.pathname === "/" &&
+      !runtimeConfig.hasSession() &&
+      !runtimeConfig.getLegacyApiToken() &&
+      !shouldResumeSetup()
+    ) {
+      return (
+        <Suspense fallback={<LoadingFallback />}>
+          <LandingPage onSignedIn={setupDone} onNeedsWizard={() => navigate(SIGN_IN_PATH, { replace: true })} />
+        </Suspense>
+      );
+    }
+
     return (
       <Suspense fallback={<LoadingFallback />}>
-        <SetupWizard
-          onComplete={() => {
-            // An invite link has done its job; the app's own routes take over.
-            // Through the router: a bare history.replaceState leaves it on
-            // `/invite/<code>`, which no route matches (#978).
-            if (inviteCodeFromPath(location.pathname) !== null) navigate("/", { replace: true });
-            setNeedsSetup(false);
-            setNeedsProfile(!runtimeConfig.getProfileId());
-          }}
-        />
+        <SetupWizard onComplete={setupDone} />
       </Suspense>
     );
   }
@@ -587,6 +613,8 @@ function AppShell({
                   <Route path="/collections" element={<Navigate to="/tv?section=home-folders" replace />} />
                   {/* One place to manage profiles: Settings → Profile. */}
                   <Route path="/profiles" element={<Navigate to="/settings?section=profile" replace />} />
+                  {/* Signed in already: the sign-in card has nothing to do. */}
+                  <Route path={SIGN_IN_PATH} element={<Navigate to="/" replace />} />
                   <Route path="/pair" element={<KidsGate title="Sign in a TV" reason="Signing in a TV is"><PairPage /></KidsGate>} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>

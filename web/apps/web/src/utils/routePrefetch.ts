@@ -36,6 +36,7 @@ export const loadTvPage = () => import("../pages/TvPage");
 export const loadNotFoundPage = () => import("../pages/NotFoundPage");
 export const loadProfileSwitcher = () => import("../pages/ProfileSwitcher");
 export const loadSetupWizard = () => import("../pages/SetupWizard");
+export const loadLandingPage = () => import("../pages/LandingPage");
 export const loadDetailPanel = () => import("../components/media-detail/DetailPanel");
 export const loadCommandPalette = () => import("../components/CommandPalette");
 

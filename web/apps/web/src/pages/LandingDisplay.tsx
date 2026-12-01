@@ -250,7 +250,10 @@ export function MosaicCandidate({
     return () => timers.forEach(clearTimeout);
   }, [sampled, winner, resolve, reduced]);
 
-  const showPicture = noCanvas ? winner || !started : resolved || (reduced && winner);
+  // Under reduced motion the winner is the picture at once, so the opaque
+  // canvas gets out of its way even before the image has been sampled.
+  const pictureWins = resolved || (reduced && winner);
+  const showPicture = noCanvas ? winner || !started : pictureWins;
   return (
     <>
       <picture className={`landing-candidate-picture ${showPicture ? "is-shown" : ""}`}>
@@ -258,7 +261,7 @@ export function MosaicCandidate({
         <img src={src.webp} alt="" width={440} height={248} loading="lazy" decoding="async" />
       </picture>
       {!noCanvas && (
-        <canvas ref={canvasRef} className={`landing-candidate-mosaic ${resolved ? "is-resolved" : ""}`} aria-hidden="true" />
+        <canvas ref={canvasRef} className={`landing-candidate-mosaic ${pictureWins ? "is-resolved" : ""}`} aria-hidden="true" />
       )}
       {children}
     </>

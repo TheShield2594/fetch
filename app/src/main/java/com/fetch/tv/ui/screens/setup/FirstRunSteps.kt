@@ -42,6 +42,9 @@ import com.fetch.tv.ui.components.FetchWordmark
 import com.fetch.tv.ui.components.LoadingIndicator
 import com.fetch.tv.ui.theme.FetchTheme
 
+/** The gap between a step's words and its controls, the same on every step. */
+private val StepColumnGap = 72.dp
+
 // ─── Invite ───
 
 /**
@@ -51,7 +54,7 @@ import com.fetch.tv.ui.theme.FetchTheme
 @Composable
 internal fun InviteStep(yesFocus: FocusRequester, onAnswer: (FirstRunPath) -> Unit) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(72.dp),
+        horizontalArrangement = Arrangement.spacedBy(StepColumnGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -101,7 +104,7 @@ internal fun InviteStep(yesFocus: FocusRequester, onAnswer: (FirstRunPath) -> Un
 @Composable
 internal fun PairStep(signedIn: String?, pairing: @Composable () -> Unit) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(72.dp),
+        horizontalArrangement = Arrangement.spacedBy(StepColumnGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         StepIntro(
@@ -124,7 +127,7 @@ internal fun PairStep(signedIn: String?, pairing: @Composable () -> Unit) {
 @Composable
 internal fun ServerStep(signedIn: String?, pairing: @Composable () -> Unit) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(72.dp),
+        horizontalArrangement = Arrangement.spacedBy(StepColumnGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         StepIntro(
@@ -147,7 +150,7 @@ internal fun ServerStep(signedIn: String?, pairing: @Composable () -> Unit) {
 @Composable
 internal fun SourcesStep(qrCode: android.graphics.Bitmap?, phoneState: PhoneHubState, status: FirstRunStatus) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(72.dp),
+        horizontalArrangement = Arrangement.spacedBy(StepColumnGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         PhonePanel(

@@ -113,7 +113,8 @@ internal fun PlayerRuntimeController.failOverFromPlaceholderClip(): Boolean {
         if (currentStreamUrl != failedUrl || !stillOnTitle) return@launch
         if (next == null) {
             _uiState.update { it.copy(isBuffering = false, showLoadingOverlay = false, loadingMessage = null) }
-            setPlaybackPaused(false)
+            // Plays on only if the user hadn't paused it themselves, before or during the lookup.
+            if (!userPausedManually) setPlaybackPaused(false)
             showPlaceholderNotice(context.getString(R.string.player_placeholder_clip_manual))
             return@launch
         }

@@ -1109,12 +1109,18 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
   // after signing in with a temporary one) goes straight back to that step.
   // A resumed run needs the account too: the profile step suggests its name,
   // and going back to the account step shows who is signed in.
+  // A resumed run waits for the account before showing its step: the profile
+  // step suggests its name, and an answer arriving later would replace a name
+  // already being typed.
+  const [accountReady, setAccountReady] = useState(() => !resumedFrom || !runtimeConfig.hasSession());
   useEffect(() => {
     if (inviteCode || !runtimeConfig.hasSession()) return;
     let cancelled = false;
     api.getMe().then(
       (me) => {
-        if (cancelled || !me.account) return;
+        if (cancelled) return;
+        setAccountReady(true);
+        if (!me.account) return;
         if (me.account.mustChangePassword) {
           setAccount(me.account);
           setTemporaryPassword("");
@@ -1123,7 +1129,9 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
           setAccount(me.account);
         }
       },
-      () => {}
+      () => {
+        if (!cancelled) setAccountReady(true);
+      }
     );
     return () => {
       cancelled = true;
@@ -1176,10 +1184,20 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
   // Only the admin's first run has steps past the account; each one reached is
   // written down, so a reload comes back to it.
   const firstRun = mode === "bootstrap" || resumedFrom !== null;
+  // The run belongs to the session that started it: once another tab signs
+  // out or in as someone else, this wizard stops writing it down.
+  const runSession = useRef<string | null>(resumedFrom ? runtimeConfig.getSessionId() : null);
+  const saveProgress = useCallback((progress: { step: Exclude<Step, "account">; dismissed: boolean }) => {
+    const session = runtimeConfig.getSessionId();
+    if (!session) return;
+    runSession.current ??= session;
+    if (session !== runSession.current) return;
+    writeSetupProgress(progress);
+  }, []);
   useEffect(() => {
     if (!firstRun || step === "account" || !resumeChecked) return;
-    writeSetupProgress({ step, dismissed: false });
-  }, [firstRun, step, resumeChecked]);
+    saveProgress({ step, dismissed: false });
+  }, [firstRun, step, resumeChecked, saveProgress]);
 
   useEffect(() => {
     if (inviteCode) return;
@@ -1229,12 +1247,12 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
   const finishLater =
     firstRun && step !== "account" && step !== "done"
       ? () => {
-          writeSetupProgress({ step, dismissed: true });
+          saveProgress({ step, dismissed: true });
           onComplete();
         }
       : undefined;
 
-  if (!resumeChecked) {
+  if (!resumeChecked || !accountReady) {
     return (
       <WizardShell step={step} showProgress={false}>
         <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>

@@ -624,8 +624,8 @@ private fun PlayerRuntimeController.persistSelectedStreamForReuse(
     headers: Map<String, String>
 ) {
     if (!streamReuseLastLinkEnabled || stream.serverTarget != null) return
-    // A stand-in clip is never remembered (#969).
-    if (url == placeholderStreamUrl) return
+    // A stand-in clip is never remembered (#969), nor a redirect target that is one.
+    if (url == placeholderStreamUrl || PlaceholderClipPolicy.hasPlaceholderName(url)) return
 
     val key = streamCacheKey ?: return
     val streamName = (stream.name?.takeIf { it.isNotBlank() } ?: stream.addonName)?.takeIf { it.isNotBlank() }

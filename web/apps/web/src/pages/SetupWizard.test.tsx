@@ -427,6 +427,20 @@ describe("SetupWizard, resuming a first run", () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
+  it("stops writing the run down once another tab signs in as someone else", async () => {
+    signIn();
+    storeProgress({ step: "history", dismissed: false, session: "s1" });
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await screen.findByRole("heading", { name: "Bring your history" });
+
+    signIn("s2");
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    await screen.findByRole("heading", { name: /sign it in/i });
+
+    expect(JSON.parse(window.localStorage.getItem("fetch_setup_progress") ?? "{}")).toMatchObject({ step: "history", session: "s1" });
+  });
+
   it("forgets the run once it is finished", async () => {
     signIn();
     storeProgress({ step: "done", dismissed: false, session: "s1" });

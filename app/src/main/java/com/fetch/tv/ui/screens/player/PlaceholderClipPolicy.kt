@@ -67,7 +67,8 @@ internal object PlaceholderClipPolicy {
         val segment = path.trimEnd('/').substringAfterLast('/')
         if (segment.isBlank()) return false
         val decoded = runCatching { java.net.URLDecoder.decode(segment, "UTF-8") }.getOrDefault(segment)
-        val name = decoded.substringBeforeLast('.').lowercase().replace('-', '_').trim()
+        // "not-cached", "not cached" (an encoded space) and "not_cached" are one name.
+        val name = decoded.substringBeforeLast('.').trim().lowercase().replace('-', '_').replace(' ', '_')
         // A clip has a video extension; "/403" alone is a page, not a stream this player opens.
         val extension = decoded.substringAfterLast('.', "").lowercase()
         if (extension !in VIDEO_EXTENSIONS) return false

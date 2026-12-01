@@ -44,17 +44,19 @@ internal fun PlayerRuntimeController.checkForPlaceholderClip(durationMs: Long) {
     }
 }
 
-/** The title's runtime: the episode's own when the meta lists it, else the meta's. */
+/**
+ * The title's runtime: an episode's own when it is an episode (a series' runtime would make a
+ * short special look like a stand-in), else the film's from its meta. Null when unknown.
+ */
 private fun PlayerRuntimeController.currentTitleRuntimeMs(): Long? {
     val season = currentSeason
     val episode = currentEpisode
-    val episodeMinutes = if (season != null && episode != null) {
+    val minutes = if (season != null && episode != null) {
         metaVideos.firstOrNull { it.season == season && it.episode == episode }?.runtime
     } else {
-        null
+        metaRuntimeMinutes
     }
-    val minutes = episodeMinutes?.takeIf { it > 0 } ?: metaRuntimeMinutes?.takeIf { it > 0 } ?: return null
-    return minutes * 60_000L
+    return minutes?.takeIf { it > 0 }?.let { it * 60_000L }
 }
 
 private fun PlayerRuntimeController.onPlaceholderClip() {

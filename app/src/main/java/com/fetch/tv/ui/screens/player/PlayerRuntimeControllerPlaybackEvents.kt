@@ -551,6 +551,8 @@ internal fun PlayerRuntimeController.getEffectiveDuration(position: Long): Long 
 }
 
 private fun PlayerRuntimeController.isShortPlaceholderStream(): Boolean {
+    // Judged a stand-in clip by name or by length against the runtime (#969).
+    if (currentStreamUrl == placeholderStreamUrl) return true
     val position = currentPlaybackPositionMs() ?: return false
     return isShortPlaceholderDuration(getEffectiveDuration(position))
 }
@@ -641,6 +643,9 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(
     syncRemote: Boolean = true
 ) {
     if (isLiveForWatchProgress()) return
+    // A stand-in clip's position is not the title's progress, even one long enough to pass the
+    // short-duration test; the flush before a failover switch comes through here too (#969).
+    if (currentStreamUrl == placeholderStreamUrl) return
     val parentContentId = contentId?.takeIf { it.isNotEmpty() } ?: return
     val parentContentType = contentType?.takeIf { it.isNotEmpty() } ?: return
 

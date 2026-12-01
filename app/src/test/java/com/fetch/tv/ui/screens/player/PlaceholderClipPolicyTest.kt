@@ -20,6 +20,8 @@ class PlaceholderClipPolicyTest {
             "https://addon.example/videos/failed.mkv",
             "https://addon.example/videos/not-cached.mp4",
             "https://addon.example/videos/NOT_CACHED.MP4",
+            "https://addon.example/static/not%20cached.mp4",
+            "https://addon.example/static/no%20matching%20file.mp4",
         ).forEach { url ->
             assertTrue(url, PlaceholderClipPolicy.hasPlaceholderName(url))
             assertEquals(url, Verdict.PLACEHOLDER, PlaceholderClipPolicy.classify(url, durationMs = 0L, runtimeMs = null))
@@ -33,6 +35,7 @@ class PlaceholderClipPolicyTest {
             "https://debrid.example/dl/403/Movie.mkv",
             "https://debrid.example/downloading/Movie.mp4",
             "https://debrid.example/static/403",
+            "https://debrid.example/dl/abc/Not%20Cached%20Movie%202024.mkv",
             "",
             null,
         ).forEach { url -> assertFalse(url.toString(), PlaceholderClipPolicy.hasPlaceholderName(url)) }

@@ -79,7 +79,11 @@ internal object SeekThumbnailPolicy {
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class SeekThumbnails(private val context: Context) {
-    private data class Request(val url: String, val headers: Map<String, String>, val bucketMs: Long)
+    /**
+     * One ask for a frame. [seq] makes each distinct, so asking again for the same stream and
+     * bucket (after [clear], or after a frame that failed) still reaches the worker.
+     */
+    private data class Request(val url: String, val headers: Map<String, String>, val bucketMs: Long, val seq: Long)
 
     private class Source(val url: String, val retriever: MediaMetadataRetriever)
 
@@ -87,6 +91,7 @@ internal class SeekThumbnails(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val cache = LruCache<Long, ImageBitmap>(CACHE_ENTRIES)
     private val wanted = MutableStateFlow<Request?>(null)
+    private val requestSeq = java.util.concurrent.atomic.AtomicLong()
     private val _frame = MutableStateFlow<SeekThumbnailFrame?>(null)
 
     /** The latest frame fetched for the playing stream; see [SeekThumbnailPolicy.frameFor]. */
@@ -129,7 +134,7 @@ internal class SeekThumbnails(private val context: Context) {
                 return
             }
         }
-        wanted.value = Request(url, headers, bucket)
+        wanted.value = Request(url, headers, bucket, requestSeq.incrementAndGet())
         ensureWorker()
     }
 
@@ -141,6 +146,7 @@ internal class SeekThumbnails(private val context: Context) {
             latestBucketMs = null
             _frame.value = null
         }
+        wanted.value = null
     }
 
     /** Ends every fetch and frees the retriever and the frames; the instance can't be reused. */

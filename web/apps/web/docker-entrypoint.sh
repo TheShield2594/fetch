@@ -8,10 +8,12 @@ eval "$(node /app/scripts/public-url-env.mjs)"
 API_BASE_JSON=$(VITE_API_BASE="${VITE_API_BASE:-}" node -e 'console.log(JSON.stringify(process.env.VITE_API_BASE))')
 ADDON_BASE_JSON=$(VITE_ADDON_BASE="${VITE_ADDON_BASE:-}" node -e 'console.log(JSON.stringify(process.env.VITE_ADDON_BASE))')
 SENTRY_DSN_JSON=$(SENTRY_DSN="${SENTRY_DSN:-}" node -e 'console.log(JSON.stringify(process.env.SENTRY_DSN))')
+INVITE_EMAIL_JSON=$(FETCH_INVITE_EMAIL="${FETCH_INVITE_EMAIL:-}" node -e 'console.log(JSON.stringify(process.env.FETCH_INVITE_EMAIL.trim()))')
 {
   printf 'window.__FETCH_API_BASE__ = %s;\n' "$API_BASE_JSON"
   printf 'window.__FETCH_ADDON_BASE__ = %s;\n' "$ADDON_BASE_JSON"
   printf 'window.__FETCH_SENTRY_DSN__ = %s;\n' "$SENTRY_DSN_JSON"
+  printf 'window.__FETCH_INVITE_EMAIL__ = %s;\n' "$INVITE_EMAIL_JSON"
 } > /app/dist/config.js
 
 # Lets the TV and desktop apps find the API from the address people open the

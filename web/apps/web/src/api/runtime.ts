@@ -16,6 +16,7 @@ declare global {
   interface Window {
     __FETCH_API_BASE__?: string | undefined;
     __FETCH_ADDON_BASE__?: string | undefined;
+    __FETCH_INVITE_EMAIL__?: string | undefined;
   }
 }
 
@@ -104,6 +105,16 @@ export const runtimeConfig = {
   addonBaseDefault: ADDON_BASE_DEFAULT,
   sessionIdKey: SESSION_ID_KEY,
   profileIdKey: PROFILE_ID_KEY,
+  /**
+   * Where a stranger on the signed-out page asks for an account: the
+   * FETCH_INVITE_EMAIL the container was started with, or null when none is
+   * set (or it isn't an address), and the page then says to ask whoever runs
+   * the site instead of opening an empty message.
+   */
+  getInviteEmail(): string | null {
+    const email = (window.__FETCH_INVITE_EMAIL__ ?? "").trim();
+    return /^[^\s@]+@[^\s@]+$/.test(email) ? email : null;
+  },
   getApiBase() {
     return API_BASE_DEFAULT;
   },

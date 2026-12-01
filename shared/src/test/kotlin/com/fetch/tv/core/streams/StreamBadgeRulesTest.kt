@@ -49,7 +49,7 @@ class StreamBadgeRulesTest {
     @Test
     fun `measures a pack as escaped into the settings document`() {
         // About 100 KB as plain JSON, but each backslash doubles twice once stored.
-        val pattern = "\\\\".repeat(110)
+        val pattern = "\\\\".repeat(220)
         val filters = (1..200).joinToString(",") { """{"name":"B$it","pattern":"$pattern"}""" }
 
         val error = runCatching {

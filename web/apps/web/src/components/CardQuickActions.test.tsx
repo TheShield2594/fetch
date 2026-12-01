@@ -118,7 +118,9 @@ describe("CardQuickActions", () => {
     fireEvent.pointerUp(card, { pointerType: "touch" });
     fireEvent.click(card);
 
-    const sheet = screen.getByRole("dialog", { name: "The Long Shore" });
+    // The sheet loads on first use, so it is waited for (on real timers).
+    vi.useRealTimers();
+    const sheet = await screen.findByRole("dialog", { name: "The Long Shore" });
     expect(within(sheet).getByRole("button", { name: "Add to Watchlist" })).toBeInTheDocument();
     expect(within(sheet).getByRole("button", { name: "Mark next episode watched" })).toBeInTheDocument();
     expect(onOpen).not.toHaveBeenCalled();

@@ -13,6 +13,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -68,8 +69,16 @@ class FirstRunWizardViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FirstRunStatus())
 
-    suspend fun choose(mode: ExperienceMode) {
-        experienceModeDataStore.setMode(mode)
+    /**
+     * Finishes the wizard. [explicit] is a choice on the Experience step; anything else (Skip,
+     * finishing the invite path) keeps a mode that is already set, such as one the account's
+     * sync brought down while this TV paired, and only fills in Essential when there is none.
+     * [invited] finishes the invite path: whatever makes Play work comes with the account, so
+     * the "Set up addons" screen doesn't stand between a friend and Home (Home still offers it).
+     */
+    suspend fun choose(mode: ExperienceMode, explicit: Boolean = true, invited: Boolean = false) {
+        if (explicit || experienceModeDataStore.mode.first() == null) experienceModeDataStore.setMode(mode)
+        if (invited) experienceModeDataStore.setAddonSetupSkipped(true)
         layoutPreferenceDataStore.markHomeSetUp()
     }
 }

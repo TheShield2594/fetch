@@ -146,6 +146,7 @@
 .landing-signin-form,
 .landing-strangers {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
 }
 
@@ -619,7 +620,9 @@
     align-items: center;
   }
 
-  .landing-alt-sub {
+  /* A link's subtitle is extra on a phone; the unconfigured invite tile's is its only
+     instruction, so that one stays. */
+  a.landing-alt .landing-alt-sub {
     display: none;
   }
 

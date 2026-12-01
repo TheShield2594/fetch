@@ -120,11 +120,16 @@ fun FirstRunHost(state: AppState) {
     var wizard by remember { mutableStateOf(state.settings.experience.mode == null) }
     LaunchedEffect(FirstRunState.reopens) { if (FirstRunState.reopens > 0) wizard = true }
     when {
-        wizard -> FirstRunWizard(state, onFinished = { mode ->
+        wizard -> FirstRunWizard(state, onFinished = { mode, explicit ->
             // Finishing the wizard is an answer about setup, so "Set up addons" doesn't follow
             // it as a second interstitial: Home says plainly when nothing can play yet and
-            // offers the same setup from there.
-            state.updateSettings { it.copy(experience = it.experience.copy(mode = mode, addonSetupSkipped = true)) }
+            // offers the same setup from there. Only a choice on the Experience step sets the
+            // mode outright; Skip and the invite path keep one the account's sync already
+            // brought down (Advanced, say) and fill in Essential only when there is none.
+            state.updateSettings {
+                val chosen = if (explicit) mode else it.experience.mode ?: mode
+                it.copy(experience = it.experience.copy(mode = chosen, addonSetupSkipped = true))
+            }
             wizard = false
         })
         needsEssentialAddonSetup(
@@ -148,9 +153,12 @@ private fun SetupLayer(content: @Composable () -> Unit) {
     Box(
         Modifier.fillMaxSize()
             .background(FetchPalette.Background)
+            // A pointer handler of its own is enough to stop events reaching the app below: hit
+            // testing stops at the topmost sibling that takes them. Nothing is consumed, so a
+            // control on the layer still gets its click after the pointer moves mid-press.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
-                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                    while (true) awaitPointerEvent()
                 }
             }
     ) { content() }
@@ -163,14 +171,19 @@ private fun SetupLayer(content: @Composable () -> Unit) {
  * default addons, in Essential mode.
  */
 @Composable
-fun FirstRunWizard(state: AppState, onFinished: (ExperienceMode) -> Unit, initialStep: Int = 0) {
+fun FirstRunWizard(
+    state: AppState,
+    /** The mode, and whether it was chosen on the Experience step rather than skipped to. */
+    onFinished: (ExperienceMode, Boolean) -> Unit,
+    initialStep: Int = 0
+) {
     val restricted = remember { state.limits.isRestricted }
     var path by remember { mutableStateOf<FirstRunPath?>(null) }
     val steps = FirstRunState.steps(restricted, path)
     var index by remember { mutableIntStateOf(initialStep.coerceIn(0, steps.lastIndex)) }
     val step = steps[index.coerceIn(0, steps.lastIndex)]
     val status = state.firstRunStatus()
-    val next: () -> Unit = { if (index < steps.lastIndex) index += 1 else onFinished(ExperienceMode.ESSENTIAL) }
+    val next: () -> Unit = { if (index < steps.lastIndex) index += 1 else onFinished(ExperienceMode.ESSENTIAL, false) }
     val answer: (FirstRunPath) -> Unit = {
         path = it
         index = 1
@@ -191,7 +204,7 @@ fun FirstRunWizard(state: AppState, onFinished: (ExperienceMode) -> Unit, initia
                         FirstRunStep.PAIR -> PairStep(state, status)
                         FirstRunStep.SERVER -> ServerStep(state, status)
                         FirstRunStep.SOURCES -> SourcesStep(state, status)
-                        FirstRunStep.EXPERIENCE -> ExperienceStep(onChoose = onFinished)
+                        FirstRunStep.EXPERIENCE -> ExperienceStep(onChoose = { onFinished(it, true) })
                     }
                 }
             }
@@ -200,10 +213,10 @@ fun FirstRunWizard(state: AppState, onFinished: (ExperienceMode) -> Unit, initia
                 if (index > 0) SecondaryButton("Back", onClick = { index -= 1 })
                 if (step == FirstRunStep.INVITE) {
                     // The two cards are the answer; skipping sets nothing up and goes Home.
-                    SecondaryButton("Skip for now", onClick = { onFinished(ExperienceMode.ESSENTIAL) })
+                    SecondaryButton("Skip for now", onClick = { onFinished(ExperienceMode.ESSENTIAL, false) })
                 } else if (step == FirstRunStep.EXPERIENCE) {
                     // The cards are the answer here; skipping takes the recommended one.
-                    SecondaryButton("Skip for now", onClick = { onFinished(ExperienceMode.ESSENTIAL) })
+                    SecondaryButton("Skip for now", onClick = { onFinished(ExperienceMode.ESSENTIAL, false) })
                 } else if (FirstRunState.isDone(step, status)) {
                     PrimaryButton("Continue", icon = null, onClick = next)
                 } else {

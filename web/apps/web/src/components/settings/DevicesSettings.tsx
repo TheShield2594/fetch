@@ -67,7 +67,7 @@ export function PairingCodeForm({
       {/* Stacked on a phone, which is where a TV's QR code sends people: in one
           wrapping row the name field shrank to a few pixels ("Na"). One row
           from `sm` up, the name field taking the room the code leaves. */}
-      <div data-testid="pairing-controls" className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div data-testid="pairing-controls" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <input
           type="text"
           value={code}

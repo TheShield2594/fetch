@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LandingPage, RUN_YOUR_OWN_URL } from "./LandingPage";
+import { LandingPage, mailtoHref, RUN_YOUR_OWN_URL } from "./LandingPage";
 import { api } from "../api";
 import { ApiError } from "../api/client";
 
@@ -31,6 +31,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete window.__FETCH_INVITE_EMAIL__;
+  delete window.__FETCH_SENTRY_DSN__;
 });
 
 describe("the signed-out front page", () => {
@@ -134,5 +135,25 @@ describe("the signed-out front page", () => {
     await user.type(username, "fr");
     await user.keyboard("{ArrowLeft}");
     expect(username).toHaveFocus();
+  });
+
+  it("encodes an invite address so its characters can't start the query", () => {
+    expect(mailtoHref("household@example.com", "A Fetch invite")).toBe(
+      "mailto:household@example.com?subject=A%20Fetch%20invite"
+    );
+    expect(mailtoHref("invite?fetch@example.org", "Hi")).toBe("mailto:invite%3Ffetch@example.org?subject=Hi");
+  });
+
+  it("says who to ask when no invite address is set", () => {
+    renderPage();
+    expect(screen.getAllByText("Ask whoever runs this Fetch").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: /Request an invite/ })).not.toBeInTheDocument();
+  });
+
+  it("doesn't promise no crash reports on a server that sends them", () => {
+    window.__FETCH_SENTRY_DSN__ = "https://key@errors.example.com/1";
+    renderPage();
+    expect(screen.queryByText("No crash or diagnostic reports either.")).not.toBeInTheDocument();
+    expect(screen.getByText(/reports its own errors to whoever runs it/)).toBeInTheDocument();
   });
 });

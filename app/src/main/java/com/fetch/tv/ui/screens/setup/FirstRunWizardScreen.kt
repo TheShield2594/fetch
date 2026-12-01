@@ -86,11 +86,11 @@ fun FirstRunWizardScreen(
     // restored wizard whose save never finished isn't left with every button dead.
     var finishing by remember { mutableStateOf(false) }
 
-    fun finish(mode: ExperienceMode) {
+    fun finish(mode: ExperienceMode, explicit: Boolean = true) {
         if (finishing) return
         finishing = true
         coroutineScope.launch {
-            viewModel.choose(mode)
+            viewModel.choose(mode, explicit = explicit, invited = path == FirstRunPath.INVITED)
             onFinished(mode)
         }
     }
@@ -100,7 +100,7 @@ fun FirstRunWizardScreen(
     fun next() {
         val current = steps.indexOf(FirstRunStep.valueOf(stepName)).coerceAtLeast(0)
         val following = steps.getOrNull(current + 1)
-        if (following != null) stepName = following.name else finish(ExperienceMode.ESSENTIAL)
+        if (following != null) stepName = following.name else finish(ExperienceMode.ESSENTIAL, explicit = false)
     }
 
     fun answer(answer: FirstRunPath) {
@@ -126,7 +126,8 @@ fun FirstRunWizardScreen(
         onAnswer = { answer(it) },
         onBack = { steps.getOrNull(index - 1)?.let { stepName = it.name } },
         onNext = { next() },
-        onChoose = { finish(it) }
+        onChoose = { finish(it) },
+        onSkip = { finish(ExperienceMode.ESSENTIAL, explicit = false) }
     )
 
     if (showPhoneSetup) PhoneAddonConfirmDialog(phoneHubViewModel)
@@ -149,7 +150,9 @@ internal fun FirstRunWizardContent(
     onAnswer: (FirstRunPath) -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit,
-    onChoose: (ExperienceMode) -> Unit
+    onChoose: (ExperienceMode) -> Unit,
+    /** Skip for now on the question or the last step: Essential unless a mode is already set. */
+    onSkip: () -> Unit = { onChoose(ExperienceMode.ESSENTIAL) }
 ) {
     val index = steps.indexOf(step)
     val isLast = index == steps.lastIndex
@@ -212,14 +215,14 @@ internal fun FirstRunWizardContent(
                 // The two cards are the answer; skipping sets up nothing and goes Home.
                 SettingsDialogActionButton(
                     text = stringResource(R.string.first_run_skip),
-                    onClick = { onChoose(ExperienceMode.ESSENTIAL) },
+                    onClick = onSkip,
                     modifier = Modifier.focusRequester(continueFocus)
                 )
             } else if (isLast && step == FirstRunStep.EXPERIENCE) {
                 // The cards are the answer here; skipping takes the recommended one.
                 SettingsDialogActionButton(
                     text = stringResource(R.string.first_run_skip),
-                    onClick = { onChoose(ExperienceMode.ESSENTIAL) },
+                    onClick = onSkip,
                     modifier = Modifier.focusRequester(continueFocus)
                 )
             } else {

@@ -183,7 +183,7 @@ private fun HomeContent(state: AppState) {
                 if (showHero) item(key = "hero") {
                     // Nothing that can play yet (no addon that plays, no media server): the hero
                     // says so instead of offering a red Play that would fail.
-                    val playback = if (state.activeAddons.any { it.givesStreams() } || state.servers.accounts.isNotEmpty()) {
+                    val playback = if (state.activeAddons.any { it.givesStreams() } || state.servers.enabled.isNotEmpty()) {
                         null
                     } else {
                         PlaybackBlocked(onSetUp = { state.navigate(Screen.Settings(SettingsPage.ADDONS)) })

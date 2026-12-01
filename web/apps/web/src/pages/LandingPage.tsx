@@ -199,6 +199,17 @@ function Row({
 
 // ── Row 1: sign in ───────────────────────────────────────────────────────────
 
+/**
+ * A mailto link for [address], its reserved characters percent-encoded (RFC 6068) so a "?" or
+ * "#" in the address can't start the query or fragment; the "@" between its two halves stays.
+ */
+export function mailtoHref(address: string, subject: string): string {
+  const at = address.lastIndexOf("@");
+  const local = encodeURIComponent(address.slice(0, at));
+  const domain = encodeURIComponent(address.slice(at + 1));
+  return `mailto:${local}@${domain}?subject=${encodeURIComponent(subject)}`;
+}
+
 function InviteTile({ className = "" }: { className?: string }) {
   const email = runtimeConfig.getInviteEmail();
   if (!email) {
@@ -216,7 +227,7 @@ function InviteTile({ className = "" }: { className?: string }) {
     <a
       className={`landing-tile landing-alt ${className}`}
       data-tile
-      href={`mailto:${email}?subject=${encodeURIComponent("A Fetch invite")}`}
+      href={mailtoHref(email, "A Fetch invite")}
     >
       <span className="landing-alt-title">Request an invite</span>
       <span className="landing-alt-sub">Accounts are by invite</span>
@@ -525,8 +536,18 @@ const PROFILES = [
   { name: "Kids", avatar: "cactus", kids: true },
 ] as const;
 
+/**
+ * The first privacy fact. A server can turn on error reporting (SENTRY_DSN, written into
+ * config.js), and then "no crash reports" would be untrue on that server, so it says what is.
+ */
+// The same test sentry.ts uses to decide whether to start.
+const errorReportingOn = () => Boolean((window.__FETCH_SENTRY_DSN__ || import.meta.env.VITE_SENTRY_DSN || "").trim());
+const firstFact = () =>
+  errorReportingOn()
+    ? { title: "No tracking.", body: "This server reports its own errors to whoever runs it. Nothing about what you watch." }
+    : { title: "No telemetry.", body: "No crash or diagnostic reports either." };
+
 const FACTS = [
-  { title: "No telemetry.", body: "No crash or diagnostic reports either." },
   { title: "No analytics.", body: "Nothing counts what you watch." },
   { title: "No account to make.", body: "Your household runs its own Fetch, on its own server." },
 ] as const;
@@ -643,7 +664,7 @@ export function LandingPage({
 
         <Row label="Nothing leaves the house" className="landing-row-quiet">
           <div className="landing-tiles">
-            {FACTS.map((f) => (
+            {[firstFact(), ...FACTS].map((f) => (
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
               <div key={f.title} className="landing-tile landing-fact" data-tile tabIndex={0}>
                 <p className="landing-fact-title">{f.title}</p>

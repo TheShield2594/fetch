@@ -417,6 +417,36 @@ describe("DetailPanel list membership", () => {
     expect(getItemLists).toHaveBeenCalledWith(MOVIE.imdbId);
   });
 
+  it("offers the Watchlist as an outline pill, not a red button, when the title is not on it", async () => {
+    getLists.mockResolvedValue({
+      lists: [{ id: "wl", name: "Watchlist", kind: "watchlist" }],
+    } as Awaited<ReturnType<typeof api.getLists>>);
+    getItemLists.mockResolvedValue({ lists: [] });
+    renderPanel();
+
+    const add = await screen.findByRole("button", { name: "Add Solaris to Watchlist" });
+    expect(add).toHaveTextContent("Add to Watchlist");
+    expect(add.className).not.toMatch(/accent|btn-primary/);
+    expect(add.querySelector("svg.lucide-bookmark")).not.toBeNull();
+    // Red is the panel's one primary action, and only that.
+    expect(screen.getByRole("button", { name: /Log a watch/ })).toHaveClass("btn-primary");
+  });
+
+  it("shows the Watchlist as a check-and-× chip, like any list, when the title is on it", async () => {
+    getLists.mockResolvedValue({
+      lists: [{ id: "wl", name: "Watchlist", kind: "watchlist" }],
+    } as Awaited<ReturnType<typeof api.getLists>>);
+    getItemLists.mockResolvedValue({
+      lists: [{ listId: "wl", listName: "Watchlist", listKind: "watchlist", type: "movie", addedAt: "2026-01-01T00:00:00.000Z" }],
+    });
+    renderPanel();
+
+    const chip = await screen.findByRole("button", { name: "Remove from Watchlist" });
+    expect(chip).toHaveClass("status-chip", "status-chip--ok");
+    expect(chip.querySelector("svg.lucide-check")).not.toBeNull();
+    expect(chip.querySelector("svg.lucide-x")).not.toBeNull();
+  });
+
   it("keeps what it was given when the membership request fails", async () => {
     getLists.mockResolvedValue({
       lists: [{ id: "wl", name: "Watchlist", kind: "watchlist" }],

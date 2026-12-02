@@ -1,9 +1,10 @@
+import { RemoveKeyButton } from "./RemoveKeyButton";
 import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api, type TmdbStatus } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Eye, EyeOff, Check, AlertCircle, Unplug } from "lucide-react";
+import { Eye, EyeOff, Check, AlertCircle } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 const STATUS_LABEL: Record<"db" | "env", string> = {
@@ -55,11 +56,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
 
   const remove = async () => {
     setError(null);
-    try {
-      setStatus(await api.removeTmdbKey());
-    } catch (err) {
-      setError(userMessage(err, "Failed to remove TMDB key"));
-    }
+    setStatus(await api.removeTmdbKey());
   };
 
   if (loading) {
@@ -129,13 +126,11 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
             {saved ? <><Check size={16} /> Saved</> : saving ? <><DotSpinner size={16} /> Saving…</> : status.configured ? "Replace TMDB key" : "Save TMDB key"}
           </button>
           {status.source === "db" && (
-            <button
-              type="button"
-              onClick={remove}
-              className="btn-secondary hover:bg-danger/15 hover:text-danger"
-            >
-              <Unplug size={16} /> Remove Key
-            </button>
+            <RemoveKeyButton
+              service="TMDB"
+              consequence="Search, posters and metadata refreshes stop working for every account on this server."
+              onRemove={remove}
+            />
           )}
         </div>
       </form>

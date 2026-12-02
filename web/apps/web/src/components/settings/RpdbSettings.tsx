@@ -1,9 +1,10 @@
+import { RemoveKeyButton } from "./RemoveKeyButton";
 import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Eye, EyeOff, Check, AlertCircle, Unplug } from "lucide-react";
+import { Eye, EyeOff, Check, AlertCircle } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 export function RpdbSettings() {
@@ -45,13 +46,9 @@ export function RpdbSettings() {
   };
 
   const disconnect = async () => {
-    try {
-      await api.removeRpdbKey();
-      setConfigured(false);
-      setApiKey("");
-    } catch (err) {
-      setError(userMessage(err, "Failed to remove RPDB key"));
-    }
+    await api.removeRpdbKey();
+    setConfigured(false);
+    setApiKey("");
   };
 
   if (loading) {
@@ -75,13 +72,7 @@ export function RpdbSettings() {
 
       {configured ? (
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={disconnect}
-            className="btn-secondary hover:bg-danger/15 hover:text-danger"
-          >
-            <Unplug size={16} /> Remove Key
-          </button>
+          <RemoveKeyButton service="RPDB" consequence="Posters lose their score badges, here and in Stremio." onRemove={disconnect} />
         </div>
       ) : (
         <form onSubmit={save} className="space-y-3">

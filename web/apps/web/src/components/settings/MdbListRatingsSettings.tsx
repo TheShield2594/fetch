@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, Check, Eye, EyeOff, RotateCcw, Unplug } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, RotateCcw } from "lucide-react";
 import {
   MDBLIST_RATING_LABELS,
   readMdbListRatingSettings,
@@ -10,6 +10,7 @@ import {
 } from "@fetch/shared/tv-settings";
 import { api, type MdbListKeyStatus } from "../../api";
 import { useSettingsHealth } from "../../hooks/useSettingsHealth";
+import { RemoveKeyButton } from "./RemoveKeyButton";
 import { useProfile } from "../../hooks/useProfile";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import {
@@ -70,12 +71,8 @@ function ApiKeyForm() {
 
   const remove = async () => {
     setError(null);
-    try {
-      setStatus(await api.removeMdbListKey());
-      refreshHealth();
-    } catch (err) {
-      setError(errorMessage(err, "Couldn't remove the MDBList key"));
-    }
+    // RemoveKeyButton asks first, reports a failure and refreshes the status.
+    setStatus(await api.removeMdbListKey());
   };
 
   if (!status && !error) {
@@ -114,9 +111,7 @@ function ApiKeyForm() {
           </p>
         )
       ) : status?.hasKey ? (
-        <button type="button" onClick={() => void remove()} className="btn-secondary hover:bg-danger/15 hover:text-danger">
-          <Unplug size={16} /> Remove key
-        </button>
+        <RemoveKeyButton service="MDBList" consequence="The extra review scores stop showing on titles." onRemove={remove} />
       ) : (
         <form onSubmit={(e) => void save(e)} className="space-y-3">
           <div className="relative">

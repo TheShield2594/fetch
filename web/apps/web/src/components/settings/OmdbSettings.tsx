@@ -1,9 +1,10 @@
+import { RemoveKeyButton } from "./RemoveKeyButton";
 import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Eye, EyeOff, Check, AlertCircle, Unplug } from "lucide-react";
+import { Eye, EyeOff, Check, AlertCircle } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 export function OmdbSettings() {
@@ -44,13 +45,9 @@ export function OmdbSettings() {
   };
 
   const disconnect = async () => {
-    try {
-      await api.removeOmdbKey();
-      setConfigured(false);
-      setApiKey("");
-    } catch (err) {
-      setError(userMessage(err, "Failed to remove OMDB key"));
-    }
+    await api.removeOmdbKey();
+    setConfigured(false);
+    setApiKey("");
   };
 
   if (loading) {
@@ -73,13 +70,7 @@ export function OmdbSettings() {
 
       {configured ? (
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={disconnect}
-            className="btn-secondary hover:bg-danger/15 hover:text-danger"
-          >
-            <Unplug size={16} /> Remove Key
-          </button>
+          <RemoveKeyButton service="OMDb" consequence="IMDb, Rotten Tomatoes and Metacritic scores stop showing on titles." onRemove={disconnect} />
         </div>
       ) : (
         <form onSubmit={save} className="space-y-3">

@@ -65,7 +65,8 @@ export function CardActionSheet({
   const row =
     "flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 text-left text-headline transition-colors duration-fast hover:bg-[var(--surface)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
   const icon = "h-[1.375rem] w-[1.375rem] flex-none";
-  const iconStyle = { color: "rgb(var(--accent-rgb))" } as const;
+  // Neutral, like the More sheet's: red is kept for go, focus and here.
+  const iconStyle = { color: "var(--text-dim)" } as const;
 
   return (
     // The scrim is the dialog's parent, as the watch dialog's is, rather than a

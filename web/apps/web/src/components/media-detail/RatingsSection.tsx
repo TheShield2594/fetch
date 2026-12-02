@@ -94,7 +94,10 @@ export function ExternalRatings({
         {rtScore != null && (
           <div className="flex items-center gap-1.5">
             <RtLogo score={rtScore} />
-            <span className={`text-sm font-semibold ${rtScore >= 60 ? "text-success" : "text-danger"}`}>{rtScore}%</span>
+            {/* The tomato already says fresh or rotten; the number stays
+                neutral, so a review score never borrows the colours that mean
+                "working" and "broken". */}
+            <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{rtScore}%</span>
           </div>
         )}
         {mcScore != null && (
@@ -189,7 +192,7 @@ export function StarRating({
   return (
     <div>
       <h3 className={`mb-2 flex items-center gap-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
-        <Star className="h-3.5 w-3.5" /> Your Rating <span className="font-normal">(out of {STARS_MAX})</span>
+        <Star className="h-3.5 w-3.5" /> Your rating <span className="font-normal">(out of {STARS_MAX})</span>
       </h3>
       <StarPicker value={userRating} onRate={(value) => void handleRate(value)} disabled={saving} />
       {userRating !== null && (

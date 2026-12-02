@@ -253,7 +253,9 @@ function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => voi
                   <Icon
                     className="h-[1.375rem] w-[1.375rem] flex-none"
                     strokeWidth={1.9}
-                    style={{ color: "rgb(var(--accent-rgb))" }}
+                    // Neutral glyphs, like the rows' words: red is "you are
+                    // here", so only the current page's icon takes it.
+                    style={{ color: isActive ? "var(--accent-text)" : "var(--text-dim)" }}
                   />
                   {item.label}
                 </Link>

@@ -559,14 +559,16 @@ export function DetailPanel({
                       {part}
                     </span>
                   ))}
-                  {/* The score keeps its colour — it is the one value in the
-                      row that is a judgement rather than a fact, and it is
-                      half of what the panel gets opened to check. It is named
-                      for where it comes from, as on the cards, not starred:
-                      stars are the profile's own rating. */}
+                  {/* The score stands out by weight, not colour: the panel
+                      keeps its colours to red for the one action and gold for
+                      the profile's own stars, and the warning colour here
+                      read as a problem with the film. It is named for where it
+                      comes from, as on the cards, not starred: stars are the
+                      profile's own rating. */}
                   {hasRating && (
                     <span
-                      className="inline-flex items-center gap-1 font-semibold text-warning"
+                      className="inline-flex items-center gap-1 font-semibold"
+                      style={{ color: "var(--text)" }}
                       title={ratingLabel(item.rating!)}
                     >
                       <span className="text-2xs font-bold tracking-[0.02em]">TMDB</span>

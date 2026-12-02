@@ -1,6 +1,7 @@
 import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
+import { SectionError } from "../SectionError";
 import { AlertCircle, Check, Plus, Send, Trash2 } from "lucide-react";
 import { ConfirmReview } from "../ConfirmReview";
 import { api, type NotificationChannel, type NotificationChannelKind } from "../../api";
@@ -86,6 +87,7 @@ export function NotificationChannelsSettings() {
   // A failed load must not render as "no channels yet" — that reads as a
   // settled fact and invites adding a duplicate of one already there.
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const [kind, setKind] = useState<NotificationChannelKind>("ntfy");
   const [name, setName] = useState("");
@@ -99,6 +101,7 @@ export function NotificationChannelsSettings() {
 
   useEffect(() => {
     void (async () => {
+      setLoading(true);
       try {
         const { channels: loaded } = await api.getNotificationChannels();
         // No list is a failed load, not a crash on `.length` further down.
@@ -111,7 +114,7 @@ export function NotificationChannelsSettings() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [attempt]);
 
   const spec = kindSpec(kind);
 
@@ -226,9 +229,7 @@ export function NotificationChannelsSettings() {
           <DotSpinner size={16} /> Loading channels…
         </div>
       ) : loadError ? (
-        <p role="alert" className="flex items-center gap-2 text-sm text-danger">
-          <AlertCircle size={16} /> {loadError}
-        </p>
+        <SectionError message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
       ) : channels.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--text-dim)" }}>
           No channels yet.

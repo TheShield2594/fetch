@@ -141,7 +141,7 @@ export function trackerHealth(
   status: { configured: boolean; connected: boolean; lastSyncedAt: string | null },
   timeAgo: (iso: string) => string
 ): SectionHealth {
-  if (!status.configured) return { tone: "idle", label: "Not available here" };
+  if (!status.configured) return { tone: "idle", label: "Not set up" };
   if (!status.connected) return { tone: "idle", label: "Not connected" };
   return { tone: "ok", label: status.lastSyncedAt ? `Synced ${timeAgo(status.lastSyncedAt)}` : "Connected" };
 }
@@ -154,7 +154,7 @@ export function mediaServersHealth(
   servers: readonly { lastSyncedAt: string | null }[],
   timeAgo: (iso: string) => string
 ): SectionHealth {
-  if (servers.length === 0) return { tone: "idle", label: "None linked" };
+  if (servers.length === 0) return { tone: "idle", label: "Not set up" };
   const latest = servers
     .map((server) => server.lastSyncedAt)
     .filter((at): at is string => !!at)
@@ -180,7 +180,7 @@ export function webhookHealth(
   timeAgo: (iso: string) => string,
   now = Date.now()
 ): SectionHealth {
-  if (!status.configured) return { tone: "idle", label: "No link yet" };
+  if (!status.configured) return { tone: "idle", label: "Not set up" };
   if (status.lastUsedAt) {
     return { tone: "ok", label: `Last delivery ${timeAgo(status.lastUsedAt)}` };
   }
@@ -198,14 +198,14 @@ export function webhookHealth(
  * state.
  */
 export function tmdbHealth(status: TmdbStatus): SectionHealth {
-  if (!status.configured) return { tone: "warn", label: "No key — artwork is off" };
-  if (status.source === "env") return { tone: "ok", label: "Key set (env)", setByServer: true };
-  return { tone: "ok", label: "Key set" };
+  if (!status.configured) return { tone: "warn", label: "Not set up — no artwork" };
+  if (status.source === "env") return { tone: "ok", label: "Set up by the server", setByServer: true };
+  return { tone: "ok", label: "Set up" };
 }
 
 /** OMDB, RPDB: extra ratings and prettier posters. Nice to have, never a fault. */
-export function optionalKeyHealth(configured: boolean, whenSet = "Key set"): SectionHealth {
-  return configured ? { tone: "ok", label: whenSet } : { tone: "idle", label: "Not set" };
+export function optionalKeyHealth(configured: boolean, whenSet = "Set up"): SectionHealth {
+  return configured ? { tone: "ok", label: whenSet } : { tone: "idle", label: "Not set up" };
 }
 
 /** The scheduled jobs as a whole, which is what the Sync Status section is. */

@@ -91,28 +91,28 @@ describe("tmdbHealth", () => {
   it("treats a missing TMDB key as a fault, because the app is visibly broken without one", () => {
     expect(tmdbHealth({ configured: false, source: null })).toEqual({
       tone: "warn",
-      label: "No key — artwork is off",
+      label: "Not set up — no artwork",
     });
   });
 
   it("says where a configured key came from, since one of the two can't be edited here", () => {
     expect(tmdbHealth({ configured: true, source: "env" })).toEqual({
       tone: "ok",
-      label: "Key set (env)",
+      label: "Set up by the server",
       // Nothing to enter in Settings, so the section is left out there.
       setByServer: true,
     });
     expect(tmdbHealth({ configured: true, source: "db" })).toEqual({
       tone: "ok",
-      label: "Key set",
+      label: "Set up",
     });
   });
 });
 
 describe("optionalKeyHealth", () => {
   it("is never a fault — these buy extra ratings and prettier posters, nothing more", () => {
-    expect(optionalKeyHealth(false)).toEqual({ tone: "idle", label: "Not set" });
-    expect(optionalKeyHealth(true)).toEqual({ tone: "ok", label: "Key set" });
+    expect(optionalKeyHealth(false)).toEqual({ tone: "idle", label: "Not set up" });
+    expect(optionalKeyHealth(true)).toEqual({ tone: "ok", label: "Set up" });
   });
 });
 
@@ -160,8 +160,8 @@ describe("healthSummary", () => {
       healthSummary({
         trakt: { tone: "ok", label: "Synced 4m ago" },
         tmdb: { tone: "warn", label: "No key" },
-        omdb: { tone: "idle", label: "Not set" },
-        rpdb: { tone: "idle", label: "Not set" },
+        omdb: { tone: "idle", label: "Not set up" },
+        rpdb: { tone: "idle", label: "Not set up" },
       })
     ).toBe("1 needs a look · 2 not set up");
   });
@@ -177,7 +177,7 @@ describe("healthSummary", () => {
   });
 
   it("says so plainly when nothing is connected at all", () => {
-    expect(healthSummary({ omdb: { tone: "idle", label: "Not set" } })).toBe("Nothing connected yet");
+    expect(healthSummary({ omdb: { tone: "idle", label: "Not set up" } })).toBe("Nothing connected yet");
   });
 
   it("says nothing at all before the statuses land", () => {
@@ -203,7 +203,7 @@ describe("mediaServersHealth", () => {
   const ago = (iso: string) => `at ${iso}`;
 
   it("is idle with no servers linked", () => {
-    expect(mediaServersHealth([], ago)).toEqual({ tone: "idle", label: "None linked" });
+    expect(mediaServersHealth([], ago)).toEqual({ tone: "idle", label: "Not set up" });
   });
 
   it("counts the servers and reports the most recent sync", () => {

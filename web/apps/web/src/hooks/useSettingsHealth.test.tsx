@@ -91,7 +91,7 @@ describe("SettingsHealthProvider", () => {
       </SettingsHealthProvider>
     );
 
-    expect(await screen.findByText("simkl: Connected · mdblist: Not connected · servers: None linked")).toBeInTheDocument();
+    expect(await screen.findByText("simkl: Connected · mdblist: Not connected · servers: Not set up")).toBeInTheDocument();
   });
 
   it("reads every source once and hands the mapped report to its consumers", async () => {

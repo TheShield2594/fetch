@@ -74,7 +74,6 @@ import kotlinx.coroutines.launch
 import android.content.Context
 import android.content.Intent
 import com.fetch.tv.R
-import com.fetch.tv.core.build.AppFeaturePolicy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import com.fetch.tv.ui.util.YEAR_REGEX
@@ -2978,31 +2977,17 @@ class MetaDetailsViewModel @Inject constructor(
                 null
             }
 
-            val source = if (AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
-                trailerService.getTrailerPlaybackSource(
+            val source = trailerService.getTrailerPlaybackSource(
+                title = meta.name,
+                year = year,
+                tmdbId = tmdbId,
+                type = meta.apiType
+            ) ?: meta.trailerYtIds.firstOrNull()?.let { ytId ->
+                trailerService.getTrailerPlaybackSourceFromYouTubeUrl(
+                    youtubeUrl = "https://www.youtube.com/watch?v=$ytId",
                     title = meta.name,
-                    year = year,
-                    tmdbId = tmdbId,
-                    type = meta.apiType
-                ) ?: meta.trailerYtIds.firstOrNull()?.let { ytId ->
-                    trailerService.getTrailerPlaybackSourceFromYouTubeUrl(
-                        youtubeUrl = "https://www.youtube.com/watch?v=$ytId",
-                        title = meta.name,
-                        year = year
-                    )
-                }
-            } else {
-                val externalUrl = if (AppFeaturePolicy.externalTrailerPlaybackEnabled) {
-                    trailerService.getExternalTrailerUrl(
-                        tmdbId = tmdbId,
-                        type = meta.apiType
-                    ) ?: meta.trailerYtIds.firstOrNull()?.let { ytId ->
-                        "https://www.youtube.com/watch?v=$ytId"
-                    }
-                } else {
-                    null
-                }
-                externalUrl?.let { com.fetch.tv.data.trailer.TrailerPlaybackSource(videoUrl = it) }
+                    year = year
+                )
             }
             val url = source?.videoUrl
             val audioUrl = source?.audioUrl
@@ -3022,7 +3007,7 @@ class MetaDetailsViewModel @Inject constructor(
                 }
             }
 
-            if (url != null && isPlayButtonFocused && AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
+            if (url != null && isPlayButtonFocused) {
                 startIdleTimer()
             }
         }
@@ -3047,7 +3032,6 @@ class MetaDetailsViewModel @Inject constructor(
 
     private fun startIdleTimer() {
         idleTimerJob?.cancel()
-        if (!AppFeaturePolicy.inAppTrailerPlaybackEnabled) return
 
         val state = _uiState.value
         if (state.trailerUrl == null || state.isTrailerPlaying || state.isBackgroundTrailerPlaying) return
@@ -3107,10 +3091,6 @@ class MetaDetailsViewModel @Inject constructor(
     private fun handleTrailerButtonClick() {
         val state = _uiState.value
         if (state.trailerUrl.isNullOrBlank()) return
-        if (!AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
-            openExternalTrailer(state.trailerUrl)
-            return
-        }
         idleTimerJob?.cancel()
         isPlayButtonFocused = false
         setTrailerPlaybackState(
@@ -3163,11 +3143,6 @@ class MetaDetailsViewModel @Inject constructor(
             return
         }
 
-        if (!AppFeaturePolicy.inAppTrailerPlaybackEnabled && AppFeaturePolicy.externalTrailerPlaybackEnabled) {
-            openExternalTrailer("https://www.youtube.com/watch?v=$ytId")
-            return
-        }
-
         idleTimerJob?.cancel()
         isPlayButtonFocused = false
         if (_uiState.value.isTrailerPlaying || _uiState.value.isBackgroundTrailerPlaying) {
@@ -3217,14 +3192,6 @@ class MetaDetailsViewModel @Inject constructor(
                     )
                 }
             }
-        }
-    }
-
-    private fun openExternalTrailer(url: String) {
-        runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, url.toUri())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
         }
     }
 

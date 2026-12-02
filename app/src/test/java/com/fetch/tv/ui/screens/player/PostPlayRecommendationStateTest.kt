@@ -107,21 +107,11 @@ class PostPlayRecommendationStateTest {
     }
 
     @Test
-    fun `trailer action requires in app trailer playback`() {
-        val recommendation = recommendation(trailerVideoUrl = "https://video/trailer.m3u8")
-
+    fun `trailer action shows for an idle trailer`() {
         assertTrue(
             shouldShowPostPlayTrailerAction(
-                recommendation = recommendation,
-                isTrailerPlaying = false,
-                inAppTrailerPlaybackEnabled = true
-            )
-        )
-        assertFalse(
-            shouldShowPostPlayTrailerAction(
-                recommendation = recommendation,
-                isTrailerPlaying = false,
-                inAppTrailerPlaybackEnabled = false
+                recommendation = recommendation(trailerVideoUrl = "https://video/trailer.m3u8"),
+                isTrailerPlaying = false
             )
         )
     }
@@ -131,15 +121,13 @@ class PostPlayRecommendationStateTest {
         assertFalse(
             shouldShowPostPlayTrailerAction(
                 recommendation = recommendation(),
-                isTrailerPlaying = false,
-                inAppTrailerPlaybackEnabled = true
+                isTrailerPlaying = false
             )
         )
         assertFalse(
             shouldShowPostPlayTrailerAction(
                 recommendation = recommendation(trailerVideoUrl = "https://video/trailer.m3u8"),
-                isTrailerPlaying = true,
-                inAppTrailerPlaybackEnabled = true
+                isTrailerPlaying = true
             )
         )
     }

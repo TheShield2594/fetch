@@ -90,7 +90,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.fetch.tv.BuildConfig
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.R
 import com.fetch.tv.domain.settings.SettingsCatalogRow
 import com.fetch.tv.domain.settings.SettingsGroup
@@ -260,7 +259,7 @@ internal fun SettingsScreen(
             isPrimaryProfile = isPrimaryProfileActive,
             isEssentialMode = isEssentialMode,
             isDebugBuild = BuildConfig.IS_DEBUG_BUILD,
-            isYouTubeAvailable = AppFeaturePolicy.youTubeSectionEnabled,
+            isYouTubeAvailable = true,
             playbackSections = loadedPlaybackSections
         )
     }

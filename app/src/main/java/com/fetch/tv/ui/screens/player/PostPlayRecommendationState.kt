@@ -159,6 +159,5 @@ internal fun isPostPlayCandidateWatched(
 
 internal fun shouldShowPostPlayTrailerAction(
     recommendation: PostPlayRecommendation,
-    isTrailerPlaying: Boolean,
-    inAppTrailerPlaybackEnabled: Boolean
-): Boolean = inAppTrailerPlaybackEnabled && recommendation.hasTrailer && !isTrailerPlaying
+    isTrailerPlaying: Boolean
+): Boolean = recommendation.hasTrailer && !isTrailerPlaying

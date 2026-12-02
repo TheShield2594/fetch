@@ -86,7 +86,6 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.fetch.tv.R
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.ui.components.ImdbRatingSourceLabel
 import com.fetch.tv.ui.components.MDBListRatingsRow
@@ -327,8 +326,7 @@ fun PostPlayRecommendationOverlay(
                     val navigationButtonSize = FetchTheme.spacing.xxxl
                     val showTrailerButton = shouldShowPostPlayTrailerAction(
                         recommendation = recommendation,
-                        isTrailerPlaying = state.isTrailerPlaying,
-                        inAppTrailerPlaybackEnabled = AppFeaturePolicy.inAppTrailerPlaybackEnabled
+                        isTrailerPlaying = state.isTrailerPlaying
                     )
                     val showNavigationButtons = state.recommendationCount > 1
                     val actionButtonCount = if (showTrailerButton) 2 else 1

@@ -31,11 +31,10 @@ class HomeYouTubeRowTest {
 
     @Test
     fun `row shows only when every condition holds`() {
-        assertTrue(youTubeHomeRowAllowed(youTubeInBuild = true, rowEnabled = true, signedIn = true, restrictedProfile = false))
-        assertFalse(youTubeHomeRowAllowed(youTubeInBuild = false, rowEnabled = true, signedIn = true, restrictedProfile = false))
-        assertFalse(youTubeHomeRowAllowed(youTubeInBuild = true, rowEnabled = false, signedIn = true, restrictedProfile = false))
-        assertFalse(youTubeHomeRowAllowed(youTubeInBuild = true, rowEnabled = true, signedIn = false, restrictedProfile = false))
-        assertFalse(youTubeHomeRowAllowed(youTubeInBuild = true, rowEnabled = true, signedIn = true, restrictedProfile = true))
+        assertTrue(youTubeHomeRowAllowed(rowEnabled = true, signedIn = true, restrictedProfile = false))
+        assertFalse(youTubeHomeRowAllowed(rowEnabled = false, signedIn = true, restrictedProfile = false))
+        assertFalse(youTubeHomeRowAllowed(rowEnabled = true, signedIn = false, restrictedProfile = false))
+        assertFalse(youTubeHomeRowAllowed(rowEnabled = true, signedIn = true, restrictedProfile = true))
     }
 
     @Test

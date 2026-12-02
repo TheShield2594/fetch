@@ -16,7 +16,7 @@ class YouTubeStreamResolverTest {
     @Test
     fun `a ytId stream resolves to the extracted url`() = runTest {
         val requested = mutableListOf<String>()
-        val resolver = YouTubeStreamResolver(inAppPlaybackEnabled = true) { url ->
+        val resolver = YouTubeStreamResolver { url ->
             requested += url
             manifestUrl
         }
@@ -33,7 +33,7 @@ class YouTubeStreamResolverTest {
     @Test
     fun `the resolved stream keeps everything else from the original`() = runTest {
         val original = youTubeStream()
-        val resolver = YouTubeStreamResolver(inAppPlaybackEnabled = true) { manifestUrl }
+        val resolver = YouTubeStreamResolver { manifestUrl }
 
         val resolved = resolver.resolve(original)
 
@@ -42,39 +42,22 @@ class YouTubeStreamResolverTest {
 
     @Test
     fun `a video that can't be extracted resolves to null`() = runTest {
-        val resolver = YouTubeStreamResolver(inAppPlaybackEnabled = true) { null }
+        val resolver = YouTubeStreamResolver { null }
 
         assertNull(resolver.resolve(youTubeStream()))
     }
 
     @Test
     fun `a blank extracted url resolves to null`() = runTest {
-        val resolver = YouTubeStreamResolver(inAppPlaybackEnabled = true) { "  " }
+        val resolver = YouTubeStreamResolver { "  " }
 
         assertNull(resolver.resolve(youTubeStream()))
     }
 
     @Test
-    fun `without in-app playback the stream opens the watch page externally`() = runTest {
-        var extractorCalled = false
-        val resolver = YouTubeStreamResolver(inAppPlaybackEnabled = false) {
-            extractorCalled = true
-            manifestUrl
-        }
-
-        val resolved = resolver.resolve(youTubeStream())
-
-        assertFalse(extractorCalled)
-        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", resolved?.externalUrl)
-        assertNull(resolved?.url)
-        assertTrue(resolved!!.isExternal())
-        assertNull(resolved.youTubeIdToResolve())
-    }
-
-    @Test
     fun `streams that don't need resolving are returned unchanged`() = runTest {
         var extractorCalled = false
-        val resolver = YouTubeStreamResolver(inAppPlaybackEnabled = true) {
+        val resolver = YouTubeStreamResolver {
             extractorCalled = true
             manifestUrl
         }

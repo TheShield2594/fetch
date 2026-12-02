@@ -42,10 +42,7 @@ fun LayoutSettingsContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val streamBadgeUiState by viewModel.streamBadgeUiState.collectAsStateWithLifecycle()
     val customPosterQrState by viewModel.customPosterQrState.collectAsStateWithLifecycle()
-    val sections = visibleLayoutSections(
-        essentialMode = essentialMode,
-        focusedPosterHasOptions = uiState.focusedPosterHasOptions()
-    )
+    val sections = visibleLayoutSections(essentialMode = essentialMode)
     // The rows that open the QR views: focus goes back to them when a view closes.
     val streamBadgeConfigureFocusRequester = remember { FocusRequester() }
     val customPosterConfigureFocusRequester = remember { FocusRequester() }

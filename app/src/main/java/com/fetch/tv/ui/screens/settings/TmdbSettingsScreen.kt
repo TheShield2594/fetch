@@ -27,7 +27,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.fetch.tv.R
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.data.local.AVAILABLE_TMDB_LANGUAGES
 import com.fetch.tv.data.local.displayName
 
@@ -183,20 +182,18 @@ fun TmdbSettingsContent(
             )
         }
 
-        if (AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
-            item(key = "tmdb_trailers") {
-                SettingsToggleRow(
-                    title = stringResource(R.string.tmdb_trailers_title),
-                    subtitle = stringResource(R.string.tmdb_trailers_subtitle),
-                    checked = uiState.useTrailers,
-                    enabled = uiState.enabled,
-                    onToggle = {
-                        viewModel.onEvent(
-                            TmdbSettingsEvent.ToggleTrailers(!uiState.useTrailers)
-                        )
-                    }
-                )
-            }
+        item(key = "tmdb_trailers") {
+            SettingsToggleRow(
+                title = stringResource(R.string.tmdb_trailers_title),
+                subtitle = stringResource(R.string.tmdb_trailers_subtitle),
+                checked = uiState.useTrailers,
+                enabled = uiState.enabled,
+                onToggle = {
+                    viewModel.onEvent(
+                        TmdbSettingsEvent.ToggleTrailers(!uiState.useTrailers)
+                    )
+                }
+            )
         }
 
         item(key = "tmdb_more_like_this") {

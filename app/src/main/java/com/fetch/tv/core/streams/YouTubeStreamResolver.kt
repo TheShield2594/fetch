@@ -1,26 +1,20 @@
 package com.fetch.tv.core.streams
 
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.data.trailer.InAppYouTubeExtractor
 import com.fetch.tv.domain.model.Stream
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Makes streams that only carry a YouTube id ([Stream.ytId]) playable.
- *
- * With in-app playback the video is resolved on the device to a URL the player can open.
- * Without it, the stream becomes an external link to the video's watch page, the same way
- * trailers open in that case.
+ * Makes streams that only carry a YouTube id ([Stream.ytId]) playable: the video is resolved on
+ * the device to a URL the player can open.
  */
 @Singleton
 class YouTubeStreamResolver internal constructor(
-    private val inAppPlaybackEnabled: Boolean,
     private val extractSingleUrl: suspend (String) -> String?
 ) {
     @Inject
     constructor(extractor: InAppYouTubeExtractor) : this(
-        inAppPlaybackEnabled = AppFeaturePolicy.inAppTrailerPlaybackEnabled,
         extractSingleUrl = extractor::extractSingleUrl
     )
 
@@ -31,7 +25,6 @@ class YouTubeStreamResolver internal constructor(
     suspend fun resolve(stream: Stream): Stream? {
         val videoId = stream.youTubeIdToResolve() ?: return stream
         val watchUrl = watchUrl(videoId)
-        if (!inAppPlaybackEnabled) return stream.copy(externalUrl = watchUrl)
         val url = extractSingleUrl(watchUrl)?.takeIf { it.isNotBlank() } ?: return null
         return stream.copy(url = url)
     }

@@ -7,7 +7,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.R
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.core.tmdb.TmdbCollectionSourceResolver
 import com.fetch.tv.core.util.hasNoReleaseInfo
@@ -381,8 +380,7 @@ class FolderDetailViewModel @Inject constructor(
                     modernHeroFullScreenBackdropEnabled = modernFullScreenBackdrop,
                     focusedPosterBackdropExpandEnabled = focusedPosterBackdropExpandEnabled,
                     focusedPosterBackdropExpandDelaySeconds = focusedPosterBackdropExpandDelaySeconds,
-                    focusedPosterBackdropTrailerEnabled = focusedPosterBackdropTrailerEnabled &&
-                        AppFeaturePolicy.inAppTrailerPlaybackEnabled,
+                    focusedPosterBackdropTrailerEnabled = focusedPosterBackdropTrailerEnabled,
                     focusedPosterBackdropTrailerMuted = focusedPosterBackdropTrailerMuted,
                     focusedPosterBackdropTrailerPlaybackTarget = focusedPosterBackdropTrailerPlaybackTarget,
                     posterCardWidthDp = posterCardWidthDp,
@@ -1501,7 +1499,6 @@ class FolderDetailViewModel @Inject constructor(
         apiType: String,
         fallbackYtId: String? = null
     ) {
-        if (!AppFeaturePolicy.inAppTrailerPlaybackEnabled) return
         activeTrailerPreviewItemId = itemId
         if (itemId in trailerPreviewNegativeCache) return
         if (_trailerPreviewUrls.value.containsKey(itemId)) return

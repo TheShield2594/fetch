@@ -52,7 +52,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.BuildConfig
 import com.fetch.tv.R
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.ui.components.CrossfadingBrandWordmark
 
 @Composable
@@ -64,18 +63,14 @@ fun AboutSettingsContent(
     val aboutScrollState = rememberScrollState()
     var showPrivacyPolicy by remember { mutableStateOf(false) }
     var showLinks by remember { mutableStateOf(false) }
-    val channelName = if (AppFeaturePolicy.inAppUpdatesEnabled) {
-        val updateViewModel: UpdateViewModel = hiltViewModel(context as ComponentActivity)
-        val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
-        stringResource(
-            when (updateState.updateChannel) {
-                UpdateChannel.STABLE -> R.string.update_channel_stable
-                UpdateChannel.BETA -> R.string.update_channel_beta
-            }
-        )
-    } else {
-        BuildConfig.BUILD_TYPE
-    }
+    val updateViewModel: UpdateViewModel = hiltViewModel(context as ComponentActivity)
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val channelName = stringResource(
+        when (updateState.updateChannel) {
+            UpdateChannel.STABLE -> R.string.update_channel_stable
+            UpdateChannel.BETA -> R.string.update_channel_beta
+        }
+    )
     var firstRowFocused by remember { mutableStateOf(false) }
     val firstRowModifier = Modifier.onFocusChanged { firstRowFocused = it.isFocused }
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
@@ -150,21 +145,11 @@ fun AboutSettingsContent(
                             )
                         }
 
-                        if (AppFeaturePolicy.inAppUpdatesEnabled) {
-                            UpdateChannelSettings(levelFocusRequester, modifier = firstRowModifier, essentialMode = essentialMode)
-                        }
+                        UpdateChannelSettings(levelFocusRequester, modifier = firstRowModifier, essentialMode = essentialMode)
 
                         SettingsActionRow(
                             title = stringResource(R.string.about_privacy_policy),
                             subtitle = stringResource(R.string.about_privacy_policy_read_sub),
-                            modifier = if (!AppFeaturePolicy.inAppUpdatesEnabled) {
-                                firstRowModifier.then(
-                                    if (levelFocusRequester != null) Modifier.focusRequester(levelFocusRequester)
-                                    else Modifier
-                                )
-                            } else {
-                                Modifier
-                            },
                             // Read on the TV: most TVs have no browser to open a link in.
                             onClick = { showPrivacyPolicy = true }
                         )

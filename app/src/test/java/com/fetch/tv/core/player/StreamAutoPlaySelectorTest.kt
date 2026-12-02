@@ -1,6 +1,5 @@
 package com.fetch.tv.core.player
 
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.data.local.StreamAutoPlayMode
 import com.fetch.tv.domain.model.AddonStreams
 import com.fetch.tv.domain.model.Stream
@@ -219,12 +218,7 @@ class StreamAutoPlaySelectorTest {
             selectedAddons = emptySet()
         )
 
-        if (AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
-            assertEquals(youTube, selected)
-        } else {
-            // Without in-app playback the video would open externally, like the watch page.
-            assertNull(selected)
-        }
+        assertEquals(youTube, selected)
     }
 
     @Test
@@ -256,11 +250,7 @@ class StreamAutoPlaySelectorTest {
             selectedAddons = emptySet()
         )
 
-        if (AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
-            assertEquals(youTube, selected)
-        } else {
-            assertNull(selected)
-        }
+        assertEquals(youTube, selected)
     }
 
     @Test

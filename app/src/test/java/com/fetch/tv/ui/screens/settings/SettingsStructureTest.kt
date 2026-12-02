@@ -1,6 +1,5 @@
 package com.fetch.tv.ui.screens.settings
 
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.data.local.InternalPlayerEngine
 import com.fetch.tv.data.local.PlayerSettings
 import org.junit.Assert.assertEquals
@@ -56,7 +55,7 @@ class SettingsStructureTest {
                 LayoutSection.DETAIL_PAGE,
                 LayoutSection.STREAMS
             ),
-            visibleLayoutSections(essentialMode = false, focusedPosterHasOptions = true)
+            visibleLayoutSections(essentialMode = false)
         )
     }
 
@@ -64,26 +63,8 @@ class SettingsStructureTest {
     fun `essential layout has no sections, only its flat list`() {
         assertEquals(
             emptyList<LayoutSection>(),
-            visibleLayoutSections(essentialMode = true, focusedPosterHasOptions = true)
+            visibleLayoutSections(essentialMode = true)
         )
-    }
-
-    @Test
-    fun `focused poster section is hidden when it has nothing to show`() {
-        assertFalse(
-            LayoutSection.FOCUSED_POSTER in visibleLayoutSections(essentialMode = false, focusedPosterHasOptions = false)
-        )
-    }
-
-    @Test
-    fun `focused poster has options exactly when the build plays trailers in the app`() {
-        // Expand-on-focus is no longer offered, so only the trailer rows are left in the section.
-        listOf(true, false).forEach { landscape ->
-            assertEquals(
-                AppFeaturePolicy.inAppTrailerPlaybackEnabled,
-                LayoutSettingsUiState(modernLandscapePostersEnabled = landscape).focusedPosterHasOptions()
-            )
-        }
     }
 
     // ── The drill-in tree (#896) ──

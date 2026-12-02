@@ -319,7 +319,18 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           )}
 
           {!searching && !searchError && query.trim() && results.length === 0 && visibleActions.length === 0 && (
-            <p className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>No results for "{query}".</p>
+            <div className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>
+              <p>No quick matches for "{query}".</p>
+              {/* A way on, rather than a dead end: Search looks further
+                  with filters, than these quick matches. */}
+              <button
+                type="button"
+                onClick={() => goToSearch(query.trim())}
+                className="mt-1 font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:underline"
+              >
+                Search everything for "{query.trim()}"
+              </button>
+            </div>
           )}
 
           <div id={listId} role="listbox" aria-label="Suggestions">

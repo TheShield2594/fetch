@@ -92,8 +92,9 @@ internal val desktopSettingsChanges: Map<String, (DesktopSettings) -> Any?> = ma
     "sub_libass" to { it.player.assOverride },
     // Video
     "draw_with_the_graphics_card" to { it.player.builtInGpu },
-    "audio_mpv_hwdec_title" to { it.player.hwdec },
+    "video_mpv_hwdec_title" to { it.player.hwdec },
     "picture" to { it.player.videoFit },
+    "playback_afr_mode" to { it.player.matchFrameRate },
     // Skip segments
     "playback_skip_intro" to { it.player.skipButton },
     "auto_skip_intro" to { SegmentType.INTRO in it.player.autoSkip },

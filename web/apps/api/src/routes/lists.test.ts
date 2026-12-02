@@ -15,8 +15,8 @@ const prismaMock = {
     update: vi.fn(),
     delete: vi.fn(),
   },
-  listItem: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
-  item: { upsert: vi.fn(), findMany: vi.fn() },
+  listItem: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
+  item: { upsert: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   listLink: { findFirst: vi.fn(), findUnique: vi.fn() },
   $transaction: vi.fn(),
@@ -28,6 +28,7 @@ const syncMetadata = vi.fn();
 const backfillMissingMetadata = vi.fn();
 const rememberClientMetadata = vi.fn();
 const pushTraktWatchlistChange = vi.fn();
+const pushWatchlistAddToTrackers = vi.fn();
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 vi.mock("../lib/metadata.js", () => ({
@@ -37,6 +38,9 @@ vi.mock("../lib/metadata.js", () => ({
 }));
 vi.mock("../lib/trakt-client.js", () => ({
   pushTraktWatchlistChange: (...args: unknown[]) => pushTraktWatchlistChange(...args),
+}));
+vi.mock("../lib/trackers.js", () => ({
+  pushWatchlistAddToTrackers: (...args: unknown[]) => pushWatchlistAddToTrackers(...args),
 }));
 const listLinks = {
   linkList: vi.fn(),
@@ -635,6 +639,104 @@ describe("lists routes", () => {
 
       expect(res.statusCode).toBe(404);
       expect(prismaMock.listItem.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("POST /lists/:listId/items/add", () => {
+    const items = [
+      { type: "movie", imdbId: "tt1", title: "One" },
+      { type: "series", imdbId: "tt2" },
+      { type: "movie", imdbId: "tt99" },
+    ];
+
+    it("adds the titles not yet in the list in one insert and reports them", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.listItem.findMany.mockResolvedValue([{ type: "movie", imdbId: "tt99" }]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: `/lists/${LIST_ID}/items/add`, payload: { items } });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().added).toEqual([
+        { type: "movie", imdbId: "tt1" },
+        { type: "series", imdbId: "tt2" },
+      ]);
+      expect(prismaMock.listItem.createMany).toHaveBeenCalledTimes(1);
+      expect(prismaMock.listItem.createMany).toHaveBeenCalledWith({
+        data: [
+          { listId: LIST_ID, type: "movie", imdbId: "tt1" },
+          { listId: LIST_ID, type: "series", imdbId: "tt2" },
+        ],
+        skipDuplicates: true,
+      });
+      expect(prismaMock.item.createMany).toHaveBeenCalledWith({
+        data: [
+          { type: "movie", imdbId: "tt1", title: "One" },
+          { type: "series", imdbId: "tt2" },
+        ],
+        skipDuplicates: true,
+      });
+      expect(listLinks.pushListLinkChange).toHaveBeenCalledTimes(2);
+      expect(listLinks.pushListLinkChange).toHaveBeenCalledWith(
+        LIST_ID,
+        "add",
+        { type: "series", imdbId: "tt2" },
+        expect.anything()
+      );
+    });
+
+    it("mirrors each add to Trakt and the other trackers for a watchlist", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "watchlist" }));
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+
+      await app.inject({ method: "POST", url: `/lists/${LIST_ID}/items/add`, payload: { items } });
+
+      await vi.waitFor(() => expect(pushWatchlistAddToTrackers).toHaveBeenCalledTimes(3));
+      expect(pushTraktWatchlistChange).toHaveBeenCalledWith(
+        "add",
+        { type: "series", imdbId: "tt2" },
+        expect.anything(),
+        PROFILE_ID
+      );
+      expect(listLinks.pushListLinkChange).not.toHaveBeenCalled();
+    });
+
+    it("adds nothing when every title is already there", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.listItem.findMany.mockResolvedValue(items.map(({ type, imdbId }) => ({ type, imdbId })));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: `/lists/${LIST_ID}/items/add`, payload: { items } });
+
+      expect(res.json().added).toEqual([]);
+      expect(prismaMock.listItem.createMany).not.toHaveBeenCalled();
+    });
+
+    it("caps how many titles one call can name, and refuses a bad id", async () => {
+      const app = await buildApp();
+      const tooMany = Array.from({ length: 501 }, (_, i) => ({ type: "movie", imdbId: `tt${i}` }));
+
+      const res = await app.inject({ method: "POST", url: `/lists/${LIST_ID}/items/add`, payload: { items: tooMany } });
+      expect(res.statusCode).toBe(400);
+
+      const bad = await app.inject({
+        method: "POST",
+        url: `/lists/${LIST_ID}/items/add`,
+        payload: { items: [{ type: "movie", imdbId: "not an id" }] },
+      });
+      expect(bad.statusCode).toBe(400);
+      expect(prismaMock.listItem.createMany).not.toHaveBeenCalled();
+    });
+
+    it("404s on another profile's list", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: `/lists/${LIST_ID}/items/add`, payload: { items } });
+
+      expect(res.statusCode).toBe(404);
+      expect(prismaMock.listItem.createMany).not.toHaveBeenCalled();
     });
   });
 

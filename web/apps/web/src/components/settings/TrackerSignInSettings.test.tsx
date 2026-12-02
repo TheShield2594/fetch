@@ -85,6 +85,23 @@ describe("SimklSettings", () => {
     expect(api.syncSimkl).toHaveBeenCalledWith(false);
     expect(await screen.findByRole("status")).toHaveTextContent("Brought in 2 films, 1 episode.");
   });
+
+  it("says which action failed and why, and retries it", async () => {
+    vi.mocked(api.getSimklStatus).mockResolvedValue(status({ connected: true, username: "sam" }));
+    vi.mocked(api.syncSimkl)
+      .mockRejectedValueOnce(new Error("Simkl answered 503"))
+      .mockResolvedValueOnce({ movies: 0, episodes: 0, watchlist: 0, skipped: 0, full: true });
+    const user = userEvent.setup();
+    render(<SimklSettings />);
+
+    await user.click(await screen.findByRole("button", { name: "Import everything again" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't import everything from Simkl: Simkl answered 503");
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(api.syncSimkl).toHaveBeenLastCalledWith(true));
+    expect(await screen.findByText("Nothing new on Simkl.")).toBeInTheDocument();
+  });
 });
 
 describe("trackerSummaryText", () => {

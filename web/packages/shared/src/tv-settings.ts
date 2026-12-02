@@ -1315,15 +1315,36 @@ export const readMdbListRatingSettings = (document: TvSettingsDocument): MdbList
   return { enabled: enabled === true, shown, order };
 };
 
+/**
+ * `document` with `settings` written in. Only the keys whose value changed are
+ * written: a default this page shows but nobody chose stays unset, so a merge
+ * with what a TV saved meanwhile doesn't read it as an edit made here.
+ */
 export const withMdbListRatingSettings = (
   document: TvSettingsDocument,
   settings: MdbListRatingSettings
 ): TvSettingsDocument => {
-  let next = withTvValue(document, MDBLIST_FEATURE, MDBLIST_ENABLED_KEY, { type: "boolean", value: settings.enabled });
+  const current = readMdbListRatingSettings(document);
+  let next = document;
+  if (settings.enabled !== current.enabled) {
+    next = withTvValue(next, MDBLIST_FEATURE, MDBLIST_ENABLED_KEY, { type: "boolean", value: settings.enabled });
+  }
   for (const source of MDBLIST_RATING_SOURCES) {
+    if (settings.shown[source] === current.shown[source]) continue;
     next = withTvValue(next, MDBLIST_FEATURE, mdbListShowKey(source), { type: "boolean", value: settings.shown[source] });
   }
-  return withTvValue(next, MDBLIST_FEATURE, MDBLIST_ORDER_KEY, { type: "string", value: settings.order.join(",") });
+  if (settings.order.join(",") !== current.order.join(",")) {
+    next = withTvValue(next, MDBLIST_FEATURE, MDBLIST_ORDER_KEY, { type: "string", value: settings.order.join(",") });
+  }
+  return next;
+};
+
+/** What a conflict on one of these keys is called, or undefined for a key that isn't one. */
+export const mdbListSettingLabel = (key: string): string | undefined => {
+  if (key === MDBLIST_ENABLED_KEY) return "Show MDBList ratings";
+  if (key === MDBLIST_ORDER_KEY) return "The order of the ratings";
+  const source = MDBLIST_RATING_SOURCES.find((candidate) => mdbListShowKey(candidate) === key);
+  return source ? `Whether ${MDBLIST_RATING_LABELS[source]} is shown` : undefined;
 };
 
 /** The sources a detail page shows, in the order it shows them. */

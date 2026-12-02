@@ -8,6 +8,7 @@ import { timeAgo } from "../../utils/timeAgo";
 import { StatusBadge } from "./StatusBadge";
 import { SelectField } from "../SelectField";
 import { useAccount } from "../../hooks/useAccount";
+import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 
 type Provider =
   | "openai"
@@ -130,6 +131,16 @@ function buildConfig(
   };
 }
 
+type StoredForm = { url: string; model: string; maxTokens: number; advancedJson: string };
+
+/** What the form shows with nothing configured. */
+const EMPTY_FORM: StoredForm = {
+  url: PROVIDERS[0].url,
+  model: PROVIDERS[0].model,
+  maxTokens: DEFAULT_MAX_TOKENS,
+  advancedJson: "",
+};
+
 /**
  * The settings panel for the AI provider integration: endpoint, model and key
  * fields, an advanced raw-JSON editor for the request payload, and Test, Save
@@ -173,6 +184,8 @@ export function AiSettings() {
   const [removing, setRemoving] = useState(false);
   const [lastGeneratedAt, setLastGeneratedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The form as stored, to tell an edit from what was loaded. */
+  const [stored, setStored] = useState<StoredForm>(EMPTY_FORM);
 
   useEffect(() => {
     void (async () => {
@@ -198,6 +211,12 @@ export function AiSettings() {
           setModel(cfg.payload?.model ?? "");
           setMaxTokens(cfg.payload?.max_tokens ?? DEFAULT_MAX_TOKENS);
           setAdvancedJson(JSON.stringify(res.config, null, 2));
+          setStored({
+            url: cfg.url ?? "",
+            model: cfg.payload?.model ?? "",
+            maxTokens: cfg.payload?.max_tokens ?? DEFAULT_MAX_TOKENS,
+            advancedJson: JSON.stringify(res.config, null, 2),
+          });
         }
       } catch (err) {
         setError(
@@ -292,6 +311,7 @@ export function AiSettings() {
       await api.saveAiConfig(config);
       setConfigured(true);
       setSaved(true);
+      setStored({ url, model, maxTokens, advancedJson });
       const headers = (config.headers ?? {}) as Record<string, unknown>;
       if (Object.keys(headers).some((name) => name.toLowerCase() === "authorization")) {
         // Saved: from now on it is the stored key, not one in the field.
@@ -320,6 +340,7 @@ export function AiSettings() {
       setModel(PROVIDERS[0].model);
       setMaxTokens(DEFAULT_MAX_TOKENS);
       setAdvancedJson("");
+      setStored(EMPTY_FORM);
       setLastGeneratedAt(null);
       setTestStatus(null);
       setTestMessage(null);
@@ -342,9 +363,17 @@ export function AiSettings() {
   }
 
   const activePreset = PROVIDERS.find((p) => p.id === provider);
+  // A key typed in is always an edit: a stored one is never shown back.
+  const dirty =
+    apiKey.trim() !== "" ||
+    url !== stored.url ||
+    model !== stored.model ||
+    maxTokens !== stored.maxTokens ||
+    (showAdvanced && advancedJson !== stored.advancedJson);
 
   return (
     <div className="space-y-4">
+      <UnsavedChangesGuard when={dirty} />
       <p
         className="text-sm leading-relaxed"
         style={{ color: "var(--text-dim)" }}

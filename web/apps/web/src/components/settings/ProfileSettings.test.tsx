@@ -166,6 +166,28 @@ describe("ProfileSettings editing", () => {
     expect(sheet.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
+  it("asks before closing a sheet with unsaved edits, and closes a clean one at once", async () => {
+    const user = userEvent.setup();
+    await renderSettings();
+
+    let sheet = await openSheet(user, "Alex");
+    await user.click(sheet.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Alex" })).not.toBeInTheDocument());
+
+    sheet = await openSheet(user, "Alex");
+    await user.type(sheet.getByLabelText("Name"), "andra");
+    await user.keyboard("{Escape}");
+    const ask = await screen.findByRole("alertdialog", { name: "Discard changes?" });
+    await user.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByRole("alertdialog", { name: "Discard changes?" })).not.toBeInTheDocument();
+    expect(sheet.getByLabelText("Name")).toHaveValue("Alexandra");
+
+    await user.click(sheet.getByRole("button", { name: "Close" }));
+    await user.click(await screen.findByRole("button", { name: "Discard changes" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Alex" })).not.toBeInTheDocument());
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
   it("keeps the sheet up when the save is refused", async () => {
     const user = userEvent.setup();
     updateProfile.mockRejectedValue(new Error("Name already taken"));

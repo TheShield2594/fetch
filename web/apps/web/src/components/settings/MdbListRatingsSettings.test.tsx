@@ -78,6 +78,66 @@ describe("MdbListRatingsSettings", () => {
     expect(await screen.findByText(/The TV picks this up/)).toBeInTheDocument();
   });
 
+  describe("when the TV saved first (412)", () => {
+    const withMdbList = (keys: Record<string, unknown>) => ({
+      ...STORED,
+      features: { mdblist_settings: { ...STORED.features.mdblist_settings, ...keys } },
+    });
+
+    beforeEach(() => {
+      saveTvSettings.mockRejectedValueOnce(new ApiError("changed", 412, "version_conflict"));
+    });
+
+    it("puts the edit back onto the TV's document and saves again, keeping the TV's keys", async () => {
+      await renderSettings();
+      // The TV pushed its episode queue and hid MyAnimeList.
+      getTvSettings.mockResolvedValue({
+        settings: { ...withMdbList({ mdblist_show_mal: { type: "boolean", value: false } }), episode_queue: [1] },
+        version: 7,
+        updatedAt: null,
+      });
+
+      await userEvent.click(screen.getByRole("switch", { name: "IMDb" }));
+      await userEvent.click(screen.getByRole("button", { name: /save rating settings/i }));
+
+      await waitFor(() => expect(saveTvSettings).toHaveBeenCalledTimes(2));
+      const [, document, version] = saveTvSettings.mock.calls[1]!;
+      expect(version).toBe(7);
+      expect(document.episode_queue).toEqual([1]);
+      const feature = document.features?.mdblist_settings as Record<string, { value: unknown }>;
+      expect(feature.mdblist_show_imdb?.value).toBe(false);
+      expect(feature.mdblist_show_mal?.value).toBe(false);
+      expect(await screen.findByText(/The TV picks this up/)).toBeInTheDocument();
+    });
+
+    it("asks about the order when both sides reordered, then keeps mine", async () => {
+      await renderSettings();
+      // The TV put MyAnimeList first meanwhile.
+      getTvSettings.mockResolvedValue({
+        settings: withMdbList({
+          mdblist_rating_order: { type: "string", value: "mal,imdb,trakt,tmdb,tomatoes,audience,letterboxd,metacritic" },
+        }),
+        version: 7,
+        updatedAt: null,
+      });
+
+      await userEvent.click(screen.getByRole("button", { name: "Move Trakt up" }));
+      await userEvent.click(screen.getByRole("button", { name: /save rating settings/i }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("The order of the ratings");
+      expect(saveTvSettings).toHaveBeenCalledTimes(1);
+
+      await userEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+      await waitFor(() => expect(saveTvSettings).toHaveBeenCalledTimes(2));
+      const [, document, version] = saveTvSettings.mock.calls[1]!;
+      expect(version).toBe(7);
+      expect((document.features?.mdblist_settings as Record<string, { value: unknown }>).mdblist_rating_order?.value).toBe(
+        "trakt,imdb,tmdb,tomatoes,audience,letterboxd,metacritic,mal"
+      );
+    });
+  });
+
   it("says when the profile's MDBList sign-in stands in for a key", async () => {
     vi.mocked(api.getMdbListKeyStatus).mockResolvedValue({ hasKey: false, signedIn: true });
     await renderSettings();

@@ -6,6 +6,7 @@ import { TraktSettings } from "./TraktSettings";
 const getTraktStatus = vi.fn();
 const traktDisconnect = vi.fn();
 const traktImport = vi.fn();
+const traktSync = vi.fn();
 
 vi.mock("../../api", () => ({
   api: {
@@ -13,6 +14,7 @@ vi.mock("../../api", () => ({
     getTraktOAuthUrl: () => Promise.resolve({ url: "https://trakt.tv/oauth" }),
     traktDisconnect: () => traktDisconnect(),
     traktImport: () => traktImport(),
+    traktSync: () => traktSync(),
   },
 }));
 
@@ -36,6 +38,7 @@ beforeEach(() => {
   getTraktStatus.mockReset().mockResolvedValue(connected);
   traktDisconnect.mockReset().mockResolvedValue(undefined);
   traktImport.mockReset().mockResolvedValue({ imported: {} });
+  traktSync.mockReset().mockResolvedValue({ importedWatchEvents: { movies: 0, episodes: 0 }, watchlist: { addedLocally: 0 } });
 });
 
 describe("TraktSettings", () => {
@@ -82,11 +85,46 @@ describe("TraktSettings", () => {
     render(<TraktSettings />);
     await screen.findByText("Connected");
 
-    await userEvent.click(screen.getByRole("button", { name: /run full import/i }));
-    expect(await screen.findByText("Import failed upstream")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /import everything again/i }));
+    expect(await screen.findByText(/Import failed upstream/)).toBeInTheDocument();
 
     returnToTab();
     await waitFor(() => expect(getTraktStatus).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("Import failed upstream")).toBeInTheDocument();
+    expect(screen.getByText(/Import failed upstream/)).toBeInTheDocument();
+  });
+
+  it("offers the same two actions as the other trackers, in the same words", async () => {
+    render(<TraktSettings />);
+    await screen.findByText("Connected");
+
+    expect(screen.getByRole("button", { name: "Sync now" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import everything again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /run full import/i })).not.toBeInTheDocument();
+  });
+
+  it("syncs what is new, and says what came in", async () => {
+    traktSync.mockResolvedValue({ importedWatchEvents: { movies: 2, episodes: 5 }, watchlist: { addedLocally: 1 } });
+    render(<TraktSettings />);
+    await screen.findByText("Connected");
+
+    await userEvent.click(screen.getByRole("button", { name: "Sync now" }));
+
+    expect(await screen.findByText("Brought in 2 films, 5 episodes, 1 on the Watchlist.")).toBeInTheDocument();
+    expect(traktImport).not.toHaveBeenCalled();
+  });
+
+  it("says which action failed and why, and retries it", async () => {
+    traktImport.mockRejectedValueOnce(new Error("Trakt is down for maintenance"));
+    render(<TraktSettings />);
+    await screen.findByText("Connected");
+
+    await userEvent.click(screen.getByRole("button", { name: "Import everything again" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't import everything from Trakt: Trakt is down for maintenance");
+
+    await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(traktImport).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(/Already up to date/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

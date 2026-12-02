@@ -48,10 +48,12 @@ type ListItemCursor = { type: ListItemType; imdbId: string };
 // A description is a line or two on the list's card, not a document.
 const MAX_LIST_DESCRIPTION = 280;
 
-// How many titles one bulk remove or one reorder may name. A whole-list reorder
-// names every title, so its cap is the larger of the two; a list longer than
-// that is arranged with moves (`from`), which name only the stretch that moved.
-const MAX_BULK_REMOVE = 500;
+// How many titles one bulk add, bulk remove or reorder may name. A whole-list
+// reorder names every title, so its cap is the larger; a list longer than that
+// is arranged with moves (`from`), which name only the stretch that moved. The
+// web app's Select all can pick every title of a list, so it sends a bigger
+// selection as several bulk calls of at most this many.
+const MAX_BULK_ITEMS = 500;
 const MAX_REORDER_ITEMS = 5000;
 
 // How many posters make a list's cover on the lists index (a 2×2 grid).
@@ -81,6 +83,42 @@ const parseItemRefs = (body: unknown, max: number): ListItemRef[] | string => {
     if (seen.has(key)) return `${ref.imdbId} is named more than once`;
     seen.add(key);
     refs.push(ref);
+  }
+  return refs;
+};
+
+type BulkAddRef = ListItemRef & { title?: string; poster?: string | null };
+
+// The body of a bulk add: like `parseItemRefs`, with ids normalized the way a
+// single add normalizes them and the optional name and poster a single add takes.
+const parseBulkAdd = (body: unknown): BulkAddRef[] | string => {
+  const raw = body && typeof body === "object" ? (body as { items?: unknown }).items : undefined;
+  if (!Array.isArray(raw) || raw.length === 0) return "items must be a non-empty array of { type, imdbId }";
+  if (raw.length > MAX_BULK_ITEMS) return `items can name at most ${MAX_BULK_ITEMS} titles`;
+
+  const refs: BulkAddRef[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    const { type, imdbId, title, poster } = (entry ?? {}) as Record<string, unknown>;
+    if (!Object.values(ListItemType).includes(type as ListItemType)) {
+      return "each item's type must be one of: movie, series";
+    }
+    if (typeof imdbId !== "string" || !imdbId.trim()) return "each item needs an imdbId";
+    const normalized = normalizeContentId(imdbId);
+    if (!normalized) return CONTENT_ID_ERROR;
+    if (title !== undefined && typeof title !== "string") return "title must be a string when provided";
+    if (poster !== undefined && poster !== null && typeof poster !== "string") {
+      return "poster must be a string when provided";
+    }
+    const key = `${type as string}:${normalized}`;
+    if (seen.has(key)) return `${normalized} is named more than once`;
+    seen.add(key);
+    refs.push({
+      type: type as ListItemType,
+      imdbId: normalized,
+      ...(typeof title === "string" && title.trim() ? { title: title.trim() } : {}),
+      ...(poster !== undefined ? { poster } : {}),
+    });
   }
   return refs;
 };
@@ -499,7 +537,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       if (!UUID_V4_PATTERN.test(request.params.listId)) {
         return reply.code(400).send({ error: "listId must be a valid UUID" });
       }
-      const refs = parseItemRefs(request.body, MAX_BULK_REMOVE);
+      const refs = parseItemRefs(request.body, MAX_BULK_ITEMS);
       if (typeof refs === "string") return reply.code(400).send({ error: refs });
 
       const list = await prisma.list.findFirst({
@@ -529,6 +567,80 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       }
 
       return { removed };
+    }
+  );
+
+  // Several titles into one list at once: the web app's Move to another list
+  // and the Undo after a bulk remove. Titles already in the list are skipped
+  // rather than failing the batch; the answer names the ones actually added.
+  // Each added title goes to Trakt, the other trackers or the linked list as a
+  // single add would send it, in the background.
+  app.post<{ Params: { listId: string }; Body: unknown }>(
+    "/lists/:listId/items/add",
+    async (request, reply) => {
+      if (!UUID_V4_PATTERN.test(request.params.listId)) {
+        return reply.code(400).send({ error: "listId must be a valid UUID" });
+      }
+      const refs = parseBulkAdd(request.body);
+      if (typeof refs === "string") return reply.code(400).send({ error: refs });
+
+      const list = await prisma.list.findFirst({
+        where: { id: request.params.listId, profileId: request.profileId! },
+      });
+      if (!list) return reply.code(404).send({ error: "List not found" });
+
+      const added = await prisma.$transaction(async (tx) => {
+        const present = await tx.listItem.findMany({
+          where: { listId: list.id, OR: refs.map((ref) => ({ type: ref.type, imdbId: ref.imdbId })) },
+          select: { type: true, imdbId: true },
+        });
+        const inList = new Set(present.map((item) => `${item.type}:${item.imdbId}`));
+        const fresh = refs.filter((ref) => !inList.has(`${ref.type}:${ref.imdbId}`));
+        if (fresh.length === 0) return [];
+        await tx.item.createMany({
+          data: fresh.map((ref) => ({
+            type: ref.type as ItemType,
+            imdbId: ref.imdbId,
+            ...(ref.title ? { title: ref.title } : {}),
+          })),
+          skipDuplicates: true,
+        });
+        await tx.listItem.createMany({
+          data: fresh.map((ref) => ({ listId: list.id, type: ref.type, imdbId: ref.imdbId })),
+          skipDuplicates: true,
+        });
+        return fresh;
+      });
+
+      const metadataTypeOf = (ref: ListItemRef) =>
+        (ref.type as ItemType) === ItemType.movie ? MetadataType.movie : MetadataType.series;
+      for (const ref of added) {
+        await rememberClientMetadata(ref.imdbId, metadataTypeOf(ref), { name: ref.title, poster: ref.poster });
+      }
+      // Bounded and off the response path, as a list load repairs missing metadata.
+      backfillMissingMetadata(
+        added.map((ref) => ({ imdbId: ref.imdbId, type: metadataTypeOf(ref) })),
+        request.log
+      );
+
+      const refsAdded = added.map((ref) => ({ type: ref.type, imdbId: ref.imdbId }));
+      if (list.kind === ListKind.watchlist && refsAdded.length > 0) {
+        // One at a time, as a bulk remove pushes its removals.
+        void (async () => {
+          for (const item of refsAdded) {
+            try {
+              await pushTraktWatchlistChange("add", item, request.log, list.profileId);
+              await pushWatchlistAddToTrackers(list.profileId, item, request.log);
+            } catch (err) {
+              request.log.warn({ err, imdbId: item.imdbId }, "Pushing a bulk-added title to the trackers failed");
+            }
+          }
+        })();
+      } else if (list.kind === ListKind.custom) {
+        for (const item of refsAdded) void pushListLinkChange(list.id, "add", item, request.log);
+      }
+
+      return { added: refsAdded };
     }
   );
 

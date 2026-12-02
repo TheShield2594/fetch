@@ -2,7 +2,9 @@ import { userMessage } from "../../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
-import { Link, Check, AlertCircle, Unplug } from "lucide-react";
+import { Link, Check, AlertCircle, RefreshCw, Unplug } from "lucide-react";
+import { SyncFailure } from "./SyncFailure";
+import { trackerSummaryText } from "./TrackerSignInSettings";
 import { StatusBadge } from "./StatusBadge";
 import { ConfirmReview } from "../ConfirmReview";
 import { useSettingsHealth } from "../../hooks/useSettingsHealth";
@@ -47,8 +49,12 @@ const summarizeImport = (imported: Record<string, number>): string => {
 export function TraktSettings() {
   const [status, setStatus] = useState<{ connected: boolean; configured: boolean; redirectUri?: string } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [importing, setImporting] = useState(false);
+  // The same two actions, in the same words, as Simkl and MDBList: Sync now
+  // (what a scheduled sync does) and Import everything again (#1212).
+  const [running, setRunning] = useState<"sync" | "import" | null>(null);
   const [importResult, setImportResult] = useState<string | null>(null);
+  /** Which of the two failed and why, with a Retry. */
+  const [runFailure, setRunFailure] = useState<{ action: "sync" | "import"; reason: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A failed status check is kept apart from a failed import or connection
   // action, so a refresh that succeeds only clears its own message.
@@ -121,17 +127,31 @@ export function TraktSettings() {
     }
   };
 
-  const runImport = async () => {
-    setImporting(true);
+  const run = async (action: "sync" | "import") => {
+    setRunning(action);
     setImportResult(null);
+    setRunFailure(null);
     setError(null);
     try {
-      const result = await api.traktImport();
-      setImportResult(summarizeImport(result.imported));
+      if (action === "sync") {
+        const result = await api.traktSync();
+        setImportResult(
+          trackerSummaryText("Trakt", {
+            movies: result.importedWatchEvents?.movies ?? 0,
+            episodes: result.importedWatchEvents?.episodes ?? 0,
+            watchlist: result.watchlist?.addedLocally ?? 0,
+            skipped: 0,
+            full: false,
+          })
+        );
+      } else {
+        const result = await api.traktImport();
+        setImportResult(summarizeImport(result.imported));
+      }
     } catch (err) {
-      setError(userMessage(err, "Import failed"));
+      setRunFailure({ action, reason: userMessage(err, "Trakt didn't answer. Check your connection, then retry.") });
     } finally {
-      setImporting(false);
+      setRunning(null);
     }
   };
 
@@ -173,14 +193,12 @@ export function TraktSettings() {
         )}
         {status?.connected && !confirmingDisconnect && (
           <>
-            {/* Secondary: a long, rare job, not what the panel is for. */}
-            <button
-              type="button"
-              onClick={runImport}
-              disabled={importing}
-              className="btn-secondary"
-            >
-              {importing ? <><DotSpinner size={16} /> Importing…</> : "Run full import"}
+            <button type="button" onClick={() => void run("sync")} disabled={running !== null} className="btn-secondary">
+              {running === "sync" ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Sync now
+            </button>
+            {/* A long, rare job, not what the panel is for. */}
+            <button type="button" onClick={() => void run("import")} disabled={running !== null} className="btn-secondary">
+              {running === "import" ? <><DotSpinner size={16} /> Importing…</> : "Import everything again"}
             </button>
             <button
               type="button"
@@ -188,13 +206,6 @@ export function TraktSettings() {
               className="btn-secondary hover:bg-danger/15 hover:text-danger"
             >
               <Unplug size={16} /> Disconnect
-            </button>
-            <button
-              type="button"
-              onClick={fetchStatus}
-              className="btn-secondary"
-            >
-              Refresh
             </button>
           </>
         )}
@@ -221,7 +232,8 @@ export function TraktSettings() {
 
       {status?.connected && (
         <p className="text-xs" style={{ color: "var(--text-dim)" }}>
-          A full import pulls everything Fetch can hold from Trakt: your entire watch history (every play,
+          Sync now brings in what is new since the last sync, as the scheduled sync does. Import everything again
+          pulls everything Fetch can hold from Trakt: your entire watch history (every play,
           however far back, with its own date), ratings, watchlist, collection and personal lists. It can take
           several minutes on a large library; after it finishes, scheduled syncs only fetch what is new.
         </p>
@@ -231,6 +243,15 @@ export function TraktSettings() {
         <p role="status" aria-live="polite" className="flex items-start gap-2 text-sm text-success">
           <Check size={16} className="shrink-0 mt-0.5" /> {importResult}
         </p>
+      )}
+      {runFailure && (
+        <SyncFailure
+          service="Trakt"
+          action={runFailure.action}
+          reason={runFailure.reason}
+          busy={running !== null}
+          onRetry={() => void run(runFailure.action)}
+        />
       )}
       {(error ?? statusError) && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">

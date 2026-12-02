@@ -9,6 +9,7 @@ import { ConfirmReview } from "../ConfirmReview";
 import { KICKER } from "../typography";
 import { ownAddonManifestUrl } from "../../utils/ownAddon";
 import { copyText } from "../../utils/copyText";
+import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 
 /**
  * "Change this profile's addon URL": a new key for this profile alone, for a URL
@@ -205,6 +206,8 @@ export function AddonSettings() {
   // would wipe every catalog and list from Stremio.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [enabled, setEnabled] = useState<string[]>([]);
+  /** What is stored, to tell an edit from what was loaded. */
+  const [storedEnabled, setStoredEnabled] = useState<string[]>([]);
   const [available, setAvailable] = useState<AddonCatalogOption[]>([]);
   const [availableLists, setAvailableLists] = useState<{ id: string; name: string }[]>([]);
   const [aiConfigured, setAiConfigured] = useState(false);
@@ -235,6 +238,7 @@ export function AddonSettings() {
         api.getProfiles().then((r) => r.profiles, () => null),
       ]);
       setEnabled(res.config.enabledCatalogs);
+      setStoredEnabled(res.config.enabledCatalogs);
       setAvailable(res.availableCatalogs);
       setAvailableLists(res.availableLists ?? []);
       setAiConfigured(res.aiConfigured ?? aiRes.configured);
@@ -273,6 +277,7 @@ export function AddonSettings() {
     setError(null);
     try {
       await api.updateAddonConfig(enabled);
+      setStoredEnabled(enabled);
       setSaved(true);
     } catch (err) {
       setError(userMessage(err, "Failed to save config"));
@@ -280,6 +285,8 @@ export function AddonSettings() {
       setSaving(false);
     }
   };
+
+  const dirty = [...enabled].sort().join("\n") !== [...storedEnabled].sort().join("\n");
 
   if (loading) {
     return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}><DotSpinner size={16} /> Loading configuration…</div>;
@@ -310,6 +317,7 @@ export function AddonSettings() {
 
   return (
     <div className="space-y-4">
+      <UnsavedChangesGuard when={dirty} />
       <AddonManifestUrl profileName={profileName} multiProfile={multiProfile} profileKey={profileKey} onRotated={setProfileKey} />
       {profilesFailed && (
         <div role="status" className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>

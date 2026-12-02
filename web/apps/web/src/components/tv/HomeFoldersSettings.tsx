@@ -35,6 +35,7 @@ import { ConflictNotice } from "./ConflictNotice";
 import { mergeCollections } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 import { ReorderControls, inputClass, inputStyle, labelClass, labelStyle, moveItem, rowClass, rowStyle, useDragReorder } from "./reorder";
+import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 
 /*
  * Home folders: custom rows on the TV's Home screen.
@@ -1004,6 +1005,7 @@ export function HomeFoldersSettings() {
         )}
       </div>
 
+      <UnsavedChangesGuard when={dirty} />
       {/* Sticky so the decision is always in reach of the edit that made it. */}
       <div
         className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border px-3 py-2 sm:bottom-3"

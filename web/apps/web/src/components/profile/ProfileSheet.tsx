@@ -28,6 +28,7 @@ import { SelectField } from "../SelectField";
 import { AvatarPicker, type AvatarChoice } from "./AvatarPicker";
 import { PinField } from "./PinField";
 import { ProfileBadges } from "./ProfileBadges";
+import { DiscardChangesDialog } from "../UnsavedChangesGuard";
 
 export const RATING_LABELS: Record<RatingLevel, string> = {
   ALL_AGES: "All ages (G, TV-Y, TV-G)",
@@ -741,7 +742,9 @@ export function ProfileSheet({
   const { exiting, requestClose, onExitAnimationEnd } = useExitAnimation(onClose);
   const panelRef = useFocusTrap<HTMLDivElement>();
   useScrollLock();
-  useEscapeKey(requestClose);
+  // Escape, the scrim, X and Cancel all go through `askToClose`: the kids
+  // rules are a long form, and one stray tap outside on a phone dropped it.
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const headingId = useId();
   const nameId = useId();
   const unlockId = useId();
@@ -758,6 +761,11 @@ export function ProfileSheet({
   const [unlock, setUnlock] = useState("");
 
   const dirty = !sameDraft(draft, draftOf(saved));
+  const askToClose = () => {
+    if (dirty && !saving) setConfirmingDiscard(true);
+    else requestClose();
+  };
+  useEscapeKey(askToClose);
   // Kids rules are a grown-up's to change (the API refuses a kids profile), so
   // acting as one shows them read-only.
   const parentalLocked = useProfile().profile?.parental?.isKidsProfile === true;
@@ -839,7 +847,7 @@ export function ProfileSheet({
         type="button"
         aria-hidden="true"
         tabIndex={-1}
-        onClick={requestClose}
+        onClick={askToClose}
         className={`overlay-scrim overlay-fade absolute inset-0 h-full w-full ${exiting ? "overlay-exit" : ""}`}
       />
       <div
@@ -863,7 +871,7 @@ export function ProfileSheet({
           </div>
           <button
             type="button"
-            onClick={requestClose}
+            onClick={askToClose}
             aria-label="Close"
             className="tap-target flex h-9 w-9 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             style={{ color: "var(--text-mute)" }}
@@ -1112,7 +1120,7 @@ export function ProfileSheet({
             <button type="button" onClick={() => void save()} disabled={saving || !dirty || bedtimeEmpty} className="btn-primary">
               {saving ? <DotSpinner size={15} /> : <Check size={15} />} Save changes
             </button>
-            <button type="button" onClick={requestClose} className="btn-secondary">Cancel</button>
+            <button type="button" onClick={askToClose} className="btn-secondary">Cancel</button>
           </div>
 
           <PinSection
@@ -1145,6 +1153,15 @@ export function ProfileSheet({
           />
         </div>
       </div>
+      {confirmingDiscard && (
+        <DiscardChangesDialog
+          onKeep={() => setConfirmingDiscard(false)}
+          onDiscard={() => {
+            setConfirmingDiscard(false);
+            requestClose();
+          }}
+        />
+      )}
     </div>
   );
 }

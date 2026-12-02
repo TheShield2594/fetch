@@ -19,6 +19,7 @@ vi.mock("../api", async (importOriginal) => {
       updateList: vi.fn(),
       reorderList: vi.fn(),
       removeFromListBulk: vi.fn(),
+      addToListBulk: vi.fn(),
       addToList: vi.fn(),
       removeFromList: vi.fn(),
       search: vi.fn(),
@@ -435,7 +436,7 @@ describe("ListsPage index", () => {
 
 describe("ListsPage inside a list", () => {
   const removeFromListBulk = vi.mocked(api.removeFromListBulk);
-  const addToList = vi.mocked(api.addToList);
+  const addToListBulk = vi.mocked(api.addToListBulk);
   const reorderList = vi.mocked(api.reorderList);
 
   const three = () => ({
@@ -448,9 +449,18 @@ describe("ListsPage inside a list", () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    // A list longer than one rendered page watches for its end; nothing here scrolls.
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
     getListItems.mockImplementation(async () => three());
     removeFromListBulk.mockImplementation(async (_listId, items) => ({ removed: items }));
-    addToList.mockResolvedValue(undefined as never);
+    addToListBulk.mockImplementation(async (_listId, items) => ({ added: items }));
     reorderList.mockResolvedValue(undefined as never);
   });
 
@@ -476,9 +486,46 @@ describe("ListsPage inside a list", () => {
     expect(screen.getByText("Stalker")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(addToList).toHaveBeenCalledTimes(2));
-    expect(addToList).toHaveBeenCalledWith(SCIFI.id, { type: "movie", imdbId: "tt-solaris", title: "Solaris" });
+    await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+    expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
+      { type: "movie", imdbId: "tt-solaris", title: "Solaris" },
+      { type: "movie", imdbId: "tt-mirror", title: "Mirror" },
+    ]);
     expect(await screen.findByText("Solaris")).toBeInTheDocument();
+  });
+
+  it("removes a Select all of more than 500 titles in chunks the server accepts", async () => {
+    const many = Array.from({ length: 1201 }, (_, i) => itemIn(SCIFI, `Film${i}`));
+    getListItems.mockResolvedValue({ items: many });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Film0");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("button", { name: "Select all" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+
+    await waitFor(() => expect(removeFromListBulk).toHaveBeenCalledTimes(3));
+    expect(removeFromListBulk.mock.calls.map(([, items]) => items.length)).toEqual([500, 500, 201]);
+    expect(await screen.findByText("Removed 1201 titles")).toBeInTheDocument();
+  });
+
+  it("puts back the titles whose chunk failed, and offers Undo for the rest", async () => {
+    const many = Array.from({ length: 600 }, (_, i) => itemIn(SCIFI, `Film${i}`));
+    getListItems.mockResolvedValue({ items: many });
+    removeFromListBulk
+      .mockImplementationOnce(async (_listId, items) => ({ removed: items }))
+      .mockRejectedValueOnce(new Error("slow down"));
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Film0");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("button", { name: "Select all" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+
+    expect(await screen.findByText("Removed 500 titles; couldn't remove 100 (slow down)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
   });
 
   it("puts every shown title in the selection with Select all", async () => {
@@ -506,8 +553,8 @@ describe("ListsPage inside a list", () => {
     await waitFor(() =>
       expect(removeFromListBulk).toHaveBeenCalledWith(SCIFI.id, [expect.objectContaining({ imdbId: "tt-stalker" })])
     );
-    expect(addToList).toHaveBeenCalledWith(WATCHLIST.id, { type: "movie", imdbId: "tt-stalker", title: "Stalker" });
-    expect(addToList.mock.invocationCallOrder[0]!).toBeLessThan(removeFromListBulk.mock.invocationCallOrder[0]!);
+    expect(addToListBulk).toHaveBeenCalledWith(WATCHLIST.id, [{ type: "movie", imdbId: "tt-stalker", title: "Stalker" }]);
+    expect(addToListBulk.mock.invocationCallOrder[0]!).toBeLessThan(removeFromListBulk.mock.invocationCallOrder[0]!);
     expect(await screen.findByText("Moved 1 title to Watchlist")).toBeInTheDocument();
     expect(screen.queryByText("Stalker")).not.toBeInTheDocument();
   });

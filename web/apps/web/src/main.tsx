@@ -2,6 +2,7 @@ import "./sentry";
 import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";
+import { installNavigationGuard } from "./utils/navigationGuard";
 import { App } from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { UpdatePrompt } from "./components/UpdatePrompt";
@@ -28,6 +29,10 @@ preconnectToApi(runtimeConfig.getApiBase());
 const sharedList = sharedListFromPath(window.location.pathname);
 // Its own chunk: only a shared list's link draws it, so the app's cold start doesn't carry it.
 const SharedListPage = lazy(() => import("./pages/SharedListPage").then((m) => ({ default: m.SharedListPage })));
+
+// Ahead of the router's own listener, so a Back away from unsaved edits can be
+// held for "Discard changes?" (UnsavedChangesGuard).
+installNavigationGuard();
 
 const render = () =>
   ReactDOM.createRoot(document.getElementById("root")!).render(

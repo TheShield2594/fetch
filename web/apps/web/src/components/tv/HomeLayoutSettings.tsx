@@ -8,6 +8,7 @@ import { ReorderControls, moveItem, rowClass, rowStyle, useDragReorder } from ".
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeHomeLayout } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
+import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 
 const TYPE_LABELS: Record<string, string> = { movie: "Films", series: "Shows", anime: "Anime", tv: "TV", channel: "Channels" };
 
@@ -239,6 +240,7 @@ export function HomeLayoutSettings() {
         </ul>
       )}
 
+      <UnsavedChangesGuard when={dirty} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
           {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save layout

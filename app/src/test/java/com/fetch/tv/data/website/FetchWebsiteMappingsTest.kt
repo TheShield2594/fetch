@@ -30,7 +30,8 @@ class FetchWebsiteMappingsTest {
 
         assertEquals(2, profile.id)
         assertEquals("Kid", profile.name)
-        assertEquals("#43A047", profile.avatarColorHex)
+        // An old bright colour arrives in its muted shade.
+        assertEquals("#2F6B4A", profile.avatarColorHex)
         assertEquals("fetch:panda", profile.avatarId)
         assertTrue(profile.usesPrimaryAddons)
         assertNull(profile.avatarUrl)
@@ -42,7 +43,7 @@ class FetchWebsiteMappingsTest {
 
         val profile = FetchWebsiteMappings.toUserProfile(remote().copy(avatarColorHex = null), local)
 
-        assertEquals("#8E24AA", profile.avatarColorHex)
+        assertEquals("#5B4A86", profile.avatarColorHex)
     }
 
     @Test

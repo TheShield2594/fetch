@@ -58,7 +58,8 @@ class FetchWebsiteSyncTest {
         // The website says the main profile has no PIN: the copy here goes.
         assertNull(me.pinHash)
         assertFalse(me.isLocked)
-        assertEquals("#E53935", me.colorHex)
+        // An old bright colour arrives in its muted shade.
+        assertEquals("#9A3F36", me.colorHex)
         // Locked there, with a PIN here: unlocks offline, no online check needed.
         assertEquals("kid-hash", kid.pinHash)
         assertFalse(kid.serverLocked)

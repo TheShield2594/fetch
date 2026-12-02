@@ -22,7 +22,7 @@ object FetchWebsiteMappings {
         id = remote.slot,
         name = remote.name,
         avatarColorHex = (remote.avatarColorHex ?: local?.avatarColorHex)
-            ?.let(com.fetch.tv.domain.model::profileAvatarColor)
+            ?.let { com.fetch.tv.domain.model.profileAvatarColor(it) }
             ?: PROFILE_AVATAR_COLORS[(remote.slot - 1).mod(PROFILE_AVATAR_COLORS.size)],
         usesPrimaryAddons = remote.usesPrimaryAddons,
         avatarId = remote.avatarId,

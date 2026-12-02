@@ -3,21 +3,14 @@ package com.fetch.tv.ui.screens.settings
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -30,6 +23,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fetch.tv.R
+import com.fetch.tv.data.local.LayoutResetGroup
 import com.fetch.tv.ui.screens.addon.QrCodeOverlay
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 
@@ -42,10 +36,7 @@ fun LayoutSettingsContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val streamBadgeUiState by viewModel.streamBadgeUiState.collectAsStateWithLifecycle()
     val customPosterQrState by viewModel.customPosterQrState.collectAsStateWithLifecycle()
-    val sections = visibleLayoutSections(
-        essentialMode = essentialMode,
-        focusedPosterHasOptions = uiState.focusedPosterHasOptions()
-    )
+    val sections = visibleLayoutSections(essentialMode = essentialMode)
     // The rows that open the QR views: focus goes back to them when a view closes.
     val streamBadgeConfigureFocusRequester = remember { FocusRequester() }
     val customPosterConfigureFocusRequester = remember { FocusRequester() }
@@ -128,6 +119,7 @@ fun LayoutSettingsContent(
                     customPosterConfigureFocusRequester = customPosterConfigureFocusRequester,
                     viewModel = viewModel
                 )
+                LayoutSectionResetButton(section, viewModel)
             }
         }
     }
@@ -180,9 +172,23 @@ private fun LayoutSectionContent(
         LayoutSection.HOME_LAYOUT -> LayoutHomeLayoutSection(uiState, onEvent)
         LayoutSection.HOME_CONTENT -> LayoutHomeContentSection(uiState, onEvent)
         LayoutSection.SIDEBAR -> LayoutSidebarSection(uiState, onEvent)
-        LayoutSection.CONTINUE_WATCHING -> LayoutContinueWatchingSection(uiState, onEvent)
+        LayoutSection.CONTINUE_WATCHING -> SettingsPreviewSample(
+            sample = {
+                ContinueWatchingCardSample(
+                    cardStyle = uiState.continueWatchingCardStyle,
+                    widthDp = uiState.posterCardWidthDp,
+                    heightDp = uiState.posterCardHeightDp,
+                    cornerRadiusDp = uiState.posterCardCornerRadiusDp,
+                    useEpisodeThumbnails = uiState.useEpisodeThumbnailsInCw
+                )
+            }
+        ) {
+            LayoutContinueWatchingSection(uiState, onEvent)
+        }
         LayoutSection.FOCUSED_POSTER -> LayoutFocusedPosterSection(uiState, onEvent)
-        LayoutSection.POSTER_CARD -> LayoutPosterCardSection(uiState, onEvent)
+        LayoutSection.POSTER_CARD -> SettingsPreviewSample(sample = { PosterCardSample(uiState) }) {
+            LayoutPosterCardSection(uiState, onEvent)
+        }
         LayoutSection.CUSTOM_POSTERS -> LayoutCustomPosterSection(
             uiState = uiState,
             onEvent = onEvent,
@@ -200,6 +206,36 @@ private fun LayoutSectionContent(
             configureFocusRequester = streamBadgeConfigureFocusRequester
         )
     }
+}
+
+/** What a Layout sub-page's "Reset to default" puts back (#900); null where the page has its own. */
+internal val LayoutSection.resetGroup: LayoutResetGroup?
+    get() = when (this) {
+        LayoutSection.HOME_LAYOUT -> LayoutResetGroup.HOME_LAYOUT
+        LayoutSection.HOME_CONTENT -> LayoutResetGroup.HOME_CONTENT
+        LayoutSection.SIDEBAR -> LayoutResetGroup.SIDEBAR
+        LayoutSection.CONTINUE_WATCHING -> LayoutResetGroup.CONTINUE_WATCHING
+        LayoutSection.FOCUSED_POSTER -> LayoutResetGroup.FOCUSED_POSTER
+        LayoutSection.DETAIL_PAGE -> LayoutResetGroup.DETAIL_PAGE
+        // Poster card has its own reset, Custom posters its Clear, and Streams a reset of its own
+        // store below.
+        LayoutSection.POSTER_CARD, LayoutSection.CUSTOM_POSTERS, LayoutSection.STREAMS -> null
+    }
+
+/** "Reset to default" at the foot of a Layout sub-page: asks first, then puts back the rows above it. */
+@Composable
+private fun LayoutSectionResetButton(section: LayoutSection, viewModel: LayoutSettingsViewModel) {
+    val group = section.resetGroup
+    val onConfirm: () -> Unit = when {
+        group != null -> { { viewModel.onEvent(LayoutSettingsEvent.ResetToDefaults(group)) } }
+        section == LayoutSection.STREAMS -> viewModel::resetStreamBadgeDisplay
+        else -> return
+    }
+    SettingsResetButton(
+        text = stringResource(R.string.playback_reset_to_default),
+        confirmTitle = stringResource(R.string.playback_reset_to_default),
+        onConfirm = onConfirm
+    )
 }
 
 @Composable

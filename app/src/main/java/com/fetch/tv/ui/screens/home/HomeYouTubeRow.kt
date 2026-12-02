@@ -2,7 +2,6 @@ package com.fetch.tv.ui.screens.home
 
 import android.os.SystemClock
 import android.util.Log
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.core.parental.ParentalControls
 import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.data.local.YouTubeAuthDataStore
@@ -47,11 +46,10 @@ internal const val YOUTUBE_HOME_ROW_FAILURE_TTL_MS = 60L * 1000L
  * as they don't get the YouTube screen it opens.
  */
 internal fun youTubeHomeRowAllowed(
-    youTubeInBuild: Boolean,
     rowEnabled: Boolean,
     signedIn: Boolean,
     restrictedProfile: Boolean
-): Boolean = youTubeInBuild && rowEnabled && signedIn && !restrictedProfile
+): Boolean = rowEnabled && signedIn && !restrictedProfile
 
 /** The videos the row shows from [page]: what [filter] leaves, each once, at most [max]. */
 internal fun youTubeHomeRowVideos(
@@ -120,7 +118,6 @@ class HomeYouTubeRow @Inject constructor(
     ) { rowEnabled, (signedIn, pageId), restricted, profileId ->
         Gate(
             show = youTubeHomeRowAllowed(
-                youTubeInBuild = AppFeaturePolicy.youTubeSectionEnabled,
                 rowEnabled = rowEnabled,
                 signedIn = signedIn,
                 restrictedProfile = restricted

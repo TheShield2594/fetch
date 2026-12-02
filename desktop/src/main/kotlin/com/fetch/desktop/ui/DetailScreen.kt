@@ -834,7 +834,7 @@ private fun EpisodeCard(video: Video, selected: Boolean, watched: Boolean, progr
                     model = video.thumbnail,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    // "Blur Unwatched Episodes", against spoilers.
+                    // "Blur unwatched episodes", against spoilers.
                     modifier = Modifier.fillMaxSize().then(if (layout.blurUnwatchedEpisodes && !watched) Modifier.blur(18.dp) else Modifier)
                 )
             }

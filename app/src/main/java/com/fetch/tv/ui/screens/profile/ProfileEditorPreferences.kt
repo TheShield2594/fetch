@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.fetch.tv.R
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.data.local.AVAILABLE_SUBTITLE_LANGUAGES
 import com.fetch.tv.data.local.AudioLanguageOption
 import com.fetch.tv.data.local.PlayerSettings
@@ -86,17 +85,15 @@ internal fun ProfileEditorPreferencesPanel(
             },
             enabled = preferences != null
         )
-        if (AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
-            SettingsToggleRow(
-                title = stringResource(R.string.profile_preferences_home_trailers),
-                subtitle = stringResource(R.string.profile_preferences_home_trailers_sub),
-                checked = preferences?.autoplayHomeTrailers == true,
-                onToggle = {
-                    preferences?.let { onPreferencesChange(it.copy(autoplayHomeTrailers = !it.autoplayHomeTrailers)) }
-                },
-                enabled = preferences != null
-            )
-        }
+        SettingsToggleRow(
+            title = stringResource(R.string.profile_preferences_home_trailers),
+            subtitle = stringResource(R.string.profile_preferences_home_trailers_sub),
+            checked = preferences?.autoplayHomeTrailers == true,
+            onToggle = {
+                preferences?.let { onPreferencesChange(it.copy(autoplayHomeTrailers = !it.autoplayHomeTrailers)) }
+            },
+            enabled = preferences != null
+        )
     }
 
     if (showAudioDialog && preferences != null) {

@@ -326,7 +326,6 @@
 <string name="appearance_app_icon_picker_title">Scegli icona e banner dell\'app</string>
 <string name="appearance_app_icon_picker_subtitle">Ogni stile include un\'icona quadrata e un banner TV coordinati</string>
 <string name="appearance_app_icon_confirmation_title">Cambiare icona dell\'app?</string>
-<string name="appearance_app_icon_confirmation_message">Passando a %1$s Fetch verrà chiuso. Il banner TV potrebbe richiedere un riavvio del dispositivo prima di aggiornarsi. Seleziona OK per continuare.</string>
 <string name="appearance_app_icon_change_failed">Impossibile cambiare icona e banner. Riprova.</string>
 <string name="appearance_app_icon_original">Originale</string>
 <string name="appearance_app_icon_arctic_blue">Blu artico</string>
@@ -377,11 +376,9 @@
 <string name="licenses_attributions_libmpv_body">Utilizzato come motore di riproduzione Android. Il wrapper libmpv-android è distribuito sotto licenza MIT; mpv/libmpv e i componenti nativi inclusi mantengono i termini di licenza originali.</string>
 
     <!-- SettingsScreen categories -->
-<string name="settings_experience">Esperienza</string>
 <string name="settings_account">Account</string>
 <string name="settings_profiles">Profili</string>
 <string name="settings_layout">Aspetto</string>
-<string name="settings_content_discovery">Contenuti e scoperta</string>
 <string name="settings_content_discovery_subtitle">Add-on, cataloghi e sorgenti di scoperta</string>
 <string name="settings_content_discovery_addons_subtitle">Gestisci add-on, ordine dei cataloghi e cartelle della Home</string>
 <string name="settings_playback">Riproduzione</string>
@@ -467,8 +464,6 @@
 <string name="settings_debug">Debug</string>
 <string name="settings_account_section_subtitle">Stato dell\'account e della sincronizzazione</string>
 
-<string name="playback_title">Impostazioni di riproduzione</string>
-<string name="playback_subtitle">Configura le opzioni di riproduzione video e dei sottotitoli</string>
 <string name="cd_decrease_setting">Diminuisci %1$s</string>
 <string name="cd_increase_setting">Aumenta %1$s</string>
 <string name="cd_seek_bar">Barra di avanzamento</string>
@@ -576,12 +571,12 @@
 <string name="dv7_mode_off_desc">Passa DV7 invariato. Può dare problemi su hardware che non supporta DV Profile 7.</string>
 <string name="dv7_mode_strip_dv">Rimuovi sempre DV</string>
 <string name="dv7_mode_strip_dv_desc">Rimuove il layer RPU Dolby Vision da tutti i flussi.</string>
-<string name="audio_dv5_to_dv81_title">Converti DV5 in DV8.1</string>
-<string name="audio_dv5_to_dv81_sub">Segnala i flussi Profile 5 come Profile 8.1 per l\'output compatibile HDR10. Utile sui dispositivi che non hanno un decoder DV5 nativo.</string>
-<string name="audio_strip_hdr10plus_title">Rimuovi metadati HDR10+</string>
-<string name="audio_strip_hdr10plus_sub">Rimuove i metadati dinamici HDR10+ dai flussi. Quando è attivo anche Converti in DV8.1, la rimozione avviene dopo la conversione.</string>
-<string name="audio_dv7_preserve_mapping_title">Mantieni il mapping DV (DV7 in DV8.1)</string>
-<string name="audio_dv7_preserve_mapping_sub">Mantiene il tone-mapping originale voluto dal creatore, al costo di un po\' più di elaborazione per frame.</string>
+<string name="video_dv5_to_dv81_title">Converti DV5 in DV8.1</string>
+<string name="video_dv5_to_dv81_sub">Segnala i flussi Profile 5 come Profile 8.1 per l\'output compatibile HDR10. Utile sui dispositivi che non hanno un decoder DV5 nativo.</string>
+<string name="video_strip_hdr10plus_title">Rimuovi metadati HDR10+</string>
+<string name="video_strip_hdr10plus_sub">Rimuove i metadati dinamici HDR10+ dai flussi. Quando è attivo anche Converti in DV8.1, la rimozione avviene dopo la conversione.</string>
+<string name="video_dv7_preserve_mapping_title">Mantieni il mapping DV (DV7 in DV8.1)</string>
+<string name="video_dv7_preserve_mapping_sub">Mantiene il tone-mapping originale voluto dal creatore, al costo di un po\' più di elaborazione per frame.</string>
 <string name="dv7_libdovi_mode_caption">Modalità di conversione (selezionata automaticamente; non modificarla salvo diversa indicazione). Scegline una per forzarla; \"Nessuna\" usa la modalità automatica. È attiva solo quando \"Gestione DV7\" è impostata su \"Converti in DV8.1\".</string>
 <string name="dv7_libdovi_mode_row_title">Modalità di conversione</string>
 <string name="dv7_libdovi_mode_none_sub">Nessuna sovrascrittura. Usa la modalità di conversione selezionata automaticamente.</string>
@@ -595,18 +590,18 @@
 <string name="dv7_libdovi_mode_3_sub">Converte gli stream del profilo 5 (DV5) al profilo 8.1. È la stessa conversione dell\'opzione \"Converti DV5 in DV8.1\".</string>
 <string name="dv7_libdovi_mode_4_title">Modalità 4 — 8.4 (statico)</string>
 <string name="dv7_libdovi_mode_4_sub">Converte al profilo statico 8.4.</string>
-<string name="audio_mpv_hwdec_title">Decodifica Hardware (Solo MPV)</string>
-<string name="audio_mpv_hwdec_dialog_subtitle">Seleziona come libmpv deve utilizzare i decoder hardware.</string>
-<string name="audio_mpv_hwdec_legacy_direct_copy">Legacy (diretto -> copia)</string>
-<string name="audio_mpv_hwdec_legacy_direct_copy_desc">Comportamento predefinito precedente: prova prima l\'hardware diretto, poi il copy-back.</string>
-<string name="audio_mpv_hwdec_auto_safe">Automatico (auto-safe)</string>
-<string name="audio_mpv_hwdec_auto_safe_desc">Modalità automatica più sicura con fallback in caso di errore di alcuni decoder hardware.</string>
-<string name="audio_mpv_hwdec_hardware_copy">Hardware (copia) (mediacodec-copy)</string>
-<string name="audio_mpv_hwdec_hardware_copy_desc">Usa la decodifica hardware con copy-back nella memoria software.</string>
-<string name="audio_mpv_hwdec_hardware_direct">Hardware (diretto) (mediacodec)</string>
-<string name="audio_mpv_hwdec_hardware_direct_desc">Usa la decodifica hardware diretta. Percorso più veloce su dispositivi compatibili.</string>
-<string name="audio_mpv_hwdec_disabled">Disattivata (no)</string>
-<string name="audio_mpv_hwdec_disabled_desc">Disabilita la decodifica hardware e utilizza solo quella software.</string>
+<string name="video_mpv_hwdec_title">Decodifica Hardware (Solo MPV)</string>
+<string name="video_mpv_hwdec_dialog_subtitle">Seleziona come libmpv deve utilizzare i decoder hardware.</string>
+<string name="video_mpv_hwdec_legacy_direct_copy">Legacy (diretto -> copia)</string>
+<string name="video_mpv_hwdec_legacy_direct_copy_desc">Comportamento predefinito precedente: prova prima l\'hardware diretto, poi il copy-back.</string>
+<string name="video_mpv_hwdec_auto_safe">Automatico (auto-safe)</string>
+<string name="video_mpv_hwdec_auto_safe_desc">Modalità automatica più sicura con fallback in caso di errore di alcuni decoder hardware.</string>
+<string name="video_mpv_hwdec_hardware_copy">Hardware (copia) (mediacodec-copy)</string>
+<string name="video_mpv_hwdec_hardware_copy_desc">Usa la decodifica hardware con copy-back nella memoria software.</string>
+<string name="video_mpv_hwdec_hardware_direct">Hardware (diretto) (mediacodec)</string>
+<string name="video_mpv_hwdec_hardware_direct_desc">Usa la decodifica hardware diretta. Percorso più veloce su dispositivi compatibili.</string>
+<string name="video_mpv_hwdec_disabled">Disattivata (no)</string>
+<string name="video_mpv_hwdec_disabled_desc">Disabilita la decodifica hardware e utilizza solo quella software.</string>
 <string name="audio_decoder_device_only_desc">Usa solo i decoder hardware integrati. Massima compatibilità, ma potrebbe non supportare tutti i formati.</string>
 <string name="audio_decoder_prefer_device_desc">Usa i decoder hardware quando disponibili, altrimenti passa a FFmpeg. Consigliato per la maggior parte dei dispositivi.</string>
 <string name="audio_decoder_prefer_app_desc">Usa i decoder FFmpeg quando disponibili. Migliore supporto ai formati ma maggiore utilizzo della CPU.</string>
@@ -961,7 +956,6 @@
 <string name="profile_avatar_focus_hint">Seleziona un avatar per vedere il suo nome</string>
 <string name="profile_avatar_category_all">Tutto</string>
 <string name="profile_add_new">Aggiungi profilo</string>
-<string name="profile_cancel">Annulla</string>
 <string name="profile_save">Salva</string>
 <string name="profile_copy_settings_label">Copia impostazioni</string>
 <string name="profile_copy_settings_setup_title">Impostazioni profilo</string>
@@ -975,7 +969,6 @@
 <string name="profile_copy_settings_from">Copia da</string>
 <string name="profile_copy_settings_action">Copia impostazioni</string>
 <string name="profile_copy_settings_copying">Copia in corso\u2026</string>
-<string name="profile_copy_settings_apply">Applica</string>
 <string name="profile_copy_settings_credentials_off">Chiavi API: non copiare</string>
 <string name="profile_copy_settings_credentials_on">Chiavi API: copia quelle mancanti</string>
 <string name="profile_copy_settings_details">Le chiavi API esistenti vengono mantenute. OAuth, addon, layout home, PIN, cronologia, libreria, download e impostazioni specifiche del dispositivo restano invariati.</string>
@@ -2276,8 +2269,8 @@
     <string name="skip_to_post_credits">Vai alla scena dopo i titoli di coda</string>
     <string name="playback_true_black_letterbox">Bande nere pure</string>
     <string name="playback_true_black_letterbox_sub">Lascia senza colore le bande attorno all\'immagine per mantenerle nere in HDR. Disattiva questa opzione se sulle bande compare una linea chiara.</string>
-    <string name="audio_mpv_hi10p_gnext_sw_title">Decodifica software G-NEXT di ripiego per Hi10P (solo MPV)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Usa la decodifica software G-NEXT quando i dettagli del flusso indicano H.264 Hi10P. È disattivata per impostazione predefinita; attivala solo se la riproduzione Hi10P si blocca o non riesce.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Decodifica software G-NEXT di ripiego per Hi10P (solo MPV)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Usa la decodifica software G-NEXT quando i dettagli del flusso indicano H.264 Hi10P. È disattivata per impostazione predefinita; attivala solo se la riproduzione Hi10P si blocca o non riesce.</string>
     <string name="autoplay_preload_next_episode">Precarica le sorgenti del prossimo episodio</string>
     <string name="autoplay_preload_next_episode_sub">Avvia la ricerca delle sorgenti in background prima che compaia il pulsante per l\'episodio successivo.</string>
     <string name="layout_section_sidebar">Barra laterale e navigazione</string>

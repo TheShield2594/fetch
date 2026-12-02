@@ -151,6 +151,12 @@ val AVAILABLE_TMDB_LANGUAGES = AVAILABLE_SUBTITLE_LANGUAGES + listOf(
 enum class SubtitleMode { AUTO, OFF, ON }
 
 /**
+ * The rows of one playback settings page, for its "Reset to default" (#900): each puts back exactly
+ * the values its page shows. Buffer and network have their own resets, which keep the disk cache.
+ */
+enum class PlayerSettingsGroup { PLAYER_INTERFACE, SKIP_SEGMENTS, AUDIO, SUBTITLES, VIDEO, UP_NEXT, STREAM_SELECTION }
+
+/**
  * Whether auto-selection should show only forced subtitles when the audio is in a language the
  * viewer reads. Auto and Off both follow the "Use forced subtitles" setting (Off then goes no
  * further, so with that setting off it shows nothing); On never does.
@@ -592,8 +598,17 @@ enum class PlayerPreference {
 
 enum class InternalPlayerEngine {
     EXOPLAYER,
-    MVP_PLAYER,
-    AUTO
+    MPV_PLAYER,
+    AUTO;
+
+    companion object {
+        /**
+         * The engine a stored name stands for. mpv used to be stored as "MVP_PLAYER", the enum's
+         * old misspelt name (#888), so that is still read as [MPV_PLAYER].
+         */
+        fun fromStoredName(name: String): InternalPlayerEngine? =
+            if (name == "MVP_PLAYER") MPV_PLAYER else entries.firstOrNull { it.name == name }
+    }
 }
 
 enum class LibassRenderType {
@@ -1134,9 +1149,9 @@ class PlayerSettingsDataStore @Inject constructor(
                 playerPreference = prefs[playerPreferenceKey]?.let {
                     runCatching { PlayerPreference.valueOf(it) }.getOrDefault(PlayerPreference.INTERNAL)
                 } ?: PlayerPreference.INTERNAL,
-                internalPlayerEngine = prefs[internalPlayerEngineKey]?.let {
-                    runCatching { InternalPlayerEngine.valueOf(it) }.getOrDefault(InternalPlayerEngine.EXOPLAYER)
-                } ?: InternalPlayerEngine.EXOPLAYER,
+                internalPlayerEngine = prefs[internalPlayerEngineKey]
+                    ?.let(InternalPlayerEngine::fromStoredName)
+                    ?: InternalPlayerEngine.EXOPLAYER,
                 autoSwitchInternalPlayerOnError = prefs[autoSwitchInternalPlayerOnErrorKey] ?: false,
                 useLibass = prefs[useLibassKey] ?: true,
                 libassRenderType = prefs[libassRenderTypeKey]?.let {
@@ -2057,6 +2072,54 @@ class PlayerSettingsDataStore @Inject constructor(
             // Only the rows above the button, as its confirmation says: the Disk Cache rows sit
             // below it and keep their values.
         }
+    }
+
+    /**
+     * Puts [group]'s rows back to what a new profile gets, by forgetting the stored values: each
+     * read falls back to its default, the device-dependent ones (refresh-rate matching) included.
+     */
+    suspend fun resetToDefaults(group: PlayerSettingsGroup) {
+        val keys: List<Preferences.Key<*>> = when (group) {
+            PlayerSettingsGroup.PLAYER_INTERFACE -> listOf(
+                loadingOverlayEnabledKey, showPlayerLoadingStatusKey, pauseOverlayEnabledKey, osdClockEnabledKey,
+                seekThumbnailsEnabledKey, seekBackSecondsKey, seekForwardSecondsKey, seekFeedbackLingerMsKey,
+                pauseOverlayDelaySecondsKey, controlsAutoHideSecondsKey
+            )
+            PlayerSettingsGroup.SKIP_SEGMENTS -> listOf(skipIntroEnabledKey, parentalGuideEnabledKey, autoSkipSegmentTypesKey)
+            PlayerSettingsGroup.AUDIO -> listOf(
+                preferredAudioLanguageKey, secondaryPreferredAudioLanguageKey, decoderPriorityKey, downmixEnabledKey,
+                audioOutputChannelsKey, maintainOriginalAudioOnDownmixKey, downmixNormalizationEnabledLegacyKey,
+                tunnelingEnabledKey, forceOpticalPassthroughKey, skipSilenceKey, rememberAudioDelayPerDeviceKey,
+                nightModeEnabledKey
+            )
+            PlayerSettingsGroup.SUBTITLES -> listOf(
+                subtitleModeKey, subtitlePreferredLanguageKey, subtitleSecondaryLanguageKey, subtitleUseForcedSubtitlesKey,
+                subtitleShowOnlyPreferredLanguagesKey, subtitleStripSdhKey, subtitleSizeKey, subtitleVerticalOffsetKey,
+                subtitleBoldKey, subtitleTextColorKey, subtitleBackgroundColorKey, subtitleOutlineEnabledKey,
+                subtitleUseSystemCaptionStyleKey, subtitleOutlineColorKey, subtitleHdrStyleEnabledKey,
+                subtitleHdrTextColorKey, subtitleHdrBrightnessKey, useLibassKey, libassRenderTypeKey
+            )
+            PlayerSettingsGroup.VIDEO -> listOf(
+                frameRateMatchingKey, frameRateMatchingModeKey, resolutionMatchingEnabledKey, dv5ToDv81EnabledKey,
+                dv7ToDv81PreserveMappingEnabledKey, dv7HandlingModeKey, legacyMapDv7ToHevcKey, stripHdr10PlusSeiKey,
+                mpvHardwareDecodeModeKey, mpvHi10pGnextSoftwareFallbackEnabledKey
+            )
+            PlayerSettingsGroup.UP_NEXT -> listOf(
+                postPlayRecommendationsEnabledKey, postPlayMovieThresholdPercentKey, streamAutoPlayNextEpisodeEnabledKey,
+                streamAutoPlayNextEpisodeFallbackEnabledKey, streamAutoPlayPreferBingeGroupForNextEpisodeKey,
+                streamAutoPlayReuseBingeGroupKey, stillWatchingEnabledKey, stillWatchingEpisodeThresholdKey,
+                autoPlayCountdownSecondsKey, nextEpisodeThresholdModeKey, nextEpisodeThresholdPercentKey,
+                nextEpisodeThresholdMinutesBeforeEndKey, nextEpisodeThresholdPercentLegacyKey,
+                nextEpisodeThresholdMinutesBeforeEndLegacyKey
+            )
+            PlayerSettingsGroup.STREAM_SELECTION -> listOf(
+                streamAutoPlayModeKey, streamRankingRulesKey, streamAutoPlaySelectedAddonsKey, streamAutoPlayRegexKey,
+                streamAutoPlayTimeoutSecondsKey, preloadNextEpisodeSourcesKey, streamReuseLastLinkEnabledKey,
+                streamReuseLastLinkCacheHoursKey, bestMatchPreviewEnabledKey, readyCheckEnabledKey,
+                streamAutoPlayStartEarlyKey, streamAutoPlayNextSourceOnFailureKey
+            )
+        }
+        migratedStore(profileManager.currentProfileId()).edit { prefs -> keys.forEach { prefs.remove(it) } }
     }
 
     suspend fun resetNetworkSettingsToDefaults() {

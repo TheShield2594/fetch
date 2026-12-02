@@ -44,6 +44,32 @@ class PickerOrderingTest {
     }
 
     @Test
+    fun `recent picks follow the current and device rows, at most three, each once`() {
+        val order = pinnedLanguageOrder(
+            codes,
+            selected = "fr",
+            deviceLanguage = "de",
+            recent = listOf("fr", "PT", "xx", "ar", "en", "pt-br")
+        )
+        // fr is already the pick and xx isn't offered here; pt-br is past the limit of three.
+        assertEquals(listOf("fr", "de", "pt", "ar", "en", "pt-br"), order.codes)
+        assertEquals(5, order.pinned)
+        assertEquals("de", order.device)
+    }
+
+    @Test
+    fun `a device language that is the pick is not called the device's`() {
+        assertNull(pinnedLanguageOrder(codes, selected = "de", deviceLanguage = "de").device)
+    }
+
+    @Test
+    fun `a pick moves to the front of the recent languages`() {
+        assertEquals(listOf("de", "fr"), recentLanguagesAfterPick(listOf("fr"), "de"))
+        assertEquals(listOf("fr", "de"), recentLanguagesAfterPick(listOf("de", "FR"), "fr"))
+        assertEquals(MAX_RECENT_LANGUAGES + 2, recentLanguagesAfterPick(listOf("a", "b", "c", "d", "e", "f"), "g").size)
+    }
+
+    @Test
     fun `letter jump moves between first rows of each letter`() {
         // None, a pinned row, then A A B C C.
         val letters = listOf(null, null, 'A', 'A', 'B', 'C', 'C')

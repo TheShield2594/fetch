@@ -1,6 +1,7 @@
 package com.fetch.tv.updater
 
 import com.fetch.tv.BuildConfig
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.remote.api.GitHubReleaseApi
 import com.fetch.tv.updater.model.AppUpdate
 import javax.inject.Inject
@@ -13,6 +14,20 @@ internal class NoEligibleUpdateException(channel: UpdateChannel) :
 class UpdateRepository @Inject constructor(
     private val gitHubReleaseApi: GitHubReleaseApi
 ) {
+
+    /**
+     * The release notes of the version installed now (#902), from its release, tagged
+     * v<versionName>. Blank notes come back as an empty string.
+     */
+    suspend fun installedReleaseNotes(versionName: String = BuildConfig.VERSION_NAME): Result<String> = runSuspendCatching {
+        val response = gitHubReleaseApi.getReleaseByTag(
+            owner = BuildConfig.GITHUB_OWNER,
+            repo = BuildConfig.GITHUB_REPO,
+            tag = installedReleaseTag(versionName)
+        )
+        if (!response.isSuccessful) error("GitHub API error: ${response.code()}")
+        response.body()?.body.orEmpty()
+    }
 
     suspend fun getLatestUpdate(channel: UpdateChannel): Result<AppUpdate> {
         return runCatching {
@@ -61,3 +76,6 @@ class UpdateRepository @Inject constructor(
         }
     }
 }
+
+/** The release tag of [versionName]: releases are tagged v<versionName> (see release.yml). */
+internal fun installedReleaseTag(versionName: String): String = "v" + VersionUtils.normalize(versionName)

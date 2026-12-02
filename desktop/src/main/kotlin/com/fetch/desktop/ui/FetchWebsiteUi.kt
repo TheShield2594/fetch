@@ -34,8 +34,6 @@ import com.fetch.desktop.website.FetchWebsiteState
 import com.fetch.desktop.website.WebsitePairing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 /** A code in large monospaced letters on a tinted panel, as the TV shows pairing and sync codes. */
 @Composable
@@ -54,7 +52,7 @@ private fun BigCode(code: String) {
 /**
  * Settings › Account › Fetch website, as on TV: pair this computer with a Fetch website by a
  * code (and a QR code of the website's confirm page) confirmed there; then lists made on the
- * website can be collection sources. Sign out keeps everything here as it is.
+ * website can be collection sources. Disconnecting keeps everything here as it is.
  */
 @Composable
 fun FetchWebsiteSection(state: AppState, firstFocus: androidx.compose.ui.focus.FocusRequester? = null) {
@@ -62,46 +60,34 @@ fun FetchWebsiteSection(state: AppState, firstFocus: androidx.compose.ui.focus.F
     LaunchedEffect(Unit) { website.checkSession() }
     val session = website.session
     SettingsSection("Fetch website") {
+        if (session != null) {
+            // Who, when it last synced, Sync now and Disconnect, as every account (#900).
+            ConnectedAccountRow(
+                "Fetch website",
+                who = session.deviceName + " · " + session.serverUrl,
+                lastSyncedAt = state.accountSyncedAt,
+                syncing = state.accountSyncing,
+                syncError = state.accountSyncError,
+                onSyncNow = state::syncAccount,
+                onDisconnect = {
+                    website.cancelPairing()
+                    website.signOut()
+                },
+                detail = "Profiles, addons, settings, Home rows and Home folders sync with the website, as on TV. " +
+                    "Lists made on the website can be added to folder rows (Home › Home folders › Website list)."
+            )
+            return@SettingsSection
+        }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(20.dp)) {
             if (website.file.signedOutByWebsite && session == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        tr("This computer was signed out from the Fetch website. Sign in again to show its lists here."),
+                        tr("This computer was disconnected from the Fetch website. Pair it again to show its lists here."),
                         color = FetchPalette.Error,
                         modifier = Modifier.weight(1f)
                     )
                     SecondaryButton("Dismiss", onClick = website::dismissSignedOutNotice)
                 }
-            }
-            if (session != null) {
-                Text(tr("Signed in as %1\$s", session.deviceName) + " · " + session.serverUrl, color = FetchPalette.TextPrimary)
-                Text(
-                    tr(
-                        "Profiles, addons, settings, Home rows and Home folders sync with the website, as on TV. " +
-                            "Lists made on the website can be added to folder rows (Content & Discovery › Home folders › Website list)."
-                    ),
-                    color = FetchPalette.TextSecondary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SecondaryButton("Sync now", enabled = !state.accountSyncing, onClick = state::syncAccount)
-                    SecondaryButton("Sign out", onClick = {
-                        website.cancelPairing()
-                        website.signOut()
-                    })
-                    if (state.accountSyncing) CircularProgressIndicator(Modifier.size(20.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
-                }
-                val error = state.accountSyncError
-                val syncedAt = state.accountSyncedAt
-                when {
-                    state.accountSyncing -> Text(tr("Syncing…"), color = FetchPalette.TextMuted)
-                    error != null -> Text(tr("The last sync failed: %1\$s", error), color = FetchPalette.Error)
-                    syncedAt != null -> Text(
-                        tr("Last synced %1\$s", DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(syncedAt))),
-                        color = FetchPalette.TextMuted
-                    )
-                    else -> Text(tr("Fetch syncs when it starts."), color = FetchPalette.TextMuted)
-                }
-                return@Column
             }
             // Typing the address was chosen over a code from the pairing hub. Kept with the address
             // on the sign-in itself, so leaving the page mid-entry loses neither.
@@ -177,7 +163,7 @@ fun FetchWebsiteSection(state: AppState, firstFocus: androidx.compose.ui.focus.F
                         if (manual) website.startPairing(website.typedAddress, onPaired = onPaired) else website.startHubPairing(onPaired)
                     })
                 }
-                is WebsitePairing.Paired -> Text(tr("Signed in as %1\$s.", pairing.deviceName), color = FetchPalette.TextPrimary)
+                is WebsitePairing.Paired -> Text(tr("Connected as %1\$s", pairing.deviceName), color = FetchPalette.TextPrimary)
             }
         }
     }

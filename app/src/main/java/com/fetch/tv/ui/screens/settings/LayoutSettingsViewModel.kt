@@ -14,6 +14,7 @@ import com.fetch.tv.core.streams.StreamBadgePlacement
 import com.fetch.tv.core.streams.StreamBadgeRules
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
+import com.fetch.tv.data.local.LayoutResetGroup
 import com.fetch.tv.data.local.StreamBadgeSettingsDataStore
 import com.fetch.tv.data.local.TraktSettingsDataStore
 import com.fetch.tv.data.local.TrailerSettingsDataStore
@@ -23,7 +24,6 @@ import com.fetch.tv.domain.model.DetailImdbRatingsVisibility
 import com.fetch.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.fetch.tv.domain.model.FocusedPosterTrailerPlaybackTarget
 import com.fetch.tv.domain.model.HomeImdbRatingsVisibility
-import com.fetch.tv.domain.repository.AddonRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -132,6 +132,8 @@ sealed class LayoutSettingsEvent {
     data class SetAlwaysShowLandscapeClearlogo(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetTrailerCropToFill(val enabled: Boolean) : LayoutSettingsEvent()
     data object ResetPosterCardStyle : LayoutSettingsEvent()
+    /** A Layout sub-page's "Reset to default" (#900). */
+    data class ResetToDefaults(val group: LayoutResetGroup) : LayoutSettingsEvent()
     data class SetCustomPosterUrlPattern(val pattern: String) : LayoutSettingsEvent()
     data object ClearCustomPosterSettings : LayoutSettingsEvent()
     data class SetCustomPosterScreenEnabled(
@@ -147,7 +149,6 @@ class LayoutSettingsViewModel @Inject constructor(
     private val streamBadgeSettingsDataStore: StreamBadgeSettingsDataStore,
     private val traktSettingsDataStore: TraktSettingsDataStore,
     private val trailerSettingsDataStore: TrailerSettingsDataStore,
-    private val addonRepository: AddonRepository,
     private val metaRepository: com.fetch.tv.domain.repository.MetaRepository,
     private val profileManager: com.fetch.tv.core.profile.ProfileManager,
     private val liveTvSettings: com.fetch.tv.core.livetv.LiveTvSettingsDataStore,
@@ -459,6 +460,15 @@ class LayoutSettingsViewModel @Inject constructor(
             is LayoutSettingsEvent.SetAlwaysShowLandscapeClearlogo -> setAlwaysShowLandscapeClearlogo(event.enabled)
             is LayoutSettingsEvent.SetTrailerCropToFill -> setTrailerCropToFill(event.enabled)
             LayoutSettingsEvent.ResetPosterCardStyle -> resetPosterCardStyle()
+            is LayoutSettingsEvent.ResetToDefaults -> viewModelScope.launch {
+                layoutPreferenceDataStore.resetToDefaults(event.group)
+                // The rows on these pages kept in other stores.
+                when (event.group) {
+                    LayoutResetGroup.SIDEBAR -> liveTvSettings.setEnabled(com.fetch.tv.core.livetv.LiveTvSettingsDataStore.DEFAULT_ENABLED)
+                    LayoutResetGroup.DETAIL_PAGE -> trailerSettingsDataStore.resetToDefaults()
+                    else -> Unit
+                }
+            }
             is LayoutSettingsEvent.SetCustomPosterUrlPattern -> setCustomPosterUrlPattern(event.pattern)
             LayoutSettingsEvent.ClearCustomPosterSettings -> clearCustomPosterSettings()
             is LayoutSettingsEvent.SetCustomPosterScreenEnabled -> setCustomPosterScreenEnabled(event.screen, event.enabled)
@@ -508,6 +518,11 @@ class LayoutSettingsViewModel @Inject constructor(
                 serverUrl = null
             )
         }
+    }
+
+    /** Layout › Streams' "Reset to default" (#900); the phone-built badge rules stay. */
+    fun resetStreamBadgeDisplay() {
+        viewModelScope.launch { streamBadgeSettingsDataStore.resetDisplayToDefaults() }
     }
 
     fun setShowFileSizeBadges(enabled: Boolean) {

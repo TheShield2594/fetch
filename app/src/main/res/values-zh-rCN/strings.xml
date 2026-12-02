@@ -346,7 +346,6 @@
     <string name="appearance_app_icon_picker_title">选择应用图标与横幅</string>
     <string name="appearance_app_icon_picker_subtitle">每种样式都包含匹配的方形图标和电视横幅</string>
     <string name="appearance_app_icon_confirmation_title">更改应用图标？</string>
-    <string name="appearance_app_icon_confirmation_message">切换到 %1$s 将关闭 Fetch。电视横幅可能需要重启设备才能更新。选择「确定」以继续。</string>
     <string name="appearance_app_icon_change_failed">无法更改图标和横幅。请重试。</string>
     <string name="appearance_app_icon_original">原始</string>
     <string name="appearance_app_icon_arctic_blue">极地蓝</string>
@@ -397,11 +396,9 @@
     <string name="licenses_attributions_libmpv_body">用作 Android 播放引擎。libmpv-android 包装基于 MIT 许可；mpv/libmpv 及包含的原生组件保留其上游许可条款。</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">使用体验</string>
     <string name="settings_account">账户</string>
     <string name="settings_profiles">个人资料</string>
     <string name="settings_layout">布局</string>
-    <string name="settings_content_discovery">内容与发现</string>
     <string name="settings_content_discovery_subtitle">扩展、目录与发现来源</string>
     <string name="settings_content_discovery_addons_subtitle">管理扩展、目录顺序和首页文件夹</string>
     <string name="settings_playback">播放</string>
@@ -487,8 +484,6 @@
     <string name="settings_debug">调试</string>
     <string name="settings_account_section_subtitle">账户与同步状态</string>
 
-    <string name="playback_title">播放设置</string>
-    <string name="playback_subtitle">配置视频播放和字幕选项</string>
     <string name="cd_decrease_setting">减少%1$s</string>
     <string name="cd_increase_setting">增加%1$s</string>
     <string name="cd_seek_bar">进度条</string>
@@ -600,26 +595,26 @@
     <string name="dv7_mode_off_desc">原样传递 DV7。在不支持 DV Profile 7 的硬件上可能出现异常。</string>
     <string name="dv7_mode_strip_dv">始终移除 DV</string>
     <string name="dv7_mode_strip_dv_desc">从所有流中移除 Dolby Vision RPU 层。</string>
-    <string name="audio_dv5_to_dv81_title">转换 DV5 为 DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">将 Profile 5 流标记为 Profile 8.1 以实现 HDR10 兼容输出。在没有原生 DV5 解码器的设备上有帮助。</string>
-    <string name="audio_strip_hdr10plus_title">移除 HDR10+ 元数据</string>
-    <string name="audio_strip_hdr10plus_sub">从流中移除 HDR10+ 动态元数据。当同时启用「转换为 DV8.1」时，移除操作在转换之后执行。</string>
-    <string name="audio_dv7_preserve_mapping_title">保留 DV 映射 (DV7 转 DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">保留创作者原始意图的色调映射，代价是每帧处理量略增。</string>
-    <string name="audio_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT 软件回退 (仅限 MPV)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">当流详情识别为 H.264 Hi10P 时使用 G-NEXT 软件解码。默认关闭；仅在 Hi10P 播放卡死或失败时启用。</string>
-    <string name="audio_mpv_hwdec_title">硬件解码 (仅限 MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">选择 libmpv 应如何使用硬件解码器。</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">传统 (direct -> copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">先前的默认行为：先尝试直接硬件，然后回退到 copy-back。</string>
-    <string name="audio_mpv_hwdec_auto_safe">自动 (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">更安全的自动模式，当部分硬件解码器失败时有回退机制。</string>
-    <string name="audio_mpv_hwdec_hardware_copy">硬件 (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">使用硬件解码并将结果复制回软件内存。</string>
-    <string name="audio_mpv_hwdec_hardware_direct">硬件 (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">使用直接硬件解码。在兼容设备上速度最快。</string>
-    <string name="audio_mpv_hwdec_disabled">禁用 (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">禁用硬件解码，仅使用软件解码。</string>
+    <string name="video_dv5_to_dv81_title">转换 DV5 为 DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">将 Profile 5 流标记为 Profile 8.1 以实现 HDR10 兼容输出。在没有原生 DV5 解码器的设备上有帮助。</string>
+    <string name="video_strip_hdr10plus_title">移除 HDR10+ 元数据</string>
+    <string name="video_strip_hdr10plus_sub">从流中移除 HDR10+ 动态元数据。当同时启用「转换为 DV8.1」时，移除操作在转换之后执行。</string>
+    <string name="video_dv7_preserve_mapping_title">保留 DV 映射 (DV7 转 DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">保留创作者原始意图的色调映射，代价是每帧处理量略增。</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT 软件回退 (仅限 MPV)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">当流详情识别为 H.264 Hi10P 时使用 G-NEXT 软件解码。默认关闭；仅在 Hi10P 播放卡死或失败时启用。</string>
+    <string name="video_mpv_hwdec_title">硬件解码 (仅限 MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">选择 libmpv 应如何使用硬件解码器。</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">传统 (direct -> copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">先前的默认行为：先尝试直接硬件，然后回退到 copy-back。</string>
+    <string name="video_mpv_hwdec_auto_safe">自动 (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">更安全的自动模式，当部分硬件解码器失败时有回退机制。</string>
+    <string name="video_mpv_hwdec_hardware_copy">硬件 (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">使用硬件解码并将结果复制回软件内存。</string>
+    <string name="video_mpv_hwdec_hardware_direct">硬件 (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">使用直接硬件解码。在兼容设备上速度最快。</string>
+    <string name="video_mpv_hwdec_disabled">禁用 (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">禁用硬件解码，仅使用软件解码。</string>
     <string name="audio_decoder_device_only_desc">仅使用内置硬件解码器。兼容性最佳，但可能不支持所有格式。</string>
     <string name="audio_decoder_prefer_device_desc">优先使用硬件解码器，不可用时回退到 FFmpeg。推荐大多数设备使用。</string>
     <string name="audio_decoder_prefer_app_desc">优先使用 FFmpeg 解码器。格式支持更好，但 CPU 使用率较高。</string>
@@ -1022,7 +1017,6 @@
     <string name="profile_avatar_focus_hint">聚焦头像以查看其名称</string>
     <string name="profile_avatar_category_all">全部</string>
     <string name="profile_add_new">添加个人资料</string>
-    <string name="profile_cancel">取消</string>
     <string name="profile_save">保存</string>
     <string name="profile_copy_settings_label">复制设置</string>
     <string name="profile_copy_settings_setup_title">个人资料设置</string>
@@ -1036,7 +1030,6 @@
     <string name="profile_copy_settings_from">复制自</string>
     <string name="profile_copy_settings_action">复制设置</string>
     <string name="profile_copy_settings_copying">复制中…</string>
-    <string name="profile_copy_settings_apply">应用</string>
     <string name="profile_copy_settings_credentials_off">API 密钥：不复制</string>
     <string name="profile_copy_settings_credentials_on">API 密钥：复制缺失的密钥</string>
     <string name="profile_copy_settings_details">保留现有 API 密钥。OAuth、扩展、首页布局、PIN、历史记录、媒体库、下载和设备特定设置保持不变。</string>

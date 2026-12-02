@@ -46,6 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -100,8 +102,9 @@ internal fun LanguageSelectionDialog(
 
 /**
  * A picker of about 85 languages that a remote can get through (#901): [leading] rows (None,
- * System, Original) first, then the current pick and the device's own language pinned, then A to Z
- * with fast-forward / rewind jumping a letter at a time, in a list tall enough to show a screenful.
+ * System, Original) first, then the current pick, the device's own language and the last few
+ * languages picked in any picker, then A to Z with fast-forward / rewind jumping a letter at a
+ * time, in a list tall enough to show a screenful.
  */
 @Composable
 internal fun LanguagePickerDialog(
@@ -110,19 +113,21 @@ internal fun LanguagePickerDialog(
     languages: List<Pair<String, String>>,
     selectedValue: String?,
     onOptionSelected: (String?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    recentLanguages: RecentLanguagesViewModel = hiltViewModel()
 ) {
     val deviceLanguage = remember {
         android.content.res.Resources.getSystem().configuration.locales.takeIf { !it.isEmpty }?.get(0)?.toLanguageTag()
     }
+    val recent by recentLanguages.recent.collectAsStateWithLifecycle()
     val names = remember(languages) { languages.toMap() }
-    val order = remember(languages, selectedValue, deviceLanguage) {
+    val order = remember(languages, selectedValue, deviceLanguage, recent) {
         val sorted = languages.sortedBy { it.second.lowercase() }.map { it.first }
-        pinnedLanguageOrder(sorted, selectedValue, deviceLanguage)
+        pinnedLanguageOrder(sorted, selectedValue, deviceLanguage, recent)
     }
     val deviceHint = stringResource(R.string.settings_language_device_hint)
     val options: List<SettingsPickerOption<String?>> = leading + order.codes.mapIndexed { index, code ->
-        val isDevice = index < order.pinned && !code.equals(selectedValue, ignoreCase = true)
+        val isDevice = index < order.pinned && code == order.device
         SettingsPickerOption<String?>(
             code,
             names.getValue(code),
@@ -138,7 +143,11 @@ internal fun LanguagePickerDialog(
         subtitle = stringResource(R.string.settings_picker_letter_jump_hint),
         options = options,
         selectedValue = selectedValue,
-        onOptionSelected = onOptionSelected,
+        onOptionSelected = { code ->
+            // Only languages are remembered, not None, System or Original.
+            if (code != null && code in names) recentLanguages.onPicked(code)
+            onOptionSelected(code)
+        },
         onDismiss = onDismiss,
         width = 440.dp,
         maxHeight = 480.dp,

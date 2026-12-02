@@ -357,7 +357,6 @@
     <string name="licenses_attributions_libmpv_body">ஆண்ட்ராய்டு இயக்க இயந்திரமாக பயன்படுத்தப்படுகிறது.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">பயன்பாட்டு முறை</string>
     <string name="settings_account">அக்கவுண்ட்</string>
     <string name="settings_tracking_title">டிராக்கிங்</string>
     <string name="settings_profiles">புரொஃபைல்கள்</string>
@@ -415,8 +414,6 @@
     <string name="settings_account_section_subtitle">அக்கவுண்ட் மற்றும் ஒத்திசைவு நிலை</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">இயக்க அமைப்புகள்</string>
-    <string name="playback_subtitle">வீடியோ இயக்கம் மற்றும் வசனவரி விருப்பங்களை அமைக்கவும்</string>
     <string name="cd_decrease_setting">%1$s குறைத்தல்</string>
     <string name="cd_increase_setting">%1$s அதிகரித்தல்</string>
     <string name="cd_seek_bar">தேடு பட்டி</string>
@@ -505,18 +502,18 @@
     <string name="audio_decoder_priority">டிகோடர் முன்னுரிமை</string>
     <string name="audio_tunneled">டனல்டு இயக்கம்</string>
     <string name="audio_tunneled_sub">வன்பொருள் நிலை ஒலி/காணொளி ஒத்திசைவு. சில ஆண்ட்ராய்டு டிவி சாதனங்களில் இயக்கத்தை மேம்படுத்தலாம்</string>
-    <string name="audio_mpv_hwdec_title">வன்பொருள் டிகோடிங் (எம்பிவி மட்டும்)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">லிப்எம்பிவி வன்பொருள் டிகோடர்களை எவ்வாறு பயன்படுத்த வேண்டும் என்பதைத் தேர்ந்தெடுக்கவும்.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">பழைய முறை (நேரடி -&gt; நகல்)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">முந்தைய இயல்புநிலை நடைமுறை: முதலில் நேரடி வன்பொருளை முயன்று, பின்னர் நகல்-மீள்பதிவு செய்க.</string>
-    <string name="audio_mpv_hwdec_auto_safe">தானியங்கு (பாதுகாப்பானது)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">சில வன்பொருள் டிகோடர்கள் தோல்வியுற்றால் மாற்று வழியுடன் பாதுகாப்பான தானியங்கு முறை.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">வன்பொருள் (நகல்) (மீடியகோடெக்-காப்பி)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">வன்பொருள் டிகோடிங்கை பயன்படுத்தி மென்பொருள் நினைவகத்திற்கு நகலெடுக்கிறது.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">வன்பொருள் (நேரடி) (மீடியகோடெக்)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">நேரடி வன்பொருள் டிகோடிங்கைப் பயன்படுத்துகிறது. பொருந்தும் சாதனங்களில் மிக வேகமான நடைமுறை.</string>
-    <string name="audio_mpv_hwdec_disabled">முடக்கப்பட்டது (இல்லை)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">வன்பொருள் டிகோடிங்கை முடக்கி மென்பொருள் டிகோடிங்கை மட்டும் பயன்படுத்துகிறது.</string>
+    <string name="video_mpv_hwdec_title">வன்பொருள் டிகோடிங் (எம்பிவி மட்டும்)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">லிப்எம்பிவி வன்பொருள் டிகோடர்களை எவ்வாறு பயன்படுத்த வேண்டும் என்பதைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">பழைய முறை (நேரடி -&gt; நகல்)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">முந்தைய இயல்புநிலை நடைமுறை: முதலில் நேரடி வன்பொருளை முயன்று, பின்னர் நகல்-மீள்பதிவு செய்க.</string>
+    <string name="video_mpv_hwdec_auto_safe">தானியங்கு (பாதுகாப்பானது)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">சில வன்பொருள் டிகோடர்கள் தோல்வியுற்றால் மாற்று வழியுடன் பாதுகாப்பான தானியங்கு முறை.</string>
+    <string name="video_mpv_hwdec_hardware_copy">வன்பொருள் (நகல்) (மீடியகோடெக்-காப்பி)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">வன்பொருள் டிகோடிங்கை பயன்படுத்தி மென்பொருள் நினைவகத்திற்கு நகலெடுக்கிறது.</string>
+    <string name="video_mpv_hwdec_hardware_direct">வன்பொருள் (நேரடி) (மீடியகோடெக்)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">நேரடி வன்பொருள் டிகோடிங்கைப் பயன்படுத்துகிறது. பொருந்தும் சாதனங்களில் மிக வேகமான நடைமுறை.</string>
+    <string name="video_mpv_hwdec_disabled">முடக்கப்பட்டது (இல்லை)</string>
+    <string name="video_mpv_hwdec_disabled_desc">வன்பொருள் டிகோடிங்கை முடக்கி மென்பொருள் டிகோடிங்கை மட்டும் பயன்படுத்துகிறது.</string>
     <string name="audio_decoder_device_only_desc">உள்ளமைந்த வன்பொருள் டிகோடர்களை மட்டும் பயன்படுத்து. மிகவும் பொருந்தக்கூடியது, ஆனால் எல்லா வடிவங்களையும் ஆதரிக்காமல் இருக்கலாம்.</string>
     <string name="audio_decoder_prefer_device_desc">கிடைக்கும் போது வன்பொருள் டிகோடர்களைப் பயன்படுத்து, இல்லையெனில் எப்எப்எம்பிஇஜிக்கு மாறு. பெரும்பாலான சாதனங்களுக்கு பரிந்துரைக்கப்படுகிறது.</string>
     <string name="audio_decoder_prefer_app_desc">கிடைக்கும் போது எப்எப்எம்பிஇஜி டிகோடர்களைப் பயன்படுத்து. சிறந்த வடிவ ஆதரவு, ஆனால் அதிக சிபியூ பயன்பாடு.</string>
@@ -814,7 +811,6 @@
     <string name="profile_avatar_focus_hint">அதன் பெயரை காண ஒரு அவதாரில் கவனம் செலுத்தவும்</string>
     <string name="profile_avatar_category_all">அனைத்தும்</string>
     <string name="profile_add_new">சுயவிவரம் சேர்</string>
-    <string name="profile_cancel">ரத்து செய்</string>
     <string name="profile_save">சேமி</string>
     <string name="profile_pin_set">பின் அமை</string>
     <string name="profile_pin_change">பின் மாற்று</string>
@@ -2348,7 +2344,6 @@
     <string name="playback_pause_overlay_delay">இடைநிறுத்தத் திரையைக் காட்டும் நேரம்</string>
     <string name="playback_pause_overlay_delay_sub">இடைநிறுத்தத் திரை தோன்றுவதற்கு முன் இயக்கம் எவ்வளவு நேரம் இடைநிறுத்தப்பட்டிருக்கும்.</string>
     <string name="prefer_next_time_hint">தேர்வு செய்ய மேலே அழுத்தவும்</string>
-    <string name="appearance_app_icon_confirmation_action">மாற்றி Fetch-ஐ மூடு</string>
     <string name="cd_selected_rank">தேர்ந்தெடுக்கப்பட்டது, தேர்வு %1$d</string>
     <string name="sub_color_preview_sample">மாதிரி வசன வரி</string>
     <string name="cd_color_transparent">வெளிப்படையானது</string>
@@ -2376,7 +2371,6 @@
     <string name="playback_memory_status_safe">வரம்பிற்குள்</string>
     <string name="playback_memory_status_warning">பாதுகாப்பான வரம்பிற்கு மேல்</string>
     <string name="playback_memory_status_danger">இந்தச் சாதனத்திற்கு மிக அதிகம்</string>
-    <string name="appearance_app_icon_confirmation_message">%1$s-க்கு மாற்றினால் Fetch மூடப்படும். TV பேனர் புதுப்பிக்கப்படுவதற்கு சாதனத்தை மறுதொடக்கம் செய்ய வேண்டியிருக்கலாம்.</string>
     <string name="live_tv_guide_failed">வழிகாட்டியை ஏற்ற முடியவில்லை.</string>
     <string name="servers_refresh_libraries_sub">இணைப்பைச் சரிபார்த்து நூலகப் பட்டியலை மீண்டும் பெறும்.</string>
     <string name="servers_refreshing">சரிபார்க்கிறது…</string>

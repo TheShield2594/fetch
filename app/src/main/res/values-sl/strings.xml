@@ -343,7 +343,6 @@
     <string name="licenses_attributions_libmpv_title">libmpv / libmpv-android</string>
     <string name="licenses_attributions_libmpv_body">Uporablja se kot mehanizem za predvajanje v sistemu Android. Ovoj libmpv-android je licenciran pod licenco MIT; mpv/libmpv in priložene izvorne komponente ohranjajo svoje izvirne licenčne pogoje.</string>																			  
 	<!-- SettingsScreen categories -->
-    <string name="settings_experience">Uporabniška izkušnja</string>
 	<string name="settings_account">Račun</string>
 	<string name="settings_tracking_title">Sledenje</string>
     <string name="settings_profiles">Profili</string>
@@ -398,8 +397,6 @@
     <string name="settings_debug">Odpravljanje napak</string>	
     <string name="settings_account_section_subtitle">Stanje računa in sinhronizacije.</string>
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Nastavitve predvajanja</string>
-    <string name="playback_subtitle">Konfigurirajte možnosti predvajanja videa in podnapisov</string>
     <string name="cd_decrease_setting">Zmanjšaj %1$s</string>
     <string name="cd_increase_setting">Povečaj %1$s</string>
     <string name="cd_seek_bar">Drsnik predvajanja</string>
@@ -481,18 +478,18 @@
     <string name="audio_decoder_priority">Prioriteta dekoderja</string>
     <string name="audio_tunneled">Tunelirano predvajanje</string>
     <string name="audio_tunneled_sub">Strojna sinhronizacija zvoka/videa. Lahko izboljša predvajanje na nekaterih napravah Android TV</string>
-    <string name="audio_mpv_hwdec_title">Strojno dekodiranje (samo MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Izberite, kako naj libmpv uporablja strojne dekoderje.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Podedovano (direct -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Prejšnje privzeto vedenje: najprej poskusi z neposrednim strojnim dekodiranjem, nato s kopiranjem nazaj.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Samodejno (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Varnejši samodejni način z nadomestno možnostjo, ko nekateri strojni dekoderji odpovejo.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Strojno (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Uporablja strojno dekodiranje s kopiranjem nazaj v pomnilnik programske opreme.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Strojno (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Uporablja neposredno strojno dekodiranje. Najhitrejša pot na združljivih napravah.</string>
-    <string name="audio_mpv_hwdec_disabled">Onemogočeno (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Onemogoči strojno dekodiranje in uporablja samo programsko dekodiranje.</string>
+    <string name="video_mpv_hwdec_title">Strojno dekodiranje (samo MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Izberite, kako naj libmpv uporablja strojne dekoderje.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Podedovano (direct -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Prejšnje privzeto vedenje: najprej poskusi z neposrednim strojnim dekodiranjem, nato s kopiranjem nazaj.</string>
+    <string name="video_mpv_hwdec_auto_safe">Samodejno (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Varnejši samodejni način z nadomestno možnostjo, ko nekateri strojni dekoderji odpovejo.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Strojno (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Uporablja strojno dekodiranje s kopiranjem nazaj v pomnilnik programske opreme.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Strojno (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Uporablja neposredno strojno dekodiranje. Najhitrejša pot na združljivih napravah.</string>
+    <string name="video_mpv_hwdec_disabled">Onemogočeno (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Onemogoči strojno dekodiranje in uporablja samo programsko dekodiranje.</string>
     <string name="audio_decoder_device_only_desc">Uporabi samo vgrajene strojne dekoderje. Najbolj združljivo, vendar morda ne podpira vseh formatov.</string>
 	<string name="audio_decoder_prefer_device_desc">Uporabi strojne dekoderje, ko so na voljo, sicer FFmpeg. Priporočeno za večino naprav.</string>
     <string name="audio_decoder_prefer_app_desc">Uporabi FFmpeg dekoderje, ko so na voljo. Boljša podpora za formate, vendar višja poraba procesorja.</string>
@@ -769,7 +766,6 @@
        <string name="profile_avatar_focus_hint">Označite avatar za prikaz imena</string>
     <string name="profile_avatar_category_all">Vse</string>
     <string name="profile_add_new">Dodaj profil</string>
-	<string name="profile_cancel">Prekliči</string>
 	<string name="profile_save">Shrani</string>														   
           <string name="profile_pin_set">Nastavi kodo PIN</string>
     <string name="profile_pin_change">Spremeni kodo PIN</string>
@@ -2257,7 +2253,6 @@
     <string name="playback_pause_overlay_delay">Zaslon premora se prikaže po</string>
     <string name="playback_pause_overlay_delay_sub">Kako dolgo je predvajanje zaustavljeno, preden se prikaže zaslon premora.</string>
     <string name="prefer_next_time_hint">Pritisnite gor za izbiro</string>
-    <string name="appearance_app_icon_confirmation_action">Spremeni in zapri Fetch</string>
     <string name="cd_selected_rank">Izbrano, izbira %1$d</string>
     <string name="sub_color_preview_sample">Vzorčna vrstica podnapisov</string>
     <string name="cd_color_transparent">Prosojno</string>
@@ -2285,7 +2280,6 @@
     <string name="playback_memory_status_safe">Znotraj omejitve</string>
     <string name="playback_memory_status_warning">Nad varno mejo</string>
     <string name="playback_memory_status_danger">Previsoko za to napravo</string>
-    <string name="appearance_app_icon_confirmation_message">Sprememba v %1$s bo zaprla Fetch. Pasica na televizorju se morda posodobi šele po ponovnem zagonu naprave.</string>
     <string name="essential_stream_selection_sub">Vir izberite sami ali samodejno zaženite najboljše ujemanje.</string>
     <string name="essential_stream_mode_advanced_hint">Nastavljeno na strani Napredno. Za zamenjavo izberite drugo možnost.</string>
     <string name="settings_language_device_hint">Jezik te naprave</string>

@@ -368,7 +368,6 @@
     <string name="appearance_app_icon_picker_title">Alkalmazásikon és banner kiválasztása</string>
     <string name="appearance_app_icon_picker_subtitle">Minden stílushoz illő négyzetes ikon és TV-banner tartozik</string>
     <string name="appearance_app_icon_confirmation_title">Módosítod az alkalmazásikont?</string>
-    <string name="appearance_app_icon_confirmation_message">Az új ikon (%1$s) kiválasztásakor a Fetch bezárul. A TV-banner frissítéséhez szükség lehet az eszköz újraindítására. A folytatáshoz válaszd az OK gombot.</string>
     <string name="appearance_app_icon_change_failed">Nem sikerült módosítani az ikont és a bannert. Próbáld újra.</string>
     <string name="appearance_app_icon_original">Eredeti</string>
     <string name="appearance_app_icon_arctic_blue">Jégkék</string>
@@ -419,11 +418,9 @@
     <string name="licenses_attributions_libmpv_body">Androidos lejátszómotorként használjuk. A libmpv-android illesztőréteg MIT-licenc alatt érhető el; az mpv/libmpv és a mellékelt natív összetevők az eredeti licencfeltételeiket tartják meg.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Felhasználói élmény</string>
     <string name="settings_account">Fiók</string>
     <string name="settings_profiles">Profilok</string>
     <string name="settings_layout">Elrendezés</string>
-    <string name="settings_content_discovery">Tartalom és felfedezés</string>
     <string name="settings_content_discovery_subtitle">Bővítmények, katalógusok és felfedezési források</string>
     <string name="settings_content_discovery_addons_subtitle">Bővítmények, katalógussorrend és kezdőlapi mappák kezelése</string>
     <string name="settings_playback">Lejátszás</string>
@@ -511,8 +508,6 @@
     <string name="settings_debug">Hibakeresés</string>
     <string name="settings_account_section_subtitle">Fiók és szinkronizálási állapot.</string>
 
-    <string name="playback_title">Lejátszási beállítások</string>
-    <string name="playback_subtitle">Videólejátszás és feliratok konfigurálása</string>
     <string name="cd_decrease_setting">%1$s csökkentése</string>
     <string name="cd_increase_setting">%1$s növelése</string>
     <string name="cd_seek_bar">Tekerősáv</string>
@@ -647,26 +642,26 @@
     <string name="dv7_mode_off_desc">DV7 módosítás nélküli átengedése. Olyan hardveren, amely nem támogatja a DV Profile 7-et, hibák léphetnek fel.</string>
     <string name="dv7_mode_strip_dv">DV eltávolítása mindig</string>
     <string name="dv7_mode_strip_dv_desc">Eltávolítja a Dolby Vision RPU réteget az összes streamből.</string>
-    <string name="audio_dv5_to_dv81_title">Konvertálás DV5-ről DV8.1-re</string>
-    <string name="audio_dv5_to_dv81_sub">Jelezze a Profile 5 streameket Profile 8.1-ként HDR10 kompatibilis kimenethez. Segít azokon az eszközökön, amelyek nem rendelkeznek natív DV5 dekóderrel.</string>
-    <string name="audio_strip_hdr10plus_title">HDR10+ metaadatok eltávolítása</string>
-    <string name="audio_strip_hdr10plus_sub">Eltávolítja a HDR10+ dinamikus metaadatokat a streamekből. Ha a Konvertálás DV8.1-re is be van kapcsolva, az eltávolítás a konvertálás után fut.</string>
-    <string name="audio_dv7_preserve_mapping_title">DV leképezés megőrzése (DV7-ről DV8.1-re)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Megőrzi az alkotó által szándékolt eredeti tónusleképezést, képkockánként egy kicsit több feldolgozás árán.</string>
-    <string name="audio_mpv_hi10p_gnext_sw_title">G-NEXT tartalék dekódolás Hi10P-hez (csak MPV)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">H.264 Hi10P videóknál a G-NEXT szoftveres dekódolását használja. Alapból ki van kapcsolva; csak akkor kapcsold be, ha a Hi10P lejátszása lefagy vagy nem indul el.</string>
-    <string name="audio_mpv_hwdec_title">Hardveres dekódolás (Csak MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Válaszd ki, hogyan használja a libmpv a hardveres dekódereket.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Hagyományos (közvetlen -&gt; másolás)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">A korábbi alapértelmezés: először közvetlen hardveres dekódolással próbálkozik, majd memóriába visszamásoló dekódolásra vált.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Automatikus (biztonságos)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Biztonságosabb automatikus mód alternatívával, ha egyes hardveres dekóderek hibáznának.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Hardveres (másolás) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Hardveresen dekódolja a videót, majd a képkockákat visszamásolja a rendszermemóriába.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Hardveres (közvetlen) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Közvetlen hardveres dekódolás. A leggyorsabb út a kompatibilis eszközökön.</string>
-    <string name="audio_mpv_hwdec_disabled">Kikapcsolva (nem)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Kikapcsolja a hardveres dekódolást és kizárólag szoftverest használ.</string>
+    <string name="video_dv5_to_dv81_title">Konvertálás DV5-ről DV8.1-re</string>
+    <string name="video_dv5_to_dv81_sub">Jelezze a Profile 5 streameket Profile 8.1-ként HDR10 kompatibilis kimenethez. Segít azokon az eszközökön, amelyek nem rendelkeznek natív DV5 dekóderrel.</string>
+    <string name="video_strip_hdr10plus_title">HDR10+ metaadatok eltávolítása</string>
+    <string name="video_strip_hdr10plus_sub">Eltávolítja a HDR10+ dinamikus metaadatokat a streamekből. Ha a Konvertálás DV8.1-re is be van kapcsolva, az eltávolítás a konvertálás után fut.</string>
+    <string name="video_dv7_preserve_mapping_title">DV leképezés megőrzése (DV7-ről DV8.1-re)</string>
+    <string name="video_dv7_preserve_mapping_sub">Megőrzi az alkotó által szándékolt eredeti tónusleképezést, képkockánként egy kicsit több feldolgozás árán.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">G-NEXT tartalék dekódolás Hi10P-hez (csak MPV)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">H.264 Hi10P videóknál a G-NEXT szoftveres dekódolását használja. Alapból ki van kapcsolva; csak akkor kapcsold be, ha a Hi10P lejátszása lefagy vagy nem indul el.</string>
+    <string name="video_mpv_hwdec_title">Hardveres dekódolás (Csak MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Válaszd ki, hogyan használja a libmpv a hardveres dekódereket.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Hagyományos (közvetlen -&gt; másolás)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">A korábbi alapértelmezés: először közvetlen hardveres dekódolással próbálkozik, majd memóriába visszamásoló dekódolásra vált.</string>
+    <string name="video_mpv_hwdec_auto_safe">Automatikus (biztonságos)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Biztonságosabb automatikus mód alternatívával, ha egyes hardveres dekóderek hibáznának.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Hardveres (másolás) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Hardveresen dekódolja a videót, majd a képkockákat visszamásolja a rendszermemóriába.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Hardveres (közvetlen) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Közvetlen hardveres dekódolás. A leggyorsabb út a kompatibilis eszközökön.</string>
+    <string name="video_mpv_hwdec_disabled">Kikapcsolva (nem)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Kikapcsolja a hardveres dekódolást és kizárólag szoftverest használ.</string>
     <string name="audio_decoder_device_only_desc">Csak a beépített hardveres dekóderek használata. A leginkább kompatibilis, de nem biztos, hogy minden formátumot támogat.</string>
     <string name="audio_decoder_prefer_device_desc">Hardveres dekóderek használata, ha elérhetőek, egyébként FFmpeg. A legtöbb eszközhöz ez ajánlott.</string>
     <string name="audio_decoder_prefer_app_desc">FFmpeg dekóderek használata, ha elérhetőek. Jobb formátumtámogatás, de magasabb CPU-használat.</string>
@@ -1097,7 +1092,6 @@
     <string name="profile_avatar_focus_hint">Jelölj ki egy avatart a név megjelenítéséhez</string>
     <string name="profile_avatar_category_all">Összes</string>
     <string name="profile_add_new">Új profil</string>
-    <string name="profile_cancel">Mégse</string>
     <string name="profile_save">Mentés</string>
     <string name="profile_copy_settings_label">Beállítások másolása</string>
     <string name="profile_copy_settings_setup_title">Profilbeállítások</string>
@@ -1111,7 +1105,6 @@
     <string name="profile_copy_settings_from">Másolás innen</string>
     <string name="profile_copy_settings_action">Beállítások másolása</string>
     <string name="profile_copy_settings_copying">Másolás…</string>
-    <string name="profile_copy_settings_apply">Alkalmazás</string>
     <string name="profile_copy_settings_credentials_off">API-kulcsok: másolás nélkül</string>
     <string name="profile_copy_settings_credentials_on">API-kulcsok: a hiányzók másolása</string>
     <string name="profile_copy_settings_details">A meglévő API-kulcsok megmaradnak. Az OAuth-kapcsolatok, bővítmények, kezdőlapelrendezés, PIN-kód, előzmények, könyvtár, letöltések és eszközspecifikus beállítások nem változnak.</string>

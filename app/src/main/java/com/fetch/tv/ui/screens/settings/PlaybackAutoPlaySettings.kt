@@ -4,13 +4,9 @@ package com.fetch.tv.ui.screens.settings
 
 import com.fetch.tv.ui.theme.FetchTheme
 
-import android.view.KeyEvent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -20,9 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
@@ -35,22 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.TextStyle
 import com.fetch.tv.R
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
-import androidx.tv.material3.Border
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -63,7 +44,6 @@ import com.fetch.tv.data.local.StreamAutoPlayMode
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.core.player.AutoPlayPattern
 import kotlin.math.roundToInt
-import java.util.Locale
 
 @Composable
 internal fun PlaybackStreamSelectionSection(
@@ -132,6 +112,7 @@ internal fun PlaybackStreamSelectionSection(
     )
 
     val timeoutSeconds = settings.streamAutoPlayTimeoutSeconds
+    val units = rememberSettingsUnits()
     SliderSettingsItem(
         title = stringResource(R.string.autoplay_timeout_title),
         subtitle = stringResource(R.string.autoplay_timeout_sub),
@@ -140,7 +121,7 @@ internal fun PlaybackStreamSelectionSection(
         valueText = when (timeoutSeconds) {
             0 -> stringResource(R.string.autoplay_timeout_instant)
             PlayerSettings.STREAM_AUTOPLAY_TIMEOUT_UNLIMITED -> stringResource(R.string.autoplay_timeout_unlimited)
-            else -> "${timeoutSeconds}s"
+            else -> units.seconds(timeoutSeconds)
         },
         onValueChange = { seconds -> onUpdate { setStreamAutoPlayTimeoutSeconds(seconds) } }
     )
@@ -206,9 +187,11 @@ internal fun PlaybackUpNextSection(
         )
     }
 
+    val units = rememberSettingsUnits()
+    // Not hidden with auto-play off: the threshold also decides when the Up Next card appears.
     SettingsActionRow(
         title = stringResource(R.string.autoplay_threshold_mode),
-        subtitle = null,
+        subtitle = stringResource(R.string.autoplay_threshold_mode_sub),
         value = when (settings.nextEpisodeThresholdMode) {
             NextEpisodeThresholdMode.PERCENTAGE -> stringResource(R.string.autoplay_threshold_pct)
             NextEpisodeThresholdMode.MINUTES_BEFORE_END -> stringResource(R.string.autoplay_threshold_min)
@@ -221,7 +204,7 @@ internal fun PlaybackUpNextSection(
             title = stringResource(R.string.autoplay_threshold_pct_title),
             subtitle = stringResource(R.string.autoplay_threshold_pct_sub),
             value = (settings.nextEpisodeThresholdPercent * 2f).roundToInt(),
-            valueText = "${formatHalfStepValue(settings.nextEpisodeThresholdPercent)}%",
+            valueText = units.percent(settings.nextEpisodeThresholdPercent.toDouble()),
             minValue = 194,
             maxValue = 200,
             step = 1,
@@ -231,7 +214,7 @@ internal fun PlaybackUpNextSection(
             title = stringResource(R.string.autoplay_threshold_min_title),
             subtitle = stringResource(R.string.autoplay_threshold_pct_sub),
             value = (settings.nextEpisodeThresholdMinutesBeforeEnd * 2f).roundToInt(),
-            valueText = "${formatHalfStepValue(settings.nextEpisodeThresholdMinutesBeforeEnd)} min",
+            valueText = units.minutes(settings.nextEpisodeThresholdMinutesBeforeEnd.toDouble()),
             minValue = 0,
             maxValue = 7,
             step = 1,
@@ -293,7 +276,7 @@ internal fun PlaybackUpNextSection(
             title = stringResource(R.string.autoplay_post_play_movie_threshold),
             subtitle = stringResource(R.string.autoplay_post_play_movie_threshold_sub),
             value = settings.postPlayMovieThresholdPercent,
-            valueText = "${settings.postPlayMovieThresholdPercent}%",
+            valueText = units.percent(settings.postPlayMovieThresholdPercent.toDouble()),
             minValue = PlayerSettings.MIN_POST_PLAY_MOVIE_THRESHOLD_PERCENT,
             maxValue = PlayerSettings.MAX_POST_PLAY_MOVIE_THRESHOLD_PERCENT,
             step = 1,
@@ -305,14 +288,6 @@ internal fun PlaybackUpNextSection(
 @Composable
 private fun selectionSummary(selectedCount: Int, allLabel: String): String =
     if (selectedCount == 0) allLabel else stringResource(R.string.autoplay_selected_count, selectedCount)
-
-private fun formatHalfStepValue(value: Float): String {
-    return if (value % 1f == 0f) {
-        value.toInt().toString()
-    } else {
-        String.format(Locale.US, "%.1f", value)
-    }
-}
 
 @Composable
 internal fun AutoPlaySettingsDialogs(
@@ -668,12 +643,8 @@ private fun StreamRegexDialog(
     onSave: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var regex by remember(initialRegex) { mutableStateOf(initialRegex) }
     var regexError by remember { mutableStateOf<String?>(null) }
     val strInvalidRegex = stringResource(R.string.autoplay_invalid_regex)
-    var isInputFocused by remember { mutableStateOf(false) }
-    val inputFocusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
     val presetAny1080p = stringResource(R.string.autoplay_regex_preset_any_1080p_plus)
     val preset4kRemux = stringResource(R.string.autoplay_regex_preset_4k_remux)
     val preset1080pStandard = stringResource(R.string.autoplay_regex_preset_1080p_standard)
@@ -709,208 +680,45 @@ private fun StreamRegexDialog(
         )
     }
 
-    LaunchedEffect(Unit) {
-        inputFocusRequester.requestFocus()
-    }
-
-    FetchDialog(
-        onDismiss = onDismiss,
+    SettingsTextDialog(
         title = stringResource(R.string.autoplay_regex_title),
         subtitle = stringResource(R.string.autoplay_regex_matches),
-        width = 700.dp,
-        suppressFirstKeyUp = false
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 460.dp)
+        placeholder = "4K|2160p|Remux",
+        initialValue = initialRegex,
+        errorMessage = regexError,
+        onValueEdited = { regexError = null },
+        onSave = { text ->
+            val value = text.trim()
+            // The compile auto-play matches with: linear-time RE2 syntax, so a pattern accepted
+            // here is one it can actually run (#1025).
+            if (value.isNotEmpty() && AutoPlayPattern.compile(value) == null) {
+                regexError = strInvalidRegex
+            } else {
+                onSave(value)
+            }
+        },
+        onDismiss = onDismiss
+    ) { setValue ->
+        Text(
+            text = stringResource(R.string.autoplay_regex_presets),
+            style = MaterialTheme.typography.titleSmall,
+            color = FetchTheme.colors.TextSecondary
+        )
+        val firstPresetFocusRequester = remember { FocusRequester() }
+        LazyRow(
+            modifier = Modifier.settingsOptionRow(firstPresetFocusRequester),
+            horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
-            ) {
-                Text(
-                    text = stringResource(R.string.autoplay_regex_presets),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = FetchTheme.colors.TextSecondary
+            itemsIndexed(
+                items = presets,
+                key = { _, preset -> preset.first }
+            ) { presetIndex, (label, pattern) ->
+                SettingsChoiceChip(
+                    label = label,
+                    selected = false,
+                    onClick = { setValue(pattern) },
+                    modifier = if (presetIndex == 0) Modifier.focusRequester(firstPresetFocusRequester) else Modifier
                 )
-
-                val firstPresetFocusRequester = remember { FocusRequester() }
-                LazyRow(
-                    modifier = Modifier.settingsOptionRow(firstPresetFocusRequester),
-                    horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
-                ) {
-                    itemsIndexed(
-                        items = presets,
-                        key = { _, preset -> preset.first }
-                    ) { presetIndex, (label, pattern) ->
-                        var isFocused by remember { mutableStateOf(false) }
-                        Card(
-                            onClick = {
-                                regex = pattern
-                                regexError = null
-                            },
-                            modifier = Modifier
-                                .onFocusChanged { isFocused = it.isFocused }
-                                .then(
-                                    if (presetIndex == 0) {
-                                        Modifier.focusRequester(firstPresetFocusRequester)
-                                    } else {
-                                        Modifier
-                                    }
-                                ),
-                            colors = CardDefaults.colors(
-                                containerColor = FetchTheme.colors.BackgroundElevated,
-                                focusedContainerColor = FetchTheme.colors.FocusBackground
-                            ),
-                            border = CardDefaults.border(
-                                focusedBorder = Border(
-                                    border = FetchTheme.focusRing.border(),
-                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(FetchTheme.radii.xl)
-                                )
-                            ),
-                            shape = CardDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(FetchTheme.radii.xl)),
-                            scale = CardDefaults.scale(focusedScale = 1.02f)
-                        ) {
-                            Text(
-                                text = label,
-                                modifier = Modifier.padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (isFocused) FetchTheme.colors.FocusContent else FetchTheme.colors.TextPrimary
-                            )
-                        }
-                    }
-                }
-
-                Card(
-                    onClick = { inputFocusRequester.requestFocus() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { isInputFocused = it.isFocused || it.hasFocus },
-                    colors = CardDefaults.colors(
-                        containerColor = FetchTheme.colors.BackgroundElevated,
-                        focusedContainerColor = FetchTheme.colors.BackgroundElevated
-                    ),
-                    border = CardDefaults.border(
-                        border = Border(
-                            border = BorderStroke(FetchTheme.spacing.hairline, FetchTheme.colors.Border),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(FetchTheme.radii.sm)
-                        ),
-                        focusedBorder = Border(
-                            border = FetchTheme.focusRing.border(),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(FetchTheme.radii.sm)
-                        )
-                    ),
-                    shape = CardDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(FetchTheme.radii.sm)),
-                    scale = CardDefaults.scale(focusedScale = 1f)
-                ) {
-                    Box(modifier = Modifier.padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.md)) {
-                        BasicTextField(
-                            value = regex,
-                            onValueChange = {
-                                regex = it
-                                regexError = null
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(inputFocusRequester)
-                                .onKeyEvent { keyEvent ->
-                                    keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_CENTER &&
-                                        keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
-                                },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = { keyboardController?.hide() }
-                            ),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = FetchTheme.colors.TextPrimary,
-                                            textDirection = TextDirection.Content),
-                            cursorBrush = SolidColor(if (isInputFocused) FetchTheme.colors.TextPrimary else Color.Transparent),
-                            decorationBox = { innerTextField ->
-                                if (regex.isBlank()) {
-                                    Text(
-                                        text = "4K|2160p|Remux",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = FetchTheme.colors.TextTertiary
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        )
-                    }
-                }
-
-                if (regexError != null) {
-                    Text(
-                        text = regexError ?: "",
-                        color = FetchTheme.colors.Error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                PhoneTypingHint()
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.colors(
-                            containerColor = FetchTheme.colors.BackgroundElevated,
-                            contentColor = FetchTheme.colors.TextPrimary,
-                            focusedContainerColor = FetchTheme.colors.Highlight,
-                            focusedContentColor = FetchTheme.colors.OnHighlight
-                        ),
-                        shape = ButtonDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(FetchTheme.radii.sm))
-                    ) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                    Spacer(modifier = Modifier.width(FetchTheme.spacing.sm))
-                    Button(
-                        onClick = {
-                            regex = ""
-                            regexError = null
-                        },
-                        colors = ButtonDefaults.colors(
-                            containerColor = FetchTheme.colors.BackgroundElevated,
-                            contentColor = FetchTheme.colors.TextPrimary,
-                            focusedContainerColor = FetchTheme.colors.Highlight,
-                            focusedContentColor = FetchTheme.colors.OnHighlight
-                        ),
-                        shape = ButtonDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(FetchTheme.radii.sm))
-                    ) {
-                        Text(stringResource(R.string.action_none))
-                    }
-                    Spacer(modifier = Modifier.width(FetchTheme.spacing.sm))
-                    Button(
-                        onClick = {
-                            val value = regex.trim()
-                            if (value.isNotEmpty()) {
-                                // The compile auto-play matches with: linear-time RE2 syntax, so
-                                // a pattern accepted here is one it can actually run (#1025).
-                                val valid = AutoPlayPattern.compile(value) != null
-                                if (!valid) {
-                                    regexError = strInvalidRegex
-                                    return@Button
-                                }
-                            }
-                            onSave(value)
-                        },
-                        colors = ButtonDefaults.colors(
-                            containerColor = FetchTheme.colors.BackgroundCard,
-                            contentColor = FetchTheme.colors.TextPrimary,
-                            focusedContainerColor = FetchTheme.colors.Highlight,
-                            focusedContentColor = FetchTheme.colors.OnHighlight
-                        ),
-                        shape = ButtonDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(FetchTheme.radii.sm))
-                    ) {
-                        Text(stringResource(R.string.action_save))
-                    }
-                }
             }
         }
     }

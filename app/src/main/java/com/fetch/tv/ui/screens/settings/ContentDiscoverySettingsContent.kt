@@ -2,19 +2,13 @@
 
 package com.fetch.tv.ui.screens.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -24,7 +18,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.fetch.tv.R
-import com.fetch.tv.ui.theme.FetchTheme
 
 /**
  * Settings › Content & discovery: media servers and hidden titles, each a drill-in under the page
@@ -41,7 +34,7 @@ internal fun ContentDiscoverySettingsContent(
     val hiddenTitle = stringResource(R.string.hidden_titles_not_interested_title)
     SettingsDrillInHost(
         state = drillIn,
-        rootTitle = stringResource(R.string.settings_content_discovery),
+        rootTitle = stringResource(R.string.settings_media_servers),
         titleFor = { key ->
             when (key) {
                 SERVERS_PAGE -> serversTitle
@@ -82,7 +75,7 @@ private fun ContentDiscoveryHub(
     serverCount: Int
 ) {
     SettingsPage(
-        title = stringResource(R.string.settings_content_discovery),
+        title = stringResource(R.string.settings_media_servers),
         subtitle = stringResource(R.string.settings_content_discovery_servers_subtitle),
         initialFocusRequester = initialFocusRequester
     ) {

@@ -74,7 +74,6 @@ internal fun SliderSettingsItem(
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    onFocused: () -> Unit = {},
     enabled: Boolean = true,
     /**
      * Formats a value for the list OK opens. Without it OK does nothing; give it to a slider with
@@ -115,7 +114,6 @@ internal fun SliderSettingsItem(
             if (newValue != value) onValueChange(newValue)
         },
         onClick = if (formatValue != null) ({ showPresets = true }) else null,
-        onFocused = onFocused,
         modifier = modifier
     )
 
@@ -145,7 +143,6 @@ internal fun SliderSettingsItem(
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    onFocused: () -> Unit = {},
     enabled: Boolean = true,
 ) {
     require(values.isNotEmpty()) { "SliderSettingsItem.values must not be empty" }
@@ -178,7 +175,6 @@ internal fun SliderSettingsItem(
             if (newValue != selected) onValueChange(newValue)
         },
         onClick = null,
-        onFocused = onFocused,
         modifier = modifier
     )
 }
@@ -197,7 +193,6 @@ private fun SliderSettingsItemLayout(
     onIncrease: (Int) -> Unit,
     /** What OK does; null when OK has nothing to open. */
     onClick: (() -> Unit)?,
-    onFocused: () -> Unit,
     modifier: Modifier
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -209,14 +204,9 @@ private fun SliderSettingsItemLayout(
         onClick = { if (enabled) onClick?.invoke() },
         modifier = modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, subtitle, value = valueText)
             .fillMaxWidth()
-            .onFocusChanged { state ->
-                val nowFocused = state.isFocused
-                if (isFocused != nowFocused) {
-                    isFocused = nowFocused
-                    if (nowFocused) onFocused()
-                }
-            }
+            .onFocusChanged { state -> isFocused = state.isFocused }
             .onKeyEvent { event ->
                 if (!enabled) return@onKeyEvent false
                 if (event.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
@@ -273,7 +263,7 @@ private fun SliderSettingsItemLayout(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = FetchTheme.colors.TextSecondary.copy(alpha = contentAlpha),
-                            maxLines = 3,
+                            maxLines = settingsRowSubtitleMaxLines(),
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -347,7 +337,6 @@ internal fun ColorSettingsItem(
     currentColor: Color,
     showTransparent: Boolean = false,
     onClick: () -> Unit,
-    onFocused: () -> Unit = {},
     enabled: Boolean = true
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -363,19 +352,14 @@ internal fun ColorSettingsItem(
         onClick = { if (enabled) onClick() },
         modifier = Modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, description = null, value = colorValue)
             .fillMaxWidth()
             .semantics {
                 if (!enabled) disabled()
                 role = Role.Button
                 stateDescription = colorValue
             }
-            .onFocusChanged { state ->
-                val nowFocused = state.isFocused
-                if (isFocused != nowFocused) {
-                    isFocused = nowFocused
-                    if (nowFocused) onFocused()
-                }
-            },
+            .onFocusChanged { state -> isFocused = state.isFocused },
         colors = settingsRowColors(),
         border = settingsRowBorder(contentAlpha = if (enabled) 1f else 0.3f),
         shape = CardDefaults.shape(shape = settingsRowShape()),

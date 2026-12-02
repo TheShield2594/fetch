@@ -372,7 +372,6 @@
     <string name="appearance_app_icon_picker_title">Choisir l’icône et la bannière de l’application</string>
     <string name="appearance_app_icon_picker_subtitle">Chaque style comprend une icône carrée et une bannière TV assorties</string>
     <string name="appearance_app_icon_confirmation_title">Changer l’icône de l’application&#160;?</string>
-    <string name="appearance_app_icon_confirmation_message">Passer à %1$s fermera Fetch. La bannière TV peut nécessiter un redémarrage de l’appareil pour être mise à jour. Sélectionnez OK pour continuer.</string>
     <string name="appearance_app_icon_change_failed">Impossible de modifier l’icône et la bannière. Veuillez réessayer.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Bleu arctique</string>
@@ -423,11 +422,9 @@
     <string name="licenses_attributions_libmpv_body">Utilisé comme moteur de lecture Android. Le wrapper libmpv-android est distribué sous licence MIT&#160;; mpv/libmpv et les composants natifs intégrés conservent leurs conditions de licence d’origine.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Expérience</string>
     <string name="settings_account">Compte</string>
     <string name="settings_profiles">Profils</string>
     <string name="settings_layout">Disposition</string>
-    <string name="settings_content_discovery">Contenu et découverte</string>
     <string name="settings_content_discovery_subtitle">Addons, catalogues et sources de découverte</string>
     <string name="settings_content_discovery_addons_subtitle">Gérer les addons, l’ordre des catalogues et les dossiers de l’accueil</string>
     <string name="settings_playback">Lecture</string>
@@ -516,8 +513,6 @@
     <string name="settings_debug">Débogage</string>
     <string name="settings_account_section_subtitle">Compte et état de la synchronisation</string>
 
-    <string name="playback_title">Paramètres de lecture</string>
-    <string name="playback_subtitle">Configurer la lecture vidéo et les options de sous-titres</string>
     <string name="cd_decrease_setting">Diminuer %1$s</string>
     <string name="cd_increase_setting">Augmenter %1$s</string>
     <string name="cd_seek_bar">Barre de progression</string>
@@ -652,12 +647,12 @@
     <string name="dv7_mode_off_desc">Transmet le DV7 sans modification. Peut provoquer des artefacts sur le matériel qui ne prend pas en charge le profil Dolby Vision 7.</string>
     <string name="dv7_mode_strip_dv">Toujours supprimer la DV</string>
     <string name="dv7_mode_strip_dv_desc">Supprime la couche RPU Dolby Vision de tous les flux.</string>
-    <string name="audio_dv5_to_dv81_title">Convertir DV5 en DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">Signale les flux de profil 5 comme profil 8.1 pour une sortie compatible HDR10. Utile sur les appareils dépourvus de décodeur DV5 natif.</string>
-    <string name="audio_strip_hdr10plus_title">Supprimer les métadonnées HDR10+</string>
-    <string name="audio_strip_hdr10plus_sub">Supprime les métadonnées dynamiques HDR10+ des flux. Si «&#160;Convertir en DV8.1&#160;» est aussi activé, la suppression a lieu après la conversion.</string>
-    <string name="audio_dv7_preserve_mapping_title">Préserver le mappage DV (DV7 vers DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Conserve le tone mapping voulu par les créateurs, au prix d’un traitement légèrement plus lourd par image.</string>
+    <string name="video_dv5_to_dv81_title">Convertir DV5 en DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">Signale les flux de profil 5 comme profil 8.1 pour une sortie compatible HDR10. Utile sur les appareils dépourvus de décodeur DV5 natif.</string>
+    <string name="video_strip_hdr10plus_title">Supprimer les métadonnées HDR10+</string>
+    <string name="video_strip_hdr10plus_sub">Supprime les métadonnées dynamiques HDR10+ des flux. Si «&#160;Convertir en DV8.1&#160;» est aussi activé, la suppression a lieu après la conversion.</string>
+    <string name="video_dv7_preserve_mapping_title">Préserver le mappage DV (DV7 vers DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Conserve le tone mapping voulu par les créateurs, au prix d’un traitement légèrement plus lourd par image.</string>
     <!-- <string name="dv7_libdovi_mode_caption" translatable="false">Conversion mode (auto-selected, do not change unless instructed). Pick one to force it; None uses auto. Active only when DV7 Handling is Convert to DV8.1.</string> -->
     <!-- <string name="dv7_libdovi_mode_row_title" translatable="false">Conversion mode</string> -->
     <!-- <string name="dv7_libdovi_mode_none_title" translatable="false">None</string> -->
@@ -672,20 +667,20 @@
     <!-- <string name="dv7_libdovi_mode_3_sub" translatable="false">Convert Profile 5 (DV5) streams to Profile 8.1. Same conversion the Convert DV5 to DV8.1 toggle uses.</string> -->
     <!-- <string name="dv7_libdovi_mode_4_title" translatable="false">Mode 4 — 8.4 (static)</string> -->
     <!-- <string name="dv7_libdovi_mode_4_sub" translatable="false">Convert to static profile 8.4.</string> -->
-    <string name="audio_mpv_hi10p_gnext_sw_title">Repli logiciel G-NEXT pour Hi10P (MPV uniquement)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Utilise le décodage logiciel G-NEXT lorsque les détails du flux identifient du H.264 Hi10P. Désactivé par défaut&#160;; à activer uniquement si la lecture Hi10P se fige ou échoue.</string>
-    <string name="audio_mpv_hwdec_title">Décodage matériel (MPV uniquement)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Choisissez comment libmpv doit utiliser les décodeurs matériels.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Ancien mode (direct -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Comportement par défaut précédent&#160;: essaie d’abord le décodage matériel direct, puis le copy-back.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Mode automatique plus sûr, avec repli lorsque certains décodeurs matériels échouent.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Matériel (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Utilise le décodage matériel avec recopie vers la mémoire logicielle.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Matériel (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Utilise le décodage matériel direct. Le chemin le plus rapide sur les appareils compatibles.</string>
-    <string name="audio_mpv_hwdec_disabled">Désactivé (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Désactive le décodage matériel et utilise uniquement le décodage logiciel.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Repli logiciel G-NEXT pour Hi10P (MPV uniquement)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Utilise le décodage logiciel G-NEXT lorsque les détails du flux identifient du H.264 Hi10P. Désactivé par défaut&#160;; à activer uniquement si la lecture Hi10P se fige ou échoue.</string>
+    <string name="video_mpv_hwdec_title">Décodage matériel (MPV uniquement)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Choisissez comment libmpv doit utiliser les décodeurs matériels.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Ancien mode (direct -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Comportement par défaut précédent&#160;: essaie d’abord le décodage matériel direct, puis le copy-back.</string>
+    <string name="video_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Mode automatique plus sûr, avec repli lorsque certains décodeurs matériels échouent.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Matériel (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Utilise le décodage matériel avec recopie vers la mémoire logicielle.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Matériel (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Utilise le décodage matériel direct. Le chemin le plus rapide sur les appareils compatibles.</string>
+    <string name="video_mpv_hwdec_disabled">Désactivé (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Désactive le décodage matériel et utilise uniquement le décodage logiciel.</string>
     <string name="audio_decoder_device_only_desc">Utiliser uniquement les décodeurs matériels intégrés. Le plus compatible, mais certains formats peuvent ne pas être pris en charge.</string>
     <string name="audio_decoder_prefer_device_desc">Utiliser les décodeurs matériels lorsqu’ils sont disponibles, sinon FFmpeg. Recommandé pour la plupart des appareils.</string>
     <string name="audio_decoder_prefer_app_desc">Utiliser les décodeurs FFmpeg lorsqu’ils sont disponibles. Meilleure prise en charge des formats, mais utilisation plus élevée du processeur.</string>
@@ -1123,7 +1118,6 @@
     <string name="profile_avatar_focus_hint">Sélectionnez un avatar pour voir son nom</string>
     <string name="profile_avatar_category_all">Tous</string>
     <string name="profile_add_new">Ajouter un profil</string>
-    <string name="profile_cancel">Annuler</string>
     <string name="profile_save">Enregistrer</string>
     <string name="profile_copy_settings_label">Copier les paramètres</string>
     <string name="profile_copy_settings_setup_title">Paramètres du profil</string>
@@ -1137,7 +1131,6 @@
     <string name="profile_copy_settings_from">Copier depuis</string>
     <string name="profile_copy_settings_action">Copier les paramètres</string>
     <string name="profile_copy_settings_copying">Copie en cours…</string>
-    <string name="profile_copy_settings_apply">Appliquer</string>
     <string name="profile_copy_settings_credentials_off">Clés API&#160;: ne pas copier</string>
     <string name="profile_copy_settings_credentials_on">Clés API&#160;: copier les clés manquantes</string>
     <string name="profile_copy_settings_details">Les clés API existantes sont conservées. Les connexions OAuth, les addons, la disposition de l’accueil, le code PIN, l’historique, la bibliothèque, les téléchargements et les paramètres propres à l’appareil restent inchangés.</string>

@@ -4,7 +4,6 @@ package com.fetch.tv.ui.screens.settings
 
 import com.fetch.tv.ui.theme.FetchTheme
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -31,7 +30,6 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
-import com.fetch.tv.core.player.DolbyVisionCodecFallback
 import com.fetch.tv.core.player.LastPlaybackDiagnostics
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -303,11 +301,10 @@ private fun DiagnosticRow(
     }
 }
 
-private fun formatTimestamp(ms: Long): String {
-    if (ms == 0L) return "—"
-    // In the user's locale and 12/24-hour style, not a fixed US pattern (#888).
-    return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM).format(Date(ms))
-}
+// In the user's locale and 12/24-hour style, not a fixed US pattern (#888). Never zero here: the
+// cards are only drawn once a playback has been recorded.
+private fun formatTimestamp(ms: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM).format(Date(ms))
 
 /** "Manufacturer Model", de-duplicated (e.g. avoids "Xiaomi Xiaomi ..."). */
 private fun deviceName(unknownLabel: String): String {

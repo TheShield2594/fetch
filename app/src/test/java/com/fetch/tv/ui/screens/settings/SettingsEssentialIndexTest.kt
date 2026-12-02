@@ -18,14 +18,14 @@ class SettingsEssentialIndexTest {
             isYouTubeAvailable = true
         ).toSet() - SettingsCategory.SEARCH
 
-        assertEquals(essentialPages, essentialSettingsSearchIndex.keys)
+        assertEquals(essentialPages, essentialSettingsSearchRows.keys)
     }
 
     @Test
     fun `every essential entry is a row its page has in advanced mode too`() {
-        val problems = essentialSettingsSearchIndex.flatMap { (category, titles) ->
-            titles.filterNot { it in settingsSearchIndex[category].orEmpty() }
-                .map { "$category lists R.string.${stringIds[it]}, which its page doesn't have" }
+        val problems = essentialSettingsSearchRows.flatMap { (category, rows) ->
+            rows.filterNot { it in settingsSearchRows[category].orEmpty() }
+                .map { "$category lists ${it.key}, which its page doesn't have" }
         }
         if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
     }

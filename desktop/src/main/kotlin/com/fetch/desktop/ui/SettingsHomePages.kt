@@ -28,13 +28,13 @@ private fun AmbientSettingsSection(state: AppState) {
             update(a.copy(enabled = it))
         }
         if (a.enabled) {
-            SettingsChoice(
-                "Start After",
+            SettingsStepper(
+                "Start after",
                 "How long to wait before Ambient Mode starts.",
                 a.timeoutMinutes,
-                listOf(1, 2, 5, 10, 15, 30).map { DropdownOption(it, if (it == 1) "1 minute" else tr("%1\$d minutes", it)) }
+                listOf(1, 2, 5, 10, 15, 30).map { DropdownOption(it, tr("%1\$d min", it)) }
             ) { update(a.copy(timeoutMinutes = it)) }
-            SettingsChoice(
+            SettingsSegmented(
                 "Show",
                 "Artwork from your catalogs, or a clock with what to resume.",
                 a.face,
@@ -58,10 +58,10 @@ internal fun LayoutPage(state: AppState) {
     val s = state.settings
     PageHeader("Layout")
     SettingsSection("Home") {
-        SettingsToggle("Show Catalog Type", "Add “- Movies” or “- Series” to row titles.", s.showCatalogType) { v ->
+        SettingsToggle("Show catalog type", "Add “- Movies” or “- Series” to row titles.", s.showCatalogType) { v ->
             state.updateSettings { it.copy(showCatalogType = v) }
         }
-        SettingsToggle("Show Addon Name", "Name the addon beside each row title.", s.showAddonName) { v ->
+        SettingsToggle("Show addon name", "Name the addon beside each row title.", s.showAddonName) { v ->
             state.updateSettings { it.copy(showAddonName = v) }
         }
         SettingsToggle("Hide unreleased content", "Leave titles that aren't out yet off Home's rows.", s.hideUnreleased) { v ->
@@ -72,11 +72,11 @@ internal fun LayoutPage(state: AppState) {
     // detail page follow.
     LayoutExtrasSections(state)
     SettingsSection("Navigation") {
-        SettingsChoice(
-            "Discover Location",
+        SettingsSegmented(
+            "Discover location",
             "Where Discover lives.",
             s.discoverInSidebar,
-            listOf(DropdownOption(false, "In Search"), DropdownOption(true, "Show in Side Panel"))
+            listOf(DropdownOption(false, "In Search"), DropdownOption(true, "In the sidebar"))
         ) { v -> state.updateSettings { it.copy(discoverInSidebar = v) } }
     }
 }

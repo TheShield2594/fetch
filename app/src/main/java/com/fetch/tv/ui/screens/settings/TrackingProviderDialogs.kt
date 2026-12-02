@@ -71,7 +71,6 @@ import com.fetch.tv.data.simkl.SimklConnectionMode
 import com.fetch.tv.ui.components.LoadingIndicator
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.theme.FetchMotion
-import com.fetch.tv.ui.theme.FetchPrimitives
 import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.ui.util.formatDuration
 import com.fetch.tv.ui.util.rememberRawSvgPainter
@@ -119,7 +118,8 @@ internal fun TraktAccountDialog(
                     )
                 },
                 stats = state.connectedStats,
-                isStatsLoading = state.isStatsLoading
+                isStatsLoading = state.isStatsLoading,
+                lastSyncedAtMillis = state.lastSyncedAtMillis
             )
         }
     } else {
@@ -202,8 +202,9 @@ internal fun AnimeAccountDialog(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
             val lines = if (state.connected) {
-                listOf(
-                    stringResource(R.string.anilist_connected_as, state.username.orEmpty()),
+                // No name yet: only the description, not "Connected as " with nothing after it (#888).
+                listOfNotNull(
+                    state.username?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.anilist_connected_as, it) },
                     stringResource(service.connectedDescriptionRes)
                 )
             } else {
@@ -349,6 +350,7 @@ internal fun SimklAccountDialog(
                                 state.errorMessage
                             },
                             isLoading = state.isLoading,
+                            lastSyncedAtMillis = state.lastSyncedAtMillis,
                             onSync = {
                                 browserError = false
                                 onSync()
@@ -393,6 +395,8 @@ internal fun SimklAccountDialog(
                 instruction = stringResource(R.string.simkl_awaiting_instruction),
                 userCode = state.userCode,
                 displayUrl = state.verificationUri,
+                // Nothing documents a Simkl page address that carries the code, so the QR code
+                // opens the PIN page and the code is typed there from beside it.
                 qrUrl = state.verificationUri,
                 expiresAtEpochMs = state.expiresAtEpochMs,
                 isLoading = state.isLoading,
@@ -450,74 +454,14 @@ internal fun TrackingDeviceAuthContent(
                 )
             }
         }
-        !userCode.isNullOrBlank() && !qrUrl.isNullOrBlank() -> {
-            val qrBitmap = remember(qrUrl) {
-                runCatching { QrCodeGenerator.generate(qrUrl, 420, margin = 1) }.getOrNull()
-            }
-            val nowMillis by produceState(
-                initialValue = System.currentTimeMillis(),
-                key1 = expiresAtEpochMs
-            ) {
-                while (true) {
-                    value = System.currentTimeMillis()
-                    delay(1_000L)
-                }
-            }
-            Text(
-                text = instruction,
-                style = MaterialTheme.typography.bodyMedium,
-                color = FetchTheme.colors.TextSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (qrBitmap != null) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        bitmap = qrBitmap.asImageBitmap(),
-                        contentDescription = qrContentDescription,
-                        modifier = Modifier.size(144.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
-            ) {
-                Text(
-                    text = userCode,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = FetchTheme.colors.TextPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (!displayUrl.isNullOrBlank()) {
-                    Text(
-                        text = displayUrl,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FetchTheme.colors.TextTertiary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                expiresAtEpochMs?.let { expiresAt ->
-                    Text(
-                        text = stringResource(
-                            R.string.trakt_code_expires,
-                            formatTrackingDuration((expiresAt - nowMillis).coerceAtLeast(0L))
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FetchTheme.colors.TextSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
+        !userCode.isNullOrBlank() && !qrUrl.isNullOrBlank() -> DeviceCodePanel(
+            instruction = instruction,
+            qrUrl = qrUrl,
+            qrContentDescription = qrContentDescription,
+            userCode = userCode,
+            displayUrl = displayUrl,
+            expiresAtEpochMs = expiresAtEpochMs
+        )
         else -> {
             Text(
                 text = errorMessage ?: if (credentialsConfigured) {
@@ -585,6 +529,89 @@ internal fun TrackingDeviceAuthContent(
     }
 }
 
+/**
+ * The code a device-code sign-in shows (#900): Trakt, Simkl, MDBList, YouTube, Stremio and Plex
+ * all lay it out this way. The QR code opens [qrUrl], which carries the code itself wherever the
+ * provider's page accepts it, so scanning needs no typing; [userCode] is shown under it either way.
+ */
+@Composable
+internal fun DeviceCodePanel(
+    instruction: String,
+    qrUrl: String,
+    qrContentDescription: String,
+    userCode: String,
+    displayUrl: String?,
+    expiresAtEpochMs: Long?,
+    @androidx.annotation.StringRes expiresLabel: Int = R.string.trakt_code_expires
+) {
+    val qrBitmap = remember(qrUrl) {
+        runCatching { QrCodeGenerator.generate(qrUrl, 420, margin = 1) }.getOrNull()
+    }
+    val nowMillis by produceState(
+        initialValue = System.currentTimeMillis(),
+        key1 = expiresAtEpochMs
+    ) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+    Text(
+        text = instruction,
+        style = MaterialTheme.typography.bodyMedium,
+        color = FetchTheme.colors.TextSecondary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
+    )
+    if (qrBitmap != null) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                bitmap = qrBitmap.asImageBitmap(),
+                contentDescription = qrContentDescription,
+                modifier = Modifier.size(144.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
+    ) {
+        Text(
+            text = userCode,
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = FetchTheme.colors.TextPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (!displayUrl.isNullOrBlank()) {
+            Text(
+                text = displayUrl,
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.TextTertiary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        expiresAtEpochMs?.let { expiresAt ->
+            Text(
+                text = stringResource(
+                    expiresLabel,
+                    formatTrackingDuration((expiresAt - nowMillis).coerceAtLeast(0L))
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.TextSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
 @Composable
 internal fun ConnectedTrackingAccountDialog(
     brand: TrackingDialogBrand,
@@ -636,8 +663,11 @@ internal fun ConnectedTrackingAccountContent(
     stats: TraktProgressService.TraktCachedStats? = null,
     isStatsLoading: Boolean = false,
     onVisit: (() -> Unit)? = null,
-    onInfo: (() -> Unit)? = null
+    onInfo: (() -> Unit)? = null,
+    // When this account last synced, from the sync data the provider keeps.
+    lastSyncedAtMillis: Long? = null
 ) {
+    // Every account in the same order (#900): who, when it last synced, Sync now, Disconnect.
     TrackingConnectedWordmark(
         brand = brand,
         logo = logo,
@@ -653,10 +683,18 @@ internal fun ConnectedTrackingAccountContent(
             color = Color.White,
             fontWeight = FontWeight.SemiBold
         )
+        val secondaryColor = Color.White.copy(alpha = 0.76f)
+        if (lastSyncedAtMillis != null) {
+            Text(
+                text = stringResource(R.string.mdblist_last_synced, formatLastSynced(lastSyncedAtMillis)),
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryColor
+            )
+        }
         Text(
             text = connectedDescription,
             style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.76f)
+            color = secondaryColor
         )
         if (!tokenRefreshText.isNullOrBlank()) {
             Text(
@@ -796,25 +834,26 @@ private fun TrackingConnectedWordmark(
     logo: Painter,
     contentDescription: String
 ) {
-    if (brand == TrackingDialogBrand.MDBLIST) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(painter = logo, contentDescription = null, modifier = Modifier.size(40.dp))
-            Text(stringResource(R.string.mdblist_name), color = Color.White, style = MaterialTheme.typography.headlineSmall)
+    val wordmarkSize = when (brand) {
+        TrackingDialogBrand.TRAKT -> Modifier
+            .width(86.dp)
+            .height(38.dp)
+        TrackingDialogBrand.SIMKL -> Modifier
+            .width(124.dp)
+            .height(30.dp)
+        // MDBList's logo is a mark with no name in it, so the name is set beside it.
+        TrackingDialogBrand.MDBLIST -> {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painter = logo, contentDescription = null, modifier = Modifier.size(40.dp))
+                Text(stringResource(R.string.mdblist_name), color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            }
+            return
         }
-        return
     }
     Image(
         painter = logo,
         contentDescription = contentDescription,
-        modifier = when (brand) {
-            TrackingDialogBrand.TRAKT -> Modifier
-                .width(86.dp)
-                .height(38.dp)
-            TrackingDialogBrand.SIMKL -> Modifier
-                .width(124.dp)
-                .height(30.dp)
-            TrackingDialogBrand.MDBLIST -> Modifier.size(40.dp)
-        },
+        modifier = wordmarkSize,
         contentScale = ContentScale.Fit,
         alignment = Alignment.CenterStart
     )
@@ -1082,3 +1121,10 @@ private const val SIMKL_WEBSITE_URL = "https://simkl.com"
 private const val SIMKL_SYNC_GUIDE_URL = "https://api.simkl.org/guides/sync"
 private val TrackingBrandButtonContent = FetchContentColors.trackingBrandButtonContent
 private val TrackingBrandError = FetchContentColors.trackingBrandError
+
+
+/** A last-sync time as the device's short date and time. */
+internal fun formatLastSynced(atMillis: Long): String =
+    java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.SHORT)
+        .withZone(java.time.ZoneId.systemDefault())
+        .format(java.time.Instant.ofEpochMilli(atMillis))

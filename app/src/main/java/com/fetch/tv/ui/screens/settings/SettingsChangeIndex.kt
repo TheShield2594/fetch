@@ -22,14 +22,29 @@ internal class SettingsChangeRule<S>(
 internal fun <S> rule(category: SettingsCategory, @StringRes title: Int, value: (S) -> Any?) =
     SettingsChangeRule(SettingsSearchKey(category, title), value)
 
+/**
+ * The changed rows among [keys]: a flow that also says which rows it compares, so the settings
+ * preview panel knows which rows have a default it can show (#898).
+ */
+internal class SettingsChangedRows(
+    val keys: Set<SettingsSearchKey>,
+    flow: Flow<Set<SettingsSearchKey>>
+) : Flow<Set<SettingsSearchKey>> by flow
+
 /** The rows of [rules] whose value in this flow's snapshot differs from [default]. */
-internal fun <S> Flow<S>.changedRows(default: S, rules: List<SettingsChangeRule<S>>): Flow<Set<SettingsSearchKey>> =
-    map { current -> rules.filter { it.isChanged(current, default) }.mapTo(HashSet()) { it.key } }
-        .distinctUntilChanged()
+internal fun <S> Flow<S>.changedRows(default: S, rules: List<SettingsChangeRule<S>>): SettingsChangedRows =
+    SettingsChangedRows(
+        rules.mapTo(HashSet()) { it.key },
+        map { current -> rules.filter { it.isChanged(current, default) }.mapTo(HashSet()) { it.key } }
+            .distinctUntilChanged()
+    )
 
 /** A row backed by a flow of its own, changed when the flow's value isn't [default]. */
-internal fun <T> Flow<T>.changedRow(key: SettingsSearchKey, default: T): Flow<Set<SettingsSearchKey>> =
-    map { value -> if (value != default) setOf(key) else emptySet() }.distinctUntilChanged()
+internal fun <T> Flow<T>.changedRow(key: SettingsSearchKey, default: T): SettingsChangedRows =
+    SettingsChangedRows(
+        setOf(key),
+        map { value -> if (value != default) setOf(key) else emptySet() }.distinctUntilChanged()
+    )
 
 // Rows that combine fields with others (downmix only applying to the FFmpeg decoder, say) compare
 // the field the row edits, not the combination it shows: that is what the profile changed.
@@ -95,7 +110,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(streams, R.string.ranking_excluded_keywords) { it.streamRankingRules.excludedKeywords })
     add(rule(streams, R.string.ranking_required_languages) { it.streamRankingRules.requiredLanguages })
 
-    val upNext = SettingsCategory.PLAYBACK_STREAMS
+    val upNext = SettingsCategory.PLAYBACK_UP_NEXT
     add(rule(upNext, R.string.autoplay_next_episode) { it.streamAutoPlayNextEpisodeEnabled })
     add(rule(upNext, R.string.autoplay_next_episode_fallback) { it.streamAutoPlayNextEpisodeFallbackEnabled })
     add(rule(upNext, R.string.autoplay_countdown_title) { it.autoPlayCountdownSeconds })
@@ -109,14 +124,14 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(upNext, R.string.autoplay_post_play_recommendations) { it.postPlayRecommendationsEnabled })
     add(rule(upNext, R.string.autoplay_post_play_movie_threshold) { it.postPlayMovieThresholdPercent })
 
-    val skip = SettingsCategory.PLAYBACK_PLAYER
+    val skip = SettingsCategory.PLAYBACK_SKIP
     add(rule(skip, R.string.playback_skip_intro) { it.skipIntroEnabled })
     add(rule(skip, R.string.auto_skip_intro) { AutoSkipSegmentType.INTRO in it.autoSkipSegmentTypes })
     add(rule(skip, R.string.auto_skip_recap) { AutoSkipSegmentType.RECAP in it.autoSkipSegmentTypes })
     add(rule(skip, R.string.auto_skip_outro) { AutoSkipSegmentType.OUTRO in it.autoSkipSegmentTypes })
     add(rule(skip, R.string.auto_skip_movie_credits) { AutoSkipSegmentType.MOVIE_CREDITS in it.autoSkipSegmentTypes })
 
-    val ui = SettingsCategory.PLAYBACK_VIDEO
+    val ui = SettingsCategory.PLAYBACK_PLAYER
     add(rule(ui, R.string.playback_loading_overlay) { it.loadingOverlayEnabled })
     add(rule(ui, R.string.playback_show_loading_status) { it.showPlayerLoadingStatus })
     add(rule(ui, R.string.playback_pause_overlay) { it.pauseOverlayEnabled })
@@ -129,7 +144,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(ui, R.string.playback_pause_overlay_delay) { it.pauseOverlayDelaySeconds })
     add(rule(ui, R.string.playback_parental_guide) { it.parentalGuideEnabled })
 
-    val audio = SettingsCategory.PLAYBACK_AUDIO_SUBTITLES
+    val audio = SettingsCategory.PLAYBACK_AUDIO
     add(rule(audio, R.string.audio_preferred_lang) { it.preferredAudioLanguage })
     add(rule(audio, R.string.audio_secondary_lang) { it.secondaryPreferredAudioLanguage })
     add(rule(audio, R.string.audio_skip_silence) { it.skipSilence })
@@ -142,7 +157,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(audio, R.string.audio_tunneled) { it.tunnelingEnabled })
     add(rule(audio, R.string.audio_force_optical_passthrough) { it.forceOpticalPassthrough })
 
-    val subtitles = SettingsCategory.PLAYBACK_AUDIO_SUBTITLES
+    val subtitles = SettingsCategory.PLAYBACK_SUBTITLES
     add(rule(subtitles, R.string.sub_show_subtitles) { it.subtitleStyle.mode })
     add(rule(subtitles, R.string.sub_preferred_lang) {
         it.subtitleStyle.preferredLanguage to it.subtitleStyle.isPreferredLanguageSystemDefault
@@ -170,11 +185,11 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(video, R.string.playback_resolution_matching) { it.resolutionMatchingEnabled })
     add(rule(video, R.string.playback_adaptive_video_cap) { it.adaptiveVideoMaxHeight })
     add(rule(video, R.string.dv7_handling_title) { it.dv7HandlingMode })
-    add(rule(video, R.string.audio_dv7_preserve_mapping_title) { it.dv7ToDv81PreserveMappingEnabled })
-    add(rule(video, R.string.audio_dv5_to_dv81_title) { it.dv5ToDv81Enabled })
-    add(rule(video, R.string.audio_strip_hdr10plus_title) { it.stripHdr10PlusSei })
-    add(rule(video, R.string.audio_mpv_hwdec_title) { it.mpvHardwareDecodeMode })
-    add(rule(video, R.string.audio_mpv_hi10p_gnext_sw_title) { it.mpvHi10pGnextSoftwareFallbackEnabled })
+    add(rule(video, R.string.video_dv7_preserve_mapping_title) { it.dv7ToDv81PreserveMappingEnabled })
+    add(rule(video, R.string.video_dv5_to_dv81_title) { it.dv5ToDv81Enabled })
+    add(rule(video, R.string.video_strip_hdr10plus_title) { it.stripHdr10PlusSei })
+    add(rule(video, R.string.video_mpv_hwdec_title) { it.mpvHardwareDecodeMode })
+    add(rule(video, R.string.video_mpv_hi10p_gnext_sw_title) { it.mpvHi10pGnextSoftwareFallbackEnabled })
 
     val buffer = SettingsCategory.PLAYBACK_PLAYER
     add(rule(buffer, R.string.playback_net_fetch_performance_mode) { it.fetchPerformanceModeEnabled })

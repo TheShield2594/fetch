@@ -30,7 +30,7 @@ import com.fetch.desktop.typeLabel
 import com.fetch.tv.domain.model.MetaPreview
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** Discover on its own page (the "Show in Side Panel" location). */
+/** Discover on its own page (the "In the sidebar" location). */
 @Composable
 fun DiscoverScreen(state: AppState) {
     val gridState = rememberLazyGridState()

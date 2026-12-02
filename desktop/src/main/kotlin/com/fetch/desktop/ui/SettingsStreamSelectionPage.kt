@@ -1,7 +1,6 @@
 package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,7 +8,6 @@ import androidx.compose.runtime.setValue
 import com.fetch.desktop.AppState
 import com.fetch.desktop.Screen
 import com.fetch.desktop.SettingsPage
-import com.fetch.desktop.data.DesktopDefaults
 import com.fetch.desktop.data.AutoPlayMode
 import com.fetch.tv.core.streams.ranking.AudioFormat
 import com.fetch.tv.core.streams.ranking.ReleaseSource
@@ -42,11 +40,11 @@ internal fun StreamSelectionPage(state: AppState) {
     val rules = state.settings.rankingRules
     val update: (StreamRankingRules) -> Unit = { new -> state.updateSettings { it.copy(rankingRules = new) } }
 
-    PageHeader("Stream Selection", subtitle = "How Fetch picks the best match when you press Play. Every source stays in All sources.")
+    PageHeader("Streams", subtitle = "How Fetch picks the best match when you press Play. Every source stays in All sources.")
 
     SettingsSection("When you press Play") {
         val s = state.settings
-        SettingsChoice("Play", "What Play starts once the sources are in.", s.autoPlayMode, AutoPlayMode.entries.map { DropdownOption(it, it.label) }) { v ->
+        SettingsSegmented("Play", "What Play starts once the sources are in.", s.autoPlayMode, AutoPlayMode.entries.map { DropdownOption(it, it.label) }) { v ->
             state.updateSettings { it.copy(autoPlayMode = v) }
         }
         if (s.autoPlayMode == AutoPlayMode.REGEX_MATCH) {
@@ -74,7 +72,7 @@ internal fun StreamSelectionPage(state: AppState) {
         SettingsChoice("Maximum quality", "Anything above this isn't auto-played.", rules.maxResolution, QualityOptions) {
             update(rules.copy(maxResolution = it))
         }
-        SettingsChoice(
+        SettingsSegmented(
             "Preferred video codec",
             null,
             rules.preferredCodecs.firstOrNull(),
@@ -84,11 +82,11 @@ internal fun StreamSelectionPage(state: AppState) {
     }
 
     SettingsSection("File size") {
-        SettingsChoice("Preferred file size", "Larger files still play but rank lower.", rules.preferredMaxSizeGb, PreferredSizeOptions) {
+        SettingsStepper("Preferred file size", "Larger files still play but rank lower.", rules.preferredMaxSizeGb, PreferredSizeOptions) {
             update(rules.copy(preferredMaxSizeGb = it))
         }
-        SettingsChoice("Maximum file size", null, rules.maxSizeGb, PreferredSizeOptions) { update(rules.copy(maxSizeGb = it)) }
-        SettingsChoice("Minimum file size", null, rules.minSizeGb, MinSizeOptions) { update(rules.copy(minSizeGb = it)) }
+        SettingsStepper("Maximum file size", null, rules.maxSizeGb, PreferredSizeOptions) { update(rules.copy(maxSizeGb = it)) }
+        SettingsStepper("Minimum file size", null, rules.minSizeGb, MinSizeOptions) { update(rules.copy(minSizeGb = it)) }
     }
 
     SettingsSection("Languages") {
@@ -123,7 +121,7 @@ internal fun StreamSelectionPage(state: AppState) {
         SettingsToggle("Never auto-play CAM or telesync", null, rules.excludeCamAndTelesync) {
             update(rules.copy(excludeCamAndTelesync = it))
         }
-        SettingsToggle("Skip Dolby Vision profile 5", "Profile 5 shows purple and green colours on many screens.", 5 in rules.excludedDolbyVisionProfiles) {
+        SettingsToggle("Skip Dolby Vision profile 5", "Profile 5 shows purple and green colors on many screens.", 5 in rules.excludedDolbyVisionProfiles) {
             update(rules.copy(excludedDolbyVisionProfiles = if (it) rules.excludedDolbyVisionProfiles + 5 else rules.excludedDolbyVisionProfiles - 5))
         }
     }
@@ -144,22 +142,16 @@ internal fun StreamSelectionPage(state: AppState) {
         SettingsToggle("Prefer cached debrid results", "Cached links start instantly.", rules.preferCachedDebrid) {
             update(rules.copy(preferCachedDebrid = it))
         }
-        SettingsChoice("Results to keep", null, rules.maxResults, LimitOptions) { update(rules.copy(maxResults = it)) }
-        SettingsChoice("Results per resolution", null, rules.maxPerResolution, LimitOptions) { update(rules.copy(maxPerResolution = it)) }
-    }
-
-    Row {
-        SecondaryButton("Reset to defaults", onClick = { update(DesktopDefaults.rankingRules) }, enabled = rules != DesktopDefaults.rankingRules)
+        SettingsStepper("Results to keep", null, rules.maxResults, LimitOptions) { update(rules.copy(maxResults = it)) }
+        SettingsStepper("Results per resolution", null, rules.maxPerResolution, LimitOptions) { update(rules.copy(maxPerResolution = it)) }
     }
 }
 
-/** A comma-separated list, saved on Enter or when the field loses focus ([SettingsTextField]). */
+/** A comma-separated list in Settings' one text row ([TextRow]). */
 @Composable
 private fun TextListRow(title: String, values: List<String>, onChange: (List<String>) -> Unit) {
-    SettingsRow(title, "Comma-separated, any case.") {
-        SettingsTextField(values.joinToString(", "), onCommit = { text ->
-            val parsed = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            if (parsed != values) onChange(parsed)
-        })
+    TextRow(title, "Comma-separated, any case.", values.joinToString(", ")) { text ->
+        val parsed = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (parsed != values) onChange(parsed)
     }
 }

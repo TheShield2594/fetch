@@ -1,6 +1,5 @@
 package com.fetch.tv.core.player
 
-import com.fetch.tv.core.build.AppFeaturePolicy
 
 /**
  * The shared [StreamAutoPlaySelection] with the TV's playable test: a stream with a link, a
@@ -14,6 +13,5 @@ private fun isPlayableOnTv(stream: com.fetch.tv.domain.model.Stream): Boolean {
     if (stream.serverTarget != null) return true
     if (stream.getStreamUrl() != null) return true
     // A YouTube id is resolved to a playable URL on the device when the stream is played.
-    // Builds without in-app YouTube playback open the watch page instead, an external link.
-    return AppFeaturePolicy.inAppTrailerPlaybackEnabled && stream.youTubeIdToResolve() != null
+    return stream.youTubeIdToResolve() != null
 }

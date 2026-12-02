@@ -73,6 +73,13 @@ internal fun AmbientModeSettingsCard(
                 onClick = { showCatalogsDialog = true }
             )
         }
+        if (!essentialMode) {
+            SettingsResetButton(
+                text = stringResource(R.string.playback_reset_to_default),
+                confirmTitle = stringResource(R.string.playback_reset_to_default),
+                onConfirm = viewModel::resetToDefaults
+            )
+        }
     }
 
     if (showTimeoutDialog) {

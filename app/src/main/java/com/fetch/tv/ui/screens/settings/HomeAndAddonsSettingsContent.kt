@@ -1,8 +1,5 @@
 package com.fetch.tv.ui.screens.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -16,7 +13,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import com.fetch.tv.R
-import com.fetch.tv.ui.theme.FetchTheme
 
 /** Settings › Addons: the addon manager, one press from the rail rather than inside another page. */
 @Composable
@@ -60,7 +56,7 @@ internal fun CustomiseHomeSettingsContent(
     initialFocusRequester: FocusRequester?
 ) {
     SettingsPage(
-        title = stringResource(R.string.customise_home_title),
+        title = stringResource(R.string.nav_home),
         subtitle = stringResource(R.string.customise_home_settings_subtitle)
     ) {
         SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {

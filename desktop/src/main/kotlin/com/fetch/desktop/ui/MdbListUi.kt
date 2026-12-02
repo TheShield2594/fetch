@@ -4,16 +4,12 @@ import com.fetch.tv.ui.brand.BrandPalette.Marks as M
 
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -27,10 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
@@ -40,8 +33,6 @@ import com.fetch.desktop.mdblist.valueOf
 import com.fetch.tv.domain.model.MDBListRatings
 import com.fetch.tv.domain.model.RottenTomatoesStatus
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 // --- Rating badges ---
 
@@ -158,22 +149,16 @@ fun MdbListPage(state: AppState) {
     SettingsSection("Account") {
         val a = account.account
         if (a != null) {
-            SettingsRow(
+            // Who, when it last synced, Sync now and Disconnect, as every account (#900).
+            ConnectedAccountRow(
                 "MDBList",
-                "Connected" + (a.userName?.let { " as $it" } ?: "") + (if (a.usesApiKey) " with an API key" else "") +
-                    ". Its Watchlist and lists are in the Library."
-            ) { SecondaryButton("Disconnect", onClick = account::signOut) }
-            SettingsRow(
-                "Sync lists now",
-                when {
-                    account.refreshing -> "Syncing…"
-                    account.lastSyncedAt != null -> "Last synced " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(account.lastSyncedAt!!))
-                    else -> "Fetch syncs when it starts."
-                },
-                onClick = { state.lists.refresh() }
-            ) {
-                if (account.refreshing) CircularProgressIndicator(Modifier.size(22.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
-            }
+                who = a.userName,
+                lastSyncedAt = account.lastSyncedAt,
+                syncing = account.refreshing,
+                onSyncNow = { state.lists.refresh() },
+                onDisconnect = account::signOut,
+                detail = if (a.usesApiKey) "With an API key. Its Watchlist and lists are in the Library." else "Its Watchlist and lists are in the Library."
+            )
         } else {
             SettingsRow(
                 "MDBList",
@@ -219,57 +204,52 @@ fun MdbListPage(state: AppState) {
     account.pending?.let { code -> MdbListSignInDialog(code.userCode, code.verificationUrl, code.verificationUrlComplete, onCancel = account::cancelSignIn) }
 }
 
-/** The ratings API key, checked with MDBList before it's saved, as on TV. */
+/**
+ * The ratings API key, masked with Show / Hide, checked with MDBList before it's saved, as on TV.
+ * Settings' one text row: Enter or leaving the field saves it ([TextRow]).
+ */
 @Composable
 internal fun ApiKeyRow(value: String, description: String, verify: suspend (String) -> Boolean, onSave: (String) -> Unit) {
-    var text by remember(value) { mutableStateOf(value) }
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    SettingsRow("API key", error ?: description, descriptionIsError = error != null) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            KeyField(text, onChange = { text = it; error = null })
-            if (text.trim() != value) {
-                SecondaryButton(if (checking) "Checking…" else "Save", enabled = !checking, onClick = {
-                    val key = text.trim()
-                    if (key.isEmpty()) {
-                        onSave("")
-                        return@SecondaryButton
-                    }
-                    scope.launch {
-                        checking = true
-                        val ok = verify(key)
-                        checking = false
-                        if (ok) onSave(key) else error = "Couldn't verify this key. Check it matches the one in your MDBList account and that you're online."
-                    }
-                })
-            }
+    TextRow(
+        "API key",
+        error ?: if (checking) "Checking with MDBList…" else description,
+        value,
+        masked = true,
+        isError = error != null,
+        showSaved = false
+    ) { typed ->
+        val key = typed.trim()
+        error = null
+        if (key.isEmpty()) {
+            onSave("")
+            return@TextRow
+        }
+        scope.launch {
+            checking = true
+            val ok = verify(key)
+            checking = false
+            if (ok) onSave(key) else error = "Couldn't verify this key. Check it matches the one in your MDBList account and that you're online."
         }
     }
 }
 
+/** A masked key typed for a button beside it (Connect), with Show / Hide. */
 @Composable
 private fun KeyField(value: String, onChange: (String) -> Unit) {
-    BasicTextField(
-        value = value,
-        onValueChange = { onChange(it.take(200)) },
-        singleLine = true,
-        textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 15.sp),
-        cursorBrush = SolidColor(FetchPalette.Accent),
-        visualTransformation = PasswordVisualTransformation(),
-        decorationBox = { field ->
-            Box {
-                if (value.isEmpty()) Text(tr("Not set"), color = FetchPalette.TextMuted, fontSize = 15.sp)
-                field()
-            }
-        },
-        modifier = Modifier
-            .width(SettingsFieldWidth.Standard)
-            .clip(RoundedCornerShape(8.dp))
-            .background(FetchPalette.Background)
-            .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp)
-    )
+    var revealed by remember { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        InputField(
+            value,
+            { onChange(it.take(200)) },
+            tr("Not set"),
+            Modifier.width(SettingsFieldWidth.Standard),
+            secret = !revealed
+        )
+        RevealButton(revealed) { revealed = !revealed }
+    }
 }
 
 @Composable

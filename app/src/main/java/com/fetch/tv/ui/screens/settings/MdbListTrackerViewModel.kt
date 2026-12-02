@@ -20,10 +20,6 @@ import com.fetch.tv.data.mdblist.MdbListSyncRepository
 import com.fetch.tv.data.mdblist.toMdbListSyncError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -44,13 +40,13 @@ data class MdbListTrackerUiState(
     val isLoading: Boolean = false,
     val isPolling: Boolean = false,
     val isSyncing: Boolean = false,
+    val lastSyncedAtMillis: Long? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
 
 data class MdbListLibraryListsUiState(
     val lists: List<MdbListLibraryListOption> = emptyList(),
-    val pendingKey: String? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
@@ -93,13 +89,10 @@ class MdbListTrackerViewModel @Inject constructor(
             isLoading = transient.loading,
             isPolling = transient.polling,
             isSyncing = currentSync?.isLoading == true,
+            // Shown under the account's name, as every account shows it (#900).
+            lastSyncedAtMillis = currentSync?.snapshot?.checkedAtEpochMs.takeIf { connected },
             statusMessage = when {
                 currentSync?.isLoading == true -> context.getString(R.string.mdblist_status_syncing)
-                connected && currentSync?.snapshot?.checkedAtEpochMs != null -> context.getString(
-                    R.string.mdblist_last_synced,
-                    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
-                        .format(Instant.ofEpochMilli(currentSync.snapshot.checkedAtEpochMs))
-                )
                 current && authorization.session != null -> context.getString(R.string.mdblist_status_enter_code)
                 else -> null
             },
@@ -109,7 +102,7 @@ class MdbListTrackerViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MdbListTrackerUiState(credentialsConfigured = auth.hasRequiredCredentials()))
 
     val libraryLists = combine(library.listOptions, listsAction, library.isRefreshing) { lists, action, refreshing ->
-        MdbListLibraryListsUiState(lists, action.pendingKey, refreshing && lists.isEmpty(), action.error)
+        MdbListLibraryListsUiState(lists, refreshing && lists.isEmpty(), action.error)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MdbListLibraryListsUiState())
 
     init {

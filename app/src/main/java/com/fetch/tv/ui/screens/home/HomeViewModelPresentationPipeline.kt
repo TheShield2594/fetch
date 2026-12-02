@@ -3,7 +3,6 @@ package com.fetch.tv.ui.screens.home
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.viewModelScope
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.core.poster.CustomPosterScreen
 import com.fetch.tv.core.poster.patternForScreen
@@ -166,8 +165,7 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
             homeImdbRatingsVisibility = HomeImdbRatingsVisibility.SHOW_ALL,
             focusedBackdropExpandEnabled = focusedBackdropPrefs.expandEnabled,
             focusedBackdropExpandDelaySeconds = focusedBackdropPrefs.expandDelaySeconds,
-            focusedBackdropTrailerEnabled = focusedBackdropPrefs.trailerEnabled &&
-                AppFeaturePolicy.inAppTrailerPlaybackEnabled,
+            focusedBackdropTrailerEnabled = focusedBackdropPrefs.trailerEnabled,
             focusedBackdropTrailerMuted = focusedBackdropPrefs.trailerMuted,
             focusedBackdropTrailerPlaybackTarget = focusedBackdropPrefs.trailerPlaybackTarget,
             posterCardWidthDp = (posterCardWidthDp * cardScale).toInt(),
@@ -489,7 +487,6 @@ internal fun HomeViewModel.requestTrailerPreviewPipeline(
     apiType: String,
     fallbackYtId: String? = null
 ) {
-    if (!AppFeaturePolicy.inAppTrailerPlaybackEnabled) return
     if (startupGracePeriodActive) return
     if (ServerItemRef.isServerId(itemId)) return
 

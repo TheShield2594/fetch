@@ -11,15 +11,11 @@ import com.fetch.tv.ui.theme.FetchTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
@@ -31,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,40 +45,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-@dagger.hilt.EntryPoint
-@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
-private interface ClearCwCacheEntryPoint {
-    fun cwEnrichmentCache(): com.fetch.tv.data.local.ContinueWatchingEnrichmentCache
-    fun profileManager(): com.fetch.tv.core.profile.ProfileManager
-}
-
-@dagger.hilt.EntryPoint
-@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
-private interface ProfileManagerEntryPoint {
-    fun profileManager(): com.fetch.tv.core.profile.ProfileManager
-}
-
 /** "Confirm before exiting", shared by the Advanced page in both experience modes. */
 @Composable
-internal fun ConfirmExitToggleRow() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val profileManager = remember {
-        dagger.hilt.android.EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            ProfileManagerEntryPoint::class.java
-        ).profileManager()
-    }
-    val confirmExitEnabled by profileManager.confirmExitEnabled.collectAsStateWithLifecycle()
+internal fun ConfirmExitToggleRow(viewModel: AdvancedSettingsViewModel = hiltViewModel()) {
+    val confirmExitEnabled by viewModel.confirmExitEnabled.collectAsStateWithLifecycle()
     SettingsToggleRow(
         title = stringResource(R.string.advanced_confirm_exit),
         subtitle = stringResource(R.string.advanced_confirm_exit_subtitle),
         checked = confirmExitEnabled,
-        onToggle = {
-            scope.launch {
-                profileManager.setConfirmExitEnabled(!confirmExitEnabled)
-            }
-        }
+        onToggle = { viewModel.setConfirmExitEnabled(!confirmExitEnabled) }
     )
 }
 
@@ -95,7 +65,6 @@ fun AdvancedSettingsContent(
     experienceModeViewModel: ExperienceModeSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
 
     val scope = rememberCoroutineScope()
     val unknownError = stringResource(R.string.error_unknown)
@@ -160,18 +129,16 @@ fun AdvancedSettingsContent(
         viewModel.runStreamSpeedTest(lastStreamUrl, lastHeadersMap)
     }
 
-    val networkListState = rememberLazyListState()
+    val advancedListState = rememberLazyListState()
     var showExperienceModeConfirmation by remember { mutableStateOf(false) }
     var showAddonTimeoutDialog by remember { mutableStateOf(false) }
     var pendingRestartEvent by remember { mutableStateOf<AdvancedSettingsEvent?>(null) }
-    // Outside the list item, so scrolling it away does not forget the done state (#888).
-    var cleared by remember { mutableStateOf(false) }
     // Four parts (#902): how the app behaves, how fast it is, read-only diagnostics, and
     // maintenance, with Debug last in debug builds.
     SettingsLazyPage(
         title = stringResource(R.string.settings_advanced),
         subtitle = stringResource(R.string.settings_advanced_subtitle),
-        listState = networkListState
+        listState = advancedListState
     ) {
         item(key = "heading_experience") {
             SettingsSectionHeading(text = stringResource(R.string.advanced_heading_experience))
@@ -200,25 +167,15 @@ fun AdvancedSettingsContent(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_startup)
             ) {
-                val profileManager = remember {
-                    dagger.hilt.android.EntryPointAccessors.fromApplication(
-                        context.applicationContext,
-                        ProfileManagerEntryPoint::class.java
-                    ).profileManager()
-                }
-                val startupSplashEnabled by profileManager.startupSplashEnabled.collectAsStateWithLifecycle()
+                val startupSplashEnabled by viewModel.startupSplashEnabled.collectAsStateWithLifecycle()
                 SettingsToggleRow(
                     title = stringResource(R.string.appearance_startup_splash),
                     subtitle = stringResource(R.string.appearance_startup_splash_subtitle),
                     checked = startupSplashEnabled,
-                    onToggle = {
-                        scope.launch {
-                            profileManager.setStartupSplashEnabled(!startupSplashEnabled)
-                        }
-                    }
+                    onToggle = { viewModel.setStartupSplashEnabled(!startupSplashEnabled) }
                 )
 
-                ConfirmExitToggleRow()
+                ConfirmExitToggleRow(viewModel)
             }
         }
 
@@ -338,6 +295,18 @@ fun AdvancedSettingsContent(
                         )
                     }
                 )
+                var showDiagnosticsCode by remember { mutableStateOf(false) }
+                SettingsActionRow(
+                    title = stringResource(R.string.advanced_diagnostics_to_phone),
+                    subtitle = stringResource(R.string.first_run_phone_step_scan),
+                    onClick = { showDiagnosticsCode = true }
+                )
+                if (showDiagnosticsCode) {
+                    DiagnosticsToPhoneDialog(
+                        diagnostics = dvDiagnostics,
+                        onDismiss = { showDiagnosticsCode = false }
+                    )
+                }
             }
         }
 
@@ -395,7 +364,7 @@ fun AdvancedSettingsContent(
                             val bitrateMbps = estimatedBitrate?.takeIf { it > 0 }?.let { it.toDouble() / 1_000_000.0 }
                             if (bitrateMbps != null) {
                                 Text(
-                                    text = stringResource(R.string.stream_test_video_bitrate, "%.1f Mbps".format(bitrateMbps)),
+                                    text = stringResource(R.string.stream_test_video_bitrate, rememberSettingsUnits().megabitsPerSecond(bitrateMbps)),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                     color = FetchTheme.colors.TextPrimary
                                 )
@@ -524,27 +493,19 @@ fun AdvancedSettingsContent(
                         confirmText = stringResource(R.string.action_clear),
                         onConfirm = {
                             confirmClear = false
-                            scope.launch {
-                                val entryPoint = dagger.hilt.android.EntryPointAccessors
-                                    .fromApplication(
-                                        context.applicationContext,
-                                        ClearCwCacheEntryPoint::class.java
-                                    )
-                                entryPoint.cwEnrichmentCache().clearAll(entryPoint.profileManager().currentProfileId())
-                                cleared = true
-                            }
+                            viewModel.clearContinueWatchingCache()
                         },
                         onDismiss = { confirmClear = false }
                     )
                 }
                 SettingsActionRow(
                     title = stringResource(R.string.advanced_clear_cw_cache),
-                    subtitle = if (cleared) {
+                    subtitle = if (uiState.continueWatchingCacheCleared) {
                         stringResource(R.string.advanced_clear_cw_cache_done)
                     } else {
                         stringResource(R.string.advanced_clear_cw_cache_subtitle)
                     },
-                    onClick = { if (!cleared) confirmClear = true }
+                    onClick = { if (!uiState.continueWatchingCacheCleared) confirmClear = true }
                 )
             }
         }
@@ -609,7 +570,7 @@ private fun StreamTestResultRow(
         Text(
             text = when {
                 isRunning -> stringResource(R.string.stream_test_btn_running)
-                speed != null -> "%.1f Mbps".format(speed)
+                speed != null -> rememberSettingsUnits().megabitsPerSecond(speed)
                 else -> "---"
             },
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),

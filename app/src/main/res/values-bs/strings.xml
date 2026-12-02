@@ -264,8 +264,6 @@
     <string name="settings_account_section_subtitle">Račun i status sinhronizacije</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Postavke Reprodukcije</string>
-    <string name="playback_subtitle">Konfigurirajte opcije za video i titlove</string>
     <string name="cd_decrease_setting">Smanji %1$s</string>
     <string name="cd_increase_setting">Povećaj %1$s</string>
     <string name="cd_seek_bar">Traka za premotavanje</string>
@@ -327,18 +325,18 @@
     <string name="audio_decoder_priority">Prioritet Dekodera</string>
     <string name="audio_tunneled">Tunneled Playback</string>
     <string name="audio_tunneled_sub">Sinhronizacija zvuka/videa na hardverskom nivou. Može poboljšati reprodukciju na nekim Android TV uređajima.</string>
-    <string name="audio_mpv_hwdec_title">Hardware Decoding (Samo MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Odaberite kako bi libmpv trebao koristiti hardware dekodere.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Legacy (direct -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Prethodno zadano ponašanje: prvo pokušaj direct hardware, zatim copy-back.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Sigurniji automatski mod sa fallback opcijom kada neki hardware decoderi zakažu.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Hardware (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Koristi hardware decoding sa copy-back u softversku memoriju.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Hardware (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Koristi direct hardware decoding. Najbrži način na kompatibilnim uređajima.</string>
-    <string name="audio_mpv_hwdec_disabled">Onemogućeno (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Onemogućava hardware decoding i koristi samo software decoding.</string>
+    <string name="video_mpv_hwdec_title">Hardware Decoding (Samo MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Odaberite kako bi libmpv trebao koristiti hardware dekodere.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Legacy (direct -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Prethodno zadano ponašanje: prvo pokušaj direct hardware, zatim copy-back.</string>
+    <string name="video_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Sigurniji automatski mod sa fallback opcijom kada neki hardware decoderi zakažu.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Hardware (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Koristi hardware decoding sa copy-back u softversku memoriju.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Hardware (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Koristi direct hardware decoding. Najbrži način na kompatibilnim uređajima.</string>
+    <string name="video_mpv_hwdec_disabled">Onemogućeno (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Onemogućava hardware decoding i koristi samo software decoding.</string>
     <string name="audio_decoder_device_only_desc">Koristi samo ugrađene hardware decodere. Najkompatibilnije, ali možda ne podržava sve formate.</string>
     <string name="audio_decoder_prefer_device_desc">Koristi hardware decodere kad su dostupni, a fallback je FFmpeg. Preporučeno za većinu uređaja.</string>
     <string name="audio_decoder_prefer_app_desc">Koristi FFmpeg decodere kad su dostupni. Bolja podrška za formate, ali veća potrošnja CPU-a.</string>
@@ -591,7 +589,6 @@
     <string name="profile_avatar_focus_hint">Fokusiraj avatar da vidiš njegovo ime</string>
     <string name="profile_avatar_category_all">Sve</string>
     <string name="profile_add_new">Dodaj profil</string>
-    <string name="profile_cancel">Otkaži</string>
     <string name="profile_save">Spremi</string>
     <string name="profile_pin_set">Postavi PIN</string>
     <string name="profile_pin_change">Promijeni PIN</string>

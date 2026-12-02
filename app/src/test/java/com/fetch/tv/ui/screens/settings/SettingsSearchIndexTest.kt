@@ -7,9 +7,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Keeps settings search complete: every `title = stringResource(...)` on a page's files, every
- * section title in the Layout model, and each playback section's own title must be in
- * [settingsSearchIndex] under that page, and the index must hold nothing else.
+ * Keeps the shared settings catalogue true to the TV (#899): every `title = stringResource(...)` on
+ * a page's files, every section title in the Layout model, and each headed playback section's own
+ * title must be a TV row of that page in the catalogue ([settingsSearchIndex] is its TV rows), and
+ * the catalogue must have no TV row the page doesn't show.
  */
 class SettingsSearchIndexTest {
 
@@ -24,30 +25,31 @@ class SettingsSearchIndexTest {
         // Several sections share a file, so each page lists the composables that draw its sections.
         SettingsCategory.PLAYBACK_PLAYER to listOf(
             "settings/PlaybackPlayerSettings.kt#PlaybackPlayerSection,PlayerPreferenceDialog,InternalPlayerEngineDialog," +
-                "PlaybackSkipSegmentsSection,AutoSkipToggle",
-            "settings/PlaybackBufferNetworkSettings.kt",
-            "settings/SkipMarkerSettings.kt"
+                "PlaybackPlayerInterfaceSection",
+            "settings/PlaybackBufferNetworkSettings.kt"
         ),
         SettingsCategory.PLAYBACK_STREAMS to listOf(
             "settings/PlaybackAutoPlaySettings.kt#PlaybackStreamSelectionSection,AutoPlaySettingsDialogs," +
                 "StreamAutoPlayModeDialog,StreamReuseLastLinkCacheDurationDialog,StreamAutoPlayProviderSelectionDialog," +
-                "StreamRegexDialog,PlaybackUpNextSection,NextEpisodeThresholdModeDialog",
+                "StreamRegexDialog",
             "settings/PlaybackStreamRankingSettings.kt"
         ),
-        SettingsCategory.PLAYBACK_AUDIO_SUBTITLES to listOf(
-            "settings/PlaybackAudioSettings.kt",
-            "settings/PlaybackSubtitleSettings.kt"
+        SettingsCategory.PLAYBACK_UP_NEXT to listOf(
+            "settings/PlaybackAutoPlaySettings.kt#PlaybackUpNextSection,NextEpisodeThresholdModeDialog"
         ),
-        SettingsCategory.PLAYBACK_VIDEO to listOf(
-            "settings/PlaybackVideoSettings.kt",
-            "settings/PlaybackPlayerSettings.kt#PlaybackPlayerInterfaceSection"
+        SettingsCategory.PLAYBACK_AUDIO to listOf("settings/PlaybackAudioSettings.kt"),
+        SettingsCategory.PLAYBACK_SUBTITLES to listOf("settings/PlaybackSubtitleSettings.kt"),
+        SettingsCategory.PLAYBACK_VIDEO to listOf("settings/PlaybackVideoSettings.kt"),
+        SettingsCategory.PLAYBACK_SKIP to listOf(
+            "settings/PlaybackPlayerSettings.kt#PlaybackSkipSegmentsSection,AutoSkipToggle",
+            "settings/SkipMarkerSettings.kt"
         ),
         SettingsCategory.ANIME_SKIP to listOf("settings/AnimeSkipSettingsScreen.kt"),
         SettingsCategory.ADDONS to listOf("settings/HomeAndAddonsSettingsContent.kt#AddonsSettingsContent"),
         SettingsCategory.CUSTOMISE_HOME to listOf(
             "settings/HomeAndAddonsSettingsContent.kt#CustomiseHomeSettingsContent"
         ),
-        SettingsCategory.CONTENT_DISCOVERY to listOf(
+        SettingsCategory.MEDIA_SERVERS to listOf(
             "settings/ContentDiscoverySettingsContent.kt",
             "settings/MediaServersSettingsScreen.kt",
             "settings/MediaServerSettingsScreen.kt"
@@ -75,7 +77,7 @@ class SettingsSearchIndexTest {
         SettingsCategory.TRACKING to listOf("settings/TrackingSettingsScreen.kt"),
         SettingsCategory.YOUTUBE to listOf("settings/YouTubeSettingsScreen.kt"),
         SettingsCategory.PHONE to listOf("phone/PhoneHubSettingsContent.kt"),
-        SettingsCategory.ADVANCED to listOf("settings/NetworkSettingsScreen.kt"),
+        SettingsCategory.ADVANCED to listOf("settings/AdvancedSettingsScreen.kt"),
         SettingsCategory.ABOUT to listOf("settings/AboutScreen.kt", "settings/UpdateChannelSettings.kt")
     )
 
@@ -84,9 +86,10 @@ class SettingsSearchIndexTest {
         val problems = mutableListOf<String>()
         val stringIds = R.string::class.java.fields.associate { it.getInt(null) to it.name }
         pageFiles.forEach { (category, files) ->
-            // A playback page is headed by its title, and each of its sections by the section's.
+            // A playback page is headed by its title, and each of its sections by the section's
+            // when it has more than one.
             val headings = category.playbackPage
-                ?.let { page -> listOf(page.title) + page.sections.map { it.title } }
+                ?.let { page -> listOf(page.title) + page.sections.filter { page.headsSections }.map { it.title } }
                 .orEmpty()
                 .map { stringIds.getValue(it) }
             val expected = files.flatMap { titleIds(source(it)) }.toSet() + headings
@@ -95,7 +98,7 @@ class SettingsSearchIndexTest {
             (indexed - expected).forEach { problems += "$category lists R.string.$it, which none of its files show" }
         }
         if (problems.isNotEmpty()) {
-            fail("settingsSearchIndex is out of date:\n" + problems.joinToString("\n"))
+            fail("The shared settings catalogue's TV rows are out of date:\n" + problems.joinToString("\n"))
         }
     }
 
@@ -140,8 +143,7 @@ class SettingsSearchIndexTest {
 
     @Test
     fun `every page in the rail can be searched, and only those`() {
-        val searchable = SettingsCategory.entries.toSet() -
-            setOf(SettingsCategory.SEARCH, SettingsCategory.DEBUG, SettingsCategory.EXPERIENCE)
+        val searchable = SettingsCategory.entries.toSet() - setOf(SettingsCategory.SEARCH, SettingsCategory.DEBUG)
         assertEquals(searchable, settingsSearchIndex.keys)
         assertEquals(searchable, pageFiles.keys)
     }

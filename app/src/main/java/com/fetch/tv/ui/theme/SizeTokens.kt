@@ -34,6 +34,10 @@ data class FetchSettingsSizes(
     val qrInline: Dp,
     /** A code that is the dialog's content. */
     val qrStandalone: Dp,
+    /** A code that carries a lot of text, such as a diagnostics report, so it needs more room to scan. */
+    val qrDense: Dp,
+    /** The settings text dialog: wide enough for a URL or a key on one line beside the phone code. */
+    val textDialogWidth: Dp,
     /** A long block of text (a licence) read in place, scrolled with Up and Down. */
     val textBlockMaxHeight: Dp,
     /** The widest a row's value runs before it is cut short. */
@@ -43,7 +47,11 @@ data class FetchSettingsSizes(
     /** A switch's track. */
     val switchWidth: Dp,
     /** An icon inside a row or option, such as a check mark. */
-    val rowIcon: Dp
+    val rowIcon: Dp,
+    /** The narrowest pane that has room for the preview panel beside its list (#898). */
+    val previewMinPaneWidth: Dp,
+    /** The page's icon in the preview panel's hero. */
+    val previewHeroIcon: Dp
 )
 
 @Immutable
@@ -76,11 +84,15 @@ object FetchSizes {
             rowMinHeight = 64.dp,
             qrInline = 112.dp,
             qrStandalone = 180.dp,
+            qrDense = 300.dp,
+            textDialogWidth = 700.dp,
             textBlockMaxHeight = 320.dp,
             valueMaxWidth = 260.dp,
             shortListMaxHeight = 260.dp,
             switchWidth = 46.dp,
-            rowIcon = 20.dp
+            rowIcon = 20.dp,
+            previewMinPaneWidth = 600.dp,
+            previewHeroIcon = 48.dp
         ),
         player = FetchPlayerSizes(
             seekThumbnailWidth = 192.dp

@@ -81,6 +81,16 @@ class StreamBadgeSettingsDataStore @Inject constructor(
         store(profileManager.currentProfileId()).edit { it[streamBadgePlacementKey] = placement.name }
     }
 
+    /**
+     * Layout › Streams' "Reset to default" (#900): size badges, addon logo and placement. The badge
+     * rules imported from a phone are a list the user built, not a tuned value, so they stay.
+     */
+    suspend fun resetDisplayToDefaults() {
+        store(profileManager.currentProfileId()).edit { prefs ->
+            listOf(showFileSizeBadgesKey, showAddonLogoKey, streamBadgePlacementKey).forEach { prefs.remove(it) }
+        }
+    }
+
     suspend fun setSettings(settings: StreamBadgeSettings) {
         store(profileManager.currentProfileId()).edit {
             val normalized = settings.rules.normalized()

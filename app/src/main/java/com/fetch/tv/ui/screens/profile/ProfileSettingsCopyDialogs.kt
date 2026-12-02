@@ -140,12 +140,12 @@ internal fun ProfileSettingsSourceDialog(
             // Dialog action buttons, not option buttons: the primary action is no longer
             // drawn like the chosen profile (#888).
             SettingsDialogActionButton(
-                text = stringResource(R.string.profile_cancel),
+                text = stringResource(R.string.action_cancel),
                 modifier = Modifier.weight(1f),
                 onClick = onDismiss
             )
             SettingsDialogActionButton(
-                text = stringResource(R.string.profile_copy_settings_apply),
+                text = stringResource(R.string.action_apply),
                 primary = true,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -248,7 +248,7 @@ internal fun CopyProfileSettingsDialog(
             )
         ) {
             SettingsDialogActionButton(
-                text = stringResource(R.string.profile_cancel),
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 enabled = !isCopying,
                 modifier = Modifier.weight(1f)

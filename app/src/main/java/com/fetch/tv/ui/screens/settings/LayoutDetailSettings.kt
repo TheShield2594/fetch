@@ -14,7 +14,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fetch.tv.R
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.core.streams.STREAM_BADGE_IMPORT_LIMIT
 import com.fetch.tv.core.streams.StreamBadgePlacement
 import com.fetch.tv.domain.model.DetailImdbRatingsVisibility
@@ -55,53 +54,51 @@ internal fun LayoutDetailPageSection(
     )
 
     SettingsSectionLabel(text = stringResource(R.string.layout_detail_group_trailers))
-    if (AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
+    SettingsToggleRow(
+        title = stringResource(R.string.audio_autoplay_trailers),
+        subtitle = stringResource(R.string.audio_autoplay_trailers_sub),
+        checked = uiState.detailPageTrailerAutoplayEnabled,
+        onToggle = {
+            onEvent(LayoutSettingsEvent.SetDetailPageTrailerAutoplayEnabled(!uiState.detailPageTrailerAutoplayEnabled))
+        }
+    )
+    SettingsDependentRows(visible = uiState.detailPageTrailerAutoplayEnabled) {
         SettingsToggleRow(
-            title = stringResource(R.string.audio_autoplay_trailers),
-            subtitle = stringResource(R.string.audio_autoplay_trailers_sub),
-            checked = uiState.detailPageTrailerAutoplayEnabled,
+            title = stringResource(R.string.layout_trailer_play_in_background),
+            subtitle = stringResource(R.string.layout_trailer_play_in_background_sub),
+            checked = uiState.detailPageTrailerPlayInBackground,
             onToggle = {
-                onEvent(LayoutSettingsEvent.SetDetailPageTrailerAutoplayEnabled(!uiState.detailPageTrailerAutoplayEnabled))
+                onEvent(LayoutSettingsEvent.SetDetailPageTrailerPlayInBackground(!uiState.detailPageTrailerPlayInBackground))
             }
         )
-        SettingsDependentRows(visible = uiState.detailPageTrailerAutoplayEnabled) {
+        if (uiState.detailPageTrailerPlayInBackground) {
             SettingsToggleRow(
-                title = stringResource(R.string.layout_trailer_play_in_background),
-                subtitle = stringResource(R.string.layout_trailer_play_in_background_sub),
-                checked = uiState.detailPageTrailerPlayInBackground,
+                title = stringResource(R.string.layout_trailer_pause_on_scroll),
+                subtitle = stringResource(R.string.layout_trailer_pause_on_scroll_sub),
+                checked = uiState.detailPageTrailerPauseOnScroll,
                 onToggle = {
-                    onEvent(LayoutSettingsEvent.SetDetailPageTrailerPlayInBackground(!uiState.detailPageTrailerPlayInBackground))
-                }
-            )
-            if (uiState.detailPageTrailerPlayInBackground) {
-                SettingsToggleRow(
-                    title = stringResource(R.string.layout_trailer_pause_on_scroll),
-                    subtitle = stringResource(R.string.layout_trailer_pause_on_scroll_sub),
-                    checked = uiState.detailPageTrailerPauseOnScroll,
-                    onToggle = {
-                        onEvent(LayoutSettingsEvent.SetDetailPageTrailerPauseOnScroll(!uiState.detailPageTrailerPauseOnScroll))
-                    }
-                )
-            }
-            SliderSettingsItem(
-                title = stringResource(R.string.audio_trailer_delay),
-                value = uiState.detailPageTrailerAutoplayDelaySeconds,
-                valueText = "${uiState.detailPageTrailerAutoplayDelaySeconds}s",
-                minValue = 3,
-                maxValue = 15,
-                step = 1,
-                onValueChange = { seconds ->
-                    onEvent(LayoutSettingsEvent.SetDetailPageTrailerAutoplayDelaySeconds(seconds))
+                    onEvent(LayoutSettingsEvent.SetDetailPageTrailerPauseOnScroll(!uiState.detailPageTrailerPauseOnScroll))
                 }
             )
         }
-        SettingsToggleRow(
-            title = stringResource(R.string.layout_trailer_4k),
-            subtitle = stringResource(R.string.layout_trailer_4k_sub),
-            checked = uiState.trailer4kEnabled,
-            onToggle = { onEvent(LayoutSettingsEvent.SetTrailer4kEnabled(!uiState.trailer4kEnabled)) }
+        SliderSettingsItem(
+            title = stringResource(R.string.audio_trailer_delay),
+            value = uiState.detailPageTrailerAutoplayDelaySeconds,
+            valueText = rememberSettingsUnits().seconds(uiState.detailPageTrailerAutoplayDelaySeconds),
+            minValue = 3,
+            maxValue = 15,
+            step = 1,
+            onValueChange = { seconds ->
+                onEvent(LayoutSettingsEvent.SetDetailPageTrailerAutoplayDelaySeconds(seconds))
+            }
         )
     }
+    SettingsToggleRow(
+        title = stringResource(R.string.layout_trailer_4k),
+        subtitle = stringResource(R.string.layout_trailer_4k_sub),
+        checked = uiState.trailer4kEnabled,
+        onToggle = { onEvent(LayoutSettingsEvent.SetTrailer4kEnabled(!uiState.trailer4kEnabled)) }
+    )
     SettingsToggleRow(
         title = stringResource(R.string.layout_trailer_button),
         subtitle = stringResource(R.string.layout_trailer_button_sub),

@@ -30,18 +30,9 @@ internal enum class LayoutSection(
     STREAMS(R.string.layout_section_streams, R.string.layout_section_streams_desc, Icons.AutoMirrored.Filled.ViewList)
 }
 
-internal fun visibleLayoutSections(
-    essentialMode: Boolean,
-    focusedPosterHasOptions: Boolean
-): List<LayoutSection> =
+internal fun visibleLayoutSections(essentialMode: Boolean): List<LayoutSection> =
     // Essential mode has no sections: its page is the flat LayoutEssentialSection.
-    if (essentialMode) {
-        emptyList()
-    } else {
-        LayoutSection.entries.filter { section ->
-            section != LayoutSection.FOCUSED_POSTER || focusedPosterHasOptions
-        }
-    }
+    if (essentialMode) emptyList() else LayoutSection.entries
 
 internal object LayoutSettingsTestTags {
     fun section(section: LayoutSection): String = "layout_section_${section.name.lowercase()}"

@@ -42,16 +42,16 @@ fun LayoutExtrasSections(state: AppState) {
             state.updateSettings { it.copy(showContinueWatching = v) }
         }
         if (s.showContinueWatching) {
-            SettingsToggle("Show Unaired Next Up Episodes", "Include upcoming episodes in Continue Watching before they air.", s.showUnairedNextUp) { v ->
+            SettingsToggle("Show unaired Next Up episodes", "Include upcoming episodes in Continue Watching before they air.", s.showUnairedNextUp) { v ->
                 state.updateSettings { it.copy(showUnairedNextUp = v) }
             }
             SettingsToggle(
-                "Up Next From Furthest Episode",
+                "Up Next from furthest episode",
                 "Show the episode after the furthest one watched. Turn off for rewatches, to follow the most recent one instead.",
                 s.nextUpFromFurthest
             ) { v -> state.updateSettings { it.copy(nextUpFromFurthest = v) } }
-            SettingsChoice(
-                "Sort Order",
+            SettingsSegmented(
+                "Sort order",
                 when (s.continueWatchingSort) {
                     com.fetch.tv.domain.model.ContinueWatchingSortMode.DEFAULT -> "Sort all items by recency."
                     com.fetch.tv.domain.model.ContinueWatchingSortMode.STREAMING_STYLE -> "Released items first, upcoming at the end."
@@ -60,13 +60,13 @@ fun LayoutExtrasSections(state: AppState) {
                 s.continueWatchingSort,
                 listOf(
                     DropdownOption(com.fetch.tv.domain.model.ContinueWatchingSortMode.DEFAULT, "Default"),
-                    DropdownOption(com.fetch.tv.domain.model.ContinueWatchingSortMode.STREAMING_STYLE, "Streaming Style"),
-                    DropdownOption(com.fetch.tv.domain.model.ContinueWatchingSortMode.SPLIT_UPCOMING, "Separate Upcoming Row")
+                    DropdownOption(com.fetch.tv.domain.model.ContinueWatchingSortMode.STREAMING_STYLE, "Streaming style"),
+                    DropdownOption(com.fetch.tv.domain.model.ContinueWatchingSortMode.SPLIT_UPCOMING, "Separate Upcoming row")
                 )
             ) { v -> state.updateSettings { it.copy(continueWatchingSort = v) } }
         }
-        SettingsChoice(
-            "Card Style",
+        SettingsSegmented(
+            "Card style",
             when (l.continueWatchingCardStyle) {
                 ContinueWatchingCardStyle.CARD -> "Landscape cards with the title underneath."
                 ContinueWatchingCardStyle.WIDE -> "Wider cards with the title on the artwork."
@@ -80,12 +80,12 @@ fun LayoutExtrasSections(state: AppState) {
             )
         ) { v -> update { it.copy(continueWatchingCardStyle = v) } }
         SettingsToggle(
-            "Use Episode Thumbnails in Continue Watching",
+            "Use episode thumbnails in Continue Watching",
             "Use episode thumbnails as default image. When disabled, uses backdrop.",
             l.episodeThumbnailsInContinueWatching
         ) { v -> update { it.copy(episodeThumbnailsInContinueWatching = v) } }
         SettingsToggle(
-            "Blur Unwatched in Continue Watching",
+            "Blur unwatched in Continue Watching",
             "Blur unwatched episode thumbnails in Continue Watching to avoid spoilers.",
             l.blurContinueWatchingNextUp
         ) { v -> update { it.copy(blurContinueWatchingNextUp = v) } }
@@ -97,12 +97,12 @@ fun LayoutExtrasSections(state: AppState) {
         ) { v -> update { it.copy(readyCheckEnabled = v) } }
     }
     SettingsSection("Hero") {
-        SettingsToggle("Show Hero", "The large title at the top of Home.", l.heroEnabled) { v -> update { it.copy(heroEnabled = v) } }
+        SettingsToggle("Show hero", "The large title at the top of Home.", l.heroEnabled) { v -> update { it.copy(heroEnabled = v) } }
         if (l.heroEnabled) {
-            SettingsToggle("Fullscreen Hero Backdrop", "Expand the hero backdrop to fill the entire screen.", l.fullScreenHeroBackdrop) { v ->
+            SettingsToggle("Fullscreen hero backdrop", "Expand the hero backdrop to fill the entire screen.", l.fullScreenHeroBackdrop) { v ->
                 update { it.copy(fullScreenHeroBackdrop = v) }
             }
-            SettingsRow("Hero Catalogs", "The hero cycles through titles from these rows. None: Continue Watching, then the first row.")
+            SettingsRow("Hero catalogs", "The hero cycles through titles from these rows. None: Continue Watching, then the first row.")
             ChipPicker(
                 options = state.rows.filter { it.filter == null }.map { DropdownOption(it.tvKey(), "${state.homeRowTitle(it)} · ${it.addon.displayName}") },
                 selected = l.heroCatalogKeys,
@@ -110,8 +110,8 @@ fun LayoutExtrasSections(state: AppState) {
                 ordered = true
             )
         }
-        SettingsChoice(
-            "Overall Ratings",
+        SettingsSegmented(
+            "Overall ratings",
             if (l.homeRatings.showRatings) "Standard and TMDB ratings are shown." else "Standard and TMDB ratings are hidden on Home.",
             l.homeRatings,
             listOf(DropdownOption(HomeImdbRatingsVisibility.SHOW_ALL, "Show"), DropdownOption(HomeImdbRatingsVisibility.HIDE_ALL, "Hide"))
@@ -120,43 +120,43 @@ fun LayoutExtrasSections(state: AppState) {
             update { it.copy(showFullReleaseDate = v) }
         }
     }
-    SettingsSection("Poster Card") {
-        SettingsToggle("Show Poster Labels", "Title and year under each poster.", s.showPosterLabels) { v ->
+    SettingsSection("Poster card") {
+        SettingsToggle("Show poster labels", "Title and year under each poster.", s.showPosterLabels) { v ->
             state.updateSettings { it.copy(showPosterLabels = v) }
         }
-        SettingsToggle("Landscape Poster Mode", "Use landscape cards everywhere.", l.landscapePosters) { v -> update { it.copy(landscapePosters = v) } }
+        SettingsToggle("Landscape poster mode", "Use landscape cards everywhere.", l.landscapePosters) { v -> update { it.copy(landscapePosters = v) } }
         SettingsToggle(
-            "Always Backdrop with Logo for Landscape Posters",
+            "Always backdrop with logo for landscape posters",
             "Ignore landscape poster from addon and use backdrop with clearlogo overlay instead.",
             l.alwaysShowLandscapeLogo
         ) { v -> update { it.copy(alwaysShowLandscapeLogo = v) } }
-        SettingsChoice(
-            "Card Width",
+        SettingsStepper(
+            "Card width",
             "Poster cards' width (TV sizes; 126 is the default).",
             l.posterCardWidthDp,
             (listOf(104, 114, 126, 138, 150, 164) + l.posterCardWidthDp).distinct().sorted().map { DropdownOption(it, if (it == LayoutPrefs.TV_POSTER_WIDTH_DP) "$it (default)" else "$it") }
         ) { v -> update { it.copy(posterCardWidthDp = v) } }
-        SettingsChoice(
-            "Card Height",
+        SettingsStepper(
+            "Card height",
             "Poster cards' height (189 is the default).",
             l.posterCardHeightDp,
             (listOf(156, 171, 189, 207, 225, 246) + l.posterCardHeightDp).distinct().sorted().map { DropdownOption(it, if (it == LayoutPrefs.TV_POSTER_HEIGHT_DP) "$it (default)" else "$it") }
         ) { v -> update { it.copy(posterCardHeightDp = v) } }
-        SettingsChoice(
-            "Corner Radius",
+        SettingsStepper(
+            "Corner radius",
             null,
             l.posterCardCornerRadiusDp,
             (listOf(THEME_CARD_CORNER_RADIUS, 0, 4, 8, 12, 16) + l.posterCardCornerRadiusDp).distinct()
                 .map { DropdownOption(it, if (it == THEME_CARD_CORNER_RADIUS) "Theme" else "$it") }
         ) { v -> update { it.copy(posterCardCornerRadiusDp = v) } }
     }
-    SettingsSection("Focused Poster") {
-        SettingsToggle("Expand Focused Poster to Backdrop", "Expand the poster under the pointer after a pause.", l.expandFocusedPoster) { v ->
+    SettingsSection("Focused poster") {
+        SettingsToggle("Expand focused poster to backdrop", "Expand the poster under the pointer after a pause.", l.expandFocusedPoster) { v ->
             update { it.copy(expandFocusedPoster = v) }
         }
         if (l.expandFocusedPoster) {
-            SettingsChoice(
-                "Backdrop Expand Delay",
+            SettingsStepper(
+                "Backdrop expand delay",
                 "How long to wait before expanding a card.",
                 l.expandFocusedPosterDelaySeconds,
                 (listOf(1, 2, 3, 5, 8) + l.expandFocusedPosterDelaySeconds).distinct().sorted().map { DropdownOption(it, tr("%1\$s s", it)) }
@@ -164,9 +164,9 @@ fun LayoutExtrasSections(state: AppState) {
         }
     }
     TrailerSettings(state)
-    SettingsSection("Detail Page") {
-        SettingsChoice(
-            "Episode Options Overlay",
+    SettingsSection("Detail page") {
+        SettingsSegmented(
+            "Episode options overlay",
             when (l.episodeOptionsOverlay) {
                 EpisodeOptionsOverlayStyle.BLUR -> "Blurred episode artwork behind an episode's sources."
                 EpisodeOptionsOverlayStyle.ARTWORK -> "The episode's artwork behind its sources."
@@ -182,29 +182,29 @@ fun LayoutExtrasSections(state: AppState) {
         SettingsToggle("Shuffle", "Shuffle episodes from any series. Turning this off pauses shuffle.", l.randomEpisodeEnabled) { v ->
             update { it.copy(randomEpisodeEnabled = v) }
         }
-        SettingsToggle("Blur Unwatched Episodes", "Blur episode thumbnails until watched to avoid spoilers.", l.blurUnwatchedEpisodes) { v ->
+        SettingsToggle("Blur unwatched episodes", "Blur episode thumbnails until watched to avoid spoilers.", l.blurUnwatchedEpisodes) { v ->
             update { it.copy(blurUnwatchedEpisodes = v) }
         }
-        SettingsChoice(
-            "Episode Ratings",
+        SettingsSegmented(
+            "Episode ratings",
             "Choose which episode ratings are visible.",
             l.detailRatings,
             listOf(
                 DropdownOption(DetailImdbRatingsVisibility.SHOW_ALL, "Show"),
-                DropdownOption(DetailImdbRatingsVisibility.HIDE_UNWATCHED_EPISODES, "Hide Unwatched"),
+                DropdownOption(DetailImdbRatingsVisibility.HIDE_UNWATCHED_EPISODES, "Hide unwatched"),
                 DropdownOption(DetailImdbRatingsVisibility.HIDE_EPISODES, "Hide")
             )
         ) { v -> update { it.copy(detailRatings = v) } }
-        SettingsToggle("Show Trailer Button", "Show trailer button on detail page (only when trailer is available).", l.detailTrailerButton) { v ->
+        SettingsToggle("Show trailer button", "Show trailer button on detail page (only when trailer is available).", l.detailTrailerButton) { v ->
             update { it.copy(detailTrailerButton = v) }
         }
         SettingsToggle("Prefer meta from external addon", "Use metadata from external addon instead of catalog addon.", l.preferExternalMeta) { v ->
             update { it.copy(preferExternalMeta = v) }
         }
     }
-    SettingsSection("Custom Poster Source") {
-        LayoutTextRow(
-            "URL Pattern",
+    SettingsSection("Custom poster source") {
+        TextRow(
+            "URL pattern",
             "A poster URL pattern from an external service. If a placeholder has no value for a title, its own poster is used.",
             l.customPosterUrlPattern,
             width = SettingsFieldWidth.Wide
@@ -300,7 +300,7 @@ fun HomeCatalogsList(state: AppState) {
                     val custom = l.customCatalogTitles[row.tvKey()]
                     if (renaming == key) {
                         // Enter, a blur or Esc ends the rename, changed or not; Esc keeps the old name (#892).
-                        LayoutTextRow(
+                        TextRow(
                             "Rename",
                             tr("Leave empty for the catalog's own name (%1\$s).", row.title(s.showCatalogType)),
                             custom.orEmpty(),
@@ -375,21 +375,4 @@ internal fun homeCatalogMoveBounds(list: List<String>, catalogs: List<String>, k
     val at = order.indexOf(key)
     if (at < 0) return false to false
     return (at > 0) to (at < order.lastIndex)
-}
-
-/**
- * A text setting saved when the field loses focus or Enter is pressed ([SettingsTextField]).
- * [onFinish] runs after Enter, a blur or Esc whether or not the text changed (Rename ends with it).
- */
-@Composable
-fun LayoutTextRow(
-    title: String,
-    description: String?,
-    value: String,
-    width: Dp = SettingsFieldWidth.Standard,
-    autoFocus: Boolean = false,
-    onFinish: (() -> Unit)? = null,
-    onChange: (String) -> Unit
-) {
-    SettingsRow(title, description) { SettingsTextField(value, onChange, width = width, autoFocus = autoFocus, onFinish = onFinish) }
 }

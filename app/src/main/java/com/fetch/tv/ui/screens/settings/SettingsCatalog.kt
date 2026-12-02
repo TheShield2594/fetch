@@ -1,74 +1,67 @@
 package com.fetch.tv.ui.screens.settings
 
-/** The six categories the rail is organised into, in rail order. Each has a heading. */
-internal enum class SettingsRailGroup {
-    PROFILES,
-    PLAYBACK,
-    SOURCES,
-    HOME,
-    ACCOUNTS,
-    SYSTEM
-}
+import com.fetch.tv.domain.settings.SettingsGroup
+import com.fetch.tv.domain.settings.SettingsPageId
 
 /**
- * Pages that share one rail entry, which opens a page listing them as drill-in rows (#896): the
- * rail stays short without folding any page into another. The first visible page of a hub stands
- * for it in the rail. A hub with only one visible page opens that page straight away.
- */
-internal enum class SettingsHub {
-    ADDONS,
-    METADATA,
-    HOME,
-    ACCOUNTS
-}
-
-/**
- * One page of settings, listed under its [group]'s heading. Search has none. Pages in a [hub] share
- * a rail entry with the rest of it (see [settingsRailEntries]); a page with a [parentPage] is opened
- * from a row on that page instead of from the rail. In advanced mode each [playbackPage] is a page
- * of its own, holding several playback sections; essential mode has the single [PLAYBACK] page
- * instead.
+ * The TV's settings pages: one per page of the shared catalogue the TV has ([SettingsPageId]), in
+ * its rail order, and Search, whose field leads the rail (#899). The catalogue says which group a
+ * page is under, which hub it shares a rail entry with and which page's row opens it; this adds what
+ * only the TV knows, such as which [playbackPage] draws a Playback page. Essential mode has the
+ * single [PLAYBACK] page in place of the Playback group's pages.
  */
 internal enum class SettingsCategory(
-    val group: SettingsRailGroup?,
-    val playbackPage: PlaybackPage? = null,
-    val hub: SettingsHub? = null
+    val page: SettingsPageId?,
+    val playbackPage: PlaybackPage? = null
 ) {
     SEARCH(null),
-    PROFILES(SettingsRailGroup.PROFILES),
-    PLAYBACK(SettingsRailGroup.PLAYBACK),
-    PLAYBACK_PLAYER(SettingsRailGroup.PLAYBACK, PlaybackPage.PLAYER_NETWORK),
-    ANIME_SKIP(SettingsRailGroup.PLAYBACK),
-    PLAYBACK_STREAMS(SettingsRailGroup.PLAYBACK, PlaybackPage.STREAMS_AUTO_PLAY),
-    PLAYBACK_AUDIO_SUBTITLES(SettingsRailGroup.PLAYBACK, PlaybackPage.AUDIO_SUBTITLES),
-    PLAYBACK_VIDEO(SettingsRailGroup.PLAYBACK, PlaybackPage.VIDEO_DISPLAY),
-    ADDONS(SettingsRailGroup.SOURCES, hub = SettingsHub.ADDONS),
-    CONTENT_DISCOVERY(SettingsRailGroup.SOURCES, hub = SettingsHub.ADDONS),
-    TMDB(SettingsRailGroup.SOURCES, hub = SettingsHub.METADATA),
-    MDBLIST(SettingsRailGroup.SOURCES, hub = SettingsHub.METADATA),
-    CUSTOMISE_HOME(SettingsRailGroup.HOME, hub = SettingsHub.HOME),
-    APPEARANCE(SettingsRailGroup.HOME),
-    LAYOUT(SettingsRailGroup.HOME, hub = SettingsHub.HOME),
-    ACCOUNT(SettingsRailGroup.ACCOUNTS, hub = SettingsHub.ACCOUNTS),
-    TRACKING(SettingsRailGroup.ACCOUNTS, hub = SettingsHub.ACCOUNTS),
-    YOUTUBE(SettingsRailGroup.ACCOUNTS, hub = SettingsHub.ACCOUNTS),
-    PHONE(SettingsRailGroup.SYSTEM),
-    ADVANCED(SettingsRailGroup.SYSTEM),
-    ABOUT(SettingsRailGroup.SYSTEM),
-    DEBUG(SettingsRailGroup.SYSTEM),
-    EXPERIENCE(SettingsRailGroup.SYSTEM);
+    PROFILES(SettingsPageId.PROFILES),
+    PLAYBACK(SettingsPageId.PLAYBACK_BASICS),
+    PLAYBACK_PLAYER(SettingsPageId.PLAYER, PlaybackPage.PLAYER),
+    PLAYBACK_STREAMS(SettingsPageId.STREAMS, PlaybackPage.STREAMS),
+    PLAYBACK_UP_NEXT(SettingsPageId.UP_NEXT, PlaybackPage.UP_NEXT),
+    PLAYBACK_AUDIO(SettingsPageId.AUDIO, PlaybackPage.AUDIO),
+    PLAYBACK_SUBTITLES(SettingsPageId.SUBTITLES, PlaybackPage.SUBTITLES),
+    PLAYBACK_VIDEO(SettingsPageId.VIDEO, PlaybackPage.VIDEO),
+    PLAYBACK_SKIP(SettingsPageId.SKIP_SEGMENTS, PlaybackPage.SKIP_SEGMENTS),
+    ANIME_SKIP(SettingsPageId.ANIME_SKIP),
+    ADDONS(SettingsPageId.ADDONS),
+    MEDIA_SERVERS(SettingsPageId.MEDIA_SERVERS),
+    TMDB(SettingsPageId.TMDB),
+    MDBLIST(SettingsPageId.MDBLIST),
+    CUSTOMISE_HOME(SettingsPageId.HOME),
+    LAYOUT(SettingsPageId.LAYOUT),
+    APPEARANCE(SettingsPageId.APPEARANCE),
+    ACCOUNT(SettingsPageId.ACCOUNT),
+    TRACKING(SettingsPageId.TRACKING),
+    YOUTUBE(SettingsPageId.YOUTUBE),
+    PHONE(SettingsPageId.PHONE),
+    ADVANCED(SettingsPageId.ADVANCED),
+    DEBUG(SettingsPageId.DEBUG),
+    ABOUT(SettingsPageId.ABOUT);
+
+    /** The heading this page is listed under; Search has none. */
+    val group: SettingsGroup? get() = page?.group
 
     /**
-     * The page whose row opens this one, or null for a page the rail (or its hub) opens. Anime Skip
-     * sits under Player's skip segments, so every skip setting is reached from one place (#902), and
-     * Debug under Advanced.
+     * The hub this page shares one rail entry with (#896), from the catalogue: Metadata's TMDB and
+     * MDBList. The first visible page of a hub stands for it in the rail; a hub with only one
+     * visible page opens that page straight away.
+     */
+    val hub: SettingsPageId? get() = page?.parent?.takeIf { it.isHub }
+
+    /**
+     * The page whose row opens this one, or null for a page the rail (or its hub) opens: Anime Skip
+     * from Skip segments, so every skip setting is reached from one place (#902), and Debug from
+     * Advanced.
      */
     val parentPage: SettingsCategory?
-        get() = when (this) {
-            ANIME_SKIP -> PLAYBACK_PLAYER
-            DEBUG -> ADVANCED
-            else -> null
-        }
+        get() = page?.parent?.takeIf { !it.isHub }?.let { parent -> entries.first { it.page == parent } }
+
+    companion object {
+        /** The TV's page for a catalogue page, or null for one only the desktop has. */
+        fun of(page: SettingsPageId): SettingsCategory? = entries.firstOrNull { it.page == page }
+    }
 }
 
 /**
@@ -95,7 +88,6 @@ internal fun visibleSettingsCategories(
         // Folders and filter rows are Advanced mode's tools, as they were in the addon manager.
         SettingsCategory.CUSTOMISE_HOME -> !isEssentialMode
         SettingsCategory.DEBUG -> isDebugBuild && !isEssentialMode
-        SettingsCategory.EXPERIENCE -> false
         else -> true
     }
 }

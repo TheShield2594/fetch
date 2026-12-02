@@ -12,6 +12,7 @@ import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerIndexEntry
 import com.fetch.tv.data.mediaserver.ServerItemDetails
 import com.fetch.tv.data.mediaserver.ServerLibrary
+import com.fetch.tv.data.mediaserver.ServerLinkCode
 import com.fetch.tv.data.mediaserver.ServerLiveChannel
 import com.fetch.tv.data.mediaserver.ServerLiveProgram
 import com.fetch.tv.data.mediaserver.ServerMediaKind
@@ -72,9 +73,7 @@ internal abstract class MediaBrowserProvider(
     internal open fun isSupported(info: PublicInfo): Boolean = isSupportedVersion(info.version)
 
     override suspend fun signIn(address: String, username: String, password: String): ServerSignIn {
-        val normalized = normalizeServerAddress(address, apiPath) ?: throw ServerException(ServerFailure.NOT_FOUND)
-        val (baseUrl, info) = publicInfo(normalized)
-        if (!isSupported(info)) throw ServerException(ServerFailure.UNSUPPORTED)
+        val (baseUrl, info) = supportedServer(address)
         val response = client.execute(
             method = "POST",
             baseUrl = baseUrl + apiPath,
@@ -82,6 +81,78 @@ internal abstract class MediaBrowserProvider(
             token = null,
             body = client.json.encodeToString(AuthRequest.serializer(), AuthRequest(username, password))
         )
+        return signInFrom(response, baseUrl, info, fallbackUserName = username)
+    }
+
+    /** Quick Connect requests waiting for approval, by secret: the server each was made on. */
+    private val quickConnects = ConcurrentHashMap<String, Pair<String, PublicInfo>>()
+
+    override suspend fun startQuickConnect(address: String): ServerLinkCode? {
+        if (!supportsQuickConnect) return super.startQuickConnect(address)
+        val (baseUrl, info) = supportedServer(address)
+        // Turned off by the server's admin: false here, and Initiate would answer 401.
+        val enabled = try {
+            client.execute("GET", baseUrl + apiPath, "/QuickConnect/Enabled", token = null).body.trim()
+        } catch (error: ServerException) {
+            if (error.failure == ServerFailure.NOT_FOUND) return null
+            throw error
+        }
+        if (!enabled.equals("true", ignoreCase = true)) return null
+        val started = client.json.decodeFromString(
+            QuickConnectResult.serializer(),
+            client.execute("POST", baseUrl + apiPath, "/QuickConnect/Initiate", token = null).body
+        )
+        val secret = started.secret?.takeIf { it.isNotBlank() } ?: throw ServerException(ServerFailure.FAILED)
+        val code = started.code?.takeIf { it.isNotBlank() } ?: throw ServerException(ServerFailure.FAILED)
+        quickConnects[secret] = baseUrl to info
+        return ServerLinkCode(
+            id = secret,
+            code = code,
+            displayUrl = baseUrl,
+            // The server's own Quick Connect page, for a phone on the same network.
+            qrUrl = "$baseUrl/web/#/quickconnect",
+            expiresAtEpochMs = System.currentTimeMillis() + QUICK_CONNECT_LIFETIME_MS,
+            pollIntervalMs = QUICK_CONNECT_POLL_INTERVAL_MS
+        )
+    }
+
+    /**
+     * Null while the Quick Connect request [link] waits for approval; the sign-in once it is
+     * approved. A request the server no longer knows has expired, which the caller reads from
+     * [ServerFailure.AUTH_REQUIRED] as it does an expired link code.
+     */
+    override suspend fun completeLink(link: ServerLinkCode): List<ServerSignIn>? {
+        val (baseUrl, info) = quickConnects[link.id] ?: return super.completeLink(link)
+        val state = try {
+            client.get(baseUrl + apiPath, "/QuickConnect/Connect", QuickConnectResult.serializer(), query = mapOf("secret" to link.id))
+        } catch (error: ServerException) {
+            if (error.failure == ServerFailure.NOT_FOUND || error.failure == ServerFailure.AUTH_REQUIRED) {
+                quickConnects.remove(link.id)
+                throw ServerException(ServerFailure.AUTH_REQUIRED)
+            }
+            throw error
+        }
+        if (!state.authenticated) return null
+        val response = client.execute(
+            method = "POST",
+            baseUrl = baseUrl + apiPath,
+            path = "/Users/AuthenticateWithQuickConnect",
+            token = null,
+            body = client.json.encodeToString(QuickConnectAuthRequest.serializer(), QuickConnectAuthRequest(link.id))
+        )
+        quickConnects.remove(link.id)
+        return listOf(signInFrom(response, baseUrl, info, fallbackUserName = ""))
+    }
+
+    /** The server at [address], after any redirect, checked to be one this provider supports. */
+    private suspend fun supportedServer(address: String): Pair<String, PublicInfo> {
+        val normalized = normalizeServerAddress(address, apiPath) ?: throw ServerException(ServerFailure.NOT_FOUND)
+        val server = publicInfo(normalized)
+        if (!isSupported(server.second)) throw ServerException(ServerFailure.UNSUPPORTED)
+        return server
+    }
+
+    private fun signInFrom(response: ApiResponse, baseUrl: String, info: PublicInfo, fallbackUserName: String): ServerSignIn {
         val result = client.json.decodeFromString(AuthResult.serializer(), response.body)
         val user = result.user ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
         val token = result.accessToken?.takeIf { it.isNotBlank() } ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
@@ -91,7 +162,7 @@ internal abstract class MediaBrowserProvider(
             serverName = info.serverName?.takeIf { it.isNotBlank() } ?: baseUrl.toHttpUrl().host,
             serverId = serverId,
             userId = user.id,
-            userName = user.name ?: username,
+            userName = user.name ?: fallbackUserName,
             token = token
         )
     }
@@ -829,3 +900,7 @@ internal object TrickplayChoice {
             ?: usable.maxByOrNull { it.width }
     }
 }
+
+/** Jellyfin forgets a Quick Connect request after ten minutes. */
+private const val QUICK_CONNECT_LIFETIME_MS = 10 * 60_000L
+private const val QUICK_CONNECT_POLL_INTERVAL_MS = 5_000L

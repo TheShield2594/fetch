@@ -1,7 +1,6 @@
 package com.fetch.tv.ui.screens.settings
 
 import android.view.KeyEvent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -103,6 +101,7 @@ internal fun ThemeColorPicker(
             }
         }
 
+        val units = rememberSettingsUnits()
         ColorChannelSlider(
             title = stringResource(R.string.custom_theme_hue),
             value = hsv[0].roundToInt(),
@@ -118,7 +117,7 @@ internal fun ThemeColorPicker(
             title = stringResource(R.string.custom_theme_saturation),
             value = (hsv[1] * 100).roundToInt(),
             maximum = 100,
-            valueLabel = "${(hsv[1] * 100).roundToInt()}%",
+            valueLabel = units.percent((hsv[1] * 100).roundToInt().toDouble()),
             brush = Brush.horizontalGradient(listOf(Color.White, Color.hsv(hsv[0], 1f, 1f))),
             onValueChange = { updateChannel(1, it / 100f) }
         )
@@ -126,7 +125,7 @@ internal fun ThemeColorPicker(
             title = stringResource(R.string.custom_theme_brightness),
             value = (hsv[2] * 100).roundToInt(),
             maximum = 100,
-            valueLabel = "${(hsv[2] * 100).roundToInt()}%",
+            valueLabel = units.percent((hsv[2] * 100).roundToInt().toDouble()),
             brush = Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hsv[0], hsv[1], 1f))),
             onValueChange = { updateChannel(2, it / 100f) }
         )

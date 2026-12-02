@@ -2,7 +2,6 @@ package com.fetch.tv.ui.screens.settings
 
 import com.fetch.tv.ui.theme.FetchComponents
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -67,8 +66,12 @@ internal fun CustomThemeDialog(
     onDismiss: () -> Unit
 ) {
     var gradientEnabled by remember { mutableStateOf(!initialColors.isSolid) }
+    // Back and Cancel drop the draft, so a draft with changes asks first (#888).
+    var hasChanges by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val requestDismiss = { if (hasChanges) confirmDiscard = true else onDismiss() }
     FetchDialog(
-        onDismiss = onDismiss,
+        onDismiss = requestDismiss,
         title = stringResource(
             if (gradientEnabled) R.string.custom_theme_title else R.string.custom_theme_solid_title
         ),
@@ -85,8 +88,21 @@ internal fun CustomThemeDialog(
             initialColors = initialColors,
             gradientEnabled = gradientEnabled,
             onSave = onSave,
-            onDismiss = onDismiss,
-            onGradientChanged = { gradientEnabled = it }
+            onDismiss = requestDismiss,
+            onGradientChanged = { gradientEnabled = it },
+            onChangedFromInitial = { hasChanges = it }
+        )
+    }
+    if (confirmDiscard) {
+        SettingsConfirmDialog(
+            heading = stringResource(R.string.collections_editor_discard_title),
+            message = stringResource(R.string.custom_theme_discard_message),
+            confirmText = stringResource(R.string.collections_editor_discard),
+            onConfirm = {
+                confirmDiscard = false
+                onDismiss()
+            },
+            onDismiss = { confirmDiscard = false }
         )
     }
 }
@@ -97,10 +113,14 @@ internal fun CustomThemeEditor(
     gradientEnabled: Boolean,
     onSave: (CustomThemeColors) -> Unit,
     onDismiss: () -> Unit,
-    onGradientChanged: ((Boolean) -> Unit)? = null
+    onGradientChanged: ((Boolean) -> Unit)? = null,
+    /** Told whether the colours that Save would store differ from [initialColors]. */
+    onChangedFromInitial: ((Boolean) -> Unit)? = null
 ) {
     var draftColors by remember { mutableStateOf(initialColors) }
     val colors = if (gradientEnabled) draftColors else CustomThemeColors.solid(draftColors.second)
+    val changedFromInitial = colors != initialColors
+    LaunchedEffect(changedFromInitial) { onChangedFromInitial?.invoke(changedFromInitial) }
     var selectedIndex by remember(gradientEnabled) { mutableIntStateOf(0) }
     var showHexEditor by remember(gradientEnabled) { mutableStateOf(false) }
     var restoreHexFocus by remember(gradientEnabled) { mutableStateOf(false) }

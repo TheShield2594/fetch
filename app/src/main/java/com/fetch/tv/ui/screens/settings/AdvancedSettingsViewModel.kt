@@ -2,7 +2,9 @@ package com.fetch.tv.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.core.runtime.AppRestarter
+import com.fetch.tv.data.local.ContinueWatchingEnrichmentCache
 import com.fetch.tv.data.local.AddonTimeoutPreferences
 import com.fetch.tv.data.local.DeviceLocalPlayerPreferences
 import com.fetch.tv.data.local.ImagePerformancePreferences
@@ -21,12 +23,13 @@ import kotlinx.coroutines.launch
 data class AdvancedSettingsUiState(
     val fastHorizontalNavigationEnabled: Boolean = false,
     val smoothBringIntoViewEnabled: Boolean = true,
-    val composeHighlighterEnabled: Boolean = false,
     val playerStatsHudEnabled: Boolean = false,
     val rgb565Enabled: Boolean = true,
     val hardwareBitmapsEnabled: Boolean = false,
     val addonTimeoutSeconds: Int = AddonTimeoutPreferences.DEFAULT_TIMEOUT_SECONDS,
-    val skipSlowAddons: Boolean = false
+    val skipSlowAddons: Boolean = false,
+    /** Kept here rather than in the row, so the "cleared" line survives scrolling away (#888). */
+    val continueWatchingCacheCleared: Boolean = false
 )
 
 /** Where the stream speed test is: a flag for each step, not display text (#888). */
@@ -64,7 +67,9 @@ class AdvancedSettingsViewModel @Inject constructor(
     private val deviceLocalPlayerPreferences: DeviceLocalPlayerPreferences,
     private val imagePerformancePreferences: ImagePerformancePreferences,
     private val addonTimeoutPreferences: AddonTimeoutPreferences,
-    private val appRestarter: AppRestarter
+    private val appRestarter: AppRestarter,
+    private val profileManager: ProfileManager,
+    private val continueWatchingEnrichmentCache: ContinueWatchingEnrichmentCache
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AdvancedSettingsUiState())
     val uiState: StateFlow<AdvancedSettingsUiState> = _uiState.asStateFlow()
@@ -89,11 +94,6 @@ class AdvancedSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.smoothBringIntoViewEnabled.collectLatest { enabled ->
                 _uiState.update { it.copy(smoothBringIntoViewEnabled = enabled) }
-            }
-        }
-        viewModelScope.launch {
-            layoutPreferenceDataStore.composeHighlighterEnabled.collectLatest { enabled ->
-                _uiState.update { it.copy(composeHighlighterEnabled = enabled) }
             }
         }
         viewModelScope.launch {
@@ -148,6 +148,25 @@ class AdvancedSettingsViewModel @Inject constructor(
             is AdvancedSettingsEvent.SetSkipSlowAddons -> {
                 addonTimeoutPreferences.setSkipSlowAddons(event.enabled)
             }
+        }
+    }
+
+    val startupSplashEnabled: StateFlow<Boolean> = profileManager.startupSplashEnabled
+    val confirmExitEnabled: StateFlow<Boolean> = profileManager.confirmExitEnabled
+
+    fun setStartupSplashEnabled(enabled: Boolean) {
+        viewModelScope.launch { profileManager.setStartupSplashEnabled(enabled) }
+    }
+
+    fun setConfirmExitEnabled(enabled: Boolean) {
+        viewModelScope.launch { profileManager.setConfirmExitEnabled(enabled) }
+    }
+
+    /** Clears the active profile's Continue Watching artwork and metadata cache. */
+    fun clearContinueWatchingCache() {
+        viewModelScope.launch {
+            continueWatchingEnrichmentCache.clearAll(profileManager.currentProfileId())
+            _uiState.update { it.copy(continueWatchingCacheCleared = true) }
         }
     }
 

@@ -25,6 +25,7 @@ import javax.inject.Singleton
  *  - tunneledSurfaceFill  (ExoPlayer surface fill while tunneling; does not affect aspectMode)
  *  - playerStatsHudButtonEnabled  (whether stats overlay button is available in stream info)
  *  - playerStatsHudActive  (whether playback stats HUD is turned on by the user)
+ *  - recentLanguages  (the last languages picked in a settings language picker, newest first)
  */
 @Singleton
 class DeviceLocalPlayerPreferences @Inject constructor(
@@ -43,6 +44,17 @@ class DeviceLocalPlayerPreferences @Inject constructor(
     private val tunneledSurfaceFillKey = booleanPreferencesKey("tunneled_surface_fill")
     private val playerStatsHudButtonEnabledKey = booleanPreferencesKey("player_stats_hud_enabled")
     private val playerStatsHudActiveKey = booleanPreferencesKey("player_stats_hud_active")
+    private val recentLanguagesKey = stringPreferencesKey("recent_picker_languages")
+
+    /** Language codes picked lately in the settings' language pickers, newest first (#901). */
+    val recentLanguages: Flow<List<String>> = store.data.map { prefs ->
+        prefs[recentLanguagesKey].orEmpty().split(',').filter { it.isNotBlank() }
+    }
+
+    /** Stores [codes] as the recent picks, newest first. */
+    suspend fun setRecentLanguages(codes: List<String>) {
+        store.edit { prefs -> prefs[recentLanguagesKey] = codes.joinToString(",") }
+    }
 
     val aspectMode: Flow<AspectMode> = store.data.map { prefs ->
         prefs[aspectModeKey]?.let {

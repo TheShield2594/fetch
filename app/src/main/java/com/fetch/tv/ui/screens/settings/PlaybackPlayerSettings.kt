@@ -9,6 +9,7 @@ import com.fetch.tv.data.local.AutoSkipSegmentType
 import com.fetch.tv.data.local.InternalPlayerEngine
 import com.fetch.tv.data.local.PlayerPreference
 import com.fetch.tv.data.local.PlayerSettings
+import com.fetch.tv.data.local.PlayerSettingsGroup
 
 @Composable
 internal fun PlaybackPlayerSection(
@@ -29,7 +30,8 @@ internal fun PlaybackPlayerSection(
     }
     SettingsActionRow(
         title = stringResource(R.string.playback_internal_player_engine),
-        subtitle = null,
+        // What the chosen engine is for, as its option in the picker says (#898).
+        subtitle = internalEngineDescription(settings.internalPlayerEngine),
         value = internalEngineLabel(settings.internalPlayerEngine),
         enabled = !usesExternalPlayer,
         onClick = { onOpenDialog(PlaybackDialog.INTERNAL_ENGINE) }
@@ -114,6 +116,8 @@ internal fun PlaybackSkipSegmentsSection(
             onUpdate = onUpdate
         )
     }
+    // Above the marker sources, which it leaves alone.
+    PlaybackSectionResetButton(PlayerSettingsGroup.SKIP_SEGMENTS, onUpdate)
     // Where the markers come from: the IntroDB server and key, drawn by the screen that has them.
     LocalSkipMarkerRows.current()
     // Anime Skip, the other marker source, a level below so every skip setting is reached from
@@ -255,9 +259,16 @@ private fun playerPreferenceLabel(preference: PlayerPreference): String = when (
 }
 
 @Composable
+private fun internalEngineDescription(engine: InternalPlayerEngine): String = when (engine) {
+    InternalPlayerEngine.EXOPLAYER -> stringResource(R.string.playback_engine_exoplayer_desc)
+    InternalPlayerEngine.MPV_PLAYER -> stringResource(R.string.playback_engine_mvplayer_desc)
+    InternalPlayerEngine.AUTO -> stringResource(R.string.playback_player_auto_desc)
+}
+
+@Composable
 private fun internalEngineLabel(engine: InternalPlayerEngine): String = when (engine) {
     InternalPlayerEngine.EXOPLAYER -> stringResource(R.string.playback_engine_exoplayer)
-    InternalPlayerEngine.MVP_PLAYER -> stringResource(R.string.playback_engine_mvplayer)
+    InternalPlayerEngine.MPV_PLAYER -> stringResource(R.string.playback_engine_mvplayer)
     InternalPlayerEngine.AUTO -> stringResource(R.string.playback_player_auto)
 }
 
@@ -297,7 +308,7 @@ internal fun InternalPlayerEngineDialog(
             stringResource(R.string.playback_engine_exoplayer_desc)
         ),
         SettingsPickerOption(
-            InternalPlayerEngine.MVP_PLAYER,
+            InternalPlayerEngine.MPV_PLAYER,
             stringResource(R.string.playback_engine_mvplayer),
             stringResource(R.string.playback_engine_mvplayer_desc)
         ),

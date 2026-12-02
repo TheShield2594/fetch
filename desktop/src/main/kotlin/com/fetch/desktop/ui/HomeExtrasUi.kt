@@ -41,7 +41,7 @@ import java.util.Locale
 
 /**
  * Layout › Trailers › Focused Poster Trailer with the Hero location: the hero's title's trailer
- * plays over its backdrop after the trailer delay, muted unless "Play Trailer Muted" is off.
+ * plays over its backdrop after the trailer delay, muted unless "Play trailer muted" is off.
  * Never under the player. With the Expanded card location the card plays it instead ([CardStyle.trailer]).
  */
 @Composable
@@ -65,7 +65,7 @@ fun HeroTrailer(state: AppState, preview: MetaPreview?, height: androidx.compose
 
 /**
  * A collection folder's hero video (set in the folder editor), looping behind its page, or
- * behind Home's hero while the folder's tile is pointed at, as on TV. Muted with "Play Trailer Muted".
+ * behind Home's hero while the folder's tile is pointed at, as on TV. Muted with "Play trailer muted".
  */
 @Composable
 fun FolderHeroVideo(state: AppState, folder: com.fetch.tv.domain.model.CollectionFolder?, height: androidx.compose.ui.unit.Dp, startDelayMs: Long = 600) {

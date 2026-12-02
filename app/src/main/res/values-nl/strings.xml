@@ -341,7 +341,6 @@
     <string name="appearance_app_icon_picker_title">Kies app-icoon &amp; banner</string>
     <string name="appearance_app_icon_picker_subtitle">Elke stijl bevat een bijpassend vierkant icoon en tv-banner</string>
     <string name="appearance_app_icon_confirmation_title">App-icoon wijzigen?</string>
-    <string name="appearance_app_icon_confirmation_message">Wijzigen naar %1$s sluit Fetch af. Mogelijk moet je het apparaat opnieuw opstarten voordat de tv-banner wordt bijgewerkt. Kies OK om door te gaan.</string>
     <string name="appearance_app_icon_change_failed">Het icoon en de banner konden niet worden gewijzigd. Probeer het opnieuw.</string>
     <string name="appearance_app_icon_original">Origineel</string>
     <string name="appearance_app_icon_arctic_blue">Arctisch blauw</string>
@@ -392,11 +391,9 @@
     <string name="licenses_attributions_libmpv_body">Gebruikt als Android-afspeelengine. De libmpv-android-wrapper is gelicentieerd onder de MIT-licentie; mpv/libmpv en meegeleverde native componenten behouden hun oorspronkelijke licentievoorwaarden.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Ervaring</string>
     <string name="settings_account">Account</string>
     <string name="settings_profiles">Profielen</string>
     <string name="settings_layout">Indeling</string>
-    <string name="settings_content_discovery">Inhoud &amp; ontdekken</string>
     <string name="settings_content_discovery_subtitle">Add-ons, catalogi en ontdekkingsbronnen</string>
     <string name="settings_content_discovery_addons_subtitle">Beheer add-ons, catalogusvolgorde en Home-mappen</string>
     <string name="settings_playback">Afspelen</string>
@@ -481,8 +478,6 @@
     <string name="settings_debug">Debug</string>
     <string name="settings_account_section_subtitle">Account- en synchronisatiestatus</string>
 
-    <string name="playback_title">Afspeelinstellingen</string>
-    <string name="playback_subtitle">Configureer videoweergave en ondertitelopties</string>
     <string name="cd_decrease_setting">%1$s verlagen</string>
     <string name="cd_increase_setting">%1$s verhogen</string>
     <string name="cd_seek_bar">Zoekbalk</string>
@@ -590,26 +585,26 @@
     <string name="dv7_mode_off_desc">Geeft DV7 ongewijzigd door. Kan storingen geven op hardware die DV Profile 7 niet ondersteunt.</string>
     <string name="dv7_mode_strip_dv">DV altijd verwijderen</string>
     <string name="dv7_mode_strip_dv_desc">Verwijdert de Dolby Vision-RPU-laag uit alle streams.</string>
-    <string name="audio_dv5_to_dv81_title">DV5 naar DV8.1 converteren</string>
-    <string name="audio_dv5_to_dv81_sub">Meld Profile 5-streams als Profile 8.1 voor HDR10-compatibele uitvoer. Helpt op apparaten zonder eigen DV5-decoder.</string>
-    <string name="audio_strip_hdr10plus_title">HDR10+-metadata verwijderen</string>
-    <string name="audio_strip_hdr10plus_sub">Verwijder dynamische HDR10+-metadata uit streams. Als Converteren naar DV8.1 ook aanstaat, wordt het verwijderen na de conversie uitgevoerd.</string>
-    <string name="audio_dv7_preserve_mapping_title">DV-mapping behouden (DV7 naar DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Behoudt de door de maker bedoelde tone-mapping, ten koste van iets meer verwerking per frame.</string>
-    <string name="audio_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT SW-terugval (alleen MPV)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Gebruik G-NEXT-softwaredecodering wanneer de streamdetails H.264 Hi10P aangeven. Standaard uit; schakel dit alleen in als het afspelen van Hi10P vastloopt of mislukt.</string>
-    <string name="audio_mpv_hwdec_title">Hardwaredecodering (alleen MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Kies hoe libmpv hardwaredecoders moet gebruiken.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Verouderd (direct -&gt; kopie)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Vorig standaardgedrag: probeer eerst directe hardware, daarna kopiëren.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Automatisch (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Veiligere automatische modus met terugval wanneer sommige hardwaredecoders falen.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Hardware (kopie) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Gebruikt hardwaredecodering met terugkopiëren naar softwaregeheugen.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Hardware (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Gebruikt directe hardwaredecodering. Het snelste pad op compatibele apparaten.</string>
-    <string name="audio_mpv_hwdec_disabled">Uitgeschakeld (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Schakelt hardwaredecodering uit en gebruikt alleen softwaredecodering.</string>
+    <string name="video_dv5_to_dv81_title">DV5 naar DV8.1 converteren</string>
+    <string name="video_dv5_to_dv81_sub">Meld Profile 5-streams als Profile 8.1 voor HDR10-compatibele uitvoer. Helpt op apparaten zonder eigen DV5-decoder.</string>
+    <string name="video_strip_hdr10plus_title">HDR10+-metadata verwijderen</string>
+    <string name="video_strip_hdr10plus_sub">Verwijder dynamische HDR10+-metadata uit streams. Als Converteren naar DV8.1 ook aanstaat, wordt het verwijderen na de conversie uitgevoerd.</string>
+    <string name="video_dv7_preserve_mapping_title">DV-mapping behouden (DV7 naar DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Behoudt de door de maker bedoelde tone-mapping, ten koste van iets meer verwerking per frame.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT SW-terugval (alleen MPV)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Gebruik G-NEXT-softwaredecodering wanneer de streamdetails H.264 Hi10P aangeven. Standaard uit; schakel dit alleen in als het afspelen van Hi10P vastloopt of mislukt.</string>
+    <string name="video_mpv_hwdec_title">Hardwaredecodering (alleen MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Kies hoe libmpv hardwaredecoders moet gebruiken.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Verouderd (direct -&gt; kopie)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Vorig standaardgedrag: probeer eerst directe hardware, daarna kopiëren.</string>
+    <string name="video_mpv_hwdec_auto_safe">Automatisch (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Veiligere automatische modus met terugval wanneer sommige hardwaredecoders falen.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Hardware (kopie) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Gebruikt hardwaredecodering met terugkopiëren naar softwaregeheugen.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Hardware (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Gebruikt directe hardwaredecodering. Het snelste pad op compatibele apparaten.</string>
+    <string name="video_mpv_hwdec_disabled">Uitgeschakeld (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Schakelt hardwaredecodering uit en gebruikt alleen softwaredecodering.</string>
     <string name="audio_decoder_device_only_desc">Gebruik alleen ingebouwde hardwaredecoders. Meest compatibel, maar ondersteunt mogelijk niet alle formaten.</string>
     <string name="audio_decoder_prefer_device_desc">Gebruik hardwaredecoders indien beschikbaar, anders FFmpeg. Aanbevolen voor de meeste apparaten.</string>
     <string name="audio_decoder_prefer_app_desc">Gebruik FFmpeg-decoders indien beschikbaar. Betere formaatondersteuning, maar hoger CPU-gebruik.</string>
@@ -964,7 +959,6 @@
     <string name="profile_avatar_focus_hint">Zet de focus op een avatar om de naam te zien</string>
     <string name="profile_avatar_category_all">Alle</string>
     <string name="profile_add_new">Profiel toevoegen</string>
-    <string name="profile_cancel">Annuleren</string>
     <string name="profile_save">Opslaan</string>
     <string name="profile_copy_settings_label">Instellingen kopiëren</string>
     <string name="profile_copy_settings_setup_title">Profielinstellingen</string>
@@ -978,7 +972,6 @@
     <string name="profile_copy_settings_from">Kopiëren van</string>
     <string name="profile_copy_settings_action">Instellingen kopiëren</string>
     <string name="profile_copy_settings_copying">Kopiëren\u2026</string>
-    <string name="profile_copy_settings_apply">Toepassen</string>
     <string name="profile_copy_settings_credentials_off">API-sleutels: niet kopiëren</string>
     <string name="profile_copy_settings_credentials_on">API-sleutels: ontbrekende sleutels kopiëren</string>
     <string name="profile_copy_settings_details">Bestaande API-sleutels blijven behouden. OAuth, add-ons, startindeling, pincode, geschiedenis, bibliotheek, downloads en apparaatspecifieke instellingen blijven ongewijzigd.</string>

@@ -67,6 +67,13 @@ class AmbientModeDataStore @Inject constructor(
         store(profileManager.currentProfileId()).edit { it[catalogKeysKey] = JSONArray(limited).toString() }
     }
 
+    /** Back to [defaultSettings]: the "Reset to default" under the ambient rows (#900). */
+    suspend fun resetToDefaults() {
+        store(profileManager.currentProfileId()).edit { prefs ->
+            listOf(enabledKey, timeoutMinutesKey, catalogKeysKey, faceKey).forEach { prefs.remove(it) }
+        }
+    }
+
     private fun decodeKeys(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching {

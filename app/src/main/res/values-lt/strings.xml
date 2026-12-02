@@ -186,8 +186,6 @@
     <string name="settings_account_section_subtitle">Paskyros ir sinchronizavimo būsena</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Atkūrimo nustatymai</string>
-    <string name="playback_subtitle">Konfigūruoti vaizdo atkūrimo ir subtitrų parinktis</string>
     <string name="cd_decrease_setting">Sumažinti: %1$s</string>
     <string name="cd_increase_setting">Padidinti: %1$s</string>
     <string name="cd_seek_bar">Prasukimo juosta</string>
@@ -477,7 +475,6 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="profile_avatar_focus_hint">Fokusuokite avatarą, kad pamatytumėte jo pavadinimą</string>
     <string name="profile_avatar_category_all">Visi</string>
     <string name="profile_add_new">Pridėti profilį</string>
-    <string name="profile_cancel">Atšaukti</string>
     <string name="profile_save">Išsaugoti</string>
 
 

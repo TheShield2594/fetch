@@ -368,7 +368,6 @@
     <string name="licenses_attributions_libmpv_body">Used as an Android playback engine. The libmpv-android wrapper is licensed under the MIT license; mpv/libmpv and bundled native components retain their upstream license terms.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">مستوى الاعدادات</string>
     <string name="settings_account">الحساب</string>
     <string name="settings_profiles">المستخدمين</string>
     <string name="settings_layout">واجهة العرض</string>
@@ -422,8 +421,6 @@
     <string name="settings_debug">معالجة الأخطاء</string>
     <string name="settings_account_section_subtitle">الحساب وحالة المزامنة</string>
 
-    <string name="playback_title">إعدادات التشغيل</string>
-    <string name="playback_subtitle">ضبط خيارات تشغيل الفيديو والترجمة</string>
     <string name="cd_decrease_setting">تقليل %1$s</string>
     <string name="cd_increase_setting">زيادة %1$s</string>
     <string name="cd_seek_bar">شريط التقدم</string>
@@ -522,22 +519,22 @@
     <string name="dv7_mode_dv81_libdovi_desc">Convert DV7 to single-layer DV8.1. Requires Dolby Vision display.</string>
     <string name="dv7_mode_off">Off (native)</string>
     <string name="dv7_mode_off_desc">Pass DV7 through unmodified. May glitch on hardware that does not support DV Profile 7.</string>
-    <string name="audio_dv5_to_dv81_title">Convert DV5 to DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">Signal Profile 5 streams as Profile 8.1 for HDR10-compatible output. Helps on devices that do not have a native DV5 decoder.</string>
-    <string name="audio_dv7_preserve_mapping_title">Preserve DV mapping (DV7 to DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Keeps original creator-intended tone-mapping at the cost of slightly more processing per frame.</string>
-    <string name="audio_mpv_hwdec_title">فك التشفير العتادي (الجهاز) (MPV فقط)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">إختر كيف ينبغي لـ libmpv استخدام أدوات فك التشفير بالجهاز.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">قديم (مباشر -&gt; نسخ)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">السلوك الافتراضي السابق: تجربة الفك بالعتاد أولاً، ثم النسخ العكسي.</string>
-    <string name="audio_mpv_hwdec_auto_safe">تلقائي (آمن تلقائياً)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">وضع تلقائي أكثر أماناً مع بديل عند فشل بعض أدوات فك التشفير العتادية.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">عتادي (نسخ) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">يستخدم فك التشفير العتادي مع النسخ العكسي إلى ذاكرة البرامج.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">عتادي (مباشر) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">يستخدم فك التشفير العتادي المباشر. أسرع مسار على الأجهزة المتوافقة.</string>
-    <string name="audio_mpv_hwdec_disabled">معطل (لا)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">يعطل فك التشفير العتادي ويستخدم فك التشفير البرمجي فقط.</string>
+    <string name="video_dv5_to_dv81_title">Convert DV5 to DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">Signal Profile 5 streams as Profile 8.1 for HDR10-compatible output. Helps on devices that do not have a native DV5 decoder.</string>
+    <string name="video_dv7_preserve_mapping_title">Preserve DV mapping (DV7 to DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Keeps original creator-intended tone-mapping at the cost of slightly more processing per frame.</string>
+    <string name="video_mpv_hwdec_title">فك التشفير العتادي (الجهاز) (MPV فقط)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">إختر كيف ينبغي لـ libmpv استخدام أدوات فك التشفير بالجهاز.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">قديم (مباشر -&gt; نسخ)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">السلوك الافتراضي السابق: تجربة الفك بالعتاد أولاً، ثم النسخ العكسي.</string>
+    <string name="video_mpv_hwdec_auto_safe">تلقائي (آمن تلقائياً)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">وضع تلقائي أكثر أماناً مع بديل عند فشل بعض أدوات فك التشفير العتادية.</string>
+    <string name="video_mpv_hwdec_hardware_copy">عتادي (نسخ) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">يستخدم فك التشفير العتادي مع النسخ العكسي إلى ذاكرة البرامج.</string>
+    <string name="video_mpv_hwdec_hardware_direct">عتادي (مباشر) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">يستخدم فك التشفير العتادي المباشر. أسرع مسار على الأجهزة المتوافقة.</string>
+    <string name="video_mpv_hwdec_disabled">معطل (لا)</string>
+    <string name="video_mpv_hwdec_disabled_desc">يعطل فك التشفير العتادي ويستخدم فك التشفير البرمجي فقط.</string>
     <string name="audio_decoder_device_only_desc">Only use built-in hardware decoders. Most compatible but may not support all formats.</string>
     <string name="audio_decoder_prefer_device_desc">Use hardware decoders when available, fall back to FFmpeg. Recommended for most devices.</string>
     <string name="audio_decoder_prefer_app_desc">Use FFmpeg decoders when available. Better format support but higher CPU usage.</string>
@@ -850,7 +847,6 @@
     <string name="profile_avatar_focus_hint">قف على الصورة الرمزية لعرض الاسم</string>
     <string name="profile_avatar_category_all">الكل</string>
     <string name="profile_add_new">إضافة ملف شخصي</string>
-    <string name="profile_cancel">إلغاء</string>
     <string name="profile_save">حفظ</string>
     <string name="profile_pin_set">تعيين رمز PIN</string>
     <string name="profile_pin_change">تغيير رمز PIN</string>
@@ -1846,8 +1842,8 @@
     <string name="audio_enable_downmix_subtitle">يستخدم مسار الدمج (Downmix) في FFmpeg. يتطلب تفضيل مفككات التطبيق (FFmpeg). عند التعطيل، يتبع الصوت المسار السابق لنظام أندرويد/الجهاز.</string>
     <string name="audio_force_optical_passthrough">فرض تحويل AC-3 (بصري/SPDIF)</string>
     <string name="audio_force_optical_passthrough_sub">يحوّل الصيغ متعددة القنوات (TrueHD وDTS وAAC وغيرها) إلى دولبي ديجيتال 5.1 في الوقت الفعلي لاتصالات البصري/SPDIF.</string>
-    <string name="audio_strip_hdr10plus_sub">إزالة البيانات الوصفية الديناميكية HDR10+ من البثوث. عند تفعيل \"التحويل إلى DV8.1\" أيضًا، تجري الإزالة بعد التحويل.</string>
-    <string name="audio_strip_hdr10plus_title">إزالة بيانات HDR10+ الوصفية</string>
+    <string name="video_strip_hdr10plus_sub">إزالة البيانات الوصفية الديناميكية HDR10+ من البثوث. عند تفعيل \"التحويل إلى DV8.1\" أيضًا، تجري الإزالة بعد التحويل.</string>
+    <string name="video_strip_hdr10plus_title">إزالة بيانات HDR10+ الوصفية</string>
     <string name="autoplay_next_episode_fallback">البديل عند فشل مجموعة المشاهدة المتواصلة</string>
     <string name="autoplay_next_episode_fallback_sub">اختيار أول بث متاح تلقائيًا إذا لم يُعثر على مجموعة المشاهدة المتواصلة. عند الإيقاف، يظهر منتقي البثوث بدلًا من ذلك.</string>
     <string name="cd_clear_search">مسح البحث</string>
@@ -2009,7 +2005,6 @@
     <string name="profile_editor_tab_avatar">الصورة الرمزية</string>
     <string name="profile_editor_tab_background">الخلفية</string>
     <string name="layout_custom_poster_apply_to">التطبيق على</string>
-    <string name="settings_content_discovery">المحتوى والاكتشاف</string>
     <string name="settings_content_discovery_addons_subtitle">إدارة الإضافات وترتيب الفهارس ومجلدات الرئيسية</string>
     <string name="settings_content_discovery_subtitle">الإضافات والفهارس ومصادر الاكتشاف</string>
     <string name="settings_stream_addon_logo_description">إظهار شعار الإضافة واسمها بجانب مصادر البث.</string>

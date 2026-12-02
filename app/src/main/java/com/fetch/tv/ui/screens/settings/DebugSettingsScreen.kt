@@ -7,18 +7,11 @@ import com.fetch.tv.ui.theme.FetchComponents
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -30,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -68,7 +60,7 @@ fun DebugSettingsContent(
         }
 
         item(key = "debug_playback_error") {
-            DebugActionCard(
+            SettingsActionRow(
                 title = stringResource(R.string.debug_playback_error_title),
                 subtitle = stringResource(R.string.debug_playback_error_subtitle),
                 onClick = { showErrorDialog = true },
@@ -126,10 +118,13 @@ fun DebugSettingsContent(
             title = stringResource(R.string.debug_error_dialog_title),
             subtitle = stringResource(R.string.debug_error_dialog_subtitle)
         ) {
-            DebugDialogButton(
-                text = stringResource(R.string.debug_dismiss),
-                onClick = { showErrorDialog = false }
-            )
+            SettingsDialogActionRow {
+                SettingsDialogActionButton(
+                    text = stringResource(R.string.debug_dismiss),
+                    onClick = { showErrorDialog = false },
+                    primary = true
+                )
+            }
         }
     }
 }
@@ -199,48 +194,6 @@ private fun DebugProgressIndicatorPreview(
     }
 }
 
-/** A row like every other settings row, rather than a card of its own (#896). */
-@Composable
-private fun DebugActionCard(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    SettingsActionRow(title = title, subtitle = subtitle, onClick = onClick, modifier = modifier)
-}
-
-@Composable
-private fun DebugDialogButton(
-    text: String,
-    onClick: () -> Unit
-) {
-    var isFocused by remember { mutableStateOf(false) }
-
-    Card(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .onFocusChanged { isFocused = it.isFocused },
-        colors = CardDefaults.colors(
-            containerColor = FetchTheme.colors.BackgroundCard,
-            focusedContainerColor = FetchTheme.colors.Secondary
-        ),
-        shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.sm)),
-        scale = CardDefaults.scale(focusedScale = 1.0f)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (isFocused) FetchTheme.colors.TextPrimary else FetchTheme.colors.TextSecondary,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = FetchTheme.spacing.md, horizontal = FetchTheme.spacing.lg),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-    }
-}
-
 @Composable
 private fun DebugGenerateLibraryCard(
     isLoading: Boolean,
@@ -281,15 +234,17 @@ private fun DebugGenerateLibraryCard(
             )
         }
 
-        DebugDialogButton(
-            text = if (isLoading) stringResource(R.string.debug_generating_library) else stringResource(R.string.debug_generate_library_button),
-            onClick = {
-                val count = countText.replace(Regex("[^0-9]"), "").toIntOrNull()
-                if (!isLoading && count != null && count > 0) {
-                    onGenerate(count)
-                }
-            }
-        )
+        SettingsDialogActionRow {
+            SettingsDialogActionButton(
+                text = if (isLoading) stringResource(R.string.debug_generating_library) else stringResource(R.string.debug_generate_library_button),
+                onClick = {
+                    // Ignored while generating rather than disabled, so focus stays on the button.
+                    val count = countText.replace(Regex("[^0-9]"), "").toIntOrNull()
+                    if (!isLoading && count != null && count > 0) onGenerate(count)
+                },
+                primary = true
+            )
+        }
     }
 }
 

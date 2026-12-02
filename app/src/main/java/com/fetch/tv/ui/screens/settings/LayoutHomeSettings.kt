@@ -10,7 +10,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.fetch.tv.R
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.domain.model.HomeImdbRatingsVisibility
 
 @Composable
@@ -62,16 +61,14 @@ internal fun LayoutEssentialSection(
             onEvent(LayoutSettingsEvent.SetModernLandscapePostersEnabled(!uiState.modernLandscapePostersEnabled))
         }
     )
-    if (AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
-        SettingsToggleRow(
-            title = stringResource(R.string.audio_autoplay_trailers),
-            subtitle = stringResource(R.string.audio_autoplay_trailers_sub),
-            checked = uiState.detailPageTrailerAutoplayEnabled,
-            onToggle = {
-                onEvent(LayoutSettingsEvent.SetDetailPageTrailerAutoplayEnabled(!uiState.detailPageTrailerAutoplayEnabled))
-            }
-        )
-    }
+    SettingsToggleRow(
+        title = stringResource(R.string.audio_autoplay_trailers),
+        subtitle = stringResource(R.string.audio_autoplay_trailers_sub),
+        checked = uiState.detailPageTrailerAutoplayEnabled,
+        onToggle = {
+            onEvent(LayoutSettingsEvent.SetDetailPageTrailerAutoplayEnabled(!uiState.detailPageTrailerAutoplayEnabled))
+        }
+    )
     SettingsToggleRow(
         title = stringResource(R.string.layout_hide_unreleased),
         subtitle = stringResource(R.string.layout_hide_unreleased_sub),
@@ -86,12 +83,15 @@ internal fun LayoutHomeContentSection(
     onEvent: (LayoutSettingsEvent) -> Unit
 ) {
     // Home cards carry their own titles; these two apply to the poster grids in Search and See all.
-    SettingsToggleRow(
-        title = stringResource(R.string.layout_poster_labels),
-        subtitle = stringResource(R.string.layout_poster_labels_sub),
-        checked = uiState.posterLabelsEnabled,
-        onToggle = { onEvent(LayoutSettingsEvent.SetPosterLabelsEnabled(!uiState.posterLabelsEnabled)) }
-    )
+    // Shows the card it labels (#898).
+    SettingsPreviewSample(sample = { PosterCardSample(uiState) }) {
+        SettingsToggleRow(
+            title = stringResource(R.string.layout_poster_labels),
+            subtitle = stringResource(R.string.layout_poster_labels_sub),
+            checked = uiState.posterLabelsEnabled,
+            onToggle = { onEvent(LayoutSettingsEvent.SetPosterLabelsEnabled(!uiState.posterLabelsEnabled)) }
+        )
+    }
     SettingsToggleRow(
         title = stringResource(R.string.layout_browse_hero),
         subtitle = stringResource(R.string.layout_browse_hero_sub),

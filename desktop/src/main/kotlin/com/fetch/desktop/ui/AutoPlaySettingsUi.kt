@@ -22,7 +22,7 @@ private fun number(value: Float): String = if (value % 1f == 0f) value.toInt().t
 fun StreamAutoPlaySettings(state: AppState) {
     val s = state.settings
     val ap = s.autoPlay
-    SettingsChoice(
+    SettingsStepper(
         "Stream selection timeout",
         "How long Play waits for your addons before picking from what's in. Instant takes the first answer; Unlimited waits for every addon (at most a minute).",
         AutoPlaySettings.normalizeTimeout(s.addonTimeoutSeconds),
@@ -42,7 +42,7 @@ fun StreamAutoPlaySettings(state: AppState) {
         ap.reuseLastLink
     ) { v -> state.updateAutoPlay { it.copy(reuseLastLink = v) } }
     if (ap.reuseLastLink) {
-        SettingsChoice(
+        SettingsStepper(
             "Last link cache duration",
             null,
             ap.reuseLastLinkCacheHours,
@@ -62,7 +62,7 @@ fun StreamAutoPlaySettings(state: AppState) {
 }
 
 /**
- * The TV's "Allowed addons for autoplay": off, auto-play picks from every addon; on, only from
+ * The TV's "Allowed addons for auto-play": off, auto-play picks from every addon; on, only from
  * the addons left switched on (and your media servers). Picking a source by hand isn't limited.
  * Saved by addon name and synced under the TV's `stream_auto_play_selected_addons`.
  */
@@ -78,12 +78,12 @@ private fun AllowedAutoPlayAddons(state: AppState) {
     // Addons chosen on the TV that aren't installed here stay in the set, so they still sync.
     val missing = allowed.filter { it !in installed }
     SettingsToggle(
-        "Limit autoplay to chosen addons",
+        "Limit auto-play to chosen addons",
         when {
             allowed.isNotEmpty() ->
-                "Autoplay picks only from the ${allowed.size} chosen ${if (allowed.size == 1) "addon" else "addons"} and your media servers. Choosing a source yourself isn't limited."
-            installed.isEmpty() -> "Autoplay picks from all addons. Turn on an addon that gives sources to choose some."
-            else -> "Autoplay picks from all addons."
+                "Auto-play picks only from the ${allowed.size} chosen ${if (allowed.size == 1) "addon" else "addons"} and your media servers. Choosing a source yourself isn't limited."
+            installed.isEmpty() -> "Auto-play picks from all addons. Turn on an addon that gives sources to choose some."
+            else -> "Auto-play picks from all addons."
         },
         allowed.isNotEmpty()
     ) { on ->
@@ -95,7 +95,7 @@ private fun AllowedAutoPlayAddons(state: AppState) {
     }
     if (allowed.isNotEmpty()) {
         // The addons as rows of this section, not a section inside it (#894).
-        SettingsRow("Allowed addons for autoplay", "Switching the last one off goes back to every addon.")
+        SettingsRow("Allowed addons for auto-play", "Switching the last one off goes back to every addon.")
         (installed + missing).forEach { name ->
             val note = when {
                 name in noSources -> "Gives no sources"
@@ -117,20 +117,20 @@ fun UpNextAutoPlaySettings(state: AppState) {
     val ap = state.settings.autoPlay
     val autoplay = state.settings.player.autoplayNextEpisode
     SettingsSection("Next episode threshold") {
-        SettingsChoice(
+        SettingsSegmented(
             "Threshold mode",
-            "When the next episode's card shows and, with autoplay, the next episode starts. Credits times from IntroDB come first.",
+            "When the next episode's card shows and, with auto-play, the next episode starts. Credits times from IntroDB come first.",
             ap.nextEpisodeThresholdMode,
             NextEpisodeThresholdMode.entries.map { DropdownOption(it, it.label) }
         ) { v -> state.updateAutoPlay { it.copy(nextEpisodeThresholdMode = v) } }
         when (ap.nextEpisodeThresholdMode) {
-            NextEpisodeThresholdMode.PERCENTAGE -> SettingsChoice(
+            NextEpisodeThresholdMode.PERCENTAGE -> SettingsStepper(
                 "Threshold percentage",
                 "Show at this share of the episode when no credits time is known.",
                 AutoPlaySettings.halfStep(ap.nextEpisodeThresholdPercent, 97f, 100f),
                 halfSteps(97f, 100f).map { DropdownOption(it, "${number(it)}%") }
             ) { v -> state.updateAutoPlay { it.copy(nextEpisodeThresholdPercent = v) } }
-            NextEpisodeThresholdMode.MINUTES_BEFORE_END -> SettingsChoice(
+            NextEpisodeThresholdMode.MINUTES_BEFORE_END -> SettingsStepper(
                 "Threshold minutes",
                 "Show this many minutes before the end when no credits time is known.",
                 AutoPlaySettings.halfStep(ap.nextEpisodeThresholdMinutesBeforeEnd, 0f, 3.5f),
@@ -173,7 +173,7 @@ fun UpNextAutoPlaySettings(state: AppState) {
             ap.postPlayRecommendations
         ) { v -> state.updateAutoPlay { it.copy(postPlayRecommendations = v) } }
         if (ap.postPlayRecommendations) {
-            SettingsChoice(
+            SettingsStepper(
                 "Movie recommendation timing",
                 "When the recommendation appears, unless IntroDB knows the credits. Episodes follow the next episode threshold.",
                 ap.postPlayMovieThresholdPercent.coerceIn(AutoPlaySettings.MIN_POST_PLAY_MOVIE_THRESHOLD_PERCENT, AutoPlaySettings.MAX_POST_PLAY_MOVIE_THRESHOLD_PERCENT),

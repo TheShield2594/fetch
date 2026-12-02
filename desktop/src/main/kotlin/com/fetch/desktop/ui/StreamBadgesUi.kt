@@ -167,14 +167,14 @@ fun StreamBadgesSettingsPage(state: StreamBadgesState, onBack: () -> Unit) {
             color = FetchPalette.TextSecondary
         )
 
-        SettingsSection("Fusion Style") {
+        SettingsSection("Fusion style") {
             SettingsToggle(
                 "Size badges",
                 "Show file size badges in stream results and player source panels.",
                 checked = state.showFileSizeBadges,
                 onChange = state::setShowFileSizeBadges
             )
-            SettingsChoice(
+            SettingsSegmented(
                 "Badge position",
                 "Choose whether Fusion and size badges appear above or below stream cards.",
                 selected = state.badgePlacement,
@@ -210,11 +210,16 @@ fun StreamBadgesSettingsPage(state: StreamBadgesState, onBack: () -> Unit) {
                     )
                 }
             }
+            val confirm = rememberConfirm()
             state.sources.forEach { source ->
                 BadgeSourceRow(
                     source,
                     onActivate = { state.setActive(source.url) },
-                    onRemove = { state.remove(source.url) }
+                    onRemove = {
+                        confirm.ask(tr("Delete %1\$s?", source.name), tr("Its badges leave every source. You can import the URL again."), "Delete") {
+                            state.remove(source.url)
+                        }
+                    }
                 )
             }
             AddBadgeUrl(state)

@@ -373,7 +373,6 @@
     <string name="appearance_app_icon_picker_title">בחירת סמל אפליקציה ובאנר</string>
     <string name="appearance_app_icon_picker_subtitle">כל סגנון כולל סמל ריבועי תואם ובאנר טלוויזיה</string>
     <string name="appearance_app_icon_confirmation_title">לשנות את סמל האפליקציה?</string>
-    <string name="appearance_app_icon_confirmation_message">מעבר ל-%1$s יסגור את Fetch. ייתכן שבאנר הטלוויזיה יזדקק לאתחול מחדש של המכשיר לפני שיתעדכן. יש לבחור באישור כדי להמשיך.</string>
     <string name="appearance_app_icon_change_failed">לא ניתן היה לשנות את הסמל והבאנר. כדאי לנסות שוב.</string>
     <string name="appearance_app_icon_original">מקורי</string>
     <string name="appearance_app_icon_arctic_blue">כחול ארקטי</string>
@@ -424,11 +423,9 @@
     <string name="licenses_attributions_libmpv_body">משמש כמנוע הפעלה באנדרואיד. עטיפת libmpv-android מורשית תחת רישיון MIT; mpv/libmpv ורכיבים טבעיים מצורפים שומרים על תנאי הרישיון המקוריים שלהם.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">חווית שימוש</string>
     <string name="settings_account">חשבון</string>
     <string name="settings_profiles">פרופילים</string>
     <string name="settings_layout">תצוגה</string>
-    <string name="settings_content_discovery">תוכן וגילוי</string>
     <string name="settings_content_discovery_subtitle">תוספים, קטלוגים ומקורות גילוי</string>
     <string name="settings_content_discovery_addons_subtitle">ניהול תוספים, סדר קטלוג ותיקיות הבית</string>
     <string name="settings_playback">הפעלה</string>
@@ -517,8 +514,6 @@
     <string name="settings_debug">ניפוי שגיאות</string>
     <string name="settings_account_section_subtitle">חשבון וסטטוס סנכרון</string>
 
-    <string name="playback_title">הגדרות הפעלה</string>
-    <string name="playback_subtitle">הגדרת אפשרויות הפעלת וידאו וכתוביות</string>
     <string name="cd_decrease_setting">הפחתת %1$s</string>
     <string name="cd_increase_setting">הגדלת %1$s</string>
     <string name="cd_seek_bar">סרגל דילוג</string>
@@ -653,12 +648,12 @@
     <string name="dv7_mode_off_desc">העברת DV7 ללא שינוי. עלול לגרום לתקלות בחומרה שאינה תומכת ב-DV Profile 7.</string>
     <string name="dv7_mode_strip_dv">הסרת DV תמיד</string>
     <string name="dv7_mode_strip_dv_desc">מסיר את שכבת ה-RPU של Dolby Vision מכל הזרמים.</string>
-    <string name="audio_dv5_to_dv81_title">המרת DV5 ל-DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">מסמן זרמי Profile 5 כ-Profile 8.1 לפלט תואם HDR10. עוזר במכשירים ללא מפענח DV5 מובנה.</string>
-    <string name="audio_strip_hdr10plus_title">הסרת מטא-דאטה של HDR10+</string>
-    <string name="audio_strip_hdr10plus_sub">הסרת מטא-דאטה דינמי של HDR10+ מהזרמים. כשגם \"המרה ל-DV8.1\" פעיל, ההסרה מתבצעת אחרי ההמרה.</string>
-    <string name="audio_dv7_preserve_mapping_title">שמירה על מיפוי DV (מ-DV7 ל-DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">שומר על מיפוי הטונים כפי שהתכוון יוצר התוכן, במחיר עיבוד מעט כבד יותר לכל פריים.</string>
+    <string name="video_dv5_to_dv81_title">המרת DV5 ל-DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">מסמן זרמי Profile 5 כ-Profile 8.1 לפלט תואם HDR10. עוזר במכשירים ללא מפענח DV5 מובנה.</string>
+    <string name="video_strip_hdr10plus_title">הסרת מטא-דאטה של HDR10+</string>
+    <string name="video_strip_hdr10plus_sub">הסרת מטא-דאטה דינמי של HDR10+ מהזרמים. כשגם \"המרה ל-DV8.1\" פעיל, ההסרה מתבצעת אחרי ההמרה.</string>
+    <string name="video_dv7_preserve_mapping_title">שמירה על מיפוי DV (מ-DV7 ל-DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">שומר על מיפוי הטונים כפי שהתכוון יוצר התוכן, במחיר עיבוד מעט כבד יותר לכל פריים.</string>
     <string name="dv7_libdovi_mode_caption">מצב המרה (נבחר אוטומטית, מומלץ לא לשנות אלא אם הונחית לכך). \"ללא\" משתמש במצב האוטומטי. פעיל רק כאשר טיפול ב-DV7 מוגדר ל\"המרה ל-DV8.1\".</string>
     <string name="dv7_libdovi_mode_row_title">מצב המרה</string>
     <string name="dv7_libdovi_mode_none_title">ללא</string>
@@ -673,20 +668,20 @@
     <string name="dv7_libdovi_mode_3_sub">המרת זרמי פרופיל 5 (DV5) לפרופיל 8.1. אותה המרה שמבצע המתג \"המרת DV5 ל-DV8.1\".</string>
     <string name="dv7_libdovi_mode_4_title">מצב 4 — 8.4 (סטטי)</string>
     <string name="dv7_libdovi_mode_4_sub">המרה לפרופיל סטטי 8.4.</string>
-    <string name="audio_mpv_hi10p_gnext_sw_title">חלופת תוכנה Hi10P G-NEXT (MPV בלבד)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">שימוש בפענוח תוכנה G-NEXT כשפרטי הזרם מזהים H.264 Hi10P. כבוי כברירת מחדל; מומלץ להפעיל רק אם ההפעלה של Hi10P נתקעת או נכשלת.</string>
-    <string name="audio_mpv_hwdec_title">פענוח חומרה (MPV בלבד)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">בחירת האופן שבו libmpv ישתמש במפענחי חומרה.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">מדור קודם (ישיר ← העתקה)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">ההתנהגות הקודמת כברירת מחדל: ניסיון חומרה ישירה קודם, ואז העתקה בחזרה.</string>
-    <string name="audio_mpv_hwdec_auto_safe">אוטומטי (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">מצב אוטומטי בטוח יותר, עם חלופה כאשר חלק ממפענחי החומרה נכשלים.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">חומרה (העתקה) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">שימוש בפענוח חומרה עם העתקה בחזרה לזיכרון תוכנה.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">חומרה (ישיר) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">שימוש בפענוח חומרה ישיר. הנתיב המהיר ביותר במכשירים תואמים.</string>
-    <string name="audio_mpv_hwdec_disabled">מושבת (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">השבתת פענוח החומרה ושימוש בפענוח תוכנה בלבד.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">חלופת תוכנה Hi10P G-NEXT (MPV בלבד)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">שימוש בפענוח תוכנה G-NEXT כשפרטי הזרם מזהים H.264 Hi10P. כבוי כברירת מחדל; מומלץ להפעיל רק אם ההפעלה של Hi10P נתקעת או נכשלת.</string>
+    <string name="video_mpv_hwdec_title">פענוח חומרה (MPV בלבד)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">בחירת האופן שבו libmpv ישתמש במפענחי חומרה.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">מדור קודם (ישיר ← העתקה)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">ההתנהגות הקודמת כברירת מחדל: ניסיון חומרה ישירה קודם, ואז העתקה בחזרה.</string>
+    <string name="video_mpv_hwdec_auto_safe">אוטומטי (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">מצב אוטומטי בטוח יותר, עם חלופה כאשר חלק ממפענחי החומרה נכשלים.</string>
+    <string name="video_mpv_hwdec_hardware_copy">חומרה (העתקה) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">שימוש בפענוח חומרה עם העתקה בחזרה לזיכרון תוכנה.</string>
+    <string name="video_mpv_hwdec_hardware_direct">חומרה (ישיר) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">שימוש בפענוח חומרה ישיר. הנתיב המהיר ביותר במכשירים תואמים.</string>
+    <string name="video_mpv_hwdec_disabled">מושבת (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">השבתת פענוח החומרה ושימוש בפענוח תוכנה בלבד.</string>
     <string name="audio_decoder_device_only_desc">השמעה באמצעות המכשיר בלבד. האפשרות היציבה ביותר, אך אינה תומכת בכל סוגי הקבצים.</string>
     <string name="audio_decoder_prefer_device_desc">שימוש במפענחי חומרה כשהם זמינים, ומעבר ל-FFmpeg כשאינם. מומלץ לרוב המכשירים.</string>
     <string name="audio_decoder_prefer_app_desc">שימוש במפענחי FFmpeg כשזמינים. תמיכה טובה יותר בפורמטים אך שימוש גבוה יותר במעבד.</string>
@@ -1124,7 +1119,6 @@
     <string name="profile_avatar_focus_hint">התמקדות באווטאר מציגה את שמו.</string>
     <string name="profile_avatar_category_all">הכול</string>
     <string name="profile_add_new">הוספת פרופיל</string>
-    <string name="profile_cancel">ביטול</string>
     <string name="profile_save">שמירה</string>
     <string name="profile_copy_settings_label">העתקת הגדרות</string>
     <string name="profile_copy_settings_setup_title">הגדרות פרופיל</string>
@@ -1138,7 +1132,6 @@
     <string name="profile_copy_settings_from">העתקה מ-</string>
     <string name="profile_copy_settings_action">העתקת הגדרות</string>
     <string name="profile_copy_settings_copying">מעתיק…</string>
-    <string name="profile_copy_settings_apply">החלה</string>
     <string name="profile_copy_settings_credentials_off">מפתחות API: לא להעתיק</string>
     <string name="profile_copy_settings_credentials_on">מפתחות API: העתקת מפתחות חסרים</string>
     <string name="profile_copy_settings_details">מפתחות API קיימים נשמרים. הרשאות OAuth, תוספים, פריסת דף הבית, סיסמה, היסטוריה, ספרייה, הורדות והגדרות ספציפיות למכשיר נשארות ללא שינוי.</string>

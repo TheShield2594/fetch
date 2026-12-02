@@ -1044,11 +1044,9 @@ private fun EpisodeCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 ImdbRatingSourceLabel(
-                                    logoModifier = Modifier
+                                    modifier = Modifier
                                         .width(cardMetrics.imdbLogoWidth)
-                                        .height(cardMetrics.imdbLogoHeight),
-                                    textStyle = metaLabelStyle,
-                                    textColor = textSecondary
+                                        .height(cardMetrics.imdbLogoHeight)
                                 )
                                 Text(
                                     text = rating,

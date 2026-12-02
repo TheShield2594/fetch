@@ -350,7 +350,6 @@
     <string name="appearance_app_icon_picker_title">Izaberite ikonicu i baner aplikacije</string>
     <string name="appearance_app_icon_picker_subtitle">Svaki stil uključuje odgovarajuću kvadratnu ikonicu i TV baner</string>
     <string name="appearance_app_icon_confirmation_title">Promeniti ikonicu aplikacije?</string>
-    <string name="appearance_app_icon_confirmation_message">Promena na %1$s će zatvoriti Fetch. TV baner može zahtevati ponovno pokretanje uređaja pre nego što se ažurira. Izaberite OK za nastavak.</string>
     <string name="appearance_app_icon_change_failed">Ikonica i baner nisu mogli biti promenjeni. Pokušajte ponovo.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Arktičko plava</string>
@@ -401,11 +400,9 @@
     <string name="licenses_attributions_libmpv_body">Koristi se kao Android mehanizam za reprodukciju. Omotač libmpv-android je licenciran pod MIT licencom; mpv/libmpv i prateće komponente zadržavaju svoje izvorne uslove licenciranja.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Korisničko iskustvo</string>
     <string name="settings_account">Nalog</string>
     <string name="settings_profiles">Profili</string>
     <string name="settings_layout">Raspored</string>
-    <string name="settings_content_discovery">Sadržaj i otkrivanje</string>
     <string name="settings_content_discovery_subtitle">Dodaci, katalozi i izvori otkrivanja</string>
     <string name="settings_content_discovery_addons_subtitle">Upravljanje dodacima, redosledom kataloga i fasciklama na Početnoj</string>
     <string name="settings_playback">Reprodukcija</string>
@@ -491,8 +488,6 @@
     <string name="settings_debug">Otklanjanje grešaka (Debug)</string>
     <string name="settings_account_section_subtitle">Status naloga i sinhronizacije</string>
 
-    <string name="playback_title">Podešavanja reprodukcije</string>
-    <string name="playback_subtitle">Konfigurišite opcije video reprodukcije i titlova</string>
     <string name="cd_decrease_setting">Smanji %1$s</string>
     <string name="cd_increase_setting">Povećaj %1$s</string>
     <string name="cd_seek_bar">Traka za premotavanje</string>
@@ -600,26 +595,26 @@
     <string name="dv7_mode_off_desc">Propusti DV7 neizmenjen. Može se javiti problem na hardveru koji ne podržava DV profil 7.</string>
     <string name="dv7_mode_strip_dv">Uvek ukloni DV</string>
     <string name="dv7_mode_strip_dv_desc">Uklanja Dolby Vision RPU sloj iz svih strimova.</string>
-    <string name="audio_dv5_to_dv81_title">Pretvori DV5 u DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">Šalje strimove profila 5 kao profil 8.1 za izlaz kompatibilan sa HDR10. Pomaže na uređajima koji nemaju nativni DV5 dekoder.</string>
-    <string name="audio_strip_hdr10plus_title">Ukloni HDR10+ metapodatke</string>
-    <string name="audio_strip_hdr10plus_sub">Ukloni HDR10+ dinamičke metapodatke iz strimova. Kada je takođe omogućeno \"Pretvori u DV8.1\", uklanjanje se vrši nakon konverzije.</string>
-    <string name="audio_dv7_preserve_mapping_title">Sačuvaj DV preslikavanje (DV7 u DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Zadržava originalno mapiranje tonova koje je zamislio autor, uz cenu malo veće obrade po kadru.</string>
-    <string name="audio_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT SW rezervna opcija (samo MPV)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Koristi G-NEXT softversko dekodiranje kada detalji strima identifikuju H.264 Hi10P. Isključeno podrazumevano; uključite samo ako Hi10P reprodukcija zastane ili ne uspe.</string>
-    <string name="audio_mpv_hwdec_title">Hardversko dekodiranje (samo za MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Izaberite kako libmpv treba da koristi hardverske dekodere.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Zastarelo (direktno -&gt; kopiranje)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Prethodno podrazumevano ponašanje: prvo pokušaj direktni hardver, a zatim vrati na kopiranje.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Automatski (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Bezbedniji automatski režim sa alternativom ako neki hardverski dekoderi ne uspeju.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Hardverski (kopiranje) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Koristi hardversko dekodiranje sa kopiranjem nazad u softversku memoriju.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Hardverski (direktno) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Koristi direktno hardversko dekodiranje. Najbrža putanja na kompatibilnim uređajima.</string>
-    <string name="audio_mpv_hwdec_disabled">Onemogućeno (ne)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Onemogućava hardversko dekodiranje i koristi samo softversko dekodiranje.</string>
+    <string name="video_dv5_to_dv81_title">Pretvori DV5 u DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">Šalje strimove profila 5 kao profil 8.1 za izlaz kompatibilan sa HDR10. Pomaže na uređajima koji nemaju nativni DV5 dekoder.</string>
+    <string name="video_strip_hdr10plus_title">Ukloni HDR10+ metapodatke</string>
+    <string name="video_strip_hdr10plus_sub">Ukloni HDR10+ dinamičke metapodatke iz strimova. Kada je takođe omogućeno \"Pretvori u DV8.1\", uklanjanje se vrši nakon konverzije.</string>
+    <string name="video_dv7_preserve_mapping_title">Sačuvaj DV preslikavanje (DV7 u DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Zadržava originalno mapiranje tonova koje je zamislio autor, uz cenu malo veće obrade po kadru.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT SW rezervna opcija (samo MPV)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Koristi G-NEXT softversko dekodiranje kada detalji strima identifikuju H.264 Hi10P. Isključeno podrazumevano; uključite samo ako Hi10P reprodukcija zastane ili ne uspe.</string>
+    <string name="video_mpv_hwdec_title">Hardversko dekodiranje (samo za MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Izaberite kako libmpv treba da koristi hardverske dekodere.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Zastarelo (direktno -&gt; kopiranje)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Prethodno podrazumevano ponašanje: prvo pokušaj direktni hardver, a zatim vrati na kopiranje.</string>
+    <string name="video_mpv_hwdec_auto_safe">Automatski (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Bezbedniji automatski režim sa alternativom ako neki hardverski dekoderi ne uspeju.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Hardverski (kopiranje) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Koristi hardversko dekodiranje sa kopiranjem nazad u softversku memoriju.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Hardverski (direktno) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Koristi direktno hardversko dekodiranje. Najbrža putanja na kompatibilnim uređajima.</string>
+    <string name="video_mpv_hwdec_disabled">Onemogućeno (ne)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Onemogućava hardversko dekodiranje i koristi samo softversko dekodiranje.</string>
     <string name="audio_decoder_device_only_desc">Koristi samo ugrađene hardverske dekodere. Najkompatibilnije, ali možda ne podržava sve formate.</string>
     <string name="audio_decoder_prefer_device_desc">Koristi hardverske dekodere kada su dostupni, vrati na FFmpeg ako nisu. Preporučuje se za većinu uređaja.</string>
     <string name="audio_decoder_prefer_app_desc">Koristi FFmpeg dekodere kada su dostupni. Bolja podrška za formate, ali veća upotreba procesora.</string>
@@ -974,7 +969,6 @@
     <string name="profile_avatar_focus_hint">Fokusirajte avatar da vidite njegovo ime</string>
     <string name="profile_avatar_category_all">Sve</string>
     <string name="profile_add_new">Dodaj profil</string>
-    <string name="profile_cancel">Otkaži</string>
     <string name="profile_save">Sačuvaj</string>
     <string name="profile_copy_settings_label">Kopiraj podešavanja</string>
     <string name="profile_copy_settings_setup_title">Podešavanja profila</string>
@@ -988,7 +982,6 @@
     <string name="profile_copy_settings_from">Kopiraj iz</string>
     <string name="profile_copy_settings_action">Kopiraj podešavanja</string>
     <string name="profile_copy_settings_copying">Kopiranje…</string>
-    <string name="profile_copy_settings_apply">Primeni</string>
     <string name="profile_copy_settings_credentials_off">API ključevi: Ne kopiraj</string>
     <string name="profile_copy_settings_credentials_on">API ključevi: Kopiraj nedostajuće ključeve</string>
     <string name="profile_copy_settings_details">Postojeći API ključevi se čuvaju. OAuth, dodaci, raspored početne, PIN, istorija, biblioteka, preuzimanja i podešavanja specifična za uređaj ostaju nepromenjena.</string>

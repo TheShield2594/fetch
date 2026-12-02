@@ -31,6 +31,7 @@ import com.fetch.desktop.servers.ServerKind
 fun MediaServersPage(state: AppState, header: Boolean = true) {
     val servers = state.servers
     var adding by remember { mutableStateOf<ServerKind?>(null) }
+    val confirm = rememberConfirm()
     // One Add button, in the header as on every Settings sub-page (#895), picking the kind.
     val add: @Composable () -> Unit = {
         AddMenuButton(
@@ -43,7 +44,7 @@ fun MediaServersPage(state: AppState, header: Boolean = true) {
         )
     }
     if (header) {
-        SubPageHeader(tr("Media servers"), onBack = state::back, fillTitle = true, actions = add)
+        SubPageHeader(tr("Media servers"), onBack = null, fillTitle = true, actions = add)
         Text(tr("Your Jellyfin, Emby and Plex files as sources, ranked first, and your libraries on Home."), color = FetchPalette.TextSecondary)
     } else {
         Row { add() }
@@ -68,17 +69,23 @@ fun MediaServersPage(state: AppState, header: Boolean = true) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 20.dp, bottom = 16.dp, top = 4.dp)) {
                 SecondaryButton("Refresh libraries", onClick = { servers.refreshLibraries(account) })
-                SecondaryButton("Remove", icon = FetchIcons.Delete, onClick = { servers.remove(account) })
+                SecondaryButton("Remove", icon = FetchIcons.Delete, onClick = {
+                    confirm.ask(
+                        tr("Remove %1\$s?", account.name),
+                        tr("Its files stop being sources and its libraries leave Home. You can add the server again at any time."),
+                        "Remove"
+                    ) { servers.remove(account) }
+                })
             }
         }
     }
     if (servers.accounts.isNotEmpty()) {
         SettingsSection("Playback") {
-            SettingsChoice(
+            SettingsStepper(
                 "Media server quality",
                 "Original plays the file as it is. A limit makes the server transcode, for slow connections.",
                 state.settings.player.serverMaxBitrateKbps,
-                listOf<Int?>(null, 20_000, 10_000, 8_000, 4_000, 2_000).map { kbps ->
+                listOf<Int?>(2_000, 4_000, 8_000, 10_000, 20_000, null).map { kbps ->
                     DropdownOption(kbps, kbps?.let { "${it / 1000} Mbps" } ?: "Original")
                 }
             ) { kbps -> state.updateSettings { it.copy(player = it.player.copy(serverMaxBitrateKbps = kbps)) } }

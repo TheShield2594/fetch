@@ -790,7 +790,7 @@ internal fun PlayerRuntimeController.applyPendingMpvSeekIfNeeded(
 }
 
 internal fun PlayerRuntimeController.isUsingMpvEngine(): Boolean {
-    return currentInternalPlayerEngine == InternalPlayerEngine.MVP_PLAYER
+    return currentInternalPlayerEngine == InternalPlayerEngine.MPV_PLAYER
 }
 
 internal fun PlayerRuntimeController.currentPlaybackPositionMs(): Long? {
@@ -1066,9 +1066,9 @@ private fun PlayerRuntimeController.checkMpvHdrRouting() {
     val signal = mpvView?.readHdrSignal() ?: return
     mpvHdrCheckedStream = stream
     val action = mpvHdrAction(
-        chosenByAuto = resolvedAutoPlayerEngine == InternalPlayerEngine.MVP_PLAYER &&
+        chosenByAuto = resolvedAutoPlayerEngine == InternalPlayerEngine.MPV_PLAYER &&
             runtimeInternalPlayerEngineOverride == null,
-        exoPlayerFailedHere = runtimeInternalPlayerEngineOverride == InternalPlayerEngine.MVP_PLAYER &&
+        exoPlayerFailedHere = runtimeInternalPlayerEngineOverride == InternalPlayerEngine.MPV_PLAYER &&
             !runtimeInternalPlayerEngineOverrideIsManual,
         transfer = signal.transfer,
         dolbyVisionProfile = signal.dolbyVisionProfile

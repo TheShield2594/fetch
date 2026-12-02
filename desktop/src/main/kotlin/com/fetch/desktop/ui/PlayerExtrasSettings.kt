@@ -33,7 +33,7 @@ internal val AutoSkipTitles: Map<SegmentType, Pair<String, String>> = mapOf(
     SegmentType.INTRO to ("Intro / Opening" to "Skip intros and anime openings automatically."),
     SegmentType.RECAP to ("Recap" to "Skip recap segments automatically."),
     SegmentType.OUTRO to ("Outro / Ending" to "Skip outros and anime endings automatically. Up Next starts sooner."),
-    SegmentType.MOVIE_CREDITS to ("End Credits" to "Skip movie credits automatically, keeping post-credits scenes.")
+    SegmentType.MOVIE_CREDITS to ("End credits" to "Skip movie credits automatically, keeping post-credits scenes.")
 )
 
 internal fun autoSkipTitle(type: SegmentType): Pair<String, String> = AutoSkipTitles.getValue(type)
@@ -57,18 +57,20 @@ fun AnimeSkipSettings(state: AppState) {
             state.updateExtras { it.copy(animeSkipEnabled = v) }
         }
         if (e.animeSkipEnabled) {
-            SecretTextRow(
+            TextRow(
                 "Client ID",
                 error ?: if (checking) "Checking with Anime Skip…" else "Required to fetch skip timestamps from anime-skip.com. Create your own at anime-skip.com/account/settings.",
                 e.animeSkipClientId,
-                isError = error != null
+                masked = true,
+                isError = error != null,
+                showSaved = false
             ) { value ->
                 error = null
                 check?.cancel()
                 if (value.isBlank()) {
                     checking = false
                     state.updateExtras { it.copy(animeSkipClientId = "") }
-                    return@SecretTextRow
+                    return@TextRow
                 }
                 checking = true
                 check = scope.launch {
@@ -87,11 +89,11 @@ fun AnimeSkipSettings(state: AppState) {
 fun SubtitleExtrasSettings(state: AppState) {
     val e = state.settings.player.extras
     SettingsSection("Subtitle list") {
-        SettingsToggle("Show Only Preferred Languages", "Hide all other subtitle languages from the player's list.", e.subtitleOnlyPreferredLanguages) { v ->
+        SettingsToggle("Show only preferred languages", "Hide all other subtitle languages from the player's list.", e.subtitleOnlyPreferredLanguages) { v ->
             state.updateExtras { it.copy(subtitleOnlyPreferredLanguages = v) }
         }
-        SettingsChoice(
-            "Organise subtitles",
+        SettingsSegmented(
+            "Organize subtitles",
             "How the built-in player lists the file's subtitles and your addons'.",
             e.subtitleOrganization,
             SubtitleOrganization.entries.map { DropdownOption(it, it.label) }
@@ -104,32 +106,32 @@ fun SubtitleExtrasSettings(state: AppState) {
             e.subtitleHdrStyle
         ) { v -> state.updateExtras { it.copy(subtitleHdrStyle = v) } }
         if (e.subtitleHdrStyle) {
-            SettingsChoice("HDR Text Color", null, e.subtitleHdrColor.uppercase(), HdrColors.withCurrent(e.subtitleHdrColor)) { v ->
+            SettingsChoice("HDR text color", null, e.subtitleHdrColor.uppercase(), HdrColors.withCurrent(e.subtitleHdrColor)) { v ->
                 state.updateExtras { it.copy(subtitleHdrColor = v) }
             }
-            SettingsChoice(
-                "HDR Subtitle Brightness",
+            SettingsStepper(
+                "HDR subtitle brightness",
                 "Lower is dimmer; 0 still leaves readable text.",
                 e.subtitleHdrBrightness,
                 (0..100 step 10).map { DropdownOption(it, "$it%") }.withCurrentInt(e.subtitleHdrBrightness)
             ) { v -> state.updateExtras { it.copy(subtitleHdrBrightness = v) } }
         }
     }
-    SettingsSection("Auto Sync") {
+    SettingsSection("Auto sync") {
         SettingsToggle(
-            "Auto Sync Subtitles",
+            "Auto sync subtitles",
             "Match the selected addon subtitle to the timing of the subtitles embedded in the video: shifted, or re-timed for another frame rate or cut. Tries other subtitles in the language when it won't match (built-in player; image subtitles need a Matroska file or ffmpeg).",
             e.autoSync
         ) { v -> state.updateExtras { it.copy(autoSync = v) } }
         if (e.autoSync) {
-            SettingsChoice(
-                "Auto Sync Tolerance",
+            SettingsStepper(
+                "Auto sync tolerance",
                 "Keep the original timing when the correction needed is this small or smaller.",
                 e.autoSyncToleranceMs,
                 PlayerExtras.autoSyncToleranceOptionsMs.map { DropdownOption(it, if (it == 0) "Off" else tr("%1\$s ms", it)) }
             ) { v -> state.updateExtras { it.copy(autoSyncToleranceMs = v) } }
             SettingsToggle(
-                "Thorough Auto Sync Search",
+                "Thorough auto sync search",
                 "Keep comparing for a closer match before syncing. When off, the first strong match is used sooner. Only confident matches are ever applied.",
                 e.autoSyncThorough
             ) { v -> state.updateExtras { it.copy(autoSyncThorough = v) } }
@@ -142,7 +144,7 @@ fun SubtitleExtrasSettings(state: AppState) {
 fun AudioExtrasSettings(state: AppState) {
     val e = state.settings.player.extras
     SettingsSection("Playback") {
-        SettingsToggle("Skip Silence", "Skip silent portions of audio during playback (built-in player).", e.skipSilence) { v ->
+        SettingsToggle("Skip silence", "Skip silent portions of audio during playback (built-in player).", e.skipSilence) { v ->
             state.updateExtras { it.copy(skipSilence = v) }
         }
         SettingsToggle(
@@ -150,9 +152,9 @@ fun AudioExtrasSettings(state: AppState) {
             "Save and restore the built-in player's audio delay for the current audio output.",
             e.rememberAudioDelayPerDevice
         ) { v -> state.updateExtras { it.copy(rememberAudioDelayPerDevice = v) } }
-        SettingsChoice(
+        SettingsStepper(
             "Dialogue boost",
-            "The centre channel's level when surround is mixed down to fewer speakers, relative to the usual −3 dB. Also in the player's Audio panel.",
+            "The center channel's level when surround is mixed down to fewer speakers, relative to the usual −3 dB. Also in the player's Audio panel.",
             e.centerMixLevelDb,
             listOf(-6, -3, 0, 3, 6, 9, 12, 18, 24, 30).map { DropdownOption(it, if (it == 0) "Off" else "%+d dB".format(it)) }.withCurrentInt(e.centerMixLevelDb)
         ) { v -> state.updateExtras { it.copy(centerMixLevelDb = v) } }
@@ -183,16 +185,16 @@ fun TrailerSettings(state: AppState) {
     SettingsSection("Trailers") {
         // The TV's one trailer_enabled / trailer_delay_seconds, shared with Home's hover trailer.
         SettingsToggle(
-            "Auto-play Trailers",
+            "Auto-play trailers",
             "Play a title's trailer on its page after a few seconds, in the built-in player (when it's your Default Player), and in Home's hero when that's on.",
             l.trailersEnabled
         ) { v -> updateLayout { it.copy(trailersEnabled = v) } }
-        SettingsToggle("Focused Poster Trailer", "Play a trailer for the title you point at, when it has one (needs libmpv and yt-dlp).", l.focusedPosterTrailer) { v ->
+        SettingsToggle("Focused poster trailer", "Play a trailer for the title you point at, when it has one (needs libmpv and yt-dlp).", l.focusedPosterTrailer) { v ->
             updateLayout { it.copy(focusedPosterTrailer = v) }
         }
         if (l.focusedPosterTrailer) {
-            SettingsChoice(
-                "Trailer Location",
+            SettingsSegmented(
+                "Trailer location",
                 when (l.focusedPosterTrailerTarget) {
                     FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD ->
                         "Inside the card once it expands (posters need Expand Focused Poster to Backdrop; landscape cards play in place)."
@@ -204,7 +206,7 @@ fun TrailerSettings(state: AppState) {
                     DropdownOption(FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD, "Expanded card")
                 )
             ) { v -> updateLayout { it.copy(focusedPosterTrailerTarget = v) } }
-            SettingsToggle("Play Trailer Muted", "Mute trailer audio during autoplay preview.", l.focusedPosterTrailerMuted) { v ->
+            SettingsToggle("Play trailer muted", "Mute trailer audio during auto-play preview.", l.focusedPosterTrailerMuted) { v ->
                 updateLayout { it.copy(focusedPosterTrailerMuted = v) }
             }
             SettingsToggle(
@@ -215,8 +217,8 @@ fun TrailerSettings(state: AppState) {
         }
         // Both trailers need Auto-play Trailers on, so the delay shows with it (#894: one row).
         if (l.trailersEnabled) {
-            SettingsChoice(
-                "Trailer Delay",
+            SettingsStepper(
+                "Trailer delay",
                 when {
                     !l.focusedPosterTrailer -> "How long a title page waits before its trailer starts."
                     l.focusedPosterTrailerTarget == FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD ->
@@ -227,7 +229,7 @@ fun TrailerSettings(state: AppState) {
                 TRAILER_DELAYS.map { DropdownOption(it, tr("%1\$s s", it)) }.withCurrentInt(l.trailerDelaySeconds)
             ) { v -> updateLayout { it.copy(trailerDelaySeconds = v) } }
         }
-        SettingsToggle("4K Trailers", "Play trailers above 1080p when available. Uses much more bandwidth and memory.", e.trailer4k) { v ->
+        SettingsToggle("4K trailers", "Play trailers above 1080p when available. Uses much more bandwidth and memory.", e.trailer4k) { v ->
             state.updateExtras { it.copy(trailer4k = v) }
         }
     }
@@ -262,9 +264,3 @@ private val TRAILER_DELAYS = listOf(2, 3, 5, 7, 10, 15, 20, 30)
 
 private fun List<DropdownOption<Int>>.withCurrentInt(current: Int): List<DropdownOption<Int>> =
     if (any { it.value == current }) this else (this + DropdownOption(current, "$current")).sortedBy { it.value }
-
-/** A text setting shown masked, saved when Enter is pressed or the field loses focus ([SettingsTextField]). */
-@Composable
-private fun SecretTextRow(title: String, description: String?, value: String, isError: Boolean = false, onSave: (String) -> Unit) {
-    SettingsRow(title, description, descriptionIsError = isError) { SettingsTextField(value, onSave, masked = true) }
-}

@@ -347,12 +347,10 @@
     <string name="licenses_attributions_libmpv_body">Brugt som Android-afspilningsmotor. libmpv-android-wrapperen er licenseret under MIT-licensen; mpv/libmpv og medfølgende native-komponenter bevarer deres upstream-licensvilkår.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Oplevelse</string>
     <string name="settings_account">Konto</string>
     <string name="settings_tracking_title">Sporing</string>
     <string name="settings_profiles">Profiler</string>
     <string name="settings_layout">Layout</string>
-    <string name="settings_content_discovery">Indhold &amp; Opdagelse</string>
     <string name="settings_content_discovery_subtitle">Add-ons, kataloger og opdagelseskilder</string>
     <string name="settings_content_discovery_addons_subtitle">Administrer add-ons, katalogrækkefølge og Hjem-mapper</string>
     <string name="settings_playback">Afspilning</string>
@@ -406,8 +404,6 @@
     <string name="settings_debug">Debug</string>
     <string name="settings_account_section_subtitle">Konto- og synkroniseringsstatus</string>
 
-    <string name="playback_title">Afspilningsindstillinger</string>
-    <string name="playback_subtitle">Konfigurer videoafspilning og undertekstindstillinger</string>
     <string name="cd_decrease_setting">Mindsk %1$s</string>
     <string name="cd_increase_setting">Øg %1$s</string>
     <string name="cd_seek_bar">Tidslinje</string>
@@ -511,24 +507,24 @@
     <string name="dv7_mode_off_desc">Send DV7 igennem uændret. Kan give fejl på hardware der ikke understøtter DV Profil 7.</string>
     <string name="dv7_mode_strip_dv">Fjern altid DV</string>
     <string name="dv7_mode_strip_dv_desc">Fjerner Dolby Vision RPU-laget fra alle streams.</string>
-    <string name="audio_dv5_to_dv81_title">Konvertér DV5 til DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">Signalér Profil 5-streams som Profil 8.1 for HDR10-kompatibelt output. Hjælper på enheder der ikke har en native DV5-decoder.</string>
-    <string name="audio_strip_hdr10plus_title">Fjern HDR10+ Metadata</string>
-    <string name="audio_strip_hdr10plus_sub">Fjerner HDR10+ dynamisk metadata fra streams. Når Konverter til DV8.1 også er aktiveret, køres fjernelsen efter konverteringen.</string>
-    <string name="audio_dv7_preserve_mapping_title">Bevar DV-mapping (DV7 til DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Bevarer den originale tone-mapping som skaberen tilsigtede, på bekostning af lidt mere behandling pr. frame.</string>
-    <string name="audio_mpv_hwdec_title">Hardwaredekodning (kun MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Vælg hvordan libmpv skal bruge hardwaredecoder.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Legacy (direct -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Tidligere standardadfærd: prøv direkte hardware først, derefter copy-back.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Automatisk (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Sikrere automatisk tilstand med fallback når nogle hardwaredecoder fejler.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Hardware (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Bruger hardwaredekodning med copy-back til softwarehukommelse.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Hardware (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Bruger direkte hardwaredekodning. Hurtigste sti på kompatible enheder.</string>
-    <string name="audio_mpv_hwdec_disabled">Deaktiveret (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Deaktiverer hardwaredekodning og bruger kun softwaredekodning.</string>
+    <string name="video_dv5_to_dv81_title">Konvertér DV5 til DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">Signalér Profil 5-streams som Profil 8.1 for HDR10-kompatibelt output. Hjælper på enheder der ikke har en native DV5-decoder.</string>
+    <string name="video_strip_hdr10plus_title">Fjern HDR10+ Metadata</string>
+    <string name="video_strip_hdr10plus_sub">Fjerner HDR10+ dynamisk metadata fra streams. Når Konverter til DV8.1 også er aktiveret, køres fjernelsen efter konverteringen.</string>
+    <string name="video_dv7_preserve_mapping_title">Bevar DV-mapping (DV7 til DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Bevarer den originale tone-mapping som skaberen tilsigtede, på bekostning af lidt mere behandling pr. frame.</string>
+    <string name="video_mpv_hwdec_title">Hardwaredekodning (kun MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Vælg hvordan libmpv skal bruge hardwaredecoder.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Legacy (direct -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Tidligere standardadfærd: prøv direkte hardware først, derefter copy-back.</string>
+    <string name="video_mpv_hwdec_auto_safe">Automatisk (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Sikrere automatisk tilstand med fallback når nogle hardwaredecoder fejler.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Hardware (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Bruger hardwaredekodning med copy-back til softwarehukommelse.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Hardware (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Bruger direkte hardwaredekodning. Hurtigste sti på kompatible enheder.</string>
+    <string name="video_mpv_hwdec_disabled">Deaktiveret (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Deaktiverer hardwaredekodning og bruger kun softwaredekodning.</string>
     <string name="audio_decoder_device_only_desc">Brug kun indbyggede hardwaredecoder. Mest kompatibel, men understøtter muligvis ikke alle formater.</string>
     <string name="audio_decoder_prefer_device_desc">Brug hardwaredecoder når tilgængelig, fald tilbage til FFmpeg. Anbefalet til de fleste enheder.</string>
     <string name="audio_decoder_prefer_app_desc">Brug FFmpeg-decoder når tilgængelig. Bedre formatunderstøttelse men højere CPU-forbrug.</string>
@@ -842,7 +838,6 @@
     <string name="profile_avatar_focus_hint">Fokusér på en avatar for at se dens navn</string>
     <string name="profile_avatar_category_all">Alle</string>
     <string name="profile_add_new">Tilføj profil</string>
-    <string name="profile_cancel">Annullér</string>
     <string name="profile_save">Gem</string>
     <string name="profile_pin_set">Indstil PIN</string>
     <string name="profile_pin_change">Skift PIN</string>

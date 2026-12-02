@@ -77,6 +77,6 @@ class ThemeSettingsViewModelTest {
 
     private fun createViewModel(): ThemeSettingsViewModel {
         val icons = mockk<AppIconManager> { every { state } returns MutableStateFlow(AppIconSettingsState()) }
-        return ThemeSettingsViewModel(store, icons)
+        return ThemeSettingsViewModel(store, icons, mockk(relaxed = true))
     }
 }

@@ -364,7 +364,6 @@
     <string name="licenses_attributions_libmpv_body">Používaný ako Android engine prehrávania. Wrapper libmpv-android je licencovaný pod MIT licenciou; mpv/libmpv a pribalené natívne komponenty si zachovávajú svoje upstream licenčné podmienky.</string>
 
     
-    <string name="settings_experience">Skúsenosť</string>
     <string name="settings_account">Účet</string>
     <string name="settings_profiles">Profily</string>
     <string name="settings_layout">Rozloženie</string>
@@ -419,8 +418,6 @@
     <string name="settings_account_section_subtitle">Účet a stav synchronizácie</string>
 
     
-    <string name="playback_title">Nastavenia prehrávania</string>
-    <string name="playback_subtitle">Konfigurácia videa a titulkov</string>
     <string name="cd_decrease_setting">Znížiť %1$s</string>
     <string name="cd_increase_setting">Zvýšiť %1$s</string>
     <string name="cd_seek_bar">Posuvník prehrávania</string>
@@ -509,18 +506,18 @@
     <string name="audio_enable_downmix_title">Povoliť downmix</string>
     <string name="audio_tunneled">Tunelované prehrávanie</string>
     <string name="audio_tunneled_sub">Hardvérová synchronizácia audia a videa. Môže zlepšiť prehrávanie na niektorých Android TV zariadeniach.</string>
-    <string name="audio_mpv_hwdec_title">Hardvérové dekódovanie (iba MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Vyberte, ako má libmpv používať hardvérové dekodéry.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Staršie (direct -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Predchádzajúce predvolené správanie: najprv skúsiť priamy hardvér, potom copy-back.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Automaticky (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Bezpečnejší automatický režim so zálohou, keď niektoré hardvérové dekodéry zlyhajú.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Hardvér (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Používa hardvérové dekódovanie s kopírovaním späť do softvérovej pamäte.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Hardvér (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Používa priame hardvérové dekódovanie. Najrýchlejšia cesta na kompatibilných zariadeniach.</string>
-    <string name="audio_mpv_hwdec_disabled">Zakázané (nie)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Zakáže hardvérové dekódovanie a používa iba softvérové dekódovanie.</string>
+    <string name="video_mpv_hwdec_title">Hardvérové dekódovanie (iba MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Vyberte, ako má libmpv používať hardvérové dekodéry.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Staršie (direct -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Predchádzajúce predvolené správanie: najprv skúsiť priamy hardvér, potom copy-back.</string>
+    <string name="video_mpv_hwdec_auto_safe">Automaticky (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Bezpečnejší automatický režim so zálohou, keď niektoré hardvérové dekodéry zlyhajú.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Hardvér (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Používa hardvérové dekódovanie s kopírovaním späť do softvérovej pamäte.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Hardvér (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Používa priame hardvérové dekódovanie. Najrýchlejšia cesta na kompatibilných zariadeniach.</string>
+    <string name="video_mpv_hwdec_disabled">Zakázané (nie)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Zakáže hardvérové dekódovanie a používa iba softvérové dekódovanie.</string>
     <string name="audio_decoder_device_only_desc">Používať iba vstavané hardvérové dekodéry. Najkompatibilnejšie, ale nemusia podporovať všetky formáty.</string>
     <string name="audio_decoder_prefer_device_desc">Použiť hardvérové dekodéry, ak sú dostupné, inak FFmpeg. Odporúčané pre väčšinu zariadení.</string>
     <string name="audio_decoder_prefer_app_desc">Použiť FFmpeg dekodéry, ak sú dostupné. Lepšia podpora formátov, ale vyššie zaťaženie CPU.</string>
@@ -811,7 +808,6 @@
     <string name="profile_avatar_focus_hint">Zamerajte avatar pre zobrazenie jeho názvu</string>
     <string name="profile_avatar_category_all">Všetky</string>
     <string name="profile_add_new">Pridať profil</string>
-    <string name="profile_cancel">Zrušiť</string>
     <string name="profile_save">Uložiť</string>
     <string name="profile_pin_set">Nastaviť PIN</string>
     <string name="profile_pin_change">Zmeniť PIN</string>
@@ -1809,7 +1805,6 @@
 
 <string name="hero_synopsis_read_more">Čítať viac</string>
 <string name="hero_synopsis_dismiss_hint">Stlačiť Späť na zatvorenie</string>
-<string name="settings_content_discovery">Obsah a objavovanie</string>
 <string name="settings_content_discovery_subtitle">Doplnky, katalógy a zdroje objavovania</string>
 <string name="settings_content_discovery_addons_subtitle">Spravovať doplnky, poradie katalógu a domovské priečinky</string>
 <string name="external_auto_next_loading">Načítavanie ďalšej epizódy…</string>
@@ -1833,12 +1828,12 @@
 <string name="dv7_mode_off_desc">Odosielať DV7 bez zmien. Môže zlyhať na hardvéri, ktorý nepodporuje DV Profile 7.</string>
 <string name="dv7_mode_strip_dv">Vždy odstrániť DV</string>
 <string name="dv7_mode_strip_dv_desc">Odstráni vrstvu Dolby Vision RPU zo všetkých streamov.</string>
-<string name="audio_dv5_to_dv81_title">Konvertovať DV5 na DV8.1</string>
-<string name="audio_dv5_to_dv81_sub">Označí streamy Profile 5 ako Profile 8.1 pre výstup kompatibilný s HDR10. Pomáha na zariadeniach bez natívneho dekodéra DV5.</string>
-<string name="audio_strip_hdr10plus_title">Odstrániť metadáta HDR10+</string>
-<string name="audio_strip_hdr10plus_sub">Odstráni dynamické metadáta HDR10+ zo streamov. Ak je zároveň zapnutá konverzia na DV8.1, odstránenie prebehne až po konverzii.</string>
-<string name="audio_dv7_preserve_mapping_title">Zachovať mapovanie DV (DV7 na DV8.1)</string>
-<string name="audio_dv7_preserve_mapping_sub">Zachováva pôvodné mapovanie tónov určené tvorcom za cenu mierne vyššej záťaže pri spracovaní snímok.</string>
+<string name="video_dv5_to_dv81_title">Konvertovať DV5 na DV8.1</string>
+<string name="video_dv5_to_dv81_sub">Označí streamy Profile 5 ako Profile 8.1 pre výstup kompatibilný s HDR10. Pomáha na zariadeniach bez natívneho dekodéra DV5.</string>
+<string name="video_strip_hdr10plus_title">Odstrániť metadáta HDR10+</string>
+<string name="video_strip_hdr10plus_sub">Odstráni dynamické metadáta HDR10+ zo streamov. Ak je zároveň zapnutá konverzia na DV8.1, odstránenie prebehne až po konverzii.</string>
+<string name="video_dv7_preserve_mapping_title">Zachovať mapovanie DV (DV7 na DV8.1)</string>
+<string name="video_dv7_preserve_mapping_sub">Zachováva pôvodné mapovanie tónov určené tvorcom za cenu mierne vyššej záťaže pri spracovaní snímok.</string>
 <string name="dv7_libdovi_mode_caption">Režim konverzie (automaticky vybraný, nemeňte, kým na to nebudete výslovne vyzvaní). Vyberte možnosť na jej vynútenie; nastavenie Žiadny použije automatický režim. Aktívne iba vtedy, keď je spracovanie DV7 nastavené na Konvertovať na DV8.1.</string>
 <string name="dv7_libdovi_mode_row_title">Režim konverzie</string>
 <string name="dv7_libdovi_mode_none_title">Žiadny</string>
@@ -2196,7 +2191,6 @@
     <string name="appearance_app_icon_picker_title">Vybrať ikonu aplikácie a banner</string>
     <string name="appearance_app_icon_picker_subtitle">Každý štýl obsahuje zodpovedajúcu štvorcovú ikonu a TV banner</string>
     <string name="appearance_app_icon_confirmation_title">Zmeniť ikonu aplikácie?</string>
-    <string name="appearance_app_icon_confirmation_message">Zmena na %1$s zatvorí aplikáciu Fetch. TV banner sa môže aktualizovať až po reštarte zariadenia. Pokračujte výberom možnosti OK.</string>
     <string name="appearance_app_icon_change_failed">Ikonu a banner sa nepodarilo zmeniť. Skúste to znova.</string>
     <string name="appearance_app_icon_original">Pôvodná</string>
     <string name="appearance_app_icon_arctic_blue">Arktická</string>
@@ -2224,7 +2218,6 @@
     <string name="profile_copy_settings_from">Kopírovať z</string>
     <string name="profile_copy_settings_action">Kopírovať nastavenia</string>
     <string name="profile_copy_settings_copying">Kopíruje sa\u2026</string>
-    <string name="profile_copy_settings_apply">Použiť</string>
     <string name="profile_copy_settings_credentials_off">API kľúče: Nekopírovať</string>
     <string name="profile_copy_settings_credentials_on">API kľúče: Kopírovať chýbajúce kľúče</string>
     <string name="profile_copy_settings_details">Existujúce API kľúče budú zachované. OAuth, doplnky, rozloženie domovskej obrazovky, PIN, história, knižnica, stiahnuté súbory a nastavenia špecifické pre zariadenie zostanú nezmenené.</string>
@@ -2238,8 +2231,8 @@
 
     <string name="advanced_rgb565">Dekódovanie obrazu v RGB565</string>
     <string name="advanced_rgb565_subtitle">Pre vhodné nepriehľadné obrázky použiť 16-bitovú farbu s nižšou pamäťovou náročnosťou.. Zmena tejto možnosti reštartuje aplikáciu.</string>
-    <string name="audio_mpv_hi10p_gnext_sw_title">Softvérová záloha Hi10P G-NEXT (iba pre MPV)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Použiť softvérové dekódovanie G-NEXT, ak podrobnosti streamu identifikujú H.264 Hi10P. Štandardne vypnuté; zapnite iba vtedy, ak sa prehrávanie Hi10P zasekáva alebo zlyháva.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Softvérová záloha Hi10P G-NEXT (iba pre MPV)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Použiť softvérové dekódovanie G-NEXT, ak podrobnosti streamu identifikujú H.264 Hi10P. Štandardne vypnuté; zapnite iba vtedy, ak sa prehrávanie Hi10P zasekáva alebo zlyháva.</string>
     <string name="cd_remove_recent_search">Odstrániť %1$s z nedávnych vyhľadávaní</string>
 
     <string name="playback_unavailable">Prehrávanie nie je k dispozícii</string>

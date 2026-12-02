@@ -61,10 +61,10 @@ fun AdvancedSettingsPage(state: AppState) {
             if (essential) "Essential: setup, addons, playback basics, Trakt and account settings. Switch to Advanced to show full layout, integration, catalog and tuning settings."
             else "Advanced: every setting. Switch to Essential to hide advanced setup surfaces without changing your saved values."
         ) {
-            FilterDropdown(
-                label = "",
-                selected = if (essential) ExperienceMode.ESSENTIAL else ExperienceMode.ADVANCED,
-                options = listOf(DropdownOption(ExperienceMode.ESSENTIAL, "Essential"), DropdownOption(ExperienceMode.ADVANCED, "Advanced")),
+            // Two choices side by side (#900); the switch asks first, as on TV.
+            SegmentedChoices(
+                if (essential) ExperienceMode.ESSENTIAL else ExperienceMode.ADVANCED,
+                listOf(DropdownOption(ExperienceMode.ESSENTIAL, "Essential"), DropdownOption(ExperienceMode.ADVANCED, "Advanced")),
                 onSelect = { mode -> if ((mode == ExperienceMode.ESSENTIAL) != essential) confirming = mode }
             )
         }
@@ -93,9 +93,9 @@ fun PlaybackBasicsPage(state: AppState) {
     SettingsSection("Playback basics") {
         DefaultPlayerChoice(state)
         // The TV's Essential toggle: Manual, or let Fetch pick (Best match). Other modes show as they are.
-        SettingsChoice(
+        SettingsSegmented(
             "Stream selection",
-            "Choose manually or autoplay the best match.",
+            "Choose manually or auto-play the best match.",
             s.autoPlayMode,
             buildList {
                 add(DropdownOption(AutoPlayMode.MANUAL, "Manual"))
@@ -114,7 +114,7 @@ fun PlaybackBasicsPage(state: AppState) {
         SettingsToggle("Use forced subtitles", "Show the forced track (signs, lines in another language) when no other subtitle is picked.", p.useForcedSubtitles) { v ->
             state.updatePlayerSettings { it.copy(useForcedSubtitles = v) }
         }
-        SettingsChoice("Subtitle size", null, p.subtitleScale, listOf(0.75, 1.0, 1.25, 1.5, 2.0).map { DropdownOption(it, "${(it * 100).toInt()}%") }) { v ->
+        SettingsStepper("Subtitle size", null, p.subtitleScale, listOf(0.75, 1.0, 1.25, 1.5, 2.0).map { DropdownOption(it, "${(it * 100).toInt()}%") }) { v ->
             state.updatePlayerSettings { it.copy(subtitleScale = v) }
         }
         SettingsChoice("Audio language", "Preferred audio language.", p.audioLanguage, listOf(DropdownOption<String?>(null, "Default (media file)")) + LanguageOptions) { v ->
@@ -133,14 +133,14 @@ fun EssentialLayoutPage(state: AppState) {
             state.updateSettings { it.copy(showContinueWatching = v) }
         }
         if (s.showContinueWatching) {
-            SettingsChoice(
-                "Sort Order",
+            SettingsSegmented(
+                "Sort order",
                 null,
                 s.continueWatchingSort,
                 listOf(
                     DropdownOption(ContinueWatchingSortMode.DEFAULT, "Default"),
-                    DropdownOption(ContinueWatchingSortMode.STREAMING_STYLE, "Streaming Style"),
-                    DropdownOption(ContinueWatchingSortMode.SPLIT_UPCOMING, "Separate Upcoming Row")
+                    DropdownOption(ContinueWatchingSortMode.STREAMING_STYLE, "Streaming style"),
+                    DropdownOption(ContinueWatchingSortMode.SPLIT_UPCOMING, "Separate Upcoming row")
                 )
             ) { v -> state.updateSettings { it.copy(continueWatchingSort = v) } }
         }
@@ -149,7 +149,7 @@ fun EssentialLayoutPage(state: AppState) {
         }
     }
     SettingsSection("Navigation") {
-        SettingsChoice("Discover Location", "Where Discover lives.", s.discoverInSidebar, listOf(DropdownOption(false, "In Search"), DropdownOption(true, "Show in Side Panel"))) { v ->
+        SettingsSegmented("Discover location", "Where Discover lives.", s.discoverInSidebar, listOf(DropdownOption(false, "In Search"), DropdownOption(true, "In the sidebar"))) { v ->
             state.updateSettings { it.copy(discoverInSidebar = v) }
         }
     }
@@ -164,7 +164,7 @@ fun EssentialTmdbPage(state: AppState) {
         SettingsToggle("Use TMDB", "Artwork, cast, episode titles and trailers on top of what addons give.", t.enabled) { v ->
             state.updateSettings { it.copy(tmdb = it.tmdb.copy(enabled = v)) }
         }
-        SettingsTextRow("Your TMDB key", "An API key (v3) or read access token (v4). Leave empty to use the build's.", state.settings.tmdbApiKey.orEmpty()) { key ->
+        TextRow("Your TMDB key", "An API key (v3) or read access token (v4). Leave empty to use the build's.", state.settings.tmdbApiKey.orEmpty(), masked = true) { key ->
             state.updateSettings { it.copy(tmdbApiKey = key.ifBlank { null }) }
         }
     }
@@ -214,13 +214,7 @@ fun EssentialAboutPage(state: AppState) {
         }
     }
     SettingsSection("Legal") {
-        SettingsRow("Privacy Policy", "No telemetry, no required account.", onClick = { uri.openUri(AppInfo.PRIVACY_URL) })
-        SettingsRow("Licenses & Attribution", null, onClick = { uri.openUri(AppInfo.LICENSE_URL) })
+        SettingsRow("Privacy policy", "No telemetry, no required account.", onClick = { uri.openUri(AppInfo.PRIVACY_URL) })
+        SettingsRow("Licenses & attribution", null, onClick = { uri.openUri(AppInfo.LICENSE_URL) })
     }
-}
-
-/** A free-text setting, saved on Enter or when the field loses focus ([SettingsTextField]). */
-@Composable
-internal fun SettingsTextRow(title: String, description: String?, value: String, onChange: (String) -> Unit) {
-    SettingsRow(title, description) { SettingsTextField(value, onChange) }
 }

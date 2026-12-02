@@ -6,8 +6,8 @@ import org.junit.Test
 class SettingsIconsTest {
 
     @Test
-    fun `playback section icons are unique`() {
-        assertEquals(PlaybackSection.entries.size, PlaybackSection.entries.map { it.icon.name }.distinct().size)
+    fun `playback page icons are unique`() {
+        assertEquals(PlaybackPage.entries.size, PlaybackPage.entries.map { it.icon.name }.distinct().size)
     }
 
     @Test

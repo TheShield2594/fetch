@@ -80,6 +80,7 @@ fun filterRowSources(state: AppState): List<FilterRowSourceOption> {
 fun FilterRowsPage(state: AppState) {
     var editing by remember { mutableStateOf<FilterRow?>(null) }
     var creating by remember { mutableStateOf(false) }
+    val confirm = rememberConfirm()
     val options = filterRowSources(state)
     val labels = options.associate { it.key to it.label }
     // Adding sits in the header, as on every Settings sub-page (#895).
@@ -95,7 +96,11 @@ fun FilterRowsPage(state: AppState) {
                 labels[filterRowSourceKey(row.source)]?.let { "$it${summary(row)}" } ?: "Its source is gone: the server library or addon isn't available.",
                 onClick = { editing = row }
             ) {
-                CircleIconButton(FetchIcons.Delete, "Delete", onClick = { state.deleteFilterRow(row.id) }, size = SettingsIconButtonSize)
+                CircleIconButton(FetchIcons.Delete, "Delete", onClick = {
+                    confirm.ask(tr("Delete %1\$s?", row.title), tr("The row leaves Home, here and on your other devices."), "Delete") {
+                        state.deleteFilterRow(row.id)
+                    }
+                }, size = SettingsIconButtonSize)
             }
         }
     }

@@ -121,6 +121,10 @@ class ProfileManager @Inject constructor(
     val isPrimaryProfileActive: Boolean
         get() = activeProfileId.value == 1
 
+    /** [isPrimaryProfileActive] as a flow, for screens that follow a profile switch. */
+    val primaryProfileActive: kotlinx.coroutines.flow.Flow<Boolean> =
+        activeProfileId.map { it == 1 }.distinctUntilChanged()
+
     val canCreateProfile: Boolean
         get() = profiles.value.size < MAX_PROFILES
 

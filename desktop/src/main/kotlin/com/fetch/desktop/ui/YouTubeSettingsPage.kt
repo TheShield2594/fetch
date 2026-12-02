@@ -30,7 +30,7 @@ fun YouTubeSettingsPage(state: AppState) {
     val update: ((YouTubeSettings) -> YouTubeSettings) -> Unit = { change -> state.updateSettings { it.copy(youtube = change(it.youtube)) } }
     PageHeader(
         "YouTube",
-        subtitle = "Sign in to watch your YouTube home feed, subscriptions and history. YouTube appears in the sidebar while you're signed in."
+        subtitle = "Connect your account to watch your YouTube home feed, subscriptions and history. YouTube appears in the sidebar while it's connected."
     )
     // Only yt-dlp: youtube-dl lacks the options Fetch passes (write-auto-subs, cookies-from-browser).
     val ytDlp = remember { findOnPath("yt-dlp") }
@@ -51,11 +51,13 @@ fun YouTubeSettingsPage(state: AppState) {
     }
     SettingsSection("Account") {
         if (yt.signedIn) {
-            val name = yt.accountName ?: tr("your Google account")
-            SettingsRow(
+            // Who and Disconnect, as every account (#900). YouTube keeps nothing to sync.
+            ConnectedAccountRow(
                 "YouTube account",
-                if (yt.signedOut) tr("Signed in as %1\$s. YouTube stopped accepting the sign-in: sign in again.", name)
-                else tr("Signed in as %1\$s", name)
+                who = yt.accountName,
+                name = "YouTube",
+                onDisconnect = yt::signOut,
+                detail = if (yt.signedOut) "YouTube stopped accepting the sign-in: connect again." else "YouTube is in the sidebar on this profile."
             ) {
                 // The channel list folds away again with the same button.
                 if (yt.accounts == null && !yt.accountsFailed) SecondaryButton("Switch channel", onClick = yt::loadAccounts)
@@ -77,10 +79,9 @@ fun YouTubeSettingsPage(state: AppState) {
                 }
             }
             if (yt.accountsFailed) SettingsRow("Couldn't load your channels", "Check your connection and try again.")
-            SettingsRow("Sign out of YouTube", "Removes YouTube from the sidebar on this profile", onClick = yt::signOut)
         } else {
-            SettingsRow("Sign in to YouTube", yt.signInError ?: "Use the code shown on screen at youtube.com/activate") {
-                PrimaryButton("Sign in", icon = null, onClick = yt::signIn)
+            SettingsRow("Connect YouTube", yt.signInError ?: "Use the code shown on screen at youtube.com/activate") {
+                PrimaryButton("Connect", icon = null, onClick = yt::signIn)
             }
         }
     }
@@ -90,7 +91,7 @@ fun YouTubeSettingsPage(state: AppState) {
             "Skips sponsor spots, self-promotion and subscribe reminders that SponsorBlock users have marked",
             s.sponsorBlockEnabled
         ) { on -> update { it.copy(sponsorBlockEnabled = on) } }
-        SettingsChoice(
+        SettingsStepper(
             "Video quality",
             "The highest quality to play, when the video has it",
             s.videoHeight,
@@ -103,7 +104,7 @@ fun YouTubeSettingsPage(state: AppState) {
             YouTubePlayback.cookiesBrowser(s),
             listOf(DropdownOption<String?>(null, "Off (signed out)")) + YouTubeSettings.COOKIE_BROWSERS.map { (name, label) -> DropdownOption<String?>(name, label) }
         ) { browser -> update { it.copy(playbackCookiesBrowser = browser) } }
-        SettingsToggle("Autoplay next video", "When a video ends, count down ten seconds to YouTube's Up Next pick", s.autoplayEnabled) { on ->
+        SettingsToggle("Auto-play next video", "When a video ends, count down ten seconds to YouTube's Up Next pick", s.autoplayEnabled) { on ->
             update { it.copy(autoplayEnabled = on) }
         }
         SettingsToggle(
@@ -122,10 +123,10 @@ fun YouTubeSettingsPage(state: AppState) {
             SettingsRow(
                 "What happens with each kind of segment",
                 "Skip jumps past it (in either player; the built-in player offers to go back and watch it). Ask shows a Skip button in the built-in player. " +
-                    "Show plays it through, marked on the built-in player's seek bar in its colour, as the other kinds are."
+                    "Show plays it through, marked on the built-in player's seek bar in its color, as the other kinds are."
             )
             SponsorBlockCategory.entries.forEach { category ->
-                SettingsChoice(
+                SettingsSegmented(
                     category.label.replaceFirstChar { it.titlecase() },
                     null,
                     s.mode(category),
@@ -169,7 +170,7 @@ fun YouTubeSettingsPage(state: AppState) {
 @Composable
 private fun YouTubeSignInDialog(code: YouTubeDeviceCode, onCancel: () -> Unit) =
     DeviceCodeDialog(
-        title = tr("Sign in to YouTube"),
+        title = tr("Connect YouTube"),
         instructions = tr("On your phone or computer, go to %1\$s, then enter this code:", displayHost(code.verificationUrl)),
         code = code.userCode,
         waiting = tr("Waiting for you to approve on YouTube…"),

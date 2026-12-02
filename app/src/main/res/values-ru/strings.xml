@@ -278,7 +278,6 @@
     <string name="settings_account">Аккаунт</string>
     <string name="settings_profiles">Профили</string>
     <string name="settings_layout">Интерфейс</string>
-    <string name="settings_content_discovery">Контент и поиск</string>
     <string name="settings_content_discovery_subtitle">Аддоны, каталоги и источники поиска контента</string>
     <string name="settings_content_discovery_addons_subtitle">Управление аддонами, порядком каталогов и папками главной</string>
     <string name="settings_playback">Воспроизведение</string>
@@ -312,8 +311,6 @@
     <string name="settings_account_section_subtitle">Аккаунт и статус синхронизации</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Настройки воспроизведения</string>
-    <string name="playback_subtitle">Настройка опций видео и субтитров</string>
     <string name="cd_decrease_setting">Уменьшить: %1$s</string>
     <string name="cd_increase_setting">Увеличить: %1$s</string>
     <string name="cd_seek_bar">Полоса перемотки</string>
@@ -378,18 +375,18 @@
     <string name="audio_tunneled_sub">Аппаратная синхронизация аудио/видео. Может улучшить воспроизведение на некоторых устройствах Android TV</string>
     <string name="audio_force_optical_passthrough">Принудительное транскодирование в AC-3 (оптика/SPDIF)</string>
     <string name="audio_force_optical_passthrough_sub">Транскодирует многоканальные форматы (TrueHD, DTS, AAC и др.) в Dolby Digital 5.1 в реальном времени для подключений через оптику/SPDIF.</string>
-    <string name="audio_mpv_hwdec_title">Аппаратное декодирование (только MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Выберите, как libmpv должен использовать аппаратные декодеры.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Устаревшее (прямое -&gt; копирование)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Предыдущее поведение: попытка прямого аппаратного декодирования, затем с копированием.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Авто (безопасное)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Более безопасный автоматический режим с откатом, если некоторые аппаратные декодеры дают сбой.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Аппаратное (копирование) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Использует аппаратное декодирование с копированием в программную память.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Аппаратное (прямое) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Использует прямое аппаратное декодирование. Самый быстрый путь на совместимых устройствах.</string>
-    <string name="audio_mpv_hwdec_disabled">Отключено (нет)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Отключает аппаратное декодирование и использует только программное.</string>
+    <string name="video_mpv_hwdec_title">Аппаратное декодирование (только MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Выберите, как libmpv должен использовать аппаратные декодеры.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Устаревшее (прямое -&gt; копирование)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Предыдущее поведение: попытка прямого аппаратного декодирования, затем с копированием.</string>
+    <string name="video_mpv_hwdec_auto_safe">Авто (безопасное)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Более безопасный автоматический режим с откатом, если некоторые аппаратные декодеры дают сбой.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Аппаратное (копирование) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Использует аппаратное декодирование с копированием в программную память.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Аппаратное (прямое) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Использует прямое аппаратное декодирование. Самый быстрый путь на совместимых устройствах.</string>
+    <string name="video_mpv_hwdec_disabled">Отключено (нет)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Отключает аппаратное декодирование и использует только программное.</string>
     <string name="audio_decoder_device_only_desc">Использовать только встроенные аппаратные декодеры. Наиболее совместимо, но может не поддерживать все форматы.</string>
     <string name="audio_decoder_prefer_device_desc">Использовать аппаратные декодеры, если доступны, иначе FFmpeg. Рекомендуется для большинства устройств.</string>
     <string name="audio_decoder_prefer_app_desc">Использовать декодеры FFmpeg, если доступны. Лучшая поддержка форматов, но выше нагрузка на процессор.</string>
@@ -675,7 +672,6 @@
     <string name="profile_avatar_focus_hint">Сфокусируйтесь на аватаре, чтобы увидеть его имя</string>
     <string name="profile_avatar_category_all">Все</string>
     <string name="profile_add_new">Добавить профиль</string>
-    <string name="profile_cancel">Отмена</string>
     <string name="profile_save">Сохранить</string>
     <string name="profile_copy_settings_label">Копировать настройки</string>
     <string name="profile_copy_settings_setup_title">Настройки профиля</string>
@@ -689,7 +685,6 @@
     <string name="profile_copy_settings_from">Копировать из</string>
     <string name="profile_copy_settings_action">Копировать настройки</string>
     <string name="profile_copy_settings_copying">Копирование…</string>
-    <string name="profile_copy_settings_apply">Применить</string>
     <string name="profile_copy_settings_credentials_off">API-ключи: не копировать</string>
     <string name="profile_copy_settings_credentials_on">API-ключи: копировать отсутствующие ключи</string>
     <string name="profile_copy_settings_details">Существующие API-ключи сохраняются. OAuth, аддоны, макет главного экрана, PIN-код, история, библиотека, загрузки и настройки, специфичные для устройства, остаются без изменений.</string>
@@ -1352,7 +1347,6 @@
     <string name="appearance_app_icon_picker_title">Выберите значок приложения и баннер</string>
     <string name="appearance_app_icon_picker_subtitle">Каждый стиль включает подходящий квадратный значок и баннер для ТВ</string>
     <string name="appearance_app_icon_confirmation_title">Изменить значок приложения?</string>
-    <string name="appearance_app_icon_confirmation_message">Переключение на «%1$s» закроет Fetch. Для обновления баннера на ТВ может потребоваться перезагрузка устройства. Нажмите «ОК», чтобы продолжить.</string>
     <string name="appearance_app_icon_change_failed">Не удалось изменить значок и баннер. Попробуйте ещё раз.</string>
     <string name="appearance_app_icon_original">Оригинальный</string>
     <string name="appearance_app_icon_arctic_blue">Арктический синий</string>
@@ -1384,7 +1378,6 @@
     <string name="licenses_attributions_exoplayer_body">Используется как движок воспроизведения Android. Лицензировано под Apache License, Version 2.0.</string>
     <string name="licenses_attributions_libmpv_title">libmpv / libmpv-android</string>
     <string name="licenses_attributions_libmpv_body">Используется как движок воспроизведения Android. Обёртка libmpv-android лицензирована под MIT; mpv/libmpv и встроенные нативные компоненты сохраняют условия своих лицензий.</string>
-    <string name="settings_experience">Режим работы</string>
     <string name="experience_mode_essential">Базовый</string>
     <string name="experience_mode_advanced">Расширенный</string>
     <string name="experience_mode_choose_title">Выберите свой режим Fetch</string>
@@ -1481,12 +1474,12 @@
     <string name="dv7_mode_off_desc">Передавать DV7 без изменений. Может давать сбои на оборудовании без поддержки DV Profile 7.</string>
     <string name="dv7_mode_strip_dv">Всегда удалять DV</string>
     <string name="dv7_mode_strip_dv_desc">Удаляет слой Dolby Vision RPU из всех потоков.</string>
-    <string name="audio_dv5_to_dv81_title">Конвертировать DV5 в DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">Сигнализировать потоки Profile 5 как Profile 8.1 для вывода, совместимого с HDR10. Помогает на устройствах без нативного декодера DV5.</string>
-    <string name="audio_strip_hdr10plus_title">Удалять метаданные HDR10+</string>
-    <string name="audio_strip_hdr10plus_sub">Удалять динамические метаданные HDR10+ из потоков. Если также включено преобразование в DV8.1, удаление выполняется после конвертации.</string>
-    <string name="audio_dv7_preserve_mapping_title">Сохранять маппинг DV (DV7 в DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Сохраняет исходный тон-маппинг ценой немного большей обработки на кадр.</string>
+    <string name="video_dv5_to_dv81_title">Конвертировать DV5 в DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">Сигнализировать потоки Profile 5 как Profile 8.1 для вывода, совместимого с HDR10. Помогает на устройствах без нативного декодера DV5.</string>
+    <string name="video_strip_hdr10plus_title">Удалять метаданные HDR10+</string>
+    <string name="video_strip_hdr10plus_sub">Удалять динамические метаданные HDR10+ из потоков. Если также включено преобразование в DV8.1, удаление выполняется после конвертации.</string>
+    <string name="video_dv7_preserve_mapping_title">Сохранять маппинг DV (DV7 в DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Сохраняет исходный тон-маппинг ценой немного большей обработки на кадр.</string>
     <string name="cache_duration_hour_one">%1$d час</string>
     <string name="cache_duration_hour_other">%1$d часов</string>
     <string name="cache_duration_day_one">%1$d день</string>
@@ -2024,8 +2017,8 @@
     <string name="trakt_comments_error_request_failed">Не удалось загрузить комментарии</string>
     <string name="trakt_library_error_fetch_list_items">Не удалось загрузить элементы списка</string>
     <!-- Batch 13 (final): DV diagnostics, meta/stream addon errors, home poster errors, debrid picker filters, subtitle language unknown -->
-    <string name="audio_mpv_hi10p_gnext_sw_title">Программный откат Hi10P G-NEXT (только MPV)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Использовать программное декодирование G-NEXT, когда параметры потока определяют H.264 Hi10P. Отключено по умолчанию; включайте, только если воспроизведение Hi10P зависает или не работает.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Программный откат Hi10P G-NEXT (только MPV)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Использовать программное декодирование G-NEXT, когда параметры потока определяют H.264 Hi10P. Отключено по умолчанию; включайте, только если воспроизведение Hi10P зависает или не работает.</string>
     <string name="meta_error_detail_no_metadata_for_id">не вернул метаданные для этого ID</string>
     <string name="stream_error_detail_no_streams_for_id">не вернул потоки для этого ID</string>
     <string name="stream_error_detail_addon_unreachable">не удалось связаться с сервером аддона</string>

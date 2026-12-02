@@ -49,6 +49,8 @@ data class TraktUiState(
     val continueWatchingDaysCap: Int = TraktSettingsDataStore.DEFAULT_CONTINUE_WATCHING_DAYS_CAP,
     val showMetaComments: Boolean = TraktSettingsDataStore.DEFAULT_SHOW_META_COMMENTS,
     val connectedStats: TraktProgressService.TraktCachedStats? = null,
+    /** When Fetch last fetched this account's numbers from Trakt (#900). */
+    val lastSyncedAtMillis: Long? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val moreLikeThisSource: MoreLikeThisSourcePreference = TraktSettingsDataStore.DEFAULT_MORE_LIKE_THIS_SOURCE
@@ -181,6 +183,7 @@ class TraktViewModel @Inject constructor(
                         isPolling = false,
                         isStatsLoading = false,
                         connectedStats = null,
+                        lastSyncedAtMillis = null,
                         statusMessage = context.getString(R.string.trakt_status_disconnected)
                     )
                 }
@@ -206,6 +209,7 @@ class TraktViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         connectedStats = stats ?: it.connectedStats,
+                        lastSyncedAtMillis = traktProgressService.cachedStatsUpdatedAtMs() ?: it.lastSyncedAtMillis,
                         // With the time, so a message left from an earlier sync reads as such (#888).
                         statusMessage = context.getString(
                             R.string.trakt_status_sync_completed_at,
@@ -289,6 +293,9 @@ class TraktViewModel @Inject constructor(
                 } else {
                     null
                 },
+                lastSyncedAtMillis = current.lastSyncedAtMillis.takeIf {
+                    mode == TraktConnectionMode.CONNECTED && !connectedIdentityChanged
+                },
                 isStatsLoading = if (mode == TraktConnectionMode.CONNECTED && !connectedIdentityChanged) {
                     current.isStatsLoading
                 } else {
@@ -334,6 +341,7 @@ class TraktViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         connectedStats = stats ?: it.connectedStats,
+                        lastSyncedAtMillis = traktProgressService.cachedStatsUpdatedAtMs() ?: it.lastSyncedAtMillis,
                         statusMessage = null
                     )
                 }
@@ -348,7 +356,10 @@ class TraktViewModel @Inject constructor(
             _uiState.update { it.copy(isStatsLoading = true) }
             try {
                 val stats = traktProgressService.getCachedStats(forceRefresh = forceRefresh)
-                _uiState.update { current -> current.copy(connectedStats = stats ?: current.connectedStats) }
+                _uiState.update { current -> current.copy(
+                    connectedStats = stats ?: current.connectedStats,
+                    lastSyncedAtMillis = traktProgressService.cachedStatsUpdatedAtMs() ?: current.lastSyncedAtMillis
+                ) }
             } finally {
                 _uiState.update { it.copy(isStatsLoading = false) }
             }

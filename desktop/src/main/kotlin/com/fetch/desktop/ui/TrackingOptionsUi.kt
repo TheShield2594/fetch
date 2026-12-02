@@ -62,7 +62,7 @@ fun TrackingOptionsSection(state: AppState) {
                 state.syncTracking()
             }
         }
-        SettingsChoice(
+        SettingsStepper(
             "Continue Watching window",
             "Titles you haven't watched for longer leave Continue Watching.",
             o.continueWatchingDays,
@@ -72,7 +72,7 @@ fun TrackingOptionsSection(state: AppState) {
         ) { v -> state.updateTracking { it.copy(continueWatchingDays = TrackingOptions.normalizeDays(v)) } }
     }
     SettingsSection("Title pages") {
-        SettingsChoice(
+        SettingsSegmented(
             "More like this",
             "Where a title page's More like this row comes from. TMDB needs Settings › TMDB.",
             o.moreLikeThis,
@@ -81,8 +81,8 @@ fun TrackingOptionsSection(state: AppState) {
         SettingsToggle("Show comments", "Trakt's most liked comments on title pages.", o.showComments) { v ->
             state.updateTracking { it.copy(showComments = v) }
         }
-        SettingsChoice(
-            "Simkl anime id",
+        SettingsSegmented(
+            "Anime ID preference",
             o.animeId.description,
             o.animeId,
             SimklAnimeIdOption.entries.map { DropdownOption(it, it.label) }

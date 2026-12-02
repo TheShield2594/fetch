@@ -195,8 +195,6 @@
     <string name="settings_account_section_subtitle">Konto och synkroniseringsstatus</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Uppspelningsinställningar</string>
-    <string name="playback_subtitle">Konfigurera videouppspelning och undertextalternativ</string>
     <string name="cd_decrease_setting">Minska %1$s</string>
     <string name="cd_increase_setting">Öka %1$s</string>
     <string name="cd_seek_bar">Tidslinje</string>
@@ -484,7 +482,6 @@
     <string name="profile_avatar_focus_hint">Fokusera en avatar för att se dess namn</string>
     <string name="profile_avatar_category_all">Alla</string>
     <string name="profile_add_new">Lägg till profil</string>
-    <string name="profile_cancel">Avbryt</string>
     <string name="profile_save">Spara</string>
 
 
@@ -980,18 +977,18 @@
     <!-- PlaybackAudioSettings -->
     <string name="audio_lang_original">Originalspråk</string>
     <string name="audio_lang_original_hint">Kräver att TMDB-berikning är aktiverad</string>
-    <string name="audio_mpv_hwdec_title">Hårdvaruavkodning (endast MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Välj hur libmpv ska använda hårdvaruavkodare.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Äldre (direkt -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Tidigare standardbeteende: prova direkt hårdvara först, sedan copy-back.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Säkrare automatiskt läge med reserv när vissa hårdvaruavkodare misslyckas.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Hårdvara (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Använder hårdvaruavkodning med kopiering till mjukvaruminne.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Hårdvara (direkt) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Använder direkt hårdvaruavkodning. Snabbaste vägen på kompatibla enheter.</string>
-    <string name="audio_mpv_hwdec_disabled">Inaktiverad (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Inaktiverar hårdvaruavkodning och använder endast mjukvaruavkodning.</string>
+    <string name="video_mpv_hwdec_title">Hårdvaruavkodning (endast MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Välj hur libmpv ska använda hårdvaruavkodare.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Äldre (direkt -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Tidigare standardbeteende: prova direkt hårdvara först, sedan copy-back.</string>
+    <string name="video_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Säkrare automatiskt läge med reserv när vissa hårdvaruavkodare misslyckas.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Hårdvara (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Använder hårdvaruavkodning med kopiering till mjukvaruminne.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Hårdvara (direkt) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Använder direkt hårdvaruavkodning. Snabbaste vägen på kompatibla enheter.</string>
+    <string name="video_mpv_hwdec_disabled">Inaktiverad (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Inaktiverar hårdvaruavkodning och använder endast mjukvaruavkodning.</string>
 
     <!-- PlaybackSubtitleSettings -->
     <string name="sub_mode_overlay_canvas_sub">HDR-stöd med canvas-rendering. Kan blockera UI-tråden.</string>

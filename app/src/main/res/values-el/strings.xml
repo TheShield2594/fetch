@@ -395,7 +395,6 @@
   <string name="licenses_attributions_libmpv_title">libmpv / libmpv-android</string>
   <string name="licenses_attributions_libmpv_body">Χρησιμοποιείται ως μηχανή αναπαραγωγής Android. Το wrapper libmpv-android διατίθεται υπό την άδεια MIT· το mpv/libmpv και τα ενσωματωμένα native στοιχεία διατηρούν τους αρχικούς όρους άδειας.</string>
   <!-- SettingsScreen categories -->
-  <string name="settings_experience">Εμπειρία</string>
   <string name="settings_account">Λογαριασμός</string>
   <string name="settings_profiles">Προφίλ</string>
   <string name="settings_layout">Διάταξη</string>
@@ -454,8 +453,6 @@
   <string name="settings_debug">Αποσφαλμάτωση</string>
   <string name="settings_account_section_subtitle">Κατάσταση λογαριασμού και συγχρονισμού</string>
   <!-- PlaybackSettingsScreen -->
-  <string name="playback_title">Ρυθμίσεις αναπαραγωγής</string>
-  <string name="playback_subtitle">Διαμόρφωση αναπαραγωγής βίντεο και επιλογών υπότιτλων</string>
   <string name="cd_decrease_setting">Μείωση %1$s</string>
   <string name="cd_increase_setting">Αύξηση %1$s</string>
   <string name="cd_seek_bar">Γραμμή προόδου</string>
@@ -571,20 +568,20 @@
   <string name="audio_enable_downmix_subtitle">Χρησιμοποιεί τη διαδρομή downmix FFmpeg. Απαιτεί «Προτίμηση αποκωδικοποιητών εφαρμογής (FFmpeg)». Όταν είναι απενεργοποιημένο, ο ήχος ακολουθεί την προηγούμενη διαδρομή Android/συσκευής.</string>
   <string name="audio_tunneled">Αναπαραγωγή tunneled</string>
   <string name="audio_tunneled_sub">Συγχρονισμός ήχου/βίντεο σε επίπεδο υλικού. Μπορεί να βελτιώσει την αναπαραγωγή σε ορισμένες συσκευές Android TV</string>
-  <string name="audio_mpv_hi10p_gnext_sw_title">Εφεδρική αποκωδικοποίηση λογισμικού G-NEXT για Hi10P (μόνο MPV)</string>
-  <string name="audio_mpv_hi10p_gnext_sw_subtitle">Χρήση αποκωδικοποίησης λογισμικού G-NEXT όταν τα στοιχεία ροής αναγνωρίζουν H.264 Hi10P. Απενεργοποιημένο από προεπιλογή· ενεργοποιήστε το μόνο αν η αναπαραγωγή Hi10P κολλάει ή αποτυγχάνει.</string>
-  <string name="audio_mpv_hwdec_title">Αποκωδικοποίηση υλικού (μόνο MPV)</string>
-  <string name="audio_mpv_hwdec_dialog_subtitle">Επιλέξτε πώς θα χρησιμοποιεί το libmpv τους αποκωδικοποιητές υλικού.</string>
-  <string name="audio_mpv_hwdec_legacy_direct_copy">Παλαιό (direct -&gt; copy)</string>
-  <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Προηγούμενη προεπιλεγμένη συμπεριφορά: δοκιμή πρώτα direct hardware και μετά copy-back.</string>
-  <string name="audio_mpv_hwdec_auto_safe">Αυτόματο (auto-safe)</string>
-  <string name="audio_mpv_hwdec_auto_safe_desc">Ασφαλέστερη αυτόματη λειτουργία με fallback όταν αποτυγχάνουν ορισμένοι αποκωδικοποιητές υλικού.</string>
-  <string name="audio_mpv_hwdec_hardware_copy">Υλικό (copy) (mediacodec-copy)</string>
-  <string name="audio_mpv_hwdec_hardware_copy_desc">Χρήση αποκωδικοποίησης υλικού με copy-back στη μνήμη λογισμικού.</string>
-  <string name="audio_mpv_hwdec_hardware_direct">Υλικό (direct) (mediacodec)</string>
-  <string name="audio_mpv_hwdec_hardware_direct_desc">Χρήση άμεσης αποκωδικοποίησης υλικού. Η ταχύτερη διαδρομή σε συμβατές συσκευές.</string>
-  <string name="audio_mpv_hwdec_disabled">Απενεργοποιημένο (no)</string>
-  <string name="audio_mpv_hwdec_disabled_desc">Απενεργοποίηση αποκωδικοποίησης υλικού και χρήση μόνο αποκωδικοποίησης λογισμικού.</string>
+  <string name="video_mpv_hi10p_gnext_sw_title">Εφεδρική αποκωδικοποίηση λογισμικού G-NEXT για Hi10P (μόνο MPV)</string>
+  <string name="video_mpv_hi10p_gnext_sw_subtitle">Χρήση αποκωδικοποίησης λογισμικού G-NEXT όταν τα στοιχεία ροής αναγνωρίζουν H.264 Hi10P. Απενεργοποιημένο από προεπιλογή· ενεργοποιήστε το μόνο αν η αναπαραγωγή Hi10P κολλάει ή αποτυγχάνει.</string>
+  <string name="video_mpv_hwdec_title">Αποκωδικοποίηση υλικού (μόνο MPV)</string>
+  <string name="video_mpv_hwdec_dialog_subtitle">Επιλέξτε πώς θα χρησιμοποιεί το libmpv τους αποκωδικοποιητές υλικού.</string>
+  <string name="video_mpv_hwdec_legacy_direct_copy">Παλαιό (direct -&gt; copy)</string>
+  <string name="video_mpv_hwdec_legacy_direct_copy_desc">Προηγούμενη προεπιλεγμένη συμπεριφορά: δοκιμή πρώτα direct hardware και μετά copy-back.</string>
+  <string name="video_mpv_hwdec_auto_safe">Αυτόματο (auto-safe)</string>
+  <string name="video_mpv_hwdec_auto_safe_desc">Ασφαλέστερη αυτόματη λειτουργία με fallback όταν αποτυγχάνουν ορισμένοι αποκωδικοποιητές υλικού.</string>
+  <string name="video_mpv_hwdec_hardware_copy">Υλικό (copy) (mediacodec-copy)</string>
+  <string name="video_mpv_hwdec_hardware_copy_desc">Χρήση αποκωδικοποίησης υλικού με copy-back στη μνήμη λογισμικού.</string>
+  <string name="video_mpv_hwdec_hardware_direct">Υλικό (direct) (mediacodec)</string>
+  <string name="video_mpv_hwdec_hardware_direct_desc">Χρήση άμεσης αποκωδικοποίησης υλικού. Η ταχύτερη διαδρομή σε συμβατές συσκευές.</string>
+  <string name="video_mpv_hwdec_disabled">Απενεργοποιημένο (no)</string>
+  <string name="video_mpv_hwdec_disabled_desc">Απενεργοποίηση αποκωδικοποίησης υλικού και χρήση μόνο αποκωδικοποίησης λογισμικού.</string>
   <string name="audio_decoder_device_only_desc">Χρήση μόνο ενσωματωμένων αποκωδικοποιητών υλικού. Πιο συμβατό αλλά μπορεί να μην υποστηρίζει όλα τα φορμά.</string>
   <string name="audio_decoder_prefer_device_desc">Χρήση αποκωδικοποιητών υλικού όταν είναι διαθέσιμοι, εναλλακτικά FFmpeg. Προτεινόμενο για τις περισσότερες συσκευές.</string>
   <string name="audio_decoder_prefer_app_desc">Χρήση αποκωδικοποιητών FFmpeg όταν είναι διαθέσιμοι. Καλύτερη υποστήριξη φορμά αλλά υψηλότερη χρήση CPU.</string>
@@ -1037,7 +1034,6 @@
   <string name="profile_avatar_focus_hint">Εστιάστε σε ένα avatar για να δείτε το όνομά του</string>
   <string name="profile_avatar_category_all">Όλα</string>
   <string name="profile_add_new">Προσθήκη προφίλ</string>
-  <string name="profile_cancel">Ακύρωση</string>
   <string name="profile_save">Αποθήκευση</string>
   <string name="profile_copy_settings_label">Αντιγραφή ρυθμίσεων</string>
   <string name="profile_copy_settings_setup_title">Ρυθμίσεις προφίλ</string>
@@ -1051,7 +1047,6 @@
   <string name="profile_copy_settings_from">Αντιγραφή από</string>
   <string name="profile_copy_settings_action">Αντιγραφή ρυθμίσεων</string>
   <string name="profile_copy_settings_copying">Αντιγραφή\u2026</string>
-  <string name="profile_copy_settings_apply">Εφαρμογή</string>
   <string name="profile_copy_settings_credentials_off">Κλειδιά API: Μην αντιγράψετε</string>
   <string name="profile_copy_settings_credentials_on">Κλειδιά API: Αντιγραφή κλειδιών που λείπουν</string>
   <string name="profile_copy_settings_details">Τα υπάρχοντα κλειδιά API διατηρούνται. Το OAuth, τα πρόσθετα, η διάταξη αρχικής, το PIN, το ιστορικό, η βιβλιοθήκη, οι λήψεις και οι ρυθμίσεις που αφορούν τη συσκευή παραμένουν αμετάβλητα.</string>
@@ -2042,10 +2037,10 @@
   <string name="dv7_mode_dv81_libdovi_desc">Μετατρέπει DV7 σε μονής στρώσης DV8.1. Απαιτεί οθόνη με Dolby Vision.</string>
   <string name="dv7_mode_off">Απενεργοποιημένο (native)</string>
   <string name="dv7_mode_off_desc">Περνά το DV7 χωρίς τροποποίηση. Μπορεί να εμφανίσει προβλήματα σε hardware που δεν υποστηρίζει DV Profile 7.</string>
-  <string name="audio_dv5_to_dv81_title">Μετατροπή DV5 σε DV8.1</string>
-  <string name="audio_dv5_to_dv81_sub">Σηματοδοτεί τις ροές Profile 5 ως Profile 8.1 για έξοδο συμβατή με HDR10. Βοηθά σε συσκευές χωρίς native αποκωδικοποιητή DV5.</string>
-  <string name="audio_dv7_preserve_mapping_title">Διατήρηση χαρτογράφησης DV (DV7 σε DV8.1)</string>
-  <string name="audio_dv7_preserve_mapping_sub">Διατηρεί το αρχικό tone-mapping του δημιουργού με κόστος ελαφρώς μεγαλύτερη επεξεργασία ανά καρέ.</string>
+  <string name="video_dv5_to_dv81_title">Μετατροπή DV5 σε DV8.1</string>
+  <string name="video_dv5_to_dv81_sub">Σηματοδοτεί τις ροές Profile 5 ως Profile 8.1 για έξοδο συμβατή με HDR10. Βοηθά σε συσκευές χωρίς native αποκωδικοποιητή DV5.</string>
+  <string name="video_dv7_preserve_mapping_title">Διατήρηση χαρτογράφησης DV (DV7 σε DV8.1)</string>
+  <string name="video_dv7_preserve_mapping_sub">Διατηρεί το αρχικό tone-mapping του δημιουργού με κόστος ελαφρώς μεγαλύτερη επεξεργασία ανά καρέ.</string>
   <string name="layout_section_streams">Ροές</string>
   <string name="layout_section_streams_desc">Ρυθμίσεις εμφάνισης για αποτελέσματα ροών και πάνελ πηγών του player.</string>
   <string name="settings_stream_badges_section">Στυλ Fusion</string>
@@ -2179,7 +2174,6 @@
   <string name="diag_value_disk_cache_not_used">Ανενεργό - δεν χρησιμοποιείται σε αυτή τη ροή</string>
   <string name="diag_value_disk_cache_usage">%1$s αναγνώστηκαν, %2$s απομακρύνθηκαν</string>
   <string name="diag_section_outcome">Έκβαση</string>
-  <string name="settings_content_discovery">Περιεχόμενο &amp; Ανακάλυψη</string>
   <string name="stream_test_error_prefix">Σφάλμα: %1$s</string>
   <string name="diag_value_conversions_fmt">%1$d από %2$d επιτυχείς</string>
   <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
@@ -2220,7 +2214,7 @@
   <string name="diag_label_hdr_format_intended">Μορφή HDR (επιδιωκόμενη)</string>
   <string name="diag_label_when">Πότε</string>
   <string name="diag_value_never_rendered">Δεν αποδόθηκε ποτέ</string>
-  <string name="audio_strip_hdr10plus_title">Αφαίρεση μεταδεδομένων HDR10+</string>
+  <string name="video_strip_hdr10plus_title">Αφαίρεση μεταδεδομένων HDR10+</string>
   <string name="diag_label_dv7_decoder">Αποκωδικοποιητής DV7</string>
   <string name="dv7_libdovi_mode_1_title">Λειτουργία 1 — MEL</string>
   <string name="dv7_libdovi_mode_row_title">Λειτουργία μετατροπής</string>
@@ -2247,7 +2241,7 @@
   <string name="stream_test_video_bitrate">Μέσος ρυθμός bit βίντεο: %1$s</string>
   <string name="stream_test_card_title">Εκτέλεση δοκιμής ταχύτητας τελευταίας ροής</string>
   <string name="web_stream_badge_error_url_required">Εισαγάγετε ένα URL JSON διακριτικού.</string>
-  <string name="audio_strip_hdr10plus_sub">Αφαίρεση δυναμικών μεταδεδομένων HDR10+ από τις ροές. Όταν είναι ενεργή και η μετατροπή σε DV8.1, η αφαίρεση εκτελείται μετά τη μετατροπή.</string>
+  <string name="video_strip_hdr10plus_sub">Αφαίρεση δυναμικών μεταδεδομένων HDR10+ από τις ροές. Όταν είναι ενεργή και η μετατροπή σε DV8.1, η αφαίρεση εκτελείται μετά τη μετατροπή.</string>
   <string name="diag_label_result">Αποτέλεσμα</string>
   <string name="playback_net_fetch_performance_mode_not_supported">Αυτή η λειτουργία δεν υποστηρίζεται από τη συσκευή σας.</string>
   <string name="stream_test_server_label">Διακομιστής: %1$s</string>
@@ -2275,7 +2269,6 @@
   <string name="appearance_app_icon_picker_title">Επιλογή εικονιδίου εφαρμογής &amp; Banner</string>
   <string name="appearance_app_icon_picker_subtitle">Κάθε στυλ περιλαμβάνει αντίστοιχο τετράγωνο εικονίδιο και banner TV</string>
   <string name="appearance_app_icon_confirmation_title">Αλλαγή εικονιδίου εφαρμογής;</string>
-  <string name="appearance_app_icon_confirmation_message">Η αλλαγή σε %1$s θα κλείσει το Fetch. Το banner TV μπορεί να απαιτήσει επανεκκίνηση της συσκευής για να ενημερωθεί. Επιλέξτε OK για να συνεχίσετε.</string>
   <string name="appearance_app_icon_change_failed">Δεν ήταν δυνατή η αλλαγή του εικονιδίου και του banner. Δοκιμάστε ξανά.</string>
   <string name="appearance_app_icon_original">Αρχικό</string>
   <string name="appearance_app_icon_arctic_blue">Αρκτικό μπλε</string>

@@ -373,7 +373,6 @@
     <string name="appearance_app_icon_picker_title">Uygulama Simgesi ve Afiş Seçin</string>
     <string name="appearance_app_icon_picker_subtitle">Her stil, uyumlu bir kare simge ve TV afişi içerir</string>
     <string name="appearance_app_icon_confirmation_title">Uygulama Simgesi Değiştirilsin mi?</string>
-    <string name="appearance_app_icon_confirmation_message">%1$s stiline geçmek Fetch\'i kapatır. TV afişinin güncellenmesi için cihazın yeniden başlatılması gerekebilir. Devam etmek için Tamam\'ı seçin.</string>
     <string name="appearance_app_icon_change_failed">Simge ve afiş değiştirilemedi. Lütfen tekrar deneyin.</string>
     <string name="appearance_app_icon_original">Orijinal</string>
     <string name="appearance_app_icon_arctic_blue">Kutup Mavisi</string>
@@ -425,11 +424,9 @@
     <string name="licenses_attributions_libmpv_body">Android oynatma motoru olarak kullanılır. libmpv-android sarmalayıcısı MIT lisansı altındadır; mpv/libmpv ve paketlenmiş yerel bileşenler kendi lisanslarını korur.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Deneyim</string>
     <string name="settings_account">Hesap</string>
     <string name="settings_profiles">Profiller</string>
     <string name="settings_layout">Düzen</string>
-    <string name="settings_content_discovery">İçerik ve Keşif</string>
     <string name="settings_content_discovery_subtitle">Eklentiler, kataloglar ve içerik bulma kaynakları</string>
     <string name="settings_content_discovery_addons_subtitle">Eklentileri, katalog sırasını ve Ana Sayfa klasörlerini yönetin</string>
     <string name="settings_playback">Oynatma</string>
@@ -521,8 +518,6 @@
     <string name="settings_account_section_subtitle">Hesap ve senkronizasyon durumu</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Oynatma Ayarları</string>
-    <string name="playback_subtitle">Video oynatma ve altyazı seçeneklerini yapılandırın</string>
     <string name="cd_decrease_setting">%1$s değerini azalt</string>
     <string name="cd_increase_setting">%1$s değerini artır</string>
     <string name="cd_seek_bar">İlerleme çubuğu</string>
@@ -661,12 +656,12 @@
     <string name="dv7_mode_off_desc">DV7\'yi değiştirmeden aktarır. DV Profile 7\'yi desteklemeyen donanımlarda görüntü sorunlarına yol açabilir.</string>
     <string name="dv7_mode_strip_dv">Dolby Vision Katmanını Kaldır</string>
     <string name="dv7_mode_strip_dv_desc">Dolby Vision RPU katmanını tüm yayınlardan kaldırır.</string>
-    <string name="audio_dv5_to_dv81_title">DV5\'i DV8.1\'e Dönüştür</string>
-    <string name="audio_dv5_to_dv81_sub">HDR10 uyumlu görüntü için Profile 5 yayınlarını Profile 8.1 olarak işaretler. Yerel DV5 kod çözücüsü olmayan cihazlarda işe yarar.</string>
-    <string name="audio_strip_hdr10plus_title">HDR10+ Meta Verilerini Kaldır</string>
-    <string name="audio_strip_hdr10plus_sub">HDR10+ dinamik meta verilerini yayınlardan kaldırır. DV8.1\'e Dönüştür seçeneği de etkinse, kaldırma işlemi dönüştürmeden sonra çalışır.</string>
-    <string name="audio_dv7_preserve_mapping_title">DV eşlemesini koru (DV7 -> DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Kare başına biraz daha fazla işlem yapma pahasına, yapımcının hedeflediği orijinal ton eşlemesini korur.</string>
+    <string name="video_dv5_to_dv81_title">DV5\'i DV8.1\'e Dönüştür</string>
+    <string name="video_dv5_to_dv81_sub">HDR10 uyumlu görüntü için Profile 5 yayınlarını Profile 8.1 olarak işaretler. Yerel DV5 kod çözücüsü olmayan cihazlarda işe yarar.</string>
+    <string name="video_strip_hdr10plus_title">HDR10+ Meta Verilerini Kaldır</string>
+    <string name="video_strip_hdr10plus_sub">HDR10+ dinamik meta verilerini yayınlardan kaldırır. DV8.1\'e Dönüştür seçeneği de etkinse, kaldırma işlemi dönüştürmeden sonra çalışır.</string>
+    <string name="video_dv7_preserve_mapping_title">DV eşlemesini koru (DV7 -> DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Kare başına biraz daha fazla işlem yapma pahasına, yapımcının hedeflediği orijinal ton eşlemesini korur.</string>
     <string name="dv7_libdovi_mode_caption">Dönüştürme modu (otomatik seçilir, gerekmedikçe değiştirmeyin). Zorlamak için birini seçin; Yok seçeneği otomatiği kullanır. Yalnızca DV7 İşleme DV8.1\'e Dönüştür olarak ayarlandığında etkindir.</string>
     <string name="dv7_libdovi_mode_row_title">Dönüştürme modu</string>
     <string name="dv7_libdovi_mode_none_title">Yok</string>
@@ -681,20 +676,20 @@
     <string name="dv7_libdovi_mode_3_sub">Profil 5 (DV5) akışlarını Profil 8.1\'e dönüştürür. DV5\'i DV8.1\'e Dönüştür seçeneğinin kullandığı dönüşümün aynısıdır.</string>
     <string name="dv7_libdovi_mode_4_title">Mod 4 — 8.4 (statik)</string>
     <string name="dv7_libdovi_mode_4_sub">Statik profil 8.4\'e dönüştürür.</string>
-    <string name="audio_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT Yazılım Yedeklemesi (yalnızca MPV)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Yayın ayrıntıları H.264 Hi10P olarak belirlendiğinde G-NEXT yazılım kod çözmeyi kullanır. Varsayılan olarak kapalıdır; yalnızca Hi10P oynatma donarsa veya başarısız olursa açın.</string>
-    <string name="audio_mpv_hwdec_title">Donanım Kod Çözme (yalnızca MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">libmpv\'nin donanım kod çözücülerini nasıl kullanacağını seçin.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Eski mod (direct -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Önce doğrudan donanımı dener, olmazsa kopyalama moduna geçer.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Otomatik (güvenli)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Bazı donanım kod çözücüler çalışmazsa daha güvenli bir geri dönüş kullanır.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Donanım (kopya) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Donanım kod çözmeyi kullanır, görüntüyü yazılım belleğine kopyalar.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Donanım (doğrudan) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Doğrudan donanım kod çözme kullanır. Uyumlu cihazlarda en hızlı seçenektir.</string>
-    <string name="audio_mpv_hwdec_disabled">Kapalı (yok)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Donanım kod çözmeyi kapatır, sadece yazılım kod çözme kullanır.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT Yazılım Yedeklemesi (yalnızca MPV)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Yayın ayrıntıları H.264 Hi10P olarak belirlendiğinde G-NEXT yazılım kod çözmeyi kullanır. Varsayılan olarak kapalıdır; yalnızca Hi10P oynatma donarsa veya başarısız olursa açın.</string>
+    <string name="video_mpv_hwdec_title">Donanım Kod Çözme (yalnızca MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">libmpv\'nin donanım kod çözücülerini nasıl kullanacağını seçin.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Eski mod (direct -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Önce doğrudan donanımı dener, olmazsa kopyalama moduna geçer.</string>
+    <string name="video_mpv_hwdec_auto_safe">Otomatik (güvenli)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Bazı donanım kod çözücüler çalışmazsa daha güvenli bir geri dönüş kullanır.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Donanım (kopya) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Donanım kod çözmeyi kullanır, görüntüyü yazılım belleğine kopyalar.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Donanım (doğrudan) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Doğrudan donanım kod çözme kullanır. Uyumlu cihazlarda en hızlı seçenektir.</string>
+    <string name="video_mpv_hwdec_disabled">Kapalı (yok)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Donanım kod çözmeyi kapatır, sadece yazılım kod çözme kullanır.</string>
     <string name="audio_decoder_device_only_desc">Yalnızca yerleşik donanım kod çözücülerini kullan. En uyumlusu ancak tüm formatları desteklemeyebilir.</string>
     <string name="audio_decoder_prefer_device_desc">Mümkün olduğunda donanım kod çözücülerini kullan, değilse FFmpeg\'e dön. Çoğu cihaz için önerilir.</string>
     <string name="audio_decoder_prefer_app_desc">Mümkün olduğunda FFmpeg kod çözücülerini kullan. Daha iyi format desteği ancak daha yüksek CPU kullanımı.</string>
@@ -1124,7 +1119,6 @@
     <string name="profile_avatar_focus_hint">İsmini görmek için resmin üzerine gelin</string>
     <string name="profile_avatar_category_all">Hepsi</string>
     <string name="profile_add_new">Yeni Profil Oluştur</string>
-    <string name="profile_cancel">Vazgeç</string>
     <string name="profile_save">Değişiklikleri Kaydet</string>
     <string name="profile_copy_settings_label">Ayarları Kopyala</string>
     <string name="profile_copy_settings_setup_title">Profil Ayarları</string>
@@ -1138,7 +1132,6 @@
     <string name="profile_copy_settings_from">Şuradan kopyala</string>
     <string name="profile_copy_settings_action">Ayarları Kopyala</string>
     <string name="profile_copy_settings_copying">Kopyalanıyor…</string>
-    <string name="profile_copy_settings_apply">Uygula</string>
     <string name="profile_copy_settings_credentials_off">API Anahtarları: Kopyalama</string>
     <string name="profile_copy_settings_credentials_on">API Anahtarları: Eksik Anahtarları Kopyala</string>
     <string name="profile_copy_settings_details">Mevcut API anahtarları korunur. OAuth, eklentiler, ana sayfa düzeni, PIN, geçmiş, kütüphane, indirmeler ve cihaza özel ayarlar değişmez.</string>

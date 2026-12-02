@@ -11,8 +11,6 @@ import com.fetch.tv.data.local.BufferSettings
  */
 @UnstableApi
 object MemoryBudget {
-    const val TAG = "MemoryBudget"
-
     // Heap-tiered budget ratios. Low-RAM devices (Fire TV class) need more
     // headroom for codec/surface/UI; high-RAM devices can dedicate more to buffering.
     private const val LOW_HEAP_RATIO = 0.65

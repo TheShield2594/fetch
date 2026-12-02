@@ -83,7 +83,7 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
             // From the search field, Down goes into the results rather than down the rail.
             .onPreviewKeyEvent { event ->
                 event.isPlainKeyDown() && event.key == Key.DirectionDown && SettingsSearchState.fieldFocused &&
-                    SettingsSearchState.query.isNotBlank() && runCatching { SettingsSearchState.firstResult.requestFocus() }.isSuccess
+                    SettingsSearchState.showingResults && runCatching { SettingsSearchState.firstResult.requestFocus() }.isSuccess
             }
             .settingsArrowKeys(focusManager)
     ) {
@@ -92,11 +92,22 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
             hidden = hidden,
             current = page.railPage,
             anchor = railAnchor,
-            onPick = { SettingsSearchState.query = ""; state.openSection(Screen.Settings(it)) },
+            onPick = {
+                SettingsSearchState.query = ""
+                SettingsSearchState.changedOnly = false
+                state.openSection(Screen.Settings(it))
+            },
             modifier = Modifier.width(260.dp).fillMaxHeight()
         )
-        // Settings search shows its results in place of the page; a result lights its row up.
-        val results = SettingsSearch.search(SettingsSearchState.query, mode, hidden)
+        // Settings search shows its results in place of the page; a result lights its row up and
+        // focuses it.
+        val results = SettingsSearch.search(
+            SettingsSearchState.query,
+            mode,
+            hidden,
+            changedOnly = SettingsSearchState.changedOnly,
+            isChanged = { isChangedFromDefault(it, state.settings) }
+        )
         val highlight = SettingsSearchState.highlight?.takeIf { it.first == page }?.second
         LaunchedEffect(SettingsSearchState.highlight) {
             if (SettingsSearchState.highlight != null) {
@@ -106,7 +117,7 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             CompositionLocalProvider(LocalSettingsHighlight provides highlight) {
-            when (if (SettingsSearchState.query.isNotBlank()) null else page) {
+            when (if (SettingsSearchState.showingResults) null else page) {
                 null -> {
                     val scroll = rememberScrollState()
                     ScrollbarBox(scroll, Modifier.fillMaxSize()) {
@@ -118,7 +129,8 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
                 }
                 // Addons keeps its own scrolling list.
                 SettingsPage.ADDONS -> Column(Modifier.fillMaxSize()) {
-                    SubPageHeader(tr("Addons"), onBack = state::back, modifier = Modifier.padding(start = PageGutter, top = 32.dp)) {
+                    // A rail page of its own (#899), so no way back to a hub.
+                    SubPageHeader(tr("Addons"), onBack = null, modifier = Modifier.padding(start = PageGutter, top = 32.dp)) {
                         SecondaryButton("Refresh addons", onClick = state::refreshAddons)
                     }
                     AddonsScreen(state)
@@ -130,6 +142,8 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
                     val pinned = remember(page) { SettingsPinnedBar() }
                     // The bar sits below the scrolling page, not over it, so a row that takes
                     // focus is scrolled into view above the bar.
+                    // The preview panel beside the page (#898).
+                    SettingsPreviewLayout(state, page) {
                     Column(Modifier.fillMaxSize()) {
                         ScrollbarBox(scroll, Modifier.weight(1f).fillMaxWidth()) {
                             Column(
@@ -140,10 +154,15 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
                                     .widthIn(max = 880.dp)
                                     .fillMaxWidth()
                             ) {
-                                CompositionLocalProvider(LocalSettingsPinnedBar provides pinned) { SettingsPageContent(state, page, essential) }
+                                CompositionLocalProvider(LocalSettingsPinnedBar provides pinned) {
+                                    SettingsPageContent(state, page, essential)
+                                    // At the foot of every page with tuned values (#900).
+                                    ResetPageButton(state, page)
+                                }
                             }
                         }
                         PinnedBar(pinned)
+                    }
                     }
                 }
             }
@@ -162,8 +181,10 @@ private fun SettingsPageContent(state: AppState, page: SettingsPage, essential: 
         SettingsPage.UP_NEXT -> UpNextPage(state)
         SettingsPage.AUDIO -> AudioPage(state)
         SettingsPage.SUBTITLES -> SubtitlesPage(state)
+        SettingsPage.VIDEO -> VideoPage(state)
         SettingsPage.SKIP_SEGMENTS -> SkipSegmentsPage(state)
-        SettingsPage.CONTENT_DISCOVERY -> ContentDiscoveryPage(state)
+        SettingsPage.METADATA -> MetadataPage(state)
+        SettingsPage.HOME -> HomePage(state)
         SettingsPage.HOME_CATALOGS -> HomeCatalogsPage(state)
         SettingsPage.FILTER_ROWS -> FilterRowsPage(state)
         SettingsPage.COLLECTIONS -> CollectionsSettingsPage(state, onBack = state::back)
@@ -200,7 +221,8 @@ private fun SettingsRail(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(tr("Settings"), style = MaterialTheme.typography.headlineSmall, color = FetchPalette.TextPrimary, modifier = Modifier.padding(start = 12.dp, bottom = 16.dp))
-        SettingsSearchField(Modifier.padding(bottom = 18.dp))
+        SettingsSearchField(Modifier.padding(bottom = 4.dp))
+        SettingsChangedOnlyToggle(Modifier.padding(bottom = 14.dp))
         pages.forEachIndexed { index, page ->
             if (index == 0 || pages[index - 1].group != page.group) {
                 Text(
@@ -255,7 +277,8 @@ private fun RailEntry(label: String, selected: Boolean, onClick: () -> Unit, mod
 @Composable
 internal fun SubPageHeader(
     title: String,
-    onBack: () -> Unit,
+    /** Null on a page the rail opens, which has nothing to go back to. */
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** The title takes the row's free width, so [actions] sit at the end. */
     fillTitle: Boolean = false,
@@ -266,7 +289,7 @@ internal fun SubPageHeader(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier.settingsHighlight(settingsRowHighlighted(title))
     ) {
-        CircleIconButton(FetchIcons.Back, "Back", onClick = onBack, size = 40.dp)
+        if (onBack != null) CircleIconButton(FetchIcons.Back, "Back", onClick = onBack, size = 40.dp)
         Text(
             title,
             style = MaterialTheme.typography.headlineSmall,

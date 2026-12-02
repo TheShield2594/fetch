@@ -68,6 +68,13 @@ class TrailerSettingsDataStore @Inject constructor(
         store(profileManager.currentProfileId()).edit { it[pauseOnScrollKey] = enabled }
     }
 
+    /** Layout › Detail page's "Reset to default" (#900): every trailer row back to its default. */
+    suspend fun resetToDefaults() {
+        store(profileManager.currentProfileId()).edit { prefs ->
+            listOf(enabledKey, delaySecondsKey, playInBackgroundKey, pauseOnScrollKey, allow4kKey).forEach { prefs.remove(it) }
+        }
+    }
+
     suspend fun setAllow4k(enabled: Boolean) {
         store(profileManager.currentProfileId()).edit { it[allow4kKey] = enabled }
     }

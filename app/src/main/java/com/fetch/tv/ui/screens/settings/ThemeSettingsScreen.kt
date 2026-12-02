@@ -8,16 +8,13 @@ import com.fetch.tv.ui.theme.FetchTheme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.Process
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -87,6 +84,9 @@ fun ThemeSettingsContent(
     var restoreCustomThemeFocus by remember { mutableStateOf(false) }
     var appIconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
     var lastPickedAppIcon by remember { mutableStateOf<AppIconOption?>(null) }
+    // A language picked but not yet applied: applying it restarts the app, so it is asked first,
+    // as the bitmap settings and the icon change are (#888). The empty string is the system language.
+    var languageToConfirm by remember { mutableStateOf<String?>(null) }
     var pendingLanguageRestart by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
@@ -111,8 +111,8 @@ fun ThemeSettingsContent(
     val strRestartHint = stringResource(R.string.appearance_language_restart_hint)
     var showRestartHint by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pendingLanguageRestart, showLanguageDialog) {
-        if (pendingLanguageRestart && !showLanguageDialog) {
+    LaunchedEffect(pendingLanguageRestart) {
+        if (pendingLanguageRestart) {
             // Let the dialog window detach before recreating the Activity to avoid focus/window ANRs.
             delay(150)
             val activity = context.findActivity()
@@ -157,13 +157,21 @@ fun ThemeSettingsContent(
         SettingsGroupCard(
             modifier = Modifier.fillMaxWidth(),
             title = stringResource(R.string.appearance_color_theme),
-            subtitle = stringResource(R.string.appearance_color_theme_subtitle)
+            subtitle = stringResource(R.string.appearance_color_theme_subtitle),
+            // Theme, contrast and AMOLED show a small Home in the look they give (#898).
+            previewSample = { ThemeSample() }
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyRow(
                     state = themeRowState,
                     modifier = Modifier
                         .fillMaxWidth()
+                        // The swatches report as one row: the setting and the theme chosen.
+                        .settingsPreviewSource(
+                            title = stringResource(R.string.appearance_color_theme),
+                            description = stringResource(R.string.appearance_color_theme_subtitle),
+                            value = uiState.selectedTheme.localizedName()
+                        )
                         .settingsOptionRow(firstThemeFocusRequester),
                     contentPadding = PaddingValues(horizontal = FetchTheme.spacing.xs, vertical = FetchTheme.spacing.xs),
                     horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
@@ -255,6 +263,15 @@ fun ThemeSettingsContent(
                     }
                 )
             }
+            // The theme and the switches above it; the custom theme's colours, the app icon, the
+            // font and the language are left as they are (#900).
+            if (!essentialMode) {
+                SettingsResetButton(
+                    text = stringResource(R.string.playback_reset_to_default),
+                    confirmTitle = stringResource(R.string.playback_reset_to_default),
+                    onConfirm = { viewModel.onEvent(ThemeSettingsEvent.ResetColorTheme) }
+                )
+            }
         }
 
         if (!essentialMode) SettingsGroupCard(
@@ -266,7 +283,6 @@ fun ThemeSettingsContent(
                 title = stringResource(R.string.appearance_app_icon_and_banner),
                 subtitle = stringResource(R.string.appearance_app_icon_and_banner_subtitle),
                 value = appIconState.selected.localizedName(),
-                enabled = appIconState.pending == null,
                 onClick = {
                     viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
                     showAppIconDialog = true
@@ -284,7 +300,9 @@ fun ThemeSettingsContent(
             ),
             subtitle = stringResource(
                 if (essentialMode) R.string.appearance_language_subtitle else R.string.appearance_font_and_language_subtitle
-            )
+            ),
+            // The font shows in the small Home too.
+            previewSample = { ThemeSample() }
         ) {
             if (!essentialMode) SettingsActionRow(
                 title = stringResource(R.string.appearance_font),
@@ -340,18 +358,27 @@ fun ThemeSettingsContent(
             languages = supportedLocales.mapNotNull { (tag, name) -> tag?.let { it to name } },
             selectedValue = selectedTag,
             onOptionSelected = { tag ->
-                val previousTag = selectedTag
-                val newTag = tag ?: ""
+                showLanguageDialog = false
+                if (selectedTag != tag) languageToConfirm = tag ?: ""
+            },
+            onDismiss = { showLanguageDialog = false }
+        )
+    }
+
+    languageToConfirm?.let { newTag ->
+        SettingsConfirmDialog(
+            heading = stringResource(R.string.advanced_restart_confirm_title),
+            message = stringResource(R.string.advanced_restart_confirm_message),
+            confirmText = stringResource(R.string.advanced_restart_confirm_action),
+            onConfirm = {
+                languageToConfirm = null
                 context.getSharedPreferences("app_locale", android.content.Context.MODE_PRIVATE)
                     .edit { putString("locale_tag", newTag) }
                 LocaleCache.localeTag = newTag
-                selectedTag = tag
-                showLanguageDialog = false
-                if (previousTag != tag) {
-                    pendingLanguageRestart = true
-                }
+                selectedTag = newTag.ifEmpty { null }
+                pendingLanguageRestart = true
             },
-            onDismiss = { showLanguageDialog = false }
+            onDismiss = { languageToConfirm = null }
         )
     }
 
@@ -376,14 +403,15 @@ fun ThemeSettingsContent(
     }
 
     appIconConfirmation?.let { option ->
-        AppIconChangeConfirmationDialog(
-            option = option,
+        // Asked first like every change that restarts the app (#888); confirming relaunches Fetch
+        // under the new icon rather than only closing it.
+        SettingsConfirmDialog(
+            heading = stringResource(R.string.appearance_app_icon_confirmation_title),
+            message = stringResource(R.string.appearance_app_icon_restart_message, option.localizedName()),
+            confirmText = stringResource(R.string.advanced_restart_confirm_action),
             onConfirm = {
                 appIconConfirmation = null
-                if (viewModel.selectAppIcon(option)) {
-                    context.findActivity()?.finishAffinity()
-                    Process.killProcess(Process.myPid())
-                }
+                viewModel.selectAppIconAndRestart(option)
             },
             onDismiss = { appIconConfirmation = null }
         )

@@ -3,6 +3,9 @@ package com.fetch.tv.ui.screens.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -32,17 +35,35 @@ class PlaybackSettingsOrganizationTest {
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun sectionsAreListedInOrder() {
-        setSections()
+    fun eachPageListsItsSectionsInOrder() {
+        var page by mutableStateOf(PlaybackPage.entries.first())
+        setSections(pageOf = { page })
 
-        val tops = PlaybackSection.entries.map { section ->
-            composeRule.onNodeWithTag(PlaybackSettingsTestTags.section(section))
-                .fetchSemanticsNode()
-                // Unclipped, so a section below the screen still reports where it starts.
-                .positionInRoot
-                .y
+        PlaybackPage.entries.forEach { shown ->
+            page = shown
+            composeRule.waitForIdle()
+            val tops = shown.sections.map { section ->
+                composeRule.onNodeWithTag(PlaybackSettingsTestTags.section(section))
+                    .fetchSemanticsNode()
+                    // Unclipped, so a section below the screen still reports where it starts.
+                    .positionInRoot
+                    .y
+            }
+            assertEquals(tops.sorted(), tops)
+            // Sections of the other pages are not drawn on this one.
+            (PlaybackSection.entries - shown.sections.toSet()).forEach { other ->
+                composeRule.onAllNodes(hasTestTag(PlaybackSettingsTestTags.section(other)))
+                    .assertCountEquals(0)
+            }
         }
-        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun everySectionIsOnExactlyOnePage() {
+        assertEquals(
+            PlaybackSection.entries.sorted(),
+            PlaybackPage.entries.flatMap { it.sections }.sorted()
+        )
     }
 
     @Test
@@ -102,7 +123,7 @@ class PlaybackSettingsOrganizationTest {
 
     @Test
     fun bufferSectionIsHiddenForLibmpvOnly() {
-        setSections(PlayerSettings(internalPlayerEngine = InternalPlayerEngine.MVP_PLAYER))
+        setSections(PlayerSettings(internalPlayerEngine = InternalPlayerEngine.MPV_PLAYER))
 
         composeRule.onAllNodes(hasTestTag(PlaybackSettingsTestTags.section(PlaybackSection.BUFFER_NETWORK)))
             .assertCountEquals(0)
@@ -112,19 +133,31 @@ class PlaybackSettingsOrganizationTest {
         )
     }
 
-    private fun setSections(settings: PlayerSettings = PlayerSettings()) {
+    /**
+     * Draws the sections as the playback pages do: the sections of [pageOf]'s page, or, by default,
+     * every page one after another, so each assertion below finds a section on whichever page holds it.
+     */
+    private fun setSections(
+        settings: PlayerSettings = PlayerSettings(),
+        pageOf: (() -> PlaybackPage)? = null
+    ) {
         composeRule.setContent {
             FetchTheme {
-                // Every section is open now (#896), taller than any fixed box: scroll, so each one
-                // is laid out at its full height.
+                // Every section is open (#896), taller than any fixed box: scroll, so each one is
+                // laid out at its full height.
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    PlaybackSettingsSections(
-                        playerSettings = settings,
-                        transparentLetterbox = false,
-                        onUpdate = {},
-                        onOpenDialog = {},
-                        onMemorySettingChanged = {}
-                    )
+                    val visible = visiblePlaybackSections(settings)
+                    val pages = pageOf?.let { listOf(it()) } ?: PlaybackPage.entries
+                    pages.forEach { page ->
+                        PlaybackSettingsSections(
+                            playerSettings = settings,
+                            transparentLetterbox = false,
+                            onUpdate = {},
+                            onOpenDialog = {},
+                            onMemorySettingChanged = {},
+                            sections = page.sections.filter { it in visible }
+                        )
+                    }
                 }
             }
         }

@@ -435,6 +435,7 @@
     <string name="custom_theme_subtitle">Choose three colors for your theme. Select a color to edit it.</string>
     <string name="custom_theme_solid_title">Your custom color</string>
     <string name="custom_theme_solid_subtitle">Choose a color for your theme.</string>
+    <string name="custom_theme_discard_message">Your changes to the custom theme haven’t been saved.</string>
     <string name="custom_theme_mode_gradient">Gradient</string>
     <string name="custom_theme_mode_solid">Single color</string>
     <string name="custom_theme_color_number">Color %1$d</string>
@@ -489,8 +490,7 @@
     <string name="appearance_app_icon_picker_title">Choose app icon &amp; banner</string>
     <string name="appearance_app_icon_picker_subtitle">Each style includes a matching square icon and TV banner</string>
     <string name="appearance_app_icon_confirmation_title">Change app icon?</string>
-    <string name="appearance_app_icon_confirmation_message">Changing to %1$s will close Fetch. The TV banner may require a device restart before it updates.</string>
-    <string name="appearance_app_icon_confirmation_action">Change and close Fetch</string>
+    <string name="appearance_app_icon_restart_message">Changing to %1$s restarts Fetch. The TV banner may need a device restart before it updates.</string>
     <string name="appearance_app_icon_change_failed">The icon and banner could not be changed. Please try again.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Arctic blue</string>
@@ -565,11 +565,9 @@
     <string name="licenses_attributions_ffmpeg_body">Used for audio decoding through the Media3 FFmpeg extension (with downmix behaviour adapted from Kodi, GPL-2.0-or-later) and for reading media information. FFmpeg is licensed under the GNU Lesser General Public License 2.1 or later. Its source code is available from ffmpeg.org.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Experience</string>
     <string name="settings_account">Account</string>
     <string name="settings_profiles">Profiles</string>
     <string name="settings_layout">Layout</string>
-    <string name="settings_content_discovery">Content &amp; Discovery</string>
     <string name="settings_content_discovery_subtitle">Add-ons, catalogs, and discovery sources</string>
     <string name="settings_content_discovery_addons_subtitle">Manage addons, catalog order, and Home folders</string>
     <string name="settings_content_discovery_servers_subtitle">Media servers you browse and play from</string>
@@ -601,6 +599,8 @@
     <string name="settings_search_title">Search</string>
     <string name="settings_search_subtitle">Find a setting by name, then open the page that has it.</string>
     <string name="settings_search_hint">Search settings</string>
+    <string name="settings_page_player_desc">Default player and engine, the player\'s overlays, buffering and network.</string>
+    <string name="settings_page_tmdb" translatable="false">TMDB</string>
     <string name="settings_search_prompt">Type part of a setting’s name.</string>
     <string name="settings_search_empty">No settings match \"%1$s\".</string>
     <string name="settings_search_path" translatable="false">%1$s › %2$s</string>
@@ -637,10 +637,6 @@
     <string name="trakt_name" translatable="false">Trakt</string>
     <string name="simkl_name" translatable="false">Simkl</string>
     <string name="settings_advanced">Advanced</string>
-    <string name="settings_tabs_addons">Addons &amp; servers</string>
-    <string name="settings_tabs_metadata">Metadata &amp; ratings</string>
-    <string name="settings_tabs_home">Home rows &amp; layout</string>
-    <string name="settings_tabs_accounts">Accounts &amp; tracking</string>
     <string name="settings_hub_subtitle">Pick a page to open</string>
     <string name="settings_advanced_subtitle">Performance, navigation, cache, and diagnostics</string>
     <string name="experience_mode_essential">Essential</string>
@@ -678,6 +674,7 @@
     <string name="experience_mode_confirm_advanced_subtitle">This reveals the full settings surface, including advanced setup, catalog, Home folder, and tuning controls.</string>
     <string name="advanced_section_performance">Performance &amp; navigation</string>
     <string name="advanced_section_diagnostics">Diagnostics</string>
+    <string name="advanced_diagnostics_to_phone">Copy diagnostics to your phone</string>
     <string name="advanced_heading_experience">Experience</string>
     <string name="advanced_heading_performance">Performance</string>
     <string name="advanced_heading_maintenance">Maintenance</string>
@@ -720,8 +717,6 @@
     <string name="settings_debug">Debug</string>
     <string name="settings_account_section_subtitle">Account and sync status</string>
 
-    <string name="playback_title">Playback</string>
-    <string name="playback_subtitle">Configure video playback and subtitle options</string>
     <string name="cd_decrease_setting">Decrease %1$s</string>
     <string name="cd_increase_setting">Increase %1$s</string>
     <string name="cd_seek_bar">Seek bar</string>
@@ -870,12 +865,12 @@
     <string name="dv7_mode_off_desc">Pass DV7 through unmodified. May glitch on hardware that does not support DV Profile 7.</string>
     <string name="dv7_mode_strip_dv">Always Strip DV</string>
     <string name="dv7_mode_strip_dv_desc">Removes the Dolby Vision RPU layer from all streams.</string>
-    <string name="audio_dv5_to_dv81_title">Convert DV5 to DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">Signal Profile 5 streams as Profile 8.1 for HDR10-compatible output. Helps on devices that do not have a native DV5 decoder.</string>
-    <string name="audio_strip_hdr10plus_title">Strip HDR10+ metadata</string>
-    <string name="audio_strip_hdr10plus_sub">Remove HDR10+ dynamic metadata from streams. When Convert to DV8.1 is also enabled, stripping runs after conversion.</string>
-    <string name="audio_dv7_preserve_mapping_title">Preserve DV mapping (DV7 to DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Keeps original creator-intended tone-mapping at the cost of slightly more processing per frame.</string>
+    <string name="video_dv5_to_dv81_title">Convert DV5 to DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">Signal Profile 5 streams as Profile 8.1 for HDR10-compatible output. Helps on devices that do not have a native DV5 decoder.</string>
+    <string name="video_strip_hdr10plus_title">Strip HDR10+ metadata</string>
+    <string name="video_strip_hdr10plus_sub">Remove HDR10+ dynamic metadata from streams. When Convert to DV8.1 is also enabled, stripping runs after conversion.</string>
+    <string name="video_dv7_preserve_mapping_title">Preserve DV mapping (DV7 to DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Keeps original creator-intended tone-mapping at the cost of slightly more processing per frame.</string>
     <string name="dv7_libdovi_mode_caption">Conversion mode (auto-selected, do not change unless instructed). Pick one to force it; None uses auto. Active only when DV7 Handling is Convert to DV8.1.</string>
     <string name="dv7_libdovi_mode_row_title">Conversion mode</string>
     <string name="dv7_libdovi_mode_none_title">None</string>
@@ -890,20 +885,20 @@
     <string name="dv7_libdovi_mode_3_sub">Convert Profile 5 (DV5) streams to Profile 8.1. Same conversion the Convert DV5 to DV8.1 toggle uses.</string>
     <string name="dv7_libdovi_mode_4_title">Mode 4 — 8.4 (static)</string>
     <string name="dv7_libdovi_mode_4_sub">Convert to static profile 8.4.</string>
-    <string name="audio_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT SW fallback (MPV-only)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Use G-NEXT software decoding when stream details identify H.264 Hi10P. Off by default; enable only if Hi10P playback freezes or fails.</string>
-    <string name="audio_mpv_hwdec_title">Hardware decoding (MPV-only)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Select how libmpv should use hardware decoders.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Legacy (direct -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Previous default behavior: try direct hardware first, then copy-back.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Safer automatic mode with fallback when some hardware decoders fail.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Hardware (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Uses hardware decoding with copy-back to software memory.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Hardware (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Uses direct hardware decoding. Fastest path on compatible devices.</string>
-    <string name="audio_mpv_hwdec_disabled">Disabled (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Disables hardware decoding and uses software decoding only.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Hi10P G-NEXT SW fallback (MPV-only)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Use G-NEXT software decoding when stream details identify H.264 Hi10P. Off by default; enable only if Hi10P playback freezes or fails.</string>
+    <string name="video_mpv_hwdec_title">Hardware decoding (MPV-only)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Select how libmpv should use hardware decoders.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Legacy (direct -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Previous default behavior: try direct hardware first, then copy-back.</string>
+    <string name="video_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Safer automatic mode with fallback when some hardware decoders fail.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Hardware (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Uses hardware decoding with copy-back to software memory.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Hardware (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Uses direct hardware decoding. Fastest path on compatible devices.</string>
+    <string name="video_mpv_hwdec_disabled">Disabled (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Disables hardware decoding and uses software decoding only.</string>
     <string name="audio_decoder_device_only_desc">Only use built-in hardware decoders. Most compatible but may not support all formats.</string>
     <string name="audio_decoder_prefer_device_desc">Use hardware decoders when available, fall back to FFmpeg. Recommended for most devices.</string>
     <string name="audio_decoder_prefer_app_desc">Use FFmpeg decoders when available. Better format support but higher CPU usage.</string>
@@ -997,6 +992,7 @@
     <string name="autoplay_threshold_pct">Percentage</string>
     <string name="autoplay_threshold_min">Minutes before end</string>
     <string name="autoplay_threshold_mode">Next episode threshold mode</string>
+    <string name="autoplay_threshold_mode_sub">When the Up Next card appears, and when auto-play starts the next episode if it is on.</string>
     <string name="autoplay_threshold_pct_title">Threshold percentage</string>
     <string name="autoplay_threshold_pct_sub">Fallback when no outro timestamp exists.</string>
     <string name="autoplay_threshold_min_title">Threshold minutes</string>
@@ -1473,7 +1469,6 @@
     <string name="avatar_name_clapper">Clapper</string>
     <string name="avatar_name_donut">Donut</string>
     <string name="profile_add_new">Add profile</string>
-    <string name="profile_cancel">Cancel</string>
     <string name="profile_save">Save</string>
     <string name="profile_copy_settings_label">Copy settings</string>
     <string name="profile_copy_settings_setup_title">Profile settings</string>
@@ -1498,7 +1493,6 @@
     <string name="profile_copy_settings_from">Copy from</string>
     <string name="profile_copy_settings_action">Copy settings</string>
     <string name="profile_copy_settings_copying">Copying\u2026</string>
-    <string name="profile_copy_settings_apply">Apply</string>
     <string name="profile_copy_settings_credentials_off">API Keys: Do Not Copy</string>
     <string name="profile_copy_settings_credentials_on">API Keys: Copy Missing Keys</string>
     <string name="profile_copy_settings_details">Existing API keys are kept. OAuth, addons, home layout, PIN, history, library, downloads, and device-specific settings stay unchanged.</string>
@@ -2882,11 +2876,32 @@
     <string name="ranking_drop_undecodable_sub">Based on the decoders, HDR formats and resolution this device reports</string>
     <string name="ranking_any">Any</string>
     <string name="ranking_preferred_codec_sub">First choice highest</string>
+    <string name="ranking_preferred_codec_desc">Sources in these codecs rank higher, your first choice highest.</string>
     <string name="ranking_conflict_quality">Preferred quality is above the maximum quality, so it is never reached.</string>
     <string name="ranking_conflict_size">The minimum file size is above the maximum file size, so no file can match.</string>
     <string name="ranking_conflict_preferred_size">Preferred file size is above the maximum file size.</string>
     <string name="ranking_no_limit">No limit</string>
     <string name="ranking_size_gb">%1$d GB</string>
+    <string name="ranking_language_multi">Multi audio</string>
+    <!-- Release types are scene tags and audio formats trade names: written the same in every language. -->
+    <string name="ranking_source_remux" translatable="false">Remux</string>
+    <string name="ranking_source_bluray" translatable="false">BluRay</string>
+    <string name="ranking_source_web_dl" translatable="false">WEB-DL</string>
+    <string name="ranking_source_webrip" translatable="false">WEBRip</string>
+    <string name="ranking_source_hdtv" translatable="false">HDTV</string>
+    <string name="ranking_source_dvd" translatable="false">DVD</string>
+    <string name="ranking_source_telesync" translatable="false">TS</string>
+    <string name="ranking_source_cam" translatable="false">CAM</string>
+    <string name="ranking_audio_truehd" translatable="false">TrueHD</string>
+    <string name="ranking_audio_dts_hd_ma" translatable="false">DTS-HD MA</string>
+    <string name="ranking_audio_dts_x" translatable="false">DTS:X</string>
+    <string name="ranking_audio_dts" translatable="false">DTS</string>
+    <string name="ranking_audio_eac3" translatable="false">DD+</string>
+    <string name="ranking_audio_ac3" translatable="false">DD</string>
+    <string name="ranking_audio_flac" translatable="false">FLAC</string>
+    <string name="ranking_audio_opus" translatable="false">Opus</string>
+    <string name="ranking_audio_aac" translatable="false">AAC</string>
+    <string name="ranking_audio_mp3" translatable="false">MP3</string>
     <string name="ranking_min_size">Minimum file size</string>
     <string name="ranking_min_size_sub">Smaller files are never auto-played</string>
     <string name="ranking_preferred_languages">Preferred audio languages</string>
@@ -2902,6 +2917,7 @@
     <string name="ranking_max_results">Results to keep</string>
     <string name="ranking_max_results_sub">The rest move to Other sources</string>
     <string name="ranking_max_per_resolution">Results per resolution</string>
+    <string name="ranking_max_per_resolution_sub">How many sources of each resolution to keep; the rest move to Other sources</string>
     <string name="ranking_none">None</string>
     <string name="ranking_groups_input_sub">Separate groups with commas, for example FLUX, NTb.</string>
     <string name="ranking_group_prefer">Prefer</string>
@@ -3031,14 +3047,6 @@
     <string name="web_stream_badge_error_import_limit">You can import up to %1$d badge URLs.</string>
 
     <!-- Playback — Buffer & Network settings -->
-    <string name="playback_page_player">Player &amp; network</string>
-    <string name="playback_page_player_desc">Default player and engine, skip segments, buffering and network.</string>
-    <string name="playback_page_streams">Streams &amp; auto-play</string>
-    <string name="playback_page_streams_desc">Stream ranking and auto-play, and what plays next.</string>
-    <string name="playback_page_audio_subtitles">Audio &amp; subtitles</string>
-    <string name="playback_page_audio_subtitles_desc">Languages, audio output, and subtitle style and rendering.</string>
-    <string name="playback_page_video">Video &amp; display</string>
-    <string name="playback_page_video_desc">Frame rate, HDR and Dolby Vision, decoding, and the player\'s overlays.</string>
     <string name="playback_section_buffer_network">Buffer &amp; network</string>
     <string name="playback_section_buffer_network_desc">How much content to keep in memory and how to fetch streams.</string>
     <string name="playback_net_device_memory_info">Device Memory: %1$s | Recommended Safety Limit: %2$d MB</string>
@@ -3171,6 +3179,8 @@
     <string name="unit_size_kb">%1$s KB</string>
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
+    <string name="unit_seconds">%1$s s</string>
+    <string name="unit_minutes">%1$s min</string>
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Estimated memory usage: %1$s / %2$d MB</string>
@@ -3591,4 +3601,5 @@
     <string name="servers_refresh_ok">Connected. The library list is up to date.</string>
     <string name="settings_phone_typing_title">Or type it on your phone</string>
     <string name="settings_phone_typing_keyboard">Scan the code, keep this field selected, and type on the phone\'s keyboard. Your phone must be on the same network.</string>
+    <string name="playback_page_audio_subtitles">Audio &amp; subtitles</string>
 </resources>

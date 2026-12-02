@@ -4,20 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fetch.tv.R
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.text.input.ImeAction
 import com.fetch.tv.core.streams.ranking.AudioFormat
 import com.fetch.tv.core.streams.ranking.ReleaseSource
 import com.fetch.tv.core.streams.ranking.StreamLanguage
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
-import com.fetch.tv.ui.components.FetchDialog
-import com.fetch.tv.ui.screens.account.InputField
 import com.fetch.tv.core.streams.ranking.StreamResolution
 import com.fetch.tv.core.streams.ranking.VideoCodec
 import com.fetch.tv.data.local.PlayerSettings
@@ -88,7 +81,7 @@ internal fun PlaybackStreamRankingRows(
     )
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_codec),
-        subtitle = null,
+        subtitle = stringResource(R.string.ranking_preferred_codec_desc),
         // The whole ranked list: desktop and the phone hub can set more than one.
         value = rules.preferredCodecs.joinToString(", ") { it.label }.ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_CODEC) }
@@ -109,13 +102,13 @@ internal fun PlaybackStreamRankingRows(
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_languages),
         subtitle = stringResource(R.string.ranking_preferred_languages_sub),
-        value = rules.preferredLanguages.joinToString(", ") { it.label }.ifEmpty { any },
+        value = rules.preferredLanguages.map { it.localizedLabel() }.joinToString(", ").ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_LANGUAGES) }
     )
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_audio),
         subtitle = stringResource(R.string.ranking_preferred_codec_sub),
-        value = rules.preferredAudio.joinToString(", ") { it.label }.ifEmpty { any },
+        value = rules.preferredAudio.map { it.localizedLabel() }.joinToString(", ").ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_AUDIO) }
     )
     SettingsActionRow(
@@ -263,7 +256,7 @@ internal fun PlaybackStreamRankingRows(
     SettingsActionRow(
         title = stringResource(R.string.ranking_required_languages),
         subtitle = stringResource(R.string.ranking_required_languages_sub),
-        value = rules.requiredLanguages.joinToString(", ") { it.label }.ifEmpty { any },
+        value = rules.requiredLanguages.map { it.localizedLabel() }.joinToString(", ").ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_REQUIRED_LANGUAGES) }
     )
     SettingsActionRow(
@@ -274,7 +267,7 @@ internal fun PlaybackStreamRankingRows(
     )
     SettingsActionRow(
         title = stringResource(R.string.ranking_max_per_resolution),
-        subtitle = null,
+        subtitle = stringResource(R.string.ranking_max_per_resolution_sub),
         value = rules.maxPerResolution.limitLabel(),
         onClick = { onOpenDialog(PlaybackDialog.RANKING_MAX_PER_RESOLUTION) }
     )
@@ -340,7 +333,7 @@ internal fun StreamRankingSettingsDialog(
         PlaybackDialog.RANKING_REQUIRED_LANGUAGES -> SettingsMultiChoiceDialog(
             title = stringResource(R.string.ranking_required_languages),
             subtitle = stringResource(R.string.ranking_required_languages_sub),
-            options = StreamLanguage.entries.map { SettingsPickerOption(it, it.label) },
+            options = StreamLanguage.entries.map { SettingsPickerOption(it, it.localizedLabel()) },
             selectedValues = rules.requiredLanguages.toList(),
             onValuesSelected = { save(rules.copy(requiredLanguages = it.toSet())) },
             onDismiss = onDismiss
@@ -348,7 +341,7 @@ internal fun StreamRankingSettingsDialog(
         PlaybackDialog.RANKING_PREFERRED_AUDIO -> SettingsMultiChoiceDialog(
             title = stringResource(R.string.ranking_preferred_audio),
             subtitle = stringResource(R.string.ranking_preferred_codec_sub),
-            options = AudioFormat.entries.map { SettingsPickerOption(it, it.label) },
+            options = AudioFormat.entries.map { SettingsPickerOption(it, it.localizedLabel()) },
             selectedValues = rules.preferredAudio,
             onValuesSelected = { save(rules.copy(preferredAudio = it)) },
             onDismiss = onDismiss,
@@ -381,7 +374,7 @@ internal fun StreamRankingSettingsDialog(
             SettingsMultiChoiceDialog(
                 title = stringResource(if (preferred) R.string.ranking_preferred_languages else R.string.ranking_excluded_languages),
                 subtitle = stringResource(if (preferred) R.string.ranking_preferred_languages_sub else R.string.ranking_excluded_languages_sub),
-                options = StreamLanguage.entries.map { SettingsPickerOption(it, it.label) },
+                options = StreamLanguage.entries.map { SettingsPickerOption(it, it.localizedLabel()) },
                 selectedValues = if (preferred) rules.preferredLanguages else rules.excludedLanguages.toList(),
                 onValuesSelected = { values ->
                     save(if (preferred) rules.copy(preferredLanguages = values) else rules.copy(excludedLanguages = values.toSet()))
@@ -393,7 +386,7 @@ internal fun StreamRankingSettingsDialog(
         }
         PlaybackDialog.RANKING_EXCLUDED_SOURCES -> SettingsMultiChoiceDialog(
             title = stringResource(R.string.ranking_excluded_sources),
-            options = RankingSourceChoices.map { SettingsPickerOption(it, it.label) },
+            options = RankingSourceChoices.map { SettingsPickerOption(it, it.localizedLabel()) },
             selectedValues = rules.excludedSources.toList(),
             onValuesSelected = { save(rules.copy(excludedSources = it.toSet())) },
             onDismiss = onDismiss
@@ -401,7 +394,7 @@ internal fun StreamRankingSettingsDialog(
         PlaybackDialog.RANKING_EXCLUDED_AUDIO -> SettingsMultiChoiceDialog(
             title = stringResource(R.string.ranking_excluded_audio),
             subtitle = stringResource(R.string.ranking_excluded_audio_sub),
-            options = AudioFormat.entries.map { SettingsPickerOption(it, it.label) },
+            options = AudioFormat.entries.map { SettingsPickerOption(it, it.localizedLabel()) },
             selectedValues = rules.excludedAudio.toList(),
             onValuesSelected = { save(rules.copy(excludedAudio = it.toSet())) },
             onDismiss = onDismiss
@@ -489,7 +482,7 @@ private fun StreamResolution.displayLabel(): String =
 @Composable
 private fun Double?.sizeLabel(): String = when {
     this == null -> stringResource(R.string.ranking_no_limit)
-    this < 1.0 -> "${(this * 1024).toInt()} MB"
+    this < 1.0 -> rememberSettingsUnits().megabytes((this * 1024).toInt())
     else -> stringResource(R.string.ranking_size_gb, this.toInt())
 }
 
@@ -501,7 +494,7 @@ private fun Int.limitLabel(): String =
 private fun Collection<*>.countLabel(): String =
     if (isEmpty()) stringResource(R.string.ranking_none) else pluralStringResource(R.plurals.ranking_selected_count, size, size)
 
-/** Edits a list of names, one per line, such as release groups. */
+/** Edits a list of names, such as release groups, separated by commas or new lines. */
 @Composable
 private fun RankingTextListDialog(
     title: String,
@@ -510,26 +503,12 @@ private fun RankingTextListDialog(
     onSave: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var text by remember(values) { mutableStateOf(values.joinToString(", ")) }
-    val submit = { onSave(text.split('\n', ',').map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }) }
-    FetchDialog(
-        onDismiss = onDismiss,
+    SettingsTextDialog(
         title = title,
         subtitle = subtitle,
-        width = 560.dp
-    ) {
-        InputField(
-            value = text,
-            onValueChange = { text = it },
-            placeholder = title,
-            imeAction = ImeAction.Done,
-            onImeAction = submit,
-            modifier = Modifier.fillMaxWidth()
-        )
-        PhoneTypingHint()
-        SettingsDialogActionRow {
-            SettingsDialogActionButton(text = stringResource(R.string.action_clear), onClick = { text = "" })
-            SettingsDialogActionButton(text = stringResource(R.string.action_save), onClick = submit, primary = true)
-        }
-    }
+        placeholder = title,
+        initialValue = values.joinToString(", "),
+        onSave = { text -> onSave(text.split('\n', ',').map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }) },
+        onDismiss = onDismiss
+    )
 }

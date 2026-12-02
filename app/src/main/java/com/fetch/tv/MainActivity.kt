@@ -962,8 +962,7 @@ open class MainActivity : ComponentActivity() {
                         youTubeAuthDataStore.get().isSignedIn
                     }.collectAsStateWithLifecycle(initialValue = null)
                     val parentalRestrictions by parentalControls.activeRestrictions.collectAsStateWithLifecycle()
-                    val youTubeInSidebar = com.fetch.tv.core.build.AppFeaturePolicy.youTubeSectionEnabled &&
-                        youTubeSignedIn == true &&
+                    val youTubeInSidebar = youTubeSignedIn == true &&
                         !parentalRestrictions.isRestricted
                     LaunchedEffect(youTubeSignedIn, youTubeInSidebar, currentRoute) {
                         if (youTubeSignedIn == null || youTubeInSidebar) return@LaunchedEffect

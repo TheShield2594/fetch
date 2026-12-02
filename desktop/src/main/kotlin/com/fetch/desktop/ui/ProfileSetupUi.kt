@@ -332,7 +332,7 @@ fun ProfileSetupEditorDialog(
                             if (p.subtitlesOff) off else p.subtitleLanguage,
                             listOf(DropdownOption<String?>(off, "None"), DropdownOption<String?>(null, "Device language")) + LanguageOptions
                         ) { v -> prefs = if (v == off) p.copy(subtitlesOff = true) else p.copy(subtitlesOff = false, subtitleLanguage = v) }
-                        SettingsToggle("Autoplay next episode", null, p.autoplayNextEpisode) { prefs = p.copy(autoplayNextEpisode = it) }
+                        SettingsToggle("Auto-play next episode", null, p.autoplayNextEpisode) { prefs = p.copy(autoplayNextEpisode = it) }
                     }
                 }
                 if (initial?.isPrimary != true && !creating) {

@@ -1,121 +1,71 @@
 package com.fetch.tv.ui.screens.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.ui.screens.account.InputField
-import com.fetch.tv.ui.theme.FetchTheme
-import java.text.Normalizer
-import java.util.Locale
-
-/** At most this many results are listed; a query that matches more is too short to help. */
-private const val MAX_RESULTS = 60
+import com.fetch.tv.domain.settings.SettingsCatalogRow
+import com.fetch.tv.domain.settings.SettingsGroup
+import com.fetch.tv.domain.settings.SettingsSearchCandidate
+import com.fetch.tv.domain.settings.SettingsSearchMatcher
 
 /** One setting that can be searched for: its title, which is also its row's key, and the page that has it. */
 internal data class SettingsSearchEntry(val category: SettingsCategory, val title: String)
 
 /**
- * The entries to list: those matching [query], or with a blank query every entry when
- * [changedOnly] is on. [changedOnly] keeps only the [changed] ones, in page order.
- */
-internal fun settingsSearchResults(
-    query: String,
-    entries: List<SettingsSearchEntry>,
-    changedOnly: Boolean,
-    changed: Set<SettingsSearchEntry>
-): List<SettingsSearchEntry> = when {
-    !changedOnly -> searchSettings(query, entries)
-    query.isBlank() -> entries.distinct().filter { it in changed }
-    else -> searchSettings(query, entries.filter { it in changed })
-}
-
-/**
- * The entries in [entries] whose titles hold every word of [query], ignoring case and accents.
- * Titles that start with the query come first, then those with a word that does, then the rest,
- * each in page order. The same title on the same page is listed once.
- */
-internal fun searchSettings(query: String, entries: List<SettingsSearchEntry>): List<SettingsSearchEntry> {
-    val needle = foldForSearch(query)
-    val words = needle.split(' ').filter { it.isNotEmpty() }
-    if (words.isEmpty()) return emptyList()
-    return entries
-        .asSequence()
-        .distinct()
-        .mapNotNull { entry ->
-            val title = foldForSearch(entry.title)
-            if (words.any { it !in title }) return@mapNotNull null
-            val rank = when {
-                title.startsWith(needle) -> 0
-                title.split(' ').any { titleWord -> words.any { titleWord.startsWith(it) } } -> 1
-                else -> 2
-            }
-            rank to entry
-        }
-        .sortedBy { it.first }
-        .map { it.second }
-        .take(MAX_RESULTS)
-        .toList()
-}
-
-private fun foldForSearch(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}+"), "")
-        .lowercase(Locale.ROOT)
-        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-        .trim()
-
-/**
- * Settings search: type part of a setting's name, then pick a result to open the page that has
- * it, focused on that setting. Only pages the rail shows are searched.
+ * Settings search's results (#899): the query is typed in the field at the top of the rail, and a
+ * result opens the page that has it, focused on that setting. Titles, page and section names and
+ * the catalogue's keywords all match, through the matcher the desktop app uses too. Only pages
+ * the rail shows are searched.
  */
 @Composable
 internal fun SettingsSearchContent(
     visibleCategories: List<SettingsCategory>,
-    index: Map<SettingsCategory, List<Int>>,
+    index: Map<SettingsCategory, List<SettingsCatalogRow>>,
     query: String,
-    onQueryChange: (String) -> Unit,
     changedOnly: Boolean,
     onChangedOnlyChange: (Boolean) -> Unit,
     changedSettings: Set<SettingsSearchKey>,
     pageTitle: @Composable (SettingsCategory) -> String,
-    groupTitle: @Composable (SettingsRailGroup) -> String,
+    groupTitle: @Composable (SettingsGroup) -> String,
     onOpen: (SettingsSearchEntry) -> Unit,
     initialFocusRequester: FocusRequester?
 ) {
     val resources = LocalResources.current
-    val focusManager = LocalFocusManager.current
-    val entries = remember(visibleCategories, index, resources) {
+    // Page and category names, resolved once per page rather than once per result.
+    val pageNames = visibleCategories.associateWith { pageTitle(it) }
+    val groupNames = SettingsGroup.entries.associateWith { groupTitle(it) }
+    val candidates = remember(visibleCategories, index, resources, pageNames) {
         visibleCategories.flatMap { category ->
-            index[category].orEmpty().map { SettingsSearchEntry(category, resources.getString(it)) }
+            index[category].orEmpty().map { row ->
+                val title = resources.getString(tvSettingsTitles.getValue(row.key))
+                val section = row.section?.let { tvSettingsTitles[it] }?.let(resources::getString)
+                SettingsSearchCandidate(
+                    value = SettingsSearchEntry(category, title),
+                    titles = listOf(title),
+                    places = listOfNotNull(pageNames[category], section),
+                    keywords = row.keywords
+                )
+            }
         }
     }
     val changedEntries = remember(changedSettings, resources) {
         changedSettings.mapTo(HashSet()) { key -> SettingsSearchEntry(key.category, resources.getString(key.title)) }
     }
-    val results = remember(query, entries, changedOnly, changedEntries) {
-        settingsSearchResults(query, entries, changedOnly, changedEntries)
+    val results = remember(query, candidates, changedOnly, changedEntries) {
+        SettingsSearchMatcher.results(query, candidates, changedOnly, isChanged = { it in changedEntries })
     }
-    // Page and category names, resolved once per page rather than once per result.
     val paths = visibleCategories.mapNotNull { category ->
         val group = category.group ?: return@mapNotNull null
-        category to stringResource(R.string.settings_search_path, groupTitle(group), pageTitle(category))
+        category to stringResource(R.string.settings_search_path, groupNames.getValue(group), pageNames.getValue(category))
     }.toMap()
 
     val note = when {
@@ -129,20 +79,12 @@ internal fun SettingsSearchContent(
         subtitle = stringResource(R.string.settings_search_subtitle),
         state = note?.let { SettingsPageState.Empty(it) } ?: SettingsPageState.Content,
         pinnedContent = {
-            InputField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = stringResource(R.string.settings_search_hint),
-                onImeAction = { if (results.isNotEmpty()) focusManager.moveFocus(FocusDirection.Down) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier)
-            )
             SettingsToggleRow(
                 title = stringResource(R.string.settings_search_changed_only),
                 subtitle = stringResource(R.string.settings_search_changed_only_sub),
                 checked = changedOnly,
-                onToggle = { onChangedOnlyChange(!changedOnly) }
+                onToggle = { onChangedOnlyChange(!changedOnly) },
+                modifier = if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier
             )
         }
     ) {
@@ -154,4 +96,34 @@ internal fun SettingsSearchContent(
             )
         }
     }
+}
+
+/**
+ * The search field at the top of the rail (#899), in place of a Search page in it: focusing it
+ * shows the results in the pane, and typing narrows them. [onEditingChange] says whether the text
+ * itself has focus, so the rail leaves its arrows to the text while it does.
+ */
+@Composable
+internal fun SettingsRailSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onFocused: () -> Unit,
+    onEditingChange: (Boolean) -> Unit,
+    onImeAction: () -> Unit,
+    focusRequester: FocusRequester?,
+    modifier: Modifier = Modifier
+) {
+    InputField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = stringResource(R.string.settings_search_hint),
+        onImeAction = onImeAction,
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { state ->
+                if (state.hasFocus) onFocused()
+                onEditingChange(state.hasFocus && !state.isFocused)
+            }
+    )
 }

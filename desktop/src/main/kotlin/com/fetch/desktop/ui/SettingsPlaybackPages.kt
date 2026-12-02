@@ -35,8 +35,8 @@ fun DefaultPlayerChoice(state: AppState) {
     val p = state.settings.player
     val mpv = rememberMpvPath()
     val libmpv = remember { LibMpv.available }
-    SettingsChoice(
-        "Default Player",
+    SettingsSegmented(
+        "Default player",
         when {
             p.askPlayer -> "Fetch asks each time you press Play."
             p.builtInPlayer && !libmpv -> "libmpv isn't installed (sudo apt install libmpv2), so mpv's window is used."
@@ -67,34 +67,8 @@ internal fun PlayerPage(state: AppState) {
     val p = state.settings.player
     PageHeader("Player", subtitle = "Fetch plays streams with mpv.")
     SettingsSection(null) {
-        val libmpv = remember { LibMpv.available }
         DefaultPlayerChoice(state)
-        if (p.builtInPlayer && libmpv) {
-            SettingsToggle(
-                "Draw with the graphics card",
-                if (p.builtInGpu) "OpenGL: smooth scaling and HDR tone mapping. Without a graphics card Fetch draws in software. Turn off if video shows black or glitches."
-                else "Software drawing: works everywhere, but heavy for 4K, and HDR isn't tone-mapped.",
-                p.builtInGpu
-            ) { v -> state.updatePlayerSettings { it.copy(builtInGpu = v) } }
-        }
         SettingsToggle("Start in fullscreen", "In the built-in player and in mpv's window.", p.fullscreen) { v -> state.updatePlayerSettings { it.copy(fullscreen = v) } }
-        SettingsChoice(
-            "Hardware Decoding",
-            "How mpv uses the graphics card to decode video.",
-            p.hwdec,
-            HwDec.entries.map { DropdownOption(it, it.label) }
-        ) { v -> state.updatePlayerSettings { it.copy(hwdec = v) } }
-        SettingsChoice(
-            "Picture",
-            "How the video fills the screen. The built-in player can change it while playing.",
-            p.videoFit,
-            VideoFit.entries.map { DropdownOption(it, it.label) }
-        ) { v -> state.updatePlayerSettings { it.copy(videoFit = v) } }
-        SettingsToggle(
-            "Match frame rate",
-            "Time each frame to your display's refresh, so films don't judder. Audio is resampled slightly to keep up.",
-            p.matchFrameRate
-        ) { v -> state.updatePlayerSettings { it.copy(matchFrameRate = v) } }
     }
     SettingsSection("Player interface") {
         SettingsToggle("Pause overlay", "The title, episode and synopsis after a few seconds paused (built-in player).", p.pauseOverlay) { v ->
@@ -103,7 +77,7 @@ internal fun PlayerPage(state: AppState) {
         ContentWarningsSetting(state)
     }
     SettingsSection("Buffer") {
-        SettingsChoice(
+        SettingsStepper(
             "Cache size",
             "How much of the stream mpv reads ahead. More smooths out slow servers; it uses memory.",
             p.cacheMb,
@@ -120,13 +94,48 @@ internal fun PlayerPage(state: AppState) {
     }
 }
 
+/** Playback › Video (#899): how the picture is decoded, drawn and fitted, as the TV's Video page. */
+@Composable
+internal fun VideoPage(state: AppState) {
+    val p = state.settings.player
+    PageHeader("Video", subtitle = "Decoding, drawing and how the picture fills the screen.")
+    SettingsSection(null) {
+        val libmpv = remember { LibMpv.available }
+        if (p.builtInPlayer && libmpv) {
+            SettingsToggle(
+                "Draw with the graphics card",
+                if (p.builtInGpu) "OpenGL: smooth scaling and HDR tone mapping. Without a graphics card Fetch draws in software. Turn off if video shows black or glitches."
+                else "Software drawing: works everywhere, but heavy for 4K, and HDR isn't tone-mapped.",
+                p.builtInGpu
+            ) { v -> state.updatePlayerSettings { it.copy(builtInGpu = v) } }
+        }
+        SettingsSegmented(
+            "Hardware decoding",
+            "How mpv uses the graphics card to decode video.",
+            p.hwdec,
+            HwDec.entries.map { DropdownOption(it, it.label) }
+        ) { v -> state.updatePlayerSettings { it.copy(hwdec = v) } }
+        SettingsSegmented(
+            "Picture",
+            "How the video fills the screen. The built-in player can change it while playing.",
+            p.videoFit,
+            VideoFit.entries.map { DropdownOption(it, it.label) }
+        ) { v -> state.updatePlayerSettings { it.copy(videoFit = v) } }
+        SettingsToggle(
+            "Match frame rate",
+            "Time each frame to your display's refresh, so films don't judder. Audio is resampled slightly to keep up.",
+            p.matchFrameRate
+        ) { v -> state.updatePlayerSettings { it.copy(matchFrameRate = v) } }
+    }
+}
+
 @Composable
 internal fun UpNextPage(state: AppState) {
     val p = state.settings.player
-    PageHeader("Up Next", subtitle = "Next episode autoplay.")
+    PageHeader("Up Next", subtitle = "Next episode auto-play and what comes after a movie.")
     SettingsSection(null) {
         SettingsToggle(
-            "Autoplay next episode",
+            "Auto-play next episode",
             "Start the next episode's best match at the threshold below in the built-in player, at the end in mpv's window. Closing mpv early never does.",
             p.autoplayNextEpisode
         ) { v -> state.updatePlayerSettings { it.copy(autoplayNextEpisode = v) } }
@@ -135,7 +144,7 @@ internal fun UpNextPage(state: AppState) {
                 state.updatePlayerSettings { it.copy(stillWatching = v) }
             }
             if (p.stillWatching) {
-                SettingsChoice("Ask after", null, p.stillWatchingEpisodes, (1..6).map { DropdownOption(it, if (it == 1) "1 episode" else "$it episodes") }) { v ->
+                SettingsStepper("Ask after", null, p.stillWatchingEpisodes, (1..6).map { DropdownOption(it, if (it == 1) "1 episode" else "$it episodes") }) { v ->
                     state.updatePlayerSettings { it.copy(stillWatchingEpisodes = v) }
                 }
             }
@@ -151,13 +160,13 @@ internal fun AudioPage(state: AppState) {
     PageHeader("Audio")
     SettingsSection(null) {
         SettingsChoice(
-            "Preferred Audio Language",
+            "Preferred audio language",
             "The audio track mpv picks when a file has several.",
             p.audioLanguage,
             listOf(DropdownOption<String?>(null, "Default (media file)")) + LanguageOptions
         ) { v -> state.updatePlayerSettings { it.copy(audioLanguage = v) } }
         SettingsChoice(
-            "Secondary Audio Language",
+            "Secondary audio language",
             "Used when the first isn't in the file.",
             p.secondaryAudioLanguage,
             listOf(DropdownOption<String?>(null, "None")) + LanguageOptions
@@ -169,13 +178,13 @@ internal fun AudioPage(state: AppState) {
         ) { v -> state.updatePlayerSettings { it.copy(audioPassthrough = v) } }
     }
     SettingsSection("Mixing") {
-        SettingsChoice("Channels", "Mix surround down to fewer speakers, or keep what the file has.", p.audioChannels, AudioChannels.entries.map { DropdownOption(it, it.label) }) { v ->
+        SettingsSegmented("Channels", "Mix surround down to fewer speakers, or keep what the file has.", p.audioChannels, AudioChannels.entries.map { DropdownOption(it, it.label) }) { v ->
             state.updatePlayerSettings { it.copy(audioChannels = v) }
         }
         SettingsToggle("Normalize downmix", "Keep a downmixed track as loud as the original, so dialogue doesn't get quiet.", p.normalizeDownmix) { v ->
             state.updatePlayerSettings { it.copy(normalizeDownmix = v) }
         }
-        SettingsChoice(
+        SettingsStepper(
             "Volume boost",
             "Amplify quiet files. Not applied to passthrough audio.",
             p.volumeBoostDb,
@@ -202,7 +211,7 @@ internal fun SubtitlesPage(state: AppState) {
             p.secondarySubtitleLanguage,
             listOf(DropdownOption<String?>(null, "None")) + LanguageOptions
         ) { v -> state.updatePlayerSettings { it.copy(secondarySubtitleLanguage = v) } }
-        SettingsChoice("Show subtitles", null, p.subtitleMode, SubtitleMode.entries.map { DropdownOption(it, it.label) }) { v ->
+        SettingsSegmented("Show subtitles", null, p.subtitleMode, SubtitleMode.entries.map { DropdownOption(it, it.label) }) { v ->
             state.updatePlayerSettings { it.copy(subtitleMode = v) }
         }
         SettingsToggle(
@@ -218,7 +227,7 @@ internal fun SubtitlesPage(state: AppState) {
         }
     }
     SettingsSection("Style") {
-        SettingsChoice(
+        SettingsStepper(
             "Size",
             null,
             p.subtitleScale,
@@ -233,7 +242,7 @@ internal fun SubtitlesPage(state: AppState) {
             SettingsToggle("Outline", null, p.subtitleOutline) { v -> state.updatePlayerSettings { it.copy(subtitleOutline = v) } }
             if (p.subtitleOutline) {
                 SettingsChoice("Outline color", null, p.subtitleOutlineColor.uppercase(), OutlineColors) { v -> state.updatePlayerSettings { it.copy(subtitleOutlineColor = v) } }
-                SettingsChoice(
+                SettingsStepper(
                     "Outline width",
                     null,
                     p.subtitleOutlineSize,
@@ -241,15 +250,15 @@ internal fun SubtitlesPage(state: AppState) {
                 ) { v -> state.updatePlayerSettings { it.copy(subtitleOutlineSize = v) } }
             }
         }
-        SettingsChoice(
+        SettingsStepper(
             "Vertical position",
             "Move subtitles up from the bottom of the picture.",
             p.subtitlePosition,
             listOf(100, 95, 90, 85, 80, 70).map { DropdownOption(it, if (it == 100) "Bottom" else "${100 - it}% up") }
         ) { v -> state.updatePlayerSettings { it.copy(subtitlePosition = v) } }
-        SettingsChoice(
-            "Styled subtitles (ASS/SSA)",
-            "Anime and fansubs often carry their own fonts and colors.",
+        SettingsSegmented(
+            "Styled subtitles",
+            "ASS/SSA subtitles, as anime and fansubs often have, carry their own fonts and colors.",
             p.assOverride,
             AssOverride.entries.map { DropdownOption(it, it.label) }
         ) { v -> state.updatePlayerSettings { it.copy(assOverride = v) } }
@@ -260,8 +269,8 @@ internal fun SubtitlesPage(state: AppState) {
 @Composable
 internal fun SkipSegmentsPage(state: AppState) {
     val p = state.settings.player
-    PageHeader("Skip Segments", subtitle = "Intros, recaps and credits from introdb.app, and for anime from AniSkip and Anime Skip. mpv jumps over them and says so on screen.")
-    SettingsSection("Automatic Skipping") {
+    PageHeader("Skip segments", subtitle = "Intros, recaps and credits from introdb.app, and for anime from AniSkip and Anime Skip. mpv jumps over them and says so on screen.")
+    SettingsSection("Automatic skipping") {
         SegmentType.autoSkippable.forEach { type ->
             val (title, description) = autoSkipTitle(type)
             SettingsToggle(title, description, type in p.autoSkip) { on ->
@@ -286,15 +295,10 @@ internal fun SkipSegmentsPage(state: AppState) {
         TextRow(
             "IntroDB API key",
             "Lets you mark intros and end credits from the built-in player and send them to IntroDB. Create a key on introdb.app; it starts with idb_.",
-            p.introDbApiKey.orEmpty()
+            p.introDbApiKey.orEmpty(),
+            masked = true
         ) { v -> state.updatePlayerSettings { it.copy(introDbApiKey = v.ifBlank { null }) } }
     }
-}
-
-/** A free-text setting, saved on Enter or when the field loses focus ([SettingsTextField]). */
-@Composable
-internal fun TextRow(title: String, description: String?, value: String, onChange: (String) -> Unit) {
-    SettingsRow(title, description) { SettingsTextField(value, onChange) }
 }
 
 private val TextColors = listOf(

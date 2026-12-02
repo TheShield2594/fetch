@@ -353,12 +353,10 @@
     <string name="licenses_attributions_libmpv_body">Používá se jako přehrávací engine Android. Obal libmpv-android je licencován pod MIT licencí; mpv/libmpv a přibalené nativní komponenty si ponechávají své upstream licenční podmínky.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Zkušenost</string>
     <string name="settings_account">Účet</string>
     <string name="settings_tracking_title">Sledování</string>
     <string name="settings_profiles">Profily</string>
     <string name="settings_layout">Rozvržení</string>
-    <string name="settings_content_discovery">Obsah a objevování</string>
     <string name="settings_content_discovery_subtitle">Doplňky, katalogy a zdroje objevování</string>
     <string name="settings_content_discovery_addons_subtitle">Spravovat doplňky, pořadí katalogů a domovské složky</string>
     <string name="settings_playback">Přehrávání</string>
@@ -412,8 +410,6 @@
     <string name="settings_debug">Ladění</string>
     <string name="settings_account_section_subtitle">Stav účtu a synchronizace</string>
 
-    <string name="playback_title">Nastavení přehrávání</string>
-    <string name="playback_subtitle">Konfigurovat možnosti přehrávání videa a titulků</string>
     <string name="cd_decrease_setting">Snížit %1$s</string>
     <string name="cd_increase_setting">Zvýšit %1$s</string>
     <string name="cd_seek_bar">Posuvník přehrávání</string>
@@ -519,24 +515,24 @@
     <string name="dv7_mode_off_desc">Předá DV7 beze změny. Může se zaseknout na hardwaru, který nepodporuje DV Profile 7.</string>
     <string name="dv7_mode_strip_dv">Vždy odstranit DV</string>
     <string name="dv7_mode_strip_dv_desc">Odstraní vrstvu RPU Dolby Vision ze všech streamů.</string>
-    <string name="audio_dv5_to_dv81_title">Převést DV5 na DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">Signalizuje streamy profilu 5 jako profil 8.1 pro výstup kompatibilní s HDR10. Pomáhá na zařízeních bez nativního dekodéru DV5.</string>
-    <string name="audio_strip_hdr10plus_title">Odstranit metadata HDR10+</string>
-    <string name="audio_strip_hdr10plus_sub">Odstraní dynamická metadata HDR10+ ze streamů. Pokud je zároveň zapnuto Převést na DV8.1, odstranění proběhne až po převodu.</string>
-    <string name="audio_dv7_preserve_mapping_title">Zachovat mapování DV (DV7 na DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Zachová původní tone-mapping zamýšlený tvůrcem za cenu mírně vyššího zpracování na snímek.</string>
-    <string name="audio_mpv_hwdec_title">Hardwarové dekódování (pouze MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Vyberte, jak má libmpv používat hardwarové dekodéry.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Starší (přímé -> kopírování)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Předchozí výchozí chování: zkusit nejprve přímý hardware, poté kopírování zpět.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Bezpečnější automatický režim s náhradním řešením, když některé hardwarové dekodéry selžou.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Hardware (kopírování) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Používá hardwarové dekódování s kopírováním zpět do softwarové paměti.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Hardware (přímé) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Používá přímé hardwarové dekódování. Nejrychlejší cesta na kompatibilních zařízeních.</string>
-    <string name="audio_mpv_hwdec_disabled">Zakázáno (ne)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Zakáže hardwarové dekódování a použije pouze softwarové dekódování.</string>
+    <string name="video_dv5_to_dv81_title">Převést DV5 na DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">Signalizuje streamy profilu 5 jako profil 8.1 pro výstup kompatibilní s HDR10. Pomáhá na zařízeních bez nativního dekodéru DV5.</string>
+    <string name="video_strip_hdr10plus_title">Odstranit metadata HDR10+</string>
+    <string name="video_strip_hdr10plus_sub">Odstraní dynamická metadata HDR10+ ze streamů. Pokud je zároveň zapnuto Převést na DV8.1, odstranění proběhne až po převodu.</string>
+    <string name="video_dv7_preserve_mapping_title">Zachovat mapování DV (DV7 na DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Zachová původní tone-mapping zamýšlený tvůrcem za cenu mírně vyššího zpracování na snímek.</string>
+    <string name="video_mpv_hwdec_title">Hardwarové dekódování (pouze MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Vyberte, jak má libmpv používat hardwarové dekodéry.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Starší (přímé -> kopírování)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Předchozí výchozí chování: zkusit nejprve přímý hardware, poté kopírování zpět.</string>
+    <string name="video_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Bezpečnější automatický režim s náhradním řešením, když některé hardwarové dekodéry selžou.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Hardware (kopírování) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Používá hardwarové dekódování s kopírováním zpět do softwarové paměti.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Hardware (přímé) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Používá přímé hardwarové dekódování. Nejrychlejší cesta na kompatibilních zařízeních.</string>
+    <string name="video_mpv_hwdec_disabled">Zakázáno (ne)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Zakáže hardwarové dekódování a použije pouze softwarové dekódování.</string>
     <string name="audio_decoder_device_only_desc">Použít pouze vestavěné hardwarové dekodéry. Nejkompatibilnější, ale nemusí podporovat všechny formáty.</string>
     <string name="audio_decoder_prefer_device_desc">Použít hardwarové dekodéry, pokud jsou dostupné, jinak FFmpeg. Doporučeno pro většinu zařízení.</string>
     <string name="audio_decoder_prefer_app_desc">Použít FFmpeg dekodéry, pokud jsou dostupné. Lepší podpora formátů, vyšší zatížení CPU.</string>
@@ -857,7 +853,6 @@
     <string name="profile_avatar_focus_hint">Zaměřte avatara pro zobrazení jeho jména</string>
     <string name="profile_avatar_category_all">Vše</string>
     <string name="profile_add_new">Přidat profil</string>
-    <string name="profile_cancel">Zrušit</string>
     <string name="profile_save">Uložit</string>
     <string name="profile_pin_set">Nastavit PIN</string>
     <string name="profile_pin_change">Změnit PIN</string>

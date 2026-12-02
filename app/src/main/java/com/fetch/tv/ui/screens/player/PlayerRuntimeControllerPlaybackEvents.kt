@@ -1954,7 +1954,7 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             switchInternalPlayerEngineManually()
         }
         PlayerEvent.OnSwitchToMpvPlayer -> {
-            switchToInternalPlayerEngine(InternalPlayerEngine.MVP_PLAYER)
+            switchToInternalPlayerEngine(InternalPlayerEngine.MPV_PLAYER)
         }
         PlayerEvent.OnSwitchToExoPlayer -> {
             switchToInternalPlayerEngine(InternalPlayerEngine.EXOPLAYER)
@@ -2061,7 +2061,7 @@ internal fun PlayerRuntimeController.buildStreamInfoData(): StreamInfoData {
         },
         playerEngine = when (currentInternalPlayerEngine) {
             com.fetch.tv.data.local.InternalPlayerEngine.EXOPLAYER -> context.getString(R.string.playback_engine_exoplayer)
-            com.fetch.tv.data.local.InternalPlayerEngine.MVP_PLAYER -> context.getString(R.string.playback_engine_mvplayer)
+            com.fetch.tv.data.local.InternalPlayerEngine.MPV_PLAYER -> context.getString(R.string.playback_engine_mvplayer)
             com.fetch.tv.data.local.InternalPlayerEngine.AUTO -> null
         },
         serverPlayback = serverPlaybackSummary()

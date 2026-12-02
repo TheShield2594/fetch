@@ -51,4 +51,8 @@ class AmbientModeSettingsViewModel @Inject constructor(
     fun setCatalogKeys(keys: List<String>) {
         viewModelScope.launch { dataStore.setCatalogKeys(keys) }
     }
+
+    fun resetToDefaults() {
+        viewModelScope.launch { dataStore.resetToDefaults() }
+    }
 }

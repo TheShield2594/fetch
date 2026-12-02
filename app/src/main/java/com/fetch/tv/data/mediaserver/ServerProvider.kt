@@ -29,7 +29,8 @@ class ServerLinkCode(
     val expiresAtEpochMs: Long,
     val pollIntervalMs: Long
 ) {
-    override fun toString(): String = "ServerLinkCode(id=$id)"
+    // The id can be a secret (a Quick Connect request's), so it stays out of logs.
+    override fun toString(): String = "ServerLinkCode(displayUrl=$displayUrl)"
 }
 
 /** A Live TV channel on a media server (#660). [itemId] plays like any other item. */
@@ -69,6 +70,20 @@ interface ServerProvider {
      * account can reach; empty when it has none.
      */
     suspend fun completeLink(link: ServerLinkCode): List<ServerSignIn>? = unsupported()
+
+    /**
+     * Whether a [ServerSignInMethod.PASSWORD] server can also be signed in to with a code approved
+     * on a device that is already signed in (Jellyfin's Quick Connect, #901). Emby has nothing
+     * like it, so it signs in with a password only.
+     */
+    val supportsQuickConnect: Boolean
+        get() = false
+
+    /**
+     * Starts Quick Connect with the server at [address]: a code to show, which [completeLink]
+     * then waits on as it does a link code. Null when the server has Quick Connect turned off.
+     */
+    suspend fun startQuickConnect(address: String): ServerLinkCode? = unsupported()
 
     suspend fun libraries(session: ServerSession): List<ServerLibrary>
 

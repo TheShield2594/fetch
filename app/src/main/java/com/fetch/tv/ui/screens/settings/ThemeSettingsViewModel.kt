@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fetch.tv.core.runtime.AppRestarter
 import com.fetch.tv.data.local.ThemeDataStore
 import com.fetch.tv.domain.model.AppFont
 import com.fetch.tv.domain.model.AppIconOption
@@ -44,12 +45,14 @@ sealed class ThemeSettingsEvent {
     data class ToggleHighContrast(val enabled: Boolean) : ThemeSettingsEvent()
     data class ToggleReduceMotion(val enabled: Boolean) : ThemeSettingsEvent()
     data object DismissAppIconFailure : ThemeSettingsEvent()
+    data object ResetColorTheme : ThemeSettingsEvent()
 }
 
 @HiltViewModel
 class ThemeSettingsViewModel @Inject constructor(
     private val themeDataStore: ThemeDataStore,
-    private val appIconManager: AppIconManager
+    private val appIconManager: AppIconManager,
+    private val appRestarter: AppRestarter
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ThemeSettingsUiState())
@@ -133,10 +136,17 @@ class ThemeSettingsViewModel @Inject constructor(
             is ThemeSettingsEvent.ToggleHighContrast -> setHighContrast(event.enabled)
             is ThemeSettingsEvent.ToggleReduceMotion -> setReduceMotion(event.enabled)
             ThemeSettingsEvent.DismissAppIconFailure -> appIconManager.clearFailure()
+            ThemeSettingsEvent.ResetColorTheme -> viewModelScope.launch { themeDataStore.resetColorThemeToDefaults() }
         }
     }
 
-    fun selectAppIcon(option: AppIconOption): Boolean = appIconManager.select(option)
+    /**
+     * Switches the launcher icon and banner, then relaunches Fetch so it comes back under the new
+     * one (#888). A failed switch leaves the app running, with the failure shown in the picker.
+     */
+    fun selectAppIconAndRestart(option: AppIconOption) {
+        if (appIconManager.select(option)) appRestarter.restart()
+    }
 
     private fun selectTheme(theme: AppTheme) {
         if (currentTheme() == theme) return

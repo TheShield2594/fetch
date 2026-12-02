@@ -24,14 +24,10 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -41,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -52,7 +47,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.BuildConfig
 import com.fetch.tv.R
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.ui.components.CrossfadingBrandWordmark
 
 @Composable
@@ -64,18 +58,14 @@ fun AboutSettingsContent(
     val aboutScrollState = rememberScrollState()
     var showPrivacyPolicy by remember { mutableStateOf(false) }
     var showLinks by remember { mutableStateOf(false) }
-    val channelName = if (AppFeaturePolicy.inAppUpdatesEnabled) {
-        val updateViewModel: UpdateViewModel = hiltViewModel(context as ComponentActivity)
-        val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
-        stringResource(
-            when (updateState.updateChannel) {
-                UpdateChannel.STABLE -> R.string.update_channel_stable
-                UpdateChannel.BETA -> R.string.update_channel_beta
-            }
-        )
-    } else {
-        BuildConfig.BUILD_TYPE
-    }
+    val updateViewModel: UpdateViewModel = hiltViewModel(context as ComponentActivity)
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val channelName = stringResource(
+        when (updateState.updateChannel) {
+            UpdateChannel.STABLE -> R.string.update_channel_stable
+            UpdateChannel.BETA -> R.string.update_channel_beta
+        }
+    )
     var firstRowFocused by remember { mutableStateOf(false) }
     val firstRowModifier = Modifier.onFocusChanged { firstRowFocused = it.isFocused }
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
@@ -150,21 +140,11 @@ fun AboutSettingsContent(
                             )
                         }
 
-                        if (AppFeaturePolicy.inAppUpdatesEnabled) {
-                            UpdateChannelSettings(levelFocusRequester, modifier = firstRowModifier, essentialMode = essentialMode)
-                        }
+                        UpdateChannelSettings(levelFocusRequester, modifier = firstRowModifier, essentialMode = essentialMode)
 
                         SettingsActionRow(
                             title = stringResource(R.string.about_privacy_policy),
                             subtitle = stringResource(R.string.about_privacy_policy_read_sub),
-                            modifier = if (!AppFeaturePolicy.inAppUpdatesEnabled) {
-                                firstRowModifier.then(
-                                    if (levelFocusRequester != null) Modifier.focusRequester(levelFocusRequester)
-                                    else Modifier
-                                )
-                            } else {
-                                Modifier
-                            },
                             // Read on the TV: most TVs have no browser to open a link in.
                             onClick = { showPrivacyPolicy = true }
                         )
@@ -210,7 +190,7 @@ private const val ABOUT_LICENCES = "licences"
 private val AboutWordmarkHeight = 40.dp
 
 /** "Google Chromecast" rather than "Google Google Chromecast" when the model already names the maker. */
-private fun deviceName(): String {
+internal fun deviceName(): String {
     val manufacturer = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase() }
     val model = Build.MODEL.orEmpty()
     return if (model.startsWith(manufacturer, ignoreCase = true)) model else "$manufacturer $model".trim()

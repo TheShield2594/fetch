@@ -5,10 +5,6 @@ package com.fetch.tv.ui.screens.settings
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.annotation.RawRes
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +18,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -66,8 +61,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.disabled
@@ -349,8 +342,16 @@ internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     subtitle: String? = null,
+    /** A live sample in the preview panel for the rows in this group (#898). */
+    previewSample: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (previewSample != null) {
+        SettingsPreviewSample(sample = previewSample) {
+            SettingsGroupCard(modifier = modifier, title = title, subtitle = subtitle, content = content)
+        }
+        return
+    }
     Column(
         modifier = modifier
             // A title names the card's rows as a whole, so landing on it lands on its first row.
@@ -379,7 +380,6 @@ internal fun SettingsToggleRow(
     checked: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    onFocused: () -> Unit = {},
     enabled: Boolean = true,
     titleTrailingIcon: ImageVector? = null,
     titleTrailingIconTint: Color = FetchTheme.colors.TextPrimary,
@@ -394,6 +394,7 @@ internal fun SettingsToggleRow(
         },
         modifier = modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, subtitle, checked = checked)
             .fillMaxWidth()
             .heightIn(min = SettingsRowMinHeight)
             .semantics {
@@ -401,13 +402,7 @@ internal fun SettingsToggleRow(
                 role = Role.Switch
                 toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
             }
-            .onFocusChanged { state ->
-                val nowFocused = state.isFocused
-                if (isFocused != nowFocused) {
-                    isFocused = nowFocused
-                    if (nowFocused) onFocused()
-                }
-            },
+            .onFocusChanged { state -> isFocused = state.isFocused },
         colors = settingsRowColors(),
         border = settingsRowBorder(contentAlpha),
         shape = CardDefaults.shape(settingsRowShape()),
@@ -446,7 +441,9 @@ internal fun SettingsToggleRow(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = FetchTheme.colors.TextSecondary.copy(alpha = contentAlpha),
-                        maxLines = if (expandSubtitleOnFocus && isFocused) 8 else 3,
+                        maxLines = settingsRowSubtitleMaxLines(
+                            if (expandSubtitleOnFocus && isFocused) 8 else SETTINGS_ROW_SUBTITLE_MAX_LINES
+                        ),
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -484,6 +481,7 @@ internal fun SettingsActionRow(
         onClick = { if (enabled) onClick() },
         modifier = modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, subtitle, value = value)
             .padding(top = FetchTheme.spacing.xxs, bottom = FetchTheme.spacing.xxs)
             .fillMaxWidth()
             .semantics {
@@ -549,7 +547,7 @@ internal fun SettingsActionRow(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = FetchTheme.colors.TextSecondary.copy(alpha = contentAlpha),
-                        maxLines = 3,
+                        maxLines = settingsRowSubtitleMaxLines(),
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -857,7 +855,9 @@ internal fun <T> SettingsMultiChoiceDialog(
                     pluralStringResource(R.plurals.settings_multi_choice_limit, maxSelections, maxSelections)
                 )
             }
+            // Cancel, Clear, Save, as the text dialog has; Back is Cancel (#900).
             SettingsDialogActionRow {
+                SettingsDialogActionButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
                 SettingsDialogActionButton(
                     text = stringResource(R.string.action_clear),
                     onClick = {

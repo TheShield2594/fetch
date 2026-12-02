@@ -130,8 +130,6 @@
     <string name="settings_account_section_subtitle">Statutul contului și sincronizării</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Setări redare</string>
-    <string name="playback_subtitle">Configurează redarea video și opțiunile de subtitrări</string>
     <string name="cd_decrease_setting">Scade %1$s</string>
     <string name="cd_increase_setting">Crește %1$s</string>
     <string name="cd_seek_bar">Bară de derulare</string>

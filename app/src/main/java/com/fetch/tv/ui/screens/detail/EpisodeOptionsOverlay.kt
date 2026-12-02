@@ -473,9 +473,7 @@ internal fun EpisodeOptionsOverlay(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 ImdbRatingSourceLabel(
-                                    logoModifier = Modifier.size(30.dp),
-                                    textStyle = MaterialTheme.typography.titleMedium,
-                                    textColor = Color.White.copy(alpha = 0.72f)
+                                    modifier = Modifier.size(30.dp)
                                 )
                                 Text(
                                     text = rating,

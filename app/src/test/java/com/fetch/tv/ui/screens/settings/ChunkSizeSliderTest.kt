@@ -24,8 +24,9 @@ class ChunkSizeSliderTest {
     }
 
     @Test
-    fun `the stored size is labelled as it is`() {
-        assertEquals("15 MB", chunkSizeLabel(15 * 1024))
-        assertEquals("768 KB", chunkSizeLabel(768))
+    fun `the stored size is labelled in whole MB only when it is one`() {
+        assertEquals(15, chunkSizeInWholeMb(15 * 1024))
+        assertEquals(null, chunkSizeInWholeMb(768))
+        assertEquals(null, chunkSizeInWholeMb(1536))
     }
 }

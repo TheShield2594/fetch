@@ -34,7 +34,11 @@ data class UpdateUiState(
     val errorMessage: String? = null,
     val feedbackMessage: String? = null,
     val updateBannerEnabled: Boolean = true,
-    val updateChannel: UpdateChannel = UpdateChannel.STABLE
+    val updateChannel: UpdateChannel = UpdateChannel.STABLE,
+    /** The installed version's release notes (#902): null until loaded. */
+    val installedNotes: String? = null,
+    val installedNotesLoading: Boolean = false,
+    val installedNotesFailed: Boolean = false
 )
 
 @HiltViewModel
@@ -169,6 +173,22 @@ class UpdateViewModel @Inject constructor(
         } else {
             context.getString(R.string.update_latest_version)
         }
+
+    /** Loads the installed version's release notes for About, from the cache when it has them. */
+    fun loadInstalledNotes() {
+        val state = _uiState.value
+        if (state.installedNotes != null || state.installedNotesLoading) return
+        _uiState.update { it.copy(installedNotesLoading = true, installedNotesFailed = false) }
+        viewModelScope.launch {
+            val version = BuildConfig.VERSION_NAME
+            val notes = updatePreferences.installedNotes(version)
+                ?: updateRepository.installedReleaseNotes(version).getOrNull()
+                    ?.also { updatePreferences.setInstalledNotes(version, it) }
+            _uiState.update {
+                it.copy(installedNotes = notes, installedNotesLoading = false, installedNotesFailed = notes == null)
+            }
+        }
+    }
 
     fun dismissBanner() {
         val state = _uiState.value

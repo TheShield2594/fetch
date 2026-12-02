@@ -34,7 +34,6 @@ import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
-import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.core.poster.CustomPosterScreen
 import com.fetch.tv.domain.model.ContinueWatchingCardStyle
 import com.fetch.tv.domain.model.ContinueWatchingSortMode
@@ -199,18 +198,13 @@ internal fun ContinueWatchingSortModeRow(
     }
 }
 
-// Expand-on-focus only applies to portrait posters; every other row is about in-app trailers.
-internal fun LayoutSettingsUiState.focusedPosterHasOptions(): Boolean =
-    !modernLandscapePostersEnabled || AppFeaturePolicy.inAppTrailerPlaybackEnabled
-
 @Composable
 internal fun LayoutFocusedPosterSection(
     uiState: LayoutSettingsUiState,
     onEvent: (LayoutSettingsEvent) -> Unit
 ) {
     val isModernLandscape = uiState.modernLandscapePostersEnabled
-    val showAutoplayRow = AppFeaturePolicy.inAppTrailerPlaybackEnabled &&
-        (uiState.focusedPosterBackdropExpandEnabled || isModernLandscape)
+    val showAutoplayRow = uiState.focusedPosterBackdropExpandEnabled || isModernLandscape
 
     if (!isModernLandscape) {
         SettingsToggleRow(
@@ -274,16 +268,14 @@ internal fun LayoutFocusedPosterSection(
     }
 
     // Also covers the details page's background trailer, so it shows without home autoplay.
-    if (AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
-        SettingsToggleRow(
-            title = stringResource(R.string.layout_trailer_crop_to_fill),
-            subtitle = stringResource(R.string.layout_trailer_crop_to_fill_sub),
-            checked = uiState.trailerCropToFill,
-            onToggle = {
-                onEvent(LayoutSettingsEvent.SetTrailerCropToFill(!uiState.trailerCropToFill))
-            }
-        )
-    }
+    SettingsToggleRow(
+        title = stringResource(R.string.layout_trailer_crop_to_fill),
+        subtitle = stringResource(R.string.layout_trailer_crop_to_fill_sub),
+        checked = uiState.trailerCropToFill,
+        onToggle = {
+            onEvent(LayoutSettingsEvent.SetTrailerCropToFill(!uiState.trailerCropToFill))
+        }
+    )
 }
 
 @Composable
@@ -492,6 +484,7 @@ private fun <T : Any> ChoiceRow(
     LazyRow(
         modifier = Modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, description = null, value = selectedLabel)
             .settingsOptionRow(firstOptionFocusRequester),
         contentPadding = PaddingValues(end = FetchTheme.spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)

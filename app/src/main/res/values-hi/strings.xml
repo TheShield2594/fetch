@@ -194,8 +194,6 @@
     <string name="settings_account_section_subtitle">अकाउंट और सिंक स्थिति।</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">प्लेबैक सेटिंग्स</string>
-    <string name="playback_subtitle">वीडियो प्लेबैक और सबटाइटल विकल्प कॉन्फ़िगर करें</string>
     <string name="cd_decrease_setting">%1$s कम करें</string>
     <string name="cd_increase_setting">%1$s बढ़ाएँ</string>
     <string name="cd_seek_bar">सीक बार</string>
@@ -479,7 +477,6 @@
     <string name="profile_avatar_focus_hint">उसका नाम देखने के लिए अवतार पर फोकस करें</string>
     <string name="profile_avatar_category_all">सभी</string>
     <string name="profile_add_new">प्रोफाइल जोड़ें</string>
-    <string name="profile_cancel">रद्द करें</string>
     <string name="profile_save">सेव करें</string>
 
 

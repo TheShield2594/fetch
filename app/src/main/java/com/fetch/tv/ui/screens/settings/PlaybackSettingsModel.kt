@@ -4,10 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.NetworkCheck
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.QueuePlayNext
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VideoSettings
@@ -20,23 +18,22 @@ internal typealias PlaybackSettingsUpdate = (suspend PlaybackSettingsViewModel.(
 
 internal enum class PlaybackSection(
     @param:StringRes val title: Int,
-    @param:StringRes val description: Int,
-    val icon: ImageVector
+    @param:StringRes val description: Int
 ) {
-    PLAYER(R.string.playback_section_player_title, R.string.playback_section_player_title_desc, Icons.Default.SmartDisplay),
-    STREAM_SELECTION(R.string.playback_section_stream_selection, R.string.playback_section_stream_selection_desc, Icons.AutoMirrored.Filled.PlaylistPlay),
-    UP_NEXT(R.string.playback_section_up_next, R.string.playback_section_up_next_desc, Icons.Default.QueuePlayNext),
-    SKIP_SEGMENTS(R.string.playback_section_skip, R.string.playback_section_skip_desc, Icons.Default.FastForward),
-    PLAYER_INTERFACE(R.string.playback_section_interface, R.string.playback_section_interface_desc, Icons.Default.Layers),
-    AUDIO(R.string.audio_section, R.string.playback_section_audio_only_desc, Icons.AutoMirrored.Filled.VolumeUp),
-    SUBTITLES(R.string.playback_section_subtitles, R.string.playback_section_subtitles_desc, Icons.Default.Subtitles),
-    VIDEO(R.string.video_section, R.string.playback_section_video_desc, Icons.Default.VideoSettings),
-    BUFFER_NETWORK(R.string.playback_section_buffer_network, R.string.playback_section_buffer_network_desc, Icons.Default.NetworkCheck)
+    PLAYER(R.string.playback_section_player_title, R.string.playback_section_player_title_desc),
+    STREAM_SELECTION(R.string.playback_section_stream_selection, R.string.playback_section_stream_selection_desc),
+    UP_NEXT(R.string.playback_section_up_next, R.string.playback_section_up_next_desc),
+    SKIP_SEGMENTS(R.string.playback_section_skip, R.string.playback_section_skip_desc),
+    PLAYER_INTERFACE(R.string.playback_section_interface, R.string.playback_section_interface_desc),
+    AUDIO(R.string.audio_section, R.string.playback_section_audio_only_desc),
+    SUBTITLES(R.string.playback_section_subtitles, R.string.playback_section_subtitles_desc),
+    VIDEO(R.string.video_section, R.string.playback_section_video_desc),
+    BUFFER_NETWORK(R.string.playback_section_buffer_network, R.string.playback_section_buffer_network_desc)
 }
 
 /**
- * The four playback pages advanced mode's rail lists, each holding several [sections] one after
- * another under their own headings.
+ * The Playback group's pages in advanced mode (#899), one per page of the shared catalogue. Each
+ * holds [sections] one after another; a page of one section is headed by the page alone.
  */
 internal enum class PlaybackPage(
     @param:StringRes val title: Int,
@@ -44,30 +41,51 @@ internal enum class PlaybackPage(
     val icon: ImageVector,
     val sections: List<PlaybackSection>
 ) {
-    PLAYER_NETWORK(
-        R.string.playback_page_player,
-        R.string.playback_page_player_desc,
+    PLAYER(
+        R.string.playback_section_player_title,
+        R.string.settings_page_player_desc,
         Icons.Default.SmartDisplay,
-        listOf(PlaybackSection.PLAYER, PlaybackSection.SKIP_SEGMENTS, PlaybackSection.BUFFER_NETWORK)
+        listOf(PlaybackSection.PLAYER, PlaybackSection.PLAYER_INTERFACE, PlaybackSection.BUFFER_NETWORK)
     ),
-    STREAMS_AUTO_PLAY(
-        R.string.playback_page_streams,
-        R.string.playback_page_streams_desc,
+    STREAMS(
+        R.string.layout_section_streams,
+        R.string.playback_section_stream_selection_desc,
         Icons.AutoMirrored.Filled.PlaylistPlay,
-        listOf(PlaybackSection.STREAM_SELECTION, PlaybackSection.UP_NEXT)
+        listOf(PlaybackSection.STREAM_SELECTION)
     ),
-    AUDIO_SUBTITLES(
-        R.string.playback_page_audio_subtitles,
-        R.string.playback_page_audio_subtitles_desc,
+    UP_NEXT(
+        R.string.playback_section_up_next,
+        R.string.playback_section_up_next_desc,
+        Icons.Default.QueuePlayNext,
+        listOf(PlaybackSection.UP_NEXT)
+    ),
+    AUDIO(
+        R.string.audio_section,
+        R.string.playback_section_audio_only_desc,
+        Icons.AutoMirrored.Filled.VolumeUp,
+        listOf(PlaybackSection.AUDIO)
+    ),
+    SUBTITLES(
+        R.string.playback_section_subtitles,
+        R.string.playback_section_subtitles_desc,
         Icons.Default.Subtitles,
-        listOf(PlaybackSection.AUDIO, PlaybackSection.SUBTITLES)
+        listOf(PlaybackSection.SUBTITLES)
     ),
-    VIDEO_DISPLAY(
-        R.string.playback_page_video,
-        R.string.playback_page_video_desc,
+    VIDEO(
+        R.string.video_section,
+        R.string.playback_section_video_desc,
         Icons.Default.VideoSettings,
-        listOf(PlaybackSection.VIDEO, PlaybackSection.PLAYER_INTERFACE)
-    )
+        listOf(PlaybackSection.VIDEO)
+    ),
+    SKIP_SEGMENTS(
+        R.string.playback_section_skip,
+        R.string.playback_section_skip_desc,
+        Icons.Default.FastForward,
+        listOf(PlaybackSection.SKIP_SEGMENTS)
+    );
+
+    /** Whether each section is headed on the page: only when there are several to tell apart. */
+    val headsSections: Boolean get() = sections.size > 1
 }
 
 internal fun visiblePlaybackSections(settings: PlayerSettings): List<PlaybackSection> =
@@ -80,7 +98,7 @@ internal val PlayerSettings.usesExoPlayerEngine: Boolean
         internalPlayerEngine == InternalPlayerEngine.AUTO
 
 internal val PlayerSettings.usesMpvEngine: Boolean
-    get() = internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER ||
+    get() = internalPlayerEngine == InternalPlayerEngine.MPV_PLAYER ||
         internalPlayerEngine == InternalPlayerEngine.AUTO
 
 internal enum class PlaybackDialog {

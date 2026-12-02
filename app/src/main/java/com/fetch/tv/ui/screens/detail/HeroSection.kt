@@ -1077,9 +1077,7 @@ private fun MetaInfoRow(
                     horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
                 ) {
                     ImdbRatingSourceLabel(
-                        logoModifier = Modifier.size(30.dp),
-                        textStyle = MaterialTheme.typography.labelLarge,
-                        textColor = FetchTheme.extendedColors.textSecondary
+                        modifier = Modifier.size(30.dp)
                     )
                     val ratingText = remember(rating) { String.format(Locale.getDefault(), "%.1f", rating) }
                     Text(

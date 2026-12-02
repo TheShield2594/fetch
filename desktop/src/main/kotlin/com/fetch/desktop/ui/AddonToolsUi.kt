@@ -78,7 +78,7 @@ fun AddonHealthDialog(
     tracker: AddonHealthTracker = AddonHealthTracker.shared
 ) {
     var sort by remember { mutableStateOf(AddonHealthSort.entries.first()) }
-    var clearArmed by remember { mutableStateOf(false) }
+    val confirm = rememberConfirm()
     val health = tracker.health
     val rows = sortByHealth(addons, { it.displayName }, { health[it.displayName] }, sort)
     // Health is kept by name: when two addons share one, it can't say which failed, so neither offers Disable.
@@ -114,12 +114,9 @@ fun AddonHealthDialog(
         },
         confirmButton = { PrimaryButton("Close", icon = null, onClick = onDismiss) },
         dismissButton = {
-            SecondaryButton(if (clearArmed) "Click again to clear" else "Clear history", onClick = {
-                if (clearArmed) {
+            SecondaryButton("Clear history", onClick = {
+                confirm.ask(tr("Clear addon health?"), tr("Every addon's request history is forgotten, and health starts again from the next request."), "Clear") {
                     tracker.clear()
-                    clearArmed = false
-                } else {
-                    clearArmed = true
                 }
             })
         }
@@ -173,6 +170,7 @@ fun CatalogOrderDialog(state: AppState, onDismiss: () -> Unit) {
     val catalogs = state.rows.filter { it.filter == null }.distinctBy { it.ordered.tvKey }
     val ordered = HomeCatalogOrder.ordered(catalogs, settings, { it.key }, { it.ordered.tvKey })
     val all = catalogs.map { it.ordered }
+    val confirm = rememberConfirm()
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
@@ -208,6 +206,12 @@ fun CatalogOrderDialog(state: AppState, onDismiss: () -> Unit) {
             }
         },
         confirmButton = { PrimaryButton("Done", icon = null, onClick = onDismiss) },
-        dismissButton = { SecondaryButton("Reset order", onClick = { state.updateSettings(HomeCatalogOrder::reset) }) }
+        dismissButton = {
+            SecondaryButton("Reset order", onClick = {
+                confirm.ask(tr("Reset the catalog order?"), tr("Catalogs go back to their addons' order, and none stays pinned."), "Reset") {
+                    state.updateSettings(HomeCatalogOrder::reset)
+                }
+            })
+        }
     )
 }

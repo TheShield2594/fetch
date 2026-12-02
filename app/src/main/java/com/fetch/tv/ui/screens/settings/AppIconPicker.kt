@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -31,8 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -90,7 +87,6 @@ internal fun AppIconPickerDialog(
                         AppIconOptionCard(
                             option = option,
                             selected = state.selected == option,
-                            enabled = state.pending == null,
                             onClick = { onSelected(option) },
                             modifier = Modifier
                                 .weight(1f)
@@ -110,70 +106,16 @@ internal fun AppIconPickerDialog(
 }
 
 @Composable
-internal fun AppIconChangeConfirmationDialog(
-    option: AppIconOption,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    // Confirming closes the app, so the safe choice, Cancel, takes the initial focus (#887).
-    val cancelFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        cancelFocusRequester.requestFocusAfterFrames()
-    }
-
-    FetchDialog(
-        onDismiss = onDismiss,
-        title = stringResource(R.string.appearance_app_icon_confirmation_title),
-        subtitle = stringResource(
-            R.string.appearance_app_icon_confirmation_message,
-            option.localizedName()
-        ),
-        suppressFirstKeyUp = false
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
-        ) {
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(cancelFocusRequester),
-                colors = ButtonDefaults.colors(
-                    containerColor = FetchTheme.colors.BackgroundCard,
-                    contentColor = FetchTheme.colors.TextPrimary
-                )
-            ) {
-                Text(stringResource(R.string.action_cancel))
-            }
-            Button(
-                onClick = onConfirm,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.colors(
-                    containerColor = FetchTheme.colors.BackgroundCard,
-                    contentColor = FetchTheme.colors.TextPrimary
-                )
-            ) {
-                // Says what it does: the system "OK" hid that this closes the app.
-                Text(stringResource(R.string.appearance_app_icon_confirmation_action))
-            }
-        }
-    }
-}
-
-@Composable
 private fun AppIconOptionCard(
     option: AppIconOption,
     selected: Boolean,
-    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(FetchTheme.radii.md)
     Card(
-        onClick = { if (enabled) onClick() },
-        modifier = modifier.alpha(if (enabled) 1f else 0.55f),
+        onClick = onClick,
+        modifier = modifier,
         colors = CardDefaults.colors(
             containerColor = FetchTheme.colors.BackgroundCard,
             focusedContainerColor = FetchTheme.colors.FocusBackground

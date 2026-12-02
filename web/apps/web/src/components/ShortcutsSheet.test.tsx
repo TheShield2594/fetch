@@ -9,7 +9,7 @@ describe("ShortcutsSheet", () => {
     render(<ShortcutsSheet />);
     expect(screen.queryByRole("dialog")).toBeNull();
     await user.keyboard("?");
-    expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
     expect(screen.getByText("Mark watched")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();

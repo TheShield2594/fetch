@@ -1,5 +1,5 @@
 import "./sentry";
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
@@ -8,7 +8,6 @@ import { UpdatePrompt } from "./components/UpdatePrompt";
 import { watchDisplayMode } from "./utils/displayMode";
 import { preconnectToApi } from "./utils/preconnect";
 import { migrateLegacySession, runtimeConfig } from "./api";
-import { SharedListPage } from "./pages/SharedListPage";
 import { sharedListFromPath } from "./utils/shareLinks";
 import "./index.css";
 // The front page's styles ship with the app's own: index.html paints the front
@@ -27,13 +26,17 @@ preconnectToApi(runtimeConfig.getApiBase());
 // page instead of the app: nothing that asks who is signed in, picks a profile
 // or sends them to the sign-in screen.
 const sharedList = sharedListFromPath(window.location.pathname);
+// Its own chunk: only a shared list's link draws it, so the app's cold start doesn't carry it.
+const SharedListPage = lazy(() => import("./pages/SharedListPage").then((m) => ({ default: m.SharedListPage })));
 
 const render = () =>
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <ErrorBoundary>
         {sharedList ? (
-          <SharedListPage listId={sharedList.listId} shareKey={sharedList.key} />
+          <Suspense fallback={null}>
+            <SharedListPage listId={sharedList.listId} shareKey={sharedList.key} />
+          </Suspense>
         ) : (
           <>
             <BrowserRouter>

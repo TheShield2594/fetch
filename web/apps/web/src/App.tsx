@@ -10,7 +10,6 @@ import { BrandMark } from "./components/BrandMark";
 import { CardFocusRing } from "./components/CardFocusRing";
 import { installCardShortcuts } from "./utils/cardShortcuts";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
-import { InstallBanner } from "./components/InstallBanner";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { OfflineBanner } from "./components/OfflineBanner";
 import { PhoneSettingsButton } from "./components/PhoneSettingsButton";
@@ -58,6 +57,8 @@ const SHORTCUT_HINT = paletteShortcutHint();
 //
 // The loaders come from routePrefetch so a nav link can warm the very same chunk
 // on hover, before the click that renders it.
+// Shows only until the app is installed or the offer dismissed: off the cold start.
+const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
 const ProfileSwitcher = lazy(() => loadProfileSwitcher().then((m) => ({ default: m.ProfileSwitcher })));
 const SetupWizard = lazy(() => loadSetupWizard().then((m) => ({ default: m.SetupWizard })));
 // The signed-out front page: only strangers and signed-out friends load it.
@@ -605,7 +606,9 @@ function AppShell({
       >
         <div className="safe-pr mx-auto max-w-[1400px] [--gutter-r:1.25rem] sm:pl-6 sm:[--gutter-r:1.5rem]">
           <OfflineBanner />
-          <InstallBanner />
+          <Suspense fallback={null}>
+            <InstallBanner />
+          </Suspense>
           {/* Keyed on the pathname so the entrance replays once per navigation.
               The key also remounts the outgoing page, which `<Routes>` does on a
               route change anyway — this only extends it to a same-element route

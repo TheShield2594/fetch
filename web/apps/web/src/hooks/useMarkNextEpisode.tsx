@@ -2,7 +2,7 @@ import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, runtimeConfig, type SeriesProgress } from "../api";
 import { useToast } from "./useToast";
-import { WatchDateModal } from "../components/media-detail/WatchDateModal";
+import { WatchDateModal } from "../components/media-detail/LazyWatchDateModal";
 import type { WatchWhen } from "../components/media-detail/detailPanelUtils";
 import { loadEpisodeAirDate } from "../utils/releaseDates";
 

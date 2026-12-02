@@ -227,7 +227,7 @@ describe("the profile in the shell", () => {
     const user = userEvent.setup();
     renderAt("/");
     await user.click(await headerTrigger());
-    const menu = screen.getByRole("dialog", { name: "Profile" });
+    const menu = await screen.findByRole("dialog", { name: "Profile" });
 
     await user.click(within(menu).getByRole("radio", { name: "Glass" }));
 

@@ -3,7 +3,7 @@ import { Check, Film, Radio, X } from "lucide-react";
 import { Poster } from "../Poster";
 import { parseSizedTmdbImage, tmdbImageAtWidth } from "../../poster-widths";
 import { api, type CheckIn, markWatchStateStale, OfflineWriteQueuedError, type SearchResult, type TrendingMeta, type WatchEvent, type WatchProviders } from "../../api";
-import { WatchDateModal } from "./WatchDateModal";
+import { WatchDateModal } from "./LazyWatchDateModal";
 import { CheckInModal } from "./CheckInModal";
 import { ExternalRatings, StarRating } from "./RatingsSection";
 import { MdbListRatings, useMdbListRatings } from "./MdbListRatings";

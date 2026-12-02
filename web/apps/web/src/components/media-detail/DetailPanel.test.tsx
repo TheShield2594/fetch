@@ -340,7 +340,7 @@ describe("DetailPanel actions", () => {
     // Season 1 is finished, so the next one up is the start of season 2.
     await user.click(await screen.findByRole("button", { name: "Mark S2 E1 watched" }));
 
-    const season = screen.getByLabelText("Season") as HTMLSelectElement;
+    const season = (await screen.findByLabelText("Season")) as HTMLSelectElement;
     const episode = screen.getByLabelText("Episode") as HTMLSelectElement;
     expect(season.value).toBe("2");
     expect(within(season).getAllByRole("option").map((o) => o.textContent)).toEqual(["Season 1", "Season 2"]);

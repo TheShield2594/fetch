@@ -1,5 +1,5 @@
 import { userMessage } from "../utils/userMessage";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHorizontalScroll } from "../components/carousel-utils";
 import { ScrollArrows } from "../components/ScrollArrows";
 import { Link, useSearchParams } from "react-router";
@@ -32,14 +32,13 @@ import { SegmentedControl, type SegmentedOption } from "../components/SegmentedC
 import { SelectField } from "../components/SelectField";
 import { SECTION_TITLE } from "../components/typography";
 import { EmptyState } from "../components/EmptyState";
-import { ShelfStarter } from "../components/ShelfStarter";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { FinishSetupCard } from "../components/setup/FinishSetupCard";
 import { useCachedState } from "../hooks/useCachedState";
 import { allFresh, invalidate } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { useMarkNextEpisode } from "../hooks/useMarkNextEpisode";
-import { WatchDateModal } from "../components/media-detail/WatchDateModal";
+import { WatchDateModal } from "../components/media-detail/LazyWatchDateModal";
 import type { WatchWhen } from "../components/media-detail/detailPanelUtils";
 import { loadEpisodeAirDate, loadMovieReleaseDate } from "../utils/releaseDates";
 import { loadErrorMessage } from "../utils/loadError";
@@ -67,6 +66,9 @@ import {
 import { PosterGrid } from "../components/PosterGrid";
 import { useWindowedGrid } from "../hooks/useWindowedGrid";
 import { PosterCard, PosterCardSkeleton } from "../components/PosterCard";
+
+// Only an empty shelf draws it, so it stays off the cold start.
+const ShelfStarter = lazy(() => import("../components/ShelfStarter").then((m) => ({ default: m.ShelfStarter })));
 
 /*
  * The Shelf.
@@ -962,6 +964,7 @@ export function ShelfPage() {
         // Artwork first: this week's trending titles, each one tap from the
         // watchlist. Without a TMDB key there is none to show, and the plain
         // empty state says what to do instead.
+        <Suspense fallback={<ShelfSkeleton />}>
         <ShelfStarter
           onDone={() => {
             setStarterHeld(false);
@@ -999,6 +1002,7 @@ export function ShelfPage() {
             </p>
           }
         />
+        </Suspense>
       ) : loading && shelf.length === 0 && inProgress.length === 0 && continueWatching.length === 0 ? (
         <ShelfSkeleton />
       ) : (

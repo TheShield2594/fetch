@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
-import { Loader2, AlertCircle, Unplug, Bell, BellOff } from "lucide-react";
+import { AlertCircle, Unplug, Bell, BellOff } from "lucide-react";
 import {
   getNotificationPermission,
   getPushAvailability,
@@ -114,7 +115,7 @@ export function PushSettings() {
   }
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Checking notification status…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking notification status…</div>;
   }
 
   // Blocked at the browser level. Enabling cannot work and pressing the button
@@ -154,7 +155,7 @@ export function PushSettings() {
           className={subscribed ? "btn-secondary hover:bg-danger/15 hover:text-danger" : "btn-primary"}
         >
           {busy ? (
-            <><Loader2 size={16} className="animate-spin" /> {subscribed ? "Disabling…" : "Enabling…"}</>
+            <><DotSpinner size={16} /> {subscribed ? "Disabling…" : "Enabling…"}</>
           ) : subscribed ? (
             <><Unplug size={16} /> Disable Notifications</>
           ) : (

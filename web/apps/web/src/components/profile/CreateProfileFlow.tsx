@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
-import { AlertCircle, ArrowRight, Check, Loader2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, ArrowRight, Check } from "lucide-react";
 import { isValidPinFormat, MAX_PIN_LENGTH, MIN_PIN_LENGTH, PIN_FORMAT_ERROR } from "@fetch/shared/pin";
 import { api, type Profile, runtimeConfig } from "../../api";
 import { SECTION_TITLE } from "../typography";
@@ -177,7 +178,7 @@ export function CreateProfileFlow({
             {currentProfileName ? `Stay as ${currentProfileName}` : "Not now"}
           </button>
           <button type="button" onClick={() => void switchNow()} disabled={entering} className="btn-primary btn-lg flex-1">
-            {entering ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={16} />} Switch to {created.name}
+            {entering ? <DotSpinner size={16} /> : <ArrowRight size={16} />} Switch to {created.name}
           </button>
         </div>
       </div>
@@ -270,7 +271,7 @@ export function CreateProfileFlow({
           </button>
         )}
         <button type="submit" disabled={creating || !name.trim()} className="btn-primary btn-lg flex-1">
-          {creating ? <><Loader2 size={16} className="animate-spin" /> Creating…</> : <>Create <ArrowRight size={16} /></>}
+          {creating ? <><DotSpinner size={16} /> Creating…</> : <>Create <ArrowRight size={16} /></>}
         </button>
       </div>
     </form>

@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, Loader2, Lock, Plus, RotateCw, X } from "lucide-react";
+import { DotSpinner } from "../components/DotSpinner";
+import { AlertCircle, ArrowLeft, Lock, Plus, RotateCw, X } from "lucide-react";
 import { api, ApiError, type Profile, runtimeConfig } from "../api";
 import { BrandLockup, BrandMark, BrandWordmark } from "../components/BrandMark";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -234,7 +235,7 @@ function PinPrompt({
           <ArrowLeft size={16} /> Back
         </button>
         <button type="submit" disabled={verifying || locked || !pin.trim()} className="btn-primary btn-lg flex-1">
-          {verifying ? <Loader2 size={16} className="animate-spin" /> : null} Unlock
+          {verifying ? <DotSpinner size={16} /> : null} Unlock
         </button>
       </div>
     </form>
@@ -306,7 +307,7 @@ function ProfilePicker({
                   )}
                   {pending === profile.id && (
                     <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40">
-                      <Loader2 size={28} className="animate-spin text-white" />
+                      <DotSpinner size={28} className="text-white" />
                     </span>
                   )}
                 </span>
@@ -440,7 +441,7 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
       <Shell onClose={onClose} onExiting={cancelFlows}>
         <Heading className="sr-only">Profiles</Heading>
         <div className="flex items-center justify-center gap-2 py-6 text-sm" style={{ color: "var(--text-mute)" }}>
-          <Loader2 size={16} className="animate-spin" /> Loading profiles…
+          <DotSpinner size={16} /> Loading profiles…
         </div>
       </Shell>
     );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, ExternalLink, Loader2, RefreshCw, Unplug } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, ExternalLink, RefreshCw, Unplug } from "lucide-react";
 import { api, type TrackerSyncSummary } from "../../api";
 import { StatusBadge } from "./StatusBadge";
 
@@ -143,7 +144,7 @@ export function TrackerSignInSettings({
   if (!status && !error) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -178,7 +179,7 @@ export function TrackerSignInSettings({
             {status.pending.userCode}
           </p>
           <p className="flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
-            <Loader2 size={12} className="animate-spin" /> Waiting for you to enter it…
+            <DotSpinner size={12} /> Waiting for you to enter it…
           </p>
         </div>
       )}
@@ -194,7 +195,7 @@ export function TrackerSignInSettings({
         {status?.connected ? (
           <>
             <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void sync(false)}>
-              {busy === "sync" ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Sync now
+              {busy === "sync" ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Sync now
             </button>
             <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void sync(true)}>
               Import everything again
@@ -210,7 +211,7 @@ export function TrackerSignInSettings({
             disabled={busy !== null || !status?.configured}
             onClick={() => void connect()}
           >
-            {busy === "connect" ? <Loader2 size={16} className="animate-spin" /> : null}
+            {busy === "connect" ? <DotSpinner size={16} /> : null}
             {status?.pending ? "Get a new code" : `Connect ${name}`}
           </button>
         )}

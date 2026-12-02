@@ -1,5 +1,6 @@
 import { type ReactNode, useContext } from "react";
-import { Loader2, RotateCw, Users } from "lucide-react";
+import { DotSpinner } from "./DotSpinner";
+import { RotateCw, Users } from "lucide-react";
 import { ProfileContext, useIsKidsProfile, useProfile } from "../hooks/useProfile";
 import { EmptyState } from "./EmptyState";
 import { PageFrame } from "./PageFrame";
@@ -48,7 +49,7 @@ export function KidsGate({
           </EmptyState>
         ) : (
           <p role="status" className="flex items-center justify-center gap-2 py-16 text-sm" style={{ color: "var(--text-mute)" }}>
-            <Loader2 size={16} className="animate-spin" /> Loading…
+            <DotSpinner size={16} /> Loading…
           </p>
         )}
       </PageFrame>

@@ -1,3 +1,4 @@
+import { DotSpinner } from "../components/DotSpinner";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
@@ -282,11 +283,9 @@ function AddItemModal({
               subtitle={<>{r.year ?? "Unknown"} &middot; {r.type}</>}
               trailing={
                 pending ? (
-                  <span
-                    role="status"
-                    aria-label={`Adding ${r.name}`}
-                    className="h-4 w-4 flex-none animate-spin rounded-full border-2 border-accent-500 border-t-transparent"
-                  />
+                  <span role="status" aria-label={`Adding ${r.name}`} className="flex flex-none" style={{ color: "var(--text-mute)" }}>
+                    <DotSpinner size={16} />
+                  </span>
                 ) : already ? (
                   <span className="flex flex-none items-center gap-1 text-2xs font-semibold" style={{ color: "var(--text-mute)" }}>
                     <Check className="h-4 w-4 text-success" />

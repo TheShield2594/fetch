@@ -2170,6 +2170,30 @@ html.vt-title-open .overlay-sheet {
  * here". The resting tint is --text, not a grey, so it belongs to whichever
  * of the six themes is live.
  */
+/* DotSpinner: one lit dot walking a ring of eight (components/DotSpinner.tsx).
+   A step is a tenth of the base duration, so the ring takes 8 × 96ms. */
+.dot-spinner circle {
+  fill: currentColor;
+  opacity: 0.2;
+  animation: dot-spinner-step calc(var(--duration-base) * 3.2) steps(1, end) infinite;
+  animation-delay: calc(var(--dot-step, 0) * var(--duration-base) * 0.4 - var(--duration-base) * 3.2);
+}
+.dot-spinner .dot-spinner-hub {
+  animation: none;
+  opacity: 0.2;
+}
+@keyframes dot-spinner-step {
+  0% { opacity: 1; }
+  12.5% { opacity: 0.55; }
+  25% { opacity: 0.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot-spinner circle {
+    animation: none;
+    opacity: 0.55;
+  }
+}
+
 .fetch-loader circle {
   fill: var(--text);
   opacity: 0.16;

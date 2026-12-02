@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
-import { Link, Loader2, Check, AlertCircle, Unplug } from "lucide-react";
+import { Link, Check, AlertCircle, Unplug } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 // The server's counters, in the order they read best as a summary. Anything the
@@ -121,7 +122,7 @@ export function TraktSettings() {
   };
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Checking Trakt status…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking Trakt status…</div>;
   }
 
   return (
@@ -164,7 +165,7 @@ export function TraktSettings() {
               disabled={importing}
               className="btn-primary"
             >
-              {importing ? <><Loader2 size={16} className="animate-spin" /> Importing…</> : "Run full import"}
+              {importing ? <><DotSpinner size={16} /> Importing…</> : "Run full import"}
             </button>
             <button
               type="button"

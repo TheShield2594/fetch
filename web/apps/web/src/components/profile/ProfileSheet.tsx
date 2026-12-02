@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { AlertCircle, Check, Loader2, Lock, Trash2, Unlock, X } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Lock, Trash2, Unlock, X } from "lucide-react";
 import { isValidPinFormat, MAX_PIN_LENGTH, MIN_PIN_LENGTH, PIN_FORMAT_ERROR } from "@fetch/shared/pin";
 import {
   api,
@@ -499,7 +500,7 @@ function PinSection({
               disabled={saving || (mode === "set" && (pin.length < MIN_PIN_LENGTH || confirm.length !== pin.length))}
               className={mode === "remove" ? "btn-danger btn-sm" : "btn-primary btn-sm"}
             >
-              {saving ? <Loader2 size={14} className="animate-spin" /> : mode === "remove" ? <Unlock size={14} /> : <Check size={14} />}
+              {saving ? <DotSpinner size={14} /> : mode === "remove" ? <Unlock size={14} /> : <Check size={14} />}
               {mode === "remove" ? "Remove PIN" : "Save PIN"}
             </button>
             <button type="button" onClick={reset} className="btn-secondary btn-sm">Cancel</button>
@@ -617,7 +618,7 @@ function DeleteSection({
         <div role="alertdialog" aria-label={`Delete ${profile.name}?`} className="space-y-3 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)" }}>
           {!summary && !failed ? (
             <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-              <Loader2 size={14} className="animate-spin" /> Checking what {profile.name} holds…
+              <DotSpinner size={14} /> Checking what {profile.name} holds…
             </p>
           ) : (
             <p className="text-sm" style={{ color: "var(--text)" }}>
@@ -655,7 +656,7 @@ function DeleteSection({
               disabled={deleting || (!summary && !failed) || (askPin && !pin.trim())}
               className="btn-danger btn-sm"
             >
-              {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Delete permanently
+              {deleting ? <DotSpinner size={14} /> : <Trash2 size={14} />} Delete permanently
             </button>
             {/* Not while the delete is out: it can't be called back, and a
                 review that closed would say it had been. */}
@@ -1108,7 +1109,7 @@ export function ProfileSheet({
           {error && <p id={errorId} role="alert" className="flex items-start gap-1.5 text-sm text-danger"><AlertCircle size={15} className="mt-0.5 flex-none" /> {error}</p>}
           <div className="flex gap-2">
             <button type="button" onClick={() => void save()} disabled={saving || !dirty || bedtimeEmpty} className="btn-primary">
-              {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Save changes
+              {saving ? <DotSpinner size={15} /> : <Check size={15} />} Save changes
             </button>
             <button type="button" onClick={requestClose} className="btn-secondary">Cancel</button>
           </div>

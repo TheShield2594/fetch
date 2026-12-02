@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
-import { AlertCircle, ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
 import { api, type MediaServer, type MediaServerLibrary, type MediaServerSyncSummary, type PlexLink } from "../../api";
 
 const PROVIDER_NAMES: Record<MediaServer["provider"], string> = { plex: "Plex", jellyfin: "Jellyfin", emby: "Emby" };
@@ -78,7 +79,7 @@ function PasswordSignIn({ provider, onSignedIn }: { provider: "jellyfin" | "emby
         </p>
       )}
       <button type="submit" className="btn-secondary" disabled={busy || !address.trim() || !username.trim()}>
-        {busy ? <Loader2 size={16} className="animate-spin" /> : null} Sign in to {name}
+        {busy ? <DotSpinner size={16} /> : null} Sign in to {name}
       </button>
     </form>
   );
@@ -127,7 +128,7 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
               })
             }
           >
-            {busy === "sync" ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+            {busy === "sync" ? <DotSpinner size={16} /> : <RefreshCw size={16} />}
           </button>
           <button
             type="button"
@@ -290,7 +291,7 @@ export function MediaServersSettings() {
   if (!servers && !error) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -332,12 +333,12 @@ export function MediaServersSettings() {
               {plexLink.code}
             </p>
             <p className="flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
-              <Loader2 size={12} className="animate-spin" /> Waiting for you to enter it…
+              <DotSpinner size={12} /> Waiting for you to enter it…
             </p>
           </div>
         ) : (
           <button type="button" className="btn-secondary" disabled={starting} onClick={() => void startPlex()}>
-            {starting ? <Loader2 size={16} className="animate-spin" /> : null} Sign in to Plex
+            {starting ? <DotSpinner size={16} /> : null} Sign in to Plex
           </button>
         )}
       </div>

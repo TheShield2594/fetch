@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { DotSpinner } from "../components/DotSpinner";
 import { Poster } from "../components/Poster";
 import { PosterGrid } from "../components/PosterGrid";
 import { PAGE_TITLE } from "../components/typography";
@@ -61,7 +61,7 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
     <main className="mx-auto min-h-dvh w-full max-w-[1400px] px-5 py-8 sm:px-8" style={{ color: "var(--text)" }}>
       {state.status === "loading" && (
         <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-          <Loader2 size={16} className="animate-spin" /> Loading the list…
+          <DotSpinner size={16} /> Loading the list…
         </p>
       )}
 

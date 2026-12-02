@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { AlertCircle, Check, Loader2, LogOut, Pencil, Tv, X } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, LogOut, Pencil, Tv, X } from "lucide-react";
 import { api, ApiError, type Device } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
 import { useToast } from "../../hooks/useToast";
@@ -95,7 +96,7 @@ export function PairingCodeForm({
           disabled={saving || !isCompleteCode(code)}
           className={`btn-primary btn-sm w-full sm:w-auto sm:flex-none ${COARSE_TARGET}`}
         >
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Sign in TV
+          {saving ? <DotSpinner size={14} /> : <Check size={14} />} Sign in TV
         </button>
       </div>
       {error && (
@@ -228,7 +229,7 @@ function DeviceRow({
               style={INPUT_STYLE}
             />
             <button type="submit" disabled={renaming || !draftName.trim()} aria-label="Save name" className="btn-secondary btn-sm flex-none">
-              {renaming ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              {renaming ? <DotSpinner size={14} /> : <Check size={14} />}
             </button>
             <button
               type="button"
@@ -363,7 +364,7 @@ export function DevicesSettings() {
     <div className="space-y-4">
       {loading ? (
         <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-          <Loader2 size={16} className="animate-spin" /> Loading devices…
+          <DotSpinner size={16} /> Loading devices…
         </div>
       ) : error ? (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>

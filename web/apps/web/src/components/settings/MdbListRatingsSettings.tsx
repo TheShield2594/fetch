@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { AlertCircle, Check, Eye, EyeOff, Loader2, RotateCcw, Unplug } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Eye, EyeOff, RotateCcw, Unplug } from "lucide-react";
 import {
   MDBLIST_RATING_LABELS,
   readMdbListRatingSettings,
@@ -75,7 +76,7 @@ function ApiKeyForm() {
   if (!status && !error) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Checking the MDBList key…
+        <DotSpinner size={16} /> Checking the MDBList key…
       </div>
     );
   }
@@ -145,7 +146,7 @@ function ApiKeyForm() {
               </>
             ) : saving ? (
               <>
-                <Loader2 size={16} className="animate-spin" /> Checking…
+                <DotSpinner size={16} /> Checking…
               </>
             ) : (
               "Save API key"
@@ -240,7 +241,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading rating settings…
+        <DotSpinner size={16} /> Loading rating settings…
       </div>
     );
   }
@@ -309,7 +310,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
-          {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Save rating settings
+          {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save rating settings
         </button>
         {dirty && (
           <button type="button" onClick={reload} disabled={saving} className="btn-secondary disabled:opacity-50">

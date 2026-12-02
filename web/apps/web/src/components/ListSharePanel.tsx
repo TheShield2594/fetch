@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link2, Loader2, RefreshCw, X } from "lucide-react";
+import { DotSpinner } from "./DotSpinner";
+import { Link2, RefreshCw, X } from "lucide-react";
 import { api, type CatalogList } from "../api";
 import type { ShowToast } from "../hooks/useToast";
 import { sharedListPageUrl } from "../utils/shareLinks";
@@ -65,7 +66,7 @@ export function ListSharePanel({
               onClick={() => void run("share", "New link made. The old one no longer works.")}
               className="btn-secondary"
             >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Replace link
+              {busy ? <DotSpinner className="h-4 w-4 " /> : <RefreshCw className="h-4 w-4" />} Replace link
             </button>
             <button type="button" disabled={busy} onClick={() => void run("unshare", "Stopped sharing")} className="btn-secondary">
               <X className="h-4 w-4" /> Stop sharing
@@ -76,7 +77,7 @@ export function ListSharePanel({
         <>
           <p>Make a read-only link to send to someone who doesn't have an account here.</p>
           <button type="button" disabled={busy} onClick={() => void run("share", "Link made")} className="btn-secondary">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />} Make a share link
+            {busy ? <DotSpinner className="h-4 w-4 " /> : <Link2 className="h-4 w-4" />} Make a share link
           </button>
         </>
       )}

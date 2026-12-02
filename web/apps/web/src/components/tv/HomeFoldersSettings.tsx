@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlertCircle, Eye, FolderPlus, Loader2, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Eye, FolderPlus, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
 import {
   api,
   type CatalogList,
@@ -566,7 +567,7 @@ function SourceBuilder({
               style={inputStyle}
             />
             <button type="button" onClick={() => void loadManifest()} disabled={!manifestUrl.trim() || loadingManifest} className="btn-secondary btn-sm flex-none">
-              {loadingManifest ? <Loader2 size={14} className="animate-spin" /> : null} Load
+              {loadingManifest ? <DotSpinner size={14} /> : null} Load
             </button>
           </div>
           {manifestError && <p role="alert" className="text-xs text-danger">{manifestError}</p>}
@@ -1014,7 +1015,7 @@ export function HomeFoldersSettings() {
           <RotateCcw size={14} /> Discard
         </button>
         <button type="button" onClick={() => void save()} disabled={!dirty || saving} className="btn-primary btn-sm">
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save
+          {saving ? <DotSpinner size={14} /> : <Save size={14} />} Save
         </button>
       </div>
     </div>

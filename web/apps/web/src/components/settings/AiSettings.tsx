@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Loader2, Check, AlertCircle, Clock, ChevronDown } from "lucide-react";
+import { Check, AlertCircle, Clock, ChevronDown } from "lucide-react";
 import { timeAgo } from "../../utils/timeAgo";
 import { StatusBadge } from "./StatusBadge";
 import { SelectField } from "../SelectField";
@@ -334,7 +335,7 @@ export function AiSettings() {
         className="flex items-center gap-2 text-sm"
         style={{ color: "var(--text-dim)" }}
       >
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -648,7 +649,7 @@ export function AiSettings() {
         >
           {testing ? (
             <>
-              <Loader2 size={14} className="animate-spin" /> Testing…
+              <DotSpinner size={14} /> Testing…
             </>
           ) : (
             "Test Connection"
@@ -670,7 +671,7 @@ export function AiSettings() {
             </>
           ) : saving ? (
             <>
-              <Loader2 size={14} className="animate-spin" /> Saving…
+              <DotSpinner size={14} /> Saving…
             </>
           ) : (
             "Save Config"
@@ -689,7 +690,7 @@ export function AiSettings() {
           >
             {removing ? (
               <>
-                <Loader2 size={14} className="animate-spin" /> Removing…
+                <DotSpinner size={14} /> Removing…
               </>
             ) : (
               "Remove"

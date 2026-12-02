@@ -1,6 +1,7 @@
+import { DotSpinner } from "./DotSpinner";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Bookmark, BookmarkCheck, Check, RotateCw, Star } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, Star } from "lucide-react";
 import { api, OfflineWriteQueuedError, runtimeConfig, type MediaType } from "../api";
 import { type ListMembership, type ListRef, useListMembership } from "../hooks/useListMembership";
 import { useToast } from "../hooks/useToast";
@@ -220,7 +221,7 @@ export function useCardActions(config: CardActionsConfig | null): {
           style={DISC_STYLE}
         >
           {watchlistBusy ? (
-            <RotateCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+            <DotSpinner size={14} />
           ) : watchlist.member ? (
             <BookmarkCheck aria-hidden="true" className="h-3.5 w-3.5" />
           ) : (
@@ -238,7 +239,7 @@ export function useCardActions(config: CardActionsConfig | null): {
         style={DISC_STYLE}
       >
         {markingNext ? (
-          <RotateCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+          <DotSpinner size={14} />
         ) : (
           <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.75} />
         )}

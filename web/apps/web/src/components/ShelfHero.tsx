@@ -1,5 +1,6 @@
+import { DotSpinner } from "./DotSpinner";
 import type { ReactNode } from "react";
-import { Check, Info, Play, RotateCw, X } from "lucide-react";
+import { Check, Info, Play, X } from "lucide-react";
 import { Poster } from "./Poster";
 import { DotNumber } from "./DotNumber";
 import { ProgressRuler } from "./ProgressRuler";
@@ -143,7 +144,7 @@ export function ShelfHero({
               style={PRIMARY_STYLE}
             >
               {busy ? (
-                <RotateCw aria-hidden="true" className="h-4 w-4 animate-spin" />
+                <DotSpinner size={16} />
               ) : action.icon === "check" ? (
                 <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.5} />
               ) : (

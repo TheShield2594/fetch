@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Loader2, Timer } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertTriangle, Timer } from "lucide-react";
 import { api, type JobFailure, type JobRun } from "../../api";
 import { StatusBadge } from "./StatusBadge";
 import { timeAgo } from "../../utils/timeAgo";
@@ -56,7 +57,7 @@ export function JobStatusSettings() {
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Checking background job status…
+        <DotSpinner size={16} /> Checking background job status…
       </div>
     );
   }

@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api, type ExportPayload, type ExternalImportFormat } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { useProfile } from "../../hooks/useProfile";
-import { Loader2, Check, AlertCircle, Download, Eraser, Upload } from "lucide-react";
+import { Check, AlertCircle, Download, Eraser, Upload } from "lucide-react";
 import { SelectField } from "../SelectField";
 import { ConfirmReview } from "../ConfirmReview";
 import { downloadProfileExport } from "../../utils/exportDownload";
@@ -373,7 +374,7 @@ export function DataSettings() {
           disabled={syncing}
           className="btn-primary"
         >
-          {syncing ? <><Loader2 size={16} className="animate-spin" /> Syncing…</> : "Sync all metadata"}
+          {syncing ? <><DotSpinner size={16} /> Syncing…</> : "Sync all metadata"}
         </button>
         {result && <p className="flex items-center gap-2 text-sm text-success"><Check size={16} /> {result}</p>}
         {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
@@ -397,7 +398,7 @@ export function DataSettings() {
           disabled={exporting}
           className="btn-secondary"
         >
-          {exporting ? <><Loader2 size={16} className="animate-spin" /> Exporting…</> : <><Download size={16} /> Download export</>}
+          {exporting ? <><DotSpinner size={16} /> Exporting…</> : <><Download size={16} /> Download export</>}
         </button>
       </div>
 

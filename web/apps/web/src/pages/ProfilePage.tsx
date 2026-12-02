@@ -1,7 +1,8 @@
 import { plural } from "../utils/plural";
+import { DotSpinner } from "../components/DotSpinner";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { BarChart3, Bell, ChevronRight, Download, List as ListIcon, Loader2, Pencil, Users } from "lucide-react";
+import { BarChart3, Bell, ChevronRight, Download, List as ListIcon, Pencil, Users } from "lucide-react";
 import {
   api,
   type CatalogList,
@@ -118,7 +119,7 @@ export function ProfilePage() {
       <PageFrame>
         <h1 className="sr-only">Profile</h1>
         <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-          <Loader2 size={16} className="animate-spin" /> Loading profile…
+          <DotSpinner size={16} /> Loading profile…
         </p>
       </PageFrame>
     );
@@ -269,7 +270,7 @@ export function ProfilePage() {
                 <Bell size={14} /> Notifications for {profile.name}
               </Link>
               <button type="button" onClick={() => void exportNow()} disabled={exporting} className="btn-secondary btn-sm">
-                {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Export {profile.name}&apos;s data
+                {exporting ? <DotSpinner size={14} /> : <Download size={14} />} Export {profile.name}&apos;s data
               </button>
             </div>
             <p className="text-xs" style={{ color: "var(--text-mute)" }}>

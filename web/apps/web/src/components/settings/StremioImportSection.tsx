@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, ExternalLink, Loader2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, ExternalLink } from "lucide-react";
 import { api, type StremioImportState } from "../../api";
 
 const POLL_MS = 3000;
@@ -106,7 +107,7 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
             {state.code}
           </p>
           <p className="flex items-center gap-2 text-sm" role="status" style={{ color: "var(--text-dim)" }}>
-            <Loader2 size={14} className="animate-spin" /> Waiting for approval…
+            <DotSpinner size={14} /> Waiting for approval…
           </p>
           <button type="button" onClick={() => void cancel()} className="btn-secondary">
             Cancel
@@ -117,7 +118,7 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
       {state.state === "importing" && (
         <div className="space-y-2">
           <p className="flex items-center gap-2 text-sm" role="status" style={{ color: "var(--text-dim)" }}>
-            <Loader2 size={14} className="animate-spin" /> Importing your Stremio library…
+            <DotSpinner size={14} /> Importing your Stremio library…
           </p>
           {/* The import runs on the server and can't be cancelled once under
               way; while it can't be reached, this asks again now instead of
@@ -153,7 +154,7 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
 
       {!active && (
         <button type="button" onClick={() => void start()} disabled={busy} className="btn-secondary">
-          {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+          {busy ? <DotSpinner size={16} /> : null}
           {state.state === "idle" ? "Import from Stremio" : "Start again"}
         </button>
       )}

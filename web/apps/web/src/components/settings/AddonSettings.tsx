@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api, ApiError, runtimeConfig } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import type { AddonCatalogOption } from "../../api";
-import { Loader2, Check, AlertCircle, Copy, ExternalLink, Sparkles, RefreshCw, KeyRound } from "lucide-react";
+import { Check, AlertCircle, Copy, ExternalLink, Sparkles, RefreshCw, KeyRound } from "lucide-react";
 import { ConfirmReview } from "../ConfirmReview";
 import { KICKER } from "../typography";
 import { ownAddonManifestUrl } from "../../utils/ownAddon";
@@ -280,7 +281,7 @@ export function AddonSettings() {
   };
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}><Loader2 size={16} className="animate-spin" /> Loading configuration…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}><DotSpinner size={16} /> Loading configuration…</div>;
   }
 
   if (loadError) {
@@ -316,7 +317,7 @@ export function AddonSettings() {
             Couldn't load profile details, so this can't say which profile the URL belongs to. Each profile has its own URL.
           </span>
           <button type="button" onClick={() => void retryProfiles()} disabled={retryingProfiles} className="btn-secondary btn-sm">
-            {retryingProfiles ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Retry
+            {retryingProfiles ? <DotSpinner size={14} /> : <RefreshCw size={14} />} Retry
           </button>
         </div>
       )}
@@ -389,7 +390,7 @@ export function AddonSettings() {
         disabled={saving}
         className={`btn-primary ${saved ? "btn-saved" : ""}`}
       >
-        {saved ? <><Check size={16} /> Saved</> : saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : "Save configuration"}
+        {saved ? <><Check size={16} /> Saved</> : saving ? <><DotSpinner size={16} /> Saving…</> : "Save configuration"}
       </button>
       {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
     </div>

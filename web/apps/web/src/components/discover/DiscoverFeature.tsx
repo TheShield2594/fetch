@@ -1,4 +1,5 @@
-import { Bookmark, BookmarkCheck, RotateCw } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { Bookmark, BookmarkCheck } from "lucide-react";
 import { DISPLAY_TITLE } from "../typography";
 import type { TrendingMeta } from "../../api";
 import { Poster } from "../Poster";
@@ -109,7 +110,7 @@ export function DiscoverFeature({
             style={{ background: "var(--on-art)", color: "var(--on-art-ink)" }}
           >
             {watchlist.state === "busy" ? (
-              <RotateCw aria-hidden="true" className="h-4 w-4 animate-spin" />
+              <DotSpinner size={16} />
             ) : watchlist.state === "added" ? (
               <BookmarkCheck aria-hidden="true" className="h-4 w-4" />
             ) : (

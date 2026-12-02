@@ -1,3 +1,4 @@
+import { DotSpinner } from "./DotSpinner";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, ListPlus, Plus } from "lucide-react";
 import type { CatalogList } from "../api";
@@ -224,10 +225,7 @@ export function useAddToList({
             )}
             <span className="min-w-0 flex-1 truncate" style={{ color: "var(--text-dim)" }}>{list.name}</span>
             {pending && (
-              <span
-                aria-hidden="true"
-                className="inline-block h-3 w-3 flex-none animate-spin rounded-full border border-accent-500 border-t-transparent"
-              />
+              <DotSpinner size={12} style={{ color: "var(--text-mute)" }} />
             )}
           </button>
         );

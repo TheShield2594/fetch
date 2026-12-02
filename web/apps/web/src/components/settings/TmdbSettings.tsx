@@ -1,7 +1,8 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api, type TmdbStatus } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Eye, EyeOff, Loader2, Check, AlertCircle, Unplug } from "lucide-react";
+import { Eye, EyeOff, Check, AlertCircle, Unplug } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 const STATUS_LABEL: Record<"db" | "env", string> = {
@@ -61,7 +62,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
   };
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Checking TMDB status…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking TMDB status…</div>;
   }
 
   return (
@@ -124,7 +125,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
             disabled={saving || !apiKey.trim()}
             className={`btn-primary ${saved ? "btn-saved" : ""}`}
           >
-            {saved ? <><Check size={16} /> Saved</> : saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : status.configured ? "Replace TMDB key" : "Save TMDB key"}
+            {saved ? <><Check size={16} /> Saved</> : saving ? <><DotSpinner size={16} /> Saving…</> : status.configured ? "Replace TMDB key" : "Save TMDB key"}
           </button>
           {status.source === "db" && (
             <button

@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { AlertCircle, Check, Copy, KeyRound, Loader2, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Copy, KeyRound, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
 import { type AccountSummary, api, ApiError, type Invite } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
@@ -130,7 +131,7 @@ function TemporaryPasswordForm({
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={saving || !password || !adminPassword} className="btn-primary btn-sm">
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />} Set temporary password
+          {saving ? <DotSpinner size={14} /> : <KeyRound size={14} />} Set temporary password
         </button>
         <button type="button" onClick={onCancel} disabled={saving} className="btn-secondary btn-sm">Cancel</button>
       </div>
@@ -459,7 +460,7 @@ export function InvitesSettings() {
           ))}
         </SelectField>
         <button type="button" onClick={() => void createInvite()} disabled={creating} className="btn-primary">
-          {creating ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />} Create invite link
+          {creating ? <DotSpinner size={16} /> : <UserPlus size={16} />} Create invite link
         </button>
       </div>
       {newUrl && <NewInvite url={newUrl} />}

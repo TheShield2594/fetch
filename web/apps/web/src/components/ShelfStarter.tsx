@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { Check, Loader2, Plus } from "lucide-react";
+import { DotSpinner } from "./DotSpinner";
+import { Check, Plus } from "lucide-react";
 import { api, type CatalogList, type TrendingMeta } from "../api";
 import { PosterCard, PosterCardSkeleton } from "./PosterCard";
 import { useTitlePanel } from "./media-detail/titlePanel";
@@ -180,7 +181,7 @@ export function ShelfStarter({
                           }
                         >
                           {state === "busy" ? (
-                            <Loader2 size={16} className="animate-spin" />
+                            <DotSpinner size={16} />
                           ) : state === "added" ? (
                             <Check size={16} strokeWidth={2.5} />
                           ) : (

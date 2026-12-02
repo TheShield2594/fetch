@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
-import { AlertCircle, Check, Copy, KeyRound, Loader2, Trash2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { api, type AccessToken } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
@@ -116,7 +117,7 @@ export function AccessTokensSettings() {
   if (!tokens) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -198,7 +199,7 @@ export function AccessTokensSettings() {
           Read-only: it can look but not change anything
         </label>
         <button type="submit" disabled={busy || !name.trim()} className="btn-secondary">
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} Make a token
+          {busy ? <DotSpinner size={16} /> : <KeyRound size={16} />} Make a token
         </button>
       </form>
     </div>

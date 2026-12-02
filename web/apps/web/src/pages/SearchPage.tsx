@@ -1,3 +1,4 @@
+import { DotSpinner } from "../components/DotSpinner";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronUp, Clock, Search, SlidersHorizontal, X } from "lucide-react";
@@ -510,7 +511,7 @@ export function SearchPage() {
 
           {isSearching && (
             <span className="ml-auto flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-              <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-accent-500 border-t-transparent" />
+              <DotSpinner size={16} />
               Searching…
             </span>
           )}

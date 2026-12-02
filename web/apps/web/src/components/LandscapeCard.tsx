@@ -1,6 +1,7 @@
+import { DotSpinner } from "./DotSpinner";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Ellipsis, Play, RotateCw, X } from "lucide-react";
+import { Check, Ellipsis, Play, X } from "lucide-react";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import type { CardActionsTitle } from "./CardQuickActions";
 import { Poster } from "./Poster";
@@ -161,7 +162,7 @@ export function LandscapeCard({
             style={{ background: "var(--on-art)", color: "var(--on-art-ink)" }}
           >
             {busy ? (
-              <RotateCw className={`${lead ? "h-5 w-5" : "h-4 w-4"} animate-spin`} />
+              <DotSpinner size={lead ? 20 : 16} />
             ) : action.icon === "check" ? (
               <Check className={lead ? "h-5 w-5" : "h-4 w-4"} strokeWidth={2.5} />
             ) : (

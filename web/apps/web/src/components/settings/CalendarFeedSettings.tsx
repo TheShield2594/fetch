@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, CalendarPlus, Loader2, RefreshCw, X } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, CalendarPlus, RefreshCw, X } from "lucide-react";
 import { api } from "../../api";
 import { apiUrl } from "../../utils/shareLinks";
 import { CopyLinkField } from "../CopyLinkField";
@@ -55,7 +56,7 @@ export function CalendarFeedSettings() {
   if (path === undefined) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -76,7 +77,7 @@ export function CalendarFeedSettings() {
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void enable()} disabled={busy} className="btn-secondary">
-              {busy ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Replace address
+              {busy ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Replace address
             </button>
             <button type="button" onClick={() => void disable()} disabled={busy} className="btn-secondary">
               <X size={16} /> Turn off
@@ -85,7 +86,7 @@ export function CalendarFeedSettings() {
         </>
       ) : (
         <button type="button" onClick={() => void enable()} disabled={busy} className="btn-secondary">
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <CalendarPlus size={16} />} Turn on the calendar feed
+          {busy ? <DotSpinner size={16} /> : <CalendarPlus size={16} />} Turn on the calendar feed
         </button>
       )}
 

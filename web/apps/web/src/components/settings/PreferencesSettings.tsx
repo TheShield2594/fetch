@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Loader2, Check, AlertCircle, Shield } from "lucide-react";
+import { Check, AlertCircle, Shield } from "lucide-react";
 import { SelectField } from "../SelectField";
 import { useAccount } from "../../hooks/useAccount";
 import { LoadErrorBanner } from "../LoadErrorBanner";
@@ -106,7 +107,7 @@ export function PreferencesSettings() {
   }
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Loading preferences…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Loading preferences…</div>;
   }
 
   return (
@@ -195,7 +196,7 @@ export function PreferencesSettings() {
         {error ? (
           <span className="flex items-center gap-2 text-danger"><AlertCircle size={14} /> {error}</span>
         ) : saving ? (
-          <><Loader2 size={14} className="animate-spin" /> Saving…</>
+          <><DotSpinner size={14} /> Saving…</>
         ) : saved ? (
           <span className="flex items-center gap-2" style={{ color: "var(--status-ok)" }}><Check size={14} /> Saved</span>
         ) : (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Globe, Loader2, LogOut, Tv } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Globe, LogOut, Tv } from "lucide-react";
 import { api, type SignIn } from "../../api";
 import { useToast } from "../../hooks/useToast";
 import { timeAgo } from "../../utils/timeAgo";
@@ -165,7 +166,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
   if (!signIns) {
     return (
       <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </p>
     );
   }

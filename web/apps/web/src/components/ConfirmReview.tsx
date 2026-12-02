@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Loader2, Trash2 } from "lucide-react";
+import { DotSpinner } from "./DotSpinner";
+import { Trash2 } from "lucide-react";
 
 /**
  * The one way a destructive action is confirmed: an inline panel under the
@@ -92,7 +93,7 @@ export function ConfirmReview({
           disabled={busy || disabled}
           className={`${tone === "danger" ? "btn-danger" : "btn-primary"} btn-sm`}
         >
-          {busy ? <Loader2 size={14} className="animate-spin" /> : icon} {confirmLabel}
+          {busy ? <DotSpinner size={14} /> : icon} {confirmLabel}
         </button>
         <button type="button" onClick={onCancel} disabled={busy} data-confirm-cancel className="btn-secondary btn-sm">
           Cancel

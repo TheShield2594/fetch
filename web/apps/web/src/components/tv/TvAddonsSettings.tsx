@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { AlertCircle, ExternalLink, Loader2, Plus, Puzzle, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, ExternalLink, Plus, Puzzle, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { api, type TvAddon } from "../../api";
 import { isOwnAddonManifestUrl, ownAddonManifestUrl } from "../../utils/ownAddon";
 import { useProfile } from "../../hooks/useProfile";
@@ -237,7 +238,7 @@ export function TvAddonsSettings() {
 
       {loading ? (
         <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-          <Loader2 size={16} className="animate-spin" /> Loading addons…
+          <DotSpinner size={16} /> Loading addons…
         </div>
       ) : loadError ? (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">
@@ -320,7 +321,7 @@ export function TvAddonsSettings() {
                     title="Reload the manifest"
                     aria-label={`Reload ${addon.name}'s manifest`}
                   >
-                    {isBusy(addon.id) ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                    {isBusy(addon.id) ? <DotSpinner size={16} /> : <RefreshCw size={16} />}
                   </button>
                   <button
                     type="button"
@@ -371,7 +372,7 @@ export function TvAddonsSettings() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={adding || !manifestUrl.trim()} className="btn-primary disabled:opacity-50">
-            {adding ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Add addon
+            {adding ? <DotSpinner size={16} /> : <Plus size={16} />} Add addon
           </button>
           {!loading && !loadError && !ownInstalled && (
             <button

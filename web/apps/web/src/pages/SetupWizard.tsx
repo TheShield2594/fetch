@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
-import { Check, CheckCircle2, ChevronDown, Loader2, AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, Link as LinkIcon, ListChecks, Server, Tv } from "lucide-react";
+import { DotSpinner } from "../components/DotSpinner";
+import { Check, CheckCircle2, ChevronDown, AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, Link as LinkIcon, ListChecks, Server, Tv } from "lucide-react";
 import {
   type Account,
   api,
@@ -360,7 +361,7 @@ function AccountStep({
       )}
       {lockedUntil !== null && <SignInLockout key={lockedUntil} until={lockedUntil} onExpired={clearLockout} />}
       <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
-        {submitting ? <><Loader2 size={16} className="animate-spin" /> Working…</> : <>{copy.submit} <ArrowRight size={16} /></>}
+        {submitting ? <><DotSpinner size={16} /> Working…</> : <>{copy.submit} <ArrowRight size={16} /></>}
       </button>
       {/* Behind a disclosure: the admin's recovery guide is for one person,
           and every friend signing in would otherwise read it. */}
@@ -469,7 +470,7 @@ function NewPasswordStep({
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}
       <button type="submit" disabled={saving} className="btn-primary btn-lg w-full">
-        {saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : <>Save and continue <ArrowRight size={16} /></>}
+        {saving ? <><DotSpinner size={16} /> Saving…</> : <>Save and continue <ArrowRight size={16} /></>}
       </button>
     </form>
   );
@@ -600,7 +601,7 @@ function ProfileStep({
   if (!profiles) {
     return (
       <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </p>
     );
   }
@@ -660,7 +661,7 @@ function ProfileStep({
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}
       <button type="submit" disabled={saving} className="btn-primary btn-lg w-full">
-        {saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : <>Continue <ArrowRight size={16} /></>}
+        {saving ? <><DotSpinner size={16} /> Saving…</> : <>Continue <ArrowRight size={16} /></>}
       </button>
       <BackButton onBack={onBack} />
     </form>
@@ -812,7 +813,7 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
 
       {available === null ? (
         <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-          <Loader2 size={16} className="animate-spin" /> Checking what this server offers…
+          <DotSpinner size={16} /> Checking what this server offers…
         </p>
       ) : sources.length === 0 && !checkFailed ? (
         <p className="text-sm" style={{ color: "var(--text-dim)" }}>
@@ -1099,7 +1100,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
     return (
       <WizardShell step={step} showProgress={false}>
         <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-          <Loader2 size={16} className="animate-spin" /> Connecting…
+          <DotSpinner size={16} /> Connecting…
         </p>
       </WizardShell>
     );
@@ -1138,7 +1139,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
             </>
           ) : (
             <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-              <Loader2 size={16} className="animate-spin" /> Connecting…
+              <DotSpinner size={16} /> Connecting…
             </p>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { AlertCircle, Check, Loader2, Plus, Send, Trash2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Plus, Send, Trash2 } from "lucide-react";
 import { ConfirmReview } from "../ConfirmReview";
 import { api, type NotificationChannel, type NotificationChannelKind } from "../../api";
 import { SelectField } from "../SelectField";
@@ -219,7 +220,7 @@ export function NotificationChannelsSettings() {
 
       {loading ? (
         <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-          <Loader2 size={16} className="animate-spin" /> Loading channels…
+          <DotSpinner size={16} /> Loading channels…
         </div>
       ) : loadError ? (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">
@@ -257,7 +258,7 @@ export function NotificationChannelsSettings() {
                       title="Send a test notification"
                       aria-label={`Send a test notification to ${channel.name}`}
                     >
-                      {busyId === channel.id ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                      {busyId === channel.id ? <DotSpinner size={16} /> : <Send size={16} />}
                     </button>
                     <button
                       type="button"
@@ -411,7 +412,7 @@ export function NotificationChannelsSettings() {
           disabled={adding || !url.trim() || (spec.tokenRequired && !token.trim())}
           className="btn-primary disabled:opacity-50"
         >
-          {adding ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Add channel
+          {adding ? <DotSpinner size={16} /> : <Plus size={16} />} Add channel
         </button>
 
         {addError && (

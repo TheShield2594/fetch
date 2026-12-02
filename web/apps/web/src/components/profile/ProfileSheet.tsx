@@ -744,7 +744,8 @@ export function ProfileSheet({
   useScrollLock();
   // Escape, the scrim, X and Cancel all go through `askToClose`: the kids
   // rules are a long form, and one stray tap outside on a phone dropped it.
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  /** What to do once "Discard changes?" is answered with Discard: close, or close and switch. */
+  const [confirmingDiscard, setConfirmingDiscard] = useState<(() => void) | null>(null);
   const headingId = useId();
   const nameId = useId();
   const unlockId = useId();
@@ -761,11 +762,18 @@ export function ProfileSheet({
   const [unlock, setUnlock] = useState("");
 
   const dirty = !sameDraft(draft, draftOf(saved));
-  const askToClose = () => {
-    if (dirty && !saving) setConfirmingDiscard(true);
-    else requestClose();
+  // While a save is in flight the sheet stays: a refused save has to leave
+  // the draft and its error here to fix and try again.
+  const askToClose = (then?: () => void) => {
+    if (saving) return;
+    const leave = () => {
+      requestClose();
+      then?.();
+    };
+    if (dirty) setConfirmingDiscard(() => leave);
+    else leave();
   };
-  useEscapeKey(askToClose);
+  useEscapeKey(() => askToClose());
   // Kids rules are a grown-up's to change (the API refuses a kids profile), so
   // acting as one shows them read-only.
   const parentalLocked = useProfile().profile?.parental?.isKidsProfile === true;
@@ -847,7 +855,7 @@ export function ProfileSheet({
         type="button"
         aria-hidden="true"
         tabIndex={-1}
-        onClick={askToClose}
+        onClick={() => askToClose()}
         className={`overlay-scrim overlay-fade absolute inset-0 h-full w-full ${exiting ? "overlay-exit" : ""}`}
       />
       <div
@@ -871,7 +879,7 @@ export function ProfileSheet({
           </div>
           <button
             type="button"
-            onClick={askToClose}
+            onClick={() => askToClose()}
             aria-label="Close"
             className="tap-target flex h-9 w-9 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             style={{ color: "var(--text-mute)" }}
@@ -1120,7 +1128,7 @@ export function ProfileSheet({
             <button type="button" onClick={() => void save()} disabled={saving || !dirty || bedtimeEmpty} className="btn-primary">
               {saving ? <DotSpinner size={15} /> : <Check size={15} />} Save changes
             </button>
-            <button type="button" onClick={askToClose} className="btn-secondary">Cancel</button>
+            <button type="button" onClick={() => askToClose()} className="btn-secondary">Cancel</button>
           </div>
 
           <PinSection
@@ -1135,10 +1143,7 @@ export function ProfileSheet({
               // towards a lockout).
               setUnlock(newPin ?? "");
             }}
-            onSwitch={() => {
-              requestClose();
-              onSwitch();
-            }}
+            onSwitch={() => askToClose(onSwitch)}
           />
 
           <DeleteSection
@@ -1155,10 +1160,10 @@ export function ProfileSheet({
       </div>
       {confirmingDiscard && (
         <DiscardChangesDialog
-          onKeep={() => setConfirmingDiscard(false)}
+          onKeep={() => setConfirmingDiscard(null)}
           onDiscard={() => {
-            setConfirmingDiscard(false);
-            requestClose();
+            setConfirmingDiscard(null);
+            confirmingDiscard();
           }}
         />
       )}

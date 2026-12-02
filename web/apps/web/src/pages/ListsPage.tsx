@@ -786,8 +786,9 @@ function ListView({
       const movedKeys = new Set(moved.map(itemKey));
       setItems((prev) => prev.filter((item) => !movedKeys.has(itemKey(item))));
       if (moved.length < landed.length) {
+        const notAdded = failed.length > 0 ? `; ${failed.length} couldn't be added to ${target.name}` : "";
         showToast(
-          `Added to ${target.name}, but couldn't take ${plural(landed.length - moved.length, "title")} out of ${list.name} (${reasonOf(error, "unknown error")})`,
+          `Added to ${target.name}, but couldn't take ${plural(landed.length - moved.length, "title")} out of ${list.name} (${reasonOf(error, "unknown error")})${notAdded}`,
           "error"
         );
         void onListsChanged();

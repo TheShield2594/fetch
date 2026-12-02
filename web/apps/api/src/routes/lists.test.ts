@@ -702,6 +702,19 @@ describe("lists routes", () => {
       expect(listLinks.pushListLinkChange).not.toHaveBeenCalled();
     });
 
+    it("gives an Item row that already existed the name sent with it, in one update", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+
+      await app.inject({ method: "POST", url: `/lists/${LIST_ID}/items/add`, payload: { items } });
+
+      expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(1);
+      const sql = prismaMock.$executeRaw.mock.calls[0]![0] as { values: unknown[] };
+      // Only the titled one: tt2 and tt99 were sent without a name and keep theirs.
+      expect(sql.values).toEqual([["movie"], ["tt1"], ["One"]]);
+    });
+
     it("adds nothing when every title is already there", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
       prismaMock.listItem.findMany.mockResolvedValue(items.map(({ type, imdbId }) => ({ type, imdbId })));

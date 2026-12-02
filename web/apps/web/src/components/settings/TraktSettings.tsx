@@ -118,6 +118,7 @@ export function TraktSettings() {
       statusRequestRef.current += 1;
       setStatus((prev) => prev ? { ...prev, connected: false } : prev);
       setImportResult(null);
+      setRunFailure(null);
       setConfirmingDisconnect(false);
       refreshHealth();
     } catch (err) {
@@ -144,6 +145,10 @@ export function TraktSettings() {
             full: false,
           })
         );
+        // History and watchlist went through; resume points are reported apart (the server answers 200).
+        if (result.playback?.error) {
+          setRunFailure({ action: "sync", reason: "resume points didn't come in from Trakt. Your history and watchlist did." });
+        }
       } else {
         const result = await api.traktImport();
         setImportResult(summarizeImport(result.imported));
@@ -244,7 +249,7 @@ export function TraktSettings() {
           <Check size={16} className="shrink-0 mt-0.5" /> {importResult}
         </p>
       )}
-      {runFailure && (
+      {runFailure && status?.connected && (
         <SyncFailure
           service="Trakt"
           action={runFailure.action}

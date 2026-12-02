@@ -605,6 +605,21 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
           })),
           skipDuplicates: true,
         });
+        // An Item row that already existed keeps its row but takes the name
+        // sent, as a single add's upsert does; one sent without a name keeps its own.
+        const titled = fresh.filter((ref) => ref.title);
+        if (titled.length > 0) {
+          await tx.$executeRaw(Prisma.sql`
+            UPDATE "Item" i
+            SET title = v.title
+            FROM unnest(
+              ${titled.map((ref) => ref.type)}::text[],
+              ${titled.map((ref) => ref.imdbId)}::text[],
+              ${titled.map((ref) => ref.title!)}::text[]
+            ) AS v(type, "imdbId", title)
+            WHERE i.type::text = v.type AND i."imdbId" = v."imdbId"
+          `);
+        }
         await tx.listItem.createMany({
           data: fresh.map((ref) => ({ listId: list.id, type: ref.type, imdbId: ref.imdbId })),
           skipDuplicates: true,

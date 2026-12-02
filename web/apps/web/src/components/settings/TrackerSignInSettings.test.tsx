@@ -86,6 +86,20 @@ describe("SimklSettings", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Brought in 2 films, 1 episode.");
   });
 
+  it("doesn't offer to run a sync again that went through, when only the status refresh after it failed", async () => {
+    vi.mocked(api.getSimklStatus)
+      .mockResolvedValueOnce(status({ connected: true, username: "sam" }))
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(api.syncSimkl).mockResolvedValue({ movies: 2, episodes: 0, watchlist: 0, skipped: 0, full: false });
+    const user = userEvent.setup();
+    render(<SimklSettings />);
+
+    await user.click(await screen.findByRole("button", { name: "Sync now" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Brought in 2 films.");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
   it("says which action failed and why, and retries it", async () => {
     vi.mocked(api.getSimklStatus).mockResolvedValue(status({ connected: true, username: "sam" }));
     vi.mocked(api.syncSimkl)

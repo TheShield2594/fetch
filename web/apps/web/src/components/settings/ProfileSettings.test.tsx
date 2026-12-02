@@ -188,6 +188,24 @@ describe("ProfileSettings editing", () => {
     expect(updateProfile).not.toHaveBeenCalled();
   });
 
+  it("stays open while a save is in flight, so a refused save keeps the draft", async () => {
+    const user = userEvent.setup();
+    let refuse!: (err: Error) => void;
+    updateProfile.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Alex");
+    await user.type(sheet.getByLabelText("Name"), "!");
+    await user.click(sheet.getByRole("button", { name: "Save changes" }));
+    await user.keyboard("{Escape}");
+    await user.click(sheet.getByRole("button", { name: "Close" }));
+
+    expect(screen.getByRole("dialog", { name: "Edit Alex" })).toBeInTheDocument();
+    refuse(new Error("Name already taken"));
+    expect(await sheet.findByText("Name already taken")).toBeInTheDocument();
+    expect(sheet.getByLabelText("Name")).toHaveValue("Alex!");
+  });
+
   it("keeps the sheet up when the save is refused", async () => {
     const user = userEvent.setup();
     updateProfile.mockRejectedValue(new Error("Name already taken"));

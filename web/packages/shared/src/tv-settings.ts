@@ -1559,24 +1559,47 @@ export const readMdbListRatingSettings = (document: TvSettingsDocument): MdbList
  * `document` with `settings` written in. Only the keys whose value changed are
  * written: a default this page shows but nobody chose stays unset, so a merge
  * with what a TV saved meanwhile doesn't read it as an edit made here.
+ *
+ * With `base` (the document as loaded), a value set back to what `base` had
+ * gets `base`'s own entry back — unset again if it was unset — so an edit and
+ * its undo leave nothing changed.
  */
 export const withMdbListRatingSettings = (
   document: TvSettingsDocument,
-  settings: MdbListRatingSettings
+  settings: MdbListRatingSettings,
+  base?: TvSettingsDocument
 ): TvSettingsDocument => {
   const current = readMdbListRatingSettings(document);
-  let next = document;
-  if (settings.enabled !== current.enabled) {
-    next = withTvValue(next, MDBLIST_FEATURE, MDBLIST_ENABLED_KEY, { type: "boolean", value: settings.enabled });
-  }
+  const loaded = base ? readMdbListRatingSettings(base) : null;
+  const write = (next: TvSettingsDocument, key: string, preference: TvPreference, same: (s: MdbListRatingSettings) => boolean) => {
+    if (base && loaded && same(loaded)) {
+      const stored = readTvEntry(base, key);
+      return stored === undefined ? withoutTvValue(next, MDBLIST_FEATURE, key) : withTvValue(next, MDBLIST_FEATURE, key, stored);
+    }
+    return same(current) ? next : withTvValue(next, MDBLIST_FEATURE, key, preference);
+  };
+  let next = write(
+    document,
+    MDBLIST_ENABLED_KEY,
+    { type: "boolean", value: settings.enabled },
+    (s) => s.enabled === settings.enabled
+  );
   for (const source of MDBLIST_RATING_SOURCES) {
-    if (settings.shown[source] === current.shown[source]) continue;
-    next = withTvValue(next, MDBLIST_FEATURE, mdbListShowKey(source), { type: "boolean", value: settings.shown[source] });
+    next = write(
+      next,
+      mdbListShowKey(source),
+      { type: "boolean", value: settings.shown[source] },
+      (s) => s.shown[source] === settings.shown[source]
+    );
   }
-  if (settings.order.join(",") !== current.order.join(",")) {
-    next = withTvValue(next, MDBLIST_FEATURE, MDBLIST_ORDER_KEY, { type: "string", value: settings.order.join(",") });
-  }
-  return next;
+  const order = settings.order.join(",");
+  return write(next, MDBLIST_ORDER_KEY, { type: "string", value: order }, (s) => s.order.join(",") === order);
+};
+
+const readTvEntry = (document: TvSettingsDocument, key: string): TvPreference | undefined => {
+  const feature = document.features?.[MDBLIST_FEATURE];
+  if (!isRecord(feature) || !Object.hasOwn(feature, key)) return undefined;
+  return feature[key] as TvPreference;
 };
 
 /** What a conflict on one of these keys is called, or undefined for a key that isn't one. */

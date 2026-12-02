@@ -2405,4 +2405,12 @@
     <string name="kids_hours">%1$d時間</string>
     <string name="kids_hours_minutes">%1$d時間%2$d分</string>
     <string name="custom_theme_low_contrast">この色の組み合わせでは文字が読みにくくなります。保存するには、明るさが近い色を選んでください。</string>
+    <string name="player_track_commentary">コメンタリー</string>
+    <string name="player_track_unsupported">非対応</string>
+    <string name="player_quick_tracks_more_subtitles">その他の字幕</string>
+    <string name="player_video_quality">画質</string>
+    <string name="player_video_quality_auto">自動</string>
+    <string name="playback_adaptive_video_cap">ストリーミング画質の上限</string>
+    <string name="playback_adaptive_video_cap_sub">ライブTVとサーバーのトランスコードで使う最大の画像サイズ。低いほど通信量が減ります。</string>
+    <string name="playback_adaptive_video_cap_none">上限なし</string>
 </resources>

@@ -2301,4 +2301,12 @@
     <string name="youtube_sign_out_confirm_message">Vaše naročnine in priporočila se ne prikazujejo več. Znova se lahko prijavite kadar koli.</string>
     <string name="advanced_clear_cw_cache_confirm_title">Počistim predpomnilnik Nadaljuj z ogledom?</string>
     <string name="advanced_clear_cw_cache_confirm_message">Slike in podrobnosti se znova pridobijo ob naslednjem nalaganju začetnega zaslona. Vaš napredek ostane.</string>
+    <string name="player_track_commentary">Komentar</string>
+    <string name="player_track_unsupported">Ni podprto</string>
+    <string name="player_quick_tracks_more_subtitles">Več podnapisov</string>
+    <string name="player_video_quality">Kakovost videa</string>
+    <string name="player_video_quality_auto">Samodejno</string>
+    <string name="playback_adaptive_video_cap">Omejitev kakovosti pretakanja</string>
+    <string name="playback_adaptive_video_cap_sub">Največja velikost slike za TV v živo in prekodiranja strežnika. Nižja porabi manj podatkov.</string>
+    <string name="playback_adaptive_video_cap_none">Brez omejitve</string>
 </resources>

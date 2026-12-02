@@ -504,16 +504,22 @@ export function DiscoverPage() {
     return (
       <PageFrame>
         <PageHeader title="Discover" />
+        {/* Where the API is, and the way to check it, are the admin's: a
+            friend gets the error and Retry. */}
         <SectionError variant="page" message={error} onRetry={retryLoad}>
-          <p className="mt-2 text-sm" style={{ color: "var(--text-dim)" }}>
-            API base: <span className="font-mono">{runtimeConfig.getApiBase()}</span>
-          </p>
-          <Link
-            to="/settings"
-            className="mt-1 inline-block py-1 text-sm font-medium text-accent-text underline-offset-2 transition-colors hover:underline"
-          >
-            Check the connection in Settings &rarr;
-          </Link>
+          {isAdmin && (
+            <>
+              <p className="mt-2 text-sm" style={{ color: "var(--text-dim)" }}>
+                API base: <span className="font-mono">{runtimeConfig.getApiBase()}</span>
+              </p>
+              <Link
+                to="/settings"
+                className="mt-1 inline-flex items-center py-1 text-sm font-medium text-accent-text underline-offset-2 transition-colors hover:underline [@media(pointer:coarse)]:min-h-11"
+              >
+                Check the connection in Settings &rarr;
+              </Link>
+            </>
+          )}
         </SectionError>
       </PageFrame>
     );
@@ -689,6 +695,11 @@ export function DiscoverPage() {
       {/* ── Rails, each with its reason ── */}
       {!trendingNeedsTmdb && (
         <>
+          {/* A row that only empties because you've seen everything in it
+              (or its one title is the lead above) steps aside: "Nothing
+              trending this week" under a trending lead was untrue. Only a
+              feed that answered with nothing says so. */}
+          {!(trendingMovies.value.length > 0 && unseen(trendingMovies.value).length === 0) && (
           <DiscoverRail
             title="Trending films"
             reason="What people are watching this week"
@@ -700,6 +711,8 @@ export function DiscoverPage() {
             onSelect={openMeta}
             cardState={cardState}
           />
+          )}
+          {!(trendingSeries.value.length > 0 && unseen(trendingSeries.value).length === 0) && (
           <DiscoverRail
             title="Trending shows"
             reason="The series everyone is talking about this week"
@@ -710,6 +723,7 @@ export function DiscoverPage() {
             onSelect={openMeta}
             cardState={cardState}
           />
+          )}
         </>
       )}
 

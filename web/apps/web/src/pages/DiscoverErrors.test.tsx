@@ -116,6 +116,16 @@ describe("Discover when the core load fails", () => {
   });
 });
 
+describe("Discover's trending rows", () => {
+  // The only trending film is the lead above the rows; "Nothing trending this
+  // week" under it would be untrue, so the row steps aside.
+  it("drops a row emptied by the lead rather than calling the week empty", async () => {
+    render(discover());
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
+    expect(screen.queryByText("Nothing trending this week")).toBeNull();
+  });
+});
+
 describe("Discover's lead", () => {
   it("leads with a trending title the viewer hasn't watched", async () => {
     getTrending.mockImplementation(async (type) =>
@@ -131,6 +141,7 @@ describe("Discover's lead", () => {
 
 describe("Discover's trending rail", () => {
   it("says an empty week is empty, not that it failed", async () => {
+    getTrending.mockResolvedValue({ metas: [] } as never);
     render(discover());
 
     expect(await screen.findByText("Nothing trending this week")).toBeInTheDocument();

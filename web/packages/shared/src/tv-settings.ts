@@ -1446,7 +1446,9 @@ export const importRankingRules = (text: string): RankingRulesImport => {
   let usable = 0;
   for (const [key, value] of Object.entries(parsed)) {
     const clean = sanitizeRankingField(key, value, true);
-    if (clean !== undefined) usable++;
+    // A list that only held values the TV doesn't know has nothing left to keep; an empty one sent as such does.
+    const emptiedList = Array.isArray(value) && value.length > 0 && Array.isArray(clean) && clean.length === 0;
+    if (clean !== undefined && !emptiedList) usable++;
     if (clean === undefined || !sameJson(clean, value)) ignored.push(key);
   }
   if (Object.keys(parsed).length > 0 && usable === 0) {

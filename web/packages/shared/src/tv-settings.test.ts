@@ -153,6 +153,9 @@ describe("ranking rules", () => {
     expect(importRankingRules("[1]").ok).toBe(false);
     expect(importRankingRules("not json").ok).toBe(false);
     expect(importRankingRules(JSON.stringify({ nothing: 1 })).ok).toBe(false);
+    // A list of values the TV doesn't know is nothing usable; an empty list on purpose is.
+    expect(importRankingRules(JSON.stringify({ preferredCodecs: ["BOGUS"] })).ok).toBe(false);
+    expect(importRankingRules(JSON.stringify({ preferredCodecs: [] })).ok).toBe(true);
   });
 
   it("falls back to the defaults when the stored rules aren't JSON", () => {

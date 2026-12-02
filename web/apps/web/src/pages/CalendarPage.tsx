@@ -1,3 +1,4 @@
+import { DotNumber } from "../components/DotNumber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -187,15 +188,41 @@ function entrySpokenLabel(entry: CalendarEntry): string {
   return badge && !caption.toLowerCase().includes(badge.toLowerCase()) ? `${badge}, ${caption}` : caption;
 }
 
+/**
+ * The caption on a card, with the clock drawn in the wordmark's dots: a time
+ * is a working number, like a set-top box's. Only the figures and the colon
+ * are dots ("9:00"); "PM" and the rest stay type. The whole caption is there
+ * as hidden text too, so it reads the same aloud as the plain one.
+ */
+function EntryCaption({ entry }: { entry: CalendarEntry }) {
+  const time = calendarEntryTime(entry);
+  const clock = time?.match(/^([\d:.]+)\s*(.*)$/);
+  if (!time || !clock) return <>{entryCaption(entry)}</>;
+  const rest = [entry.watched ? "Watched" : null, entryLabel(entry)].filter(Boolean).join(" · ");
+  return (
+    <>
+      {/* Said whole, as the plain caption reads; drawn in parts. */}
+      <span className="sr-only">{entryCaption(entry)}</span>
+      <span aria-hidden="true" className="inline-flex max-w-full items-center gap-1">
+        {/* A size up from the caption: seven dots in 12px were too faint to read. */}
+        <span className="flex flex-none" style={{ fontSize: "1.35em" }}>
+          <DotNumber value={clock[1] ?? ""} spoken={false} />
+        </span>
+        {clock[2] && <span className="flex-none">{clock[2]}</span>}
+        {rest && <span className="min-w-0 truncate">· {rest}</span>}
+      </span>
+    </>
+  );
+}
+
 function EntryCard({ entry, onSelect, eager }: { entry: CalendarEntry; onSelect: (entry: CalendarEntry) => void; eager: boolean }) {
   const { art, isBackdrop } = entryArt(entry);
-  const label = entryCaption(entry);
   return (
     <LandscapeCard
       art={art}
       artIsBackdrop={isBackdrop}
       title={entry.seriesName}
-      eyebrow={label}
+      eyebrow={<EntryCaption entry={entry} />}
       badge={calendarEntryBadge(entry)}
       onOpen={() => onSelect(entry)}
       openLabel={`${entry.seriesName}, ${entrySpokenLabel(entry)}`}

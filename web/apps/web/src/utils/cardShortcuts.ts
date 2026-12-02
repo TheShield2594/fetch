@@ -110,6 +110,8 @@ function keepFocusNear(card: HTMLElement): void {
   const after = neighbourCard(card, 1);
   const before = neighbourCard(card, -1);
   const check = () => {
+    // The later checks can outlive the page they were set on (a test's DOM torn down after it ends).
+    if (typeof document === "undefined") return;
     if (card.isConnected) return;
     const active = document.activeElement;
     if (active && active !== document.body) return;

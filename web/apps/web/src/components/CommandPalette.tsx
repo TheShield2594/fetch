@@ -412,6 +412,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 {shortcut.does}
               </span>
             ))}
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="rounded px-1.5 py-0.5 text-2xs font-medium" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>?</kbd>
+              All shortcuts
+            </span>
           </div>
         )}
       </div>

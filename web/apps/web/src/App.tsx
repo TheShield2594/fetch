@@ -9,6 +9,7 @@ import { FetchLoader } from "./components/FetchLoader";
 import { BrandMark } from "./components/BrandMark";
 import { CardFocusRing } from "./components/CardFocusRing";
 import { installCardShortcuts } from "./utils/cardShortcuts";
+import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { InstallBanner } from "./components/InstallBanner";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { OfflineBanner } from "./components/OfflineBanner";
@@ -490,6 +491,8 @@ function AppShell({
         onPinnedChange={setSidebarPinned}
         profileMenu={(expanded) => <ProfileMenu variant="rail" expanded={expanded} />}
       />
+      {/* "?": the keyboard shortcuts. */}
+      <ShortcutsSheet />
       {paletteMounted && (
         <Suspense fallback={null}>
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

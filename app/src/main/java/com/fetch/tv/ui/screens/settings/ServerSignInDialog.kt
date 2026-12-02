@@ -4,6 +4,7 @@ package com.fetch.tv.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -26,7 +26,6 @@ import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerProvider
 import com.fetch.tv.data.mediaserver.ServerSignInMethod
 import com.fetch.tv.ui.components.FetchDialog
-import com.fetch.tv.ui.screens.account.InputField
 import com.fetch.tv.ui.theme.FetchTheme
 
 internal data class ServerSignInRequest(
@@ -50,6 +49,8 @@ internal fun ServerSignInDialog(
     var address by remember { mutableStateOf(request.address) }
     var username by remember { mutableStateOf(request.username) }
     var password by remember { mutableStateOf("") }
+    var passwordRevealed by remember { mutableStateOf(false) }
+    var quickConnect by remember { mutableStateOf(false) }
     val provider = request.provider
     val canConnect = !state.connecting && address.isNotBlank() && username.isNotBlank()
     val connect = {
@@ -63,58 +64,80 @@ internal fun ServerSignInDialog(
 
     LaunchedEffect(Unit) { viewModel.resetSignIn() }
 
+    // Quick Connect shows a code to approve from a device already signed in (#901); going back
+    // from it returns here with the address kept.
+    if (quickConnect) {
+        ServerLinkDialog(
+            provider = provider,
+            viewModel = viewModel,
+            onConnected = onConnected,
+            onDismiss = { quickConnect = false },
+            quickConnectAddress = address
+        )
+        return
+    }
+
     val cancel = {
         viewModel.cancelConnect()
         onDismiss()
     }
 
+    // The same fields, Show/Hide and phone code as the settings text dialog (#900).
     FetchDialog(
         onDismiss = cancel,
         title = stringResource(R.string.servers_sign_in_title, provider.displayName),
         subtitle = stringResource(R.string.servers_sign_in_subtitle, provider.displayName),
-        width = 640.dp,
+        width = FetchTheme.sizes.settings.textDialogWidth,
         scrollable = true
     ) {
         SignInField(label = stringResource(R.string.servers_address)) {
-            InputField(
+            SettingsTextField(
                 value = address,
                 onValueChange = { address = it },
                 placeholder = stringResource(R.string.servers_address_hint),
                 keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Next,
-                modifier = Modifier.fillMaxWidth()
+                imeAction = ImeAction.Next
             )
         }
         SignInField(label = stringResource(R.string.servers_username)) {
-            InputField(
+            SettingsTextField(
                 value = username,
                 onValueChange = { username = it },
                 placeholder = stringResource(R.string.servers_username),
-                imeAction = ImeAction.Next,
-                modifier = Modifier.fillMaxWidth()
+                imeAction = ImeAction.Next
             )
         }
         SignInField(label = stringResource(R.string.servers_password)) {
-            InputField(
+            SettingsTextField(
                 value = password,
                 onValueChange = { password = it },
                 placeholder = stringResource(R.string.servers_password),
                 keyboardType = KeyboardType.Password,
-                isPassword = true,
+                masked = !passwordRevealed,
                 imeAction = ImeAction.Done,
-                onImeAction = connect,
-                modifier = Modifier.fillMaxWidth()
+                onImeAction = connect
             )
         }
         state.error?.let { failure ->
-            Text(
-                text = failure.signInMessage(provider),
-                style = MaterialTheme.typography.bodySmall,
-                color = FetchTheme.colors.Error
-            )
+            SettingsInputErrorText(failure.signInMessage(provider))
         }
         PhoneTypingHint()
         SettingsDialogActionRow {
+            SettingsDialogActionButton(
+                text = stringResource(if (passwordRevealed) R.string.action_hide_secret else R.string.action_show_secret),
+                onClick = { passwordRevealed = !passwordRevealed }
+            )
+            if (provider.supportsQuickConnect) {
+                SettingsDialogActionButton(
+                    text = stringResource(R.string.servers_quick_connect),
+                    onClick = {
+                        viewModel.cancelConnect()
+                        quickConnect = true
+                    },
+                    enabled = address.isNotBlank() && !state.connecting
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
             SettingsDialogActionButton(
                 text = stringResource(R.string.action_cancel),
                 onClick = cancel

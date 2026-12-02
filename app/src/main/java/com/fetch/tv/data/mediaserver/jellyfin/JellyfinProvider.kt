@@ -15,6 +15,9 @@ internal class JellyfinProvider(
     override val displayName: String = "Jellyfin"
     override val minimumVersion: String = "10.9"
 
+    // Quick Connect: sign in by approving a code on a device already signed in (#901).
+    override val supportsQuickConnect: Boolean = true
+
     override fun viewsEndpoint(userId: String) = Endpoint("/UserViews", mapOf("userId" to userId))
 
     override fun itemsEndpoint(userId: String) = Endpoint("/Items", mapOf("userId" to userId))

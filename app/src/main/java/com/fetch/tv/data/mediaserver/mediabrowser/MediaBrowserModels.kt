@@ -26,6 +26,19 @@ internal data class AuthResult(
     @SerialName("ServerId") val serverId: String? = null
 )
 
+/** A Quick Connect request (#901): [secret] polls it, [code] is what the user enters elsewhere. */
+@Serializable
+internal data class QuickConnectResult(
+    @SerialName("Secret") val secret: String? = null,
+    @SerialName("Code") val code: String? = null,
+    @SerialName("Authenticated") val authenticated: Boolean = false
+)
+
+@Serializable
+internal data class QuickConnectAuthRequest(
+    @SerialName("Secret") val secret: String
+)
+
 @Serializable
 internal data class UserInfo(
     @SerialName("Id") val id: String,

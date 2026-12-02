@@ -35,6 +35,8 @@ data class ServerLinkState(
     val connectingTo: String? = null,
     val expired: Boolean = false,
     val noServers: Boolean = false,
+    /** Quick Connect is turned off on the server, so the code can't be had (#901). */
+    val quickConnectOff: Boolean = false,
     val error: ServerFailure? = null
 )
 
@@ -103,13 +105,23 @@ class MediaServersViewModel @Inject constructor(
         mutableSignIn.value = ServerSignInState()
     }
 
-    /** Shows a new code and waits for it to be approved; one reachable server is added right away. */
-    fun startLink(provider: ServerProvider, onConnected: (ServerConnection) -> Unit) {
+    /**
+     * Shows a new code and waits for it to be approved; one reachable server is added right away.
+     * With [quickConnectAddress], the code is a Quick Connect code from that server (#901).
+     */
+    fun startLink(provider: ServerProvider, onConnected: (ServerConnection) -> Unit, quickConnectAddress: String? = null) {
         linkJob?.cancel()
         mutableLink.value = ServerLinkState(loading = true)
         linkJob = viewModelScope.launch {
             try {
-                val code = provider.startLink()
+                val code = if (quickConnectAddress != null) {
+                    provider.startQuickConnect(quickConnectAddress) ?: run {
+                        mutableLink.value = ServerLinkState(quickConnectOff = true)
+                        return@launch
+                    }
+                } else {
+                    provider.startLink()
+                }
                 mutableLink.value = ServerLinkState(code = code)
                 val servers = awaitLink(provider, code)
                 when {

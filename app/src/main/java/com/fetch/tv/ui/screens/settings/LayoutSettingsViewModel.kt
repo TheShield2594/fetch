@@ -147,7 +147,6 @@ class LayoutSettingsViewModel @Inject constructor(
     private val streamBadgeSettingsDataStore: StreamBadgeSettingsDataStore,
     private val traktSettingsDataStore: TraktSettingsDataStore,
     private val trailerSettingsDataStore: TrailerSettingsDataStore,
-    private val addonRepository: AddonRepository,
     private val metaRepository: com.fetch.tv.domain.repository.MetaRepository,
     private val profileManager: com.fetch.tv.core.profile.ProfileManager,
     private val liveTvSettings: com.fetch.tv.core.livetv.LiveTvSettingsDataStore,

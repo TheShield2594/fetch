@@ -3,10 +3,8 @@ package com.fetch.tv.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.data.local.TmdbSettingsDataStore
-import com.fetch.tv.data.local.ContinueWatchingEnrichmentCache
 import com.fetch.tv.data.trailer.TrailerService
 import com.fetch.tv.domain.model.TmdbSettings
-import com.fetch.tv.domain.repository.MetaRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,9 +17,7 @@ import javax.inject.Inject
 @HiltViewModel
 class TmdbSettingsViewModel @Inject constructor(
     private val dataStore: TmdbSettingsDataStore,
-    private val trailerService: TrailerService,
-    private val metaRepository: MetaRepository,
-    private val cwEnrichmentCache: ContinueWatchingEnrichmentCache
+    private val trailerService: TrailerService
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TmdbSettingsUiState())

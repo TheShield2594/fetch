@@ -501,7 +501,7 @@ private fun Int.limitLabel(): String =
 private fun Collection<*>.countLabel(): String =
     if (isEmpty()) stringResource(R.string.ranking_none) else pluralStringResource(R.plurals.ranking_selected_count, size, size)
 
-/** Edits a list of names, one per line, such as release groups. */
+/** Edits a list of names, such as release groups, separated by commas or new lines. */
 @Composable
 private fun RankingTextListDialog(
     title: String,

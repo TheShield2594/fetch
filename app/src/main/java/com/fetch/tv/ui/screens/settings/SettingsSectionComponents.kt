@@ -275,8 +275,7 @@ internal fun SettingsResetButton(
     text: String,
     confirmTitle: String,
     onConfirm: () -> Unit,
-    modifier: Modifier = Modifier,
-    onFocused: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(SettingsPillRadius)
     // A reset overwrites several tuned values at once and has no undo, so it asks first.
@@ -295,7 +294,7 @@ internal fun SettingsResetButton(
     }
     Button(
         onClick = { confirming = true },
-        modifier = modifier.onFocusChanged { if (it.isFocused) onFocused() },
+        modifier = modifier,
         shape = ButtonDefaults.shape(shape = shape),
         colors = ButtonDefaults.colors(
             containerColor = FetchTheme.colors.Background,

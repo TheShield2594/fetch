@@ -796,25 +796,26 @@ private fun TrackingConnectedWordmark(
     logo: Painter,
     contentDescription: String
 ) {
-    if (brand == TrackingDialogBrand.MDBLIST) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(painter = logo, contentDescription = null, modifier = Modifier.size(40.dp))
-            Text(stringResource(R.string.mdblist_name), color = Color.White, style = MaterialTheme.typography.headlineSmall)
+    val wordmarkSize = when (brand) {
+        TrackingDialogBrand.TRAKT -> Modifier
+            .width(86.dp)
+            .height(38.dp)
+        TrackingDialogBrand.SIMKL -> Modifier
+            .width(124.dp)
+            .height(30.dp)
+        // MDBList's logo is a mark with no name in it, so the name is set beside it.
+        TrackingDialogBrand.MDBLIST -> {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painter = logo, contentDescription = null, modifier = Modifier.size(40.dp))
+                Text(stringResource(R.string.mdblist_name), color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            }
+            return
         }
-        return
     }
     Image(
         painter = logo,
         contentDescription = contentDescription,
-        modifier = when (brand) {
-            TrackingDialogBrand.TRAKT -> Modifier
-                .width(86.dp)
-                .height(38.dp)
-            TrackingDialogBrand.SIMKL -> Modifier
-                .width(124.dp)
-                .height(30.dp)
-            TrackingDialogBrand.MDBLIST -> Modifier.size(40.dp)
-        },
+        modifier = wordmarkSize,
         contentScale = ContentScale.Fit,
         alignment = Alignment.CenterStart
     )

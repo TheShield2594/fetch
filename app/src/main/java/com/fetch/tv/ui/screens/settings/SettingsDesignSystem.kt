@@ -379,7 +379,6 @@ internal fun SettingsToggleRow(
     checked: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    onFocused: () -> Unit = {},
     enabled: Boolean = true,
     titleTrailingIcon: ImageVector? = null,
     titleTrailingIconTint: Color = FetchTheme.colors.TextPrimary,
@@ -401,13 +400,7 @@ internal fun SettingsToggleRow(
                 role = Role.Switch
                 toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
             }
-            .onFocusChanged { state ->
-                val nowFocused = state.isFocused
-                if (isFocused != nowFocused) {
-                    isFocused = nowFocused
-                    if (nowFocused) onFocused()
-                }
-            },
+            .onFocusChanged { state -> isFocused = state.isFocused },
         colors = settingsRowColors(),
         border = settingsRowBorder(contentAlpha),
         shape = CardDefaults.shape(settingsRowShape()),

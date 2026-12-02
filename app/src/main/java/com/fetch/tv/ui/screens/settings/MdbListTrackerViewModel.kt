@@ -50,7 +50,6 @@ data class MdbListTrackerUiState(
 
 data class MdbListLibraryListsUiState(
     val lists: List<MdbListLibraryListOption> = emptyList(),
-    val pendingKey: String? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
@@ -109,7 +108,7 @@ class MdbListTrackerViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MdbListTrackerUiState(credentialsConfigured = auth.hasRequiredCredentials()))
 
     val libraryLists = combine(library.listOptions, listsAction, library.isRefreshing) { lists, action, refreshing ->
-        MdbListLibraryListsUiState(lists, action.pendingKey, refreshing && lists.isEmpty(), action.error)
+        MdbListLibraryListsUiState(lists, refreshing && lists.isEmpty(), action.error)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MdbListLibraryListsUiState())
 
     init {

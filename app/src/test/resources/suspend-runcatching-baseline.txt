@@ -28,7 +28,7 @@ com/fetch/tv/ui/screens/collection/FolderDetailViewModel.kt|5
 com/fetch/tv/ui/screens/detail/BestMatchPreviewLookup.kt|1
 com/fetch/tv/ui/screens/detail/FocusRestoreUtils.kt|1
 com/fetch/tv/ui/screens/detail/MetaDetailsScreen.kt|1
-com/fetch/tv/ui/screens/detail/MetaDetailsViewModel.kt|16
+com/fetch/tv/ui/screens/detail/MetaDetailsViewModel.kt|13
 com/fetch/tv/ui/screens/home/ContinueWatchingNextUpReconciliation.kt|1
 com/fetch/tv/ui/screens/home/HomeViewModel.kt|4
 com/fetch/tv/ui/screens/home/HomeViewModelContinueWatching.kt|19

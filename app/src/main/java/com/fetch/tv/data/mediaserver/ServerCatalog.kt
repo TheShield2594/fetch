@@ -172,7 +172,28 @@ class ServerCatalog @Inject constructor(
 
     suspend fun details(ref: ServerItemRef): ServerItemDetails =
         repository.call(ref.connectionId) { provider, session -> provider.details(session, ref.itemId) }
-            .also { detailsLoaded.tryEmit(it) }
+            .also { details ->
+                synchronized(detailIds) { detailIds[ref.encode()] = details.externalIds }
+                detailsLoaded.tryEmit(details)
+            }
+
+    /**
+     * The IMDb, TMDB and other ids of a server title, from the details already loaded for its
+     * Detail page when there are some, else from the server. Null when the server can't be reached.
+     */
+    suspend fun externalIds(ref: ServerItemRef): TrackingExternalIds? {
+        synchronized(detailIds) { detailIds[ref.encode()] }?.let { return it }
+        return com.fetch.tv.core.util.runSuspendCatching { details(ref).externalIds }.getOrNull()
+    }
+
+    /**
+     * The server's own "similar" titles for [ref] (#655). Their ids stay server ids, so each one
+     * opens as the server item it is, the way a title picked from the server's library row does.
+     */
+    suspend fun similar(ref: ServerItemRef, limit: Int = SIMILAR_LIMIT): List<MetaPreview> =
+        repository.call(ref.connectionId) { provider, session -> provider.similar(session, ref.itemId, limit) }
+            .map(ServerTitle::preview)
+            .filter { it.id != ref.encode() && it.apiType != ServerMediaKind.COLLECTION.contentType }
 
     private fun addonFor(connection: ServerConnection): Addon? {
         val provider = repository.provider(connection) ?: return null
@@ -281,6 +302,13 @@ class ServerCatalog @Inject constructor(
             size > SEARCH_IDS_MAX
     }
 
+    // External ids of the titles whose details were loaded lately, so "More like this" on a
+    // server title doesn't fetch its details a second time. Bounded like searchIds.
+    private val detailIds = object : LinkedHashMap<String, TrackingExternalIds>(DETAIL_IDS_MAX, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TrackingExternalIds>?) =
+            size > DETAIL_IDS_MAX
+    }
+
     private fun rememberSearchIds(previewId: String, ids: TrackingExternalIds) {
         synchronized(searchIds) { searchIds[previewId] = ids }
     }
@@ -315,6 +343,8 @@ class ServerCatalog @Inject constructor(
         const val PAGE_SIZE = 50
         private const val SEARCH_LIMIT = 30
         private const val SEARCH_IDS_MAX = 512
+        private const val DETAIL_IDS_MAX = 64
+        const val SIMILAR_LIMIT = 20
         private const val DETAILS_BUFFER = 16
         private const val RESUME_ID = "resume"
         private const val COLLECTION_PREFIX = "collection:"

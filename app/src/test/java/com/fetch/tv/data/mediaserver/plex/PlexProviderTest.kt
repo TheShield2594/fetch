@@ -262,6 +262,24 @@ class PlexProviderTest {
     }
 
     @Test
+    fun similarTitlesComeFromTheMetadataSimilarEndpoint() = runTest {
+        // #655: "More like this" for a server title with no external id.
+        val http = TestHttp {
+            """{"MediaContainer":{"Metadata":[
+                {"ratingKey":"8","title":"Heat","type":"movie","Guid":[{"id":"tmdb://949"}]},
+                {"ratingKey":"9","title":"Ronin","type":"movie"}]}}"""
+        }
+        val similar = PlexProvider(http.client, testIdentity).similar(session(), "7", limit = 12)
+
+        assertEquals(listOf("Heat", "Ronin"), similar.map { it.preview.name })
+        assertEquals(949L, similar.first().externalIds.tmdb)
+        val url = http.requests.single().url
+        assertEquals("/library/metadata/7/similar", url.encodedPath)
+        assertEquals("1", url.queryParameter("includeGuids"))
+        assertEquals("12", url.queryParameter("X-Plex-Container-Size"))
+    }
+
+    @Test
     fun parsesCurrentAndLegacyAgentGuids() {
         assertEquals(TrackingExternalIds(imdb = "tt0133093"), plexGuidIds("imdb://tt0133093"))
         assertEquals(TrackingExternalIds(tmdb = 603), plexGuidIds("tmdb://603"))

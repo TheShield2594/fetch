@@ -254,6 +254,28 @@ class MediaBrowserProviderTest {
         assertEquals("u1", request.query()["userId"])
     }
 
+    @Test
+    fun similarTitlesComeFromTheItemsSimilarEndpointForThisUser() = runTest {
+        // #655: "More like this" for a server title with no external id.
+        val http = TestHttp {
+            """{"Items": [
+                {"Id": "m2", "Name": "Heat", "Type": "Movie", "ProviderIds": {"Tmdb": "949"}},
+                {"Id": "m2", "Name": "Heat", "Type": "Movie"},
+                {"Id": "m3", "Name": "Ronin", "Type": "Movie"}
+            ]}"""
+        }
+        val similar = JellyfinProvider(http.client, testIdentity).similar(session, "m/1", limit = 12)
+
+        assertEquals(listOf("Heat", "Ronin"), similar.map { it.preview.name })
+        assertEquals(949L, similar.first().externalIds.tmdb)
+        val request = http.requests.single()
+        assertEquals("/jellyfin/Items/m%2F1/Similar", request.url.encodedPath)
+        val query = request.query()
+        assertEquals("u1", query["userId"])
+        assertEquals("12", query["limit"])
+        assertTrue(query["fields"].orEmpty().contains("ProviderIds"))
+    }
+
     private fun Request.query(): Map<String, String?> =
         url.queryParameterNames.associateWith { url.queryParameter(it) }
 }

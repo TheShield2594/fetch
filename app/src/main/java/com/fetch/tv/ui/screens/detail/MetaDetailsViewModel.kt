@@ -44,6 +44,7 @@ import com.fetch.tv.domain.repository.WatchProgressRepository
 import com.fetch.tv.data.local.WatchedItemsPreferences
 import com.fetch.tv.data.local.TrailerSettingsDataStore
 import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.data.trailer.TrailerService
 import com.fetch.tv.core.util.withAppLocale
 import com.fetch.tv.core.util.isUnreleased
@@ -111,6 +112,8 @@ class MetaDetailsViewModel @Inject constructor(
     val posterOptions: com.fetch.tv.ui.components.posteroptions.PosterOptionsController,
     /** "Not interested" titles (#650), left out of More like this. */
     private val titleVisibility: com.fetch.tv.core.hidden.TitleVisibilityFilter,
+    /** A server title's external ids and similar list, for its "More like this" (#655). */
+    private val serverCatalog: com.fetch.tv.data.mediaserver.ServerCatalog,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val itemId: String = savedStateHandle["itemId"] ?: ""
@@ -1046,7 +1049,7 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private suspend fun applyMetaWithEnrichment(meta: Meta) {
-        if (!isServerItem) loadMoreLikeThisAsync(meta)
+        loadMoreLikeThisAsync(meta)
         val enriched = if (isServerItem) meta else enrichMeta(meta)
 
         syncEffectiveContentId(enriched)
@@ -1314,90 +1317,130 @@ class MetaDetailsViewModel @Inject constructor(
     private fun loadMoreLikeThisAsync(meta: Meta) {
         moreLikeThisJob?.cancel()
         moreLikeThisJob = viewModelScope.launch {
-            val source = when {
-                shouldLoadSimklMoreLikeThis() -> MoreLikeThisSource.SIMKL
-                shouldLoadTraktMoreLikeThis(meta) -> MoreLikeThisSource.TRAKT
-                else -> {
-                    val settings = tmdbSettingsDataStore.settings.first()
-                    if (!shouldLoadMoreLikeThis(settings)) {
-                        _uiState.update { it.copy(moreLikeThis = emptyList(), moreLikeThisSource = null) }
-                        return@launch
-                    }
-                    MoreLikeThisSource.TMDB
-                }
+            val serverRef = if (isServerItem) ServerItemRef.parse(meta.id) ?: ServerItemRef.parse(itemId) else null
+            if (serverRef == null) {
+                val loaded = loadExternalMoreLikeThis(meta, fallbackItemId = itemId, fallbackItemType = itemType)
+                publishMoreLikeThis(meta, loaded?.second.orEmpty(), loaded?.first)
+                return@launch
             }
-
-            val rawRecommendations = when (source) {
-                MoreLikeThisSource.TRAKT -> {
-                    runCatching {
-                        traktRelatedService.getRelated(
-                            meta = meta,
-                            fallbackItemId = itemId,
-                            fallbackItemType = itemType
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load Trakt related titles for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
-                }
-
-                MoreLikeThisSource.SIMKL -> {
-                    runCatching {
-                        simklRelatedService.getRelated(
-                            meta = meta,
-                            fallbackItemId = itemId,
-                            fallbackItemType = itemType
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load Simkl related titles for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
-                }
-
-                MoreLikeThisSource.TMDB -> {
-                    val settings = tmdbSettingsDataStore.settings.first()
-                    val tmdbContentType = resolveTmdbContentType(meta)
-                    val tmdbLookupType = tmdbContentType.toApiString()
-                    val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
-                        ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
-                    if (tmdbId.isNullOrBlank()) {
-                        _uiState.update { it.copy(moreLikeThis = emptyList(), moreLikeThisSource = null) }
-                        return@launch
-                    }
-
-                    runCatching {
-                        tmdbMetadataService.fetchMoreLikeThis(
-                            tmdbId = tmdbId,
-                            contentType = tmdbContentType,
-                            language = settings.language
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load More like this for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
-                }
+            // A server title (#655): ask the usual services with its IMDb or TMDB id, and use the
+            // server's own similar list when it has no such id or they find nothing.
+            val lookupMeta = ServerMoreLikeThis.lookupMeta(meta, serverCatalog.externalIds(serverRef))
+            val external = lookupMeta?.let {
+                loadExternalMoreLikeThis(it, fallbackItemId = it.id, fallbackItemType = itemType)
             }
+            if (external != null && external.second.isNotEmpty()) {
+                publishMoreLikeThis(meta, external.second, external.first)
+                return@launch
+            }
+            val similar = try {
+                serverCatalog.similar(serverRef)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to load server similar titles for ${meta.id}: ${error.message}")
+                emptyList()
+            }
+            publishMoreLikeThis(meta, similar, MoreLikeThisSource.SERVER)
+        }
+    }
 
-            val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
-            val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
-            val recommendations = if (hideUnreleasedContent) {
-                val today = LocalDate.now()
-                rawRecommendations.filterNot { it.isUnreleased(today) }
-            } else {
-                rawRecommendations
-            }.withCustomPosterUrls(
-                com.fetch.tv.core.poster.patternForScreen(pattern, com.fetch.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
-            )
+    /**
+     * Recommendations for [meta] from the source the user picked (Simkl, Trakt or TMDB), with that
+     * source. Null when none is enabled.
+     */
+    private suspend fun loadExternalMoreLikeThis(
+        meta: Meta,
+        fallbackItemId: String,
+        fallbackItemType: String
+    ): Pair<MoreLikeThisSource, List<MetaPreview>>? {
+        val source = when {
+            shouldLoadSimklMoreLikeThis() -> MoreLikeThisSource.SIMKL
+            shouldLoadTraktMoreLikeThis(meta) -> MoreLikeThisSource.TRAKT
+            else -> {
+                val settings = tmdbSettingsDataStore.settings.first()
+                if (!shouldLoadMoreLikeThis(settings)) return null
+                MoreLikeThisSource.TMDB
+            }
+        }
 
-            _uiState.update { state ->
-                if (state.meta == null || state.meta.id == meta.id) {
-                    state.copy(
-                        moreLikeThis = recommendations,
-                        moreLikeThisSource = source.takeIf { recommendations.isNotEmpty() }
+        val rawRecommendations = when (source) {
+            MoreLikeThisSource.TRAKT -> {
+                runCatching {
+                    traktRelatedService.getRelated(
+                        meta = meta,
+                        fallbackItemId = fallbackItemId,
+                        fallbackItemType = fallbackItemType
                     )
-                } else {
-                    state
+                }.getOrElse {
+                    Log.w(TAG, "Failed to load Trakt related titles for ${meta.id}: ${it.message}")
+                    emptyList()
                 }
+            }
+
+            MoreLikeThisSource.SIMKL -> {
+                runCatching {
+                    simklRelatedService.getRelated(
+                        meta = meta,
+                        fallbackItemId = fallbackItemId,
+                        fallbackItemType = fallbackItemType
+                    )
+                }.getOrElse {
+                    Log.w(TAG, "Failed to load Simkl related titles for ${meta.id}: ${it.message}")
+                    emptyList()
+                }
+            }
+
+            MoreLikeThisSource.TMDB -> {
+                val settings = tmdbSettingsDataStore.settings.first()
+                val tmdbContentType = resolveTmdbContentType(meta)
+                val tmdbLookupType = tmdbContentType.toApiString()
+                val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
+                    ?: tmdbService.ensureTmdbId(fallbackItemId, fallbackItemType, fallbackImdbId = meta.imdbId)
+                if (tmdbId.isNullOrBlank()) return source to emptyList()
+
+                runCatching {
+                    tmdbMetadataService.fetchMoreLikeThis(
+                        tmdbId = tmdbId,
+                        contentType = tmdbContentType,
+                        language = settings.language
+                    )
+                }.getOrElse {
+                    Log.w(TAG, "Failed to load More like this for ${meta.id}: ${it.message}")
+                    emptyList()
+                }
+            }
+
+            // Never picked above: the server's list is the caller's fallback, not a choice.
+            MoreLikeThisSource.SERVER -> emptyList()
+        }
+        return source to rawRecommendations
+    }
+
+    private suspend fun publishMoreLikeThis(
+        meta: Meta,
+        rawRecommendations: List<MetaPreview>,
+        source: MoreLikeThisSource?
+    ) {
+        val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
+        val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
+        val recommendations = if (hideUnreleasedContent) {
+            val today = LocalDate.now()
+            rawRecommendations.filterNot { it.isUnreleased(today) }
+        } else {
+            rawRecommendations
+        }.withCustomPosterUrls(
+            com.fetch.tv.core.poster.patternForScreen(pattern, com.fetch.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
+        )
+
+        _uiState.update { state ->
+            if (state.meta == null || state.meta.id == meta.id) {
+                state.copy(
+                    moreLikeThis = recommendations,
+                    moreLikeThisSource = source?.takeIf { recommendations.isNotEmpty() }
+                )
+            } else {
+                state
             }
         }
     }

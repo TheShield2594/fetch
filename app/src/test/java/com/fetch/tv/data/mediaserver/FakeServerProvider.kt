@@ -72,7 +72,15 @@ internal class FakeServerProvider(
 
     override suspend fun resumeItems(session: ServerSession, limit: Int): List<ServerTitle> = listOf(title(session, "3"))
 
+    /** What [similar] answers, by item id; itself is included to check the catalog drops it. */
+    val similarIds = mutableMapOf<String, List<String>>()
+    var detailsRequests = 0
+
+    override suspend fun similar(session: ServerSession, itemId: String, limit: Int): List<ServerTitle> =
+        similarIds[itemId].orEmpty().map { title(session, it) }
+
     override suspend fun details(session: ServerSession, itemId: String): ServerItemDetails {
+        detailsRequests++
         val kind = if (itemId == SHOW_ID) ServerMediaKind.SERIES else ServerMediaKind.MOVIE
         return ServerItemDetails(
             meta = meta(

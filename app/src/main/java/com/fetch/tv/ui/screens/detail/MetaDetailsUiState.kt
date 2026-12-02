@@ -19,7 +19,10 @@ import com.fetch.tv.domain.model.HomeImdbRatingsVisibility
 enum class MoreLikeThisSource {
     TMDB,
     TRAKT,
-    SIMKL
+    SIMKL,
+
+    /** The media server's own similar titles, for a server title with no external id (#655). */
+    SERVER
 }
 
 enum class CommentsMode {

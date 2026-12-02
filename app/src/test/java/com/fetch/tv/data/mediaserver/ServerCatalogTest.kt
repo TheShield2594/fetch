@@ -213,6 +213,37 @@ class ServerCatalogTest {
     }
 
     @Test
+    fun externalIdsReuseLoadedDetailsAndFetchThemOtherwise() = runTest {
+        val provider = FakeServerProvider().apply { indexedIds["5"] = TrackingExternalIds(imdb = "tt0113277", tmdb = 949) }
+        val (catalog, _, connection) = catalog(provider)
+        val ref = ServerItemRef(connection.id, "5")
+
+        // Not loaded yet: fetched once, then remembered.
+        assertEquals(949L, catalog.externalIds(ref)?.tmdb)
+        assertEquals(949L, catalog.externalIds(ref)?.tmdb)
+        assertEquals(1, provider.detailsRequests)
+
+        catalog.details(ServerItemRef(connection.id, "6"))
+        assertFalse(catalog.externalIds(ServerItemRef(connection.id, "6"))!!.hasAny)
+        assertEquals(2, provider.detailsRequests)
+        assertNull(catalog.externalIds(ServerItemRef("missing", "1")))
+    }
+
+    @Test
+    fun similarTitlesKeepServerIdsAndLeaveOutTheTitleItself() = runTest {
+        val provider = FakeServerProvider().apply { similarIds["5"] = listOf("5", "8", "9") }
+        val (catalog, _, connection) = catalog(provider)
+
+        val similar = catalog.similar(ServerItemRef(connection.id, "5"))
+
+        // Server ids, so each card opens as the server item it is (#655).
+        assertEquals(
+            listOf(ServerItemRef(connection.id, "8"), ServerItemRef(connection.id, "9")),
+            similar.map { ServerItemRef.parse(it.id) }
+        )
+    }
+
+    @Test
     fun unknownConnectionsFailAsNotFound() = runTest {
         val (catalog, _, _) = catalog()
         val failure = runCatching {

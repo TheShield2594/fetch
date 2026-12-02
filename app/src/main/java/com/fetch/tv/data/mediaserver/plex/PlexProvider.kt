@@ -257,6 +257,22 @@ internal class PlexProvider(
             .distinctBy { it.preview.id }
     }
 
+    override suspend fun similar(session: ServerSession, itemId: String, limit: Int): List<ServerTitle> {
+        val items = try {
+            container(
+                session,
+                "/library/metadata/${pathSegment(itemId)}/similar",
+                mapOf("includeGuids" to "1", "count" to limit.toString()) + page(0, limit)
+            ).metadata
+        } catch (error: ServerException) {
+            // Older servers and items without a similar list answer 404: that just means none.
+            if (error.failure != ServerFailure.NOT_FOUND) throw error
+            emptyList()
+        }
+        val mapper = mapper(session)
+        return items.mapNotNull(mapper::title).distinctBy { it.preview.id }.take(limit)
+    }
+
     override suspend fun details(session: ServerSession, itemId: String): ServerItemDetails {
         // A live channel has no library entry, resume point or watched state.
         if (PlexLiveChannelId.isChannel(itemId)) throw ServerException(ServerFailure.NOT_FOUND)

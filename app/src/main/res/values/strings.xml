@@ -277,6 +277,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">Powered by TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Powered by Trakt</string>
     <string name="detail_more_like_this_powered_by_simkl">Powered by Simkl</string>
+    <string name="detail_more_like_this_from_server">From your media server</string>
     <string name="because_you_watched_row_title">Because you watched %1$s</string>
     <string name="because_you_watched_reason_collection">Also in %1$s</string>
     <string name="because_you_watched_reason_director">Also directed by %1$s</string>

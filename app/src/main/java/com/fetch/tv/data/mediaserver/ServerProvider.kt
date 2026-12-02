@@ -159,6 +159,13 @@ interface ServerProvider {
 
     suspend fun resumeItems(session: ServerSession, limit: Int): List<ServerTitle> = unsupported()
 
+    /**
+     * Titles the server itself considers like [itemId], for "More like this" on a server title
+     * that has no IMDb or TMDB id to ask Trakt, Simkl or TMDB with (#655). Empty when the server
+     * has no such list.
+     */
+    suspend fun similar(session: ServerSession, itemId: String, limit: Int): List<ServerTitle> = emptyList()
+
     suspend fun setPlayed(session: ServerSession, itemId: String, played: Boolean): Unit = unsupported()
 
     suspend fun externalIdIndex(

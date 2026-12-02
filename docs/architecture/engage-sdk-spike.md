@@ -43,11 +43,14 @@ setting.
 
 ## Decision
 
-1. **Ask.** The maintainer expresses interest through Google's form and asks whether a
-   non-Play, open-source app can be allowlisted. Outcome to be recorded on #662.
-2. **Until then, and if the answer is no:** keep the legacy Watch Next path working for as long as
+Decided 2026-12-02 for 2.0: **don't apply; accept losing the launcher row.** Engage's allowlist
+is run through Google partner onboarding, and nothing suggests a non-Play GPL app would be
+admitted, so applying isn't worth holding #662 open for.
+
+1. **Keep the legacy path:** Watch Next keeps working for as long as
    launchers show it (including the `WATCH_NEXT_TYPE_NEW` labels from #657). Accept that the
    Google TV launcher row may stop showing Fetch in the second half of 2027; the README says so.
-3. **If the answer is yes:** add the Engage publisher next to the legacy path, not in place of it,
+2. **If Google ever opens Engage to apps like Fetch:** add the Engage publisher next to the
+   legacy path, not in place of it,
    since Engage is backward compatible only on devices that already support Watch Next and older
    Android TV launchers keep reading the provider.

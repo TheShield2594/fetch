@@ -119,6 +119,12 @@ describe("keeping packs", () => {
     twins = setBadgeEnabled(twins, "https://t", 0, false);
     twins = upsertBadgePack(twins, pack("https://t", [filter("X", "x", { id: "dup" }), filter("Y", "y", { id: "dup" })]));
     expect(twins.imports[0]!.filters.map((f) => f.isEnabled)).toEqual([false, true]);
+    // …and by name and pattern first, when the new download swaps them.
+    twins = upsertBadgePack(twins, pack("https://t", [filter("Y", "y", { id: "dup" }), filter("X", "x", { id: "dup" })]));
+    expect(twins.imports[0]!.filters.map((f) => [f.name, f.isEnabled])).toEqual([
+      ["Y", true],
+      ["X", false],
+    ]);
   });
 
   it("switches the active pack, removes one, and toggles a badge", () => {

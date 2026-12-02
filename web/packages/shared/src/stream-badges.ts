@@ -168,28 +168,33 @@ export const withBadgeRules = (document: TvSettingsDocument, rules: StreamBadgeR
 const badgeKey = (filter: StreamBadgeFilter): string =>
   filter.id.trim() !== "" ? `id:${filter.id}` : `np:${filter.name}\u0000${filter.pattern}`;
 
-/** Each badge's key, numbered among badges sharing it, so two alike are matched in turn. */
-const numberedKeys = (filters: StreamBadgeFilter[]): string[] => {
-  const seen = new Map<string, number>();
-  return filters.map((filter) => {
-    const key = badgeKey(filter);
-    const n = seen.get(key) ?? 0;
-    seen.set(key, n + 1);
-    return `${key}\u0000${n}`;
-  });
-};
-
-/** `fresh`, a new download of `old`'s pack, with each badge still on or off as it was in `old`. */
+/**
+ * `fresh`, a new download of `old`'s pack, with each badge still on or off as
+ * it was in `old`. Badges are matched on id, name and pattern together first,
+ * then on `badgeKey` alone (a badge renamed upstream); badges alike on a key
+ * are matched in turn.
+ */
 const keepSwitches = (old: StreamBadgeImport, fresh: StreamBadgeImport): StreamBadgeImport => {
-  const oldKeys = numberedKeys(old.filters);
-  const switches = new Map(old.filters.map((filter, i) => [oldKeys[i]!, filter.isEnabled]));
-  const freshKeys = numberedKeys(fresh.filters);
+  const exact = (filter: StreamBadgeFilter) => `${filter.id}\u0000${filter.name}\u0000${filter.pattern}`;
+  const switches: (boolean | undefined)[] = fresh.filters.map(() => undefined);
+  const unmatchedOld = new Set(old.filters.map((_, i) => i));
+  for (const keyOf of [exact, badgeKey]) {
+    const waiting = new Map<string, number[]>();
+    for (const i of unmatchedOld) {
+      const key = keyOf(old.filters[i]!);
+      waiting.set(key, [...(waiting.get(key) ?? []), i]);
+    }
+    fresh.filters.forEach((filter, i) => {
+      if (switches[i] !== undefined) return;
+      const match = waiting.get(keyOf(filter))?.shift();
+      if (match === undefined) return;
+      switches[i] = old.filters[match]!.isEnabled;
+      unmatchedOld.delete(match);
+    });
+  }
   return {
     ...fresh,
-    filters: fresh.filters.map((filter, i) => {
-      const enabled = switches.get(freshKeys[i]!);
-      return enabled === undefined ? filter : { ...filter, isEnabled: enabled };
-    }),
+    filters: fresh.filters.map((filter, i) => (switches[i] === undefined ? filter : { ...filter, isEnabled: switches[i]! })),
   };
 };
 

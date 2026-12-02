@@ -134,7 +134,7 @@ fun AdvancedSettingsContent(
         viewModel.runStreamSpeedTest(lastStreamUrl, lastHeadersMap)
     }
 
-    val networkListState = rememberLazyListState()
+    val advancedListState = rememberLazyListState()
     var showExperienceModeConfirmation by remember { mutableStateOf(false) }
     var showAddonTimeoutDialog by remember { mutableStateOf(false) }
     var pendingRestartEvent by remember { mutableStateOf<AdvancedSettingsEvent?>(null) }
@@ -143,7 +143,7 @@ fun AdvancedSettingsContent(
     SettingsLazyPage(
         title = stringResource(R.string.settings_advanced),
         subtitle = stringResource(R.string.settings_advanced_subtitle),
-        listState = networkListState
+        listState = advancedListState
     ) {
         item(key = "heading_experience") {
             SettingsSectionHeading(text = stringResource(R.string.advanced_heading_experience))

@@ -246,6 +246,7 @@ com/fetch/tv/ui/screens/search/SearchScreen.kt|NON_TV_MATERIAL|2
 com/fetch/tv/ui/screens/search/SearchScreen.kt|SPACING_AS_STROKE|2
 com/fetch/tv/ui/screens/search/SearchTopResult.kt|DP|1
 com/fetch/tv/ui/screens/settings/AboutScreen.kt|DP|1
+com/fetch/tv/ui/screens/settings/AdvancedSettingsScreen.kt|DP|2
 com/fetch/tv/ui/screens/settings/AmbientModeSettings.kt|DP|3
 com/fetch/tv/ui/screens/settings/AnimeSkipSettingsScreen.kt|DP|1
 com/fetch/tv/ui/screens/settings/AnimeSkipSettingsScreen.kt|FOCUS_SCALE|1
@@ -272,7 +273,6 @@ com/fetch/tv/ui/screens/settings/MDBListSettingsScreen.kt|FOCUS_SCALE|3
 com/fetch/tv/ui/screens/settings/MDBListSettingsScreen.kt|SPACING_AS_STROKE|1
 com/fetch/tv/ui/screens/settings/MdbListAccountDialog.kt|DP|2
 com/fetch/tv/ui/screens/settings/MdbListLibraryListsDialog.kt|DP|2
-com/fetch/tv/ui/screens/settings/NetworkSettingsScreen.kt|DP|2
 com/fetch/tv/ui/screens/settings/PlaybackAudioSettings.kt|DP|4
 com/fetch/tv/ui/screens/settings/PlaybackAutoPlaySettings.kt|DP|11
 com/fetch/tv/ui/screens/settings/PlaybackAutoPlaySettings.kt|FOCUS_SCALE|4

@@ -77,7 +77,7 @@ class SettingsSearchIndexTest {
         SettingsCategory.TRACKING to listOf("settings/TrackingSettingsScreen.kt"),
         SettingsCategory.YOUTUBE to listOf("settings/YouTubeSettingsScreen.kt"),
         SettingsCategory.PHONE to listOf("phone/PhoneHubSettingsContent.kt"),
-        SettingsCategory.ADVANCED to listOf("settings/NetworkSettingsScreen.kt"),
+        SettingsCategory.ADVANCED to listOf("settings/AdvancedSettingsScreen.kt"),
         SettingsCategory.ABOUT to listOf("settings/AboutScreen.kt", "settings/UpdateChannelSettings.kt")
     )
 

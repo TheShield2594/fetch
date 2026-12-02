@@ -2281,3 +2281,16 @@ html.vt-title-open .overlay-sheet {
     opacity: 1;
   }
 }
+
+/*
+ * On a phone, a bottom sheet fills the place toasts appear, and an Undo
+ * landing on it covered the sheet's middle rows. While a modal is open the
+ * stack moves to the top of the screen instead; toasts stay above everything
+ * either way, since an Undo raised from inside a dialog has to be reachable.
+ */
+@media (max-width: 639.98px) {
+  body:has([aria-modal="true"]) .toast-stack {
+    top: calc(env(safe-area-inset-top) + 0.75rem);
+    bottom: auto;
+  }
+}

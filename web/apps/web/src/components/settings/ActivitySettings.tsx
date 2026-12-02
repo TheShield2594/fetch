@@ -59,6 +59,12 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
     api.getActivity().then(
       (result) => {
         if (cancelled) return;
+        // An answer without the list is a failure, not a load that never ends.
+        if (!Array.isArray(result?.events)) {
+          setError("Couldn't load recent activity.");
+          setEvents([]);
+          return;
+        }
         setEvents(result.events);
         setError(null);
       },

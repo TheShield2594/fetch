@@ -26,6 +26,8 @@ export function CalendarFeedSettings() {
   useEffect(() => {
     let cancelled = false;
     api.getCalendarFeed().then((feed) => {
+      // `path` is a string or null; anything else would read as still loading.
+      if (typeof feed?.path !== "string" && feed?.path !== null) throw new Error("Unexpected answer");
       if (!cancelled) setPath(feed.path);
     }).catch((err: unknown) => {
       if (!cancelled) setLoadError(loadErrorMessage(err, "the calendar feed"));

@@ -71,7 +71,11 @@ export function AccessTokensSettings() {
   const readOnlyId = useId();
 
   useEffect(() => {
-    api.getAccessTokens().then((res) => setTokens(res.tokens)).catch((err: unknown) => {
+    api.getAccessTokens().then((res) => {
+      // An answer without the list is a failure, not a load that never ends.
+      if (!Array.isArray(res?.tokens)) throw new Error("Unexpected answer");
+      setTokens(res.tokens);
+    }).catch((err: unknown) => {
       setError(userMessage(err, "Couldn't load your access tokens."));
       setTokens([]);
     });

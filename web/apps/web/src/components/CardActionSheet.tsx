@@ -116,7 +116,7 @@ export function CardActionSheet({
             type="button"
             onClick={requestClose}
             aria-label="Close"
-            className="flex h-8 w-8 flex-none items-center justify-center rounded-full hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="tap-target flex h-8 w-8 flex-none items-center justify-center rounded-full hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             style={{ color: "var(--text-mute)" }}
           >
             <X aria-hidden="true" className="h-4 w-4" />

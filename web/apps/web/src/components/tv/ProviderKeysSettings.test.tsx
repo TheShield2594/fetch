@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderKeysSettings } from "./ProviderKeysSettings";
@@ -123,6 +123,29 @@ describe("ProviderKeysSettings", () => {
     answerFirstRead({ ...names([], false), version: 1 });
     expect(await screen.findByText(/can't be read since the server's encryption key changed/)).toBeInTheDocument();
     expect(screen.getByLabelText("TMDB API key")).toBeDisabled();
+  });
+
+  it("an unreadable save before the first read arrives stops the rows, and that read doesn't restart them", async () => {
+    const user = userEvent.setup();
+    let answerFirstRead: (value: ReturnType<typeof names>) => void = () => {};
+    getNames.mockImplementationOnce(() => new Promise((resolve) => (answerFirstRead = resolve)));
+    update.mockRejectedValueOnce(new ApiError("unreadable", 409, "provider_keys_unreadable"));
+    render(<ProviderKeysSettings />);
+
+    await user.type(screen.getByLabelText("TMDB API key"), "k");
+    await user.click(within(row("TMDB API key")).getByRole("button", { name: /Save/ }));
+    expect(await screen.findByText(/can't be read since the server's encryption key changed/)).toBeInTheDocument();
+    expect(screen.getByLabelText("MDBList API key")).toBeDisabled();
+
+    // The read that was already out says readable: it started before the error, so it doesn't count.
+    answerFirstRead({ ...names(["tmdb_api_key"]), version: 4 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByLabelText("MDBList API key")).toBeDisabled();
+
+    // "Check again" starts a read after it, and that one does.
+    getNames.mockResolvedValue({ ...names(["tmdb_api_key"]), version: 5 });
+    await user.click(screen.getByRole("button", { name: /Check again/ }));
+    await waitFor(() => expect(screen.getByLabelText("MDBList API key")).toBeEnabled());
   });
 
   it("keeps a key typed while an earlier one was saving", async () => {

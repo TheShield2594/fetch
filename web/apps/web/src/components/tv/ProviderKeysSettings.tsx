@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { AlertCircle, Check, Trash2 } from "lucide-react";
 import { DotSpinner } from "../DotSpinner";
 import { api, ApiError, type ProviderKeyNames } from "../../api";
@@ -161,28 +161,40 @@ export function ProviderKeysSettings() {
   // True while a read is out: the first on mount, and each "Check again".
   const [checking, setChecking] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  /**
+   * The stored keys can't be read (the server's encryption key changed). Kept
+   * apart from the names, whatever order answers come back in: any answer
+   * that says so sets it, and only a read that started after the last such
+   * answer — "Check again" — can clear it, so neither a save already on its
+   * way nor the first read can turn the rows back on.
+   */
+  const [unreadable, setUnreadable] = useState(false);
+  const unreadableMarks = useRef(0);
+  const markUnreadable = () => {
+    unreadableMarks.current += 1;
+    setUnreadable(true);
+  };
 
   // Answers can arrive out of order (the first read, and saves from several
-  // rows). An unreadable answer always wins, and stays until a fresh read
-  // ("Check again") says otherwise: a save that was already on its way can't
-  // turn the rows back on. Otherwise only a newer version replaces what is shown.
+  // rows): only a newer version replaces the names shown.
   const setNames = (next: ProviderKeyNames) =>
-    setNamesState((current) => {
-      if (!next.readable) return next;
-      if (current && !current.readable) return current;
-      return current === null || next.version >= current.version ? next : current;
-    });
+    setNamesState((current) => (current === null || next.version >= current.version ? next : current));
 
   useEffect(() => {
     if (!profileId) return;
     let cancelled = false;
+    const marksAtStart = unreadableMarks.current;
     api.getProviderKeyNames(profileId).then(
       (result) => {
         if (cancelled) return;
-        // A fresh read settles an unreadable state either way; otherwise newest wins.
-        setNamesState((current) =>
-          current === null || !result.readable || !current.readable || result.version >= current.version ? result : current
-        );
+        if (!result.readable) {
+          unreadableMarks.current += 1;
+          setUnreadable(true);
+        } else if (unreadableMarks.current === marksAtStart) {
+          // Nothing has said "unreadable" since this read started, so its answer stands.
+          setUnreadable(false);
+        }
+        setNamesState((current) => (current === null || result.version >= current.version ? result : current));
         setLoadError(null);
         setChecking(false);
       },
@@ -207,11 +219,11 @@ export function ProviderKeysSettings() {
 
   const change = async (body: { set?: Record<string, string>; remove?: string[] }) => {
     try {
-      setNames(await api.updateProviderKeys(profileId, body));
+      const result = await api.updateProviderKeys(profileId, body);
+      if (!result.readable) markUnreadable();
+      setNames(result);
     } catch (err) {
-      if (err instanceof ApiError && err.code === "provider_keys_unreadable") {
-        setNamesState((n) => (n ? { ...n, readable: false } : n));
-      }
+      if (err instanceof ApiError && err.code === "provider_keys_unreadable") markUnreadable();
       throw err;
     }
   };
@@ -225,14 +237,14 @@ export function ProviderKeysSettings() {
           <AlertCircle size={16} /> {loadError}
         </p>
       )}
-      {names && !names.readable && (
+      {unreadable && (
         <p role="status" className="flex items-start gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
           <AlertCircle size={16} className="mt-0.5 flex-none text-danger" />
           The keys saved for this profile can&apos;t be read since the server&apos;s encryption key changed. Open Fetch
           on one of its TVs or computers so it saves them again, then check again here.
         </p>
       )}
-      {((names && !names.readable) || loadError) && (
+      {(unreadable || loadError) && (
         <button
           type="button"
           className="btn-secondary btn-sm"
@@ -251,7 +263,7 @@ export function ProviderKeysSettings() {
             key={entry.name}
             entry={entry}
             set={setNamesList.has(entry.name)}
-            disabled={names !== null && !names.readable}
+            disabled={unreadable}
             onChange={change}
           />
         ))}

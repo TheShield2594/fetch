@@ -3,6 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { CalendarEntry } from "../../api";
 import { UpcomingTimeline } from "./UpcomingTimeline";
 
+// A week from today, in local time: the timeline only shows what is still to
+// come, so a fixed date stops these cases passing once it has gone by.
+const inAWeek = (() => {
+  const day = new Date();
+  day.setDate(day.getDate() + 7);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+})();
+
 function episode(name: string, episodeNumber: number, overrides: Partial<CalendarEntry> = {}): CalendarEntry {
   return {
     kind: episodeNumber === 1 ? "premiere" : "episode",
@@ -14,7 +22,7 @@ function episode(name: string, episodeNumber: number, overrides: Partial<Calenda
     season: 2,
     episode: episodeNumber,
     episodeName: null,
-    airDate: "2026-12-01",
+    airDate: inAWeek,
     airsAt: null,
     watched: false,
     overview: null,

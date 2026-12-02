@@ -132,7 +132,7 @@ function ApiKeyForm() {
             <button
               type="button"
               onClick={() => setShowKey((shown) => !shown)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface)] hover:text-[var(--text-dim)]"
+              className="tap-target absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface)] hover:text-[var(--text-dim)]"
               style={{ color: "var(--text-mute)" }}
               aria-label={showKey ? "Hide key" : "Show key"}
             >

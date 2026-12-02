@@ -139,12 +139,13 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
         autoComplete="new-password"
         error={errors.confirm}
       />
-      <label className="flex items-start gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      {/* The whole label is the target, and under a finger at least 44px. */}
+      <label className="flex cursor-pointer items-start gap-2 text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-1" style={{ color: "var(--text-dim)" }}>
         <input
           type="checkbox"
           checked={signOutTvs}
           onChange={(e) => setSignOutTvs(e.target.checked)}
-          className="mt-0.5"
+          className="mt-0.5 h-4 w-4 flex-none"
         />
         <span>
           Also sign out every TV. Your other browsers are always signed out; a TV keeps its own sign-in unless you choose

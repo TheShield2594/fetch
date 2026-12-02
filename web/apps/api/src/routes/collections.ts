@@ -3,6 +3,7 @@ import { MetadataType, Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
 import { validateCollections, validateSource } from "../lib/collections.js";
+import { fillListNames } from "../lib/list-sources.js";
 import { etagFor, parseIfMatch } from "../lib/profile-document.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { getTraktClient, isTraktConnected } from "../lib/trakt-client.js";
@@ -85,12 +86,15 @@ const writeCollectionsAtStamp = async (
 const collectionsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
+  // A website list's source is named after the list as it is now, not as it
+  // was when added (#997): the TV titles the row with it. The version stays
+  // the stored one; a rename doesn't need a save to reach the TV.
   app.get("/collections", async (request, reply) => {
     const row = await prisma.profileCollections.findUnique({ where: { profileId: request.profileId! } });
     const version = row?.version ?? 0;
     reply.header("ETag", etagFor(version)).header("Cache-Control", "no-store");
     return {
-      collections: (row?.collections as unknown[] | undefined) ?? [],
+      collections: await fillListNames(request.profileId!, (row?.collections as unknown[] | undefined) ?? []),
       updatedAt: row?.updatedAt.toISOString() ?? null,
       version,
     };
@@ -136,7 +140,7 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
         error: "These collections were changed somewhere else since you loaded them. Reload to see the latest.",
         code: "version_conflict",
         version,
-        collections: (current?.collections as unknown[] | undefined) ?? [],
+        collections: await fillListNames(profileId, (current?.collections as unknown[] | undefined) ?? []),
         updatedAt: current?.updatedAt.toISOString() ?? null,
       });
     }
@@ -155,7 +159,7 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(409).send({
         error: "These collections were changed somewhere else. Reload to see the latest.",
         code: "collections_conflict",
-        collections: (current?.collections as unknown[] | undefined) ?? [],
+        collections: await fillListNames(profileId, (current?.collections as unknown[] | undefined) ?? []),
         updatedAt: current?.updatedAt.toISOString() ?? null,
         version: current?.version ?? 0,
       });

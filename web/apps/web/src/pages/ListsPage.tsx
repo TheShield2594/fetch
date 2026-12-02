@@ -17,7 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { api, ApiError, type CatalogList, type ListItemWithMeta, type MediaType, type SearchResult } from "../api";
+import { api, ApiError, type CatalogList, type ListItemWithMeta, type ListUses, type MediaType, type SearchResult } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -495,6 +495,35 @@ function ActionMenu({
 const menuItemClass =
   "flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-[var(--surface)] disabled:opacity-50";
 
+/**
+ * What else goes when a list is deleted (#997): a list can be a row on the
+ * TV, fill Home folders there, be a catalog in Stremio and have a link out,
+ * none of which the list page itself shows. `uses` is null until the server
+ * has said; the share link is known from the list before that.
+ */
+function DeleteListConsequences({ uses, sharedNow }: { uses: ListUses | null; sharedNow: boolean }) {
+  const lines: string[] = [];
+  if (uses?.homeRow) lines.push("Its row on the TV's Home goes too.");
+  if (uses && uses.homeFolders.length > 0) {
+    const folders = uses.homeFolders.map((name) => `"${name}"`).join(", ");
+    lines.push(
+      uses.homeFolders.length === 1
+        ? `The Home folder ${folders} on the TV stops showing it.`
+        : `The Home folders ${folders} on the TV stop showing it.`
+    );
+  }
+  if (uses?.stremioCatalog) lines.push("Its catalog in Stremio goes too.");
+  if (uses ? uses.shared : sharedNow) lines.push("Its share link stops working for anyone who has it.");
+  if (lines.length === 0) return null;
+  return (
+    <ul className="mb-3 list-disc space-y-0.5 pl-5 text-xs" style={{ color: "var(--text-mute)" }} aria-label="Also removed">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** One list: its header, its controls and its posters. Keyed by list, so every mode resets on a switch. */
 function ListView({
   list,
@@ -584,6 +613,25 @@ function ListView({
   useEffect(() => {
     if (confirmDelete) cancelDeleteRef.current?.focus();
   }, [confirmDelete]);
+
+  // Where else the list shows up, asked when the confirmation opens so it can
+  // say what goes with it (#997). Unanswered, the confirmation still stands on
+  // what it knows from the list itself.
+  const [uses, setUses] = useState<ListUses | null>(null);
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const controller = new AbortController();
+    api.getListUses(list.id, controller.signal).then(
+      (answer) => {
+        if (!controller.signal.aborted) setUses(answer);
+      },
+      () => {}
+    );
+    return () => {
+      controller.abort();
+      setUses(null);
+    };
+  }, [confirmDelete, list.id]);
 
   // What the add modal marks as "Added". Built from the full list rather than
   // what the search box narrows it to — a filtered-out item is still in it.
@@ -884,10 +932,11 @@ function ListView({
             <AlertTriangle className="h-4 w-4 flex-none text-danger" />
             <p role="alert" className="text-xs font-semibold text-danger">Delete "{list.name}"?</p>
           </div>
-          <p className="mb-3 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
             This will remove the list and all its items.
             {list.link && ` Its ${list.link.provider === "trakt" ? "Trakt" : "MDBList"} list is kept.`}
           </p>
+          <DeleteListConsequences uses={uses} sharedNow={Boolean(list.sharePath)} />
           <div className="flex gap-2">
             <button type="button" disabled={deleting} onClick={() => void handleDelete()} className="btn-danger btn-sm">
               {deleting ? "Deleting…" : "Delete"}

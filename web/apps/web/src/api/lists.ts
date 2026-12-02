@@ -12,6 +12,7 @@ import type {
   ListLinkProvider,
   ListLinkSyncResult,
   ListLinkTarget,
+  ListUses,
   MediaType,
 } from "./types";
 
@@ -32,6 +33,10 @@ export const listsApi = {
   },
   deleteList(listId: string) {
     return request<void>(`/lists/${encodeURIComponent(listId)}`, { method: "DELETE" });
+  },
+  /** Where else the list shows up, for the delete confirmation to say. */
+  getListUses(listId: string, signal?: AbortSignal) {
+    return request<ListUses>(`/lists/${encodeURIComponent(listId)}/uses`, { signal });
   },
   renameList(listId: string, name: string) {
     return request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}`, {

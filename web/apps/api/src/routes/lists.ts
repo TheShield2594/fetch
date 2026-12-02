@@ -18,6 +18,11 @@ import {
   unlinkList,
 } from "../lib/list-links.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { listCatalogId } from "@fetch/shared";
+import { getAddonConfig } from "../lib/addon.js";
+import { listRowKey, readStoredRows } from "../lib/home-layout.js";
+import { foldersUsingList, removeListSources } from "../lib/list-sources.js";
+import { getProfileDocument } from "../lib/profile-document.js";
 import { listSharePath } from "./shared-lists.js";
 
 // A page a client asks for is capped rather than rejected: an addon asking for
@@ -378,9 +383,49 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
     // A linked list's link goes with it (it cascades); the list on Trakt or
     // MDBList is left alone. Deleting on one side never deletes the other.
-    await prisma.list.delete({ where: { id: list.id } });
+    //
+    // Home folders that take titles from it lose that source in the same
+    // transaction (#997): left in, a TV draws the row and can only say the
+    // list is missing. The folder stays, with whatever else it holds. Its
+    // Home row (`list:<id>`) and its Stremio catalog need nothing here: both
+    // are dropped on read once the list is gone.
+    await prisma.$transaction(async (tx) => {
+      await removeListSources(tx, request.profileId!, list.id);
+      await tx.list.delete({ where: { id: list.id } });
+    });
 
     return reply.code(204).send();
+  });
+
+  // What deleting a list takes with it beyond its titles, for the
+  // confirmation to say so (#997): the Home folders it fills, whether it is a
+  // row on the TV's Home, a catalog in Stremio, and whether a link to it is
+  // out.
+  app.get<{ Params: { id: string } }>("/lists/:id/uses", async (request, reply) => {
+    if (!UUID_V4_PATTERN.test(request.params.id)) {
+      return reply.code(400).send({ error: "id must be a valid UUID" });
+    }
+    const profileId = request.profileId!;
+    const list = await prisma.list.findFirst({
+      where: { id: request.params.id, profileId },
+      select: { id: true, shareGeneration: true },
+    });
+    if (!list) return reply.code(404).send({ error: "List not found" });
+
+    const [collections, layout, addonConfig] = await Promise.all([
+      prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }),
+      getProfileDocument(profileId, "home-layout"),
+      getAddonConfig(profileId),
+    ]);
+    // Every list is on Home unless it was hidden there: the layout adds the
+    // ones not arranged yet at the end, shown.
+    const placed = readStoredRows(layout?.document ?? null).find((row) => row.key === listRowKey(list.id));
+    return {
+      homeFolders: foldersUsingList(collections?.collections ?? [], list.id),
+      homeRow: placed ? !placed.hidden : true,
+      stremioCatalog: addonConfig.enabledCatalogs.includes(listCatalogId(list.id)),
+      shared: listSharePath(list.id, list.shareGeneration) !== null,
+    };
   });
 
   app.patch<{ Params: { id: string }; Body: unknown }>("/lists/:id", async (request, reply) => {

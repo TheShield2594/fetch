@@ -15,6 +15,7 @@ vi.mock("../api", async (importOriginal) => {
       getListItems: vi.fn(),
       createList: vi.fn(),
       deleteList: vi.fn(),
+      getListUses: vi.fn(),
       renameList: vi.fn(),
       updateList: vi.fn(),
       reorderList: vi.fn(),
@@ -116,6 +117,7 @@ const currentSearch = () => screen.getByTestId("search").textContent;
 
 beforeEach(() => {
   getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI] });
+  vi.mocked(api.getListUses).mockResolvedValue({ homeFolders: [], homeRow: false, stremioCatalog: false, shared: false });
   getListItems.mockImplementation(async (listId: string) => ({
     items: listId === WATCHLIST.id ? [itemIn(WATCHLIST, "Alien")] : [itemIn(SCIFI, "Solaris")],
   }));
@@ -219,6 +221,42 @@ describe("ListsPage selection in the URL", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /^sci-fi night/i })).not.toBeInTheDocument());
     expect(screen.queryByText(/no longer exists/i)).not.toBeInTheDocument();
     expect(getListItems).not.toHaveBeenCalled();
+  });
+
+  // #997: none of these show on the list page, and all go with the list.
+  it("says in the delete confirmation that the list is a TV row, fills Home folders, is a Stremio catalog and is shared", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getListUses).mockResolvedValue({
+      homeFolders: ["Family › Movie night", "Kids › Weekend"],
+      homeRow: true,
+      stremioCatalog: true,
+      shared: true,
+    });
+    renderPage(`/lists?list=${SCIFI.id}`);
+    expect(await screen.findByText("Solaris")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: /delete list/i }));
+
+    const also = await screen.findByRole("list", { name: "Also removed" });
+    expect(vi.mocked(api.getListUses)).toHaveBeenCalledWith(SCIFI.id, expect.any(AbortSignal));
+    expect(also).toHaveTextContent("Its row on the TV's Home goes too.");
+    expect(also).toHaveTextContent('The Home folders "Family › Movie night", "Kids › Weekend" on the TV stop showing it.');
+    expect(also).toHaveTextContent("Its catalog in Stremio goes too.");
+    expect(also).toHaveTextContent("Its share link stops working");
+  });
+
+  it("says nothing more for a list used nowhere else", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    expect(await screen.findByText("Solaris")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: /delete list/i }));
+
+    await waitFor(() => expect(vi.mocked(api.getListUses)).toHaveBeenCalled());
+    expect(screen.getByText(/This will remove the list and all its items/)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Also removed" })).not.toBeInTheDocument();
   });
 
   it("doesn't call a list missing when it was the request that failed", async () => {

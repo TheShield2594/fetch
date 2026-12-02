@@ -24,7 +24,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -317,7 +316,7 @@ class EpisodeShuffleTvTest {
                 })
         }
         // Shuffle lives in More, beside Play and Watchlist.
-        compose.onNodeWithContentDescription("More").performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        compose.onNodeWithText("More").performSemanticsAction(SemanticsActions.RequestFocus) { it() }
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Stop shuffle").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Stop shuffle").assertIsFocused()
@@ -326,7 +325,7 @@ class EpisodeShuffleTvTest {
         compose.runOnIdle { assertEquals(1, stops); assertEquals(0, opens) }
         compose.onNodeWithText("Stop shuffle").assertDoesNotExist()
         // Back on More, which now offers Shuffle again.
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithContentDescription("More").assertIsFocused() }.isSuccess }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("More").assertIsFocused() }.isSuccess }
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Shuffle").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Shuffle").assertIsFocused().assertIsDisplayed()

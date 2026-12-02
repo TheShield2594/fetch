@@ -139,7 +139,7 @@ internal class SeekThumbnails(private val context: Context) {
             }
             latestBucketMs = bucket
         }
-        if (url == failedUrl || isLive) return
+        if (isGivenUp(url) || isLive) return
         val fromServer = serverIndex?.first == url
         if (fromServer) {
             // Server thumbnails cover adaptive streams too, but are still downloads: not on metered data.
@@ -197,7 +197,7 @@ internal class SeekThumbnails(private val context: Context) {
     }
 
     private fun fetch(request: Request) {
-        if (request.url == failedUrl) return
+        if (isGivenUp(request.url)) return
         synchronized(lock) {
             if (request.url != cacheUrl || request.bucketMs != latestBucketMs) return
             cache.get(request.bucketMs)?.let {
@@ -278,9 +278,15 @@ internal class SeekThumbnails(private val context: Context) {
     }
 
     private fun giveUp(url: String) {
-        failedUrl = url
         releaseSource()
+        // A server index for this stream doesn't depend on the retriever: a retriever failure that
+        // lands after the index was installed must not shut it out (#659).
+        if (serverIndex?.first == url) return
+        failedUrl = url
     }
+
+    /** Whether [url] was given up on, unless a server index now serves it. */
+    private fun isGivenUp(url: String): Boolean = url == failedUrl && serverIndex?.first != url
 
     private fun releaseSource() {
         val current = source ?: return

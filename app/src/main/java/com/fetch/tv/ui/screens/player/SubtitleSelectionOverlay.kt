@@ -371,36 +371,22 @@ private fun SubtitleSelectionOverlaySession(
         subtitleOptions,
         selectedOptionId,
         sessionInternalTracks,
-        sessionSelectedInternalIndex,
-        sessionSelectedAddonSubtitle,
         internalTracks,
         selectedInternalIndex,
         selectedAddonSubtitle,
         assAddonSubtitleUrls
     ) {
-        if (!useLibass && !isUsingMpv) return@remember false
         val selectedOption = subtitleOptions.firstOrNull { it.id == selectedOptionId }
-        val isAss = when (selectedOption?.kind) {
-            SubtitleOptionKind.INTERNAL -> PlayerSubtitleUtils.isSelectedSubtitleAss(
-                selectedTrackCodecs = listOf(selectedOption.internalTrackIndex?.let { sessionInternalTracks.getOrNull(it) }?.codec),
-                selectedAddonUrl = null,
-                assUrlsByContent = assAddonSubtitleUrls
-            )
-            SubtitleOptionKind.ADDON -> PlayerSubtitleUtils.isSelectedSubtitleAss(
-                selectedTrackCodecs = emptyList(),
-                selectedAddonUrl = selectedOption.addonSubtitle?.url,
-                assUrlsByContent = assAddonSubtitleUrls
-            )
-            null -> PlayerSubtitleUtils.isSelectedSubtitleAss(
-                // The live selection, not the one the panel opened with: focusing a language now
-                // changes the options rail without a pick, and the lock must follow what plays.
-                // The live tracks too: an ASS track that arrived after the panel opened isn't in the snapshot.
-                selectedTrackCodecs = listOf(internalTracks.getOrNull(selectedInternalIndex)?.codec),
-                selectedAddonUrl = selectedAddonSubtitle?.url,
-                assUrlsByContent = assAddonSubtitleUrls
-            )
-        }
-        isAss && (isUsingMpv || useLibass)
+        SubtitleStyleLock.isLockedByAss(
+            useLibass = useLibass,
+            isUsingMpv = isUsingMpv,
+            optionCodec = selectedOption?.takeIf { it.kind == SubtitleOptionKind.INTERNAL }
+                ?.internalTrackIndex?.let { sessionInternalTracks.getOrNull(it) }?.codec,
+            optionAddonUrl = selectedOption?.takeIf { it.kind == SubtitleOptionKind.ADDON }?.addonSubtitle?.url,
+            liveCodec = internalTracks.getOrNull(selectedInternalIndex)?.codec,
+            liveAddonUrl = selectedAddonSubtitle?.url,
+            assUrlsByContent = assAddonSubtitleUrls
+        )
     }
 
     fun requestLanguageFocus(targetKey: String?) {

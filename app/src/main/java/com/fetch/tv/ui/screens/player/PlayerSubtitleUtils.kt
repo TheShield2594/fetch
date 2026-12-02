@@ -398,3 +398,26 @@ internal object PlayerSubtitleUtils {
 
     private const val BOTTOM_CUE_LINE_FRACTION = 0.6f
 }
+
+/** When libass or mpv draws the subtitle, its own ASS styling wins and the style controls are locked. */
+internal object SubtitleStyleLock {
+    /**
+     * Locked when the subtitle playing now, or the panel's selected option, is ASS/SSA (#951). The
+     * live selection always counts: tracks can change while the panel is open, so an option from
+     * the panel's snapshot can share an index with a different track that is playing.
+     */
+    fun isLockedByAss(
+        useLibass: Boolean,
+        isUsingMpv: Boolean,
+        optionCodec: String?,
+        optionAddonUrl: String?,
+        liveCodec: String?,
+        liveAddonUrl: String?,
+        assUrlsByContent: Set<String>
+    ): Boolean {
+        if (!useLibass && !isUsingMpv) return false
+        val optionIsAss = PlayerSubtitleUtils.isSelectedSubtitleAss(listOf(optionCodec), optionAddonUrl, assUrlsByContent)
+        val liveIsAss = PlayerSubtitleUtils.isSelectedSubtitleAss(listOf(liveCodec), liveAddonUrl, assUrlsByContent)
+        return optionIsAss || liveIsAss
+    }
+}

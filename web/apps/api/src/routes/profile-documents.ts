@@ -288,7 +288,11 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
   // names it doesn't touch are kept as a device last saved them.
   app.patch<{ Params: { id: string }; Body: { set?: Record<string, unknown>; remove?: string[] } }>(
     "/profiles/:id/provider-keys",
-    { preHandler: requireSessionOrDevice, schema: { body: providerKeysPatchSchema } },
+    {
+      preHandler: requireSessionOrDevice,
+      schema: { body: providerKeysPatchSchema },
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+    },
     async (request, reply) => {
       const set = request.body.set ?? {};
       const remove = request.body.remove ?? [];

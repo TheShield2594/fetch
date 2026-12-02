@@ -109,9 +109,20 @@ internal class SeekThumbnails(private val context: Context) {
     private var source: Source? = null
     private var consecutiveFailures = 0
     private var failuresUrl: String? = null
+    // The media server's own thumbnails for one stream URL (#659), used instead of the retriever.
+    @Volatile private var serverIndex: Pair<String, ServerSeekThumbnailIndex>? = null
 
     private val lowRamDevice: Boolean by lazy {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice ?: true
+    }
+
+    /**
+     * The media server's thumbnails for the stream at [url] (#659). Frames for [url] then come
+     * from [index] rather than from decoding the stream, which also covers server transcodes
+     * (HLS) the retriever can't read and needs no second connection to the video.
+     */
+    fun useServerIndex(url: String, index: ServerSeekThumbnailIndex) {
+        serverIndex = url to index
     }
 
     /** Asks for a frame near [targetMs] of [url]; [frame] gets it when it arrives. */
@@ -126,8 +137,12 @@ internal class SeekThumbnails(private val context: Context) {
             }
             latestBucketMs = bucket
         }
-        if (lowRamDevice || url == failedUrl) return
-        if (!SeekThumbnailPolicy.canThumbnail(url, isLive, isMeteredNetwork())) return
+        if (url == failedUrl || isLive) return
+        val fromServer = serverIndex?.first == url
+        if (!fromServer) {
+            if (lowRamDevice) return
+            if (!SeekThumbnailPolicy.canThumbnail(url, isLive, isMeteredNetwork())) return
+        }
         synchronized(lock) {
             cache.get(bucket)?.let {
                 _frame.value = SeekThumbnailFrame(bucket, it)
@@ -189,10 +204,17 @@ internal class SeekThumbnails(private val context: Context) {
             failuresUrl = request.url
             consecutiveFailures = 0
         }
-        val retriever = retrieverFor(request) ?: return
-        val bitmap = runCatching { grab(retriever, request.bucketMs) }
-            .onFailure { Log.d(TAG, "No frame at ${request.bucketMs} ms", it) }
-            .getOrNull()
+        val server = serverIndex?.takeIf { it.first == request.url }?.second
+        val bitmap = if (server != null) {
+            runCatching { server.frameAt(request.bucketMs) }
+                .onFailure { Log.d(TAG, "No server thumbnail at ${request.bucketMs} ms", it) }
+                .getOrNull()
+        } else {
+            val retriever = retrieverFor(request) ?: return
+            runCatching { grab(retriever, request.bucketMs) }
+                .onFailure { Log.d(TAG, "No frame at ${request.bucketMs} ms", it) }
+                .getOrNull()
+        }
         if (bitmap == null) {
             if (++consecutiveFailures >= SeekThumbnailPolicy.MAX_CONSECUTIVE_FAILURES) giveUp(request.url)
             return

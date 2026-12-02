@@ -102,6 +102,9 @@ interface ServerProvider {
     /** The chapters of [itemId], in the order the server lists them; empty when it has none. */
     suspend fun chapters(session: ServerSession, itemId: String): List<Chapter> = emptyList()
 
+    /** The server's scrub thumbnails for [playback]'s item, or null when it has none (#659). */
+    suspend fun seekThumbnails(session: ServerSession, playback: ServerPlaybackSession): ServerSeekThumbnails? = null
+
     /**
      * Ends a session that never reported START, freeing any transcode it holds without sending a
      * position: a STOP at 0 can overwrite the user's server-side resume point (#702).

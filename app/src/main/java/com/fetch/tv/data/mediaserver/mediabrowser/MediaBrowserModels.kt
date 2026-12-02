@@ -77,10 +77,25 @@ internal data class BaseItem(
     @SerialName("StartDate") val startDate: String? = null,
     @SerialName("EpisodeTitle") val episodeTitle: String? = null,
     @SerialName("CurrentProgram") val currentProgram: BaseItem? = null,
-    @SerialName("Chapters") val chapters: List<ChapterInfo> = emptyList()
+    @SerialName("Chapters") val chapters: List<ChapterInfo> = emptyList(),
+    /** Jellyfin 10.9+: media source id, then thumbnail width, to its trickplay layout (#659). */
+    @SerialName("Trickplay") val trickplay: Map<String, Map<String, TrickplayInfo>> = emptyMap()
 ) {
     val isMissing: Boolean
         get() = locationType.equals("Virtual", ignoreCase = true)
+}
+
+@Serializable
+internal data class TrickplayInfo(
+    @SerialName("Width") val width: Int = 0,
+    @SerialName("Height") val height: Int = 0,
+    @SerialName("TileWidth") val tileWidth: Int = 0,
+    @SerialName("TileHeight") val tileHeight: Int = 0,
+    @SerialName("ThumbnailCount") val thumbnailCount: Int = 0,
+    @SerialName("Interval") val interval: Long = 0
+) {
+    val isUsable: Boolean
+        get() = width > 0 && height > 0 && tileWidth > 0 && tileHeight > 0 && thumbnailCount > 0 && interval > 0
 }
 
 @Serializable

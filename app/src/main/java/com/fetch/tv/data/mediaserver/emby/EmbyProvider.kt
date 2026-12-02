@@ -1,5 +1,8 @@
 package com.fetch.tv.data.mediaserver.emby
 
+import com.fetch.tv.data.mediaserver.ServerPlaybackSession
+import com.fetch.tv.data.mediaserver.ServerSeekThumbnails
+import com.fetch.tv.data.mediaserver.ServerSession
 import com.fetch.tv.data.mediaserver.ServerTitleQuery
 import com.fetch.tv.data.mediaserver.mediabrowser.Endpoint
 import com.fetch.tv.data.mediaserver.mediabrowser.MediaBrowserProvider
@@ -15,6 +18,18 @@ internal class EmbyProvider(
     override val id: String = "emby"
     override val displayName: String = "Emby"
     override val minimumVersion: String = "4.7"
+
+    /**
+     * Emby serves its scrub thumbnails as a BIF index once "thumbnail image extraction" has run
+     * for the library (#659). Whether it has is only known by asking: a 404 means none.
+     */
+    override suspend fun seekThumbnails(session: ServerSession, playback: ServerPlaybackSession): ServerSeekThumbnails? {
+        val mediaSource = java.net.URLEncoder.encode(playback.mediaSourceId, Charsets.UTF_8.name())
+        return ServerSeekThumbnails.Bif(
+            url = apiUrl(session, "/Videos/${pathSegment(playback.target.item.itemId)}/index.bif?Width=320&MediaSourceId=$mediaSource"),
+            headers = authorizationHeaders(session)
+        )
+    }
 
     override fun isSupported(info: PublicInfo): Boolean =
         info.productName?.contains("Jellyfin", ignoreCase = true) != true && isSupportedVersion(info.version)

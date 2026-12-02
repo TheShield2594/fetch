@@ -154,6 +154,8 @@ internal data class PlexPart(
     val file: String? = null,
     val size: Long? = null,
     val decision: String? = null,
+    /** "sd" when the server has made the part's BIF thumbnail index (#659). */
+    val indexes: String? = null,
     @SerialName("Stream") val streams: List<PlexStream> = emptyList()
 )
 

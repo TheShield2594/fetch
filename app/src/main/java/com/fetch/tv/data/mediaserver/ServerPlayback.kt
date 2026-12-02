@@ -89,6 +89,12 @@ class ServerPlayback internal constructor(
         return current.provider.chapters(current.session, current.playback.target.item.itemId)
     }
 
+    /** The server's scrub thumbnails for the item playing at [url]; null for other URLs or none (#659). */
+    suspend fun seekThumbnails(url: String?): ServerSeekThumbnails? {
+        val current = url?.let { synchronized(lock) { active[it] } } ?: return null
+        return current.provider.seekThumbnails(current.session, current.playback)
+    }
+
     fun isServerSource(url: String?): Boolean = url != null && synchronized(lock) { url in active }
 
     fun onPlaybackSnapshot(url: String?, positionMs: Long, isPlaying: Boolean, isLoading: Boolean, isEnded: Boolean) {

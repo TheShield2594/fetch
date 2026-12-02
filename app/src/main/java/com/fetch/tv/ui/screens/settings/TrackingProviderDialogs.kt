@@ -202,8 +202,9 @@ internal fun AnimeAccountDialog(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
             val lines = if (state.connected) {
-                listOf(
-                    stringResource(R.string.anilist_connected_as, state.username.orEmpty()),
+                // No name yet: only the description, not "Connected as " with nothing after it (#888).
+                listOfNotNull(
+                    state.username?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.anilist_connected_as, it) },
                     stringResource(service.connectedDescriptionRes)
                 )
             } else {

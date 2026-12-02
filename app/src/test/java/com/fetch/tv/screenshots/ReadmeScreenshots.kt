@@ -183,8 +183,12 @@ class ReadmeScreenshots {
     @Test
     fun fetchingPanel() = render("fetching") { SampleFetching() }
 
+    /** The moment before: no best stream yet, the FETCH dots carrying their band of light. */
+    @Test
+    fun fetchingSearching() = render("fetching-searching") { SampleFetching(found = false) }
+
     @Composable
-    private fun SampleFetching() {
+    private fun SampleFetching(found: Boolean = true) {
         val meta = Samples.detailMeta
         Box(
             modifier = Modifier
@@ -214,7 +218,7 @@ class ReadmeScreenshots {
                     SourceChipItem("MediaFusion", SourceChipStatus.LOADING),
                     SourceChipItem("Peerflix", SourceChipStatus.LOADING)
                 ),
-                bestSoFar = BestMatchPreview(
+                bestSoFar = if (!found) null else BestMatchPreview(
                     videoId = "tt0000001:2:6",
                     // The three cuts BestMatchPreviewer makes of one file.
                     labels = listOf("4K", "DV P8", "TrueHD Atmos", "18.2 GB"),

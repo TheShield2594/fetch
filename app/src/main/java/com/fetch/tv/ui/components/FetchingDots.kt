@@ -31,7 +31,7 @@ private const val SWEEP_MS = 1400
 private const val BAND = 6f
 
 /** A dot outside the band: lit enough to see the letters, dim enough that the band leads. */
-private const val REST_ALPHA = 0.22f
+private const val REST_ALPHA = 0.4f
 
 /**
  * The Fetching state's signature: the FETCH dots, from :shared's [DotMatrix], with a band of light

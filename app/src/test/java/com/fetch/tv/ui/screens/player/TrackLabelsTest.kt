@@ -74,6 +74,8 @@ class TrackLabelsTest {
         // mpv had no language for the track's title, so the old name began with "und".
         assertTrue(TrackLabels.legacySavedNameMatches("und (aac 5.1)", "english", "en"))
         assertTrue(TrackLabels.legacySavedNameMatches("en (ac3 5.1)", "english", "en"))
+        // An audio-description track had its label after the suffix.
+        assertTrue(TrackLabels.legacySavedNameMatches("english (aac 5.1) · audio description", "english", "en"))
         // Not a legacy name, or another track's.
         assertFalse(TrackLabels.legacySavedNameMatches("english", "english", "en"))
         assertFalse(TrackLabels.legacySavedNameMatches("commentary (aac 2.0)", "english", "en"))

@@ -57,11 +57,13 @@ internal object TrackLabels {
             }
         }
 
-    private val LEGACY_SUFFIX = Regex("""\s*\([^()]*\)\s*$""")
+    // The codec suffix, and the " · Audio description" tail (in any language) that came after it.
+    private val LEGACY_SUFFIX = Regex("""\s*\([^()]*\)\s*(·.*)?$""")
 
     /**
      * Whether a track name saved before #774, when names carried the codec and layout
-     * ("English (AAC 5.1)", or "und (AAC 5.1)" for a track mpv had no language for), still names
+     * ("English (AAC 5.1)", "und (AAC 5.1)" for a track mpv had no language for, or
+     * "English (AAC 5.1) · Audio description"), still names
      * [currentName]: its base is the current name, "und", or the track's language code or name.
      * Inputs are lowercase, as the track matcher normalises them.
      */

@@ -39,4 +39,23 @@ class LegacyAudioPreferenceRestoreTest {
     fun `an old und name from mpv restores the saved track id`() {
         assertEquals(1, restore("und (AAC 5.1)"))
     }
+
+    @Test
+    fun `an old audio-description name restores the saved track id`() {
+        val described = listOf(
+            TrackInfo(index = 0, name = "English", language = "en", trackId = "1", describesVideo = true),
+            TrackInfo(index = 1, name = "English", language = "en", trackId = "2", describesVideo = true)
+        )
+        assertEquals(
+            1,
+            controller.findMatchingTrackIndex(
+                described,
+                PlayerRuntimeController.RememberedTrackSelection(
+                    language = "en",
+                    name = "English (AAC 5.1) · Audio description",
+                    trackId = "2"
+                )
+            )
+        )
+    }
 }

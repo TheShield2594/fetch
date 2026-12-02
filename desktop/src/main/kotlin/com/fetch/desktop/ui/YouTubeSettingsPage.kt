@@ -104,7 +104,7 @@ fun YouTubeSettingsPage(state: AppState) {
             YouTubePlayback.cookiesBrowser(s),
             listOf(DropdownOption<String?>(null, "Off (signed out)")) + YouTubeSettings.COOKIE_BROWSERS.map { (name, label) -> DropdownOption<String?>(name, label) }
         ) { browser -> update { it.copy(playbackCookiesBrowser = browser) } }
-        SettingsToggle("Autoplay next video", "When a video ends, count down ten seconds to YouTube's Up Next pick", s.autoplayEnabled) { on ->
+        SettingsToggle("Auto-play next video", "When a video ends, count down ten seconds to YouTube's Up Next pick", s.autoplayEnabled) { on ->
             update { it.copy(autoplayEnabled = on) }
         }
         SettingsToggle(
@@ -123,7 +123,7 @@ fun YouTubeSettingsPage(state: AppState) {
             SettingsRow(
                 "What happens with each kind of segment",
                 "Skip jumps past it (in either player; the built-in player offers to go back and watch it). Ask shows a Skip button in the built-in player. " +
-                    "Show plays it through, marked on the built-in player's seek bar in its colour, as the other kinds are."
+                    "Show plays it through, marked on the built-in player's seek bar in its color, as the other kinds are."
             )
             SponsorBlockCategory.entries.forEach { category ->
                 SettingsSegmented(

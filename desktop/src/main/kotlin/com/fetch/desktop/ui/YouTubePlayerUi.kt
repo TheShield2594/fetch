@@ -531,7 +531,7 @@ private fun YouTubeSidePanel(state: AppState, session: PlayerSession, extras: Yo
                         }
                         item {
                             Text(
-                                tr("Fetch draws YouTube's captions in your subtitle style from Settings › Player (size, colour, outline, background and position). Your choice carries on to the next video."),
+                                tr("Fetch draws YouTube's captions in your subtitle style from Settings › Player (size, color, outline, background and position). Your choice carries on to the next video."),
                                 color = FetchPalette.TextMuted,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp)

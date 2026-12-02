@@ -95,7 +95,7 @@ fun PlaybackBasicsPage(state: AppState) {
         // The TV's Essential toggle: Manual, or let Fetch pick (Best match). Other modes show as they are.
         SettingsSegmented(
             "Stream selection",
-            "Choose manually or autoplay the best match.",
+            "Choose manually or auto-play the best match.",
             s.autoPlayMode,
             buildList {
                 add(DropdownOption(AutoPlayMode.MANUAL, "Manual"))
@@ -134,13 +134,13 @@ fun EssentialLayoutPage(state: AppState) {
         }
         if (s.showContinueWatching) {
             SettingsSegmented(
-                "Sort Order",
+                "Sort order",
                 null,
                 s.continueWatchingSort,
                 listOf(
                     DropdownOption(ContinueWatchingSortMode.DEFAULT, "Default"),
-                    DropdownOption(ContinueWatchingSortMode.STREAMING_STYLE, "Streaming Style"),
-                    DropdownOption(ContinueWatchingSortMode.SPLIT_UPCOMING, "Separate Upcoming Row")
+                    DropdownOption(ContinueWatchingSortMode.STREAMING_STYLE, "Streaming style"),
+                    DropdownOption(ContinueWatchingSortMode.SPLIT_UPCOMING, "Separate Upcoming row")
                 )
             ) { v -> state.updateSettings { it.copy(continueWatchingSort = v) } }
         }
@@ -149,7 +149,7 @@ fun EssentialLayoutPage(state: AppState) {
         }
     }
     SettingsSection("Navigation") {
-        SettingsSegmented("Discover Location", "Where Discover lives.", s.discoverInSidebar, listOf(DropdownOption(false, "In Search"), DropdownOption(true, "Show in Side Panel"))) { v ->
+        SettingsSegmented("Discover location", "Where Discover lives.", s.discoverInSidebar, listOf(DropdownOption(false, "In Search"), DropdownOption(true, "In the sidebar"))) { v ->
             state.updateSettings { it.copy(discoverInSidebar = v) }
         }
     }
@@ -214,7 +214,7 @@ fun EssentialAboutPage(state: AppState) {
         }
     }
     SettingsSection("Legal") {
-        SettingsRow("Privacy Policy", "No telemetry, no required account.", onClick = { uri.openUri(AppInfo.PRIVACY_URL) })
-        SettingsRow("Licenses & Attribution", null, onClick = { uri.openUri(AppInfo.LICENSE_URL) })
+        SettingsRow("Privacy policy", "No telemetry, no required account.", onClick = { uri.openUri(AppInfo.PRIVACY_URL) })
+        SettingsRow("Licenses & attribution", null, onClick = { uri.openUri(AppInfo.LICENSE_URL) })
     }
 }

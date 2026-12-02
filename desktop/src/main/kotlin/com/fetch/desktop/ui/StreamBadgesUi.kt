@@ -167,7 +167,7 @@ fun StreamBadgesSettingsPage(state: StreamBadgesState, onBack: () -> Unit) {
             color = FetchPalette.TextSecondary
         )
 
-        SettingsSection("Fusion Style") {
+        SettingsSection("Fusion style") {
             SettingsToggle(
                 "Size badges",
                 "Show file size badges in stream results and player source panels.",

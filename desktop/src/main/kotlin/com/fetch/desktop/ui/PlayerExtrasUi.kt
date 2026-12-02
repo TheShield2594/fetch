@@ -560,7 +560,7 @@ internal fun LazyListScope.audioPanelExtraItems(state: AppState, session: Player
     val applies = AudioExtras.centerMixApplies(track?.channels)
     item {
         Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("Dialogue boost (centre mix)"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(tr("Dialogue boost (center mix)"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton("−", enabled = applies && db > PlayerExtras.CENTER_MIX_MIN_DB, onClick = {
                     state.updateExtras { it.copy(centerMixLevelDb = (it.centerMixLevelDb - 1).coerceAtLeast(PlayerExtras.CENTER_MIX_MIN_DB)) }

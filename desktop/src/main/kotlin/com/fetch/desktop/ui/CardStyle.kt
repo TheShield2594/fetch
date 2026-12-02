@@ -23,7 +23,7 @@ data class CardStyle(
     val landscape: Boolean = false,
     /** Landscape cards show the backdrop with the title's logo instead of the addon's landscape art. */
     val alwaysLogo: Boolean = false,
-    /** "Expand Focused Poster to Backdrop", after [expandDelayMs]. */
+    /** "Expand focused poster to backdrop", after [expandDelayMs]. */
     val expand: Boolean = false,
     val expandDelayMs: Long = 3_000,
     /** A kids Home's bigger cards. */

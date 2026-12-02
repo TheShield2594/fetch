@@ -82,7 +82,7 @@ fun TrackingOptionsSection(state: AppState) {
             state.updateTracking { it.copy(showComments = v) }
         }
         SettingsSegmented(
-            "Simkl anime id",
+            "Anime ID preference",
             o.animeId.description,
             o.animeId,
             SimklAnimeIdOption.entries.map { DropdownOption(it, it.label) }

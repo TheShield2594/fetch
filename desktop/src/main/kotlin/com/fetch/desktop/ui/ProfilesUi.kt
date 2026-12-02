@@ -307,9 +307,9 @@ fun ProfilesSettingsPage(state: AppState) {
     } else {
         Text(tr("Other profiles, limits and new profiles are managed from the main profile."), color = FetchPalette.TextMuted)
     }
-    SettingsSection("At Start-up") {
+    SettingsSection("At start-up") {
         SettingsToggle(
-            "Remember Last Profile",
+            "Remember last profile",
             "Skip the profile picker and open the last profile. Turn off to ask for a profile at start-up. A profile with a PIN always asks.",
             profiles.file.rememberLastProfile
         ) { profiles.setRememberLastProfile(it) }
@@ -515,7 +515,7 @@ fun LimitsDialog(profile: DesktopProfile, onDismiss: () -> Unit, extra: @Composa
                     BedtimeChoices.map { DropdownOption(it, it?.let(::clockLabel) ?: "Off") }
                 ) { limits = limits.copy(bedtimeStartMinute = it) }
                 SettingsStepper(
-                    "Autoplay in a row",
+                    "Auto-play in a row",
                     "Episodes Up Next plays before stopping.",
                     limits.autoplayCap,
                     AutoplayChoices.map { DropdownOption(it, it?.toString() ?: "No limit") }

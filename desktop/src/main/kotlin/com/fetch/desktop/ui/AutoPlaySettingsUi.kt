@@ -62,7 +62,7 @@ fun StreamAutoPlaySettings(state: AppState) {
 }
 
 /**
- * The TV's "Allowed addons for autoplay": off, auto-play picks from every addon; on, only from
+ * The TV's "Allowed addons for auto-play": off, auto-play picks from every addon; on, only from
  * the addons left switched on (and your media servers). Picking a source by hand isn't limited.
  * Saved by addon name and synced under the TV's `stream_auto_play_selected_addons`.
  */
@@ -78,12 +78,12 @@ private fun AllowedAutoPlayAddons(state: AppState) {
     // Addons chosen on the TV that aren't installed here stay in the set, so they still sync.
     val missing = allowed.filter { it !in installed }
     SettingsToggle(
-        "Limit autoplay to chosen addons",
+        "Limit auto-play to chosen addons",
         when {
             allowed.isNotEmpty() ->
-                "Autoplay picks only from the ${allowed.size} chosen ${if (allowed.size == 1) "addon" else "addons"} and your media servers. Choosing a source yourself isn't limited."
-            installed.isEmpty() -> "Autoplay picks from all addons. Turn on an addon that gives sources to choose some."
-            else -> "Autoplay picks from all addons."
+                "Auto-play picks only from the ${allowed.size} chosen ${if (allowed.size == 1) "addon" else "addons"} and your media servers. Choosing a source yourself isn't limited."
+            installed.isEmpty() -> "Auto-play picks from all addons. Turn on an addon that gives sources to choose some."
+            else -> "Auto-play picks from all addons."
         },
         allowed.isNotEmpty()
     ) { on ->
@@ -95,7 +95,7 @@ private fun AllowedAutoPlayAddons(state: AppState) {
     }
     if (allowed.isNotEmpty()) {
         // The addons as rows of this section, not a section inside it (#894).
-        SettingsRow("Allowed addons for autoplay", "Switching the last one off goes back to every addon.")
+        SettingsRow("Allowed addons for auto-play", "Switching the last one off goes back to every addon.")
         (installed + missing).forEach { name ->
             val note = when {
                 name in noSources -> "Gives no sources"
@@ -119,7 +119,7 @@ fun UpNextAutoPlaySettings(state: AppState) {
     SettingsSection("Next episode threshold") {
         SettingsSegmented(
             "Threshold mode",
-            "When the next episode's card shows and, with autoplay, the next episode starts. Credits times from IntroDB come first.",
+            "When the next episode's card shows and, with auto-play, the next episode starts. Credits times from IntroDB come first.",
             ap.nextEpisodeThresholdMode,
             NextEpisodeThresholdMode.entries.map { DropdownOption(it, it.label) }
         ) { v -> state.updateAutoPlay { it.copy(nextEpisodeThresholdMode = v) } }

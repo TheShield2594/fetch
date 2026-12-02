@@ -40,7 +40,7 @@ internal fun StreamSelectionPage(state: AppState) {
     val rules = state.settings.rankingRules
     val update: (StreamRankingRules) -> Unit = { new -> state.updateSettings { it.copy(rankingRules = new) } }
 
-    PageHeader("Stream Selection", subtitle = "How Fetch picks the best match when you press Play. Every source stays in All sources.")
+    PageHeader("Streams", subtitle = "How Fetch picks the best match when you press Play. Every source stays in All sources.")
 
     SettingsSection("When you press Play") {
         val s = state.settings
@@ -121,7 +121,7 @@ internal fun StreamSelectionPage(state: AppState) {
         SettingsToggle("Never auto-play CAM or telesync", null, rules.excludeCamAndTelesync) {
             update(rules.copy(excludeCamAndTelesync = it))
         }
-        SettingsToggle("Skip Dolby Vision profile 5", "Profile 5 shows purple and green colours on many screens.", 5 in rules.excludedDolbyVisionProfiles) {
+        SettingsToggle("Skip Dolby Vision profile 5", "Profile 5 shows purple and green colors on many screens.", 5 in rules.excludedDolbyVisionProfiles) {
             update(rules.copy(excludedDolbyVisionProfiles = if (it) rules.excludedDolbyVisionProfiles + 5 else rules.excludedDolbyVisionProfiles - 5))
         }
     }

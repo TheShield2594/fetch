@@ -36,7 +36,7 @@ fun DefaultPlayerChoice(state: AppState) {
     val mpv = rememberMpvPath()
     val libmpv = remember { LibMpv.available }
     SettingsSegmented(
-        "Default Player",
+        "Default player",
         when {
             p.askPlayer -> "Fetch asks each time you press Play."
             p.builtInPlayer && !libmpv -> "libmpv isn't installed (sudo apt install libmpv2), so mpv's window is used."
@@ -110,7 +110,7 @@ internal fun VideoPage(state: AppState) {
             ) { v -> state.updatePlayerSettings { it.copy(builtInGpu = v) } }
         }
         SettingsSegmented(
-            "Hardware Decoding",
+            "Hardware decoding",
             "How mpv uses the graphics card to decode video.",
             p.hwdec,
             HwDec.entries.map { DropdownOption(it, it.label) }
@@ -132,10 +132,10 @@ internal fun VideoPage(state: AppState) {
 @Composable
 internal fun UpNextPage(state: AppState) {
     val p = state.settings.player
-    PageHeader("Up Next", subtitle = "Next episode autoplay.")
+    PageHeader("Up Next", subtitle = "Next episode auto-play and what comes after a movie.")
     SettingsSection(null) {
         SettingsToggle(
-            "Autoplay next episode",
+            "Auto-play next episode",
             "Start the next episode's best match at the threshold below in the built-in player, at the end in mpv's window. Closing mpv early never does.",
             p.autoplayNextEpisode
         ) { v -> state.updatePlayerSettings { it.copy(autoplayNextEpisode = v) } }
@@ -160,13 +160,13 @@ internal fun AudioPage(state: AppState) {
     PageHeader("Audio")
     SettingsSection(null) {
         SettingsChoice(
-            "Preferred Audio Language",
+            "Preferred audio language",
             "The audio track mpv picks when a file has several.",
             p.audioLanguage,
             listOf(DropdownOption<String?>(null, "Default (media file)")) + LanguageOptions
         ) { v -> state.updatePlayerSettings { it.copy(audioLanguage = v) } }
         SettingsChoice(
-            "Secondary Audio Language",
+            "Secondary audio language",
             "Used when the first isn't in the file.",
             p.secondaryAudioLanguage,
             listOf(DropdownOption<String?>(null, "None")) + LanguageOptions
@@ -257,8 +257,8 @@ internal fun SubtitlesPage(state: AppState) {
             listOf(100, 95, 90, 85, 80, 70).map { DropdownOption(it, if (it == 100) "Bottom" else "${100 - it}% up") }
         ) { v -> state.updatePlayerSettings { it.copy(subtitlePosition = v) } }
         SettingsSegmented(
-            "Styled subtitles (ASS/SSA)",
-            "Anime and fansubs often carry their own fonts and colors.",
+            "Styled subtitles",
+            "ASS/SSA subtitles, as anime and fansubs often have, carry their own fonts and colors.",
             p.assOverride,
             AssOverride.entries.map { DropdownOption(it, it.label) }
         ) { v -> state.updatePlayerSettings { it.copy(assOverride = v) } }
@@ -269,8 +269,8 @@ internal fun SubtitlesPage(state: AppState) {
 @Composable
 internal fun SkipSegmentsPage(state: AppState) {
     val p = state.settings.player
-    PageHeader("Skip Segments", subtitle = "Intros, recaps and credits from introdb.app, and for anime from AniSkip and Anime Skip. mpv jumps over them and says so on screen.")
-    SettingsSection("Automatic Skipping") {
+    PageHeader("Skip segments", subtitle = "Intros, recaps and credits from introdb.app, and for anime from AniSkip and Anime Skip. mpv jumps over them and says so on screen.")
+    SettingsSection("Automatic skipping") {
         SegmentType.autoSkippable.forEach { type ->
             val (title, description) = autoSkipTitle(type)
             SettingsToggle(title, description, type in p.autoSkip) { on ->

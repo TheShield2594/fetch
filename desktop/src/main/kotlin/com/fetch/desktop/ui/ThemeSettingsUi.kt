@@ -81,7 +81,7 @@ fun ThemeSettingsContent(state: AppState) {
     var editing by remember { mutableStateOf(false) }
 
     PageHeader("Appearance", subtitle = if (essential) "Choose your color theme and language" else "Choose your color theme, font and language")
-    SettingsSection("Color Theme") {
+    SettingsSection("Color theme") {
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -112,22 +112,22 @@ fun ThemeSettingsContent(state: AppState) {
             state.updateAppearance { it.copy(highContrast = v) }
         }
         if (!essential) {
-            SettingsToggle("AMOLED Mode", "Use pure black for app backgrounds", look.amoledMode) { v ->
+            SettingsToggle("AMOLED mode", "Use pure black for app backgrounds", look.amoledMode) { v ->
                 // Turning it off turns Pure Black Surfaces off too, as on TV.
                 state.updateAppearance { it.copy(amoledMode = v, amoledSurfaces = it.amoledSurfaces && v) }
             }
             if (look.amoledMode) {
-                SettingsToggle("Pure Black Surfaces", "Also make cards, panels, and containers pure black", look.amoledSurfaces) { v ->
+                SettingsToggle("Pure black surfaces", "Also make cards, panels, and containers pure black", look.amoledSurfaces) { v ->
                     state.updateAppearance { it.copy(amoledSurfaces = v) }
                 }
             }
         }
     }
     // The font is Advanced; the language stays in Essential too, as on TV.
-    SettingsSection(if (essential) "App Language" else "Font and Language") {
+    SettingsSection(if (essential) "App language" else "Font and language") {
         if (!essential) {
             SettingsChoice(
-                "App Font",
+                "App font",
                 "Choose your preferred font",
                 look.appFont,
                 AppFont.entries.map { DropdownOption(it, it.displayName) },
@@ -158,7 +158,7 @@ fun ThemeSettingsContent(state: AppState) {
 private fun AppLanguageRow() {
     val options = remember { Languages.pickerOptions() }
     SettingsChoice<String?>(
-        "App Language",
+        "App language",
         "Override system language",
         I18n.chosenTag,
         listOf(DropdownOption<String?>(null, tr("System default"))) + options.map { (tag, name) -> DropdownOption<String?>(tag, name) },

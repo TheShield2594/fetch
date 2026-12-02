@@ -94,7 +94,7 @@ private fun TitleProfilesDialog(profiles: ProfilesState, title: ParentalTitle, o
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.width(520.dp)) {
                 Text(
                     "Choose how each profile treats this title. A hidden title is left out of that profile’s rows, search, " +
-                        "Continue Watching and autoplay. An allowed one shows whatever its rating.",
+                        "Continue Watching and auto-play. An allowed one shows whatever its rating.",
                     color = FetchPalette.TextSecondary,
                     fontSize = 14.sp
                 )

@@ -123,8 +123,8 @@ class SettingsSearchIndexTest {
     @Test
     fun `search matches titles first, then keywords`() {
         val results = SettingsSearch.search("amoled", ExperienceMode.ADVANCED)
-        assertEquals("AMOLED Mode", results.first().title)
-        assertTrue(results.any { it.title == "Pure Black Surfaces" })
+        assertEquals("AMOLED mode", results.first().title)
+        assertTrue(results.any { it.title == "Pure black surfaces" })
         // Every word has to match somewhere.
         assertEquals("Audio passthrough", SettingsSearch.search("receiver dolby", ExperienceMode.ADVANCED).single().title)
         assertTrue(SettingsSearch.search("   ", ExperienceMode.ADVANCED).isEmpty())

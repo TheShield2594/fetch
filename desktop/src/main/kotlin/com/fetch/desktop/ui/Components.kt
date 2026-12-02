@@ -317,7 +317,7 @@ fun PosterCard(
     val keyFocused = focused && KeyboardFocus.visible
     val lifted = hovered || keyFocused
     if (lifted) LaunchedEffect(item.id) { onHover(item) }
-    // "Expand Focused Poster to Backdrop": a poster held under the pointer grows into its backdrop.
+    // "Expand focused poster to backdrop": a poster held under the pointer grows into its backdrop.
     // With the Expanded card trailer location the expanded card plays the trailer; landscape
     // cards, already the backdrop's shape, play it in place after the same pause (as on TV).
     var expanded by remember(item.id) { mutableStateOf(false) }

@@ -106,7 +106,7 @@ fun EpisodeOptionsScrim(style: EpisodeOptionsOverlayStyle, artwork: String?, onC
 
 /**
  * The TV's ratings grid: each season's episodes as coloured IMDb rating chips. Hidden with
- * Layout › Episode Ratings off; "Hide Unwatched" blanks the episodes you haven't seen.
+ * Layout › Episode Ratings off; "Hide unwatched" blanks the episodes you haven't seen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -310,7 +310,7 @@ fun ShuffleDetailButton(state: AppState, preview: MetaPreview, meta: Meta?) {
 
 /**
  * The TV's shuffle dialog: shuffle unwatched episodes or all of them, see the pick (blurred until
- * watched with "Blur Unwatched Episodes"), play it, shuffle again, or turn shuffle off for the show.
+ * watched with "Blur unwatched episodes"), play it, shuffle again, or turn shuffle off for the show.
  */
 @Composable
 fun EpisodeShuffleDialog(state: AppState, preview: MetaPreview, meta: Meta, onDismiss: () -> Unit) {

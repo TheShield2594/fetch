@@ -182,7 +182,7 @@ private fun HomeContent(state: AppState) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val heroHeight = (maxHeight * 0.56f).coerceIn(340.dp, 600.dp)
         if (showHero) {
-            // "Fullscreen Hero Backdrop" fills the window behind Home instead of its top half.
+            // "Fullscreen hero backdrop" fills the window behind Home instead of its top half.
             val backdropHeight = if (layout.fullScreenHeroBackdrop) maxHeight else heroHeight + 120.dp
             Backdrop(heroTitle?.backdropUrl ?: hero?.backdrop, height = backdropHeight)
             if (heroFolder?.heroVideoUrl.isNullOrBlank()) HeroTrailer(state, heroTitle, backdropHeight)

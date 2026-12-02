@@ -105,8 +105,8 @@ internal fun AboutPage(state: AppState) {
         }
     }
     SettingsSection("Legal") {
-        SettingsRow("Privacy Policy", "No telemetry, no required account.", onClick = { uri.openUri(AppInfo.PRIVACY_URL) }) { Chevron() }
-        SettingsRow("Licenses & Attribution", null, onClick = { uri.openUri(AppInfo.LICENSE_URL) }) { Chevron() }
+        SettingsRow("Privacy policy", "No telemetry, no required account.", onClick = { uri.openUri(AppInfo.PRIVACY_URL) }) { Chevron() }
+        SettingsRow("Licenses & attribution", null, onClick = { uri.openUri(AppInfo.LICENSE_URL) }) { Chevron() }
         SettingsRow("Source code", AppInfo.REPO_URL, onClick = { uri.openUri(AppInfo.REPO_URL) }) { Chevron() }
     }
 }

@@ -168,13 +168,26 @@ export const withBadgeRules = (document: TvSettingsDocument, rules: StreamBadgeR
 const badgeKey = (filter: StreamBadgeFilter): string =>
   filter.id.trim() !== "" ? `id:${filter.id}` : `np:${filter.name}\u0000${filter.pattern}`;
 
+/** Each badge's key, numbered among badges sharing it, so two alike are matched in turn. */
+const numberedKeys = (filters: StreamBadgeFilter[]): string[] => {
+  const seen = new Map<string, number>();
+  return filters.map((filter) => {
+    const key = badgeKey(filter);
+    const n = seen.get(key) ?? 0;
+    seen.set(key, n + 1);
+    return `${key}\u0000${n}`;
+  });
+};
+
 /** `fresh`, a new download of `old`'s pack, with each badge still on or off as it was in `old`. */
 const keepSwitches = (old: StreamBadgeImport, fresh: StreamBadgeImport): StreamBadgeImport => {
-  const switches = new Map(old.filters.map((filter) => [badgeKey(filter), filter.isEnabled]));
+  const oldKeys = numberedKeys(old.filters);
+  const switches = new Map(old.filters.map((filter, i) => [oldKeys[i]!, filter.isEnabled]));
+  const freshKeys = numberedKeys(fresh.filters);
   return {
     ...fresh,
-    filters: fresh.filters.map((filter) => {
-      const enabled = switches.get(badgeKey(filter));
+    filters: fresh.filters.map((filter, i) => {
+      const enabled = switches.get(freshKeys[i]!);
       return enabled === undefined ? filter : { ...filter, isEnabled: enabled };
     }),
   };

@@ -113,6 +113,12 @@ describe("keeping packs", () => {
       ["A", true],
       ["C", true],
     ]);
+
+    // Two badges sharing an id are matched in turn, not both to the last one.
+    let twins = upsertBadgePack({ imports: [] }, pack("https://t", [filter("X", "x", { id: "dup" }), filter("Y", "y", { id: "dup" })]));
+    twins = setBadgeEnabled(twins, "https://t", 0, false);
+    twins = upsertBadgePack(twins, pack("https://t", [filter("X", "x", { id: "dup" }), filter("Y", "y", { id: "dup" })]));
+    expect(twins.imports[0]!.filters.map((f) => f.isEnabled)).toEqual([false, true]);
   });
 
   it("switches the active pack, removes one, and toggles a badge", () => {

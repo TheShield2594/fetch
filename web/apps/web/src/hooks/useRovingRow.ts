@@ -18,6 +18,10 @@ export function useRovingRow(rowRef: RefObject<HTMLElement | null>, present = tr
 
     const apply = () => {
       const cards = [...row.querySelectorAll<HTMLElement>(".card-hit")];
+      // A row of something other than cards (a timeline of links) is left to
+      // the ordinary Tab order: with no card to hold the stop, roving would
+      // take every control out of it.
+      if (cards.length === 0) return;
       if (!current || !current.isConnected) current = cards[0] ?? null;
       for (const el of row.querySelectorAll<HTMLElement>("button, a[href]")) {
         el.tabIndex = el === current ? 0 : -1;

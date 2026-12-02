@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { handleCardShortcut, rateFromCard, registerCardShortcuts } from "./cardShortcuts";
+import { handleCardShortcut, rateFromCard, registerCardShortcuts, resetCardShortcutsForTests } from "./cardShortcuts";
 import { api } from "../api";
 
 vi.mock("../api", async (importOriginal) => {
@@ -24,6 +24,7 @@ const press = (target: Element, key: string, init: KeyboardEventInit = {}) => {
 };
 
 afterEach(() => {
+  resetCardShortcutsForTests();
   document.body.innerHTML = "";
 });
 
@@ -161,5 +162,36 @@ describe("Up and Down in a grid", () => {
   it("leaves Up and Down to the page in a one-row rail", () => {
     const cards = grid(4, 10);
     expect(press(cards[1]!, "ArrowDown").handled).toBe(false);
+  });
+});
+
+describe("Home and End", () => {
+  it("jump to the first and last card of the row", () => {
+    const group = document.createElement("div");
+    document.body.append(group);
+    const hits = Array.from({ length: 4 }, () => {
+      const root = document.createElement("div");
+      const hit = document.createElement("button");
+      hit.className = "card-hit";
+      root.append(hit);
+      group.append(root);
+      return hit;
+    });
+    press(hits[1]!, "End");
+    expect(document.activeElement).toBe(hits[3]);
+    press(hits[3]!, "Home");
+    expect(document.activeElement).toBe(hits[0]);
+  });
+});
+
+describe("W held or pressed twice", () => {
+  it("acts once, so focus moving on doesn't take the next title too", () => {
+    const watchlist = vi.fn();
+    const { root, hit } = card();
+    registerCardShortcuts(root, { watchlist, markWatched: vi.fn(), rate: vi.fn() });
+    press(hit, "w");
+    press(hit, "w");
+    press(hit, "w", { repeat: true });
+    expect(watchlist).toHaveBeenCalledTimes(1);
   });
 });

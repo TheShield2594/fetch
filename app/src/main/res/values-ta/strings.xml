@@ -2401,4 +2401,12 @@
         <item quantity="one">ஒரு நிமிடம்</item>
         <item quantity="other">%d நிமிடங்கள்</item>
     </plurals>
+    <string name="player_track_commentary">வர்ணனை</string>
+    <string name="player_track_unsupported">ஆதரிக்கப்படவில்லை</string>
+    <string name="player_quick_tracks_more_subtitles">மேலும் வசனங்கள்</string>
+    <string name="player_video_quality">வீடியோ தரம்</string>
+    <string name="player_video_quality_auto">தானியங்கு</string>
+    <string name="playback_adaptive_video_cap">ஸ்ட்ரீமிங் தர வரம்பு</string>
+    <string name="playback_adaptive_video_cap_sub">தகவமைப்பு ஸ்ட்ரீம்களுக்கு (நேரலை டிவி, சர்வர் டிரான்ஸ்கோடுகள், HLS மற்றும் DASH இணைப்புகள்) தானியங்கு பயன்படுத்தும் அதிகபட்ச படஅளவு. ExoPlayer மட்டும். குறைவானது குறைந்த தரவைப் பயன்படுத்தும். பிளேயரில் தேர்ந்தெடுத்த தரம் அப்படியே பொருந்தும்.</string>
+    <string name="playback_adaptive_video_cap_none">வரம்பு இல்லை</string>
 </resources>

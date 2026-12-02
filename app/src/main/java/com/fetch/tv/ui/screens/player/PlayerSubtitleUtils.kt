@@ -232,6 +232,24 @@ internal object PlayerSubtitleUtils {
         return mimeTypeFromUrl(url) == MimeTypes.TEXT_SSA
     }
 
+    /**
+     * Whether an addon subtitle is ASS/SSA: by its URL's extension, or because its body or
+     * Content-Type showed it is one ([assUrlsByContent], #951).
+     */
+    fun isAssAddonSubtitle(url: String?, assUrlsByContent: Set<String>): Boolean =
+        !url.isNullOrBlank() && (isAssSubtitleUrl(url) || url in assUrlsByContent)
+
+    /**
+     * The one rule for "the selected subtitle is ASS/SSA" (#951), used by the subtitle panel, the
+     * ExoPlayer subtitle view and the mpv view, each with the selection it can see: the codecs of
+     * the selected embedded tracks, and the selected addon subtitle's URL.
+     */
+    fun isSelectedSubtitleAss(
+        selectedTrackCodecs: List<String?>,
+        selectedAddonUrl: String?,
+        assUrlsByContent: Set<String>
+    ): Boolean = selectedTrackCodecs.any { isAssCodec(it) } || isAssAddonSubtitle(selectedAddonUrl, assUrlsByContent)
+
     fun mimeTypeFromUrl(url: String): String {
         val normalizedPath = url
             .substringBefore('#')
@@ -248,13 +266,36 @@ internal object PlayerSubtitleUtils {
         }
     }
 
+    /** Whether a response's `Content-Type` names ASS/SSA (#951). Parameters such as charset are ignored. */
+    fun isAssContentType(contentType: String?): Boolean {
+        val type = contentType?.substringBefore(';')?.trim()?.lowercase() ?: return false
+        return type in ASS_CONTENT_TYPES
+    }
+
+    private val ASS_CONTENT_TYPES = setOf(
+        "text/x-ssa", "text/x-ass", "text/ssa", "text/ass",
+        "application/x-ssa", "application/x-ass", "application/ssa", "application/ass"
+    )
+
+    /**
+     * The type to parse a downloaded subtitle as: what its body shows, else ASS when the server's
+     * Content-Type said so (#951), else the URL's extension.
+     */
+    fun resolveSubtitleMimeType(rawText: String, sourceUrl: String, contentTypeSaysAss: Boolean): String =
+        sniffSubtitleMimeTypeFromContent(rawText)
+            ?: if (contentTypeSaysAss) MimeTypes.TEXT_SSA else mimeTypeFromUrl(sourceUrl)
+
     /**
      * Sniffs subtitle format from body content, falling back to [mimeTypeFromUrl] when ambiguous.
      * Addon URLs often omit extensions (`/download/12345`), so URL-only mime is frequently wrong.
      */
-    fun sniffSubtitleMimeType(rawText: String, sourceUrl: String = ""): String {
+    fun sniffSubtitleMimeType(rawText: String, sourceUrl: String = ""): String =
+        sniffSubtitleMimeTypeFromContent(rawText) ?: mimeTypeFromUrl(sourceUrl)
+
+    /** The subtitle format the body itself shows; null when it is empty or ambiguous. */
+    fun sniffSubtitleMimeTypeFromContent(rawText: String): String? {
         val text = rawText.replace("\uFEFF", "").trimStart()
-        if (text.isEmpty()) return mimeTypeFromUrl(sourceUrl)
+        if (text.isEmpty()) return null
 
         if (text.startsWith("WEBVTT", ignoreCase = true)) {
             return MimeTypes.TEXT_VTT
@@ -290,7 +331,7 @@ internal object PlayerSubtitleUtils {
             return MimeTypes.APPLICATION_SUBRIP
         }
 
-        return mimeTypeFromUrl(sourceUrl)
+        return null
     }
 
     /**
@@ -356,4 +397,27 @@ internal object PlayerSubtitleUtils {
     }
 
     private const val BOTTOM_CUE_LINE_FRACTION = 0.6f
+}
+
+/** When libass or mpv draws the subtitle, its own ASS styling wins and the style controls are locked. */
+internal object SubtitleStyleLock {
+    /**
+     * Locked when the subtitle playing now, or the panel's selected option, is ASS/SSA (#951). The
+     * live selection always counts: tracks can change while the panel is open, so an option from
+     * the panel's snapshot can share an index with a different track that is playing.
+     */
+    fun isLockedByAss(
+        useLibass: Boolean,
+        isUsingMpv: Boolean,
+        optionCodec: String?,
+        optionAddonUrl: String?,
+        liveCodec: String?,
+        liveAddonUrl: String?,
+        assUrlsByContent: Set<String>
+    ): Boolean {
+        if (!useLibass && !isUsingMpv) return false
+        val optionIsAss = PlayerSubtitleUtils.isSelectedSubtitleAss(listOf(optionCodec), optionAddonUrl, assUrlsByContent)
+        val liveIsAss = PlayerSubtitleUtils.isSelectedSubtitleAss(listOf(liveCodec), liveAddonUrl, assUrlsByContent)
+        return optionIsAss || liveIsAss
+    }
 }

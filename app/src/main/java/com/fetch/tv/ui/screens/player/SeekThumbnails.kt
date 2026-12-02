@@ -89,7 +89,7 @@ internal class SeekThumbnails(private val context: Context) {
 
     // One thread: the retriever is not thread-safe, and only one frame is fetched at a time.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
-    private val cache = LruCache<Long, ImageBitmap>(CACHE_ENTRIES)
+    private val cache = LruCache<Long, SeekThumbnailFrame>(CACHE_ENTRIES)
     private val wanted = MutableStateFlow<Request?>(null)
     private val requestSeq = java.util.concurrent.atomic.AtomicLong()
     private val _frame = MutableStateFlow<SeekThumbnailFrame?>(null)
@@ -109,9 +109,22 @@ internal class SeekThumbnails(private val context: Context) {
     private var source: Source? = null
     private var consecutiveFailures = 0
     private var failuresUrl: String? = null
+    // The media server's own thumbnails for one stream URL (#659), used instead of the retriever.
+    @Volatile private var serverIndex: Pair<String, ServerSeekThumbnailIndex>? = null
 
     private val lowRamDevice: Boolean by lazy {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice ?: true
+    }
+
+    /**
+     * The media server's thumbnails for the stream at [url] (#659). Frames for [url] then come
+     * from [index] rather than from decoding the stream, which also covers server transcodes
+     * (HLS) the retriever can't read and needs no second connection to the video.
+     */
+    fun useServerIndex(url: String, index: ServerSeekThumbnailIndex) {
+        serverIndex = url to index
+        // A retriever failure recorded before the index arrived doesn't apply to it.
+        if (failedUrl == url) failedUrl = null
     }
 
     /** Asks for a frame near [targetMs] of [url]; [frame] gets it when it arrives. */
@@ -126,11 +139,18 @@ internal class SeekThumbnails(private val context: Context) {
             }
             latestBucketMs = bucket
         }
-        if (lowRamDevice || url == failedUrl) return
-        if (!SeekThumbnailPolicy.canThumbnail(url, isLive, isMeteredNetwork())) return
+        if (isGivenUp(url) || isLive) return
+        val fromServer = serverIndex?.first == url
+        if (fromServer) {
+            // Server thumbnails cover adaptive streams too, but are still downloads: not on metered data.
+            if (isMeteredNetwork()) return
+        } else {
+            if (lowRamDevice) return
+            if (!SeekThumbnailPolicy.canThumbnail(url, isLive, isMeteredNetwork())) return
+        }
         synchronized(lock) {
             cache.get(bucket)?.let {
-                _frame.value = SeekThumbnailFrame(bucket, it)
+                _frame.value = it
                 return
             }
         }
@@ -177,11 +197,11 @@ internal class SeekThumbnails(private val context: Context) {
     }
 
     private fun fetch(request: Request) {
-        if (request.url == failedUrl) return
+        if (isGivenUp(request.url)) return
         synchronized(lock) {
             if (request.url != cacheUrl || request.bucketMs != latestBucketMs) return
             cache.get(request.bucketMs)?.let {
-                _frame.value = SeekThumbnailFrame(request.bucketMs, it)
+                _frame.value = it
                 return
             }
         }
@@ -189,21 +209,35 @@ internal class SeekThumbnails(private val context: Context) {
             failuresUrl = request.url
             consecutiveFailures = 0
         }
-        val retriever = retrieverFor(request) ?: return
-        val bitmap = runCatching { grab(retriever, request.bucketMs) }
-            .onFailure { Log.d(TAG, "No frame at ${request.bucketMs} ms", it) }
-            .getOrNull()
+        val server = serverIndex?.takeIf { it.first == request.url }?.second
+        // A server thumbnail keeps its own time, which can be well before the bucket asked for,
+        // so the bubble can tell when it is too far from the target to show (#659).
+        var framePositionMs = request.bucketMs
+        val bitmap = if (server != null) {
+            runCatching { server.frameAt(request.bucketMs) }
+                .onFailure { Log.d(TAG, "No server thumbnail at ${request.bucketMs} ms", it) }
+                .getOrNull()
+                ?.also { framePositionMs = it.positionMs }
+                ?.bitmap
+        } else {
+            val retriever = retrieverFor(request) ?: return
+            runCatching { grab(retriever, request.bucketMs) }
+                .onFailure { Log.d(TAG, "No frame at ${request.bucketMs} ms", it) }
+                .getOrNull()
+        }
         if (bitmap == null) {
-            if (++consecutiveFailures >= SeekThumbnailPolicy.MAX_CONSECUTIVE_FAILURES) giveUp(request.url)
+            // A server index paces its own retries (DownloadRetryGate): a miss there, often just a
+            // download waiting out its cooldown, mustn't give up on the stream before the retry.
+            if (server == null && ++consecutiveFailures >= SeekThumbnailPolicy.MAX_CONSECUTIVE_FAILURES) giveUp(request.url)
             return
         }
         consecutiveFailures = 0
-        val image = bitmap.asImageBitmap()
+        val frame = SeekThumbnailFrame(framePositionMs, bitmap.asImageBitmap())
         synchronized(lock) {
             if (request.url != cacheUrl) return
-            cache.put(request.bucketMs, image)
+            cache.put(request.bucketMs, frame)
             // Shown only while it is still the target; a later seek's frame isn't overwritten.
-            if (request.bucketMs == latestBucketMs) _frame.value = SeekThumbnailFrame(request.bucketMs, image)
+            if (request.bucketMs == latestBucketMs) _frame.value = frame
         }
     }
 
@@ -244,9 +278,15 @@ internal class SeekThumbnails(private val context: Context) {
     }
 
     private fun giveUp(url: String) {
-        failedUrl = url
         releaseSource()
+        // A server index for this stream doesn't depend on the retriever: a retriever failure that
+        // lands after the index was installed must not shut it out (#659).
+        if (serverIndex?.first == url) return
+        failedUrl = url
     }
+
+    /** Whether [url] was given up on, unless a server index now serves it. */
+    private fun isGivenUp(url: String): Boolean = url == failedUrl && serverIndex?.first != url
 
     private fun releaseSource() {
         val current = source ?: return

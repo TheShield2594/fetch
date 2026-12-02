@@ -70,6 +70,56 @@ class StreamNextSourceAfterFailureTest {
         assertEquals(sd, next(StreamAutoPlayMode.REGEX_MATCH, failed = setOf(uhd), regex = "^(?!.*(1080p)).*$"))
     }
 
+    @Test
+    fun `a host that keeps failing is passed over for another host`() {
+        // Best match ranks host A's three files first; host A is down.
+        val a1 = stream("AddonA", "https://cdn-a.example/1.mkv", "2160p")
+        val a2 = stream("AddonA", "https://cdn-a.example/2.mkv", "2160p")
+        val a3 = stream("AddonA", "https://cdn-a.example/3.mkv", "1080p")
+        val b = stream("AddonB", "https://cdn-b.example/1.mkv", "720p")
+        val streams = listOf(a1, a2, a3, b)
+        val hosts = SourceHostFailures()
+        val tried = mutableSetOf<Stream>()
+        val attempts = mutableListOf<Stream>()
+        repeat(3) {
+            val pick = StreamAutoPlaySelector.nextAfterFailure(
+                streams = streams,
+                mode = StreamAutoPlayMode.BEST_MATCH,
+                installedAddonNames = setOf("AddonA", "AddonB"),
+                selectedAddons = emptySet(),
+                failed = { it in tried },
+                passOver = { hosts.isHostExhausted(it) },
+                device = DeviceDecodeCapabilities.Permissive
+            )!!
+            attempts += pick
+            // Each pick fails to start, except host B's.
+            if (pick != b) {
+                tried += pick
+                hosts.record(pick.url, pick.url!!, pick.addonName)
+            }
+        }
+        assertEquals(listOf(a1, a2, b), attempts)
+    }
+
+    @Test
+    fun `passed-over streams are still tried when nothing else is left`() {
+        val a1 = stream("AddonA", "https://cdn-a.example/1.mkv", "2160p")
+        val a2 = stream("AddonA", "https://cdn-a.example/2.mkv", "1080p")
+        val a3 = stream("AddonA", "https://cdn-a.example/3.mkv", "720p")
+        assertEquals(
+            a3,
+            StreamAutoPlaySelector.nextAfterFailure(
+                streams = listOf(a1, a2, a3),
+                mode = StreamAutoPlayMode.BEST_MATCH,
+                installedAddonNames = setOf("AddonA"),
+                selectedAddons = emptySet(),
+                failed = { it == a1 || it == a2 },
+                passOver = { true },
+                device = DeviceDecodeCapabilities.Permissive
+            )
+        )
+    }
+
     private fun stream(addonName: String, url: String?, name: String, externalUrl: String? = null): Stream = Stream(
         name = name,
         title = null,

@@ -2312,4 +2312,12 @@
     <string name="kids_hours">%1$d h</string>
     <string name="kids_hours_minutes">%1$d h %2$d min</string>
     <string name="custom_theme_low_contrast">O texto ficaria difícil de ler sobre estas cores. Escolha cores com um brilho mais semelhante para guardar.</string>
+    <string name="player_track_commentary">Comentário</string>
+    <string name="player_track_unsupported">Não suportado</string>
+    <string name="player_quick_tracks_more_subtitles">Mais legendas</string>
+    <string name="player_video_quality">Qualidade de vídeo</string>
+    <string name="player_video_quality_auto">Automática</string>
+    <string name="playback_adaptive_video_cap">Limite de qualidade de streaming</string>
+    <string name="playback_adaptive_video_cap_sub">Tamanho máximo de imagem que Automática usa em streams adaptativos (TV em direto, transcodificações do servidor, ligações HLS e DASH). Só ExoPlayer. Mais baixo usa menos dados. Uma qualidade escolhida no leitor continua a aplicar-se.</string>
+    <string name="playback_adaptive_video_cap_none">Sem limite</string>
 </resources>

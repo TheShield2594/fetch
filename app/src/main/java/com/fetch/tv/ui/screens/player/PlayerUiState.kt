@@ -150,6 +150,10 @@ data class PlayerUiState(
     val subtitleAutoSyncLoadedTrackKey: String? = null,
     /** A short list opened from the More row (sleep timer or aspect), or null. */
     val choiceDialog: PlayerChoiceDialog? = null,
+    /** Picture heights an adaptive stream offers, highest first; empty when there's no choice (#775). */
+    val videoQualityOptions: List<Int> = emptyList(),
+    /** The height picked from [videoQualityOptions], or [VideoQualityPolicy.AUTO]. */
+    val videoQualityChoice: Int = VideoQualityPolicy.AUTO,
     // Subtitle style settings
     val subtitleStyle: SubtitleStyleSettings = SubtitleStyleSettings(),
     // Current video is HDR10/HDR10+/HLG/Dolby Vision; selects the HDR subtitle style when enabled
@@ -162,6 +166,8 @@ data class PlayerUiState(
     /** URL of the addon subtitle mpv is still downloading after a pick; its row shows a spinner. */
     val loadingAddonSubtitleUrl: String? = null,
     val selectedAddonSubtitle: Subtitle? = null,
+    /** Addon subtitle URLs with no .ass/.ssa extension found to be ASS by their body or Content-Type (#951). */
+    val assAddonSubtitleUrls: Set<String> = emptySet(),
     val installedSubtitleAddonOrder: List<String> = emptyList(),
     // Episodes/streams side panel (for series)
     val isLoadingEpisodes: Boolean = false,
@@ -278,6 +284,7 @@ data class PlayerUiState(
 ) {
     val showAudioOverlay: Boolean get() = activeOverlay == PlayerOverlay.AUDIO
     val showSubtitleOverlay: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLES
+    val showQuickTracks: Boolean get() = activeOverlay == PlayerOverlay.QUICK_TRACKS
     val showSubtitleTimingDialog: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLE_TIMING
     val showSubtitleDelayOverlay: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLE_DELAY
     val showSpeedDialog: Boolean get() = activeOverlay == PlayerOverlay.SPEED
@@ -344,7 +351,13 @@ data class TrackInfo(
     val isSelected: Boolean = false,
     val sampleRate: Int? = null,
     /** An audio-description track: narration of what's on screen, flagged by the stream. */
-    val describesVideo: Boolean = false
+    val describesVideo: Boolean = false,
+    /** Subtitles for the deaf and hard of hearing, flagged by the stream or named so (#774). */
+    val isSdh: Boolean = false,
+    /** A commentary track, flagged by the stream or named so (#774). */
+    val isCommentary: Boolean = false,
+    /** False when the device can't decode the track; it can't be picked (#774). */
+    val isSupported: Boolean = true
 )
 
 data class NextEpisodeInfo(
@@ -407,6 +420,7 @@ sealed class PlayerEvent {
     data object OnToggleControls : PlayerEvent()
     data object OnShowAudioOverlay : PlayerEvent()
     data object OnShowSubtitleOverlay : PlayerEvent()
+    data object OnShowQuickTracks : PlayerEvent()
     data object OnShowSubtitleTimingDialog : PlayerEvent()
     data object OnDismissSubtitleTimingDialog : PlayerEvent()
     data object OnCaptureSubtitleAutoSyncTime : PlayerEvent()
@@ -479,6 +493,9 @@ sealed class PlayerEvent {
     data class OnSelectSleepTimer(val choice: com.fetch.tv.core.player.SleepTimerChoice?) : PlayerEvent()
     data object OnShowAspectDialog : PlayerEvent()
     data class OnSelectAspectMode(val mode: AspectMode) : PlayerEvent()
+    data object OnShowVideoQualityDialog : PlayerEvent()
+    /** A height from [PlayerUiState.videoQualityOptions], or [VideoQualityPolicy.AUTO] (#775). */
+    data class OnSelectVideoQuality(val height: Int) : PlayerEvent()
     data object OnDismissChoiceDialog : PlayerEvent()
     data object OnSleepTimerKeepWatching : PlayerEvent()
     data object OnSleepTimerExtend : PlayerEvent()
@@ -486,7 +503,7 @@ sealed class PlayerEvent {
 }
 
 /** The short lists the More row opens in place of buttons that cycled on each press. */
-enum class PlayerChoiceDialog { SLEEP_TIMER, ASPECT }
+enum class PlayerChoiceDialog { SLEEP_TIMER, ASPECT, VIDEO_QUALITY }
 
 /** What the sleep timer button says: minutes left (rounded up), or that it stops at the end. */
 sealed interface SleepTimerLabel {
@@ -552,6 +569,8 @@ enum class PlayerOverlay(
 ) {
     AUDIO,
     SUBTITLES,
+    /** The short audio and subtitles list a long press of OK opens (#772). */
+    QUICK_TRACKS,
     SUBTITLE_TIMING,
     SUBTITLE_DELAY,
     SPEED,

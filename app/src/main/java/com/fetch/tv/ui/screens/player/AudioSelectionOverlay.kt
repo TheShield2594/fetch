@@ -55,7 +55,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
-import com.fetch.tv.ui.util.languageCodeToName
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -285,7 +284,8 @@ private fun AudioTracksContent(
             AudioTrackCard(
                 track = track,
                 isSelected = track.index == selectedIndex,
-                onClick = { onTrackSelected(track.index) },
+                // A track the device can't decode is listed but can't be forced on (#774).
+                onClick = { if (track.isSupported) onTrackSelected(track.index) },
                 rightFocusRequester = rightFocusRequester,
                 focusRequester = if (
                     track.index == selectedIndex || (selectedIndex < 0 && track == tracks.firstOrNull())
@@ -307,11 +307,21 @@ private fun AudioTrackCard(
     rightFocusRequester: FocusRequester,
     focusRequester: FocusRequester?
 ) {
+    // One line of details, the same for both engines (#774): "AC3 · 5.1 · 48 kHz · Commentary".
     val metadata = joinPlayerMeta(
         track.codec,
-        track.channelCount?.let { stringResource(R.string.audio_channels, it) },
-        track.sampleRate?.let { stringResource(R.string.audio_sample_rate_khz, formatSampleRateKhz(it)) }
+        TrackLabels.channelLayout(track.channelCount),
+        track.sampleRate?.let { stringResource(R.string.audio_sample_rate_khz, formatSampleRateKhz(it)) },
+        if (track.isCommentary) stringResource(R.string.player_track_commentary) else null,
+        if (!track.isSupported) stringResource(R.string.player_track_unsupported) else null
     )
+    val title = if (track.describesVideo) {
+        stringResource(R.string.player_track_audio_description, track.name)
+    } else {
+        track.name
+    }
+    // The language line only when the title doesn't already say it.
+    val languageLine = TrackLabels.languageName(track.language)?.takeIf { it != track.name }
 
     Card(
         onClick = onClick,
@@ -349,13 +359,13 @@ private fun AudioTrackCard(
                 verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
             ) {
                 Text(
-                    text = track.name,
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     color = primaryTextColor
                 )
-                if (!track.language.isNullOrBlank() && track.language != "und") {
+                if (languageLine != null) {
                     Text(
-                        text = languageCodeToName(track.language),
+                        text = languageLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryTextColor
                     )

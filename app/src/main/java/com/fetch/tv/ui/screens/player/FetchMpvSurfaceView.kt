@@ -663,7 +663,8 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
                 ?.trim()
                 ?.lowercase(Locale.US)
                 ?: return false
-            return PlayerSubtitleUtils.isAssCodec(codec)
+            // mpv reads an addon subtitle's format from its content, so its codec covers those too.
+            return PlayerSubtitleUtils.isSelectedSubtitleAss(listOf(codec), selectedAddonUrl = null, assUrlsByContent = emptySet())
         }
         return false
     }
@@ -794,6 +795,8 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
             // The stream's own flag for a narrated track (mpv 0.37+); absent on older builds.
             val visualImpaired = type == "audio" &&
                 runCatching { mpv.getPropertyBoolean("track-list/$i/visual-impaired") }.getOrNull() == true
+            val hearingImpaired = type == "sub" &&
+                runCatching { mpv.getPropertyBoolean("track-list/$i/hearing-impaired") }.getOrNull() == true
             val forced = (mpv.getPropertyBoolean("track-list/$i/forced") == true) || listOfNotNull(title, language).any {
                 it.contains("forced", ignoreCase = true)
             }
@@ -832,7 +835,9 @@ class FetchMpvSurfaceView @JvmOverloads constructor(
                         channelCount = null,
                         isSelected = selected,
                         isForced = forced,
-                        isExternal = external
+                        isExternal = external,
+                        title = title,
+                        hearingImpaired = hearingImpaired
                     )
                 }
             }
@@ -1063,7 +1068,9 @@ data class MpvTrack(
     val codecProfile: String? = null,
     val sampleRate: Int? = null,
     /** Flagged by the stream as audio description. */
-    val describesVideo: Boolean = false
+    val describesVideo: Boolean = false,
+    /** Flagged by the stream as subtitles for the deaf and hard of hearing (mpv 0.37+). */
+    val hearingImpaired: Boolean = false
 )
 
 /**

@@ -8,7 +8,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
-import kotlinx.coroutines.flow.update
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -23,6 +22,7 @@ import com.fetch.tv.domain.model.Subtitle
 import com.fetch.tv.ui.screens.player.autosync.AutoSyncSyncedSubtitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -153,11 +153,18 @@ internal fun PlayerRuntimeController.startSidecarAddonSubtitle(
                 ?: downloadSubtitleBody(subtitle.url, subtitle.lang, subtitle.headers)
             if (!isCurrent()) return@launch
 
-            val resolvedMime = PlayerSubtitleUtils.sniffSubtitleMimeType(rawBody, subtitle.url)
+            val resolvedMime = PlayerSubtitleUtils.resolveSubtitleMimeType(
+                rawText = rawBody,
+                sourceUrl = subtitle.url,
+                contentTypeSaysAss = subtitle.url in assSubtitleUrlsByContentType
+            )
             // An ASS file behind a URL with no extension (#951): with libass on, it belongs on the
             // libass media path like any other ASS subtitle, not on the basic sidecar parser.
             if (resolvedMime == MimeTypes.TEXT_SSA && !PlayerSubtitleUtils.isAssSubtitleUrl(subtitle.url)) {
                 val newlyDetected = assSubtitleUrlsByContent.add(subtitle.url)
+                if (newlyDetected) {
+                    _uiState.update { it.copy(assAddonSubtitleUrls = it.assAddonSubtitleUrls + subtitle.url) }
+                }
                 if (newlyDetected && rawBodyLoader == null && shouldKeepAssOnLibassMediaPath()) {
                     Log.d(PlayerRuntimeController.TAG, "Addon subtitle id=${subtitle.id} is ASS by content; using libass")
                     scope.launch {

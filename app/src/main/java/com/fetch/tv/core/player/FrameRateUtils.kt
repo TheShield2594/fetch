@@ -6,6 +6,9 @@ import com.fetch.tv.core.logging.hostOnlyUrlForLog
 import com.fetch.tv.core.logging.redactUrlsForLog
 import android.app.Activity
 import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
 import android.media.MediaExtractor
 import android.net.Uri
 import android.util.Log
@@ -15,7 +18,15 @@ import androidx.media3.common.MimeTypes
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfo
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfoBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.max
@@ -41,8 +52,14 @@ object FrameRateUtils {
     private val NEXTLIB_HTTP_SCHEMES = setOf("http", "https")
     private val LIVE_STREAM_EXTENSIONS = listOf(".mpd", ".ism/manifest")
     private const val MKV_EXTENSION = ".mkv"
-    private const val SWITCH_POLL_INTERVAL_MS = 60L
-    private const val SWITCH_REQUIRED_STABLE_POLLS = 2
+    /**
+     * The switch is watched with a [DisplayManager.DisplayListener] (#954). Some TV firmwares are
+     * slow to report the change, or report it before [Display.getMode] reads the new mode, so the
+     * mode is also read on this slower tick.
+     */
+    private const val SWITCH_FALLBACK_CHECK_MS = 500L
+    /** The new mode must still hold this long after it is first seen, as the two stable polls did. */
+    private const val SWITCH_CONFIRM_MS = 120L
     private const val RESOLUTION_MATCH_MIN_SHORT_SIDE = 720
     private val CLEAN_REFRESH_MULTIPLES = listOf(3f, 4f, 5f, 6f)
     private const val REFRESH_ERROR_SLACK = 0.0001f
@@ -432,48 +449,110 @@ object FrameRateUtils {
         if (immediateResult != null) return immediateResult
 
         val expectedMode = switchPlan.first ?: return null
-        var stablePolls = 0
         var lastMode: Display.Mode? = null
-        val start = System.currentTimeMillis()
-
-        while (System.currentTimeMillis() - start < SWITCH_TIMEOUT_MS) {
-            val mode = withContext(Dispatchers.Main) {
-                activity.window?.decorView?.display?.mode
-            } ?: break
-
-            lastMode = mode
-            val modeStable = displayModeSwitchReached(
-                currentModeId = mode.modeId,
-                currentRefreshRate = mode.refreshRate,
-                startModeId = startModeId,
-                expectedModeId = expectedMode.modeId,
-                expectedRefreshRate = expectedMode.refreshRate
-            )
-            if (modeStable) {
-                stablePolls += 1
-                if (stablePolls >= SWITCH_REQUIRED_STABLE_POLLS) {
-                    Log.d(
-                        TAG,
-                        "Display mode switch stabilized at ${mode.refreshRate}Hz (modeId=${mode.modeId})"
-                    )
-                    return DisplayModeSwitchResult(mode, matched = true)
-                }
-            } else {
-                stablePolls = 0
-            }
-            delay(SWITCH_POLL_INTERVAL_MS)
+        fun reached(mode: Display.Mode) = displayModeSwitchReached(
+            currentModeId = mode.modeId,
+            currentRefreshRate = mode.refreshRate,
+            startModeId = startModeId,
+            expectedModeId = expectedMode.modeId,
+            expectedRefreshRate = expectedMode.refreshRate
+        )
+        suspend fun readMode(): Display.Mode? = withContext(Dispatchers.Main) {
+            activity.window?.decorView?.display?.mode
         }
 
+        val confirmedMode = awaitConfirmedMode(
+            checks = displayModeChecks(activity),
+            readMode = ::readMode,
+            reached = ::reached,
+            timeoutMs = SWITCH_TIMEOUT_MS,
+            confirmDelayMs = SWITCH_CONFIRM_MS,
+            onRead = { lastMode = it }
+        )
+        if (confirmedMode != null) {
+            Log.d(
+                TAG,
+                "Display mode switch stabilized at ${confirmedMode.refreshRate}Hz (modeId=${confirmedMode.modeId})"
+            )
+            return DisplayModeSwitchResult(confirmedMode, matched = true)
+        }
+
+        // Never confirmed (timed out, or the display stopped answering): report the last mode seen,
+        // but not as matched, so nothing reuses it as a settled switch.
         val fallbackMode = lastMode ?: expectedMode
         Log.w(
             TAG,
-            "Display mode polling timed out after ${SWITCH_TIMEOUT_MS}ms, using ${fallbackMode.refreshRate}Hz"
+            "Display mode switch not confirmed after ${SWITCH_TIMEOUT_MS}ms, using ${fallbackMode.refreshRate}Hz"
         )
-        return DisplayModeSwitchResult(
-            fallbackMode,
-            matched = matchesTargetRefresh(fallbackMode.refreshRate, expectedMode.refreshRate)
-        )
+        return DisplayModeSwitchResult(fallbackMode, matched = false)
     }
+
+    /**
+     * Waits for a display mode that [reached] the target and still does [confirmDelayMs] later
+     * (#954), reading on each of [checks]. Returns that confirmed mode, or null when none is
+     * confirmed within [timeoutMs] or the display stops answering ([readMode] returns null).
+     * Generic over the mode type so it can be tested without a display.
+     */
+    internal suspend fun <M : Any> awaitConfirmedMode(
+        checks: Flow<Unit>,
+        readMode: suspend () -> M?,
+        reached: (M) -> Boolean,
+        timeoutMs: Long,
+        confirmDelayMs: Long,
+        onRead: (M) -> Unit = {}
+    ): M? {
+        var confirmed: M? = null
+        withTimeoutOrNull(timeoutMs) {
+            checks.first {
+                // No display to read: stop waiting, unconfirmed.
+                val mode = readMode() ?: return@first true
+                onRead(mode)
+                if (!reached(mode)) return@first false
+                // Confirmed only if it still holds a moment later: a mode seen mid-switch can flip back.
+                delay(confirmDelayMs)
+                // No reading to confirm with is no confirmation: keep waiting, until the timeout.
+                val again = readMode() ?: return@first false
+                onRead(again)
+                if (reached(again)) {
+                    confirmed = again
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        return confirmed
+    }
+
+    /**
+     * Emits whenever the activity's display may have changed mode: once at once, on each
+     * [DisplayManager.DisplayListener.onDisplayChanged] for that display, and on a slow fallback tick.
+     */
+    private fun displayModeChecks(activity: Activity): Flow<Unit> = merge(
+        callbackFlow {
+            val displayManager = activity.getSystemService(DisplayManager::class.java)
+            val displayId = withContext(Dispatchers.Main) { activity.window?.decorView?.display?.displayId }
+            if (displayManager == null || displayId == null) {
+                awaitClose { }
+                return@callbackFlow
+            }
+            val listener = object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(id: Int) = Unit
+                override fun onDisplayRemoved(id: Int) = Unit
+                override fun onDisplayChanged(id: Int) {
+                    if (id == displayId) trySend(Unit)
+                }
+            }
+            displayManager.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+            awaitClose { displayManager.unregisterDisplayListener(listener) }
+        },
+        flow {
+            while (true) {
+                emit(Unit)
+                delay(SWITCH_FALLBACK_CHECK_MS)
+            }
+        }
+    ).conflate()
 
     fun clearOriginalDisplayMode() {
         originalModeId = null

@@ -34,6 +34,9 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
     var firstVideoFormat: Format? = null
     var selectedVideoFormat: Format? = null
     var bestVideoTrackSupport = C.FORMAT_UNSUPPORTED_TYPE
+    val videoRenditions = mutableListOf<VideoQualityPolicy.Rendition>()
+    var qualityFellBackToAuto = false
+    var videoIsAdaptive = false
     var selectedVideoTrackSupport = C.FORMAT_UNSUPPORTED_TYPE
 
     tracks.groups.forEachIndexed { groupIndex, trackGroup ->
@@ -48,6 +51,14 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
                     }
                 }
 
+                // Renditions of an adaptive stream, for the quality picker (#775).
+                if (trackGroup.length > 1 && trackGroup.isAdaptiveSupported) videoIsAdaptive = true
+                for (i in 0 until trackGroup.length) {
+                    videoRenditions += VideoQualityPolicy.Rendition(
+                        height = trackGroup.getTrackFormat(i).height,
+                        supported = trackGroup.isTrackSupported(i)
+                    )
+                }
                 for (i in 0 until trackGroup.length) {
                     val support = trackGroup.getTrackSupport(i)
                     if (formatSupportRank(support) > formatSupportRank(bestVideoTrackSupport)) {
@@ -98,35 +109,27 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
                     if (isSelected) selectedAudioIndex = audioTracks.size
 
                     val codecName = CustomDefaultTrackNameProvider.formatNameFromMime(format.sampleMimeType)
-                    val channelLayout = CustomDefaultTrackNameProvider.getChannelLayoutName(
-                        format.channelCount
-                    )
-                    val langDisplay = format.language?.takeIf { it != "und" }?.let {
-                        com.fetch.tv.ui.util.languageCodeToName(it)
-                    }
-                    val baseName = format.label ?: langDisplay ?: context.getString(com.fetch.tv.R.string.player_track_audio_fallback, audioTracks.size + 1)
-                    val suffix = listOfNotNull(codecName, channelLayout).joinToString(" ")
                     val describesVideo = (format.roleFlags and C.ROLE_FLAG_DESCRIBES_VIDEO) != 0
-                    val namedName = if (suffix.isNotEmpty()) "$baseName ($suffix)" else baseName
-                    // Say it in the menu: otherwise a described track looks like any other copy
-                    // of the same language, and nobody can pick it on purpose.
-                    val displayName = if (describesVideo) {
-                        context.getString(com.fetch.tv.R.string.player_track_audio_description, namedName)
-                    } else {
-                        namedName
-                    }
-
+                    // The title is the label or the language; codec, layout and flags are the
+                    // card's detail line, the same for both engines (#774).
+                    val trackTexts = listOf(format.label, format.id)
                     audioTracks.add(
                         TrackInfo(
                             index = audioTracks.size,
-                            name = displayName,
+                            name = TrackLabels.trackTitle(
+                                format.label,
+                                format.language,
+                                context.getString(com.fetch.tv.R.string.player_track_audio_fallback, audioTracks.size + 1)
+                            ),
                             language = format.language,
                             trackId = format.id,
                             codec = codecName,
                             channelCount = format.channelCount.takeIf { it > 0 },
                             isSelected = isSelected,
                             sampleRate = format.sampleRate.takeIf { it > 0 },
-                            describesVideo = describesVideo
+                            describesVideo = describesVideo,
+                            isCommentary = TrackLabels.isCommentary(trackTexts, format.roleFlags),
+                            isSupported = trackGroup.isTrackSupported(i)
                         )
                     )
                 }
@@ -149,12 +152,19 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
                     subtitleTracks.add(
                         TrackInfo(
                             index = subtitleTracks.size,
-                            name = format.label ?: format.language ?: context.getString(com.fetch.tv.R.string.player_track_subtitle_fallback, subtitleTracks.size + 1),
+                            // An unlabelled track reads "English", not "en" (#774).
+                            name = TrackLabels.trackTitle(
+                                format.label,
+                                format.language,
+                                context.getString(com.fetch.tv.R.string.player_track_subtitle_fallback, subtitleTracks.size + 1)
+                            ),
                             language = format.language,
                             trackId = format.id,
                             codec = CustomDefaultTrackNameProvider.formatNameFromMime(format.sampleMimeType),
                             isForced = hasForcedFlag || nameHintForced || isSongsAndSigns,
-                            isSelected = isSelected
+                            isSelected = isSelected,
+                            isSdh = TrackLabels.isSdh(listOf(format.label, format.id), format.roleFlags),
+                            isCommentary = TrackLabels.isCommentary(listOf(format.label, format.id), format.roleFlags)
                         )
                     )
                 }
@@ -294,14 +304,21 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
             selectedSubtitleIndex >= 0 -> selectedSubtitleIndex
             else -> state.selectedSubtitleTrackIndex
         }
+        val qualityOptions = VideoQualityPolicy.options(videoRenditions, videoIsAdaptive)
+        qualityFellBackToAuto = state.videoQualityChoice != VideoQualityPolicy.AUTO &&
+            VideoQualityPolicy.effectiveChoice(state.videoQualityChoice, qualityOptions) == VideoQualityPolicy.AUTO
         state.copy(
             audioTracks = audioTracks,
             subtitleTracks = subtitleTracks,
             selectedAudioTrackIndex = selectedAudioIndex,
             selectedSubtitleTrackIndex = finalSubtitleIndex,
-            isHdrVideo = isHdrVideo
+            isHdrVideo = isHdrVideo,
+            videoQualityOptions = qualityOptions,
+            videoQualityChoice = VideoQualityPolicy.effectiveChoice(state.videoQualityChoice, qualityOptions)
         )
     }
+    // The picked height is gone from this stream's renditions: free the selector again (#775).
+    if (qualityFellBackToAuto) applyVideoQualityChoice(VideoQualityPolicy.AUTO)
     updateAudioControlAvailability(audioTracks, selectedAudioIndex)
     rememberEffectiveExoSubtitleSelectionForEngineSwitch(
         subtitleTracks = subtitleTracks,
@@ -490,7 +507,14 @@ internal fun PlayerRuntimeController.maybeRestorePendingAudioSelectionAfterSubti
                         trackLang.startsWith("${targetLang}_"))
     }
 
-    val exactNameIndex = if (!targetName.isNullOrBlank()) {
+    // The track itself first: since #774 two unlabelled tracks of one language share a title.
+    // Language must agree only when the saved selection had one: tracks with no language still
+    // restore by id.
+    val trackIdIndex = pending.trackId?.takeIf { it.isNotBlank() }?.let { id ->
+        audioTracks.indexOfFirst { it.trackId == id && (targetLang.isNullOrBlank() || languageMatches(it.language)) }
+    } ?: -1
+
+    val exactNameIndex = if (trackIdIndex < 0 && !targetName.isNullOrBlank()) {
         audioTracks.indexOfFirst { track ->
             normalizeTrackMatchValue(track.name) == targetName
         }
@@ -498,7 +522,7 @@ internal fun PlayerRuntimeController.maybeRestorePendingAudioSelectionAfterSubti
         -1
     }
 
-    val nameContainsIndex = if (exactNameIndex < 0 && !targetName.isNullOrBlank()) {
+    val nameContainsIndex = if (trackIdIndex < 0 && exactNameIndex < 0 && !targetName.isNullOrBlank()) {
         audioTracks.indexOfFirst { track ->
             normalizeTrackMatchValue(track.name)?.contains(targetName) == true
         }
@@ -506,13 +530,14 @@ internal fun PlayerRuntimeController.maybeRestorePendingAudioSelectionAfterSubti
         -1
     }
 
-    val languageIndex = if (exactNameIndex < 0 && nameContainsIndex < 0) {
+    val languageIndex = if (trackIdIndex < 0 && exactNameIndex < 0 && nameContainsIndex < 0) {
         audioTracks.indexOfFirst { track -> languageMatches(track.language) }
     } else {
         -1
     }
 
     val index = when {
+        trackIdIndex >= 0 -> trackIdIndex
         exactNameIndex >= 0 -> exactNameIndex
         nameContainsIndex >= 0 -> nameContainsIndex
         else -> languageIndex
@@ -595,7 +620,12 @@ private fun PlayerRuntimeController.findStrictMatchingTrackIndex(
             normalizeTrackMatchValue(track.trackId) == targetTrackId &&
                     rememberedLanguageMatches(track.language, target.language) &&
                     (targetName.isNullOrBlank() || normalizeTrackMatchValue(track.name) == targetName ||
-                            normalizeTrackMatchValue(track.name)?.contains(targetName) == true)
+                            normalizeTrackMatchValue(track.name)?.contains(targetName) == true ||
+                            // Saved before #774 with the codec suffix ("English (AAC 5.1)" or
+                            // "und (AAC 5.1)"), now "English".
+                            normalizeTrackMatchValue(track.name)?.let {
+                                TrackLabels.legacySavedNameMatches(targetName, it, normalizeTrackMatchValue(track.language))
+                            } == true)
         }
     } else {
         -1
@@ -1035,15 +1065,17 @@ internal fun PlayerRuntimeController.findBestInternalSubtitleTrackIndex(
             }
             continue
         }
-        val preferredCandidateIndexes = candidateIndexes.filter { index -> !subtitleTracks[index].isForced }
-            .takeIf { it.isNotEmpty() }
-            ?: if (normalOnly) {
-                // Forced tracks are the only candidates but we explicitly want non-forced.
-                // Continue to the next target or let addon fallback handle it.
-                continue
-            } else {
-                candidateIndexes
-            }
+        val preferredCandidateIndexes = TrackLabels.preferPlainSubtitles(
+            candidateIndexes.filter { index -> !subtitleTracks[index].isForced }
+                .takeIf { it.isNotEmpty() }
+                ?: if (normalOnly) {
+                    // Forced tracks are the only candidates but we explicitly want non-forced.
+                    // Continue to the next target or let addon fallback handle it.
+                    continue
+                } else {
+                    candidateIndexes
+                }
+        ) { index -> subtitleTracks[index] } // Plain before SDH, commentary last (#774).
         if (preferredCandidateIndexes.size == 1) {
             // For regional targets, verify the single candidate is actually the right variant.
             // A track with language="por" matches both "pt" and "pt-br" by language code,
@@ -1728,4 +1760,22 @@ internal fun PlayerRuntimeController.showForcedNarrativeSubtitleWhileOff() {
             _uiState.update { it.copy(selectedSubtitleTrackIndex = -1) }
         }
     }
+}
+
+/**
+ * Holds an adaptive stream to the picked height, or lets it adapt again under the data-saver
+ * limit for [VideoQualityPolicy.AUTO] (#775). ExoPlayer only: mpv's HLS demuxer picks its
+ * variant when the stream opens.
+ */
+internal fun PlayerRuntimeController.applyVideoQualityChoice(height: Int) {
+    val choice = VideoQualityPolicy.effectiveChoice(height, _uiState.value.videoQualityOptions)
+    _uiState.update { it.copy(videoQualityChoice = choice) }
+    val selector = trackSelector ?: return
+    val (minHeight, maxHeight) = VideoQualityPolicy.heightBounds(choice, adaptiveVideoMaxHeightSetting)
+    selector.setParameters(
+        selector.buildUponParameters()
+            .setMinVideoSize(0, minHeight)
+            .setMaxVideoSize(Int.MAX_VALUE, maxHeight)
+    )
+    Log.i(PlayerRuntimeController.TAG, "VIDEO_QUALITY: choice=${if (choice > 0) "${choice}p" else "auto"} cap=$adaptiveVideoMaxHeightSetting")
 }

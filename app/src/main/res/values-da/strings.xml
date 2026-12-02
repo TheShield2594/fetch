@@ -2414,4 +2414,12 @@
     <string name="kids_hours">%1$d t</string>
     <string name="kids_hours_minutes">%1$d t %2$d min</string>
     <string name="custom_theme_low_contrast">Tekst vil være svær at læse på disse farver. Vælg farver med mere ens lysstyrke for at gemme.</string>
+    <string name="player_track_commentary">Kommentar</string>
+    <string name="player_track_unsupported">Understøttes ikke</string>
+    <string name="player_quick_tracks_more_subtitles">Flere undertekster</string>
+    <string name="player_video_quality">Videokvalitet</string>
+    <string name="player_video_quality_auto">Automatisk</string>
+    <string name="playback_adaptive_video_cap">Grænse for streamingkvalitet</string>
+    <string name="playback_adaptive_video_cap_sub">Største billedstørrelse, Automatisk bruger til adaptive streams (live-tv, serveromkodning, HLS- og DASH-links). Kun ExoPlayer. Lavere bruger færre data. En kvalitet valgt i afspilleren gælder stadig.</string>
+    <string name="playback_adaptive_video_cap_none">Ingen grænse</string>
 </resources>

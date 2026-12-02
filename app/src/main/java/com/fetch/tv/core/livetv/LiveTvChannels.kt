@@ -1,7 +1,5 @@
 package com.fetch.tv.core.livetv
 
-import java.util.concurrent.ConcurrentHashMap
-
 /**
  * The ids of channels about to play live (#660), so the player treats them as live from the
  * first frame: no resume point, no Continue Watching entry, and the Go live control.
@@ -14,13 +12,25 @@ import java.util.concurrent.ConcurrentHashMap
  * process was restarted, is marked the same way as one opened from the guide.
  */
 object LiveTvChannels {
-    private val ids = ConcurrentHashMap.newKeySet<String>()
+    /**
+     * At most this many ids are kept (#954): the most recently marked or looked up. Being live
+     * belongs to the channel, so an id dropped here is simply marked again the next time the
+     * channel is opened.
+     */
+    internal const val MAX_IDS = 512
 
-    fun markLive(id: String) {
-        if (id.isNotBlank()) ids += id
+    private val ids = object : LinkedHashMap<String, Unit>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?): Boolean = size > MAX_IDS
     }
 
-    fun isLiveChannel(id: String?): Boolean = id != null && id in ids
+    fun markLive(id: String) {
+        if (id.isBlank()) return
+        synchronized(ids) { ids[id] = Unit }
+    }
+
+    fun isLiveChannel(id: String?): Boolean = id != null && synchronized(ids) { ids[id] != null }
+
+    internal fun clearForTest() = synchronized(ids) { ids.clear() }
 
     /**
      * Whether a title about to play is a live channel: the Stremio `tv` type with no season or

@@ -33,6 +33,7 @@ fun StreamDto.toDomain(addonName: String, addonLogo: String?): Stream = Stream(
     clientResolve = clientResolve?.toDomain(),
     subtitles = subtitles.orEmpty().mapNotNull { dto ->
         val url = dto.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val releaseName = Subtitle.releaseNameFrom(dto.lang, dto.releaseName, dto.release, dto.label, dto.title)
         Subtitle(
             id = dto.id?.takeIf { it.isNotBlank() } ?: url,
             url = url,
@@ -40,7 +41,9 @@ fun StreamDto.toDomain(addonName: String, addonLogo: String?): Stream = Stream(
             addonName = addonName,
             addonLogo = addonLogo,
             isStreamProvided = true,
-            headers = dto.headers
+            headers = dto.headers,
+            releaseName = releaseName,
+            hearingImpaired = Subtitle.isHearingImpaired(dto.hearingImpaired ?: dto.hi, dto.releaseName, dto.release, dto.label, dto.title)
         )
     }
 )

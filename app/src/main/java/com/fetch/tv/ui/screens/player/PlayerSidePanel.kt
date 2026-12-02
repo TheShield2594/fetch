@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.disabled
 
 /**
  * How wide a side panel is, by what it holds. Every player panel picks one of these rather than
@@ -227,3 +230,64 @@ internal fun playerChoiceRowBorder() = CardDefaults.border(
         shape = RoundedCornerShape(FetchTheme.radii.md)
     )
 )
+
+/**
+ * One pick in a player list or choice dialog (the small dialogs, the quick audio and subtitles
+ * sheet): the side panels' selected-row style, a check on the row in use, and an optional
+ * [detail] line under the label. A row that isn't [enabled] is shown but does nothing.
+ */
+@Composable
+internal fun PlayerChoiceRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    enabled: Boolean = true
+) {
+    // An unavailable row reads as such: dimmed, and disabled for TalkBack. It still takes focus,
+    // so the list can be scrolled through it.
+    val contentColor = if (enabled) playerChoiceRowContentColor(selected = selected) else FetchTheme.colors.TextTertiary
+    androidx.tv.material3.Card(
+        onClick = { if (enabled) onClick() },
+        modifier = modifier
+            .playerChoiceSemantics(selected = selected)
+            .then(if (enabled) Modifier else Modifier.semantics { disabled() })
+            .fillMaxWidth(),
+        colors = playerChoiceRowColors(selected = selected),
+        shape = CardDefaults.shape(shape = RoundedCornerShape(FetchTheme.radii.md)),
+        border = playerChoiceRowBorder(),
+        scale = androidx.tv.material3.CardScale.None
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(FetchTheme.spacing.lg),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = contentColor
+                )
+                if (!detail.isNullOrBlank()) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) FetchTheme.colors.OnSelectedRowMuted else FetchTheme.colors.TextTertiary
+                    )
+                }
+            }
+            if (selected) {
+                androidx.tv.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Default.Check,
+                    contentDescription = stringResource(R.string.cd_selected),
+                    tint = contentColor,
+                    modifier = Modifier.size(FetchTheme.spacing.xl)
+                )
+            }
+        }
+    }
+}

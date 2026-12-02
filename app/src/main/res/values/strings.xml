@@ -2676,6 +2676,21 @@
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_track_audio_fallback">Audio %1$d</string>
     <string name="player_track_audio_description">%1$s · Audio description</string>
+    <!-- Subtitles for the deaf and hard of hearing; the usual abbreviation (#774). -->
+    <string name="player_track_sdh" translatable="false">SDH</string>
+    <!-- A director's or cast commentary audio or subtitle track (#774). -->
+    <string name="player_track_commentary">Commentary</string>
+    <!-- An audio track this device can't decode, so it can't be picked (#774). -->
+    <string name="player_track_unsupported">Not supported</string>
+    <!-- Last row of the quick audio and subtitles sheet: opens the full subtitle panel (#772). -->
+    <string name="player_quick_tracks_more_subtitles">More subtitles</string>
+    <!-- Player: the picture size of an adaptive (HLS/DASH) stream (#775). -->
+    <string name="player_video_quality">Video quality</string>
+    <string name="player_video_quality_auto">Auto</string>
+    <!-- Settings › Video: a data-saver limit on adaptive streams (#775). -->
+    <string name="playback_adaptive_video_cap">Streaming quality limit</string>
+    <string name="playback_adaptive_video_cap_sub">Highest picture size Auto uses for adaptive streams (live TV, server transcodes, HLS and DASH links). ExoPlayer only. Lower uses less data. A quality picked in the player still applies.</string>
+    <string name="playback_adaptive_video_cap_none">No limit</string>
     <string name="player_track_subtitle_fallback">Subtitle %1$d</string>
 
     <!-- Player runtime: error recovery -->

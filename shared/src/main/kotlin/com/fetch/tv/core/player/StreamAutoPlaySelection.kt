@@ -119,7 +119,8 @@ open class StreamAutoPlaySelection(private val isPlayable: (Stream) -> Boolean) 
      * The stream to try after the one playing failed to open: the next one in the order the
      * sources panel lists them (best first under Best match, otherwise the addons' order),
      * among those the rules allow and auto-play may pick from. [failed] are the streams already
-     * tried for this title. Null when nothing is left.
+     * tried for this title. [passOver] streams (a host that keeps failing, #970) are taken
+     * only when nothing else is left. Null when nothing is left.
      */
     fun nextAfterFailure(
         streams: List<Stream>,
@@ -128,6 +129,7 @@ open class StreamAutoPlaySelection(private val isPlayable: (Stream) -> Boolean) 
         selectedAddons: Set<String>,
         failed: (Stream) -> Boolean,
         regexPattern: String = "",
+        passOver: (Stream) -> Boolean = { false },
         rankingRules: StreamRankingRules = StreamRankingRules(),
         device: DeviceDecodeCapabilities = DeviceDecodeCapabilities.current
     ): Stream? {
@@ -137,7 +139,8 @@ open class StreamAutoPlaySelection(private val isPlayable: (Stream) -> Boolean) 
         val ordered = if (mode == StreamAutoPlayMode.BEST_MATCH) eligible else eligible.sortedBy { it.originalIndex }
         // Regex match keeps to the streams its pattern allows, as when it picked the first one.
         val matches = if (mode == StreamAutoPlayMode.REGEX_MATCH) regexFilter(regexPattern) ?: return null else null
-        return ordered.firstOrNull { !failed(it.stream) && (matches == null || matches(it.stream)) }?.stream
+        val left = ordered.filter { !failed(it.stream) && (matches == null || matches(it.stream)) }
+        return (left.firstOrNull { !passOver(it.stream) } ?: left.firstOrNull())?.stream
     }
 
     private fun regexFilter(regexPattern: String): ((Stream) -> Boolean)? {

@@ -1374,9 +1374,11 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
                     showForcedNarrativeSubtitleWhileOff()
                 }
             }
+            // The Audio panel stays open after a pick, as the Subtitles panel does (#772): one
+            // behaviour for both, and another track can be tried straight away. Back closes it.
             _uiState.update {
                 it.copy(
-                    activeOverlay = it.activeOverlay.closing(PlayerOverlay.AUDIO, PlayerOverlay.SUBTITLE_DELAY, PlayerOverlay.SUBTITLE_TIMING)
+                    activeOverlay = it.activeOverlay.closing(PlayerOverlay.SUBTITLE_DELAY, PlayerOverlay.SUBTITLE_TIMING)
                 )
             }
         }
@@ -1434,9 +1436,11 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
                 selectSubtitleTrack(event.index)
             }
             _uiState.update {
+                // A pick from the quick sheet stays in the quick sheet (#772).
+                val fromQuickSheet = it.activeOverlay == PlayerOverlay.QUICK_TRACKS
                 it.copy(
-                    activeOverlay = PlayerOverlay.SUBTITLES,
-                    showControls = true,
+                    activeOverlay = if (fromQuickSheet) PlayerOverlay.QUICK_TRACKS else PlayerOverlay.SUBTITLES,
+                    showControls = if (fromQuickSheet) it.showControls else true,
                     selectedAddonSubtitle = null
                 )
             }
@@ -1452,9 +1456,10 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             disableSubtitles()
             if (hasBurnedInServerSubtitle) clearServerSubtitle()
             _uiState.update {
+                val fromQuickSheet = it.activeOverlay == PlayerOverlay.QUICK_TRACKS
                 it.copy(
-                    activeOverlay = PlayerOverlay.SUBTITLES,
-                    showControls = true,
+                    activeOverlay = if (fromQuickSheet) PlayerOverlay.QUICK_TRACKS else PlayerOverlay.SUBTITLES,
+                    showControls = if (fromQuickSheet) it.showControls else true,
                     selectedAddonSubtitle = null,
                     selectedSubtitleTrackIndex = -1
                 )
@@ -1590,6 +1595,10 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
                 )
             }
         }
+        PlayerEvent.OnShowQuickTracks -> {
+            // Over the picture: the controls stay hidden behind the sheet (#772).
+            _uiState.update { it.copy(activeOverlay = PlayerOverlay.QUICK_TRACKS) }
+        }
         PlayerEvent.OnShowSubtitleOverlay -> {
             _uiState.update {
                 it.copy(
@@ -1689,6 +1698,7 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         }
         is PlayerEvent.OnEpisodeStreamSelected -> {
             currentStreamPickedByUser = true
+            resetFailedSourceHosts()
             switchToEpisodeStream(event.stream)
         }
         PlayerEvent.OnShowSourcesPanel -> {
@@ -1735,6 +1745,7 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             }
             // A placeholder clip from a source picked by hand plays on, with a notice (#969).
             currentStreamPickedByUser = true
+            resetFailedSourceHosts()
             // Start the new source where this one is now. Reloading the saved progress races the
             // save that the switch itself fires, and can land on the last 30 s save point.
             switchToSourceStream(
@@ -1746,7 +1757,7 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         PlayerEvent.OnDismissTransientOverlay -> {
             _uiState.update {
                 it.copy(
-                    activeOverlay = it.activeOverlay.closing(PlayerOverlay.AUDIO, PlayerOverlay.SUBTITLES, PlayerOverlay.SUBTITLE_TIMING, PlayerOverlay.SPEED, PlayerOverlay.SUBTITLE_DELAY, PlayerOverlay.MORE),
+                    activeOverlay = it.activeOverlay.closing(PlayerOverlay.AUDIO, PlayerOverlay.SUBTITLES, PlayerOverlay.QUICK_TRACKS, PlayerOverlay.SUBTITLE_TIMING, PlayerOverlay.SPEED, PlayerOverlay.SUBTITLE_DELAY, PlayerOverlay.MORE),
                     choiceDialog = null,
                 )
             }
@@ -1924,6 +1935,15 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         is PlayerEvent.OnSelectAspectMode -> {
             _uiState.update { if (it.choiceDialog == PlayerChoiceDialog.ASPECT) it.copy(choiceDialog = null) else it }
             if (event.mode != _uiState.value.aspectMode) applyAspectMode(event.mode)
+            scheduleHideControls()
+        }
+        PlayerEvent.OnShowVideoQualityDialog -> {
+            hideControlsJob?.cancel()
+            _uiState.update { it.copy(choiceDialog = PlayerChoiceDialog.VIDEO_QUALITY, showControls = true) }
+        }
+        is PlayerEvent.OnSelectVideoQuality -> {
+            _uiState.update { if (it.choiceDialog == PlayerChoiceDialog.VIDEO_QUALITY) it.copy(choiceDialog = null) else it }
+            applyVideoQualityChoice(event.height)
             scheduleHideControls()
         }
         PlayerEvent.OnDismissChoiceDialog -> {

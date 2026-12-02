@@ -910,7 +910,8 @@ internal fun PlayerRuntimeController.captureCurrentAudioSelectionForSubtitleRefr
         return PlayerRuntimeController.PendingAudioSelection(
             language = selected.language,
             name = selected.name,
-            streamUrl = currentStreamUrl
+            streamUrl = currentStreamUrl,
+            trackId = selected.trackId
         )
     }
 
@@ -922,7 +923,8 @@ internal fun PlayerRuntimeController.captureCurrentAudioSelectionForSubtitleRefr
                 return PlayerRuntimeController.PendingAudioSelection(
                     language = format.language,
                     name = format.label ?: format.language,
-                    streamUrl = currentStreamUrl
+                    streamUrl = currentStreamUrl,
+                    trackId = format.id
                 )
             }
         }

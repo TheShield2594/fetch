@@ -195,13 +195,16 @@ class SubtitleRepositoryImpl @Inject constructor(
                         val url = dto.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                         val lang = dto.lang?.takeIf { it.isNotBlank() } ?: dto.language?.takeIf { it.isNotBlank() } ?: "und"
                         val subId = dto.id?.takeIf { it.isNotBlank() } ?: "$lang-${url.hashCode()}"
+                        val releaseName = Subtitle.releaseNameFrom(lang, dto.releaseName, dto.release, dto.label, dto.title)
                         Subtitle(
                             id = subId,
                             url = url,
                             lang = lang,
                             addonName = addon.displayName,
                             addonLogo = addon.logo,
-                            headers = dto.headers
+                            headers = dto.headers,
+                            releaseName = releaseName,
+                            hearingImpaired = Subtitle.isHearingImpaired(dto.hearingImpaired ?: dto.hi, dto.releaseName, dto.release, dto.label, dto.title)
                         )
                     } ?: emptyList()
                     

@@ -47,14 +47,18 @@ internal fun PlayerRuntimeController.tryNextSourceAfterFailure(
         failedSourcesRequestKey = requestKey
         failedSourceKeys.clear()
         failedSourceUrls.clear()
+        failedSourceHosts.clear()
     }
     val failedUrl = currentStreamUrl
-    if (failedUrl.isNotBlank()) failedSourceUrls += failedUrl
+    if (failedUrl.isNotBlank()) {
+        failedSourceUrls += failedUrl
+        recordFailedSourceHost(failedUrl)
+    }
     // failedSourceKeys holds the streams this fallback has tried for the title.
     if (failedSourceKeys.size >= MAX_NEXT_SOURCE_ATTEMPTS) return false
 
     showRecoveryOverlay()
-    nextSourceJob = scope.launch {
+    nextSourceJob = itemScope.launch { // Ends with the item (#945).
         val next = try {
             nextPlayableSource(request, requestKey)
         } catch (error: CancellationException) {
@@ -97,7 +101,7 @@ internal fun PlayerRuntimeController.failOverFromPlaceholderClip(): Boolean {
     // The clip stops while the sources are looked up; it plays on if none is left.
     setPlaybackPaused(true)
     showRecoveryOverlay()
-    nextSourceJob = scope.launch {
+    nextSourceJob = itemScope.launch { // Ends with the item (#945).
         val next = try {
             nextPlayableSource(request, requestKey)
         } catch (error: CancellationException) {
@@ -210,7 +214,7 @@ private fun PlayerRuntimeController.continueMidPlaybackRecovery(
     rememberFailedSource(advanced.requestKey)
     val failedUrl = currentStreamUrl
     showRecoveryOverlay()
-    nextSourceJob = scope.launch {
+    nextSourceJob = itemScope.launch { // Ends with the item (#945).
         val replacement = try {
             if (step == MidPlaybackRecoveryPolicy.Step.REFRESH_SAME_SOURCE) {
                 refreshedSameSource(request)
@@ -245,8 +249,26 @@ private fun PlayerRuntimeController.rememberFailedSource(requestKey: String) {
         failedSourcesRequestKey = requestKey
         failedSourceKeys.clear()
         failedSourceUrls.clear()
+        failedSourceHosts.clear()
     }
-    currentStreamUrl.takeIf { it.isNotBlank() }?.let { failedSourceUrls += it }
+    currentStreamUrl.takeIf { it.isNotBlank() }?.let {
+        failedSourceUrls += it
+        recordFailedSourceHost(it)
+    }
+}
+
+/** Counts [url]'s host as failing for the title, so its other streams are passed over once it fails often enough. */
+private fun PlayerRuntimeController.recordFailedSourceHost(url: String) {
+    val addonName = _uiState.value.currentStreamAddonName ?: currentAddonName
+    failedSourceHosts.record(url, streamKey = url, addonName = addonName)
+}
+
+/**
+ * A stream picked by hand starts every host afresh (#970): the user may know the host is back.
+ * The streams already tried stay skipped for the title.
+ */
+internal fun PlayerRuntimeController.resetFailedSourceHosts() {
+    failedSourceHosts.clear()
 }
 
 private fun PlayerRuntimeController.showMidPlaybackError(showError: () -> Unit) {
@@ -305,7 +327,7 @@ internal fun PlayerRuntimeController.tryNextSourceFromError() {
     _uiState.update { it.copy(error = null, showErrorRecoveryActions = false) }
     showRecoveryOverlay()
     val failedUrl = currentStreamUrl
-    nextSourceJob = scope.launch {
+    nextSourceJob = itemScope.launch { // Ends with the item (#945).
         val next = try {
             nextPlayableSource(request, requestKey, skipPanelList = true)
         } catch (error: CancellationException) {
@@ -382,6 +404,7 @@ private fun PlayerRuntimeController.pickNextSource(
     selectedAddons = settings.streamAutoPlaySelectedAddons,
     failed = { stream -> isFailedSource(stream) },
     regexPattern = settings.streamAutoPlayRegex,
+    passOver = { stream -> failedSourceHosts.isHostExhausted(stream) },
     rankingRules = settings.streamRankingRules
 )
 

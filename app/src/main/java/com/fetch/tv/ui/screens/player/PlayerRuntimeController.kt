@@ -113,7 +113,8 @@ class PlayerRuntimeController(
     internal data class PendingAudioSelection(
         val language: String?,
         val name: String?,
-        val streamUrl: String
+        val streamUrl: String,
+        val trackId: String? = null
     )
 
     internal data class RememberedTrackSelection(
@@ -620,6 +621,8 @@ class PlayerRuntimeController(
     /** The ending episode's display mode, offered to the preflight of a pre-resolved next one. */
     internal var displayModeHandoff: DisplayModeHandoff? = null
     internal var userPausedManually = false
+    /** The item and stream the player was last built for, so a re-init of it keeps the pause (#945). */
+    internal var lastPlayerInitKey: PlayerInitKey? = null
     /** When the sleep timer's prompt closes the player, on [sleepTimer]'s clock. */
     internal var sleepTimerPromptEndsAtMs: Long = 0L
 
@@ -679,6 +682,9 @@ class PlayerRuntimeController(
     // Addon subtitle URLs with no .ass/.ssa extension whose body turned out to be ASS (#951).
     internal val assSubtitleUrlsByContent: MutableSet<String> =
         java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+    // Subtitle URLs whose server sent an ASS/SSA Content-Type (#951); the body sniff above confirms them.
+    internal val assSubtitleUrlsByContentType: MutableSet<String> =
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     internal var subtitleDisabledByPersistedPreference: Boolean = false
     internal var subtitleAddonRestoredByPersistedPreference: Boolean = false
     internal var pendingRestoredAddonSubtitle: com.fetch.tv.domain.model.Subtitle? = null
@@ -692,6 +698,8 @@ class PlayerRuntimeController(
     internal val failedSourceKeys: MutableSet<String> = mutableSetOf()
     internal val failedSourceUrls: MutableSet<String> = mutableSetOf()
     internal var failedSourcesRequestKey: String? = null
+    /** Start-up failures per host for [failedSourcesRequestKey]: a host that keeps failing is passed over (#970). */
+    internal val failedSourceHosts = com.fetch.tv.core.player.SourceHostFailures()
     internal var nextSourceJob: Job? = null
     /** A stream that failed after it started playing, being recovered at its position. */
     internal var midPlaybackRecovery: MidPlaybackRecovery? = null
@@ -765,6 +773,8 @@ class PlayerRuntimeController(
 
     internal val gainAudioProcessor = GainAudioProcessor()
     internal var trackSelector: DefaultTrackSelector? = null
+    /** The data-saver limit for adaptive streams, from settings; 0 is none (#775). */
+    internal var adaptiveVideoMaxHeightSetting: Int = 0
     internal var currentMediaSession: MediaSession? = null
     internal var ffmpegAudioRenderer: FfmpegAudioRenderer? = null
     internal var mpvView: FetchMpvSurfaceView? = null
@@ -875,16 +885,36 @@ class PlayerRuntimeController(
     internal val vc1TrackSelectionBypassStreamUrls: MutableSet<String> = mutableSetOf()
     internal val safeAudioForcedStreamUrls: MutableSet<String> = mutableSetOf()
     internal val audioDisabledForcedStreamUrls: MutableSet<String> = mutableSetOf()
+    /**
+     * What one build of the player learned about the stream (#945): the DV7, VC-1, safe-audio and
+     * audio-off modes it ran in and the video track it found. Replaced as a whole for every build
+     * (see [resetLoadingOverlayForNewStream]), so nothing from one attempt leaks into the next.
+     */
+    internal var initAttempt: PlayerInitAttempt = PlayerInitAttempt()
     internal var isMapDv7ToHevcActiveForCurrentPlayback: Boolean = false
     internal var isManualDv81Mode2ActiveForCurrentPlayback: Boolean = false
-    internal var isExperimentalDv7ToDv81ActiveForCurrentPlayback: Boolean = false
-    internal var isVc1TrackSelectionBypassActiveForCurrentPlayback: Boolean = false
-    internal var isSafeAudioModeActiveForCurrentPlayback: Boolean = false
-    internal var isAudioDisabledForCurrentPlayback: Boolean = false
-    internal var hasAttemptedDv7ToDv81ForCurrentPlayback: Boolean = false
-    internal var dv7ToDv81LastProbeReasonForCurrentPlayback: String? = null
+    internal var isExperimentalDv7ToDv81ActiveForCurrentPlayback: Boolean
+        get() = initAttempt.experimentalDv7ToDv81Active
+        set(value) { initAttempt.experimentalDv7ToDv81Active = value }
+    internal var isVc1TrackSelectionBypassActiveForCurrentPlayback: Boolean
+        get() = initAttempt.vc1TrackSelectionBypassActive
+        set(value) { initAttempt.vc1TrackSelectionBypassActive = value }
+    internal var isSafeAudioModeActiveForCurrentPlayback: Boolean
+        get() = initAttempt.safeAudioModeActive
+        set(value) { initAttempt.safeAudioModeActive = value }
+    internal var isAudioDisabledForCurrentPlayback: Boolean
+        get() = initAttempt.audioDisabled
+        set(value) { initAttempt.audioDisabled = value }
+    internal var hasAttemptedDv7ToDv81ForCurrentPlayback: Boolean
+        get() = initAttempt.attemptedDv7ToDv81
+        set(value) { initAttempt.attemptedDv7ToDv81 = value }
+    internal var dv7ToDv81LastProbeReasonForCurrentPlayback: String?
+        get() = initAttempt.dv7ToDv81LastProbeReason
+        set(value) { initAttempt.dv7ToDv81LastProbeReason = value }
 
-    internal var playerInitializationStartedAtMs: Long = 0L
+    internal var playerInitializationStartedAtMs: Long
+        get() = initAttempt.initializationStartedAtMs
+        set(value) { initAttempt.initializationStartedAtMs = value }
 
     internal var currentScrobbleItem: TrackingMediaReference? = null
     internal var hasSentScrobbleStartForCurrentItem: Boolean = false
@@ -901,17 +931,39 @@ class PlayerRuntimeController(
     internal var hasDetectedAssSsaTrackForCurrentStream: Boolean = false
     internal var libassPipelineDecisionStreamUrl: String? = null
 
-    internal var currentStreamHasVideoTrack: Boolean = false
-    internal var currentVideoTrackIsLikelyVc1: Boolean = false
-    internal var currentVideoTrackMimeType: String? = null
-    internal var currentVideoTrackCodecs: String? = null
-    internal var currentVideoTrackWidth: Int = 0
-    internal var currentVideoTrackHeight: Int = 0
-    internal var currentVideoTrackBitrate: Int = -1
-    internal var currentVideoTrackColorTransfer: Int? = null
-    internal var currentVideoTrackSelected: Boolean = false
-    internal var currentVideoTrackBestSupport: Int = C.FORMAT_UNSUPPORTED_TYPE
-    internal var lastLoggedVideoTrackSignature: String? = null
+    internal var currentStreamHasVideoTrack: Boolean
+        get() = initAttempt.hasVideoTrack
+        set(value) { initAttempt.hasVideoTrack = value }
+    internal var currentVideoTrackIsLikelyVc1: Boolean
+        get() = initAttempt.videoTrackIsLikelyVc1
+        set(value) { initAttempt.videoTrackIsLikelyVc1 = value }
+    internal var currentVideoTrackMimeType: String?
+        get() = initAttempt.videoTrackMimeType
+        set(value) { initAttempt.videoTrackMimeType = value }
+    internal var currentVideoTrackCodecs: String?
+        get() = initAttempt.videoTrackCodecs
+        set(value) { initAttempt.videoTrackCodecs = value }
+    internal var currentVideoTrackWidth: Int
+        get() = initAttempt.videoTrackWidth
+        set(value) { initAttempt.videoTrackWidth = value }
+    internal var currentVideoTrackHeight: Int
+        get() = initAttempt.videoTrackHeight
+        set(value) { initAttempt.videoTrackHeight = value }
+    internal var currentVideoTrackBitrate: Int
+        get() = initAttempt.videoTrackBitrate
+        set(value) { initAttempt.videoTrackBitrate = value }
+    internal var currentVideoTrackColorTransfer: Int?
+        get() = initAttempt.videoTrackColorTransfer
+        set(value) { initAttempt.videoTrackColorTransfer = value }
+    internal var currentVideoTrackSelected: Boolean
+        get() = initAttempt.videoTrackSelected
+        set(value) { initAttempt.videoTrackSelected = value }
+    internal var currentVideoTrackBestSupport: Int
+        get() = initAttempt.videoTrackBestSupport
+        set(value) { initAttempt.videoTrackBestSupport = value }
+    internal var lastLoggedVideoTrackSignature: String?
+        get() = initAttempt.lastLoggedVideoTrackSignature
+        set(value) { initAttempt.lastLoggedVideoTrackSignature = value }
 
     internal var episodeStreamsCacheRequestKey: String? = null
     internal val streamCacheKey: String?

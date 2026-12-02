@@ -444,6 +444,68 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         // as they arrive, so the window follows the playhead the controller reports instead.
         @Volatile var vodCachePlayheadBytesProvider: (() -> Long)? = null
 
+        /** Cache keys written ahead for the next episode (#944); trimming leaves them alone. */
+        @Volatile private var vodCachePrefetchKeys: Set<String> = emptySet()
+
+        /** The next title's player has started: its key is trimmed like any other again. */
+        fun clearVodCachePrefetchKeys() {
+            synchronized(vodCacheLock) { vodCachePrefetchKeys = emptySet() }
+        }
+
+        /**
+         * Writes the first [bytes] of a progressive stream into the VOD cache under [cacheKey]
+         * (or its url, as the player keys it when there is none), so the next episode's player
+         * opens it from disk (#944). Only when this session's cache already exists; never for
+         * adaptive streams. Blocking: run it on an IO thread. Returns the bytes now cached.
+         */
+        fun prefetchIntoVodCache(
+            context: Context,
+            url: String,
+            headers: Map<String, String>,
+            cacheKey: String?,
+            bytes: Long,
+            filename: String? = null,
+            responseHeaders: Map<String, String>? = null,
+            isCancelled: () -> Boolean
+        ): Long {
+            val scheme = url.toUri().scheme?.lowercase()
+            if (scheme != "http" && scheme != "https") return 0L
+            // The same classification playback uses (query, file name, response headers): an
+            // adaptive manifest written under a file's key would be read back as that file.
+            val mime = inferMimeType(url, filename, responseHeaders)
+            if (mime == MimeTypes.APPLICATION_M3U8 || mime == MimeTypes.APPLICATION_MPD || mime == MimeTypes.APPLICATION_SS) return 0L
+            val key = cacheKey?.takeIf { it.isNotBlank() } ?: url
+            // Published under the lock clearVodCachePrefetchKeys takes, and only while still wanted:
+            // a cancelled prefetch can't restore the exemption after a selection cleared it.
+            val cache = synchronized(vodCacheLock) {
+                if (isCancelled()) return 0L
+                vodCachePrefetchKeys = setOf(key)
+                sharedSimpleCache
+            } ?: return 0L
+            val dataSource = CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(PlayerPlaybackNetworking.createDataSourceFactory(context, headers, originUrl = url))
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                .createDataSource()
+            val spec = androidx.media3.datasource.DataSpec.Builder()
+                .setUri(url)
+                .setPosition(0L)
+                .setLength(bytes)
+                .setKey(key)
+                .build()
+            var writer: androidx.media3.datasource.cache.CacheWriter? = null
+            writer = androidx.media3.datasource.cache.CacheWriter(dataSource, spec, null) { _, _, _ ->
+                if (isCancelled()) writer?.cancel()
+            }
+            return try {
+                writer.cache()
+                runCatching { cache.getCachedBytes(key, 0L, bytes) }.getOrDefault(0L)
+            } catch (e: Exception) {
+                Log.d(LOG_TAG, "VOD_CACHE: next-episode prefetch stopped: ${e.javaClass.simpleName}")
+                runCatching { cache.getCachedBytes(key, 0L, bytes) }.getOrDefault(0L)
+            }
+        }
+
         @Volatile
         private var pendingEvictionJob: Job? = null
 
@@ -720,6 +782,9 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             // Spans are ordered by position, so stop at the first one inside the window. Trimming
             // every fragment copies the span set 8x more often than the window can move, so batch it.
             private fun trimBehindPlayhead(cache: Cache, key: String) {
+                // The playhead is the playing title's: a next episode written ahead (#944) would
+                // have its start trimmed as fast as it is written.
+                if (key in vodCachePrefetchKeys) return
                 val playhead = runCatching { vodCachePlayheadBytesProvider?.invoke() }
                     .getOrNull() ?: return
                 if (playhead <= 0L) return

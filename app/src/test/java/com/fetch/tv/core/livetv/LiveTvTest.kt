@@ -85,4 +85,18 @@ class LiveTvTest {
         LiveTvChannels.markIfLiveChannel("movie", "tt0111161", "tt0111161", season = null, episode = null)
         assertFalse(LivePlaybackUiPolicy.isLiveContent("movie", "tt0111161"))
     }
+
+    @Test
+    fun `the live ids are capped, keeping the most recently used`() {
+        LiveTvChannels.clearForTest()
+        LiveTvChannels.markLive("iptv:first")
+        repeat(LiveTvChannels.MAX_IDS - 1) { LiveTvChannels.markLive("iptv:filler$it") }
+        // Looking the first channel up again keeps it; the oldest filler goes instead.
+        assertTrue(LiveTvChannels.isLiveChannel("iptv:first"))
+        LiveTvChannels.markLive("iptv:new")
+        assertTrue(LiveTvChannels.isLiveChannel("iptv:first"))
+        assertTrue(LiveTvChannels.isLiveChannel("iptv:new"))
+        assertFalse(LiveTvChannels.isLiveChannel("iptv:filler0"))
+        LiveTvChannels.clearForTest()
+    }
 }

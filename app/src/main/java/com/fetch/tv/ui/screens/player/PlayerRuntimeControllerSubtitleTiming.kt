@@ -444,6 +444,10 @@ private suspend fun PlayerRuntimeController.executeSubtitleDownload(
                 context.getString(com.fetch.tv.R.string.subtitle_download_failed_http, response.code)
             )
         }
+        // An addon subtitle URL with no extension can still say it is ASS in its Content-Type (#951).
+        if (PlayerSubtitleUtils.isAssContentType(response.header("Content-Type"))) {
+            assSubtitleUrlsByContentType += url
+        }
         val rawBytes = cancellingCallOnCancel(call) {
             response.body?.let { SubtitleBodyBytes.readLimited(it) }
         } ?: throw SubtitleContentException(emptyContent)

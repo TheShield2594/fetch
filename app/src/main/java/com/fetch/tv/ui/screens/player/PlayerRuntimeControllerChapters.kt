@@ -90,6 +90,7 @@ private fun PlayerRuntimeController.loadChapters(url: String, usingMpv: Boolean,
     val headers = currentHeaders
     val matroska = !usingMpv && isMatroskaHttpStream(url)
     val server = serverPlayback.isServerSource(url)
+    if (server) loadServerSeekThumbnails(url)
     if (!server && !matroska) return
     state.loadJob = scope.launch {
         val serverChapters = if (server) {
@@ -247,4 +248,28 @@ internal fun PlayerRuntimeController.seekToAdjacentChapter(next: Boolean): Boole
         Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
     }
     return true
+}
+
+/**
+ * The media server's own scrub thumbnails for [url] (#659): Jellyfin trickplay tiles, or the BIF
+ * index Plex and Emby make. Only looked up when seek thumbnails are on; none is fine.
+ */
+private fun PlayerRuntimeController.loadServerSeekThumbnails(url: String) {
+    if (!seekThumbnailsEnabledSetting) return
+    scope.launch {
+        val source = try {
+            withTimeoutOrNull(SERVER_CHAPTERS_TIMEOUT_MS) {
+                withContext(Dispatchers.IO) { serverPlayback.seekThumbnails(url) }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.d(PlayerRuntimeController.TAG, "Server seek thumbnails unavailable: ${error.message}")
+            null
+        } ?: return@launch
+        // A lookup for a stream that has since been replaced must not displace the current one's.
+        if (currentStreamUrl != url) return@launch
+        Log.d(PlayerRuntimeController.TAG, "Server seek thumbnails: $source")
+        seekThumbnails.useServerIndex(url, ServerSeekThumbnailIndex.create(source, PlayerPlaybackNetworking.playbackHttpClient))
+    }
 }

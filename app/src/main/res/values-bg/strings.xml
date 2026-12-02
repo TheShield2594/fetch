@@ -2414,4 +2414,12 @@
     <string name="kids_hours">%1$d ч</string>
     <string name="kids_hours_minutes">%1$d ч %2$d мин</string>
     <string name="custom_theme_low_contrast">Текстът ще се чете трудно върху тези цветове. Изберете цветове с по-близка яркост, за да запазите.</string>
+    <string name="player_track_commentary">Коментар</string>
+    <string name="player_track_unsupported">Не се поддържа</string>
+    <string name="player_quick_tracks_more_subtitles">Още субтитри</string>
+    <string name="player_video_quality">Качество на видеото</string>
+    <string name="player_video_quality_auto">Автоматично</string>
+    <string name="playback_adaptive_video_cap">Ограничение на качеството при стрийминг</string>
+    <string name="playback_adaptive_video_cap_sub">Най-голям размер на картината, който Автоматично използва за адаптивни потоци (телевизия на живо, прекодиране от сървър, HLS и DASH връзки). Само ExoPlayer. По-ниското използва по-малко данни. Качество, избрано в плейъра, пак се прилага.</string>
+    <string name="playback_adaptive_video_cap_none">Без ограничение</string>
 </resources>

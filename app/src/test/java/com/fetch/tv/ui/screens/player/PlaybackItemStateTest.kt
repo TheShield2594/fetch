@@ -47,4 +47,25 @@ class PlaybackItemStateTest {
         item.cancel()
         assertTrue(item.job.isCancelled)
     }
+
+    @Test
+    fun `a re-init of the same stream of the same item keeps the user's pause`() {
+        val key = PlayerInitKey(itemGeneration = 3, streamUrl = "https://a/1.mkv")
+        assertTrue(key.keepsUserPause(previous = key.copy(), userPausedManually = true))
+        // Not paused: nothing to keep.
+        assertFalse(key.keepsUserPause(previous = key.copy(), userPausedManually = false))
+        // Another stream, another item, or the first build: it plays.
+        assertFalse(key.keepsUserPause(previous = key.copy(streamUrl = "https://a/2.mkv"), userPausedManually = true))
+        assertFalse(key.keepsUserPause(previous = key.copy(itemGeneration = 2), userPausedManually = true))
+        assertFalse(key.keepsUserPause(previous = null, userPausedManually = true))
+    }
+
+    @Test
+    fun `each build of the player starts from a clean attempt`() {
+        val attempt = PlayerInitAttempt()
+        assertFalse(attempt.safeAudioModeActive)
+        assertFalse(attempt.hasVideoTrack)
+        assertEquals(-1, attempt.videoTrackBitrate)
+        assertEquals(androidx.media3.common.C.FORMAT_UNSUPPORTED_TYPE, attempt.videoTrackBestSupport)
+    }
 }

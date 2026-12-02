@@ -1,5 +1,8 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.fetch.tv.ui.screens.player
 
+import androidx.media3.common.C
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -69,3 +72,39 @@ internal class PlaybackAttemptState(val streamUrl: String?) {
 /** A scope for work that belongs to [item] alone; it ends when the item is replaced. */
 internal fun CoroutineScope.childScopeFor(item: PlaybackItemState): CoroutineScope =
     CoroutineScope(coroutineContext + item.job)
+
+/**
+ * State that belongs to one build of the player for a stream (#945), unlike [PlaybackAttemptState]
+ * (retry budgets, kept across automatic retries) and [PlaybackItemState] (kept for the episode).
+ * Each re-init starts a fresh one.
+ */
+internal class PlayerInitAttempt {
+    var experimentalDv7ToDv81Active: Boolean = false
+    var vc1TrackSelectionBypassActive: Boolean = false
+    var safeAudioModeActive: Boolean = false
+    var audioDisabled: Boolean = false
+    var attemptedDv7ToDv81: Boolean = false
+    var dv7ToDv81LastProbeReason: String? = null
+    var initializationStartedAtMs: Long = 0L
+    var hasVideoTrack: Boolean = false
+    var videoTrackIsLikelyVc1: Boolean = false
+    var videoTrackMimeType: String? = null
+    var videoTrackCodecs: String? = null
+    var videoTrackWidth: Int = 0
+    var videoTrackHeight: Int = 0
+    var videoTrackBitrate: Int = -1
+    var videoTrackColorTransfer: Int? = null
+    var videoTrackSelected: Boolean = false
+    var videoTrackBestSupport: Int = C.FORMAT_UNSUPPORTED_TYPE
+    var lastLoggedVideoTrackSignature: String? = null
+}
+
+/** One stream of one item, as [PlayerRuntimeController.initializePlayer] builds it (#945). */
+internal data class PlayerInitKey(val itemGeneration: Long, val streamUrl: String) {
+    /**
+     * Whether a build for this key keeps the user's pause: only when the player was last built
+     * for the same stream of the same item, i.e. this is a retry or re-init of what was on screen.
+     */
+    fun keepsUserPause(previous: PlayerInitKey?, userPausedManually: Boolean): Boolean =
+        userPausedManually && previous == this
+}

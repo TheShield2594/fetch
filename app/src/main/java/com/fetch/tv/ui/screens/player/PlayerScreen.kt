@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flag
@@ -333,6 +334,9 @@ fun PlayerScreen(
     // OK that toggled playback here on key-down: its key-up must not reach the play/pause button
     // that the controls focus meanwhile, which clicks on key-up and would toggle back (#711).
     var playPauseConsumeNextConfirmKeyUp by remember { mutableStateOf(false) }
+    // OK went down with the controls hidden: a tap plays or pauses on release, a long press
+    // opens the quick audio and subtitles sheet instead (#772).
+    var confirmTapPending by remember { mutableStateOf(false) }
     // Up with the controls hidden opens the playback details bar; each press restarts its timer.
     var showPlaybackDetails by remember { mutableStateOf(false) }
     var playbackDetailsPresses by remember { mutableIntStateOf(0) }
@@ -446,7 +450,7 @@ fun PlayerScreen(
             returnToDetailsFromEndPrompt()
         } else if (uiState.error != null) {
             exitPlayerFromError()
-        } else if (uiState.showAudioOverlay || uiState.showSubtitleOverlay) {
+        } else if (uiState.showAudioOverlay || uiState.showSubtitleOverlay || uiState.showQuickTracks) {
             viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay)
         } else if (uiState.showStreamInfoOverlay) {
             dismissStreamInfoOverlay()
@@ -815,6 +819,14 @@ fun PlayerScreen(
                     playPauseConsumeNextConfirmKeyUp = false
                     return@onPreviewKeyEvent true
                 }
+                if (confirmTapPending &&
+                    keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP &&
+                    isConfirmKey(keyEvent.nativeKeyEvent.keyCode)
+                ) {
+                    confirmTapPending = false
+                    viewModel.onEvent(PlayerEvent.OnPlayPause)
+                    return@onPreviewKeyEvent true
+                }
 
                 val postPlayHandlesBack = postPlayRecommendationState.isVisible ||
                     postPlayRecommendationState.isLoadingRecommendation ||
@@ -1067,8 +1079,17 @@ fun PlayerScreen(
                         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                             if (!uiState.showControls) {
                                 if (firstPress) {
-                                    viewModel.onEvent(PlayerEvent.OnPlayPause)
+                                    // Decided on release: a tap plays or pauses (#772).
+                                    confirmTapPending = true
+                                } else if (confirmTapPending &&
+                                    QuickTracksKeyRules.isLongPress(
+                                        repeatCount = keyEvent.nativeKeyEvent.repeatCount,
+                                        flaggedLongPress = keyEvent.nativeKeyEvent.isLongPress
+                                    )
+                                ) {
+                                    confirmTapPending = false
                                     playPauseConsumeNextConfirmKeyUp = true
+                                    viewModel.onEvent(PlayerEvent.OnShowQuickTracks)
                                 }
                                 true
                             } else {
@@ -1942,6 +1963,24 @@ fun PlayerScreen(
             )
         }
 
+        QuickTracksSheet(
+            visible = uiState.showQuickTracks,
+            audioTracks = uiState.serverAudioTracks.ifEmpty { uiState.audioTracks },
+            selectedAudioIndex = uiState.serverAudioTracks.firstOrNull { it.isSelected }?.index ?: uiState.selectedAudioTrackIndex,
+            subtitleTracks = uiState.serverSubtitleTracks.ifEmpty { uiState.subtitleTracks },
+            selectedSubtitleIndex = uiState.serverSubtitleTracks.firstOrNull { it.isSelected }?.index
+                ?: uiState.selectedSubtitleTrackIndex,
+            selectedAddonSubtitle = uiState.selectedAddonSubtitle,
+            onAudioSelected = { viewModel.onEvent(PlayerEvent.OnSelectAudioTrack(it)) },
+            onSubtitleSelected = { viewModel.onEvent(PlayerEvent.OnSelectSubtitleTrack(it)) },
+            onSubtitlesOff = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
+            onMoreSubtitles = { viewModel.onEvent(PlayerEvent.OnShowSubtitleOverlay) },
+            onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(2.6f)
+        )
+
         // Audio track dialog
         AudioSelectionOverlay(
             visible = uiState.showAudioOverlay,
@@ -1990,6 +2029,7 @@ fun PlayerScreen(
             loadingAddonSubtitleUrl = uiState.loadingAddonSubtitleUrl,
             useLibass = uiState.useLibass,
             isUsingMpv = uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER,
+            assAddonSubtitleUrls = uiState.assAddonSubtitleUrls,
             onInternalTrackSelected = { viewModel.onEvent(PlayerEvent.OnSelectSubtitleTrack(it)) },
             onAddonSubtitleSelected = { viewModel.onEvent(PlayerEvent.OnSelectAddonSubtitle(it)) },
             onDisableSubtitles = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
@@ -2047,6 +2087,12 @@ fun PlayerScreen(
             PlayerChoiceDialog.ASPECT -> AspectChoiceDialog(
                 current = uiState.aspectMode,
                 onSelected = { viewModel.onEvent(PlayerEvent.OnSelectAspectMode(it)) },
+                onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissChoiceDialog) }
+            )
+            PlayerChoiceDialog.VIDEO_QUALITY -> VideoQualityChoiceDialog(
+                options = uiState.videoQualityOptions,
+                current = uiState.videoQualityChoice,
+                onSelected = { viewModel.onEvent(PlayerEvent.OnSelectVideoQuality(it)) },
                 onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissChoiceDialog) }
             )
             null -> Unit
@@ -2226,7 +2272,7 @@ private fun ExoPlayerSurface(
                 // Re-apply subtitle style when tracks change so style is applied
                 // even when subtitles are enabled after initial player setup.
                 playerView.post {
-                    playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, force = true)
+                    playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, controller.assSubtitleUrlsByContent, force = true)
                 }
             }
         }
@@ -2283,14 +2329,14 @@ private fun ExoPlayerSurface(
     }
 
     LaunchedEffect(playerView, subtitleStyle, subtitleLiftPx) {
-        playerView.applySubtitleStyleIfNeeded(subtitleStyle, subtitleLiftPx)
+        playerView.applySubtitleStyleIfNeeded(subtitleStyle, subtitleLiftPx, controller.assSubtitleUrlsByContent)
     }
 
     // A change in the system caption settings (on/off, style, size), live or while the app was in
     // the background, re-applies the style, which otherwise only follows the app's own settings.
     SystemCaptionStyleWatcher {
         playerView.post {
-            playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, force = true)
+            playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, controller.assSubtitleUrlsByContent, force = true)
         }
     }
 }
@@ -2362,25 +2408,20 @@ private fun Modifier.reportSubtitleClearance(gapPx: Float, onClearance: (Float) 
         }
     }
 
-private fun PlayerView.isAssOrSsaSubtitleSelected(): Boolean {
-    val currentTracks = player?.currentTracks
-    if (currentTracks != null) {
-        for (group in currentTracks.groups) {
-            if (group.type != androidx.media3.common.C.TRACK_TYPE_TEXT) continue
-            for (index in 0 until group.length) {
-                if (!group.isTrackSelected(index)) continue
-                val format = group.getTrackFormat(index)
-                if (PlayerSubtitleUtils.isAssCodec(format.sampleMimeType)) return true
-                val hasAssCodec = PlayerSubtitleUtils.isAssCodec(format.codecs)
-                if (hasAssCodec) return true
-            }
+private fun PlayerView.isAssOrSsaSubtitleSelected(assUrlsByContent: Set<String>): Boolean {
+    val selectedCodecs = mutableListOf<String?>()
+    player?.currentTracks?.groups?.forEach { group ->
+        if (group.type != androidx.media3.common.C.TRACK_TYPE_TEXT) return@forEach
+        for (index in 0 until group.length) {
+            if (!group.isTrackSelected(index)) continue
+            val format = group.getTrackFormat(index)
+            selectedCodecs += format.sampleMimeType
+            selectedCodecs += format.codecs
         }
     }
+    // A sidecar addon subtitle is drawn outside the player's tracks; its key is its URL.
     val sidecarKey = subtitleView?.getTag(R.id.player_view_sidecar_generation_tag) as? String
-    if (PlayerSubtitleUtils.isAssSubtitleUrl(sidecarKey)) {
-        return true
-    }
-    return false
+    return PlayerSubtitleUtils.isSelectedSubtitleAss(selectedCodecs, sidecarKey, assUrlsByContent)
 }
 
 /**
@@ -2398,9 +2439,10 @@ internal fun systemCaptionStyleApplies(context: android.content.Context, style: 
 private fun PlayerView.applySubtitleStyleIfNeeded(
     subtitleStyle: SubtitleStyleSettings,
     liftPx: Float,
+    assUrlsByContent: Set<String>,
     force: Boolean = false
 ) {
-    val isAss = isAssOrSsaSubtitleSelected()
+    val isAss = isAssOrSsaSubtitleSelected(assUrlsByContent)
     val config = SubtitleAppliedConfig(subtitleStyle, isAss, liftPx)
     if (!force && getTag(R.id.player_view_subtitle_style_tag) == config) {
         return
@@ -2901,6 +2943,16 @@ internal fun PlayerControlsOverlay(
                             onDownKey = backToMore,
                             onFocused = onResetHideTimer
                         )
+                        if (uiState.videoQualityOptions.isNotEmpty()) {
+                            ControlButton(
+                                icon = Icons.Default.HighQuality,
+                                contentDescription = stringResource(R.string.player_video_quality),
+                                onClick = { viewModel.onEvent(PlayerEvent.OnShowVideoQualityDialog) },
+                                upFocusRequester = progressUpTarget,
+                                onDownKey = backToMore,
+                                onFocused = onResetHideTimer
+                            )
+                        }
                         onOpenInExternalPlayer?.let { openInExternalPlayer ->
                             ControlButton(
                                 icon = Icons.AutoMirrored.Filled.OpenInNew,
@@ -4638,40 +4690,7 @@ private fun ChoiceItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val contentColor = playerChoiceRowContentColor(selected = isSelected)
-    Card(
-        onClick = onClick,
-        modifier = modifier
-            .playerChoiceSemantics(selected = isSelected)
-            .fillMaxWidth(),
-        colors = playerChoiceRowColors(selected = isSelected),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(FetchTheme.radii.md)),
-        border = playerChoiceRowBorder(),
-        scale = CardScale.None
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(FetchTheme.spacing.lg),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = contentColor
-            )
-
-            if (isSelected) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = stringResource(R.string.cd_selected),
-                    tint = contentColor,
-                    modifier = Modifier.size(FetchTheme.spacing.xl)
-                )
-            }
-        }
-    }
+    PlayerChoiceRow(label = label, selected = isSelected, onClick = onClick, modifier = modifier)
 }
 
 /**
@@ -4752,6 +4771,27 @@ private fun AspectChoiceDialog(
         selectedIndex = selected,
         initialFocusIndex = selected,
         onSelected = { index -> onSelected(modes[index]) },
+        onDismiss = onDismiss
+    )
+}
+
+/** Auto, then the stream's heights, highest first (#775). Focus starts on the choice in use. */
+@Composable
+private fun VideoQualityChoiceDialog(
+    options: List<Int>,
+    current: Int,
+    onSelected: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val choices = listOf(VideoQualityPolicy.AUTO) + options
+    val autoLabel = stringResource(R.string.player_video_quality_auto)
+    val selected = choices.indexOf(current).coerceAtLeast(0)
+    PlayerChoiceListDialog(
+        title = stringResource(R.string.player_video_quality),
+        labels = choices.map { if (it == VideoQualityPolicy.AUTO) autoLabel else VideoQualityPolicy.heightLabel(it) },
+        selectedIndex = selected,
+        initialFocusIndex = selected,
+        onSelected = { index -> onSelected(choices[index]) },
         onDismiss = onDismiss
     )
 }

@@ -2373,4 +2373,12 @@
         <item quantity="one">einer Minute</item>
         <item quantity="other">%d Minuten</item>
     </plurals>
+    <string name="player_track_commentary">Kommentar</string>
+    <string name="player_track_unsupported">Nicht unterstützt</string>
+    <string name="player_quick_tracks_more_subtitles">Weitere Untertitel</string>
+    <string name="player_video_quality">Videoqualität</string>
+    <string name="player_video_quality_auto">Automatisch</string>
+    <string name="playback_adaptive_video_cap">Streaming-Qualitätsgrenze</string>
+    <string name="playback_adaptive_video_cap_sub">Höchste Bildgröße, die Automatisch bei adaptiven Streams nutzt (Live-TV, Server-Transkodierungen, HLS- und DASH-Links). Nur ExoPlayer. Niedriger verbraucht weniger Daten. Eine im Player gewählte Qualität gilt trotzdem.</string>
+    <string name="playback_adaptive_video_cap_none">Keine Grenze</string>
 </resources>

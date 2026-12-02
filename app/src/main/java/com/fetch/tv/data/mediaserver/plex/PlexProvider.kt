@@ -18,6 +18,7 @@ import com.fetch.tv.data.mediaserver.ServerPlaybackEventType
 import com.fetch.tv.data.mediaserver.ServerPlaybackRequest
 import com.fetch.tv.data.mediaserver.ServerPlaybackSession
 import com.fetch.tv.data.mediaserver.ServerProvider
+import com.fetch.tv.data.mediaserver.ServerSeekThumbnails
 import com.fetch.tv.data.mediaserver.ServerSession
 import com.fetch.tv.data.mediaserver.ServerSignIn
 import com.fetch.tv.data.mediaserver.ServerSignInMethod
@@ -263,6 +264,18 @@ internal class PlexProvider(
     override suspend fun chapters(session: ServerSession, itemId: String): List<Chapter> =
         container(session, "/library/metadata/${pathSegment(itemId)}", mapOf("includeChapters" to "1"))
             .metadata.firstOrNull()?.chapters?.toChapters().orEmpty()
+
+    /** The part's BIF index, when Plex has made one ("Generate video preview thumbnails", #659). */
+    override suspend fun seekThumbnails(session: ServerSession, playback: ServerPlaybackSession): ServerSeekThumbnails? {
+        val item = metadata(session, playback.target.item.itemId)
+        val media = item.media.firstOrNull { it.id.toString() == playback.mediaSourceId } ?: item.media.firstOrNull()
+        val part = media?.parts?.firstOrNull() ?: return null
+        if (part.indexes?.split(',')?.any { it.trim().equals("sd", ignoreCase = true) } != true) return null
+        return ServerSeekThumbnails.Bif(
+            url = buildUrl(session.connection.address, "/library/parts/${part.id}/indexes/sd", mapOf("X-Plex-Token" to session.token)),
+            headers = emptyMap()
+        )
+    }
 
     override suspend fun candidates(session: ServerSession, itemId: String): List<ServerCandidate> =
         mapper(session).candidates(metadata(session, itemId))

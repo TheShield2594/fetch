@@ -23,6 +23,7 @@ import com.fetch.tv.data.mediaserver.ServerPlaybackRequest
 import com.fetch.tv.data.mediaserver.ServerPlaybackSession
 import com.fetch.tv.data.mediaserver.ServerPlayerCapabilities
 import com.fetch.tv.data.mediaserver.ServerProvider
+import com.fetch.tv.data.mediaserver.ServerSeekThumbnails
 import com.fetch.tv.data.mediaserver.ServerSession
 import com.fetch.tv.data.mediaserver.ServerSignIn
 import com.fetch.tv.data.mediaserver.ServerTitle
@@ -47,7 +48,7 @@ internal data class Endpoint(
 )
 
 internal abstract class MediaBrowserProvider(
-    authorizationHeader: String,
+    private val authorizationHeader: String,
     private val apiPath: String,
     http: OkHttpClient,
     identity: ServerClientIdentity
@@ -588,6 +589,39 @@ internal abstract class MediaBrowserProvider(
     override suspend fun chapters(session: ServerSession, itemId: String): List<Chapter> =
         item(session, itemId, "Chapters").chapters.toChapters()
 
+    /**
+     * Jellyfin's trickplay tiles (10.9+), when the server has made them for this media source
+     * (#659). Emby overrides this with its BIF index.
+     */
+    override suspend fun seekThumbnails(session: ServerSession, playback: ServerPlaybackSession): ServerSeekThumbnails? {
+        val itemId = playback.target.item.itemId
+        val trickplay = item(session, itemId, "Trickplay").trickplay
+        val (sourceId, layouts) = trickplay[playback.mediaSourceId]?.let { playback.mediaSourceId to it }
+            ?: trickplay.entries.firstOrNull()?.toPair()
+            ?: return null
+        val chosen = TrickplayChoice.pick(layouts.values.toList()) ?: return null
+        val mediaSource = java.net.URLEncoder.encode(sourceId, Charsets.UTF_8.name())
+        // The route names the media source the layout belongs to: an alternate version is its own
+        // item to Jellyfin, which reads the tiles of the route item and ignores mediaSourceId.
+        return ServerSeekThumbnails.Tiles(
+            tileUrl = "${session.apiRoot}/Videos/${pathSegment(sourceId)}/Trickplay/${chosen.width}/{index}.jpg?mediaSourceId=$mediaSource",
+            headers = authorizationHeaders(session),
+            width = chosen.width,
+            height = chosen.height,
+            columns = chosen.tileWidth,
+            rows = chosen.tileHeight,
+            thumbnailCount = chosen.thumbnailCount,
+            intervalMs = chosen.interval
+        )
+    }
+
+    /** The headers that authorise a plain image or file request to the server as this user. */
+    protected fun authorizationHeaders(session: ServerSession): Map<String, String> =
+        mapOf(authorizationHeader to client.authorizationValue(session.token))
+
+    /** [path] on the server's API root, for subclasses that build their own URLs. */
+    protected fun apiUrl(session: ServerSession, path: String): String = session.apiRoot + path
+
     override suspend fun release(session: ServerSession, playback: ServerPlaybackSession) {
         if (playback.playMethod == ServerPlayMethod.DIRECT_PLAY) return
         val playSessionId = playback.playSessionId ?: return
@@ -781,5 +815,17 @@ internal abstract class MediaBrowserProvider(
         val TEXT_SUBTITLES = listOf("srt", "subrip", "ass", "ssa", "vtt", "webvtt")
         val IMAGE_SUBTITLES = listOf("pgssub", "dvdsub", "dvbsub")
         val EMBEDDED_SUBTITLES = TEXT_SUBTITLES + "mov_text" + IMAGE_SUBTITLES
+    }
+}
+
+/** Which trickplay width to use for the seek bubble (#659). */
+internal object TrickplayChoice {
+    /** The bubble is about 320 px wide: the smallest layout at least this wide reads well there. */
+    private const val MIN_WIDTH = 240
+
+    fun pick(layouts: List<TrickplayInfo>): TrickplayInfo? {
+        val usable = layouts.filter { it.isUsable }
+        return usable.filter { it.width >= MIN_WIDTH }.minByOrNull { it.width }
+            ?: usable.maxByOrNull { it.width }
     }
 }

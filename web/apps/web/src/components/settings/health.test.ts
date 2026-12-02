@@ -163,17 +163,17 @@ describe("healthSummary", () => {
         omdb: { tone: "idle", label: "Not set" },
         rpdb: { tone: "idle", label: "Not set" },
       })
-    ).toBe("1 of 2 sources healthy · 2 not set up");
+    ).toBe("1 needs a look · 2 not set up");
   });
 
   it("leaves the unconfigured clause off when there is nothing to say", () => {
     expect(healthSummary({ trakt: { tone: "ok", label: "x" }, tmdb: { tone: "ok", label: "y" } })).toBe(
-      "2 of 2 sources healthy"
+      "All working"
     );
   });
 
   it("stays singular for one source", () => {
-    expect(healthSummary({ trakt: { tone: "bad", label: "x" } })).toBe("0 of 1 source healthy");
+    expect(healthSummary({ trakt: { tone: "bad", label: "x" } })).toBe("1 needs a look");
   });
 
   it("says so plainly when nothing is connected at all", () => {

@@ -234,7 +234,10 @@ export function healthSummary(sections: Record<string, SectionHealth>): string {
     return all.length > 0 ? "Nothing connected yet" : "";
   }
 
-  const head = `${healthy} of ${live.length} ${live.length === 1 ? "source" : "sources"} healthy`;
+  // Said as an answer, not a ratio to decode: "All working", or how many
+  // need a look.
+  const broken = live.length - healthy;
+  const head = broken === 0 ? "All working" : `${broken} ${broken === 1 ? "needs" : "need"} a look`;
   const idle = all.length - live.length;
   return idle > 0 ? `${head} · ${idle} not set up` : head;
 }

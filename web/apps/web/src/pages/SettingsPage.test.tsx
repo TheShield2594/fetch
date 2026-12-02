@@ -264,13 +264,13 @@ describe("SettingsPage", () => {
     };
     renderAt();
 
-    expect(await screen.findByText("1 of 2 sources healthy · 1 not set up")).toBeInTheDocument();
+    expect(await screen.findByText("1 needs a look · 1 not set up")).toBeInTheDocument();
   });
 
   it("says nothing at all until the statuses land, rather than reporting a health it cannot read", () => {
     renderAt();
 
-    expect(screen.queryByText(/sources healthy/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/needs a look|All working/)).not.toBeInTheDocument();
   });
 
   it("filters the list to matching sections, across every group", async () => {

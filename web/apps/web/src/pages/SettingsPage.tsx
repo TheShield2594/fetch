@@ -437,9 +437,7 @@ function SourceTile({ section, health }: { section: SettingsSection; health: Sec
           <span className="block truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{section.title}</span>
           {/* Words as well as a colour, on every width: the label is the
               answer, the dot is how you spot it in a grid (SC 1.4.1). */}
-          {health ? <HealthMark health={health} className="mt-0.5" /> : (
-            <span className="meta-row mt-0.5 block truncate" style={{ color: "var(--text-mute)" }}>Open</span>
-          )}
+          {health && <HealthMark health={health} className="mt-0.5" />}
         </span>
         <ChevronRight size={16} className="flex-none" style={{ color: "var(--text-mute)" }} />
       </RouterLink>

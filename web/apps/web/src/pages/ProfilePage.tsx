@@ -253,7 +253,7 @@ export function ProfilePage() {
                         <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>{source.title}</span>
                         <span className="mt-0.5 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
                           {state && <span aria-hidden="true" className={healthDotClass(state.tone)} />}
-                          {state?.label ?? "Open"}
+                          {state?.label}
                         </span>
                       </span>
                       <ChevronRight size={16} aria-hidden="true" style={{ color: "var(--text-mute)" }} />

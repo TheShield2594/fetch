@@ -709,7 +709,7 @@ export function ShelfPage() {
    */
   const finishPlayback = async (p: PlaybackProgress, title: string, when: WatchWhen) => {
     setPlaybackBusyId(p.id);
-    const label = p.season != null && p.episode != null ? `S${p.season}:E${p.episode} of ${title}` : title;
+    const label = p.season != null && p.episode != null ? `S${p.season} E${p.episode} of ${title}` : title;
     try {
       try {
         await api.logWatch({

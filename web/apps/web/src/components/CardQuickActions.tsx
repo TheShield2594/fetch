@@ -138,7 +138,7 @@ export function useCardActions(config: CardActionsConfig | null): {
         showToast(`Marked the next episode of ${title.name}`, "success");
         return;
       }
-      const episode = `S${marked.season}:E${marked.episode}`;
+      const episode = `S${marked.season} E${marked.episode}`;
       showToast(`Marked ${episode} of ${title.name}`, "success", {
         action: {
           label: "Undo",

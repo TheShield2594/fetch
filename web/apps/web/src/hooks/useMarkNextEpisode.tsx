@@ -72,7 +72,7 @@ export function useMarkNextEpisode(
           showToast(`Marked the next episode of ${name}`, "success");
         } else {
           const { season, episode: episodeNumber } = marked;
-          const episode = `S${season}:E${episodeNumber}`;
+          const episode = `S${season} E${episodeNumber}`;
           showToast(`Marked ${episode} of ${name}`, "success", {
             action: {
               label: "Undo",

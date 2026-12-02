@@ -126,7 +126,7 @@ describe("useMarkNextEpisode", () => {
     await markNow(user);
 
     expect(markNextEpisodeWatched).toHaveBeenCalledWith("tt11280740", { watchedAt: expect.any(String) });
-    expect(await screen.findByText("Marked S1:E4 of Severance")).toBeInTheDocument();
+    expect(await screen.findByText("Marked S1 E4 of Severance")).toBeInTheDocument();
     expect(getSeriesProgress.mock.calls.length).toBeGreaterThan(before);
   });
 
@@ -147,7 +147,7 @@ describe("useMarkNextEpisode", () => {
     renderDiscover();
     await markNow(user);
 
-    expect(await screen.findByText("Marked S1:E5 of Severance")).toBeInTheDocument();
+    expect(await screen.findByText("Marked S1 E5 of Severance")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(api.unmarkEpisodeWatched).toHaveBeenCalledWith("tt11280740", 1, 5);
   });
@@ -166,7 +166,7 @@ describe("useMarkNextEpisode", () => {
     const user = userEvent.setup();
     renderDiscover();
     await markNow(user);
-    await screen.findByText("Marked S1:E4 of Severance");
+    await screen.findByText("Marked S1 E4 of Severance");
     vi.mocked(api.unmarkEpisodeWatched).mockClear();
 
     act(() => runtimeConfig.setProfileId("second-profile"));

@@ -78,11 +78,16 @@ export const watchApi = {
    * Answers with the episode the server marked. An API from before it did
    * answers 204, which arrives as `undefined`.
    */
-  markNextEpisodeWatched(imdbId: string, when?: WatchTime) {
-    return request<{ season: number; episode: number } | undefined>(
+  async markNextEpisodeWatched(imdbId: string, when?: WatchTime) {
+    const marked = await request<{ season?: unknown; episode?: unknown } | undefined>(
       `/series/${encodeURIComponent(imdbId)}/watch-next`,
       when ? { method: "POST", body: JSON.stringify(when) } : { method: "POST" }
     );
+    // An answer without both numbers can't name the episode (or undo it):
+    // the same "can't say" as an older API's empty 204, never "S undefined".
+    return marked && typeof marked.season === "number" && typeof marked.episode === "number"
+      ? { season: marked.season, episode: marked.episode }
+      : undefined;
   },
   getDetailedStats(signal?: AbortSignal) {
     return request<DetailedWatchStats>("/watch/stats/detailed", { signal });

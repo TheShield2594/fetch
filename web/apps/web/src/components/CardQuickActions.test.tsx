@@ -91,7 +91,7 @@ describe("CardQuickActions", () => {
     await user.click(screen.getByRole("button", { name: "Mark the next episode of The Long Shore watched" }));
 
     await waitFor(() => expect(api.markNextEpisodeWatched).toHaveBeenCalledWith("tt9"));
-    expect(await screen.findByText("Marked S1:E1 of The Long Shore")).toBeInTheDocument();
+    expect(await screen.findByText("Marked S1 E1 of The Long Shore")).toBeInTheDocument();
     expect(onWatched).toHaveBeenCalled();
   });
 

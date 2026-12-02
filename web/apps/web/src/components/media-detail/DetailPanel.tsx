@@ -685,7 +685,10 @@ export function DetailPanel({
               The overview and the scores. Under the episode list on a phone
               (a show you are part-way through is opened for its next episode,
               not its premise); beside the title on a desktop. */}
-          <div className="order-3 space-y-6 empty:hidden lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-end">
+          {/* Sits on the backdrop's lower edge, level with the title, when
+              there is a backdrop; with none, there is no edge to sit on and
+              hanging it low left a hole above it, so it starts at the top. */}
+          <div className={`order-3 space-y-6 empty:hidden lg:col-start-3 lg:row-span-2 lg:row-start-1 ${heroArt ? "lg:self-end" : "lg:self-start"}`}>
             {item.description && (
               <div>
                 <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Overview</h3>

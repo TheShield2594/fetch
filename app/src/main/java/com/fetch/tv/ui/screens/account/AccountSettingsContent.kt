@@ -22,6 +22,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.core.sync.backend.SyncBackendKind
+import com.fetch.tv.ui.screens.settings.SettingsNote
 import com.fetch.tv.ui.theme.FetchTheme
 
 /**
@@ -49,22 +50,10 @@ fun AccountSettingsContent(
         }
         when (chosen) {
             SyncBackendKind.LOCAL_ONLY -> item(key = "account_local_only") {
-                AccountInlineNote(text = stringResource(R.string.sync_backend_local_note))
+                SettingsNote(text = stringResource(R.string.sync_backend_local_note))
             }
 
             SyncBackendKind.FETCH_WEBSITE -> item(key = "account_fetch_website") { FetchWebsiteSection() }
         }
     }
-}
-
-@Composable
-private fun AccountInlineNote(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = FetchTheme.colors.TextTertiary,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = FetchTheme.spacing.md)
-    )
 }

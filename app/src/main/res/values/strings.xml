@@ -2217,7 +2217,16 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Could not save PIN. Try again.</string>
-    <string name="profile_pin_locked">Profile is locked. Try again in %1$ds.</string>
+    <!-- Too many wrong PINs. %1$s is the wait in words: "30 seconds", "2 minutes". -->
+    <string name="profile_pin_locked_wait">That’s a few too many tries. Take a break and try again in %1$s.</string>
+    <plurals name="profile_pin_locked_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="profile_pin_locked_minutes">
+        <item quantity="one">a minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
     <string name="profile_pin_verify_error">Could not verify PIN. Try again.</string>
     <string name="profile_pin_incorrect">Incorrect PIN. Try again.</string>
     <string name="profile_pin_current_required">This profile already has a PIN. Enter the current PIN to change it.</string>

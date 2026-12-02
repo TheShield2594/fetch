@@ -1273,7 +1273,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">PINを保存できませんでした。もう一度お試しください。</string>
-    <string name="profile_pin_locked">プロフィールはロックされています。%1$ds後にもう一度お試しください。</string>
     <string name="profile_pin_verify_error">PINを確認できませんでした。もう一度お試しください。</string>
     <string name="profile_pin_incorrect">PINが正しくありません。もう一度お試しください。</string>
     <string name="profile_pin_current_required">このプロフィールには既にPINが設定されています。変更するには現在のPINを入力してください。</string>

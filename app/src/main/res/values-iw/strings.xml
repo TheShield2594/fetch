@@ -1635,7 +1635,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">לא ניתן היה לשמור את הסיסמה. כדאי לנסות שוב.</string>
-    <string name="profile_pin_locked">הפרופיל נעול. כדאי לנסות שוב בעוד %1$d שנ׳.</string>
     <string name="profile_pin_verify_error">לא ניתן היה לאמת את הסיסמה. כדאי לנסות שוב.</string>
     <string name="profile_pin_incorrect">סיסמה שגויה. כדאי לנסות שוב.</string>
     <string name="profile_pin_current_required">לפרופיל זה יש כבר סיסמה. יש להזין את הסיסמה הנוכחית כדי לשנות אותה.</string>

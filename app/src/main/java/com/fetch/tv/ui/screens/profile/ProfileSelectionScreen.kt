@@ -362,7 +362,7 @@ fun ProfileSelectionScreen(
     val parentProfile = profiles.firstOrNull { it.isPrimary }
     val parentHasPin = parentProfile != null && profilePinEnabled[parentProfile.id] == true
     fun pinRejectedMessage(verify: PinVerifyResult): String = if (verify.retryAfterSeconds > 0) {
-        resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+        pinLockedMessage(resources, verify.retryAfterSeconds)
     } else {
         resources.getString(R.string.profile_pin_incorrect)
     }
@@ -666,7 +666,7 @@ fun ProfileSelectionScreen(
                                             selectProfile(activePinOverlay.profile.id)
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -688,7 +688,7 @@ fun ProfileSelectionScreen(
                                             )
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -713,7 +713,7 @@ fun ProfileSelectionScreen(
                                             )
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -735,7 +735,7 @@ fun ProfileSelectionScreen(
                                             activePinOverlay.openProfile?.let { selectProfile(it.id) }
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -758,7 +758,7 @@ fun ProfileSelectionScreen(
                                             profileToDelete = activePinOverlay.profile
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -1327,7 +1327,7 @@ fun ProfileSelectionScreen(
                                             check.onVerified()
                                         } else {
                                             pinCheckError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect_for_profile, check.profile.name)
                                             }

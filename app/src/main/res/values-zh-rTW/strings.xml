@@ -1532,7 +1532,6 @@
 
     <!-- 個人資料 PIN 錯誤 -->
     <string name="profile_pin_save_error">無法儲存 PIN。請重試。</string>
-    <string name="profile_pin_locked">個人資料已鎖定。請在 %1$ds 後重試。</string>
     <string name="profile_pin_verify_error">無法驗證 PIN。請重試。</string>
     <string name="profile_pin_incorrect">PIN 不正確。請重試。</string>
     <string name="profile_pin_current_required">此個人資料已有 PIN。請輸入目前的 PIN 以變更它。</string>

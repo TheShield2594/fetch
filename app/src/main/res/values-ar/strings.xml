@@ -1301,7 +1301,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">تعذر حفظ رمز PIN. حاول مجدداً.</string>
-    <string name="profile_pin_locked">الملف الشخصي مقفل. حاول مجدداً بعد %1$d ثوان.</string>
     <string name="profile_pin_verify_error">تعذر التحقق من رمز PIN. حاول مجدداً.</string>
     <string name="profile_pin_incorrect">رمز PIN غير صحيح. حاول مجدداً.</string>
     <string name="profile_pin_current_required">الملف محمي برمز PIN.أدخل الرمز الحالي لتغييره.</string>

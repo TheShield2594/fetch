@@ -1229,7 +1229,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">பின்னை சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
-    <string name="profile_pin_locked">சுயவிவரம் பூட்டப்பட்டுள்ளது. %1$ds இல் மீண்டும் முயற்சிக்கவும்.</string>
     <string name="profile_pin_verify_error">பின்னை சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
     <string name="profile_pin_incorrect">பின் தவறானது. மீண்டும் முயற்சிக்கவும்.</string>
     <string name="profile_pin_current_required">இந்த சுயவிவரத்தில் ஏற்கனவே பின் உள்ளது. மாற்ற தற்போதைய பின்னை உள்ளிடவும்.</string>

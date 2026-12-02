@@ -1505,7 +1505,6 @@
   <string name="update_install">Εγκατάσταση</string>
   <!-- Profile PIN errors -->
   <string name="profile_pin_save_error">Δεν ήταν δυνατή η αποθήκευση του PIN. Δοκιμάστε ξανά.</string>
-  <string name="profile_pin_locked">Το προφίλ είναι κλειδωμένο. Δοκιμάστε ξανά σε %1$ds.</string>
   <string name="profile_pin_verify_error">Δεν ήταν δυνατή η επαλήθευση του PIN. Δοκιμάστε ξανά.</string>
   <string name="profile_pin_incorrect">Λάθος PIN. Δοκιμάστε ξανά.</string>
   <string name="profile_pin_current_required">Αυτό το προφίλ έχει ήδη PIN. Εισαγάγετε το τρέχον PIN για να το αλλάξετε.</string>

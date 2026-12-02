@@ -1611,7 +1611,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Nem sikerült menteni a PIN-kódot. Próbáld újra.</string>
-    <string name="profile_pin_locked">A profil zárolva van. Próbáld újra %1$d mp múlva.</string>
     <string name="profile_pin_verify_error">Nem sikerült ellenőrizni a PIN-kódot. Próbáld újra.</string>
     <string name="profile_pin_incorrect">Helytelen PIN-kód. Próbáld újra.</string>
     <string name="profile_pin_current_required">Ennek a profilnak már van PIN-kódja. A módosításhoz add meg a jelenlegi PIN-kódot.</string>

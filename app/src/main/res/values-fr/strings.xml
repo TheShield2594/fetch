@@ -1637,7 +1637,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Impossible d’enregistrer le code PIN. Veuillez réessayer.</string>
-    <string name="profile_pin_locked">Profil verrouillé. Réessayez dans %1$d s.</string>
     <string name="profile_pin_verify_error">Impossible de vérifier le code PIN. Veuillez réessayer.</string>
     <string name="profile_pin_incorrect">Code PIN incorrect. Veuillez réessayer.</string>
     <string name="profile_pin_current_required">Ce profil possède déjà un code PIN. Saisissez le code PIN actuel pour le modifier.</string>

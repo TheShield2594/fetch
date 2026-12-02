@@ -1292,7 +1292,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">PIN nemohl být uložen. Zkuste to znovu.</string>
-    <string name="profile_pin_locked">Profil je uzamčen. Zkuste to znovu za %1$ds.</string>
     <string name="profile_pin_verify_error">PIN nemohl být ověřen. Zkuste to znovu.</string>
     <string name="profile_pin_incorrect">Nesprávný PIN. Zkuste to znovu.</string>
     <string name="profile_pin_current_required">Tento profil již má PIN. Pro změnu zadejte aktuální PIN.</string>

@@ -1278,7 +1278,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Не можахме да запазим PIN. Опитай отново.</string>
-    <string name="profile_pin_locked">Профилът е заключен. Опитай отново след %1$dс.</string>
     <string name="profile_pin_verify_error">Не можахме да проверим PIN. Опитай отново.</string>
     <string name="profile_pin_incorrect">Грешен PIN. Опитай отново.</string>
     <string name="profile_pin_current_required">Този профил вече има PIN. Въведи текущия PIN, за да го промениш.</string>

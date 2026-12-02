@@ -1258,7 +1258,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Tidak dapat menyimpan PIN. Coba lagi.</string>
-    <string name="profile_pin_locked">Profil terkunci. Coba lagi dalam %1$d dtk.</string>
     <string name="profile_pin_verify_error">Tidak dapat memverifikasi PIN. Coba lagi.</string>
     <string name="profile_pin_incorrect">PIN salah. Coba lagi.</string>
     <string name="profile_pin_current_required">Profil ini sudah memiliki PIN. Masukkan PIN saat ini untuk mengubahnya.</string>

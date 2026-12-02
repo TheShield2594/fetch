@@ -1288,7 +1288,6 @@
     <string name="update_error_apk_missing">Skedari i shkarkuar mungon</string>
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Nuk mund të ruhej PIN-i. Provo përsëri.</string>
-    <string name="profile_pin_locked">Profili është i bllokuar. Provo përsëri pas %1$ds.</string>
     <string name="profile_pin_verify_error">Nuk mund të verifikohej PIN-i. Provo përsëri.</string>
     <string name="profile_pin_incorrect">PIN i pasaktë. Provo përsëri.</string>
     <string name="profile_pin_current_required">Ky profil tashmë ka PIN. Shkruaj PIN-in aktual për ta ndryshuar.</string>

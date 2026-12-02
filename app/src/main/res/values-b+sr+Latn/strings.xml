@@ -1483,7 +1483,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Nije moguće sačuvati PIN. Pokušajte ponovo.</string>
-    <string name="profile_pin_locked">Profil je zaključan. Pokušajte ponovo za %1$ds.</string>
     <string name="profile_pin_verify_error">Nije moguće potvrditi PIN. Pokušajte ponovo.</string>
     <string name="profile_pin_incorrect">Netačan PIN. Pokušajte ponovo.</string>
     <string name="profile_pin_current_required">Ovaj profil već ima PIN. Unesite trenutni PIN da biste ga promenili.</string>

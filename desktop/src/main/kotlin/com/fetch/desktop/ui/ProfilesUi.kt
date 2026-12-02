@@ -387,7 +387,7 @@ fun PinFlow(profiles: ProfilesState, step: PinStep, onStep: (PinStep?) -> Unit) 
                     }
                     is PinGate.Result.Wrong -> error = result.message.takeIf { it.startsWith("Connect") }?.let { tr(it) }
                         ?: tr("Incorrect PIN for %1\$s. Try again.", step.profile.name)
-                    is PinGate.Result.Locked -> error = tr("Profile is locked. Try again in %1\$ds.", result.seconds)
+                    is PinGate.Result.Locked -> error = tr("That’s a few too many tries. Take a break and try again in %1\$s.", com.fetch.tv.core.profile.PinWait.inWords(result.seconds))
                 }
             }
         }

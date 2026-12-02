@@ -12,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.material.icons.filled.Star
 
 /** The Settings preview panel (#898): what it shows for the focused row, or the page with focus on the rail. */
 class SettingsPreviewStateTest {
@@ -131,5 +132,22 @@ class SettingsPreviewStateTest {
         val rows = flowOf(1 to 2).changedRows(default = 1 to 0, rules = rules)
         assertEquals(rules.map { it.key }.toSet(), rows.keys)
         assertEquals(setOf(rules[1].key), rows.first())
+    }
+
+    @Test
+    fun `every page's hero wears its rail icon`() {
+        SettingsCategory.entries.forEach { page ->
+            val icon = settingsPageIcon(page)
+            assertTrue("$page needs one icon", (icon.icon != null) != (icon.rawIconRes != null))
+            // A page on its own: the rail and the hero both show the page's icon.
+            assertEquals(page.toString(), icon, settingsRailIcon(page, hubPages = emptyList()))
+        }
+        assertEquals(SettingsPageIcon(PlaybackPage.SUBTITLES.icon), settingsRailIcon(subtitles, emptyList()))
+        // A hub's entry shows the hub's icon in the rail, and so in the hero.
+        val hub = listOf(SettingsCategory.TMDB, SettingsCategory.MDBLIST)
+        assertEquals(
+            SettingsPageIcon(androidx.compose.material.icons.Icons.Default.Star),
+            settingsRailIcon(SettingsCategory.TMDB, hub)
+        )
     }
 }

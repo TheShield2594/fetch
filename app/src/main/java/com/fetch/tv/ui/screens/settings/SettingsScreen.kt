@@ -138,34 +138,48 @@ private sealed interface ExperienceModeLoadState {
     data class Loaded(val mode: ExperienceMode?) : ExperienceModeLoadState
 }
 
-@Composable
-private fun settingsSectionSpec(category: SettingsCategory): SettingsSectionSpec {
-    val page = category.page
-        ?: return SettingsSectionSpec(category, stringResource(R.string.settings_search_title), Icons.Default.Search)
-    // Names come from the shared catalogue's pages (#899), so they match the desktop app's.
-    val title = stringResource(tvSettingsPageTitles.getValue(page))
-    category.playbackPage?.let { return SettingsSectionSpec(category, title, it.icon) }
+/** A page's icon: a vector, or for a brand mark, a raw SVG. */
+internal data class SettingsPageIcon(val icon: ImageVector? = null, @param:RawRes val rawIconRes: Int? = null)
+
+/** The icon [category]'s rail entry and its preview-panel hero (#898) show. */
+internal fun settingsPageIcon(category: SettingsCategory): SettingsPageIcon {
+    if (category.page == null) return SettingsPageIcon(Icons.Default.Search)
+    category.playbackPage?.let { return SettingsPageIcon(it.icon) }
     return when (category) {
-        SettingsCategory.ACCOUNT -> SettingsSectionSpec(category, title, Icons.Default.Person)
-        SettingsCategory.PROFILES -> SettingsSectionSpec(category, title, Icons.Default.People)
-        SettingsCategory.PHONE -> SettingsSectionSpec(category, title, Icons.Rounded.PhoneAndroid)
-        SettingsCategory.APPEARANCE -> SettingsSectionSpec(category, title, Icons.Default.Palette)
-        SettingsCategory.LAYOUT -> SettingsSectionSpec(category, title, Icons.Default.GridView)
-        SettingsCategory.ADDONS -> SettingsSectionSpec(category, title, Icons.Default.Extension)
-        SettingsCategory.MEDIA_SERVERS -> SettingsSectionSpec(category, title, Icons.Default.Explore)
-        SettingsCategory.CUSTOMISE_HOME -> SettingsSectionSpec(category, title, Icons.Default.Dashboard)
-        SettingsCategory.PLAYBACK -> SettingsSectionSpec(category, title, Icons.Rounded.PlayArrow)
-        SettingsCategory.TRACKING -> SettingsSectionSpec(category, title, Icons.Default.Sync)
-        SettingsCategory.YOUTUBE -> SettingsSectionSpec(category, title, rawIconRes = R.raw.youtube_logo)
-        SettingsCategory.TMDB -> SettingsSectionSpec(category, title, rawIconRes = R.raw.mdblist_tmdb)
-        SettingsCategory.MDBLIST -> SettingsSectionSpec(category, title, rawIconRes = R.raw.mdblist_logo)
-        SettingsCategory.ANIME_SKIP -> SettingsSectionSpec(category, title, Icons.Default.FastForward)
-        SettingsCategory.ADVANCED -> SettingsSectionSpec(category, title, Icons.Default.Build)
-        SettingsCategory.ABOUT -> SettingsSectionSpec(category, title, Icons.Default.Info)
-        SettingsCategory.DEBUG -> SettingsSectionSpec(category, title, Icons.Default.BugReport)
-        // Search has no page, and each playback page is covered above.
+        SettingsCategory.ACCOUNT -> SettingsPageIcon(Icons.Default.Person)
+        SettingsCategory.PROFILES -> SettingsPageIcon(Icons.Default.People)
+        SettingsCategory.PHONE -> SettingsPageIcon(Icons.Rounded.PhoneAndroid)
+        SettingsCategory.APPEARANCE -> SettingsPageIcon(Icons.Default.Palette)
+        SettingsCategory.LAYOUT -> SettingsPageIcon(Icons.Default.GridView)
+        SettingsCategory.ADDONS -> SettingsPageIcon(Icons.Default.Extension)
+        SettingsCategory.MEDIA_SERVERS -> SettingsPageIcon(Icons.Default.Explore)
+        SettingsCategory.CUSTOMISE_HOME -> SettingsPageIcon(Icons.Default.Dashboard)
+        SettingsCategory.PLAYBACK -> SettingsPageIcon(Icons.Rounded.PlayArrow)
+        SettingsCategory.TRACKING -> SettingsPageIcon(Icons.Default.Sync)
+        SettingsCategory.YOUTUBE -> SettingsPageIcon(rawIconRes = R.raw.youtube_logo)
+        SettingsCategory.TMDB -> SettingsPageIcon(rawIconRes = R.raw.mdblist_tmdb)
+        SettingsCategory.MDBLIST -> SettingsPageIcon(rawIconRes = R.raw.mdblist_logo)
+        SettingsCategory.ANIME_SKIP -> SettingsPageIcon(Icons.Default.FastForward)
+        SettingsCategory.ADVANCED -> SettingsPageIcon(Icons.Default.Build)
+        SettingsCategory.ABOUT -> SettingsPageIcon(Icons.Default.Info)
+        SettingsCategory.DEBUG -> SettingsPageIcon(Icons.Default.BugReport)
+        // Each playback page is covered above.
         else -> error("No rail entry for $category")
     }
+}
+
+/** The icon the rail shows for [entry]: its page's, or while it stands for a hub of [hubPages], the hub's. */
+internal fun settingsRailIcon(entry: SettingsCategory, hubPages: List<SettingsCategory>): SettingsPageIcon =
+    if (hubPages.size >= 2 && entry.hub != null) SettingsPageIcon(Icons.Default.Star) else settingsPageIcon(entry)
+
+@Composable
+private fun settingsSectionSpec(category: SettingsCategory): SettingsSectionSpec {
+    val icon = settingsPageIcon(category)
+    val page = category.page
+        ?: return SettingsSectionSpec(category, stringResource(R.string.settings_search_title), icon.icon)
+    // Names come from the shared catalogue's pages (#899), so they match the desktop app's.
+    val title = stringResource(tvSettingsPageTitles.getValue(page))
+    return SettingsSectionSpec(category, title, icon.icon, icon.rawIconRes)
 }
 
 /**
@@ -177,7 +191,8 @@ private fun settingsRailSpec(entry: SettingsCategory, hubPages: List<SettingsCat
     val spec = settingsSectionSpec(entry)
     val hub = entry.hub
     if (hubPages.size < 2 || hub == null) return spec
-    return spec.copy(title = stringResource(tvSettingsPageTitles.getValue(hub)), icon = Icons.Default.Star, rawIconRes = null)
+    val icon = settingsRailIcon(entry, hubPages)
+    return spec.copy(title = stringResource(tvSettingsPageTitles.getValue(hub)), icon = icon.icon, rawIconRes = icon.rawIconRes)
 }
 
 /** What a hub row, or a row opening a page below its own, says about the page it opens. */
@@ -729,6 +744,8 @@ internal fun SettingsScreen(
             ) {
                 val entrySection = visibleSections.firstOrNull { it.category == selectedCategory }
                 val entryTitle = entrySection?.title.orEmpty()
+                // The hero wears the rail entry's own icon.
+                val entryIcon = settingsRailIcon(selectedCategory, selectedHubPages)
                 // The panel beside the list (#898): the focused row in full, or the page's hero.
                 SettingsPreviewLayout(
                     state = previewState,
@@ -737,8 +754,8 @@ internal fun SettingsScreen(
                             state = previewState,
                             paneFocused = detailHasFocus,
                             entryTitle = entryTitle,
-                            entryIcon = entrySection?.icon,
-                            entryRawIcon = entrySection?.rawIconRes,
+                            entryIcon = entryIcon.icon,
+                            entryRawIcon = entryIcon.rawIconRes,
                             tracked = changedViewModel.trackedSettings,
                             changed = changedSettings,
                             modifier = panelModifier

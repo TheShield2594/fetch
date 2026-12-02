@@ -2411,6 +2411,6 @@
     <string name="player_video_quality">画質</string>
     <string name="player_video_quality_auto">自動</string>
     <string name="playback_adaptive_video_cap">ストリーミング画質の上限</string>
-    <string name="playback_adaptive_video_cap_sub">ライブTVとサーバーのトランスコードで「自動」が使う最大の画像サイズ。低いほど通信量が減ります。プレーヤーで選んだ画質はそのまま使われます。</string>
+    <string name="playback_adaptive_video_cap_sub">アダプティブストリーム（ライブTV、サーバーのトランスコード、HLS・DASHリンク）で「自動」が使う最大の画像サイズ。ExoPlayerのみ。低いほど通信量が減ります。プレーヤーで選んだ画質はそのまま使われます。</string>
     <string name="playback_adaptive_video_cap_none">上限なし</string>
 </resources>

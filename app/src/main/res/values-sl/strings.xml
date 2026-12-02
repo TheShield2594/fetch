@@ -2307,6 +2307,6 @@
     <string name="player_video_quality">Kakovost videa</string>
     <string name="player_video_quality_auto">Samodejno</string>
     <string name="playback_adaptive_video_cap">Omejitev kakovosti pretakanja</string>
-    <string name="playback_adaptive_video_cap_sub">Največja velikost slike, ki jo Samodejno uporabi za TV v živo in prekodiranja strežnika. Nižja porabi manj podatkov. Kakovost, izbrana v predvajalniku, še vedno velja.</string>
+    <string name="playback_adaptive_video_cap_sub">Največja velikost slike, ki jo Samodejno uporabi za prilagodljive tokove (TV v živo, prekodiranja strežnika, povezave HLS in DASH). Samo ExoPlayer. Nižja porabi manj podatkov. Kakovost, izbrana v predvajalniku, še vedno velja.</string>
     <string name="playback_adaptive_video_cap_none">Brez omejitve</string>
 </resources>

@@ -2434,6 +2434,6 @@
     <string name="player_video_quality">Якість відео</string>
     <string name="player_video_quality_auto">Автоматично</string>
     <string name="playback_adaptive_video_cap">Обмеження якості трансляції</string>
-    <string name="playback_adaptive_video_cap_sub">Найбільший розмір зображення, який «Автоматично» використовує для телебачення наживо та перекодування на сервері. Нижчий використовує менше даних. Якість, вибрана в програвачі, все одно діє.</string>
+    <string name="playback_adaptive_video_cap_sub">Найбільший розмір зображення, який «Автоматично» використовує для адаптивних потоків (телебачення наживо, перекодування на сервері, посилання HLS і DASH). Лише ExoPlayer. Нижчий використовує менше даних. Якість, вибрана в програвачі, все одно діє.</string>
     <string name="playback_adaptive_video_cap_none">Без обмеження</string>
 </resources>

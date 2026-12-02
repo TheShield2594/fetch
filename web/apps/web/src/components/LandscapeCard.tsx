@@ -1,8 +1,10 @@
 import { DotSpinner } from "./DotSpinner";
-import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, Ellipsis, Play, X } from "lucide-react";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useOptionalToast } from "../hooks/useToast";
+import { rateFromCard, registerCardShortcuts } from "../utils/cardShortcuts";
 import type { CardActionsTitle } from "./CardQuickActions";
 import { Poster } from "./Poster";
 import { openWithTransition } from "../utils/viewTransition";
@@ -94,11 +96,31 @@ export function LandscapeCard({
   const overflow = coarse && dismiss && sheetTitle ? sheetTitle : null;
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  // The card keys the ⌘K palette lists (utils/cardShortcuts): M is this
+  // card's ✓, 1–5 rate its title. There is no watchlist on an Up next card.
+  const toast = useOptionalToast();
+  const keys = useRef({ action, sheetTitle, toast });
+  useEffect(() => {
+    keys.current = { action, sheetTitle, toast };
+  });
+  const rootRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    return registerCardShortcuts(node, {
+      watchlist: null,
+      markWatched: () => keys.current.action?.onClick(),
+      rate: (stars) => {
+        const { sheetTitle: title, toast: t } = keys.current;
+        if (title) void rateFromCard(title, stars, t?.showToast ?? null);
+      },
+    });
+  }, []);
+
   return (
     // Rest, hover (the still eases in and the card lifts), pressed (the card
     // sinks while its body is held) and focus (the inset ring) — the same four
     // states as a poster card. See `.landscape-card` in index.css.
     <div
+      ref={rootRef}
       className={`landscape-card card-pressable relative isolate overflow-hidden rounded-2xl ${className}`.trimEnd()}
       style={{ aspectRatio: "16 / 9", background: "var(--surface)" }}
     >

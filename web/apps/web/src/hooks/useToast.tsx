@@ -391,6 +391,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** The toast, or null outside a provider: for a component that only toasts as a bonus. */
+export function useOptionalToast() {
+  return useContext(ToastContext);
+}
+
 export function useToast() {
   const ctx = useContext(ToastContext);
   if (!ctx) throw new Error("useToast must be used within a ToastProvider");

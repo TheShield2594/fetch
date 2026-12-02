@@ -6,8 +6,7 @@ import { Bookmark, BookmarkCheck, Check, Star } from "lucide-react";
 import { api, OfflineWriteQueuedError, runtimeConfig, type MediaType } from "../api";
 import { type ListMembership, type ListRef, useListMembership } from "../hooks/useListMembership";
 import { useToast } from "../hooks/useToast";
-import { cardRootOf, registerCardShortcuts } from "../utils/cardShortcuts";
-import { STARS_MAX } from "../utils/rating";
+import { cardRootOf, rateFromCard, registerCardShortcuts } from "../utils/cardShortcuts";
 
 // The sheet, the stars and the watch dialog load on first use: drawn on every
 // Shelf card, they would otherwise sit in the app's first load (its bundle
@@ -216,11 +215,7 @@ export function useCardActions(config: CardActionsConfig | null): {
         markWatched: () => shortcutsRef.current.markWatched(),
         rate: (stars) => {
           const current = shortcutsRef.current.title;
-          if (!current) return;
-          void api
-            .setRating(current.imdbId, current.type, stars * 2)
-            .then(() => showToast(`Rated ${current.name} ${stars} out of ${STARS_MAX}`, "success"))
-            .catch((err: unknown) => showToast(userMessage(err, "Couldn't save the rating"), "error"));
+          if (current) void rateFromCard(current, stars, showToast);
         },
       });
     },

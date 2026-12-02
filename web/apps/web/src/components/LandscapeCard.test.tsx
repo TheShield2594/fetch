@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LandscapeCard } from "./LandscapeCard";
+import { installCardShortcuts } from "../utils/cardShortcuts";
 import { ToastProvider } from "../hooks/useToast";
 
 vi.mock("./media-detail/RatingsSection", () => ({ StarRating: () => null }));
@@ -63,5 +64,20 @@ describe("LandscapeCard's Remove", () => {
     const sheet = await screen.findByRole("dialog", { name: "Severance" });
     await userEvent.click(within(sheet).getByRole("button", { name: "Remove from Up next" }));
     expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("LandscapeCard's keys", () => {
+  // The ⌘K palette lists M on a focused card; on Up next it is the card's ✓.
+  it("marks the card watched with M", async () => {
+    pointer(false);
+    const uninstall = installCardShortcuts();
+    const { mark } = renderCard();
+
+    screen.getByRole("button", { name: "Open details for Severance" }).focus();
+    await userEvent.keyboard("m");
+
+    expect(mark).toHaveBeenCalledTimes(1);
+    uninstall();
   });
 });

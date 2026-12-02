@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { handleCardShortcut, registerCardShortcuts } from "./cardShortcuts";
+import { handleCardShortcut, rateFromCard, registerCardShortcuts } from "./cardShortcuts";
+import { api } from "../api";
+
+vi.mock("../api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api")>();
+  return { ...actual, api: { getRating: vi.fn(), setRating: vi.fn(async () => ({})), deleteRating: vi.fn(async () => undefined) } };
+});
 
 /** A card as the app builds one: a root with its `.card-hit` button inside. */
 function card() {
@@ -74,5 +80,31 @@ describe("card shortcuts", () => {
     expect(press(c!, "ArrowRight").handled).toBe(false);
     expect(press(b!, "ArrowLeft").handled).toBe(true);
     expect(document.activeElement).toBe(a);
+  });
+});
+
+describe("rateFromCard", () => {
+  const title = { imdbId: "tt1", type: "movie" as const, name: "Heat" };
+
+  it("saves the stars and offers Undo back to the rating it replaced", async () => {
+    vi.mocked(api.getRating).mockResolvedValue({ rating: { rating: 6 } } as never);
+    const showToast = vi.fn();
+
+    await rateFromCard(title, 4, showToast);
+
+    expect(api.setRating).toHaveBeenCalledWith("tt1", "movie", 8);
+    expect(showToast).toHaveBeenCalledWith("Rated Heat 4 out of 5", "success", expect.anything());
+    showToast.mock.calls[0]![2].action.onAction();
+    expect(api.setRating).toHaveBeenLastCalledWith("tt1", "movie", 6);
+  });
+
+  it("undoes a first rating by clearing it", async () => {
+    vi.mocked(api.getRating).mockResolvedValue({ rating: null } as never);
+    const showToast = vi.fn();
+
+    await rateFromCard(title, 2, showToast);
+    showToast.mock.calls[0]![2].action.onAction();
+
+    expect(api.deleteRating).toHaveBeenCalledWith("movie", "tt1");
   });
 });

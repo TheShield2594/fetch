@@ -1,3 +1,8 @@
+import { api, ApiError, type MediaType } from "../api";
+import type { ShowToast } from "../hooks/useToast";
+import { userMessage } from "./userMessage";
+import { STARS_MAX } from "./rating";
+
 /**
  * Keyboard shortcuts on a focused card: W adds or removes it from the
  * Watchlist, M marks it watched, 1–5 rate it in stars.
@@ -88,4 +93,39 @@ export function handleCardShortcut(event: KeyboardEvent): boolean {
 export function installCardShortcuts(): () => void {
   document.addEventListener("keydown", handleCardShortcut);
   return () => document.removeEventListener("keydown", handleCardShortcut);
+}
+
+/**
+ * Rates a title from a card key, with Undo that puts back exactly what was
+ * there before: the previous rating, or none.
+ */
+export async function rateFromCard(
+  title: { imdbId: string; type: MediaType; name: string },
+  stars: number,
+  showToast: ShowToast | null,
+): Promise<void> {
+  let previous: number | null = null;
+  try {
+    previous = (await api.getRating(title.type, title.imdbId)).rating?.rating ?? null;
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) previous = null;
+  }
+  try {
+    await api.setRating(title.imdbId, title.type, stars * 2);
+  } catch (err) {
+    showToast?.(userMessage(err, "Couldn't save the rating."), "error");
+    return;
+  }
+  showToast?.(`Rated ${title.name} ${stars} out of ${STARS_MAX}`, "success", {
+    action: {
+      label: "Undo",
+      onAction: () => {
+        const undo =
+          previous === null
+            ? api.deleteRating(title.type, title.imdbId)
+            : api.setRating(title.imdbId, title.type, previous);
+        void undo.catch((err: unknown) => showToast?.(userMessage(err, "Couldn't undo the rating."), "error"));
+      },
+    },
+  });
 }

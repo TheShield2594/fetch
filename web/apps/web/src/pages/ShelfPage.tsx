@@ -1027,12 +1027,14 @@ export function ShelfPage() {
                 />
               </div>
               {/* The rail bleeds to the screen edge on a phone (the negative
-                  margin) so its last card doesn't stop a gutter short. */}
+                  margin) so its last card doesn't stop a gutter short. From
+                  `sm` it keeps a few pixels of room each side, so a card's
+                  corners aren't flush on the scroller's clip edge. */}
               {railShown.length > 0 && (
                 <div
                   role="list"
                   aria-label="More to pick up"
-                  className="scrollbar-hide -mx-5 mt-3 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0"
+                  className="scrollbar-hide -mx-5 mt-1.5 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 py-1.5 sm:-mx-1.5 sm:scroll-px-1.5 sm:px-1.5"
                 >
                   {railShown.map((item, index) => (
                     <div role="listitem" key={item.key} className="flex-none">

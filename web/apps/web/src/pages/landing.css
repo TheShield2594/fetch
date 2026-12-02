@@ -278,7 +278,9 @@
 
 .landing-alt-sub {
   font-size: var(--landing-fs-label);
-  color: var(--text-mute);
+  /* Dim rather than mute: on a phone this sits over the room picture, where
+     mute measured 4.0:1. */
+  color: var(--text-dim);
 }
 
 .landing-signin-status {

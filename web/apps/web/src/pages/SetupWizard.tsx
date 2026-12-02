@@ -306,7 +306,7 @@ function AccountStep({
         {/* Not "Welcome to Fetch": the lockup above already says the name,
             and a step's heading is better spent saying what the step wants. */}
         <h1 className={SECTION_TITLE}>{copy.title}</h1>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-mute)" }}>
           {copy.body}
         </p>
       </div>

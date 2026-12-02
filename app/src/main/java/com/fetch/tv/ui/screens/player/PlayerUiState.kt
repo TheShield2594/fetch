@@ -280,6 +280,7 @@ data class PlayerUiState(
 ) {
     val showAudioOverlay: Boolean get() = activeOverlay == PlayerOverlay.AUDIO
     val showSubtitleOverlay: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLES
+    val showQuickTracks: Boolean get() = activeOverlay == PlayerOverlay.QUICK_TRACKS
     val showSubtitleTimingDialog: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLE_TIMING
     val showSubtitleDelayOverlay: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLE_DELAY
     val showSpeedDialog: Boolean get() = activeOverlay == PlayerOverlay.SPEED
@@ -415,6 +416,7 @@ sealed class PlayerEvent {
     data object OnToggleControls : PlayerEvent()
     data object OnShowAudioOverlay : PlayerEvent()
     data object OnShowSubtitleOverlay : PlayerEvent()
+    data object OnShowQuickTracks : PlayerEvent()
     data object OnShowSubtitleTimingDialog : PlayerEvent()
     data object OnDismissSubtitleTimingDialog : PlayerEvent()
     data object OnCaptureSubtitleAutoSyncTime : PlayerEvent()
@@ -560,6 +562,8 @@ enum class PlayerOverlay(
 ) {
     AUDIO,
     SUBTITLES,
+    /** The short audio and subtitles list a long press of OK opens (#772). */
+    QUICK_TRACKS,
     SUBTITLE_TIMING,
     SUBTITLE_DELAY,
     SPEED,

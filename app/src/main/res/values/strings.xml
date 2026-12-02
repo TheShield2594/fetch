@@ -2682,6 +2682,8 @@
     <string name="player_track_commentary">Commentary</string>
     <!-- An audio track this device can't decode, so it can't be picked (#774). -->
     <string name="player_track_unsupported">Not supported</string>
+    <!-- Last row of the quick audio and subtitles sheet: opens the full subtitle panel (#772). -->
+    <string name="player_quick_tracks_more_subtitles">More subtitles</string>
     <string name="player_track_subtitle_fallback">Subtitle %1$d</string>
 
     <!-- Player runtime: error recovery -->

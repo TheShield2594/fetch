@@ -1374,9 +1374,11 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
                     showForcedNarrativeSubtitleWhileOff()
                 }
             }
+            // The Audio panel stays open after a pick, as the Subtitles panel does (#772): one
+            // behaviour for both, and another track can be tried straight away. Back closes it.
             _uiState.update {
                 it.copy(
-                    activeOverlay = it.activeOverlay.closing(PlayerOverlay.AUDIO, PlayerOverlay.SUBTITLE_DELAY, PlayerOverlay.SUBTITLE_TIMING)
+                    activeOverlay = it.activeOverlay.closing(PlayerOverlay.SUBTITLE_DELAY, PlayerOverlay.SUBTITLE_TIMING)
                 )
             }
         }
@@ -1590,6 +1592,10 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
                 )
             }
         }
+        PlayerEvent.OnShowQuickTracks -> {
+            // Over the picture: the controls stay hidden behind the sheet (#772).
+            _uiState.update { it.copy(activeOverlay = PlayerOverlay.QUICK_TRACKS) }
+        }
         PlayerEvent.OnShowSubtitleOverlay -> {
             _uiState.update {
                 it.copy(
@@ -1748,7 +1754,7 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         PlayerEvent.OnDismissTransientOverlay -> {
             _uiState.update {
                 it.copy(
-                    activeOverlay = it.activeOverlay.closing(PlayerOverlay.AUDIO, PlayerOverlay.SUBTITLES, PlayerOverlay.SUBTITLE_TIMING, PlayerOverlay.SPEED, PlayerOverlay.SUBTITLE_DELAY, PlayerOverlay.MORE),
+                    activeOverlay = it.activeOverlay.closing(PlayerOverlay.AUDIO, PlayerOverlay.SUBTITLES, PlayerOverlay.QUICK_TRACKS, PlayerOverlay.SUBTITLE_TIMING, PlayerOverlay.SPEED, PlayerOverlay.SUBTITLE_DELAY, PlayerOverlay.MORE),
                     choiceDialog = null,
                 )
             }

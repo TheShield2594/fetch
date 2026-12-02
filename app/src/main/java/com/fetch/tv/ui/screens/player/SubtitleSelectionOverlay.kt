@@ -621,6 +621,12 @@ private fun SubtitleSelectionOverlaySession(
                         optionEntryLanguageKey = key
                         activeRail = OverlayFocusRail.LANGUAGE
                         activeStyleFocusKey = null
+                        // A language's options show as soon as it is focused, so Right reaches
+                        // them without an OK first (#772). Off still needs OK: focusing it
+                        // mustn't turn subtitles off.
+                        if (key != SubtitleOffLanguageKey && key != selectedLanguageKey) {
+                            selectedLanguageKey = key
+                        }
                     }
                 )
 

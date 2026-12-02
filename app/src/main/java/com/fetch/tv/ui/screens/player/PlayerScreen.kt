@@ -333,6 +333,9 @@ fun PlayerScreen(
     // OK that toggled playback here on key-down: its key-up must not reach the play/pause button
     // that the controls focus meanwhile, which clicks on key-up and would toggle back (#711).
     var playPauseConsumeNextConfirmKeyUp by remember { mutableStateOf(false) }
+    // OK went down with the controls hidden: a tap plays or pauses on release, a long press
+    // opens the quick audio and subtitles sheet instead (#772).
+    var confirmTapPending by remember { mutableStateOf(false) }
     // Up with the controls hidden opens the playback details bar; each press restarts its timer.
     var showPlaybackDetails by remember { mutableStateOf(false) }
     var playbackDetailsPresses by remember { mutableIntStateOf(0) }
@@ -446,7 +449,7 @@ fun PlayerScreen(
             returnToDetailsFromEndPrompt()
         } else if (uiState.error != null) {
             exitPlayerFromError()
-        } else if (uiState.showAudioOverlay || uiState.showSubtitleOverlay) {
+        } else if (uiState.showAudioOverlay || uiState.showSubtitleOverlay || uiState.showQuickTracks) {
             viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay)
         } else if (uiState.showStreamInfoOverlay) {
             dismissStreamInfoOverlay()
@@ -815,6 +818,14 @@ fun PlayerScreen(
                     playPauseConsumeNextConfirmKeyUp = false
                     return@onPreviewKeyEvent true
                 }
+                if (confirmTapPending &&
+                    keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP &&
+                    isConfirmKey(keyEvent.nativeKeyEvent.keyCode)
+                ) {
+                    confirmTapPending = false
+                    viewModel.onEvent(PlayerEvent.OnPlayPause)
+                    return@onPreviewKeyEvent true
+                }
 
                 val postPlayHandlesBack = postPlayRecommendationState.isVisible ||
                     postPlayRecommendationState.isLoadingRecommendation ||
@@ -1067,8 +1078,17 @@ fun PlayerScreen(
                         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                             if (!uiState.showControls) {
                                 if (firstPress) {
-                                    viewModel.onEvent(PlayerEvent.OnPlayPause)
+                                    // Decided on release: a tap plays or pauses (#772).
+                                    confirmTapPending = true
+                                } else if (confirmTapPending &&
+                                    QuickTracksKeyRules.isLongPress(
+                                        repeatCount = keyEvent.nativeKeyEvent.repeatCount,
+                                        flaggedLongPress = keyEvent.nativeKeyEvent.isLongPress
+                                    )
+                                ) {
+                                    confirmTapPending = false
                                     playPauseConsumeNextConfirmKeyUp = true
+                                    viewModel.onEvent(PlayerEvent.OnShowQuickTracks)
                                 }
                                 true
                             } else {
@@ -1941,6 +1961,24 @@ fun PlayerScreen(
                 onClose = { viewModel.onEvent(PlayerEvent.OnDismissQueuePanel) }
             )
         }
+
+        QuickTracksSheet(
+            visible = uiState.showQuickTracks,
+            audioTracks = uiState.serverAudioTracks.ifEmpty { uiState.audioTracks },
+            selectedAudioIndex = uiState.serverAudioTracks.firstOrNull { it.isSelected }?.index ?: uiState.selectedAudioTrackIndex,
+            subtitleTracks = uiState.serverSubtitleTracks.ifEmpty { uiState.subtitleTracks },
+            selectedSubtitleIndex = uiState.serverSubtitleTracks.firstOrNull { it.isSelected }?.index
+                ?: uiState.selectedSubtitleTrackIndex,
+            selectedAddonSubtitle = uiState.selectedAddonSubtitle,
+            onAudioSelected = { viewModel.onEvent(PlayerEvent.OnSelectAudioTrack(it)) },
+            onSubtitleSelected = { viewModel.onEvent(PlayerEvent.OnSelectSubtitleTrack(it)) },
+            onSubtitlesOff = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
+            onMoreSubtitles = { viewModel.onEvent(PlayerEvent.OnShowSubtitleOverlay) },
+            onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(2.6f)
+        )
 
         // Audio track dialog
         AudioSelectionOverlay(

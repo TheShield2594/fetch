@@ -271,3 +271,12 @@ private fun QuickTrackChoice(
         }
     }
 }
+
+/** When a held OK counts as a long press (#772), kept free of Android so it can be tested. */
+internal object QuickTracksKeyRules {
+    /**
+     * The first repeat of a held key arrives after the system's long-press timeout (about half a
+     * second); some remotes flag the long press without repeating.
+     */
+    fun isLongPress(repeatCount: Int, flaggedLongPress: Boolean): Boolean = flaggedLongPress || repeatCount >= 1
+}

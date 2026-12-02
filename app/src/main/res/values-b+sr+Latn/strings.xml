@@ -2687,4 +2687,8 @@
     <string name="kids_hours">%1$d h</string>
     <string name="kids_hours_minutes">%1$d h %2$d min</string>
     <string name="custom_theme_low_contrast">Tekst bi se teško čitao na ovim bojama. Izaberite boje sličnije svetline da biste sačuvali.</string>
+    <string name="stream_badge_qr_instruction_website">Skenirajte ovaj kod da biste upravljali paketima bedževa i rangiranjem strimova na svom Fetch sajtu. Promene stižu na ovaj TV pri sledećoj sinhronizaciji.</string>
+    <string name="stream_badge_qr_use_this_tv">Koristi stranicu ovog TV-a</string>
+    <string name="phone_web_card_on_website_sub">Na vašem Fetch sajtu, za profil koji tamo otvorite</string>
+    <string name="phone_web_on_this_tv_instead">Sajt nije dostupan? Koristite stranice ovog TV-a:</string>
 </resources>

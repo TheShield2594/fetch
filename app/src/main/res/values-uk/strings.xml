@@ -2431,4 +2431,8 @@
     <string name="playback_adaptive_video_cap">Обмеження якості трансляції</string>
     <string name="playback_adaptive_video_cap_sub">Найбільший розмір зображення, який «Автоматично» використовує для адаптивних потоків (телебачення наживо, перекодування на сервері, посилання HLS і DASH). Лише ExoPlayer. Нижчий використовує менше даних. Якість, вибрана в програвачі, все одно діє.</string>
     <string name="playback_adaptive_video_cap_none">Без обмеження</string>
+    <string name="stream_badge_qr_instruction_website">Відскануйте цей код, щоб керувати пакетами значків і ранжуванням потоків на вашому сайті Fetch. Зміни надійдуть на цей телевізор під час наступної синхронізації.</string>
+    <string name="stream_badge_qr_use_this_tv">Натомість використати сторінку цього телевізора</string>
+    <string name="phone_web_card_on_website_sub">На вашому сайті Fetch, для профілю, який ви там відкриєте</string>
+    <string name="phone_web_on_this_tv_instead">Сайт недоступний? Скористайтеся сторінками цього телевізора:</string>
 </resources>

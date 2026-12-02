@@ -2736,4 +2736,8 @@
     <string name="kids_hours">%1$d 小时</string>
     <string name="kids_hours_minutes">%1$d 小时 %2$d 分钟</string>
     <string name="custom_theme_low_contrast">在这些颜色上文字会难以阅读。请选择亮度更接近的颜色后再保存。</string>
+    <string name="stream_badge_qr_instruction_website">扫描此代码，在你的 Fetch 网站上管理徽章包和片源排序。更改会在下次同步时应用到这台电视。</string>
+    <string name="stream_badge_qr_use_this_tv">改用这台电视的页面</string>
+    <string name="phone_web_card_on_website_sub">在你的 Fetch 网站上，适用于你在那里打开的个人资料</string>
+    <string name="phone_web_on_this_tv_instead">无法访问网站？请使用这台电视自己的页面：</string>
 </resources>

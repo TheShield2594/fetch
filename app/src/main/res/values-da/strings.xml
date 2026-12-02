@@ -2417,4 +2417,8 @@
     <string name="playback_adaptive_video_cap">Grænse for streamingkvalitet</string>
     <string name="playback_adaptive_video_cap_sub">Største billedstørrelse, Automatisk bruger til adaptive streams (live-tv, serveromkodning, HLS- og DASH-links). Kun ExoPlayer. Lavere bruger færre data. En kvalitet valgt i afspilleren gælder stadig.</string>
     <string name="playback_adaptive_video_cap_none">Ingen grænse</string>
+    <string name="stream_badge_qr_instruction_website">Scan denne kode for at administrere badgepakker og streamrangering på dit Fetch-websted. Ændringer når frem til dette tv ved næste synkronisering.</string>
+    <string name="stream_badge_qr_use_this_tv">Brug dette tv\'s side i stedet</string>
+    <string name="phone_web_card_on_website_sub">På dit Fetch-websted, for den profil du åbner der</string>
+    <string name="phone_web_on_this_tv_instead">Kan webstedet ikke nås? Brug dette tv\'s egne sider:</string>
 </resources>

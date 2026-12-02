@@ -2377,4 +2377,8 @@
     <string name="playback_adaptive_video_cap">Streaming-Qualitätsgrenze</string>
     <string name="playback_adaptive_video_cap_sub">Höchste Bildgröße, die Automatisch bei adaptiven Streams nutzt (Live-TV, Server-Transkodierungen, HLS- und DASH-Links). Nur ExoPlayer. Niedriger verbraucht weniger Daten. Eine im Player gewählte Qualität gilt trotzdem.</string>
     <string name="playback_adaptive_video_cap_none">Keine Grenze</string>
+    <string name="stream_badge_qr_instruction_website">Scanne diesen Code, um Badge-Pakete und das Stream-Ranking auf deiner Fetch-Website zu verwalten. Änderungen erreichen diesen Fernseher bei der nächsten Synchronisierung.</string>
+    <string name="stream_badge_qr_use_this_tv">Stattdessen die Seite dieses Fernsehers verwenden</string>
+    <string name="phone_web_card_on_website_sub">Auf deiner Fetch-Website, für das Profil, das du dort öffnest</string>
+    <string name="phone_web_on_this_tv_instead">Website nicht erreichbar? Nutze die eigenen Seiten dieses Fernsehers:</string>
 </resources>

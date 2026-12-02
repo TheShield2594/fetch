@@ -2606,4 +2606,8 @@
     <string name="kids_hours">%1$d ساعة</string>
     <string name="kids_hours_minutes">%1$d ساعة %2$d دقيقة</string>
     <string name="custom_theme_low_contrast">سيصعب قراءة النص على هذه الألوان. اختر ألوانًا متقاربة في السطوع لتتمكن من الحفظ.</string>
+    <string name="stream_badge_qr_instruction_website">امسح هذا الرمز لإدارة حزم الشارات وترتيب البث على موقع Fetch الخاص بك. تصل التغييرات إلى هذا التلفاز عند المزامنة التالية.</string>
+    <string name="stream_badge_qr_use_this_tv">استخدم صفحة هذا التلفاز بدلاً من ذلك</string>
+    <string name="phone_web_card_on_website_sub">على موقع Fetch الخاص بك، للملف الشخصي الذي تفتحه هناك</string>
+    <string name="phone_web_on_this_tv_instead">تعذّر الوصول إلى الموقع؟ استخدم صفحات هذا التلفاز:</string>
 </resources>

@@ -2878,4 +2878,8 @@
     <string name="kids_hours">%1$d h</string>
     <string name="kids_hours_minutes">%1$d h %2$d min</string>
     <string name="custom_theme_low_contrast">Le texte serait difficile à lire sur ces couleurs. Choisissez des couleurs de luminosité plus proche pour enregistrer.</string>
+    <string name="stream_badge_qr_instruction_website">Scannez ce code pour gérer les packs de badges et le classement des flux sur votre site Fetch. Les modifications arrivent sur ce téléviseur à la prochaine synchronisation.</string>
+    <string name="stream_badge_qr_use_this_tv">Utiliser plutôt la page de ce téléviseur</string>
+    <string name="phone_web_card_on_website_sub">Sur votre site Fetch, pour le profil que vous y ouvrez</string>
+    <string name="phone_web_on_this_tv_instead">Site inaccessible ? Utilisez les pages de ce téléviseur :</string>
 </resources>

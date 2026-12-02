@@ -2418,4 +2418,8 @@
     <string name="playback_adaptive_video_cap">Ограничение на качеството при стрийминг</string>
     <string name="playback_adaptive_video_cap_sub">Най-голям размер на картината, който Автоматично използва за адаптивни потоци (телевизия на живо, прекодиране от сървър, HLS и DASH връзки). Само ExoPlayer. По-ниското използва по-малко данни. Качество, избрано в плейъра, пак се прилага.</string>
     <string name="playback_adaptive_video_cap_none">Без ограничение</string>
+    <string name="stream_badge_qr_instruction_website">Сканирайте този код, за да управлявате пакетите със значки и класирането на потоците в уебсайта на Fetch. Промените стигат до този телевизор при следващата синхронизация.</string>
+    <string name="stream_badge_qr_use_this_tv">Използвай страницата на този телевизор</string>
+    <string name="phone_web_card_on_website_sub">В уебсайта на Fetch, за профила, който отворите там</string>
+    <string name="phone_web_on_this_tv_instead">Уебсайтът не е достъпен? Използвайте страниците на този телевизор:</string>
 </resources>

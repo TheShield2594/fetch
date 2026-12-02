@@ -2408,4 +2408,8 @@
     <string name="playback_adaptive_video_cap">ストリーミング画質の上限</string>
     <string name="playback_adaptive_video_cap_sub">アダプティブストリーム（ライブTV、サーバーのトランスコード、HLS・DASHリンク）で「自動」が使う最大の画像サイズ。ExoPlayerのみ。低いほど通信量が減ります。プレーヤーで選んだ画質はそのまま使われます。</string>
     <string name="playback_adaptive_video_cap_none">上限なし</string>
+    <string name="stream_badge_qr_instruction_website">このコードをスキャンして、Fetch ウェブサイトでバッジパックとストリームのランキングを管理します。変更は次回の同期でこのテレビに反映されます。</string>
+    <string name="stream_badge_qr_use_this_tv">代わりにこのテレビのページを使う</string>
+    <string name="phone_web_card_on_website_sub">Fetch ウェブサイトで、そこで開いているプロフィールに適用</string>
+    <string name="phone_web_on_this_tv_instead">ウェブサイトに接続できない場合は、このテレビのページを使えます:</string>
 </resources>

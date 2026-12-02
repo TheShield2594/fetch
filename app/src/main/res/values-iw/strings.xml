@@ -2876,4 +2876,8 @@
     <string name="kids_hours">%1$d שע׳</string>
     <string name="kids_hours_minutes">%1$d שע׳ %2$d דק׳</string>
     <string name="custom_theme_low_contrast">יהיה קשה לקרוא טקסט על הצבעים האלה. כדי לשמור, בחרו צבעים עם בהירות דומה יותר.</string>
+    <string name="stream_badge_qr_instruction_website">סרקו את הקוד כדי לנהל חבילות תגים ודירוג זרמים באתר Fetch שלכם. השינויים יגיעו לטלוויזיה הזו בסנכרון הבא.</string>
+    <string name="stream_badge_qr_use_this_tv">להשתמש בדף של הטלוויזיה הזו במקום</string>
+    <string name="phone_web_card_on_website_sub">באתר Fetch שלכם, לפרופיל שתפתחו שם</string>
+    <string name="phone_web_on_this_tv_instead">האתר לא זמין? השתמשו בדפים של הטלוויזיה הזו:</string>
 </resources>

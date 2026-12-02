@@ -2432,4 +2432,8 @@
     <string name="playback_adaptive_video_cap">Batas kualitas streaming</string>
     <string name="playback_adaptive_video_cap_sub">Ukuran gambar tertinggi yang dipakai Otomatis untuk stream adaptif (TV langsung, transkode server, tautan HLS dan DASH). Hanya ExoPlayer. Lebih rendah memakai lebih sedikit data. Kualitas yang dipilih di pemutar tetap berlaku.</string>
     <string name="playback_adaptive_video_cap_none">Tanpa batas</string>
+    <string name="stream_badge_qr_instruction_website">Pindai kode ini untuk mengelola paket lencana dan peringkat stream di situs web Fetch Anda. Perubahan sampai ke TV ini pada sinkronisasi berikutnya.</string>
+    <string name="stream_badge_qr_use_this_tv">Gunakan halaman TV ini saja</string>
+    <string name="phone_web_card_on_website_sub">Di situs web Fetch Anda, untuk profil yang Anda buka di sana</string>
+    <string name="phone_web_on_this_tv_instead">Situs web tidak terjangkau? Gunakan halaman TV ini sendiri:</string>
 </resources>

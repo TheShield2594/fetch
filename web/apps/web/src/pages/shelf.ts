@@ -402,23 +402,6 @@ export function countByKind(entries: ShelfEntry[]): Record<ShelfFilter, number> 
 export const applyShelfFilter = (entries: ShelfEntry[], filter: ShelfFilter): ShelfEntry[] =>
   filter === "all" ? entries : entries.filter((entry) => entry.kind === filter);
 
-/**
- * The line under the page title: what is on the shelf, and how recently any of
- * it moved.
- *
- * "2 kinds" counts the kinds actually present, not the two the app supports —
- * a library with no films says "1 kind", because the second is a claim about
- * this shelf rather than about the schema.
- */
-export function shelfSummary(entries: ShelfEntry[], lastActivity: string | null): string {
-  const kinds = new Set(entries.map((entry) => entry.kind)).size;
-  return metaLine(
-    `${entries.length} ${entries.length === 1 ? "title" : "titles"}`,
-    kinds > 0 ? `${kinds} ${kinds === 1 ? "kind" : "kinds"}` : null,
-    lastActivity
-  );
-}
-
 /* ─── The Library's sort ─────────────────────────────────── */
 
 export type ShelfSort = "added" | "title" | "year" | "rating";

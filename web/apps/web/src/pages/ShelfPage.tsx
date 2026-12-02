@@ -47,7 +47,6 @@ import {
   ratingKey,
   shelfEntryFromPlayback,
   shelfEntryFromSeriesProgress,
-  shelfSummary,
   sortShelf,
   SHELF_FILTERS,
   SHELF_SORTS,
@@ -337,9 +336,8 @@ export function ShelfPage() {
 
   const [loading, setLoading] = useState(!itemsMeta.hadCachedValue);
   const [error, setError] = useState<string | null>(null);
-  // Whether there is a real answer on screen — from this load or the cache. The
-  // summary line counts what is on the shelf, and before a load has succeeded
-  // "0 titles" is not a count, it is a guess.
+  // Whether there is a real answer on screen — from this load or the cache.
+  // Before a load has succeeded, an empty shelf is not an answer, it is a guess.
   const [loaded, setLoaded] = useState(itemsMeta.hadCachedValue);
   const [playbackBusyId, setPlaybackBusyId] = useState<string | null>(null);
   const loadAbortRef = useRef<AbortController | null>(null);
@@ -846,10 +844,11 @@ export function ShelfPage() {
       { replace: true }
     );
 
-  const summary = shelfSummary(
-    everything,
-    lastEvent ? `Last watched ${timeAgo(lastEvent.watchedAt)}` : null
-  );
+  // Only when anything last moved. It used to lead with "426 titles · 2
+  // kinds": a total of the Library and what is in progress together, which
+  // never matched the Library's own count below it, and "kinds" is the
+  // schema's word. The Library header says how many it holds.
+  const summary = lastEvent ? `Last watched ${timeAgo(lastEvent.watchedAt)}` : null;
 
   /*
    * A failed load with nothing to show is a failure, not an empty shelf.
@@ -885,7 +884,7 @@ export function ShelfPage() {
     <PageFrame>
       <PageHeader
         title="Shelf"
-        summary={loaded && !failedEmpty ? <p className="truncate">{summary}</p> : undefined}
+        summary={loaded && !failedEmpty && summary ? <p className="truncate">{summary}</p> : undefined}
       />
 
       {error && !failedEmpty && <LoadErrorBanner message={error} onRetry={() => void load()} />}

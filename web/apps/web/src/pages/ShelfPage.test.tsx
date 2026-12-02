@@ -316,7 +316,6 @@ describe("ShelfPage", () => {
 
     await screen.findByText("The Long Shore");
     expect(screen.getByRole("button", { name: "Shows, 1 title" })).toBeEnabled();
-    expect(screen.getByText("2 titles · 2 kinds")).toBeInTheDocument();
   });
 
   it("narrows the grid to one kind, and says so in the URL so the view can be linked", async () => {
@@ -447,11 +446,14 @@ describe("ShelfPage", () => {
     );
   });
 
-  it("summarises the shelf in its own terms, counting only the kinds that are on it", async () => {
+  // "2 titles · 1 kind" summed the Library and what is in progress, so it never
+  // matched the Library's count, and "kind" is the schema's word.
+  it("leaves the totals to the Library's own header", async () => {
     getListItems.mockResolvedValue({ items: [item("tt1", "Understudy"), item("tt2", "Nightjar")] });
     renderShelf();
 
-    expect(await screen.findByText("2 titles · 1 kind")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Library/ })).toHaveTextContent("Library 2");
+    expect(screen.queryByText(/\btitles? ·|\bkinds?\b/)).not.toBeInTheDocument();
   });
 
   it("offers somewhere to go rather than an empty grid when nothing is tracked yet", async () => {

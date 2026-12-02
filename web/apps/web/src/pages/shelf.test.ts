@@ -14,7 +14,6 @@ import {
   shelfEntryFromListItem,
   shelfEntryFromPlayback,
   shelfEntryFromSeriesProgress,
-  shelfSummary,
   sortShelf,
 } from "./shelf";
 import { first } from "../test/present";
@@ -253,20 +252,6 @@ describe("countByKind and applyShelfFilter", () => {
   it("narrows to one kind, and `all` narrows to nothing", () => {
     expect(applyShelfFilter(shelf, "show").map((entry) => entry.key)).toEqual(["series:tt2"]);
     expect(applyShelfFilter(shelf, "all")).toHaveLength(2);
-  });
-});
-
-describe("shelfSummary", () => {
-  it("counts the kinds on this shelf, not the kinds the app supports", () => {
-    const shelf = buildShelf([listItem()]);
-
-    expect(shelfSummary(shelf, null)).toBe("1 title · 1 kind");
-  });
-
-  it("appends how recently anything moved, when there is anything to say", () => {
-    const shelf = buildShelf([listItem({ imdbId: "tt1" }), listItem({ imdbId: "tt2", type: "series" })]);
-
-    expect(shelfSummary(shelf, "Last watched 2h ago")).toBe("2 titles · 2 kinds · Last watched 2h ago");
   });
 });
 

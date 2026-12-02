@@ -100,7 +100,7 @@ internal val PlayerSettings.usesExoPlayerEngine: Boolean
         internalPlayerEngine == InternalPlayerEngine.AUTO
 
 internal val PlayerSettings.usesMpvEngine: Boolean
-    get() = internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER ||
+    get() = internalPlayerEngine == InternalPlayerEngine.MPV_PLAYER ||
         internalPlayerEngine == InternalPlayerEngine.AUTO
 
 internal enum class PlaybackDialog {

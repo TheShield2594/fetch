@@ -592,8 +592,17 @@ enum class PlayerPreference {
 
 enum class InternalPlayerEngine {
     EXOPLAYER,
-    MVP_PLAYER,
-    AUTO
+    MPV_PLAYER,
+    AUTO;
+
+    companion object {
+        /**
+         * The engine a stored name stands for. mpv used to be stored as "MVP_PLAYER", the enum's
+         * old misspelt name (#888), so that is still read as [MPV_PLAYER].
+         */
+        fun fromStoredName(name: String): InternalPlayerEngine? =
+            if (name == "MVP_PLAYER") MPV_PLAYER else entries.firstOrNull { it.name == name }
+    }
 }
 
 enum class LibassRenderType {
@@ -1134,9 +1143,9 @@ class PlayerSettingsDataStore @Inject constructor(
                 playerPreference = prefs[playerPreferenceKey]?.let {
                     runCatching { PlayerPreference.valueOf(it) }.getOrDefault(PlayerPreference.INTERNAL)
                 } ?: PlayerPreference.INTERNAL,
-                internalPlayerEngine = prefs[internalPlayerEngineKey]?.let {
-                    runCatching { InternalPlayerEngine.valueOf(it) }.getOrDefault(InternalPlayerEngine.EXOPLAYER)
-                } ?: InternalPlayerEngine.EXOPLAYER,
+                internalPlayerEngine = prefs[internalPlayerEngineKey]
+                    ?.let(InternalPlayerEngine::fromStoredName)
+                    ?: InternalPlayerEngine.EXOPLAYER,
                 autoSwitchInternalPlayerOnError = prefs[autoSwitchInternalPlayerOnErrorKey] ?: false,
                 useLibass = prefs[useLibassKey] ?: true,
                 libassRenderType = prefs[libassRenderTypeKey]?.let {

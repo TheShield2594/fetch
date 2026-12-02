@@ -260,7 +260,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     aspectMode = deviceAspectMode,
                     tunneledSurfaceFill = tunneledSurfaceFill,
                     tunnelingEnabled = playerSettings.effectiveTunnelingEnabled &&
-                            effectiveInternalPlayerEngine != InternalPlayerEngine.MVP_PLAYER
+                            effectiveInternalPlayerEngine != InternalPlayerEngine.MPV_PLAYER
                 )
             }
 
@@ -285,7 +285,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     preflightToken = afrPreflightToken
                 )
             }
-            if (effectiveInternalPlayerEngine == InternalPlayerEngine.MVP_PLAYER) {
+            if (effectiveInternalPlayerEngine == InternalPlayerEngine.MPV_PLAYER) {
                 mpvInitializationInProgress = true
                 try {
                     val awaitedAfr = withTimeoutOrNull(AFR_PREFLIGHT_TOTAL_TIMEOUT_MS) {
@@ -2012,7 +2012,7 @@ private fun PlayerRuntimeController.exoPlayerListener(
                 // Fatal error: stop any next-episode auto-play that may have been
                 // armed by a short placeholder ENDED or residual post-play state.
                 cancelNextEpisodeAutoPlayOnFatalError()
-                val canSwitchToMpvOnFatal = currentInternalPlayerEngine != InternalPlayerEngine.MVP_PLAYER &&
+                val canSwitchToMpvOnFatal = currentInternalPlayerEngine != InternalPlayerEngine.MPV_PLAYER &&
                     (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
                      error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
                      error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
@@ -2098,7 +2098,7 @@ internal suspend fun PlayerRuntimeController.resolveAutoInternalPlayerEngine(): 
                 currentVideoId?.startsWith("mal:") == true ||
                 currentVideoId?.startsWith("anilist:") == true
 
-        if (hasAnimeId) return InternalPlayerEngine.MVP_PLAYER
+        if (hasAnimeId) return InternalPlayerEngine.MPV_PLAYER
 
         metaFetchJob?.let { job ->
             withTimeoutOrNull(3000L) { job.join() }
@@ -2110,7 +2110,7 @@ internal suspend fun PlayerRuntimeController.resolveAutoInternalPlayerEngine(): 
 
         val isAnime = hasAnimeGenre || isAnimationFromJapan
 
-        if (isAnime) InternalPlayerEngine.MVP_PLAYER else InternalPlayerEngine.EXOPLAYER
+        if (isAnime) InternalPlayerEngine.MPV_PLAYER else InternalPlayerEngine.EXOPLAYER
     }
 }
 

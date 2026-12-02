@@ -783,7 +783,7 @@ fun PlayerScreen(
     }
 
     val transparentLetterbox = uiState.transparentLetterbox &&
-        uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER
+        uiState.internalPlayerEngine != InternalPlayerEngine.MPV_PLAYER
     DisposableEffect(transparentLetterbox) {
         if (!transparentLetterbox) {
             return@DisposableEffect onDispose {}
@@ -1344,7 +1344,7 @@ fun PlayerScreen(
                     seekVisible = seekOverlayVisible,
                     seekClearancePx = seekClearancePx
                 )
-                if (uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER) {
+                if (uiState.internalPlayerEngine == InternalPlayerEngine.MPV_PLAYER) {
                     MpvPlayerSurface(
                         viewModel = viewModel,
                         isPlaying = uiState.isPlaying,
@@ -1501,11 +1501,11 @@ fun PlayerScreen(
             ErrorOverlay(
                 display = playerErrorDisplay(uiState.error!!, uiState.currentErrorKind()),
                 showSwitchToMpvAction = (uiState.showSwitchToMpvErrorAction &&
-                    uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER) ||
+                    uiState.internalPlayerEngine != InternalPlayerEngine.MPV_PLAYER) ||
                     (uiState.showSwitchToExoPlayerErrorAction &&
-                        uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER),
+                        uiState.internalPlayerEngine == InternalPlayerEngine.MPV_PLAYER),
                 switchEngineLabel = stringResource(
-                    if (uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER) {
+                    if (uiState.internalPlayerEngine == InternalPlayerEngine.MPV_PLAYER) {
                         R.string.player_switch_to_exoplayer
                     } else {
                         R.string.player_switch_to_mpv
@@ -1513,7 +1513,7 @@ fun PlayerScreen(
                 ),
                 onSwitchToMpv = {
                     viewModel.onEvent(
-                        if (uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER) {
+                        if (uiState.internalPlayerEngine == InternalPlayerEngine.MPV_PLAYER) {
                             PlayerEvent.OnSwitchToExoPlayer
                         } else {
                             PlayerEvent.OnSwitchToMpvPlayer
@@ -2028,7 +2028,7 @@ fun PlayerScreen(
             onRetryAddonSubtitles = { viewModel.onEvent(PlayerEvent.OnRetryAddonSubtitles) },
             loadingAddonSubtitleUrl = uiState.loadingAddonSubtitleUrl,
             useLibass = uiState.useLibass,
-            isUsingMpv = uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER,
+            isUsingMpv = uiState.internalPlayerEngine == InternalPlayerEngine.MPV_PLAYER,
             assAddonSubtitleUrls = uiState.assAddonSubtitleUrls,
             onInternalTrackSelected = { viewModel.onEvent(PlayerEvent.OnSelectSubtitleTrack(it)) },
             onAddonSubtitleSelected = { viewModel.onEvent(PlayerEvent.OnSelectAddonSubtitle(it)) },

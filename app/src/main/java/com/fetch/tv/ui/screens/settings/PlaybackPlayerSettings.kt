@@ -257,7 +257,7 @@ private fun playerPreferenceLabel(preference: PlayerPreference): String = when (
 @Composable
 private fun internalEngineLabel(engine: InternalPlayerEngine): String = when (engine) {
     InternalPlayerEngine.EXOPLAYER -> stringResource(R.string.playback_engine_exoplayer)
-    InternalPlayerEngine.MVP_PLAYER -> stringResource(R.string.playback_engine_mvplayer)
+    InternalPlayerEngine.MPV_PLAYER -> stringResource(R.string.playback_engine_mvplayer)
     InternalPlayerEngine.AUTO -> stringResource(R.string.playback_player_auto)
 }
 
@@ -297,7 +297,7 @@ internal fun InternalPlayerEngineDialog(
             stringResource(R.string.playback_engine_exoplayer_desc)
         ),
         SettingsPickerOption(
-            InternalPlayerEngine.MVP_PLAYER,
+            InternalPlayerEngine.MPV_PLAYER,
             stringResource(R.string.playback_engine_mvplayer),
             stringResource(R.string.playback_engine_mvplayer_desc)
         ),

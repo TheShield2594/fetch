@@ -18,9 +18,9 @@ internal fun PlayerRuntimeController.maybeAutoSwitchInternalPlayerOnStartupError
     if (!isStartupPhaseForEngineFailover()) return false
 
     val targetEngine = when (currentInternalPlayerEngine) {
-        InternalPlayerEngine.EXOPLAYER -> InternalPlayerEngine.MVP_PLAYER
-        InternalPlayerEngine.MVP_PLAYER -> InternalPlayerEngine.EXOPLAYER
-        InternalPlayerEngine.AUTO -> if (mpvView != null) InternalPlayerEngine.EXOPLAYER else InternalPlayerEngine.MVP_PLAYER
+        InternalPlayerEngine.EXOPLAYER -> InternalPlayerEngine.MPV_PLAYER
+        InternalPlayerEngine.MPV_PLAYER -> InternalPlayerEngine.EXOPLAYER
+        InternalPlayerEngine.AUTO -> if (mpvView != null) InternalPlayerEngine.EXOPLAYER else InternalPlayerEngine.MPV_PLAYER
     }
     rememberCurrentTrackPreferenceForEngineSwitch()
     Log.w(PlayerRuntimeController.TAG, "Startup playback error; auto-switching engine: $detailedError")
@@ -39,7 +39,7 @@ internal fun PlayerRuntimeController.maybeAutoSwitchInternalPlayerOnStartupError
         )
     }
 
-    val switchingToMpv = targetEngine == InternalPlayerEngine.MVP_PLAYER
+    val switchingToMpv = targetEngine == InternalPlayerEngine.MPV_PLAYER
     pendingMpvHardRestartOnNextAttach = switchingToMpv
     runtimeInternalPlayerEngineOverrideIsManual = false
     releasePlayer(flushPlaybackState = false)
@@ -92,7 +92,7 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(targetEngine: 
         )
     }
 
-    val switchingToMpv = targetEngine == InternalPlayerEngine.MVP_PLAYER
+    val switchingToMpv = targetEngine == InternalPlayerEngine.MPV_PLAYER
     pendingMpvHardRestartOnNextAttach = switchingToMpv
 
     runtimeInternalPlayerEngineOverrideIsManual = true
@@ -115,9 +115,9 @@ internal fun PlayerRuntimeController.switchInternalPlayerEngineManually() {
     if (currentStreamUrl.isBlank()) return
 
     val targetEngine = when (currentInternalPlayerEngine) {
-        InternalPlayerEngine.EXOPLAYER -> InternalPlayerEngine.MVP_PLAYER
-        InternalPlayerEngine.MVP_PLAYER -> InternalPlayerEngine.EXOPLAYER
-        InternalPlayerEngine.AUTO -> if (mpvView != null) InternalPlayerEngine.EXOPLAYER else InternalPlayerEngine.MVP_PLAYER
+        InternalPlayerEngine.EXOPLAYER -> InternalPlayerEngine.MPV_PLAYER
+        InternalPlayerEngine.MPV_PLAYER -> InternalPlayerEngine.EXOPLAYER
+        InternalPlayerEngine.AUTO -> if (mpvView != null) InternalPlayerEngine.EXOPLAYER else InternalPlayerEngine.MPV_PLAYER
     }
     switchToInternalPlayerEngine(targetEngine)
 }
@@ -131,7 +131,7 @@ private fun PlayerRuntimeController.isStartupPhaseForEngineFailover(): Boolean {
 private fun PlayerRuntimeController.targetEngineLabel(targetEngine: InternalPlayerEngine): String {
     return when (targetEngine) {
         InternalPlayerEngine.EXOPLAYER -> context.getString(R.string.playback_engine_exoplayer)
-        InternalPlayerEngine.MVP_PLAYER -> context.getString(R.string.playback_engine_mvplayer)
+        InternalPlayerEngine.MPV_PLAYER -> context.getString(R.string.playback_engine_mvplayer)
         InternalPlayerEngine.AUTO -> context.getString(R.string.playback_player_auto)
     }
 }
@@ -174,7 +174,7 @@ private fun PlayerRuntimeController.captureCurrentAudioSelectionForEngineSwitch(
     state: PlayerUiState,
     sourceEngine: InternalPlayerEngine
 ): PlayerRuntimeController.RememberedTrackSelection? {
-    val mpvSelected = if (sourceEngine == InternalPlayerEngine.MVP_PLAYER) {
+    val mpvSelected = if (sourceEngine == InternalPlayerEngine.MPV_PLAYER) {
         mpvView?.readTrackSnapshot()?.audioTracks?.firstOrNull { it.isSelected }
     } else {
         null
@@ -232,8 +232,8 @@ private fun PlayerRuntimeController.captureCurrentSubtitleSelectionForEngineSwit
         val languageIndexHint: Int?
     )
 
-    val mpvSnapshot = if (sourceEngine == InternalPlayerEngine.MVP_PLAYER) mpvView?.readTrackSnapshot() else null
-    if (sourceEngine == InternalPlayerEngine.MVP_PLAYER) {
+    val mpvSnapshot = if (sourceEngine == InternalPlayerEngine.MPV_PLAYER) mpvView?.readTrackSnapshot() else null
+    if (sourceEngine == InternalPlayerEngine.MPV_PLAYER) {
         val mpvSelectedSubtitle = mpvSnapshot?.subtitleTracks?.firstOrNull { it.isSelected }
         if (mpvSelectedSubtitle != null) {
             if (mpvSelectedSubtitle.isExternal) {

@@ -123,7 +123,7 @@ class PlaybackSettingsOrganizationTest {
 
     @Test
     fun bufferSectionIsHiddenForLibmpvOnly() {
-        setSections(PlayerSettings(internalPlayerEngine = InternalPlayerEngine.MVP_PLAYER))
+        setSections(PlayerSettings(internalPlayerEngine = InternalPlayerEngine.MPV_PLAYER))
 
         composeRule.onAllNodes(hasTestTag(PlaybackSettingsTestTags.section(PlaybackSection.BUFFER_NETWORK)))
             .assertCountEquals(0)

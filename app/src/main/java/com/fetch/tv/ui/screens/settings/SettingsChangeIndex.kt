@@ -95,7 +95,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(streams, R.string.ranking_excluded_keywords) { it.streamRankingRules.excludedKeywords })
     add(rule(streams, R.string.ranking_required_languages) { it.streamRankingRules.requiredLanguages })
 
-    val upNext = SettingsCategory.PLAYBACK_STREAMS
+    val upNext = SettingsCategory.PLAYBACK_UP_NEXT
     add(rule(upNext, R.string.autoplay_next_episode) { it.streamAutoPlayNextEpisodeEnabled })
     add(rule(upNext, R.string.autoplay_next_episode_fallback) { it.streamAutoPlayNextEpisodeFallbackEnabled })
     add(rule(upNext, R.string.autoplay_countdown_title) { it.autoPlayCountdownSeconds })
@@ -109,14 +109,14 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(upNext, R.string.autoplay_post_play_recommendations) { it.postPlayRecommendationsEnabled })
     add(rule(upNext, R.string.autoplay_post_play_movie_threshold) { it.postPlayMovieThresholdPercent })
 
-    val skip = SettingsCategory.PLAYBACK_PLAYER
+    val skip = SettingsCategory.PLAYBACK_SKIP
     add(rule(skip, R.string.playback_skip_intro) { it.skipIntroEnabled })
     add(rule(skip, R.string.auto_skip_intro) { AutoSkipSegmentType.INTRO in it.autoSkipSegmentTypes })
     add(rule(skip, R.string.auto_skip_recap) { AutoSkipSegmentType.RECAP in it.autoSkipSegmentTypes })
     add(rule(skip, R.string.auto_skip_outro) { AutoSkipSegmentType.OUTRO in it.autoSkipSegmentTypes })
     add(rule(skip, R.string.auto_skip_movie_credits) { AutoSkipSegmentType.MOVIE_CREDITS in it.autoSkipSegmentTypes })
 
-    val ui = SettingsCategory.PLAYBACK_VIDEO
+    val ui = SettingsCategory.PLAYBACK_PLAYER
     add(rule(ui, R.string.playback_loading_overlay) { it.loadingOverlayEnabled })
     add(rule(ui, R.string.playback_show_loading_status) { it.showPlayerLoadingStatus })
     add(rule(ui, R.string.playback_pause_overlay) { it.pauseOverlayEnabled })
@@ -129,7 +129,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(ui, R.string.playback_pause_overlay_delay) { it.pauseOverlayDelaySeconds })
     add(rule(ui, R.string.playback_parental_guide) { it.parentalGuideEnabled })
 
-    val audio = SettingsCategory.PLAYBACK_AUDIO_SUBTITLES
+    val audio = SettingsCategory.PLAYBACK_AUDIO
     add(rule(audio, R.string.audio_preferred_lang) { it.preferredAudioLanguage })
     add(rule(audio, R.string.audio_secondary_lang) { it.secondaryPreferredAudioLanguage })
     add(rule(audio, R.string.audio_skip_silence) { it.skipSilence })
@@ -142,7 +142,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(audio, R.string.audio_tunneled) { it.tunnelingEnabled })
     add(rule(audio, R.string.audio_force_optical_passthrough) { it.forceOpticalPassthrough })
 
-    val subtitles = SettingsCategory.PLAYBACK_AUDIO_SUBTITLES
+    val subtitles = SettingsCategory.PLAYBACK_SUBTITLES
     add(rule(subtitles, R.string.sub_show_subtitles) { it.subtitleStyle.mode })
     add(rule(subtitles, R.string.sub_preferred_lang) {
         it.subtitleStyle.preferredLanguage to it.subtitleStyle.isPreferredLanguageSystemDefault

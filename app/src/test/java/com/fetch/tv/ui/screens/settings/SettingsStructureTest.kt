@@ -92,14 +92,15 @@ class SettingsStructureTest {
     fun `each hub page and child page is one drill-in level below its rail entry`() {
         val advanced = visibleSettingsCategories(true, isEssentialMode = false, isDebugBuild = true, isYouTubeAvailable = true)
 
-        assertEquals(listOf(SettingsCategory.TRACKING), advanced.drillInPathTo(SettingsCategory.TRACKING))
-        assertEquals(listOf(SettingsCategory.ADDONS), advanced.drillInPathTo(SettingsCategory.ADDONS))
-        assertEquals(listOf(SettingsCategory.LAYOUT), advanced.drillInPathTo(SettingsCategory.LAYOUT))
+        assertEquals(listOf(SettingsCategory.TMDB), advanced.drillInPathTo(SettingsCategory.TMDB))
+        assertEquals(listOf(SettingsCategory.MDBLIST), advanced.drillInPathTo(SettingsCategory.MDBLIST))
         assertEquals(listOf(SettingsCategory.ANIME_SKIP), advanced.drillInPathTo(SettingsCategory.ANIME_SKIP))
         assertEquals(listOf(SettingsCategory.DEBUG), advanced.drillInPathTo(SettingsCategory.DEBUG))
         // Pages the rail opens straight away have no levels above them.
         assertEquals(emptyList<SettingsCategory>(), advanced.drillInPathTo(SettingsCategory.APPEARANCE))
         assertEquals(emptyList<SettingsCategory>(), advanced.drillInPathTo(SettingsCategory.PLAYBACK_PLAYER))
+        assertEquals(emptyList<SettingsCategory>(), advanced.drillInPathTo(SettingsCategory.TRACKING))
+        assertEquals(emptyList<SettingsCategory>(), advanced.drillInPathTo(SettingsCategory.LAYOUT))
     }
 
     @Test

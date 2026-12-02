@@ -357,7 +357,6 @@
     <string name="licenses_attributions_libmpv_body">ஆண்ட்ராய்டு இயக்க இயந்திரமாக பயன்படுத்தப்படுகிறது.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">பயன்பாட்டு முறை</string>
     <string name="settings_account">அக்கவுண்ட்</string>
     <string name="settings_tracking_title">டிராக்கிங்</string>
     <string name="settings_profiles">புரொஃபைல்கள்</string>

@@ -47,7 +47,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -93,6 +92,8 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.fetch.tv.BuildConfig
 import com.fetch.tv.core.build.AppFeaturePolicy
 import com.fetch.tv.R
+import com.fetch.tv.domain.settings.SettingsCatalogRow
+import com.fetch.tv.domain.settings.SettingsGroup
 import com.fetch.tv.domain.model.ExperienceMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -151,82 +152,58 @@ private sealed interface ExperienceModeLoadState {
 
 @Composable
 private fun settingsSectionSpec(category: SettingsCategory): SettingsSectionSpec {
-    category.playbackPage?.let { page ->
-        return SettingsSectionSpec(category, stringResource(page.title), page.icon)
-    }
+    val page = category.page
+        ?: return SettingsSectionSpec(category, stringResource(R.string.settings_search_title), Icons.Default.Search)
+    // Names come from the shared catalogue's pages (#899), so they match the desktop app's.
+    val title = stringResource(tvSettingsPageTitles.getValue(page))
+    category.playbackPage?.let { return SettingsSectionSpec(category, title, it.icon) }
     return when (category) {
-        SettingsCategory.SEARCH -> SettingsSectionSpec(category, stringResource(R.string.settings_search_title), Icons.Default.Search)
-        SettingsCategory.ACCOUNT -> SettingsSectionSpec(category, stringResource(R.string.settings_account), Icons.Default.Person)
-        SettingsCategory.PROFILES -> SettingsSectionSpec(category, stringResource(R.string.settings_profiles), Icons.Default.People)
-        SettingsCategory.PHONE -> SettingsSectionSpec(category, stringResource(R.string.phone_hub_title), Icons.Rounded.PhoneAndroid)
-        SettingsCategory.APPEARANCE -> SettingsSectionSpec(category, stringResource(R.string.appearance_title), Icons.Default.Palette)
-        SettingsCategory.LAYOUT -> SettingsSectionSpec(category, stringResource(R.string.settings_layout), Icons.Default.GridView)
-        SettingsCategory.ADDONS -> SettingsSectionSpec(category, stringResource(R.string.addon_title), Icons.Default.Extension)
-        SettingsCategory.CONTENT_DISCOVERY -> SettingsSectionSpec(category, stringResource(R.string.settings_content_discovery), Icons.Default.Explore)
-        SettingsCategory.CUSTOMISE_HOME -> SettingsSectionSpec(category, stringResource(R.string.customise_home_title), Icons.Default.Dashboard)
-        // Essential mode's only playback page, so named for what it holds rather than after its heading.
-        SettingsCategory.PLAYBACK -> SettingsSectionSpec(category, stringResource(R.string.essential_playback_basics), Icons.Rounded.PlayArrow)
-        SettingsCategory.TRACKING -> SettingsSectionSpec(category, stringResource(R.string.settings_tracking_title), Icons.Default.Sync)
-        SettingsCategory.YOUTUBE -> SettingsSectionSpec(category, stringResource(R.string.youtube_name), rawIconRes = R.raw.youtube_logo)
-        SettingsCategory.TMDB -> SettingsSectionSpec(category, "TMDB", rawIconRes = R.raw.mdblist_tmdb)
-        SettingsCategory.MDBLIST -> SettingsSectionSpec(category, stringResource(R.string.mdblist_title), rawIconRes = R.raw.mdblist_logo)
-        SettingsCategory.ANIME_SKIP -> SettingsSectionSpec(category, stringResource(R.string.animeskip_title), Icons.Default.FastForward)
-        SettingsCategory.ADVANCED -> SettingsSectionSpec(category, stringResource(R.string.settings_advanced), Icons.Default.Build)
-        SettingsCategory.ABOUT -> SettingsSectionSpec(category, stringResource(R.string.about_title), Icons.Default.Info)
-        SettingsCategory.DEBUG -> SettingsSectionSpec(category, stringResource(R.string.settings_debug), Icons.Default.BugReport)
-        SettingsCategory.EXPERIENCE -> SettingsSectionSpec(category, stringResource(R.string.settings_experience), Icons.Default.Tune)
-        // Each of these is a playback page, covered above.
+        SettingsCategory.ACCOUNT -> SettingsSectionSpec(category, title, Icons.Default.Person)
+        SettingsCategory.PROFILES -> SettingsSectionSpec(category, title, Icons.Default.People)
+        SettingsCategory.PHONE -> SettingsSectionSpec(category, title, Icons.Rounded.PhoneAndroid)
+        SettingsCategory.APPEARANCE -> SettingsSectionSpec(category, title, Icons.Default.Palette)
+        SettingsCategory.LAYOUT -> SettingsSectionSpec(category, title, Icons.Default.GridView)
+        SettingsCategory.ADDONS -> SettingsSectionSpec(category, title, Icons.Default.Extension)
+        SettingsCategory.MEDIA_SERVERS -> SettingsSectionSpec(category, title, Icons.Default.Explore)
+        SettingsCategory.CUSTOMISE_HOME -> SettingsSectionSpec(category, title, Icons.Default.Dashboard)
+        SettingsCategory.PLAYBACK -> SettingsSectionSpec(category, title, Icons.Rounded.PlayArrow)
+        SettingsCategory.TRACKING -> SettingsSectionSpec(category, title, Icons.Default.Sync)
+        SettingsCategory.YOUTUBE -> SettingsSectionSpec(category, title, rawIconRes = R.raw.youtube_logo)
+        SettingsCategory.TMDB -> SettingsSectionSpec(category, title, rawIconRes = R.raw.mdblist_tmdb)
+        SettingsCategory.MDBLIST -> SettingsSectionSpec(category, title, rawIconRes = R.raw.mdblist_logo)
+        SettingsCategory.ANIME_SKIP -> SettingsSectionSpec(category, title, Icons.Default.FastForward)
+        SettingsCategory.ADVANCED -> SettingsSectionSpec(category, title, Icons.Default.Build)
+        SettingsCategory.ABOUT -> SettingsSectionSpec(category, title, Icons.Default.Info)
+        SettingsCategory.DEBUG -> SettingsSectionSpec(category, title, Icons.Default.BugReport)
+        // Search has no page, and each playback page is covered above.
         else -> error("No rail entry for $category")
     }
 }
 
 /**
- * How the rail names [entry]: as its own page, or, while it stands for a hub of [hubPages], by
- * what they hold together.
+ * How the rail names [entry]: as its own page, or, while it stands for a hub of [hubPages], as the
+ * hub the catalogue names (Metadata).
  */
 @Composable
 private fun settingsRailSpec(entry: SettingsCategory, hubPages: List<SettingsCategory>): SettingsSectionSpec {
     val spec = settingsSectionSpec(entry)
-    if (hubPages.size < 2) return spec
-    return when (entry.hub) {
-        SettingsHub.ADDONS -> spec.copy(title = stringResource(R.string.settings_tabs_addons))
-        SettingsHub.METADATA -> spec.copy(
-            title = stringResource(R.string.settings_tabs_metadata),
-            icon = Icons.Default.Star,
-            rawIconRes = null
-        )
-        SettingsHub.HOME -> spec.copy(title = stringResource(R.string.settings_tabs_home))
-        SettingsHub.ACCOUNTS -> spec.copy(title = stringResource(R.string.settings_tabs_accounts))
-        null -> spec
-    }
+    val hub = entry.hub
+    if (hubPages.size < 2 || hub == null) return spec
+    return spec.copy(title = stringResource(tvSettingsPageTitles.getValue(hub)), icon = Icons.Default.Star, rawIconRes = null)
 }
 
-/** What a hub row says about the page it opens. */
+/** What a hub row, or a row opening a page below its own, says about the page it opens. */
 @Composable
 private fun settingsPageDescription(category: SettingsCategory): String? = when (category) {
-    SettingsCategory.ADDONS -> stringResource(R.string.settings_addons_page_subtitle)
-    SettingsCategory.CONTENT_DISCOVERY -> stringResource(R.string.settings_content_discovery_servers_subtitle)
     SettingsCategory.TMDB -> stringResource(R.string.tmdb_subtitle)
     SettingsCategory.MDBLIST -> stringResource(R.string.mdblist_subtitle)
-    SettingsCategory.CUSTOMISE_HOME -> stringResource(R.string.customise_home_settings_subtitle)
-    SettingsCategory.LAYOUT -> stringResource(R.string.layout_subtitle)
-    SettingsCategory.ACCOUNT -> stringResource(R.string.settings_account_section_subtitle)
-    SettingsCategory.TRACKING -> stringResource(R.string.settings_tracking_description)
-    SettingsCategory.YOUTUBE -> stringResource(R.string.youtube_settings_subtitle)
     SettingsCategory.ANIME_SKIP -> stringResource(R.string.animeskip_subtitle)
     SettingsCategory.DEBUG -> stringResource(R.string.debug_subtitle)
     else -> null
 }
 
 @Composable
-private fun settingsGroupTitle(group: SettingsRailGroup): String = when (group) {
-    SettingsRailGroup.PROFILES -> stringResource(R.string.settings_group_people)
-    SettingsRailGroup.PLAYBACK -> stringResource(R.string.settings_playback)
-    SettingsRailGroup.SOURCES -> stringResource(R.string.sources_title)
-    SettingsRailGroup.HOME -> stringResource(R.string.nav_home)
-    SettingsRailGroup.ACCOUNTS -> stringResource(R.string.settings_group_accounts)
-    SettingsRailGroup.SYSTEM -> stringResource(R.string.settings_group_system)
-}
+private fun settingsGroupTitle(group: SettingsGroup): String = stringResource(tvSettingsGroupTitles.getValue(group))
 
 /** Where Settings › Customise Home's entries lead. */
 data class CustomiseHomeActions(
@@ -295,9 +272,9 @@ internal fun SettingsScreen(
     }
     val searchIndex = remember(isEssentialMode, loadedPlaybackSections) {
         if (isEssentialMode) {
-            essentialSettingsSearchIndex
+            essentialSettingsSearchRows
         } else {
-            settingsSearchIndex.withoutPlaybackSections(PlaybackSection.entries - loadedPlaybackSections.toSet())
+            settingsSearchRows.withoutPlaybackSections(PlaybackSection.entries - loadedPlaybackSections.toSet())
         }
     }
 
@@ -318,6 +295,8 @@ internal fun SettingsScreen(
     // Hoisted so a query typed on the phone hub can be put in the search field.
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchChangedOnly by rememberSaveable { mutableStateOf(false) }
+    // Whether the rail's search field is taking typing, rather than just holding focus.
+    var railSearchEditing by remember { mutableStateOf(false) }
     val changedSettings by changedViewModel.changedSettings.collectAsStateWithLifecycle()
     val phoneSearchQuery by searchViewModel.pendingPhoneQuery.collectAsStateWithLifecycle()
     LaunchedEffect(phoneSearchQuery) {
@@ -642,6 +621,8 @@ internal fun SettingsScreen(
                             // The user moving is the one signal that is unambiguously theirs,
                             // unlike a focus change, which the rail also produces on its own.
                             // Stop a restoration still retrying.
+                            // Typing in the search field keeps its arrows for the text.
+                            if (railSearchEditing) return@onPreviewKeyEvent false
                             if (event.type == KeyEventType.KeyDown && event.key.isDirection()) {
                                 // Retired by number as well as cancelled. The loops check the
                                 // attempt number rather than isActive, so bumping it is what
@@ -684,21 +665,36 @@ internal fun SettingsScreen(
                                     )
                                 }
                             }
-                            SettingsRailButton(
-                                onFocused = {
-                                    val restoringTo = railRestoringCategory
-                                    if (section.category == restoringTo) {
-                                        // Cleared here rather than waiting for the attempt to
-                                        // reach its next suspension point. The attempt is left
-                                        // running: it ends on its own once the request lands, and
-                                        // a directional press stops it early.
-                                        railRestoringCategory = null
-                                        railFocusCategoryName = section.category.name
-                                    } else if (restoringTo == null) {
-                                        railFocusCategoryName = section.category.name
-                                    }
-                                    focusedTabCategory = section.category
-                                },
+                            val onRailItemFocused = {
+                                val restoringTo = railRestoringCategory
+                                if (section.category == restoringTo) {
+                                    // Cleared here rather than waiting for the attempt to
+                                    // reach its next suspension point. The attempt is left
+                                    // running: it ends on its own once the request lands, and
+                                    // a directional press stops it early.
+                                    railRestoringCategory = null
+                                    railFocusCategoryName = section.category.name
+                                } else if (restoringTo == null) {
+                                    railFocusCategoryName = section.category.name
+                                }
+                                focusedTabCategory = section.category
+                            }
+                            // Search leads the rail as a field (#899): its results show in the pane.
+                            if (section.category == SettingsCategory.SEARCH) {
+                                SettingsRailSearchField(
+                                    query = searchQuery,
+                                    onQueryChange = { searchQuery = it },
+                                    onFocused = onRailItemFocused,
+                                    onEditingChange = { railSearchEditing = it },
+                                    onImeAction = {
+                                        rowTarget = null
+                                        onSectionClick(section)
+                                    },
+                                    focusRequester = railFocusRequesters[section.category],
+                                    modifier = Modifier.padding(bottom = FetchTheme.spacing.sm)
+                                )
+                            } else SettingsRailButton(
+                                onFocused = onRailItemFocused,
                                 title = section.title,
                                 icon = section.icon,
                                 rawIconRes = section.rawIconRes,
@@ -786,7 +782,6 @@ internal fun SettingsScreen(
                         visibleCategories = visibleCategories,
                         searchIndex = searchIndex,
                         searchQuery = searchQuery,
-                        onSearchQueryChange = { searchQuery = it },
                         searchChangedOnly = searchChangedOnly,
                         onSearchChangedOnlyChange = { searchChangedOnly = it },
                         changedSettings = changedSettings,
@@ -897,9 +892,8 @@ private fun SettingsPageContent(
     isEssentialMode: Boolean,
     experienceModeViewModel: ExperienceModeSettingsViewModel,
     visibleCategories: List<SettingsCategory>,
-    searchIndex: Map<SettingsCategory, List<Int>>,
+    searchIndex: Map<SettingsCategory, List<SettingsCatalogRow>>,
     searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
     searchChangedOnly: Boolean,
     onSearchChangedOnlyChange: (Boolean) -> Unit,
     changedSettings: Set<SettingsSearchKey>,
@@ -919,10 +913,6 @@ private fun SettingsPageContent(
         return
     }
     when (page) {
-        SettingsCategory.EXPERIENCE -> EssentialAdvancedSettingsContent(
-            experienceModeViewModel = experienceModeViewModel,
-            initialFocusRequester = pageFocusRequester
-        )
         SettingsCategory.PROFILES -> ProfileSettingsContent(
             onManageProfiles = onNavigateToManageProfiles,
             onOpenStats = onNavigateToStats,
@@ -964,7 +954,6 @@ private fun SettingsPageContent(
             visibleCategories = visibleCategories,
             index = searchIndex,
             query = searchQuery,
-            onQueryChange = onSearchQueryChange,
             changedOnly = searchChangedOnly,
             onChangedOnlyChange = onSearchChangedOnlyChange,
             changedSettings = changedSettings,
@@ -1004,7 +993,7 @@ private fun SettingsPageContent(
             onEditFolders = customiseHomeActions.editFolders,
             initialFocusRequester = pageFocusRequester
         )
-        SettingsCategory.CONTENT_DISCOVERY -> ContentDiscoverySettingsContent(
+        SettingsCategory.MEDIA_SERVERS -> ContentDiscoverySettingsContent(
             initialFocusRequester = pageFocusRequester
         )
         SettingsCategory.ACCOUNT -> AccountSettingsInline(

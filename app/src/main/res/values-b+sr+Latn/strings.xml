@@ -401,11 +401,9 @@
     <string name="licenses_attributions_libmpv_body">Koristi se kao Android mehanizam za reprodukciju. Omotač libmpv-android je licenciran pod MIT licencom; mpv/libmpv i prateće komponente zadržavaju svoje izvorne uslove licenciranja.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Korisničko iskustvo</string>
     <string name="settings_account">Nalog</string>
     <string name="settings_profiles">Profili</string>
     <string name="settings_layout">Raspored</string>
-    <string name="settings_content_discovery">Sadržaj i otkrivanje</string>
     <string name="settings_content_discovery_subtitle">Dodaci, katalozi i izvori otkrivanja</string>
     <string name="settings_content_discovery_addons_subtitle">Upravljanje dodacima, redosledom kataloga i fasciklama na Početnoj</string>
     <string name="settings_playback">Reprodukcija</string>

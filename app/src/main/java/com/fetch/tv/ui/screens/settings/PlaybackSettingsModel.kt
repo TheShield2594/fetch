@@ -35,8 +35,8 @@ internal enum class PlaybackSection(
 }
 
 /**
- * The four playback pages advanced mode's rail lists, each holding several [sections] one after
- * another under their own headings.
+ * The Playback group's pages in advanced mode (#899), one per page of the shared catalogue. Each
+ * holds [sections] one after another; a page of one section is headed by the page alone.
  */
 internal enum class PlaybackPage(
     @param:StringRes val title: Int,
@@ -44,30 +44,51 @@ internal enum class PlaybackPage(
     val icon: ImageVector,
     val sections: List<PlaybackSection>
 ) {
-    PLAYER_NETWORK(
-        R.string.playback_page_player,
-        R.string.playback_page_player_desc,
+    PLAYER(
+        R.string.playback_section_player_title,
+        R.string.settings_page_player_desc,
         Icons.Default.SmartDisplay,
-        listOf(PlaybackSection.PLAYER, PlaybackSection.SKIP_SEGMENTS, PlaybackSection.BUFFER_NETWORK)
+        listOf(PlaybackSection.PLAYER, PlaybackSection.PLAYER_INTERFACE, PlaybackSection.BUFFER_NETWORK)
     ),
-    STREAMS_AUTO_PLAY(
-        R.string.playback_page_streams,
-        R.string.playback_page_streams_desc,
+    STREAMS(
+        R.string.layout_section_streams,
+        R.string.playback_section_stream_selection_desc,
         Icons.AutoMirrored.Filled.PlaylistPlay,
-        listOf(PlaybackSection.STREAM_SELECTION, PlaybackSection.UP_NEXT)
+        listOf(PlaybackSection.STREAM_SELECTION)
     ),
-    AUDIO_SUBTITLES(
-        R.string.playback_page_audio_subtitles,
-        R.string.playback_page_audio_subtitles_desc,
+    UP_NEXT(
+        R.string.playback_section_up_next,
+        R.string.playback_section_up_next_desc,
+        Icons.Default.QueuePlayNext,
+        listOf(PlaybackSection.UP_NEXT)
+    ),
+    AUDIO(
+        R.string.audio_section,
+        R.string.playback_section_audio_only_desc,
+        Icons.AutoMirrored.Filled.VolumeUp,
+        listOf(PlaybackSection.AUDIO)
+    ),
+    SUBTITLES(
+        R.string.playback_section_subtitles,
+        R.string.playback_section_subtitles_desc,
         Icons.Default.Subtitles,
-        listOf(PlaybackSection.AUDIO, PlaybackSection.SUBTITLES)
+        listOf(PlaybackSection.SUBTITLES)
     ),
-    VIDEO_DISPLAY(
-        R.string.playback_page_video,
-        R.string.playback_page_video_desc,
+    VIDEO(
+        R.string.video_section,
+        R.string.playback_section_video_desc,
         Icons.Default.VideoSettings,
-        listOf(PlaybackSection.VIDEO, PlaybackSection.PLAYER_INTERFACE)
-    )
+        listOf(PlaybackSection.VIDEO)
+    ),
+    SKIP_SEGMENTS(
+        R.string.playback_section_skip,
+        R.string.playback_section_skip_desc,
+        Icons.Default.FastForward,
+        listOf(PlaybackSection.SKIP_SEGMENTS)
+    );
+
+    /** Whether each section is headed on the page: only when there are several to tell apart. */
+    val headsSections: Boolean get() = sections.size > 1
 }
 
 internal fun visiblePlaybackSections(settings: PlayerSettings): List<PlaybackSection> =

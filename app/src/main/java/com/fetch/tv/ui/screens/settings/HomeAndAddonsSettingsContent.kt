@@ -60,7 +60,7 @@ internal fun CustomiseHomeSettingsContent(
     initialFocusRequester: FocusRequester?
 ) {
     SettingsPage(
-        title = stringResource(R.string.customise_home_title),
+        title = stringResource(R.string.nav_home),
         subtitle = stringResource(R.string.customise_home_settings_subtitle)
     ) {
         SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {

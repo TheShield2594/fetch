@@ -364,7 +364,6 @@
     <string name="licenses_attributions_libmpv_body">Používaný ako Android engine prehrávania. Wrapper libmpv-android je licencovaný pod MIT licenciou; mpv/libmpv a pribalené natívne komponenty si zachovávajú svoje upstream licenčné podmienky.</string>
 
     
-    <string name="settings_experience">Skúsenosť</string>
     <string name="settings_account">Účet</string>
     <string name="settings_profiles">Profily</string>
     <string name="settings_layout">Rozloženie</string>
@@ -1809,7 +1808,6 @@
 
 <string name="hero_synopsis_read_more">Čítať viac</string>
 <string name="hero_synopsis_dismiss_hint">Stlačiť Späť na zatvorenie</string>
-<string name="settings_content_discovery">Obsah a objavovanie</string>
 <string name="settings_content_discovery_subtitle">Doplnky, katalógy a zdroje objavovania</string>
 <string name="settings_content_discovery_addons_subtitle">Spravovať doplnky, poradie katalógu a domovské priečinky</string>
 <string name="external_auto_next_loading">Načítavanie ďalšej epizódy…</string>

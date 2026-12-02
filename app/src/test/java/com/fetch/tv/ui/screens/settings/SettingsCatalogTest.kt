@@ -1,5 +1,9 @@
 package com.fetch.tv.ui.screens.settings
 
+import com.fetch.tv.domain.settings.SettingsCatalog
+import com.fetch.tv.domain.settings.SettingsGroup
+import com.fetch.tv.domain.settings.SettingsPageId
+import com.fetch.tv.domain.settings.SettingsPlatform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,23 +24,26 @@ class SettingsCatalogTest {
                 SettingsCategory.SEARCH,
                 SettingsCategory.PROFILES,
                 SettingsCategory.PLAYBACK_PLAYER,
-                SettingsCategory.ANIME_SKIP,
                 SettingsCategory.PLAYBACK_STREAMS,
-                SettingsCategory.PLAYBACK_AUDIO_SUBTITLES,
+                SettingsCategory.PLAYBACK_UP_NEXT,
+                SettingsCategory.PLAYBACK_AUDIO,
+                SettingsCategory.PLAYBACK_SUBTITLES,
                 SettingsCategory.PLAYBACK_VIDEO,
+                SettingsCategory.PLAYBACK_SKIP,
+                SettingsCategory.ANIME_SKIP,
                 SettingsCategory.ADDONS,
-                SettingsCategory.CONTENT_DISCOVERY,
+                SettingsCategory.MEDIA_SERVERS,
                 SettingsCategory.TMDB,
                 SettingsCategory.MDBLIST,
                 SettingsCategory.CUSTOMISE_HOME,
-                SettingsCategory.APPEARANCE,
                 SettingsCategory.LAYOUT,
+                SettingsCategory.APPEARANCE,
                 SettingsCategory.ACCOUNT,
                 SettingsCategory.TRACKING,
                 SettingsCategory.PHONE,
                 SettingsCategory.ADVANCED,
-                SettingsCategory.ABOUT,
-                SettingsCategory.DEBUG
+                SettingsCategory.DEBUG,
+                SettingsCategory.ABOUT
             ),
             categories
         )
@@ -64,13 +71,6 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `experience never appears in the rail`() {
-        allCombinations().forEach { categories ->
-            assertFalse(SettingsCategory.EXPERIENCE in categories)
-        }
-    }
-
-    @Test
     fun `about is the last regular category`() {
         allCombinations().forEach { categories ->
             val withoutDebug = categories - SettingsCategory.DEBUG
@@ -81,7 +81,7 @@ class SettingsCatalogTest {
     @Test
     fun `each group is contiguous in every configuration`() {
         allCombinations().forEach { categories ->
-            val groupRuns = categories.mapNotNull { it.group }.fold(mutableListOf<SettingsRailGroup>()) { runs, group ->
+            val groupRuns = categories.mapNotNull { it.group }.fold(mutableListOf<SettingsGroup>()) { runs, group ->
                 if (runs.lastOrNull() != group) runs.add(group)
                 runs
             }
@@ -93,12 +93,12 @@ class SettingsCatalogTest {
     fun `there are six categories, in the design's order`() {
         assertEquals(
             listOf(
-                SettingsRailGroup.PROFILES,
-                SettingsRailGroup.PLAYBACK,
-                SettingsRailGroup.SOURCES,
-                SettingsRailGroup.HOME,
-                SettingsRailGroup.ACCOUNTS,
-                SettingsRailGroup.SYSTEM
+                SettingsGroup.PEOPLE,
+                SettingsGroup.PLAYBACK,
+                SettingsGroup.SOURCES,
+                SettingsGroup.HOME,
+                SettingsGroup.ACCOUNTS,
+                SettingsGroup.SYSTEM
             ),
             SettingsCategory.entries.mapNotNull { it.group }.distinct()
         )
@@ -159,18 +159,18 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `advanced mode has the four playback pages, essential mode one`() {
+    fun `advanced mode has the seven playback pages, essential mode one`() {
         val advanced = visibleSettingsCategories(true, isEssentialMode = false, isDebugBuild = false)
         val essential = visibleSettingsCategories(true, isEssentialMode = true, isDebugBuild = false)
 
         assertEquals(
             PlaybackPage.entries,
-            advanced.filter { it.group == SettingsRailGroup.PLAYBACK }.mapNotNull { it.playbackPage }
+            advanced.filter { it.group == SettingsGroup.PLAYBACK }.mapNotNull { it.playbackPage }
         )
         assertFalse(SettingsCategory.PLAYBACK in advanced)
         assertEquals(
             listOf(SettingsCategory.PLAYBACK),
-            essential.filter { it.group == SettingsRailGroup.PLAYBACK }
+            essential.filter { it.group == SettingsGroup.PLAYBACK }
         )
     }
 
@@ -184,7 +184,7 @@ class SettingsCatalogTest {
         )
 
         assertEquals(
-            listOf(PlaybackPage.PLAYER_NETWORK, PlaybackPage.AUDIO_SUBTITLES),
+            listOf(PlaybackPage.PLAYER, PlaybackPage.AUDIO),
             categories.mapNotNull { it.playbackPage }
         )
         // Hiding Buffer & network alone leaves every page.
@@ -212,7 +212,7 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `advanced mode has at most 14 rail entries, debug builds included`() {
+    fun `advanced mode's rail is the catalogue's page list, with search leading it`() {
         val rail = visibleSettingsCategories(
             isPrimaryProfile = true,
             isEssentialMode = false,
@@ -220,32 +220,41 @@ class SettingsCatalogTest {
             isYouTubeAvailable = true
         ).settingsRailEntries()
 
+        // #899 replaced the 14-entry cap of #896 with the page list both apps share.
         assertEquals(
             listOf(
                 SettingsCategory.SEARCH,
                 SettingsCategory.PROFILES,
                 SettingsCategory.PLAYBACK_PLAYER,
                 SettingsCategory.PLAYBACK_STREAMS,
-                SettingsCategory.PLAYBACK_AUDIO_SUBTITLES,
+                SettingsCategory.PLAYBACK_UP_NEXT,
+                SettingsCategory.PLAYBACK_AUDIO,
+                SettingsCategory.PLAYBACK_SUBTITLES,
                 SettingsCategory.PLAYBACK_VIDEO,
+                SettingsCategory.PLAYBACK_SKIP,
                 SettingsCategory.ADDONS,
+                SettingsCategory.MEDIA_SERVERS,
                 SettingsCategory.TMDB,
                 SettingsCategory.CUSTOMISE_HOME,
+                SettingsCategory.LAYOUT,
                 SettingsCategory.APPEARANCE,
                 SettingsCategory.ACCOUNT,
+                SettingsCategory.TRACKING,
+                SettingsCategory.YOUTUBE,
                 SettingsCategory.PHONE,
                 SettingsCategory.ADVANCED,
                 SettingsCategory.ABOUT
             ),
             rail
         )
-        allCombinations().forEach { pages ->
-            assertTrue("${pages.settingsRailEntries()}", pages.settingsRailEntries().size <= 14)
-        }
+        assertEquals(
+            SettingsCatalog.railPages(SettingsPlatform.TV) - SettingsPageId.PLAYBACK_BASICS,
+            rail.mapNotNull { entry -> entry.hub ?: entry.page }
+        )
     }
 
     @Test
-    fun `essential mode's rail is shorter still`() {
+    fun `essential mode's rail is shorter`() {
         val rail = visibleSettingsCategories(
             isPrimaryProfile = true,
             isEssentialMode = true,
@@ -259,10 +268,12 @@ class SettingsCatalogTest {
                 SettingsCategory.PROFILES,
                 SettingsCategory.PLAYBACK,
                 SettingsCategory.ADDONS,
+                SettingsCategory.MEDIA_SERVERS,
                 SettingsCategory.TMDB,
-                SettingsCategory.APPEARANCE,
                 SettingsCategory.LAYOUT,
+                SettingsCategory.APPEARANCE,
                 SettingsCategory.ACCOUNT,
+                SettingsCategory.TRACKING,
                 SettingsCategory.PHONE,
                 SettingsCategory.ADVANCED,
                 SettingsCategory.ABOUT
@@ -272,21 +283,15 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `a hub shares one rail entry, its first visible page, and lists its pages`() {
+    fun `metadata shares one rail entry, its first visible page, and lists its pages`() {
         val advanced = visibleSettingsCategories(true, isEssentialMode = false, isDebugBuild = true, isYouTubeAvailable = true)
-        val secondary = visibleSettingsCategories(false, isEssentialMode = false, isDebugBuild = false, isYouTubeAvailable = true)
 
-        assertEquals(
-            listOf(SettingsCategory.ACCOUNT, SettingsCategory.TRACKING, SettingsCategory.YOUTUBE),
-            advanced.hubPagesOf(SettingsCategory.ACCOUNT)
-        )
-        assertEquals(SettingsCategory.ACCOUNT, advanced.railEntryFor(SettingsCategory.YOUTUBE))
-        assertEquals(listOf(SettingsCategory.CUSTOMISE_HOME, SettingsCategory.LAYOUT), advanced.hubPagesOf(SettingsCategory.CUSTOMISE_HOME))
-        // Without the account page, tracking stands for the hub.
-        assertEquals(SettingsCategory.TRACKING, secondary.railEntryFor(SettingsCategory.YOUTUBE))
-        assertTrue(SettingsCategory.TRACKING in secondary.settingsRailEntries())
+        assertEquals(listOf(SettingsCategory.TMDB, SettingsCategory.MDBLIST), advanced.hubPagesOf(SettingsCategory.TMDB))
+        assertEquals(SettingsCategory.TMDB, advanced.railEntryFor(SettingsCategory.MDBLIST))
+        assertEquals(SettingsPageId.METADATA, SettingsCategory.MDBLIST.hub)
         // A page outside any hub has no hub page.
         assertEquals(emptyList<SettingsCategory>(), advanced.hubPagesOf(SettingsCategory.APPEARANCE))
+        assertEquals(emptyList<SettingsCategory>(), advanced.hubPagesOf(SettingsCategory.TRACKING))
         // Every visible page is reachable from exactly one rail entry.
         allCombinations().forEach { pages ->
             val rail = pages.settingsRailEntries()
@@ -296,10 +301,9 @@ class SettingsCatalogTest {
 
     @Test
     fun `a hub with one visible page opens that page instead of a list`() {
-        val essential = visibleSettingsCategories(true, isEssentialMode = true, isDebugBuild = false, isYouTubeAvailable = true)
-        // Essential mode has Layout but not Customise Home.
-        assertEquals(emptyList<SettingsCategory>(), essential.hubPagesOf(SettingsCategory.LAYOUT))
-        assertEquals(emptyList<SettingsCategory>(), essential.drillInPathTo(SettingsCategory.LAYOUT))
+        val only = listOf(SettingsCategory.SEARCH, SettingsCategory.MDBLIST)
+        assertEquals(emptyList<SettingsCategory>(), only.hubPagesOf(SettingsCategory.MDBLIST))
+        assertEquals(emptyList<SettingsCategory>(), only.drillInPathTo(SettingsCategory.MDBLIST))
     }
 
     @Test
@@ -309,9 +313,9 @@ class SettingsCatalogTest {
 
         assertFalse(SettingsCategory.ANIME_SKIP in rail)
         assertFalse(SettingsCategory.DEBUG in rail)
-        assertEquals(SettingsCategory.PLAYBACK_PLAYER, advanced.railEntryFor(SettingsCategory.ANIME_SKIP))
+        assertEquals(SettingsCategory.PLAYBACK_SKIP, advanced.railEntryFor(SettingsCategory.ANIME_SKIP))
         assertEquals(SettingsCategory.ADVANCED, advanced.railEntryFor(SettingsCategory.DEBUG))
-        assertEquals(listOf(SettingsCategory.ANIME_SKIP), advanced.childPagesOf(SettingsCategory.PLAYBACK_PLAYER))
+        assertEquals(listOf(SettingsCategory.ANIME_SKIP), advanced.childPagesOf(SettingsCategory.PLAYBACK_SKIP))
         assertEquals(listOf(SettingsCategory.DEBUG), advanced.childPagesOf(SettingsCategory.ADVANCED))
     }
 

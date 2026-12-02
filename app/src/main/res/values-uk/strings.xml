@@ -352,7 +352,6 @@
     <string name="licenses_attributions_libmpv_body">Використовується як рушій відтворення Android. Обгортка libmpv-android ліцензована під MIT; mpv/libmpv та вбудовані нативні компоненти зберігають умови своїх ліцензій.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Режим роботи</string>
     <string name="settings_account">Акаунт</string>
     <string name="settings_tracking_title">Відстеження</string>
     <string name="settings_profiles">Профілі</string>
@@ -1878,7 +1877,6 @@
     <string name="playback_net_chunk_size">Розмір чанку</string>
     <string name="playback_net_chunk_size_sub">Розмір кожного чанку завантаження на з\'єднання. Більші чанки зменшують накладні витрати, але використовують більше пам\'яті.</string>
 
-    <string name="settings_content_discovery">Контент і пошук</string>
     <string name="settings_content_discovery_subtitle">Адони, каталоги та джерела пошуку</string>
     <string name="settings_content_discovery_addons_subtitle">Керуйте адонами, порядком каталогів і папками головної</string>
     <string name="audio_force_optical_passthrough">Примусове транскодування AC-3 (Optical/SPDIF)</string>

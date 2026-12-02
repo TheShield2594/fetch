@@ -80,7 +80,8 @@ internal fun PlaybackSettingsContent(
                         onUpdate = onUpdate,
                         onOpenDialog = { openDialog = it },
                         onMemorySettingChanged = { memoryUsageTrigger++ },
-                        sections = page?.sections?.filter { it in visibleSections } ?: visibleSections
+                        sections = page?.sections?.filter { it in visibleSections } ?: visibleSections,
+                        headed = page?.headsSections ?: true
                     )
                 }
             }

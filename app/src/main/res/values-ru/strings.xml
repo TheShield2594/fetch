@@ -278,7 +278,6 @@
     <string name="settings_account">Аккаунт</string>
     <string name="settings_profiles">Профили</string>
     <string name="settings_layout">Интерфейс</string>
-    <string name="settings_content_discovery">Контент и поиск</string>
     <string name="settings_content_discovery_subtitle">Аддоны, каталоги и источники поиска контента</string>
     <string name="settings_content_discovery_addons_subtitle">Управление аддонами, порядком каталогов и папками главной</string>
     <string name="settings_playback">Воспроизведение</string>
@@ -1384,7 +1383,6 @@
     <string name="licenses_attributions_exoplayer_body">Используется как движок воспроизведения Android. Лицензировано под Apache License, Version 2.0.</string>
     <string name="licenses_attributions_libmpv_title">libmpv / libmpv-android</string>
     <string name="licenses_attributions_libmpv_body">Используется как движок воспроизведения Android. Обёртка libmpv-android лицензирована под MIT; mpv/libmpv и встроенные нативные компоненты сохраняют условия своих лицензий.</string>
-    <string name="settings_experience">Режим работы</string>
     <string name="experience_mode_essential">Базовый</string>
     <string name="experience_mode_advanced">Расширенный</string>
     <string name="experience_mode_choose_title">Выберите свой режим Fetch</string>

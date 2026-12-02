@@ -368,7 +368,6 @@
     <string name="licenses_attributions_libmpv_body">Digunakan sebagai mesin pemutaran Android. Wrapper libmpv-android dilisensikan di bawah lisensi MIT; mpv/libmpv dan komponen native yang disertakan tetap menggunakan ketentuan lisensi upstream-nya.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Pengalaman</string>
     <string name="settings_account">Akun</string>
     <string name="settings_tracking_title">Pelacakan</string>
     <string name="settings_profiles">Profil</string>

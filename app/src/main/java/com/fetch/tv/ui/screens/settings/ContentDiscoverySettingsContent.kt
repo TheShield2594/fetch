@@ -41,7 +41,7 @@ internal fun ContentDiscoverySettingsContent(
     val hiddenTitle = stringResource(R.string.hidden_titles_not_interested_title)
     SettingsDrillInHost(
         state = drillIn,
-        rootTitle = stringResource(R.string.settings_content_discovery),
+        rootTitle = stringResource(R.string.settings_media_servers),
         titleFor = { key ->
             when (key) {
                 SERVERS_PAGE -> serversTitle
@@ -82,7 +82,7 @@ private fun ContentDiscoveryHub(
     serverCount: Int
 ) {
     SettingsPage(
-        title = stringResource(R.string.settings_content_discovery),
+        title = stringResource(R.string.settings_media_servers),
         subtitle = stringResource(R.string.settings_content_discovery_servers_subtitle),
         initialFocusRequester = initialFocusRequester
     ) {

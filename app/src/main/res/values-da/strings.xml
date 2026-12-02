@@ -347,12 +347,10 @@
     <string name="licenses_attributions_libmpv_body">Brugt som Android-afspilningsmotor. libmpv-android-wrapperen er licenseret under MIT-licensen; mpv/libmpv og medfølgende native-komponenter bevarer deres upstream-licensvilkår.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Oplevelse</string>
     <string name="settings_account">Konto</string>
     <string name="settings_tracking_title">Sporing</string>
     <string name="settings_profiles">Profiler</string>
     <string name="settings_layout">Layout</string>
-    <string name="settings_content_discovery">Indhold &amp; Opdagelse</string>
     <string name="settings_content_discovery_subtitle">Add-ons, kataloger og opdagelseskilder</string>
     <string name="settings_content_discovery_addons_subtitle">Administrer add-ons, katalogrækkefølge og Hjem-mapper</string>
     <string name="settings_playback">Afspilning</string>

@@ -425,11 +425,9 @@
     <string name="licenses_attributions_libmpv_body">Android oynatma motoru olarak kullanılır. libmpv-android sarmalayıcısı MIT lisansı altındadır; mpv/libmpv ve paketlenmiş yerel bileşenler kendi lisanslarını korur.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Deneyim</string>
     <string name="settings_account">Hesap</string>
     <string name="settings_profiles">Profiller</string>
     <string name="settings_layout">Düzen</string>
-    <string name="settings_content_discovery">İçerik ve Keşif</string>
     <string name="settings_content_discovery_subtitle">Eklentiler, kataloglar ve içerik bulma kaynakları</string>
     <string name="settings_content_discovery_addons_subtitle">Eklentileri, katalog sırasını ve Ana Sayfa klasörlerini yönetin</string>
     <string name="settings_playback">Oynatma</string>

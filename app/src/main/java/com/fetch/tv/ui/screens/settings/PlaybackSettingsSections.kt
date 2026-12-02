@@ -27,8 +27,9 @@ internal object PlaybackSettingsTestTags {
 }
 
 /**
- * [sections] one after another, each under its own heading (#896: no collapsible sections). A
- * search result naming a section lands on its first row.
+ * [sections] one after another, each under its own heading (#896: no collapsible sections) when
+ * [headed]; a page of one section is headed by the page alone (#899). A search result naming a
+ * section lands on its first row.
  */
 @Composable
 internal fun PlaybackSettingsSections(
@@ -37,7 +38,8 @@ internal fun PlaybackSettingsSections(
     onUpdate: PlaybackSettingsUpdate,
     onOpenDialog: (PlaybackDialog) -> Unit,
     onMemorySettingChanged: () -> Unit,
-    sections: List<PlaybackSection> = visiblePlaybackSections(playerSettings)
+    sections: List<PlaybackSection> = visiblePlaybackSections(playerSettings),
+    headed: Boolean = true
 ) {
     sections.forEach { section ->
         key(section) {
@@ -45,14 +47,16 @@ internal fun PlaybackSettingsSections(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .settingsRowTarget(sectionTitle)
+                    .then(if (headed) Modifier.settingsRowTarget(sectionTitle) else Modifier)
                     .testTag(PlaybackSettingsTestTags.section(section)),
                 verticalArrangement = Arrangement.spacedBy(SettingsPageItemSpacing)
             ) {
-                SettingsSectionHeading(
-                    text = sectionTitle,
-                    description = stringResource(section.description)
-                )
+                if (headed) {
+                    SettingsSectionHeading(
+                        text = sectionTitle,
+                        description = stringResource(section.description)
+                    )
+                }
                 PlaybackSectionContent(
                     section = section,
                     playerSettings = playerSettings,

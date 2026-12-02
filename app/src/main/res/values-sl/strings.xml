@@ -343,7 +343,6 @@
     <string name="licenses_attributions_libmpv_title">libmpv / libmpv-android</string>
     <string name="licenses_attributions_libmpv_body">Uporablja se kot mehanizem za predvajanje v sistemu Android. Ovoj libmpv-android je licenciran pod licenco MIT; mpv/libmpv in priložene izvorne komponente ohranjajo svoje izvirne licenčne pogoje.</string>																			  
 	<!-- SettingsScreen categories -->
-    <string name="settings_experience">Uporabniška izkušnja</string>
 	<string name="settings_account">Račun</string>
 	<string name="settings_tracking_title">Sledenje</string>
     <string name="settings_profiles">Profili</string>

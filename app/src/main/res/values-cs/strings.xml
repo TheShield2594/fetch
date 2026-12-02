@@ -353,12 +353,10 @@
     <string name="licenses_attributions_libmpv_body">Používá se jako přehrávací engine Android. Obal libmpv-android je licencován pod MIT licencí; mpv/libmpv a přibalené nativní komponenty si ponechávají své upstream licenční podmínky.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Zkušenost</string>
     <string name="settings_account">Účet</string>
     <string name="settings_tracking_title">Sledování</string>
     <string name="settings_profiles">Profily</string>
     <string name="settings_layout">Rozvržení</string>
-    <string name="settings_content_discovery">Obsah a objevování</string>
     <string name="settings_content_discovery_subtitle">Doplňky, katalogy a zdroje objevování</string>
     <string name="settings_content_discovery_addons_subtitle">Spravovat doplňky, pořadí katalogů a domovské složky</string>
     <string name="settings_playback">Přehrávání</string>

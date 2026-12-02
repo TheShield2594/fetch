@@ -419,11 +419,9 @@
     <string name="licenses_attributions_libmpv_body">Androidos lejátszómotorként használjuk. A libmpv-android illesztőréteg MIT-licenc alatt érhető el; az mpv/libmpv és a mellékelt natív összetevők az eredeti licencfeltételeiket tartják meg.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Felhasználói élmény</string>
     <string name="settings_account">Fiók</string>
     <string name="settings_profiles">Profilok</string>
     <string name="settings_layout">Elrendezés</string>
-    <string name="settings_content_discovery">Tartalom és felfedezés</string>
     <string name="settings_content_discovery_subtitle">Bővítmények, katalógusok és felfedezési források</string>
     <string name="settings_content_discovery_addons_subtitle">Bővítmények, katalógussorrend és kezdőlapi mappák kezelése</string>
     <string name="settings_playback">Lejátszás</string>

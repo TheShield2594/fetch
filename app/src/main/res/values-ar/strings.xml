@@ -368,7 +368,6 @@
     <string name="licenses_attributions_libmpv_body">Used as an Android playback engine. The libmpv-android wrapper is licensed under the MIT license; mpv/libmpv and bundled native components retain their upstream license terms.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">مستوى الاعدادات</string>
     <string name="settings_account">الحساب</string>
     <string name="settings_profiles">المستخدمين</string>
     <string name="settings_layout">واجهة العرض</string>
@@ -2009,7 +2008,6 @@
     <string name="profile_editor_tab_avatar">الصورة الرمزية</string>
     <string name="profile_editor_tab_background">الخلفية</string>
     <string name="layout_custom_poster_apply_to">التطبيق على</string>
-    <string name="settings_content_discovery">المحتوى والاكتشاف</string>
     <string name="settings_content_discovery_addons_subtitle">إدارة الإضافات وترتيب الفهارس ومجلدات الرئيسية</string>
     <string name="settings_content_discovery_subtitle">الإضافات والفهارس ومصادر الاكتشاف</string>
     <string name="settings_stream_addon_logo_description">إظهار شعار الإضافة واسمها بجانب مصادر البث.</string>

@@ -340,11 +340,9 @@
     <string name="licenses_attributions_libmpv_title">libmpv / libmpv-android</string>
     <string name="licenses_attributions_libmpv_body">Përdoret si motor riprodhimi në Android. Mbështjellësi libmpv-android licencohet sipas licencës MIT; mpv/libmpv dhe komponentët native të përfshirë ruajnë kushtet e licencave të tyre burimore.</string>
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Përvoja</string>
     <string name="settings_account">Llogaria</string>
     <string name="settings_profiles">Profilet</string>
     <string name="settings_layout">Paraqitja</string>
-    <string name="settings_content_discovery">Përmbajtja dhe zbulimi</string>
     <string name="settings_content_discovery_subtitle">Shtesa, katalogë dhe burime zbulimi</string>
     <string name="settings_content_discovery_addons_subtitle">Menaxho shtesat, renditjen e katalogëve dhe dosjet e Faqes kryesore</string>
     <string name="settings_playback">Riprodhimi</string>

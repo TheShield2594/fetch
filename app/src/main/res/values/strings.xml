@@ -565,11 +565,9 @@
     <string name="licenses_attributions_ffmpeg_body">Used for audio decoding through the Media3 FFmpeg extension (with downmix behaviour adapted from Kodi, GPL-2.0-or-later) and for reading media information. FFmpeg is licensed under the GNU Lesser General Public License 2.1 or later. Its source code is available from ffmpeg.org.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Experience</string>
     <string name="settings_account">Account</string>
     <string name="settings_profiles">Profiles</string>
     <string name="settings_layout">Layout</string>
-    <string name="settings_content_discovery">Content &amp; Discovery</string>
     <string name="settings_content_discovery_subtitle">Add-ons, catalogs, and discovery sources</string>
     <string name="settings_content_discovery_addons_subtitle">Manage addons, catalog order, and Home folders</string>
     <string name="settings_content_discovery_servers_subtitle">Media servers you browse and play from</string>
@@ -601,6 +599,8 @@
     <string name="settings_search_title">Search</string>
     <string name="settings_search_subtitle">Find a setting by name, then open the page that has it.</string>
     <string name="settings_search_hint">Search settings</string>
+    <string name="settings_page_player_desc">Default player and engine, the player\'s overlays, buffering and network.</string>
+    <string name="settings_page_tmdb" translatable="false">TMDB</string>
     <string name="settings_search_prompt">Type part of a setting’s name.</string>
     <string name="settings_search_empty">No settings match \"%1$s\".</string>
     <string name="settings_search_path" translatable="false">%1$s › %2$s</string>
@@ -637,10 +637,6 @@
     <string name="trakt_name" translatable="false">Trakt</string>
     <string name="simkl_name" translatable="false">Simkl</string>
     <string name="settings_advanced">Advanced</string>
-    <string name="settings_tabs_addons">Addons &amp; servers</string>
-    <string name="settings_tabs_metadata">Metadata &amp; ratings</string>
-    <string name="settings_tabs_home">Home rows &amp; layout</string>
-    <string name="settings_tabs_accounts">Accounts &amp; tracking</string>
     <string name="settings_hub_subtitle">Pick a page to open</string>
     <string name="settings_advanced_subtitle">Performance, navigation, cache, and diagnostics</string>
     <string name="experience_mode_essential">Essential</string>
@@ -3031,14 +3027,6 @@
     <string name="web_stream_badge_error_import_limit">You can import up to %1$d badge URLs.</string>
 
     <!-- Playback — Buffer & Network settings -->
-    <string name="playback_page_player">Player &amp; network</string>
-    <string name="playback_page_player_desc">Default player and engine, skip segments, buffering and network.</string>
-    <string name="playback_page_streams">Streams &amp; auto-play</string>
-    <string name="playback_page_streams_desc">Stream ranking and auto-play, and what plays next.</string>
-    <string name="playback_page_audio_subtitles">Audio &amp; subtitles</string>
-    <string name="playback_page_audio_subtitles_desc">Languages, audio output, and subtitle style and rendering.</string>
-    <string name="playback_page_video">Video &amp; display</string>
-    <string name="playback_page_video_desc">Frame rate, HDR and Dolby Vision, decoding, and the player\'s overlays.</string>
     <string name="playback_section_buffer_network">Buffer &amp; network</string>
     <string name="playback_section_buffer_network_desc">How much content to keep in memory and how to fetch streams.</string>
     <string name="playback_net_device_memory_info">Device Memory: %1$s | Recommended Safety Limit: %2$d MB</string>

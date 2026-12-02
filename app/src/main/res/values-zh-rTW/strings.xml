@@ -397,11 +397,9 @@
     <string name="licenses_attributions_libmpv_body">用作 Android 播放引擎。libmpv-android 包裝基於 MIT 授權；mpv/libmpv 及包含的原生元件保留其上游授權條款。</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">使用體驗</string>
     <string name="settings_account">帳戶</string>
     <string name="settings_profiles">個人資料</string>
     <string name="settings_layout">佈局</string>
-    <string name="settings_content_discovery">內容與探索</string>
     <string name="settings_content_discovery_subtitle">擴充套件、目錄與探索來源</string>
     <string name="settings_content_discovery_addons_subtitle">管理擴充套件、目錄順序和首頁資料夾</string>
     <string name="settings_playback">播放</string>

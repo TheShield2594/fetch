@@ -381,11 +381,9 @@
     <string name="licenses_attributions_exoplayer_body">Android প্লেব্যাক ইঞ্জিন হিসেবে ব্যবহৃত হয়। Apache License, Version 2.0-এর অধীনে লাইসেন্সকৃত।</string>
     <string name="licenses_attributions_libmpv_title">libmpv / libmpv-android</string>
     <string name="licenses_attributions_libmpv_body">Android প্লেব্যাক ইঞ্জিন হিসেবে ব্যবহৃত হয়। libmpv-android র‍্যাপারটি MIT লাইসেন্সের অধীনে লাইসেন্সকৃত; mpv/libmpv এবং এর সাথে থাকা নেটিভ কম্পোনেন্টগুলো তাদের আপস্ট্রিম লাইসেন্সের শর্তাবলী বজায় রাখে।</string>
-    <string name="settings_experience">এক্সপেরিয়েন্স</string>
     <string name="settings_account">অ্যাকাউন্ট</string>
     <string name="settings_profiles">প্রোফাইল</string>
     <string name="settings_layout">লেআউট</string>
-    <string name="settings_content_discovery">কন্টেন্ট ও ডিসকভারি</string>
     <string name="settings_content_discovery_subtitle">অ্যাডন, ক্যাটালগ এবং ডিসকভারি সোর্স</string>
     <string name="settings_content_discovery_addons_subtitle">অ্যাডন, ক্যাটালগ অর্ডার এবং হোম ফোল্ডার ম্যানেজ করুন</string>
     <string name="settings_playback">প্লেব্যাক</string>

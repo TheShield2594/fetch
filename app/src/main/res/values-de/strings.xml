@@ -372,7 +372,6 @@
     <string name="licenses_attributions_libmpv_body">Used as an Android playback engine. The libmpv-android wrapper is licensed under the MIT license; mpv/libmpv and bundled native components retain their upstream license terms.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">App-Erlebnis</string>
     <string name="settings_account">Konto</string>
     <string name="settings_tracking_title">Tracking</string>
     <string name="settings_profiles">Profile</string>

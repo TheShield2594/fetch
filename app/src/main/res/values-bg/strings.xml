@@ -347,7 +347,6 @@
     <string name="licenses_attributions_libmpv_body">Използван като двигател за възпроизвеждане на Android. libmpv-android wrapper е лицензиран под MIT лиценз; mpv/libmpv и вградените нативни компоненти запазват своите upstream лицензни условия.</string>
 
     <!-- SettingsScreen categories -->
-    <string name="settings_experience">Изживяване</string>
     <string name="settings_account">Акаунт</string>
     <string name="settings_tracking_title">Проследяване</string>
     <string name="settings_profiles">Профили</string>

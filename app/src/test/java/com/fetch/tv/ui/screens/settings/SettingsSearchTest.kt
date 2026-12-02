@@ -1,63 +1,50 @@
 package com.fetch.tv.ui.screens.settings
 
+import com.fetch.tv.domain.settings.SettingsSearchCandidate
+import com.fetch.tv.domain.settings.SettingsSearchMatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * The TV's search goes through the shared matcher (tested in `:shared`) with the catalogue's rows;
+ * this checks the TV's rows carry what the catalogue gives them.
+ */
 class SettingsSearchTest {
 
-    private val entries = listOf(
-        SettingsSearchEntry(SettingsCategory.PLAYBACK, "Preferred audio language"),
-        SettingsSearchEntry(SettingsCategory.PLAYBACK, "Subtitle size"),
-        SettingsSearchEntry(SettingsCategory.TMDB, "Language"),
-        SettingsSearchEntry(SettingsCategory.APPEARANCE, "Thème de couleur"),
-        SettingsSearchEntry(SettingsCategory.TMDB, "Language")
-    )
+    /** Candidates as SettingsSearchContent builds them, with each row's key standing in for its title. */
+    private fun candidates(index: Map<SettingsCategory, List<com.fetch.tv.domain.settings.SettingsCatalogRow>>) =
+        index.flatMap { (category, rows) ->
+            rows.map { row ->
+                SettingsSearchCandidate(
+                    value = category to row.key,
+                    titles = listOf(row.key.replace('_', ' ')),
+                    places = listOfNotNull(category.page?.englishName, row.section),
+                    keywords = row.keywords
+                )
+            }
+        }
 
     @Test
-    fun `titles that start with the query lead, then word starts, then the rest`() {
-        val results = searchSettings("lang", entries)
+    fun `keywords find the same settings the desktop app finds`() {
+        val results = SettingsSearchMatcher.search("dolby", candidates(settingsSearchRows))
+        assertTrue(SettingsCategory.PLAYBACK_AUDIO to "audio_force_optical_passthrough" in results)
+        assertTrue(SettingsCategory.PLAYBACK_VIDEO to "dv7_handling_title" in results)
 
-        assertEquals(
-            listOf(
-                SettingsSearchEntry(SettingsCategory.TMDB, "Language"),
-                SettingsSearchEntry(SettingsCategory.PLAYBACK, "Preferred audio language")
-            ),
-            results
-        )
+        val binge = SettingsSearchMatcher.search("binge", candidates(settingsSearchRows))
+        assertTrue(SettingsCategory.PLAYBACK_UP_NEXT to "autoplay_next_episode" in binge)
     }
 
     @Test
-    fun `every word must match, in any order, ignoring case and accents`() {
-        assertEquals(
-            listOf("Preferred audio language"),
-            searchSettings("LANGUAGE audio", entries).map { it.title }
-        )
-        assertEquals(listOf("Thème de couleur"), searchSettings("theme", entries).map { it.title })
+    fun `page names match, so a page's rows are found by it`() {
+        val results = SettingsSearchMatcher.search("subtitles", candidates(settingsSearchRows))
+        assertTrue(results.any { it.first == SettingsCategory.PLAYBACK_SUBTITLES && it.second == "sub_bold" })
     }
 
     @Test
-    fun `a blank query or one that matches nothing lists nothing`() {
-        assertTrue(searchSettings("  ", entries).isEmpty())
-        assertTrue(searchSettings("bitrate", entries).isEmpty())
-    }
-
-    @Test
-    fun `changed only lists every changed entry for a blank query, in page order`() {
-        val changed = setOf(entries[2], entries[0])
-
-        assertEquals(listOf(entries[0], entries[2]), settingsSearchResults("", entries, changedOnly = true, changed = changed))
-        assertEquals(emptyList<SettingsSearchEntry>(), settingsSearchResults("", entries, changedOnly = false, changed = changed))
-    }
-
-    @Test
-    fun `changed only narrows a query to the changed entries`() {
-        val changed = setOf(entries[0])
-
-        assertEquals(listOf(entries[0]), settingsSearchResults("lang", entries, changedOnly = true, changed = changed))
-        assertEquals(
-            searchSettings("lang", entries),
-            settingsSearchResults("lang", entries, changedOnly = false, changed = changed)
-        )
+    fun `essential search keeps to essential rows`() {
+        val essential = candidates(essentialSettingsSearchRows)
+        assertEquals(emptyList<Pair<SettingsCategory, String>>(), SettingsSearchMatcher.search("amoled", essential))
+        assertTrue(SettingsSearchMatcher.search("contrast", essential).isNotEmpty())
     }
 }

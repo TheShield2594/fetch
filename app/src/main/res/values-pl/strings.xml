@@ -1634,7 +1634,6 @@
     <string name="playback_auto_skip_segments_sub">Wybierz, które segmenty mają być pomijane automatycznie.</string>
     <string name="player_switch_to_mpv">Przełącz na odtwarzacz MPV</string>
     <string name="player_sync_line">Linia synchronizacji</string>
-    <string name="settings_experience">Doświadczenie</string>
     <string name="stream_filter_all">Wszystkie</string>
     <string name="subtitle_auto_sync_applied">Synchronizacja zastosowana: %1$s</string>
     <string name="subtitle_auto_sync_select_addon_track">Wybierz ścieżkę napisów z dodatku, aby użyć Auto Sync.</string>
@@ -2129,7 +2128,6 @@
     <string name="collections_editor_tmdb_collection_fallback">Kolekcja TMDB %1$d</string>
 
     <!-- Content & Discovery -->
-    <string name="settings_content_discovery">Treści i odkrywanie</string>
     <string name="settings_content_discovery_subtitle">Dodatki, katalogi i źródła odkrywania</string>
     <string name="settings_content_discovery_addons_subtitle">Zarządzaj dodatkami, kolejnością katalogów i folderami ekranu głównego</string>
 

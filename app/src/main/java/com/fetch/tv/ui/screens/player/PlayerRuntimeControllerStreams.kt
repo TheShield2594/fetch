@@ -523,12 +523,9 @@ private fun PlayerRuntimeController.applySelectedStreamState(
         filename = currentFilename,
         responseHeaders = currentStreamResponseHeaders
     )
-    // A source switch mints a new debrid link for the same file, and without a file index a
-    // multi-file torrent could hand one file's bytes to another, so that case keys on the url.
-    val fileIdx = stream.getEffectiveFileIdx()
-    currentStreamCacheKey = stream.getEffectiveInfoHash()?.lowercase()?.takeIf { fileIdx != null }?.let { hash ->
-        "$hash:$fileIdx"
-    }
+    currentStreamCacheKey = vodCacheKeyFor(stream)
+    // A next episode written ahead into the cache is this stream now, or not needed (#944).
+    PlayerMediaSourceFactory.clearVodCachePrefetchKeys()
     parsingErrorProbeAttempted = false
     applyStreamMetadata(stream)
 }
@@ -1436,7 +1433,52 @@ internal fun PlayerRuntimeController.preloadNextEpisodeSources() {
             "Pre-resolved next episode S${nextVideo.season}E${nextVideo.episode}: ${picked.name ?: picked.addonName}"
         )
         prewarmNextEpisodeFrameRate(picked, playerSettings)
+        prebufferNextEpisode(picked)
     }
+}
+
+/**
+ * The VOD cache key of [stream]: its torrent file when it has one. A source switch mints a new
+ * debrid link for the same file, and without a file index a multi-file torrent could hand one
+ * file's bytes to another, so that case keys on the url (null here).
+ */
+internal fun vodCacheKeyFor(stream: Stream): String? {
+    val fileIdx = stream.getEffectiveFileIdx()
+    return stream.getEffectiveInfoHash()?.lowercase()?.takeIf { fileIdx != null }?.let { hash -> "$hash:$fileIdx" }
+}
+
+/** How much of the next episode is written to disk ahead of time (#944): its first seconds and more. */
+internal const val NEXT_EPISODE_PREBUFFER_BYTES = 32L * 1024L * 1024L
+
+/**
+ * Pre-buffers the pre-resolved next episode (#944): its first [NEXT_EPISODE_PREBUFFER_BYTES] go
+ * into the VOD cache under the key its player will use, so the episode change reads its start
+ * from disk instead of waiting on the network. Only for a direct progressive link, with the VOD
+ * cache in use and not on a metered network; the next player is still built as before.
+ */
+private suspend fun PlayerRuntimeController.prebufferNextEpisode(stream: Stream) {
+    if (stream.serverTarget != null || stream.youTubeIdToResolve() != null) return
+    if (!mediaSourceFactory.vodCacheEnabled) return
+    val metered = (context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager)
+        ?.isActiveNetworkMetered ?: true
+    if (metered) return
+    val rawUrl = stream.getStreamUrl()?.takeIf { it.isNotBlank() } ?: return
+    val request = PlayerMediaSourceFactory.normalizePlaybackRequest(
+        rawUrl,
+        PlayerMediaSourceFactory.sanitizeHeaders(stream.behaviorHints?.proxyHeaders?.request)
+    )
+    val cached = withContext(Dispatchers.IO) {
+        val job = coroutineContext[Job]
+        PlayerMediaSourceFactory.prefetchIntoVodCache(
+            context = context,
+            url = request.url,
+            headers = request.headers,
+            cacheKey = vodCacheKeyFor(stream),
+            bytes = NEXT_EPISODE_PREBUFFER_BYTES,
+            isCancelled = { job?.isActive != true }
+        )
+    }
+    Log.d(PlayerRuntimeController.TAG, "Pre-buffered next episode: ${cached / 1024L} KB on disk")
 }
 
 /**

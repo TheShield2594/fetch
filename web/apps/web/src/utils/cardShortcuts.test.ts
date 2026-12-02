@@ -83,6 +83,23 @@ describe("card shortcuts", () => {
   });
 });
 
+describe("W on a card that then leaves the row", () => {
+  it("moves focus to the card that took its place", async () => {
+    const row = document.createElement("div");
+    const cards = [card(), card(), card()];
+    for (const { root } of cards) row.append(root);
+    document.body.append(row);
+    const [first, second] = cards;
+    registerCardShortcuts(first!.root, { watchlist: () => first!.root.remove(), markWatched: vi.fn(), rate: vi.fn() });
+
+    first!.hit.focus();
+    press(first!.hit, "w");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(document.activeElement).toBe(second!.hit);
+  });
+});
+
 describe("rateFromCard", () => {
   const title = { imdbId: "tt1", type: "movie" as const, name: "Heat" };
 

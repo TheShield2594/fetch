@@ -65,6 +65,23 @@ export function neighbourCard(card: HTMLElement, step: -1 | 1): HTMLElement | nu
   return null;
 }
 
+/**
+ * If `card` leaves the page in the next moment while it has focus, focus the
+ * card that took its place in the row, or the one before it at the end.
+ */
+function keepFocusNear(card: HTMLElement): void {
+  const after = neighbourCard(card, 1);
+  const before = neighbourCard(card, -1);
+  const check = () => {
+    if (card.isConnected) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    (after?.isConnected ? after : before?.isConnected ? before : null)?.focus();
+  };
+  // The card leaves on the optimistic update, a render or two later.
+  for (const ms of [0, 50, 250]) window.setTimeout(check, ms);
+}
+
 /** Acts on a key pressed while a card's hit area has focus. True if it did. */
 export function handleCardShortcut(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return false;
@@ -81,7 +98,13 @@ export function handleCardShortcut(event: KeyboardEvent): boolean {
   const handlers = target.parentElement ? registry.get(target.parentElement) : undefined;
   if (!handlers) return false;
   const key = event.key.toLowerCase();
-  if (key === "w" && handlers.watchlist) handlers.watchlist();
+  if (key === "w" && handlers.watchlist) {
+    // Taking a title off the Watchlist can take its card out of the grid
+    // (a list's own view): focus moves on to the card beside it rather than
+    // falling to the page.
+    keepFocusNear(target);
+    handlers.watchlist();
+  }
   else if (key === "m") handlers.markWatched();
   else if (/^[1-5]$/.test(key)) handlers.rate(Number(key));
   else return false;

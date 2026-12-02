@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ChevronRight, Search } from "lucide-react";
 import { canonicalGenres, canonicalGenreSet } from "../utils/genres";
+import { useRovingRow } from "../hooks/useRovingRow";
 import {
   api,
   ApiError,
@@ -844,6 +845,9 @@ export function ShelfPage() {
   const [leadItem, ...railItems] = plan.shown;
   const [seeAll, setSeeAll] = useState(false);
   const railShown = seeAll ? [...railItems, ...plan.more] : railItems;
+  // The rail is one Tab stop; ← → move along it (hooks/useRovingRow).
+  const railRef = useRef<HTMLDivElement>(null);
+  useRovingRow(railRef, railShown.length > 0);
 
   // The hero slides in (`card-advance`) when the lead *changes*: the one
   // finished, the next moving up. The first one the page draws is already
@@ -1033,6 +1037,7 @@ export function ShelfPage() {
                   corners aren't flush on the scroller's clip edge. */}
               {railShown.length > 0 && (
                 <div
+                  ref={railRef}
                   role="list"
                   aria-label="More to pick up"
                   className="scrollbar-hide -mx-5 mt-1.5 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 py-1.5 sm:-mx-1.5 sm:scroll-px-1.5 sm:px-1.5"

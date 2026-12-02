@@ -185,6 +185,8 @@ export const integrationsApi = {
     return request<{
       importedWatchEvents: { movies: number; episodes: number };
       watchlist: { addedLocally: number };
+      /** `error` when resume points failed after history and watchlist went through. */
+      playback?: { error?: string };
     }>("/trakt/poll", { method: "POST", body: JSON.stringify({}), timeoutMs: 300000 });
   },
   traktDisconnect() {

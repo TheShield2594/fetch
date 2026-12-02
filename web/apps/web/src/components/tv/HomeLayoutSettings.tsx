@@ -108,6 +108,10 @@ export function HomeLayoutSettings() {
     change((current) =>
       current.map((row) => (row.key === key ? { ...row, title: title.trim() || (row.defaultTitle ?? row.title) } : row))
     );
+  // A name typed but not yet applied (before Enter or leaving the field) is an edit too.
+  const renameDraftChanged =
+    renaming !== null &&
+    renaming.draft.trim() !== (rows.find((row) => row.key === renaming.key)?.title ?? "").trim();
   const finishRenaming = () => {
     if (renaming) rename(renaming.key, renaming.draft);
     setRenaming(null);
@@ -240,7 +244,7 @@ export function HomeLayoutSettings() {
         </ul>
       )}
 
-      <UnsavedChangesGuard when={dirty} />
+      <UnsavedChangesGuard when={dirty || renameDraftChanged} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
           {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save layout

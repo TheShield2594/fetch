@@ -164,6 +164,18 @@ describe("MDBList rating settings", () => {
     expect(withMdbListRatingSettings({}, settings)).toEqual({});
   });
 
+  it("puts back the loaded entry when a value is set back to it", () => {
+    // As stored: a TV's document carries its schema version.
+    const loaded: TvSettingsDocument = {
+      version: 1,
+      features: { mdblist_settings: { mdblist_enabled: { type: "boolean", value: true } } },
+    };
+    const settings = readMdbListRatingSettings(loaded);
+    const off = withMdbListRatingSettings(loaded, { ...settings, shown: { ...settings.shown, imdb: false } }, loaded);
+    const backOn = withMdbListRatingSettings(off, readMdbListRatingSettings(loaded), loaded);
+    expect(backOn).toEqual(loaded);
+  });
+
   it("names each key for a conflict", () => {
     expect(mdbListSettingLabel("mdblist_enabled")).toBe("Show MDBList ratings");
     expect(mdbListSettingLabel("mdblist_show_tomatoes")).toBe("Whether Rotten Tomatoes is shown");

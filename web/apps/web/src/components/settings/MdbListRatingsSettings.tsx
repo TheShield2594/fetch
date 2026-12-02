@@ -176,7 +176,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
   // The TV saves this document 1.5 s after any change to it (its episode queue
   // and hidden titles live here too), so a save from here often meets a newer
   // version: the hook merges the edits made here onto it rather than drop them.
-  const { doc: document, loading, loadError, saving, saveError, saved, dirty, conflict, change: changeDocument, save, reload, resolveConflict } =
+  const { doc: document, base, loading, loadError, saving, saveError, saved, dirty, conflict, change: changeDocument, save, reload, resolveConflict } =
     useVersionedDocument<TvSettingsDocument>({
       resetKey: profileId,
       initial: {},
@@ -197,7 +197,8 @@ function DisplayForm({ profileId }: { profileId: string }) {
 
   const settings = readMdbListRatingSettings(document);
 
-  const change = (next: MdbListRatingSettings) => changeDocument((current) => withMdbListRatingSettings(current, next));
+  const change = (next: MdbListRatingSettings) =>
+    changeDocument((current) => withMdbListRatingSettings(current, next, base));
 
   const move = (from: number, to: number) => change({ ...settings, order: moveItem(settings.order, from, to) });
   const { rowProps, dragOverIndex } = useDragReorder(move);

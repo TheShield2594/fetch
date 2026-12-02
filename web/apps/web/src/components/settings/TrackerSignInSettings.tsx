@@ -122,11 +122,21 @@ export function TrackerSignInSettings({
     setError(null);
     setResult(null);
     setSyncFailure(null);
+    let summary;
     try {
-      setResult(trackerSummaryText(name, await client.sync(full)));
-      setStatus(await client.status());
+      summary = await client.sync(full);
     } catch (err) {
       setSyncFailure({ full, reason: userMessage(err, `${name} didn't answer. Check your connection, then retry.`) });
+      setBusy(null);
+      return;
+    }
+    setResult(trackerSummaryText(name, summary));
+    // Only the "Last synced" line: the sync itself went through, so a failure
+    // here is no reason to offer it again.
+    try {
+      setStatus(await client.status());
+    } catch {
+      /* the next load shows it */
     } finally {
       setBusy(null);
     }
@@ -138,6 +148,7 @@ export function TrackerSignInSettings({
     try {
       await client.disconnect();
       setResult(null);
+      setSyncFailure(null);
       setStatus(await client.status());
     } catch (err) {
       setError(userMessage(err, `Couldn't disconnect ${name}.`));
@@ -190,7 +201,7 @@ export function TrackerSignInSettings({
       )}
 
       {result && <p role="status">{result}</p>}
-      {syncFailure && (
+      {syncFailure && status?.connected && (
         <SyncFailure
           service={name}
           action={syncFailure.full ? "import" : "sync"}

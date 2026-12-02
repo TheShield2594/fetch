@@ -131,14 +131,13 @@ function buildConfig(
   };
 }
 
-type StoredForm = { url: string; model: string; maxTokens: number; advancedJson: string };
+type StoredForm = { url: string; model: string; maxTokens: number };
 
 /** What the form shows with nothing configured. */
 const EMPTY_FORM: StoredForm = {
   url: PROVIDERS[0].url,
   model: PROVIDERS[0].model,
   maxTokens: DEFAULT_MAX_TOKENS,
-  advancedJson: "",
 };
 
 /**
@@ -186,6 +185,8 @@ export function AiSettings() {
   const [error, setError] = useState<string | null>(null);
   /** The form as stored, to tell an edit from what was loaded. */
   const [stored, setStored] = useState<StoredForm>(EMPTY_FORM);
+  /** The JSON the advanced editor opened with (or was last saved as): edits are measured from it. */
+  const [advancedBaseline, setAdvancedBaseline] = useState("");
 
   useEffect(() => {
     void (async () => {
@@ -215,7 +216,6 @@ export function AiSettings() {
             url: cfg.url ?? "",
             model: cfg.payload?.model ?? "",
             maxTokens: cfg.payload?.max_tokens ?? DEFAULT_MAX_TOKENS,
-            advancedJson: JSON.stringify(res.config, null, 2),
           });
         }
       } catch (err) {
@@ -311,7 +311,8 @@ export function AiSettings() {
       await api.saveAiConfig(config);
       setConfigured(true);
       setSaved(true);
-      setStored({ url, model, maxTokens, advancedJson });
+      setStored({ url, model, maxTokens });
+      setAdvancedBaseline(advancedJson);
       const headers = (config.headers ?? {}) as Record<string, unknown>;
       if (Object.keys(headers).some((name) => name.toLowerCase() === "authorization")) {
         // Saved: from now on it is the stored key, not one in the field.
@@ -369,7 +370,7 @@ export function AiSettings() {
     url !== stored.url ||
     model !== stored.model ||
     maxTokens !== stored.maxTokens ||
-    (showAdvanced && advancedJson !== stored.advancedJson);
+    (showAdvanced && advancedJson !== advancedBaseline);
 
   return (
     <div className="space-y-4">
@@ -588,6 +589,7 @@ export function AiSettings() {
           if (!showAdvanced) {
             const config = buildConfig(provider, url, apiKey, model, maxTokens, keySaved);
             setAdvancedJson(JSON.stringify(config, null, 2));
+            setAdvancedBaseline(JSON.stringify(config, null, 2));
           }
           setShowAdvanced((v) => !v);
           setAdvancedJsonError(null);

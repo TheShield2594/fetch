@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
@@ -41,6 +41,12 @@ const switchRow =
  * Enter. Applying every keystroke clamped "1" (on the way to "120") up to the
  * minimum and made a value below 1 impossible to type at all.
  */
+/**
+ * Numbers typed but not yet applied (they apply on blur or Enter): the form
+ * counts them as unsaved edits, so closing the tab mid-number still asks.
+ */
+const PendingDraftsContext = createContext<((id: string, pending: boolean) => void) | null>(null);
+
 function DraftNumberInput({
   id,
   value,
@@ -62,6 +68,12 @@ function DraftNumberInput({
   onCommit: (value: number | null) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const reportDraft = useContext(PendingDraftsContext);
+  const pending = draft !== null && draft.trim() !== (value === null ? "" : String(value));
+  useEffect(() => {
+    reportDraft?.(id, pending);
+  }, [reportDraft, id, pending]);
+  useEffect(() => () => reportDraft?.(id, false), [reportDraft, id]);
 
   const commit = () => {
     if (draft === null) return;
@@ -544,6 +556,16 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     loadErrorMessage: "Couldn't load the TV's settings.",
     saveErrorMessage: "Couldn't save the TV's settings.",
   });
+  const [pendingDrafts, setPendingDrafts] = useState<ReadonlySet<string>>(() => new Set());
+  const reportDraft = useCallback((id: string, pending: boolean) => {
+    setPendingDrafts((current) => {
+      if (current.has(id) === pending) return current;
+      const next = new Set(current);
+      if (pending) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   /** Null until the person picks: then it follows the TV's mode. */
   const [showAdvancedChoice, setShowAdvancedChoice] = useState<boolean | null>(null);
   const advancedId = useId();
@@ -589,110 +611,112 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
   }
 
   return (
-    <div className="space-y-6">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
-        {SECTION_INTRO[section]} These follow {profile?.name ? `${profile.name}` : "this profile"} to every TV. Ones
-        that depend on the TV itself, like refresh-rate matching and audio passthrough, stay on each TV.
-        {version === 0 && " Nothing has been synced from a TV yet, so these show the TV's defaults."}
-      </p>
-
-      {hasAdvanced && (
-        <label htmlFor={advancedId} className={switchRow}>
-          <span className="min-w-0">
-            <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
-              Show advanced settings
-            </span>
-            <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
-              {hiddenCount > 0
-                ? `${hiddenCount} more ${hiddenCount === 1 ? "setting" : "settings"} the TV shows in Advanced mode.`
-                : "Every setting on this page is showing."}
-            </span>
-          </span>
-          <input
-            id={advancedId}
-            type="checkbox"
-            role="switch"
-            className="switch-control flex-none"
-            checked={showAdvanced}
-            onChange={(e) => setShowAdvancedChoice(e.target.checked)}
-          />
-        </label>
-      )}
-
-      {groups.map(({ group, fields }) =>
-        fields.length === 0 ? null : (
-          <section key={group.id} className="space-y-3" aria-labelledby={`tv-settings-${group.id}`}>
-            <div>
-              <h4 id={`tv-settings-${group.id}`} className={groupHeading} style={{ color: "var(--text-mute)" }}>
-                {group.title}
-              </h4>
-              {group.help && (
-                <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
-                  {group.help}
-                </p>
-              )}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {fields.map((field) => (
-                <FieldControl
-                  key={`${field.feature}.${field.key}`}
-                  field={field}
-                  document={document}
-                  onChange={(value) => change(withField(document, field, value))}
-                />
-              ))}
-            </div>
-          </section>
-        )
-      )}
-
-      {section === "streams" && (
-        <section className="space-y-3" aria-labelledby="tv-settings-ranking">
-          <h4 id="tv-settings-ranking" className={groupHeading} style={{ color: "var(--text-mute)" }}>
-            Best match ranking
-          </h4>
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-            How the TV picks a stream when auto-play is set to the best match.
-          </p>
-          <RankingRulesFields
-            key={loadedAt}
-            rules={readRankingRules(document)}
-            onChange={(rules) => change(withRankingRules(document, rules))}
-          />
-        </section>
-      )}
-
-      <UnsavedChangesGuard when={dirty} />
-      <div
-        className={`flex flex-wrap items-center gap-2 ${dirty ? "sticky bottom-3 z-10 rounded-2xl border p-3 shadow-e1" : ""}`}
-        style={dirty ? { borderColor: "var(--border-strong)", background: "var(--surface-strong)" } : undefined}
-      >
-        <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
-          {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save settings
-        </button>
-        {dirty && (
-          <button type="button" onClick={reload} disabled={saving} className="btn-secondary disabled:opacity-50">
-            <RotateCcw size={16} /> Discard changes
-          </button>
-        )}
-        <span aria-live="polite" className="text-xs text-success">
-          {saved && !dirty ? "Saved. The TV picks this up within a minute while this profile is open in Fetch." : ""}
-        </span>
-      </div>
-
-      {conflict && (
-        <ConflictNotice
-          subject="These settings were"
-          labels={conflict.labels}
-          disabled={saving}
-          onResolve={(prefer) => void resolveConflict(prefer)}
-        />
-      )}
-      {saveError && (
-        <p role="alert" className="flex items-center gap-2 text-sm text-danger">
-          <AlertCircle size={16} /> {saveError}
+    <PendingDraftsContext.Provider value={reportDraft}>
+      <div className="space-y-6">
+        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          {SECTION_INTRO[section]} These follow {profile?.name ? `${profile.name}` : "this profile"} to every TV. Ones
+          that depend on the TV itself, like refresh-rate matching and audio passthrough, stay on each TV.
+          {version === 0 && " Nothing has been synced from a TV yet, so these show the TV's defaults."}
         </p>
-      )}
-    </div>
+
+        {hasAdvanced && (
+          <label htmlFor={advancedId} className={switchRow}>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+                Show advanced settings
+              </span>
+              <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
+                {hiddenCount > 0
+                  ? `${hiddenCount} more ${hiddenCount === 1 ? "setting" : "settings"} the TV shows in Advanced mode.`
+                  : "Every setting on this page is showing."}
+              </span>
+            </span>
+            <input
+              id={advancedId}
+              type="checkbox"
+              role="switch"
+              className="switch-control flex-none"
+              checked={showAdvanced}
+              onChange={(e) => setShowAdvancedChoice(e.target.checked)}
+            />
+          </label>
+        )}
+
+        {groups.map(({ group, fields }) =>
+          fields.length === 0 ? null : (
+            <section key={group.id} className="space-y-3" aria-labelledby={`tv-settings-${group.id}`}>
+              <div>
+                <h4 id={`tv-settings-${group.id}`} className={groupHeading} style={{ color: "var(--text-mute)" }}>
+                  {group.title}
+                </h4>
+                {group.help && (
+                  <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+                    {group.help}
+                  </p>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {fields.map((field) => (
+                  <FieldControl
+                    key={`${field.feature}.${field.key}`}
+                    field={field}
+                    document={document}
+                    onChange={(value) => change(withField(document, field, value))}
+                  />
+                ))}
+              </div>
+            </section>
+          )
+        )}
+
+        {section === "streams" && (
+          <section className="space-y-3" aria-labelledby="tv-settings-ranking">
+            <h4 id="tv-settings-ranking" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+              Best match ranking
+            </h4>
+            <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+              How the TV picks a stream when auto-play is set to the best match.
+            </p>
+            <RankingRulesFields
+              key={loadedAt}
+              rules={readRankingRules(document)}
+              onChange={(rules) => change(withRankingRules(document, rules))}
+            />
+          </section>
+        )}
+
+        <UnsavedChangesGuard when={dirty || pendingDrafts.size > 0} />
+        <div
+          className={`flex flex-wrap items-center gap-2 ${dirty ? "sticky bottom-3 z-10 rounded-2xl border p-3 shadow-e1" : ""}`}
+          style={dirty ? { borderColor: "var(--border-strong)", background: "var(--surface-strong)" } : undefined}
+        >
+          <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
+            {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save settings
+          </button>
+          {dirty && (
+            <button type="button" onClick={reload} disabled={saving} className="btn-secondary disabled:opacity-50">
+              <RotateCcw size={16} /> Discard changes
+            </button>
+          )}
+          <span aria-live="polite" className="text-xs text-success">
+            {saved && !dirty ? "Saved. The TV picks this up within a minute while this profile is open in Fetch." : ""}
+          </span>
+        </div>
+
+        {conflict && (
+          <ConflictNotice
+            subject="These settings were"
+            labels={conflict.labels}
+            disabled={saving}
+            onResolve={(prefer) => void resolveConflict(prefer)}
+          />
+        )}
+        {saveError && (
+          <p role="alert" className="flex items-center gap-2 text-sm text-danger">
+            <AlertCircle size={16} /> {saveError}
+          </p>
+        )}
+      </div>
+    </PendingDraftsContext.Provider>
   );
 }

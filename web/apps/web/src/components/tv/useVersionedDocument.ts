@@ -191,6 +191,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
 
   return {
     doc,
+    /** The document as loaded (or last saved): what `dirty` is measured from. */
+    base,
     version,
     loadedAt,
     loading,

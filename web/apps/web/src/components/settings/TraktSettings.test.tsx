@@ -113,6 +113,37 @@ describe("TraktSettings", () => {
     expect(traktImport).not.toHaveBeenCalled();
   });
 
+  it("says when resume points didn't come in, though the rest of the sync did", async () => {
+    traktSync.mockResolvedValue({
+      importedWatchEvents: { movies: 1, episodes: 0 },
+      watchlist: { addedLocally: 0 },
+      playback: { error: "Trakt playback sync failed" },
+    });
+    render(<TraktSettings />);
+    await screen.findByText("Connected");
+
+    await userEvent.click(screen.getByRole("button", { name: "Sync now" }));
+
+    expect(await screen.findByText("Brought in 1 film.")).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't sync with Trakt: resume points didn't come in");
+    expect(within(alert).getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("drops a failed action's Retry once Trakt is disconnected", async () => {
+    traktImport.mockRejectedValueOnce(new Error("Trakt is down"));
+    render(<TraktSettings />);
+    await screen.findByText("Connected");
+    await userEvent.click(screen.getByRole("button", { name: "Import everything again" }));
+    await screen.findByRole("button", { name: "Retry" });
+
+    await userEvent.click(screen.getByRole("button", { name: /disconnect/i }));
+    await userEvent.click(within(screen.getByRole("alertdialog", { name: "Disconnect Trakt" })).getByRole("button", { name: "Disconnect" }));
+
+    expect(await screen.findByText("Not connected")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
   it("says which action failed and why, and retries it", async () => {
     traktImport.mockRejectedValueOnce(new Error("Trakt is down for maintenance"));
     render(<TraktSettings />);

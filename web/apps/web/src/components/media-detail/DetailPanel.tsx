@@ -651,6 +651,10 @@ export function DetailPanel({
                 // Said in words: a check here meant "check in" while every
                 // other check in the app means "mark watched".
                 aria-label={activeCheckin ? "Already watching something" : `Watching ${item.name} now`}
+                aria-describedby="watching-now-hint"
+                // What it does, for a pointer that hovers; the line under the
+                // row says the same for everyone else.
+                title="Pins it to the top of Discover until you stop. Mark watched when you finish."
                 className="btn-secondary h-[3.125rem] flex-none rounded-2xl px-4 text-callout"
               >
                 <Radio aria-hidden="true" className="h-4 w-4" />
@@ -665,6 +669,11 @@ export function DetailPanel({
             </div>
             {/* What is playing, when it is this title. Under the button that
                 started it rather than in a section of its own further down. */}
+            {!activeCheckin && (
+              <p id="watching-now-hint" className="mt-2 text-footnote lg:max-w-md" style={{ color: "var(--text-mute)" }}>
+                Watching now pins it to the top of Discover until you stop.
+              </p>
+            )}
             {activeCheckin && (
               <div className="mt-3 lg:max-w-md">
                 <CheckInBlock activeCheckin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} />

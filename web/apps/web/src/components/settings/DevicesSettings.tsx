@@ -43,7 +43,12 @@ export function PairingCodeForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!isCompleteCode(code)) return;
+    if (!isCompleteCode(code)) {
+      // Said, rather than a button that silently does nothing.
+      const typed = code.replace("-", "").length;
+      setError(typed === 0 ? "Type the code the TV shows." : `The code has 8 characters; this has ${typed}.`);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -82,7 +87,8 @@ export function PairingCodeForm({
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            aria-describedby="pairing-code-hint"
+            aria-describedby={error ? "pairing-code-hint pairing-code-error" : "pairing-code-hint"}
+            aria-invalid={error ? true : undefined}
             className={`${INPUT} ${COARSE_TARGET} num w-full tracking-[0.12em]`}
             style={INPUT_STYLE}
           />
@@ -103,7 +109,7 @@ export function PairingCodeForm({
         </label>
         <button
           type="submit"
-          disabled={saving || !isCompleteCode(code)}
+          disabled={saving}
           // The fields' height, so the row reads as one control.
           className={`btn-primary h-9 w-full px-4 py-0 text-sm sm:w-auto sm:flex-none ${COARSE_TARGET}`}
         >
@@ -114,7 +120,7 @@ export function PairingCodeForm({
         Eight letters and numbers, as the TV shows them. The dash fills itself in.
       </p>
       {error && (
-        <p role="alert" className="flex items-center gap-1.5 text-xs text-danger">
+        <p id="pairing-code-error" role="alert" className="flex items-center gap-1.5 text-xs text-danger">
           <AlertCircle size={13} /> {error}
         </p>
       )}

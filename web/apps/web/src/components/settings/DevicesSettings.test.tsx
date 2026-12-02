@@ -116,11 +116,13 @@ describe("DevicesSettings", () => {
     expect(await screen.findByText(/wrong or has expired/)).toBeInTheDocument();
   });
 
-  it("won't submit half a code", async () => {
+  it("won't submit half a code, and says why", async () => {
     const user = userEvent.setup();
     await renderDevices();
-    await user.type(screen.getByLabelText("Code on the TV"), "ABC");
-    expect(screen.getByRole("button", { name: "Sign in TV" })).toBeDisabled();
+    await user.type(screen.getByLabelText("Code on the TV"), "ABC{Enter}");
+    expect(screen.getByText("The code has 8 characters; this has 3.")).toHaveAttribute("role", "alert");
+    expect(screen.getByLabelText("Code on the TV")).toHaveAttribute("aria-invalid", "true");
+    expect(confirmPairing).not.toHaveBeenCalled();
   });
 
   it("revokes a TV after confirming", async () => {

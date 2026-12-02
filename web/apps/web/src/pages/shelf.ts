@@ -71,13 +71,16 @@ export const metaLine = (...parts: (string | null | undefined | false)[]): strin
   parts.filter((part): part is string => typeof part === "string" && part.length > 0).join(" · ");
 
 /**
- * An entry's run without the kind that leads it — "S3 E4 · 42 min left" for
- * "Show · S3 E4 · 42 min left". The Shelf's hero has the room to show the
- * picture, which says the kind well enough, and the run is the line under the
- * title there. Every builder below puts the kind first, so that is what goes.
+ * An entry's run without the kind that leads it — "2019" for "Film · 2019".
+ * The Shelf's hero has the room to show the picture, which says the kind well
+ * enough, and the run is the line under the title there. Rows that are part
+ * way through a show carry no kind (the episode code says it), so only a
+ * leading kind label goes, never the episode.
  */
-export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string =>
-  entry.meta.split(" · ").slice(1).join(" · ");
+export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string => {
+  const [first, ...rest] = entry.meta.split(" · ");
+  return Object.values(KIND_LABEL).includes(first) ? rest.join(" · ") : entry.meta;
+};
 
 /**
  * An ISO timestamp as epoch ms, or null when it is missing or unparseable.
@@ -250,7 +253,7 @@ export function shelfEntryFromSeriesProgress(s: SeriesProgress, checkin: CheckIn
     // The time left joins the run only while an episode is checked in: the
     // ticks already say how many are watched, and saying it again in words
     // under them was a second caption nobody read.
-    meta: metaLine(KIND_LABEL.show, episodeOfSeason, minutesLeft !== null ? `${minutesLeft} min left` : null),
+    meta: metaLine(episodeOfSeason, minutesLeft !== null ? `${minutesLeft} min left` : null),
     ruler,
     year: null,
     lists: [],
@@ -315,7 +318,8 @@ export function shelfEntryFromPlayback(p: PlaybackProgress): ShelfEntry {
     title,
     art: p.poster,
     addedAt: parseTime(p.pausedAt),
-    meta: metaLine(KIND_LABEL[kind], episode, left),
+    // The episode code already says it is a show; only a film needs naming.
+    meta: metaLine(isEpisode ? null : KIND_LABEL.film, episode, left),
     ruler: {
       value: p.progress,
       total: 100,

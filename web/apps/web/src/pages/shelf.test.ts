@@ -48,6 +48,7 @@ describe("metaLine", () => {
 describe("metaWithoutKind", () => {
   it("drops the kind that leads every run, for the hero", () => {
     expect(metaWithoutKind({ meta: "Show · S3 E4 · 42 min left" })).toBe("S3 E4 · 42 min left");
+    expect(metaWithoutKind({ meta: "S3 E4 · 42 min left" })).toBe("S3 E4 · 42 min left");
     expect(metaWithoutKind({ meta: "Film · 72 min left" })).toBe("72 min left");
   });
 });
@@ -114,7 +115,7 @@ describe("shelfEntryFromSeriesProgress", () => {
     );
 
     expect(entry.ruler).toMatchObject({ value: 3, total: 8, discrete: true });
-    expect(entry.meta).toBe("Show · S3 E4 of 8");
+    expect(entry.meta).toBe("S3 E4 of 8");
   });
 
   it("falls back to the series total, and says so, when the season's length is unknown", () => {
@@ -122,7 +123,7 @@ describe("shelfEntryFromSeriesProgress", () => {
 
     expect(entry.ruler).toMatchObject({ value: 19, total: 24 });
     expect(entry.ruler?.label).toBe("19 of 24 episodes watched");
-    expect(entry.meta).toBe("Show · S3 E4");
+    expect(entry.meta).toBe("S3 E4");
   });
 
   /*
@@ -146,7 +147,7 @@ describe("shelfEntryFromSeriesProgress", () => {
       null
     );
 
-    expect(entry.meta).toBe("Show · S4 E1");
+    expect(entry.meta).toBe("S4 E1");
     // The series-wide numbers take over, because they are the ones that still
     // describe where the viewer is.
     expect(entry.ruler).toMatchObject({ value: 19, total: 24 });
@@ -158,7 +159,7 @@ describe("shelfEntryFromSeriesProgress", () => {
       null
     );
 
-    expect(entry.meta).toBe("Show · S3 E4 of 8");
+    expect(entry.meta).toBe("S3 E4 of 8");
   });
 
   it("draws no ruler at all when TMDB knows neither total", () => {
@@ -181,7 +182,7 @@ describe("shelfEntryFromSeriesProgress", () => {
     );
 
     expect(entry.ruler?.partial).toBeCloseTo(0.3, 5);
-    expect(entry.meta).toBe("Show · S3 E4 of 8 · 42 min left");
+    expect(entry.meta).toBe("S3 E4 of 8 · 42 min left");
   });
 
   it("leaves every other show's tick unfilled — one check-in is about one title", () => {
@@ -200,7 +201,7 @@ describe("shelfEntryFromSeriesProgress", () => {
     );
 
     expect(entry.ruler?.partial).toBe(0);
-    expect(entry.meta).toBe("Show · S3 E4 of 8");
+    expect(entry.meta).toBe("S3 E4 of 8");
   });
 });
 
@@ -304,7 +305,7 @@ describe("Continue Watching rows", () => {
       point({ type: "episode", imdbId: "tt9", season: 2, episode: 7, name: "The Long Shore" })
     );
 
-    expect(entry).toMatchObject({ key: "series:tt9", kind: "show", meta: "Show · S2 E7 · 72 min left" });
+    expect(entry).toMatchObject({ key: "series:tt9", kind: "show", meta: "S2 E7 · 72 min left" });
     expect(entry.item).toMatchObject({ imdbId: "tt9", type: "series" });
   });
 

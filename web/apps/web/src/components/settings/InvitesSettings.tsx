@@ -8,6 +8,7 @@ import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { ConfirmReview } from "../ConfirmReview";
 import { newPasswordProblem, PasswordField } from "../PasswordField";
 import { SelectField } from "../SelectField";
+import { SectionError } from "../SectionError";
 import { copyText } from "../../utils/copyText";
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
@@ -399,15 +400,18 @@ export function InvitesSettings() {
   const [expiryDays, setExpiryDays] = useState<number>(DEFAULT_EXPIRY_DAYS);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from an action's error, so it can carry its own Retry.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoadError(null);
     try {
       const [inviteList, accountList] = await Promise.all([api.getInvites(), api.getAccounts()]);
       const now = Date.now();
       setInvites(inviteList.invites.map((invite) => describeInvite(invite, now)));
       setAccounts(accountList.accounts);
     } catch (err) {
-      setError(userMessage(err, "Could not load invites."));
+      setLoadError(userMessage(err, "Couldn't load invites and accounts."));
     }
   }, []);
 
@@ -465,6 +469,7 @@ export function InvitesSettings() {
         </button>
       </div>
       {newUrl && <NewInvite url={newUrl} />}
+      {loadError && <SectionError message={loadError} onRetry={() => void load()} />}
       {error && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}

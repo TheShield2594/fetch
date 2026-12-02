@@ -241,7 +241,7 @@ export function AddonSettings() {
       setProfileKey(res.stremioProfileKey ?? null);
       applyProfiles(profilesRes);
     } catch (err) {
-      setLoadError(userMessage(err, "Failed to load config"));
+      setLoadError(userMessage(err, "Couldn't load your Stremio addon settings. Check your connection, then retry."));
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerOpenApi } from "./openapi.js";
 
 describe("GET /openapi.json", () => {
@@ -29,5 +29,46 @@ describe("GET /openapi.json", () => {
     expect(spec.paths["/watch"].post.requestBody.content["application/json"].schema.required).toEqual(["imdbId"]);
     // The spec doesn't list itself.
     expect(spec.paths["/openapi.json"]).toBeUndefined();
+  });
+});
+
+describe("the API's own routes in the spec", () => {
+  it("lists the main routes, with or without a schema", async () => {
+    vi.resetModules();
+    vi.doMock("./prisma.js", () => ({ prisma: {} }));
+    const app = Fastify();
+    try {
+      registerOpenApi(app, "1.2.3");
+      for (const load of [
+        () => import("../routes/auth.js"),
+        () => import("../routes/access-tokens.js"),
+        () => import("../routes/oidc.js"),
+        () => import("../routes/profiles.js"),
+        () => import("../routes/watch.js"),
+        () => import("../routes/lists.js"),
+      ]) {
+        app.register((await load()).default);
+      }
+      await app.ready();
+
+      const spec = app.swagger() as { paths: Record<string, Record<string, unknown>> };
+
+      for (const [path, method] of [
+        ["/auth/login", "post"],
+        ["/auth/status", "get"],
+        ["/auth/tokens", "post"],
+        ["/auth/tokens/{id}", "delete"],
+        ["/auth/oidc/login", "post"],
+        ["/auth/oidc/callback", "get"],
+        ["/profiles", "get"],
+        ["/watch/history", "get"],
+        ["/lists", "get"],
+      ] as const) {
+        expect(spec.paths[path]?.[method], `${method.toUpperCase()} ${path}`).toBeDefined();
+      }
+    } finally {
+      await app.close();
+      vi.doUnmock("./prisma.js");
+    }
   });
 });

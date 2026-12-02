@@ -26,6 +26,7 @@
     "@prisma/client": "^7.10.1",
     "fastify": "^5.12.8",
     "lru-cache": "^11.5.3",
+    "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "undici": "^8.12.4",
     "web-push": "^3.6.7"

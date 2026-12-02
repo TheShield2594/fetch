@@ -86,9 +86,9 @@ const profilesOf = async (token: string) =>
 
 describe("first-run setup", () => {
   it("reports setup as required until the admin exists", async () => {
-    expect((await call(null, { method: "GET", url: "/auth/status" })).json()).toEqual({ setupRequired: true });
+    expect((await call(null, { method: "GET", url: "/auth/status" })).json()).toEqual({ setupRequired: true, sso: null });
     await bootstrapAdmin();
-    expect((await call(null, { method: "GET", url: "/auth/status" })).json()).toEqual({ setupRequired: false });
+    expect((await call(null, { method: "GET", url: "/auth/status" })).json()).toEqual({ setupRequired: false, sso: null });
   });
 
   it("tells only API_TOKEN whether a second account exists", async () => {
@@ -96,19 +96,21 @@ describe("first-run setup", () => {
     expect((await call(API_TOKEN, { method: "GET", url: "/auth/status" })).json()).toEqual({
       setupRequired: false,
       multipleAccounts: false,
+      sso: null,
     });
 
     await inviteFriend(token);
     expect((await call(API_TOKEN, { method: "GET", url: "/auth/status" })).json()).toEqual({
       setupRequired: false,
       multipleAccounts: true,
+      sso: null,
     });
-    expect((await call(null, { method: "GET", url: "/auth/status" })).json()).toEqual({ setupRequired: false });
-    expect((await call(token, { method: "GET", url: "/auth/status" })).json()).toEqual({ setupRequired: false });
+    expect((await call(null, { method: "GET", url: "/auth/status" })).json()).toEqual({ setupRequired: false, sso: null });
+    expect((await call(token, { method: "GET", url: "/auth/status" })).json()).toEqual({ setupRequired: false, sso: null });
     // The add-on service asks with its own key now, not API_TOKEN (#637).
     expect(
       (await call(null, { method: "GET", url: "/auth/status", headers: ADDON_HEADERS })).json()
-    ).toEqual({ setupRequired: false, multipleAccounts: true });
+    ).toEqual({ setupRequired: false, multipleAccounts: true, sso: null });
   });
 
   it("makes the admin with API_TOKEN, lowercases the name and hands over existing profiles", async () => {

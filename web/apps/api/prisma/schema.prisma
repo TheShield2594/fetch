@@ -90,6 +90,7 @@ model Account {
   profiles        Profile[]
   sessions        Session[]
   accessTokens    AccessToken[]
+  oidcIdentity    OidcIdentity?
   devices         Device[]
   devicePairings  DevicePairing[]
   invitesCreated  Invite[]  @relation("InviteCreatedBy")
@@ -107,7 +108,7 @@ model AccountEvent {
   // session_revoked, signed_out_everywhere, username_changed, admin_granted,
   // admin_transferred, addon_url_rotated, totp_enabled, totp_disabled,
   // totp_failed, recovery_code_used, access_token_created,
-  // access_token_revoked.
+  // access_token_revoked, sso_linked, sso_unlinked.
   kind      String
   // A few words of context: a profile or TV name, who reset a password.
   detail    String?
@@ -138,6 +139,27 @@ model Session {
   account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId])
+}
+
+// The single sign-on identity an account linked (lib/oidc.ts, #645): the
+// provider's issuer and its stable `sub` for this person. One per account, and
+// one account per identity. The signed-in account links it itself, with its
+// password, so a provider account can never claim a username just by having
+// the same name.
+model OidcIdentity {
+  id         String    @id @default(uuid()) @db.Uuid
+  issuer     String
+  subject    String
+  // What the provider called the person when they linked (a username or an
+  // email address), so Settings can say which account is linked. Shown only.
+  label      String?
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  lastUsedAt DateTime? @db.Timestamptz(6)
+
+  accountId String  @unique @db.Uuid
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([issuer, subject])
 }
 
 // A personal access token: a credential the account makes for a script or an

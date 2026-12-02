@@ -63,5 +63,14 @@ if (sharedList) {
 } else {
   void migrateLegacySession()
     .catch(() => {})
+    // Back from signing in with the single sign-on provider: the session is
+    // already a cookie, and only needs recording here. Loaded only then, so
+    // every other page load doesn't pay for it.
+    .then(() =>
+      window.location.hash.includes("sso=signed-in")
+        ? import("./api/sso").then(({ finishSsoSignIn }) => finishSsoSignIn())
+        : undefined
+    )
+    .catch(() => {})
     .finally(render);
 }

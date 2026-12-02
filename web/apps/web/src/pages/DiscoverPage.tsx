@@ -20,6 +20,7 @@ import { useOnTitleClose, useTitlePanel } from "../components/media-detail/title
 import { historyItemImdbId, watchEventTitle } from "../utils/watchEvents";
 import { timeUntil } from "../utils/timeAgo";
 import { loadErrorMessage } from "../utils/loadError";
+import { useAccount } from "../hooks/useAccount";
 import { useCachedState } from "../hooks/useCachedState";
 import { allFresh, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
@@ -104,6 +105,7 @@ const NOW_PLAYING_CACHE_KEY = "dash:now-playing";
 const MAIN_LOAD_KEYS = ["dash:progress", "dash:history", CHECKIN_CACHE_KEY, NOW_PLAYING_CACHE_KEY] as const;
 
 export function DiscoverPage() {
+  const { isAdmin } = useAccount();
   // Each section keeps its data in the shared cache, so leaving Discover and
   // coming back paints the same content in the first frame rather than
   // spinning while the requests it already made are made again.
@@ -643,11 +645,19 @@ export function DiscoverPage() {
 
       {/* ── The lead: something new ── */}
       {trendingNeedsTmdb && trending.length === 0 ? (
+        // The key is the admin's to set; anyone else is told who can, not
+        // handed a Settings link to a section they can't see.
         <EmptyState
-          title="Trending needs a TMDB key"
-          action={<Link to="/settings?section=tmdb" className={EMPTY_STATE_ACTION}>Set it up in Settings &rarr;</Link>}
+          title="Trending isn't on yet"
+          action={
+            isAdmin ? (
+              <Link to="/settings?section=tmdb" className={EMPTY_STATE_ACTION}>Add a TMDB key in Settings &rarr;</Link>
+            ) : undefined
+          }
         >
-          Trending needs a TMDB API key to fetch content.
+          {isAdmin
+            ? "What's trending comes from TMDB, which needs a free key."
+            : "Whoever runs your Fetch can turn it on."}
         </EmptyState>
       ) : trendingLoading ? (
         <div className="skeleton min-h-[26rem] rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)]" aria-hidden="true" />

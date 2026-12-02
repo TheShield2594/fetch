@@ -6,6 +6,9 @@ import type { CatalogList, SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { SearchPage } from "./SearchPage";
 
+const account = vi.hoisted(() => ({ isAdmin: false }));
+vi.mock("../hooks/useAccount", () => ({ useAccount: () => account }));
+
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
@@ -196,15 +199,26 @@ describe("SearchPage query handling", () => {
     );
   });
 
-  it("names the missing TMDB key instead of blaming the search term", async () => {
+  it("names the missing TMDB key instead of blaming the search term, to the admin", async () => {
+    account.isAdmin = true;
     search.mockRejectedValue(new Error("TMDB API key is not configured"));
     renderPage("/search?q=alien");
 
-    expect(await screen.findByText(/search needs a tmdb api key/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /set up tmdb in settings/i })).toHaveAttribute(
+    expect(await screen.findByText("Search isn't on yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /add a tmdb key in settings/i })).toHaveAttribute(
       "href",
       "/settings?section=tmdb"
     );
+  });
+
+  // A friend can't set the key, and can't open the Settings section for it.
+  it("tells anyone else who can turn search on, with no Settings link", async () => {
+    account.isAdmin = false;
+    search.mockRejectedValue(new Error("TMDB API key is not configured"));
+    renderPage("/search?q=alien");
+
+    expect(await screen.findByText("Whoever runs your Fetch can turn it on.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /tmdb/i })).not.toBeInTheDocument();
   });
 
   it("reports any other failure as a failure, not as an empty result set", async () => {

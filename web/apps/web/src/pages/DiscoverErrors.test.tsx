@@ -155,7 +155,7 @@ describe("Discover's trending rail", () => {
     getTrending.mockRejectedValueOnce(new ApiError("TMDB is not configured", 503, "tmdb_not_configured"));
     const { rerender } = render(discover());
 
-    expect(await screen.findByText("Trending needs a TMDB API key to fetch content.")).toBeInTheDocument();
+    expect(await screen.findByText("Whoever runs your Fetch can turn it on.")).toBeInTheDocument();
 
     // A key added in Settings; the next load of the rail succeeds.
     getTrending.mockResolvedValue({ metas: [meta("Arrival")] } as never);
@@ -163,7 +163,7 @@ describe("Discover's trending rail", () => {
     rerender(discover());
 
     expect(await screen.findByRole("button", { name: "Open details for Arrival" })).toBeInTheDocument();
-    expect(screen.queryByText("Trending needs a TMDB API key to fetch content.")).toBeNull();
+    expect(screen.queryByText("Whoever runs your Fetch can turn it on.")).toBeNull();
   });
 });
 

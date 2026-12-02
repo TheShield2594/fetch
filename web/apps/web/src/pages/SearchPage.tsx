@@ -8,6 +8,7 @@ import { type ShowToast, useToast } from "../hooks/useToast";
 import { useAddToList } from "../components/AddToListControl";
 import { useCardActions } from "../components/CardQuickActions";
 import { type ListMembership, useListMembership } from "../hooks/useListMembership";
+import { useAccount } from "../hooks/useAccount";
 import { useCachedState } from "../hooks/useCachedState";
 import { mergeByRelevance } from "../utils/mergeSearchResults";
 import { clearRecentSearches, forgetSearch, loadRecentSearches, rememberSearch } from "../utils/recentSearches";
@@ -109,6 +110,7 @@ const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
 /* ─── Main Component ─── */
 
 export function SearchPage() {
+  const { isAdmin } = useAccount();
   const { filters, setFilters, clearFilters, hasActiveFilters, activeFilterCount } = useSearchFilters();
   const query = filters.query.trim();
   const active = query !== "" || hasActiveFilters;
@@ -614,11 +616,11 @@ export function SearchPage() {
         >
           {noResults && (
             <EmptyState
-              title={needsTmdb ? "Search needs a TMDB API key" : searchError ? "Search failed" : "No results found"}
+              title={needsTmdb ? "Search isn't on yet" : searchError ? "Search failed" : "No results found"}
               action={
-                needsTmdb ? (
+                needsTmdb && isAdmin ? (
                   <Link to="/settings?section=tmdb" className={EMPTY_STATE_ACTION}>
-                    Set up TMDB in Settings &rarr;
+                    Add a TMDB key in Settings &rarr;
                   </Link>
                 ) : hasActiveFilters && !searchError ? (
                   // Not offered when the search itself failed: there is nothing a
@@ -630,7 +632,9 @@ export function SearchPage() {
               }
             >
               {needsTmdb
-                ? "Film and show search is powered by TMDB — set up a free API key to start searching."
+                ? isAdmin
+                  ? "Finding films and shows comes from TMDB, which needs a free key."
+                  : "Whoever runs your Fetch can turn it on."
                 : searchError
                   ? searchError
                   : hasActiveFilters

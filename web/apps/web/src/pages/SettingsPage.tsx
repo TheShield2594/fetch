@@ -686,7 +686,7 @@ export function SettingsPage() {
     // The wide frame, not the reading one: from `lg` this is two panes, and the
     // section pane is what the reading width is for. Left-aligned like every
     // other page, so the title doesn't move between routes.
-    <PageFrame className="max-w-6xl">
+    <PageFrame>
       <h1 className={`${PAGE_TITLE} ${current ? "sr-only lg:not-sr-only" : ""}`} style={{ color: "var(--text)" }}>Settings</h1>
       <div className="mt-4 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         {/* The list. From `lg` always beside the content; below it, only on

@@ -13,7 +13,7 @@ import { PAGE_TITLE } from "../components/typography";
  */
 export function NotFoundPage() {
   return (
-    <PageFrame width="reading" className="py-16">
+    <PageFrame className="py-16">
       <div className="flex items-end gap-4" aria-hidden="true">
         <DotMatrixText text="404" className="h-14 w-auto sm:h-16" style={{ color: "var(--text-mute)" }} />
         <MarkGlyph className="h-10 w-auto sm:h-12" style={{ color: "var(--text-mute)", opacity: 0.7 }} />

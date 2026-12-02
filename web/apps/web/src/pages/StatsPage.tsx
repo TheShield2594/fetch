@@ -222,7 +222,7 @@ export function StatsPage() {
 
   if (error) {
     return (
-      <PageFrame width="reading" className="space-y-6">
+      <PageFrame className="space-y-6">
         {header}
         <SectionError
           variant="page"
@@ -239,7 +239,7 @@ export function StatsPage() {
 
   if (loading) {
     return (
-      <PageFrame width="reading" className="space-y-6">
+      <PageFrame className="space-y-6">
         {header}
         <div className="skeleton h-10 w-2/3 rounded-xl" />
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
@@ -266,7 +266,7 @@ export function StatsPage() {
    */
   if (stats && stats.totalMovies === 0 && stats.totalEpisodes === 0) {
     return (
-      <PageFrame width="reading" className="space-y-6">
+      <PageFrame className="space-y-6">
         {header}
         {refreshBanner}
         <EmptyState
@@ -303,7 +303,7 @@ export function StatsPage() {
       : null;
 
   return (
-    <PageFrame width="reading" className="space-y-10">
+    <PageFrame className="space-y-10">
       {/* ── The year, first ─────────────────────────────────────────────
           The page is a record of a year of watching, so it opens on the year
           and on the picker that changes it. That picker used to sit beside the

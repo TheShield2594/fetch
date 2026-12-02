@@ -114,7 +114,7 @@ export function ProfilePage() {
 
   if (!profile) {
     return (
-      <PageFrame width="reading">
+      <PageFrame>
         <h1 className="sr-only">Profile</h1>
         <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
           <Loader2 size={16} className="animate-spin" /> Loading profile…
@@ -140,7 +140,7 @@ export function ProfilePage() {
   };
 
   return (
-    <PageFrame width="reading" className="space-y-8">
+    <PageFrame className="space-y-8">
       <header className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
         <ProfileAvatar profile={profile} size="xl" />
         <div className="min-w-0 flex-1">
@@ -159,7 +159,10 @@ export function ProfilePage() {
         </div>
       </header>
 
-      <section aria-labelledby="profile-totals" className="space-y-3">
+      {/* Two columns of sections from `xl`, so the page uses a wide screen
+          rather than running one 900px column down the left of it. */}
+      <div className="grid gap-8 xl:grid-cols-2 xl:items-start">
+      <section aria-labelledby="profile-totals" className="min-w-0 space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="profile-totals" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Watched</h2>
           <Link to="/stats" className="inline-flex items-center gap-1 text-sm font-medium text-accent-text">
@@ -272,6 +275,8 @@ export function ProfilePage() {
           </section>
         </>
       )}
+
+      </div>
 
       {editing && index >= 0 && (
         <ProfileSheet

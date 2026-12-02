@@ -597,18 +597,30 @@ export function CalendarPage() {
                         </span>
                       )}
                     </h2>
-                    {bucket.days.map((day) => (
-                      <div key={dateKey(day.date)} className="space-y-2">
-                        {!singleDay && (
-                          <h3 className={KICKER} style={{ color: "var(--text-mute)" }}>{day.label}</h3>
-                        )}
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                          {day.entries.map((entry) => (
-                            <EntryCard key={entryKey(entry)} entry={entry} onSelect={handleSelect} eager={cardIndex++ < 4} />
-                          ))}
+                    {/* A week and later as two columns of days from `lg`: a day
+                        usually holds one or two things, and one column of them
+                        left most of a wide screen empty. Today and Tomorrow are
+                        one day each, so their cards take the whole row. */}
+                    <div className={singleDay ? "" : "grid gap-x-8 gap-y-5 lg:grid-cols-2"}>
+                      {bucket.days.map((day) => (
+                        <div key={dateKey(day.date)} className="min-w-0 space-y-2">
+                          {!singleDay && (
+                            <h3 className={KICKER} style={{ color: "var(--text-mute)" }}>{day.label}</h3>
+                          )}
+                          <div
+                            className={
+                              singleDay
+                                ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                                : "grid grid-cols-1 gap-3 sm:grid-cols-2"
+                            }
+                          >
+                            {day.entries.map((entry) => (
+                              <EntryCard key={entryKey(entry)} entry={entry} onSelect={handleSelect} eager={cardIndex++ < 4} />
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </section>
                 );
               })}

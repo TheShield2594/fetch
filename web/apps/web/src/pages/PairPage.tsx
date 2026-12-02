@@ -14,7 +14,7 @@ export function PairPage() {
   const [pairedName, setPairedName] = useState<string | null>(null);
 
   return (
-    <PageFrame width="reading" className="space-y-6">
+    <PageFrame className="space-y-6">
       <PageHeader title="Sign in a TV" className="" />
       {pairedName ? (
         <div className="space-y-3">

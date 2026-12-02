@@ -33,7 +33,7 @@ export function KidsGate({
   // "couldn't be read"), not "a grown-up's".
   if (!profile) {
     return (
-      <PageFrame width="reading">
+      <PageFrame>
         <h1 className="sr-only">{title}</h1>
         {ctx?.profileLoadFailed ? (
           <EmptyState
@@ -56,7 +56,7 @@ export function KidsGate({
   }
   if (!isKids) return <>{children}</>;
   return (
-    <PageFrame width="reading">
+    <PageFrame>
       <h1 className="sr-only">{title}</h1>
       <EmptyState
         title="Ask a grown-up"

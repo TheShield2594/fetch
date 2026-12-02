@@ -732,7 +732,7 @@ export function HistoryPage() {
   };
 
   return (
-    <PageFrame width="reading" className="space-y-6">
+    <PageFrame className="space-y-6">
       <div className="space-y-3">
         <PageHeader
           title="History"
@@ -876,9 +876,12 @@ export function HistoryPage() {
           </EmptyState>
         )
       ) : (
-        <div className="content-in space-y-6">
+        // Two days across from `xl`, read left to right then down like a
+        // calendar's week: a day is a short card of rows, and one column of
+        // them at full width was a list of mostly empty lines.
+        <div className="content-in grid gap-6 xl:grid-cols-2 xl:items-start">
           {days.map((day) => (
-            <section key={day.key} aria-label={dayLabel(day.date, now)}>
+            <section key={day.key} aria-label={dayLabel(day.date, now)} className="min-w-0">
               {/* The day, and what it added up to. */}
               <h2 className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
                 <span className={KICKER} style={{ color: "var(--text-dim)" }}>{dayLabel(day.date, now)}</span>

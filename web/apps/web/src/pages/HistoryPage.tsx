@@ -761,7 +761,7 @@ export function HistoryPage() {
               aria-label="Filter history by title"
               placeholder="Filter by title"
               maxLength={100}
-              className="field-control h-10 w-full rounded-xl pl-9 pr-9 text-sm [&::-webkit-search-cancel-button]:hidden"
+              className="field-control h-10 w-full rounded-xl pl-9 pr-9 text-sm [@media(pointer:coarse)]:h-11 [&::-webkit-search-cancel-button]:hidden"
               style={{ border: "1px solid var(--border)", background: "var(--bg-1)", color: "var(--text)" }}
             />
             {queryDraft && (

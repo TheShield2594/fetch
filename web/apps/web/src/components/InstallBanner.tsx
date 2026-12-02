@@ -76,7 +76,7 @@ export function InstallBanner() {
           </p>
         )}
         {!needsHttps && (
-          <button type="button" onClick={() => void onInstall()} className="btn-primary btn-xs mt-2">
+          <button type="button" onClick={() => void onInstall()} className="btn-primary btn-xs tap-target mt-2">
             {state === "ios" ? "Add to Home Screen" : "Install"}
           </button>
         )}

@@ -32,7 +32,7 @@ export function PhoneSettingsButton() {
       aria-label={worst ? `Settings, ${worstHealthLabel(worst)}` : "Settings"}
       // The theme toggle's shape beside it, so the header's round buttons read
       // as one set.
-      className="relative flex h-10 w-10 flex-none items-center justify-center rounded-full transition-[background-color,transform] duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
+      className="relative flex h-11 w-11 flex-none items-center justify-center rounded-full transition-[background-color,transform] duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
       style={{ border: "1px solid var(--border-strong)", background: "var(--surface)", color: "var(--text)" }}
     >
       <Settings className="h-4 w-4" />

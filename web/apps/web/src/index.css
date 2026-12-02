@@ -1464,6 +1464,15 @@ body {
   .btn-sm {
     min-height: 2.75rem;
   }
+
+  /* The regular buttons are 40px and the selects 37px: a size under the
+     floor too, and both sit in toolbars with room to grow. Not .btn-xs, which
+     sets the height of the rows it sits in (see above). */
+  .btn-primary:not(.btn-xs),
+  .btn-secondary:not(.btn-xs),
+  .select-control {
+    min-height: 2.75rem;
+  }
 }
 
 /*

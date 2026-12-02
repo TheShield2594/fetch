@@ -457,7 +457,7 @@ export function SearchPage() {
               type="button"
               onClick={() => setFilters({ query: "" })}
               aria-label="Clear search"
-              className="absolute right-4 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold hover:bg-[var(--border-strong)] transition-colors"
+              className="tap-target absolute right-4 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold hover:bg-[var(--border-strong)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               style={{ backgroundColor: "var(--border)", color: "var(--text)" }}
             >
               <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -484,7 +484,7 @@ export function SearchPage() {
             aria-expanded={filtersOpen}
             aria-controls={advancedFiltersId}
             aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : "Filters"}
-            className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[color,background-color,border-color] duration-base ${
+            className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium [@media(pointer:coarse)]:min-h-11 transition-[color,background-color,border-color] duration-base ${
               hasActiveFilters
                 ? "border-accent-500/50 bg-accent-500/10 text-accent-text"
                 : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-mute)] hover:text-[var(--text)]"
@@ -720,7 +720,7 @@ function SearchBrowse({
   renderCard: (result: SearchResult, index: number) => React.ReactNode;
 }) {
   const chip =
-    "rounded-full px-3 py-1.5 text-sm transition-colors duration-base hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+    "rounded-full px-3 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11 transition-colors duration-base hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
   const chipStyle = { border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text-dim)" } as const;
 
   return (
@@ -731,7 +731,7 @@ function SearchBrowse({
             <h2 id="search-recent" className={KICKER} style={{ color: "var(--text-mute)" }}>
               Recent searches
             </h2>
-            <button type="button" onClick={onClearRecent} className="text-xs hover:underline" style={{ color: "var(--text-mute)" }}>
+            <button type="button" onClick={onClearRecent} className="tap-target rounded text-xs hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus" style={{ color: "var(--text-mute)" }}>
               Clear
             </button>
           </div>

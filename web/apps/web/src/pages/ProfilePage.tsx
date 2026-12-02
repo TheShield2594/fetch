@@ -169,7 +169,7 @@ export function ProfilePage() {
       <section aria-labelledby="profile-totals" className="min-w-0 space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="profile-totals" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Watched</h2>
-          <Link to="/stats" className="inline-flex items-center gap-1 text-sm font-medium text-accent-text">
+          <Link to="/stats" className="tap-target inline-flex items-center gap-1 text-sm font-medium text-accent-text">
             <BarChart3 size={14} aria-hidden="true" /> All stats
           </Link>
         </div>
@@ -208,7 +208,7 @@ export function ProfilePage() {
       <section aria-labelledby="profile-lists" className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="profile-lists" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Lists</h2>
-          <Link to="/lists" className="text-sm font-medium text-accent-text">Open Lists</Link>
+          <Link to="/lists" className="tap-target text-sm font-medium text-accent-text">Open Lists</Link>
         </div>
         {lists === null ? (
           <p className="text-sm" style={{ color: "var(--text-mute)" }}>{loading ? "Loading…" : "Lists couldn't be loaded."}</p>

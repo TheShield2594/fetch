@@ -160,7 +160,7 @@ export function useAddToList({
           if (open) close();
           else setOpen(true);
         }}
-        className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-accent-500 text-accent-on shadow-e2 transition-[transform,background-color] duration-base hover:bg-accent-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+        className="tap-target pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-accent-500 text-accent-on shadow-e2 transition-[transform,background-color] duration-base hover:bg-accent-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}

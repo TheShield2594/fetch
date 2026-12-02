@@ -484,7 +484,7 @@ export function StatsPage() {
                 <Link
                   to={genreHref(g.genre)}
                   aria-label={`${g.genre}, ${g.count} watched. Show ${g.genre} in your library`}
-                  className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 [@media(pointer:coarse)]:min-h-11 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <span className="w-28 shrink-0 truncate text-sm group-hover:text-accent-text" style={{ color: "var(--text)" }}>{g.genre}</span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>

@@ -23,7 +23,7 @@ import { MarkGlyph } from "./BrandMark";
 
 /** The link style an empty state's way forward takes, for callers passing a <Link>. */
 export const EMPTY_STATE_ACTION =
-  "inline-block py-1 text-sm font-medium text-accent-text underline-offset-2 transition-colors hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset rounded";
+  "inline-flex items-center py-1 [@media(pointer:coarse)]:min-h-11 text-sm font-medium text-accent-text underline-offset-2 transition-colors hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset rounded";
 
 export function EmptyState({
   title,

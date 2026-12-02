@@ -515,7 +515,7 @@ function SectionNav({
                   <RouterLink
                     to={sectionHref(section.id)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
                       active ? "bg-accent-500/10 font-medium text-accent-text" : "hover:bg-[var(--surface)]"
                     }`}
                     style={active ? undefined : { color: "var(--text-dim)" }}

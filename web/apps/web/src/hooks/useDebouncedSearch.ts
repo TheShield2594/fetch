@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -87,7 +88,7 @@ export function useDebouncedSearch<T>(
         setResults([]);
         return;
       }
-      setError(err instanceof Error ? err.message : "Search failed");
+      setError(userMessage(err, "Search failed"));
     } finally {
       if (requestIdRef.current === requestId) setSearching(false);
     }

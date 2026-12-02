@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
@@ -71,7 +72,7 @@ export function AccessTokensSettings() {
 
   useEffect(() => {
     api.getAccessTokens().then((res) => setTokens(res.tokens)).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Couldn't load your access tokens.");
+      setError(userMessage(err, "Couldn't load your access tokens."));
       setTokens([]);
     });
   }, []);
@@ -92,7 +93,7 @@ export function AccessTokensSettings() {
       setTokens((current) => [...(current ?? []), made.accessToken]);
       setName("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't make an access token.");
+      setError(userMessage(err, "Couldn't make an access token."));
     } finally {
       setBusy(false);
     }
@@ -108,7 +109,7 @@ export function AccessTokensSettings() {
       // hide the newer one's secret, which is shown only this once.
       setCreated((current) => (current?.id === token.id ? null : current));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't revoke the access token.");
+      setError(userMessage(err, "Couldn't revoke the access token."));
     } finally {
       setBusy(false);
     }

@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
@@ -20,7 +21,7 @@ export function RpdbSettings() {
         const status = await api.getRpdbStatus();
         setConfigured(status.configured);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load RPDB status");
+        setError(userMessage(err, "Failed to load RPDB status"));
       } finally {
         setLoading(false);
       }
@@ -37,7 +38,7 @@ export function RpdbSettings() {
       setConfigured(result.configured);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save RPDB key");
+      setError(userMessage(err, "Failed to save RPDB key"));
     } finally {
       setSaving(false);
     }
@@ -49,7 +50,7 @@ export function RpdbSettings() {
       setConfigured(false);
       setApiKey("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove RPDB key");
+      setError(userMessage(err, "Failed to remove RPDB key"));
     }
   };
 

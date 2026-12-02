@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ChevronRight, Search } from "lucide-react";
@@ -737,7 +738,7 @@ export function ShelfPage() {
         p.type === "episode" ? refreshProgress() : undefined,
       ]);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to mark as watched", "error");
+      showToast(userMessage(err, "Failed to mark as watched"), "error");
     } finally {
       setPlaybackBusyId(null);
     }
@@ -784,13 +785,13 @@ export function ShelfPage() {
               // list joins in come from the row that was just removed.
               .then((res) => setPlayback((prev) => [{ ...res.playback, name: p.name, poster: p.poster }, ...prev]))
               .catch((err: unknown) =>
-                showToast(err instanceof Error ? err.message : "Couldn't put it back", "error")
+                showToast(userMessage(err, "Couldn't put it back"), "error")
               );
           },
         },
       });
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to remove it", "error");
+      showToast(userMessage(err, "Failed to remove it"), "error");
     } finally {
       setPlaybackBusyId(null);
     }

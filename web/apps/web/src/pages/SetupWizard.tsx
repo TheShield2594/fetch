@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { DotSpinner } from "../components/DotSpinner";
 import { Check, CheckCircle2, ChevronDown, AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, Link as LinkIcon, ListChecks, Server, Tv } from "lucide-react";
@@ -280,7 +281,7 @@ function AccountStep({
       if (mode === "bootstrap" && err instanceof ApiError && err.status === 401) {
         setError("That API token was rejected by the server. Double-check it and try again.");
       } else {
-        setError(err instanceof Error ? err.message : "Could not reach the Fetch server.");
+        setError(userMessage(err, "Could not reach the Fetch server."));
       }
     } finally {
       setSubmitting(false);
@@ -424,7 +425,7 @@ function NewPasswordStep({
       await api.changePassword(currentPassword, password);
       onDone({ ...account, mustChangePassword: false });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not change the password.");
+      setError(userMessage(err, "Could not change the password."));
     } finally {
       setSaving(false);
     }
@@ -545,7 +546,7 @@ function ProfileStep({
         }
       },
       (err: unknown) => {
-        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Could not load the profile.");
+        if (!cancelled) setLoadError(userMessage(err, "Could not load the profile."));
       }
     );
     return () => {
@@ -577,7 +578,7 @@ function ProfileStep({
       runtimeConfig.setProfileId(verified.id);
       onContinue();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the profile.");
+      setError(userMessage(err, "Could not save the profile."));
     } finally {
       setSaving(false);
     }
@@ -1052,7 +1053,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
         if (!cancelled) setMode(status.setupRequired ? "bootstrap" : "login");
       })
       .catch((err: unknown) => {
-        if (!cancelled) setStatusError(err instanceof Error ? err.message : "Could not reach the Fetch server.");
+        if (!cancelled) setStatusError(userMessage(err, "Could not reach the Fetch server."));
       });
     return () => {
       cancelled = true;

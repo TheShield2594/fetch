@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, Merge } from "lucide-react";
@@ -53,7 +54,7 @@ export function DuplicateWatchesSection({ profileName }: { profileName: string }
       setTruncated(res.truncated);
       setSelected(new Set(res.groups.map(groupKey)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not look for duplicates.");
+      setError(userMessage(err, "Could not look for duplicates."));
     } finally {
       setScanning(false);
     }
@@ -74,7 +75,7 @@ export function DuplicateWatchesSection({ profileName }: { profileName: string }
       setGroups(left);
       setSelected(new Set());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not merge the duplicates.");
+      setError(userMessage(err, "Could not merge the duplicates."));
     } finally {
       setMerging(false);
     }

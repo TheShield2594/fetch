@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Tv } from "lucide-react";
 import {
@@ -410,7 +411,7 @@ export function SeasonsSection({
         );
       }
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : "Failed to update episode");
+      onError?.(userMessage(err, "Failed to update episode"));
     } finally {
       setPendingEpisode((p) => ({ ...p, [k]: false }));
     }
@@ -529,7 +530,7 @@ export function SeasonsSection({
         if (imdbIdRef.current === requestImdbId) apply(value);
       }
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : "Failed to save rating");
+      onError?.(userMessage(err, "Failed to save rating"));
     } finally {
       setPendingRating((p) => ({ ...p, [key]: false }));
     }

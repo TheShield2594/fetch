@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Lock, Trash2, Unlock, X } from "lucide-react";
@@ -175,7 +176,7 @@ const errorText = (err: unknown, fallback: string, wrongPin = "Incorrect PIN.") 
       ? `Too many wrong PINs. Try again in ${Math.ceil(err.retryAfterSec / 60)} min.`
       : "Too many wrong PINs. Try again in a few minutes.";
   }
-  return err instanceof Error ? err.message : fallback;
+  return userMessage(err, fallback);
 };
 
 /** A new PIN, typed twice. */
@@ -273,7 +274,7 @@ function ClearPinReview({ profile, onCleared, onCancel }: { profile: Profile; on
       onCleared(updated);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) setPasswordError("Incorrect password.");
-      else setError(err instanceof Error ? err.message : "Could not clear the PIN.");
+      else setError(userMessage(err, "Could not clear the PIN."));
       setBusy(false);
     }
   };

@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Plus, Send, Trash2 } from "lucide-react";
@@ -103,7 +104,7 @@ export function NotificationChannelsSettings() {
         setChannels(loaded);
         setLoadError(null);
       } catch (err) {
-        setLoadError(err instanceof Error ? err.message : "Failed to load notification channels");
+        setLoadError(userMessage(err, "Failed to load notification channels"));
       } finally {
         setLoading(false);
       }
@@ -128,7 +129,7 @@ export function NotificationChannelsSettings() {
       setUrl("");
       setToken("");
     } catch (err) {
-      setAddError(err instanceof Error ? err.message : "Failed to add channel");
+      setAddError(userMessage(err, "Failed to add channel"));
     } finally {
       setAdding(false);
     }
@@ -149,7 +150,7 @@ export function NotificationChannelsSettings() {
     } catch (err) {
       setResults((current) => ({
         ...current,
-        [channel.id]: { ok: false, message: err instanceof Error ? err.message : "Failed to update channel" },
+        [channel.id]: { ok: false, message: userMessage(err, "Failed to update channel") },
       }));
     } finally {
       setBusyId(null);
@@ -164,7 +165,7 @@ export function NotificationChannelsSettings() {
     } catch (err) {
       setResults((current) => ({
         ...current,
-        [channel.id]: { ok: false, message: err instanceof Error ? err.message : "Failed to update channel" },
+        [channel.id]: { ok: false, message: userMessage(err, "Failed to update channel") },
       }));
     } finally {
       setBusyId(null);
@@ -180,7 +181,7 @@ export function NotificationChannelsSettings() {
     } catch (err) {
       setResults((current) => ({
         ...current,
-        [channel.id]: { ok: false, message: err instanceof Error ? err.message : "Failed to remove channel" },
+        [channel.id]: { ok: false, message: userMessage(err, "Failed to remove channel") },
       }));
     } finally {
       setBusyId(null);
@@ -204,7 +205,7 @@ export function NotificationChannelsSettings() {
     } catch (err) {
       setResults((current) => ({
         ...current,
-        [channel.id]: { ok: false, message: err instanceof Error ? err.message : "Failed to send" },
+        [channel.id]: { ok: false, message: userMessage(err, "Failed to send") },
       }));
     } finally {
       setBusyId(null);

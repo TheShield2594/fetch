@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Link2, RefreshCw, Unlink } from "lucide-react";
 import { api, type CatalogList, type ListLinkProvider, type ListLinkSyncResult, type ListLinkTarget } from "../api";
@@ -59,7 +60,7 @@ export function ListLinkPanel({
         if (!controller.signal.aborted) setTargets(lists);
       })
       .catch((err: unknown) => {
-        if (!controller.signal.aborted) setTargetsError(err instanceof Error ? err.message : "Couldn't load lists");
+        if (!controller.signal.aborted) setTargetsError(userMessage(err, "Couldn't load lists"));
       });
     return () => controller.abort();
   }, [open, provider]);
@@ -74,7 +75,7 @@ export function ListLinkPanel({
       else onMessage(result.error, "error");
       onChanged();
     } catch (err) {
-      onMessage(err instanceof Error ? err.message : "Something went wrong", "error");
+      onMessage(userMessage(err, "Something went wrong"), "error");
     } finally {
       setBusy(false);
     }

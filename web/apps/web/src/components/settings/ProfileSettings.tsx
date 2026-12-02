@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { Link } from "react-router";
@@ -89,7 +90,7 @@ export function ProfileSettings() {
         const { profiles: fetched } = await api.getProfiles();
         setProfiles(fetched);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load profiles");
+        setError(userMessage(err, "Failed to load profiles"));
       } finally {
         setLoading(false);
       }

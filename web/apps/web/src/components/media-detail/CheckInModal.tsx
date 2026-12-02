@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useState } from "react";
 import { Radio, X } from "lucide-react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -48,7 +49,7 @@ export function CheckInModal({
       await onCheckIn(picked.season, picked.episode);
       requestClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to check in");
+      setError(userMessage(err, "Failed to check in"));
       setSaving(false);
     }
   };

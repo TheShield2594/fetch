@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DotNumber } from "../components/DotNumber";
 import { Link } from "react-router";
@@ -131,7 +132,7 @@ export function StatsPage() {
       setRefreshError(null);
     } catch (err) {
       if (signal?.aborted) return;
-      const message = err instanceof Error ? err.message : "Failed to load stats";
+      const message = userMessage(err, "Failed to load stats");
       // A refresh that fails over figures already on screen (from the cache, or
       // an earlier load) says so above them rather than replacing the page:
       // the last answer is still good (#1133).
@@ -175,7 +176,7 @@ export function StatsPage() {
     api.getYearInReview(year)
       .then((data) => { if (!cancelled) { setYearReview(data); setYearError(null); } })
       .catch((err) => {
-        if (!cancelled) setYearError({ year, message: err instanceof Error ? err.message : "Failed to load year in review" });
+        if (!cancelled) setYearError({ year, message: userMessage(err, "Failed to load year in review") });
       });
     return () => { cancelled = true; };
   }, [year, yearReload]);

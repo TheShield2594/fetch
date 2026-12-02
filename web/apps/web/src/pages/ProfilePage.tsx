@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { plural } from "../utils/plural";
 import { DotSpinner } from "../components/DotSpinner";
 import { useEffect, useState } from "react";
@@ -137,7 +138,7 @@ export function ProfilePage() {
     try {
       await downloadProfileExport(profile.name);
     } catch (err) {
-      setExportError(err instanceof Error ? err.message : "Export failed");
+      setExportError(userMessage(err, "Export failed"));
     } finally {
       setExporting(false);
     }

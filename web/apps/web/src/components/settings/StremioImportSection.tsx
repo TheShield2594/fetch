@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, ExternalLink } from "lucide-react";
@@ -55,7 +56,7 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
     } catch (err) {
       if (seq < appliedSeq.current) return;
       appliedSeq.current = seq;
-      setError(err instanceof Error ? err.message : "Could not reach the server.");
+      setError(userMessage(err, "Could not reach the server."));
       setFailedPolls((n) => n + 1);
     }
   }, []);
@@ -71,7 +72,7 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
     try {
       setState(await api.startStremioImport());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not reach Stremio.");
+      setError(userMessage(err, "Could not reach Stremio."));
     } finally {
       setBusy(false);
     }

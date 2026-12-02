@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Star } from "lucide-react";
 import { api, ApiError, type MediaType, type RatingType } from "../../api";
@@ -150,7 +151,7 @@ export function StarRating({
       if (isCurrent(requested)) {
         // A title you haven't rated is the common case, not a failure.
         if (err instanceof ApiError && err.status === 404) setUserRating(null);
-        else setLoadError(err instanceof Error ? err.message : "Failed to load rating");
+        else setLoadError(userMessage(err, "Couldn't load your rating."));
       }
     } finally {
       if (isCurrent(requested)) setLoaded(true);
@@ -175,7 +176,7 @@ export function StarRating({
         if (isCurrent(requested)) setUserRating(res.rating.rating);
       }
     } catch (err) {
-      if (isCurrent(requested)) onError?.(err instanceof Error ? err.message : "Failed to save rating");
+      if (isCurrent(requested)) onError?.(userMessage(err, "Failed to save rating"));
     } finally {
       // Unconditional: if the panel moved on mid-save, the control still has to
       // come back to life for whatever it is showing now.

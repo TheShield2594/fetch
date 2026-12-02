@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -66,7 +67,7 @@ export function ListDetailsDialog({
       await onSubmit({ name: trimmed, description: description.trim() });
       requestClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save the list");
+      setError(userMessage(err, "Couldn't save the list"));
       setSaving(false);
     }
   };

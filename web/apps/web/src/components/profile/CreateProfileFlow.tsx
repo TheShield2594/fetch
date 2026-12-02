@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ArrowRight, Check } from "lucide-react";
@@ -144,7 +145,7 @@ export function CreateProfileFlow({
       // user has moved on, so the active profile and its token stay as they are.
       if (await enterNewProfile(profile, pin, isCurrent)) onEntered(profile);
     } catch (err) {
-      if (isCurrent()) setError(err instanceof Error ? err.message : "Could not create the profile.");
+      if (isCurrent()) setError(userMessage(err, "Could not create the profile."));
     } finally {
       setCreating(false);
     }

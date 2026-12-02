@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { ChevronDown, Film, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
@@ -327,7 +328,7 @@ export function HistoryPage() {
           setError(null);
         }
       } catch (err) {
-        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load watch history");
+        if (!controller.signal.aborted) setError(userMessage(err, "Failed to load watch history"));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -353,7 +354,7 @@ export function HistoryPage() {
       setHasMore(!isLastPage(page));
     } catch (err) {
       if (generation.current !== token) return;
-      setLoadMoreError(err instanceof Error ? err.message : "Couldn't load more history.");
+      setLoadMoreError(userMessage(err, "Couldn't load more history."));
     } finally {
       // Cleared either way: this is the flag for *this* call, and the scroll
       // sentinel is re-observed when it flips, which is what asks for the page
@@ -412,7 +413,7 @@ export function HistoryPage() {
     try {
       restoreEvent(await relogWatchEvent(event), removedFrom);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not restore watch event", "error");
+      showToast(userMessage(err, "Could not restore watch event"), "error");
     }
   };
 
@@ -440,7 +441,7 @@ export function HistoryPage() {
       });
     } catch (err) {
       restoreEvent(event, removedFrom);
-      showToast(err instanceof Error ? err.message : "Failed to delete watch event", "error");
+      showToast(userMessage(err, "Failed to delete watch event"), "error");
     } finally {
       setDeletingId(null);
       pendingDeletesRef.current -= 1;
@@ -480,7 +481,7 @@ export function HistoryPage() {
     } catch (err) {
       // The editor stays open with the draft intact, so a failed save is a
       // retry rather than retyping.
-      showToast(err instanceof Error ? err.message : "Failed to save note", "error");
+      showToast(userMessage(err, "Failed to save note"), "error");
     } finally {
       setSavingNote(false);
     }

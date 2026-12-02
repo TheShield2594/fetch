@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
@@ -94,7 +95,7 @@ export function PreferencesSettings() {
       setSpoilerProtection(updated.spoilerProtection);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save preferences");
+      setError(userMessage(err, "Failed to save preferences"));
       // Nothing local to roll back to — the inputs already show the attempted
       // value, and the loader below re-reads the server's on the next mount.
     } finally {

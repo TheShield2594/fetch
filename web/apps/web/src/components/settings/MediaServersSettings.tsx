@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
@@ -36,7 +37,7 @@ function PasswordSignIn({ provider, onSignedIn }: { provider: "jellyfin" | "emby
       setPassword("");
       onSignedIn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Couldn't sign in to ${name}.`);
+      setError(userMessage(err, `Couldn't sign in to ${name}.`));
     } finally {
       setBusy(false);
     }
@@ -99,7 +100,7 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
     try {
       await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "That didn't work.");
+      setError(userMessage(err, "That didn't work."));
     } finally {
       setBusy(null);
     }
@@ -232,7 +233,7 @@ export function MediaServersSettings() {
       setServers(loaded.servers);
       setPlexLink(loaded.plexLink);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load your media servers.");
+      setError(userMessage(err, "Couldn't load your media servers."));
     }
   };
 
@@ -246,7 +247,7 @@ export function MediaServersSettings() {
         setPlexLink(loaded.plexLink);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Couldn't load your media servers.");
+        if (!cancelled) setError(userMessage(err, "Couldn't load your media servers."));
       });
     return () => {
       cancelled = true;
@@ -269,7 +270,7 @@ export function MediaServersSettings() {
           if (answer.result === "expired") setError("The Plex code expired before it was entered. Start again.");
         } catch (err) {
           setPlexLink(null);
-          setError(err instanceof Error ? err.message : "Couldn't finish the Plex sign-in.");
+          setError(userMessage(err, "Couldn't finish the Plex sign-in."));
         }
       })();
     }, plexLink.interval * 1000);
@@ -282,7 +283,7 @@ export function MediaServersSettings() {
     try {
       setPlexLink(await api.startPlexLink());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't start the Plex sign-in.");
+      setError(userMessage(err, "Couldn't start the Plex sign-in."));
     } finally {
       setStarting(false);
     }

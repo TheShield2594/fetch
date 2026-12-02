@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, LogOut, Pencil, Tv, X } from "lucide-react";
@@ -173,7 +174,7 @@ function DeviceRow({
       await api.revokeDevice(device.id);
       onRevoked(device.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not revoke this device.");
+      setError(userMessage(err, "Could not revoke this device."));
       setRevoking(false);
     }
   };
@@ -200,7 +201,7 @@ function DeviceRow({
       onRenamed(updated);
       setEditing(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not rename this device.");
+      setError(userMessage(err, "Could not rename this device."));
     } finally {
       setRenaming(false);
     }
@@ -331,7 +332,7 @@ export function DevicesSettings() {
       setConfirmingAll(false);
       showToast(count === 1 ? "1 TV was signed out" : `${count} TVs were signed out`);
     } catch (err) {
-      setAllError(err instanceof Error ? err.message : "Could not sign out the TVs.");
+      setAllError(userMessage(err, "Could not sign out the TVs."));
     } finally {
       setSigningOutAll(false);
     }
@@ -343,7 +344,7 @@ export function DevicesSettings() {
       setDevices(fetched);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load devices");
+      setError(userMessage(err, "Failed to load devices"));
     } finally {
       setLoading(false);
     }

@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, CalendarPlus, RefreshCw, X } from "lucide-react";
@@ -38,7 +39,7 @@ export function CalendarFeedSettings() {
     try {
       setPath(await action());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't change the calendar feed.");
+      setError(userMessage(err, "Couldn't change the calendar feed."));
     } finally {
       setBusy(false);
     }

@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
@@ -90,7 +91,7 @@ export function WebhookSettings() {
       setNewKey(made.key);
       setStatus({ configured: true, createdAt: made.createdAt, lastUsedAt: null });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't make a webhook link.");
+      setError(userMessage(err, "Couldn't make a webhook link."));
     } finally {
       setBusy(false);
     }
@@ -104,7 +105,7 @@ export function WebhookSettings() {
       setNewKey(null);
       setStatus({ configured: false, createdAt: null });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't remove the webhook link.");
+      setError(userMessage(err, "Couldn't remove the webhook link."));
     } finally {
       setBusy(false);
     }

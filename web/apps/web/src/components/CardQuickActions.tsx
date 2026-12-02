@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { DotSpinner } from "./DotSpinner";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -150,7 +151,7 @@ export function useCardActions(config: CardActionsConfig | null): {
             void api
               .unmarkEpisodeWatched(title.imdbId, marked.season, marked.episode)
               .then(() => onUnwatchedRef.current?.())
-              .catch((err: unknown) => showToast(err instanceof Error ? err.message : `Couldn't unmark ${episode}`, "error"));
+              .catch((err: unknown) => showToast(userMessage(err, `Couldn't unmark ${episode}`), "error"));
           },
         },
       });
@@ -161,7 +162,7 @@ export function useCardActions(config: CardActionsConfig | null): {
         onWatchedRef.current?.();
         return;
       }
-      showToast(err instanceof Error ? err.message : "Couldn't mark that episode", "error");
+      showToast(userMessage(err, "Couldn't mark that episode"), "error");
     } finally {
       if (mounted.current) setMarkingNext(false);
     }
@@ -219,7 +220,7 @@ export function useCardActions(config: CardActionsConfig | null): {
           void api
             .setRating(current.imdbId, current.type, stars * 2)
             .then(() => showToast(`Rated ${current.name} ${stars} out of ${STARS_MAX}`, "success"))
-            .catch((err: unknown) => showToast(err instanceof Error ? err.message : "Couldn't save the rating", "error"));
+            .catch((err: unknown) => showToast(userMessage(err, "Couldn't save the rating"), "error"));
         },
       });
     },

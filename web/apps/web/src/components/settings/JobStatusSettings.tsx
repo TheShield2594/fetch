@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertTriangle, Timer } from "lucide-react";
@@ -47,7 +48,7 @@ export function JobStatusSettings() {
         setFailures(result.failures);
         setRuns(result.runs ?? []);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load job status");
+        setError(userMessage(err, "Failed to load job status"));
       } finally {
         setLoading(false);
       }

@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { useState } from "react";
 import { DotSpinner } from "./DotSpinner";
 import { Link2, RefreshCw, X } from "lucide-react";
@@ -37,7 +38,7 @@ export function ListSharePanel({
       onMessage(done, "success");
       onChanged();
     } catch (err) {
-      onMessage(err instanceof Error ? err.message : "Couldn't change sharing", "error");
+      onMessage(userMessage(err, "Couldn't change sharing"), "error");
     } finally {
       setBusy(false);
     }

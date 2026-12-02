@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
@@ -65,7 +66,7 @@ export function TraktSettings() {
       setStatusError(null);
     } catch (err) {
       if (request !== statusRequestRef.current) return;
-      setStatusError(err instanceof Error ? err.message : "Failed to fetch Trakt status");
+      setStatusError(userMessage(err, "Failed to fetch Trakt status"));
     } finally {
       setLoading(false);
     }
@@ -92,7 +93,7 @@ export function TraktSettings() {
       // this tab and could navigate it.
       window.open(url, "_blank", "noopener");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to get OAuth URL");
+      setError(userMessage(err, "Failed to get OAuth URL"));
     }
   };
 
@@ -103,7 +104,7 @@ export function TraktSettings() {
       setStatus((prev) => prev ? { ...prev, connected: false } : prev);
       setImportResult(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Disconnect failed");
+      setError(userMessage(err, "Disconnect failed"));
     }
   };
 
@@ -115,7 +116,7 @@ export function TraktSettings() {
       const result = await api.traktImport();
       setImportResult(summarizeImport(result.imported));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed");
+      setError(userMessage(err, "Import failed"));
     } finally {
       setImporting(false);
     }

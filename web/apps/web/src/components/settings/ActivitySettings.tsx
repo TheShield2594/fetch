@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle } from "lucide-react";
@@ -62,7 +63,7 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
         setError(null);
       },
       (err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load recent activity.");
+        if (!cancelled) setError(userMessage(err, "Could not load recent activity."));
       }
     );
     return () => {

@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { WatchLogTarget, WatchWhen } from "./detailPanelUtils";
@@ -125,7 +126,7 @@ export function WatchDateModal({
       await action();
       requestClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : failure);
+      setError(userMessage(err, failure));
       setSaving(false);
     }
   };

@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, Download, KeyRound, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
@@ -13,7 +14,7 @@ const reauthError = (err: unknown, fallback: string) => {
   if (err instanceof ApiError && err.status === 401) {
     return err.code === "password_incorrect" ? "That password is incorrect." : "That code isn't right.";
   }
-  return err instanceof Error ? err.message : fallback;
+  return userMessage(err, fallback);
 };
 
 /** The secret as an app's "enter a key" screen wants it: groups of four. */
@@ -287,7 +288,7 @@ export function TwoFactorSettings({ username, onChanged }: { username: string | 
       setStatus(await api.getTotpStatus());
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load two-factor sign-in.");
+      setLoadError(userMessage(err, "Could not load two-factor sign-in."));
     }
   }, []);
 

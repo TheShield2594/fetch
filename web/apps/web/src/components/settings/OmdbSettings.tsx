@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
@@ -20,7 +21,7 @@ export function OmdbSettings() {
         const status = await api.getOmdbStatus();
         setConfigured(status.configured);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load OMDB status");
+        setError(userMessage(err, "Failed to load OMDB status"));
       } finally {
         setLoading(false);
       }
@@ -36,7 +37,7 @@ export function OmdbSettings() {
       setConfigured(result.configured);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save OMDB key");
+      setError(userMessage(err, "Failed to save OMDB key"));
     } finally {
       setSaving(false);
     }
@@ -48,7 +49,7 @@ export function OmdbSettings() {
       setConfigured(false);
       setApiKey("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove OMDB key");
+      setError(userMessage(err, "Failed to remove OMDB key"));
     }
   };
 

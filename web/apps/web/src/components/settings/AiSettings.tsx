@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
@@ -200,7 +201,7 @@ export function AiSettings() {
         }
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "Failed to load AI config",
+          userMessage(err, "Failed to load AI config"),
         );
       } finally {
         setLoading(false);
@@ -276,7 +277,7 @@ export function AiSettings() {
       );
     } catch (err) {
       setTestStatus("error");
-      setTestMessage(err instanceof Error ? err.message : "Test failed");
+      setTestMessage(userMessage(err, "Test failed"));
     } finally {
       setTesting(false);
     }
@@ -301,7 +302,7 @@ export function AiSettings() {
         setSavedKey(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save config");
+      setError(userMessage(err, "Failed to save config"));
     } finally {
       setSaving(false);
     }
@@ -323,7 +324,7 @@ export function AiSettings() {
       setTestStatus(null);
       setTestMessage(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove config");
+      setError(userMessage(err, "Failed to remove config"));
     } finally {
       setRemoving(false);
     }

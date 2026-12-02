@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ExternalLink, RefreshCw, Unplug } from "lucide-react";
@@ -63,7 +64,7 @@ export function TrackerSignInSettings({
         if (!cancelled) setStatus(loaded);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : `Couldn't load ${name}.`);
+        if (!cancelled) setError(userMessage(err, `Couldn't load ${name}.`));
       });
     return () => {
       cancelled = true;
@@ -92,7 +93,7 @@ export function TrackerSignInSettings({
           else setError(null);
           setStatus(outcome === "pending" ? { ...next, pending: next.pending ?? pending } : next);
         } catch (err) {
-          setError(err instanceof Error ? err.message : `Couldn't check the ${name} sign-in.`);
+          setError(userMessage(err, `Couldn't check the ${name} sign-in.`));
           setFailedPolls((n) => n + 1);
         }
       })();
@@ -107,7 +108,7 @@ export function TrackerSignInSettings({
       const pin = await client.start();
       setStatus((current) => (current ? { ...current, pending: pin } : current));
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Couldn't start the ${name} sign-in.`);
+      setError(userMessage(err, `Couldn't start the ${name} sign-in.`));
     } finally {
       setBusy(null);
     }
@@ -121,7 +122,7 @@ export function TrackerSignInSettings({
       setResult(trackerSummaryText(name, await client.sync(full)));
       setStatus(await client.status());
     } catch (err) {
-      setError(err instanceof Error ? err.message : `${name} sync failed.`);
+      setError(userMessage(err, `${name} sync failed.`));
     } finally {
       setBusy(null);
     }
@@ -135,7 +136,7 @@ export function TrackerSignInSettings({
       setResult(null);
       setStatus(await client.status());
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Couldn't disconnect ${name}.`);
+      setError(userMessage(err, `Couldn't disconnect ${name}.`));
     } finally {
       setBusy(null);
     }

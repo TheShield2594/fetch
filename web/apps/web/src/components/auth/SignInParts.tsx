@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ArrowRight } from "lucide-react";
@@ -97,7 +98,7 @@ export function SecondFactorStep({
         setValue("");
         return;
       }
-      setError(err instanceof Error ? err.message : "Could not reach the Fetch server.");
+      setError(userMessage(err, "Could not reach the Fetch server."));
       setValue("");
       inputRef.current?.focus();
     } finally {

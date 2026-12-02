@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
@@ -54,7 +55,7 @@ export function PushSettings() {
       await subscribeToPush();
       setSubscribed(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to enable notifications");
+      setError(userMessage(err, "Failed to enable notifications"));
     } finally {
       // The prompt this may have just shown is how permission goes from
       // "default" to "granted" or "denied" — re-read it either way, so a Block
@@ -72,7 +73,7 @@ export function PushSettings() {
       await unsubscribeFromPush();
       setSubscribed(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to disable notifications");
+      setError(userMessage(err, "Failed to disable notifications"));
     } finally {
       setBusy(false);
     }

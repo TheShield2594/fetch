@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { DotNumber } from "../components/DotNumber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -456,7 +457,7 @@ export function CalendarPage() {
       }
     } catch (err) {
       if (isCurrent() && (!quiet || answeredWindow.current !== windowKey)) {
-        setError(err instanceof Error ? err.message : "Failed to load calendar");
+        setError(userMessage(err, "Failed to load calendar"));
       }
     } finally {
       if (isCurrent()) setLoading(false);

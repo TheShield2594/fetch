@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api, type ExportPayload, type ExternalImportFormat } from "../../api";
@@ -195,7 +196,7 @@ export function DataSettings() {
           : `Refreshed ${res.refreshed} of the ${res.processed} stalest items (${res.total} in library)`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Metadata sync failed");
+      setError(userMessage(err, "Metadata sync failed"));
     } finally {
       setSyncing(false);
     }
@@ -207,7 +208,7 @@ export function DataSettings() {
     try {
       await downloadProfileExport(profile?.name);
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : "Export failed");
+      setImportError(userMessage(err, "Export failed"));
     } finally {
       setExporting(false);
     }
@@ -288,7 +289,7 @@ export function DataSettings() {
       }
       setPreview(null);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Import failed";
+      const message = userMessage(err, "Import failed");
       if (preview.kind === "external") setExternalError(message);
       else setImportError(message);
       setPreview(null);
@@ -310,7 +311,7 @@ export function DataSettings() {
       );
       setClearing(null);
     } catch (err) {
-      setClearError(err instanceof Error ? err.message : "Could not clear the data.");
+      setClearError(userMessage(err, "Could not clear the data."));
     } finally {
       setClearBusy(false);
     }

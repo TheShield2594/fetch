@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Globe, LogOut, Tv } from "lucide-react";
@@ -39,7 +40,7 @@ function SignInRow({ signIn, onEnded }: { signIn: SignIn; onEnded: () => void })
       else await api.revokeSession(signIn.id);
       onEnded();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not sign that out.");
+      setError(userMessage(err, "Could not sign that out."));
       setEnding(false);
     }
   };
@@ -118,7 +119,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
       setError(null);
     } catch (err) {
       if (attempt !== latestLoad.current) return;
-      setError(err instanceof Error ? err.message : "Could not load where you're signed in.");
+      setError(userMessage(err, "Could not load where you're signed in."));
     }
   }, []);
 
@@ -149,7 +150,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
       await load();
       onChanged?.();
     } catch (err) {
-      setAllError(err instanceof Error ? err.message : "Could not sign out everywhere.");
+      setAllError(userMessage(err, "Could not sign out everywhere."));
     } finally {
       setEndingAll(false);
     }

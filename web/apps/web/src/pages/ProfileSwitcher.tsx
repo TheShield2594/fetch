@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { DotSpinner } from "../components/DotSpinner";
 import { AlertCircle, ArrowLeft, Lock, Plus, RotateCw, X } from "lucide-react";
@@ -161,7 +162,7 @@ function PinPrompt({
         setError("Incorrect PIN.");
         setShake((n) => n + 1);
       } else {
-        setError(err instanceof Error ? err.message : "Could not check the PIN.");
+        setError(userMessage(err, "Could not check the PIN."));
       }
     } finally {
       if (isCurrent()) setVerifying(false);
@@ -395,7 +396,7 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
         setLoadError(null);
         setModeState(fetched.length === 0 ? "create" : "picker");
       } catch (err) {
-        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Could not load profiles.");
+        if (!cancelled) setLoadError(userMessage(err, "Could not load profiles."));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -426,7 +427,7 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
       runtimeConfig.setProfileId(result.id);
       onSelected({ ...profile, id: result.id, name: result.name });
     } catch (err) {
-      if (isCurrent()) setSelectError(err instanceof Error ? err.message : "Could not open that profile.");
+      if (isCurrent()) setSelectError(userMessage(err, "Could not open that profile."));
     } finally {
       if (isCurrent()) setPending(null);
     }

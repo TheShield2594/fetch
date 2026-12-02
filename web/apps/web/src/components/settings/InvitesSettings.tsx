@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, KeyRound, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
@@ -346,7 +347,7 @@ function InviteRow({ invite, onRevoked }: { invite: ListedInvite; onRevoked: () 
     try {
       await api.revokeInvite(invite.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not revoke the invite.");
+      setError(userMessage(err, "Could not revoke the invite."));
       setBusy(false);
       return;
     }
@@ -406,7 +407,7 @@ export function InvitesSettings() {
       setInvites(inviteList.invites.map((invite) => describeInvite(invite, now)));
       setAccounts(accountList.accounts);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load invites.");
+      setError(userMessage(err, "Could not load invites."));
     }
   }, []);
 
@@ -424,7 +425,7 @@ export function InvitesSettings() {
       setNewUrl(url ?? `${window.location.origin}/invite/${invite.code}`);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create an invite.");
+      setError(userMessage(err, "Could not create an invite."));
     } finally {
       setCreating(false);
     }

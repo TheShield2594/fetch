@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useCallback, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api, ApiError, runtimeConfig } from "../../api";
@@ -43,7 +44,7 @@ function RotateAddonUrl({ profileId, profileName, onRotated }: { profileId: stri
         setNeedsPin(true);
         setError("Enter this profile's PIN to change its addon URL.");
       } else {
-        setError(err instanceof Error ? err.message : "Couldn't change the addon URL");
+        setError(userMessage(err, "Couldn't change the addon URL"));
         setPin("");
       }
     } finally {
@@ -240,7 +241,7 @@ export function AddonSettings() {
       setProfileKey(res.stremioProfileKey ?? null);
       applyProfiles(profilesRes);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Failed to load config");
+      setLoadError(userMessage(err, "Failed to load config"));
     } finally {
       setLoading(false);
     }
@@ -274,7 +275,7 @@ export function AddonSettings() {
       await api.updateAddonConfig(enabled);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save config");
+      setError(userMessage(err, "Failed to save config"));
     } finally {
       setSaving(false);
     }

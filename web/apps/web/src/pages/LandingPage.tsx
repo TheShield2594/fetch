@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -297,7 +298,7 @@ function SignInRow({
         setLockedUntil(until);
         return;
       }
-      setError(err instanceof Error ? err.message : "Couldn't reach Fetch. Try again in a moment.");
+      setError(userMessage(err, "Couldn't reach Fetch. Try again in a moment."));
       passwordRef.current?.focus();
     } finally {
       setSubmitting(false);

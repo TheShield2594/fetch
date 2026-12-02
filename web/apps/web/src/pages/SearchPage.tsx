@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { DotSpinner } from "../components/DotSpinner";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -157,7 +158,7 @@ export function SearchPage() {
         setLists(loaded);
       } catch (err) {
         console.error(err);
-        showToast(err instanceof Error ? err.message : "Failed to load lists", "error");
+        showToast(userMessage(err, "Failed to load lists"), "error");
       }
     })();
   }, [showToast]);
@@ -288,7 +289,7 @@ export function SearchPage() {
       } catch (err) {
         if (requestIdRef.current !== requestId) return;
         if (err instanceof DOMException && err.name === "AbortError") return;
-        const message = err instanceof Error ? err.message : "Search failed";
+        const message = userMessage(err, "Search failed");
         if (more) {
           showToast(message, "error");
           return;

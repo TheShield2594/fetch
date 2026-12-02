@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api, type TmdbStatus } from "../../api";
@@ -30,7 +31,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
       try {
         setStatus(await api.getTmdbStatus());
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load TMDB status");
+        setError(userMessage(err, "Failed to load TMDB status"));
       } finally {
         setLoading(false);
       }
@@ -46,7 +47,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
       setApiKey("");
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save TMDB key");
+      setError(userMessage(err, "Failed to save TMDB key"));
     } finally {
       setSaving(false);
     }
@@ -57,7 +58,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
     try {
       setStatus(await api.removeTmdbKey());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove TMDB key");
+      setError(userMessage(err, "Failed to remove TMDB key"));
     }
   };
 

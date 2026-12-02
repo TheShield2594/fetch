@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, runtimeConfig, type CheckIn, type SeriesProgress } from "../api";
 import { useToast } from "./useToast";
@@ -88,7 +89,7 @@ export function useMarkNextEpisode(
                   .unmarkEpisodeWatched(imdbId, season, episodeNumber)
                   .then(changed)
                   .catch((err: unknown) =>
-                    showToast(err instanceof Error ? err.message : `Couldn't unmark ${episode}`, "error")
+                    showToast(userMessage(err, `Couldn't unmark ${episode}`), "error")
                   );
               },
             },
@@ -99,7 +100,7 @@ export function useMarkNextEpisode(
         // so the page refetches rather than patching one row.
         await changed();
       } catch (err) {
-        showToast(err instanceof Error ? err.message : "Couldn't mark that episode", "error");
+        showToast(userMessage(err, "Couldn't mark that episode"), "error");
         // A failed mark (the series turned out to be finished already, say) can
         // leave a stale card; a refetch drops it.
         await changed();

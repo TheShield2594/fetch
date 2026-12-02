@@ -1385,37 +1385,27 @@ class TmdbMetadataService(
 
                 val preferCrewFilmography = preferCrewCredits ?: shouldPreferCrewCredits(person.knownForDepartment)
 
-                val castMovieCredits = mapMovieCreditsFromCast(
-                    credits?.cast.orEmpty(),
-                    normalizedLanguage,
-                    englishTitlesById
+                // Talk shows, news and "Self" appearances are left out (#656); someone whose cast
+                // credits are all appearances keeps them, so a host's page isn't empty.
+                val castCredits = PersonFilmography.withoutAppearances(
+                    credits?.cast.orEmpty().mapNotNull { castCredit(it, normalizedLanguage, englishTitlesById) }
                 )
-                val crewMovieCredits = mapMovieCreditsFromCrew(
-                    credits?.crew.orEmpty(),
-                    normalizedLanguage,
-                    englishTitlesById
+                val crewCredits = PersonFilmography.withoutAppearances(
+                    credits?.crew.orEmpty().mapNotNull { crewCredit(it, normalizedLanguage, englishTitlesById) }
                 )
-                val movieCredits = when {
-                    preferCrewFilmography && crewMovieCredits.isNotEmpty() -> crewMovieCredits
-                    castMovieCredits.isNotEmpty() -> castMovieCredits
-                    else -> crewMovieCredits
+                fun choose(type: ContentType): List<PersonCredit> {
+                    val cast = PersonFilmography.mergeRoles(castCredits.filter { it.preview.type == type })
+                    val crew = PersonFilmography.mergeRoles(crewCredits.filter { it.preview.type == type })
+                    return when {
+                        preferCrewFilmography && crew.isNotEmpty() -> crew
+                        cast.isNotEmpty() -> cast
+                        else -> crew
+                    }
                 }
-
-                val castTvCredits = mapTvCreditsFromCast(
-                    credits?.cast.orEmpty(),
-                    normalizedLanguage,
-                    englishTitlesById
-                )
-                val crewTvCredits = mapTvCreditsFromCrew(
-                    credits?.crew.orEmpty(),
-                    normalizedLanguage,
-                    englishTitlesById
-                )
-                val tvCredits = when {
-                    preferCrewFilmography && crewTvCredits.isNotEmpty() -> crewTvCredits
-                    castTvCredits.isNotEmpty() -> castTvCredits
-                    else -> crewTvCredits
-                }
+                val today = LocalDate.now()
+                val movieCredits = PersonFilmography.ordered(choose(ContentType.MOVIE), today)
+                val tvCredits = PersonFilmography.ordered(choose(ContentType.SERIES), today)
+                val knownFor = PersonFilmography.knownFor(movieCredits + tvCredits, today)
 
                 val detail = PersonDetail(
                     tmdbId = person.id,
@@ -1426,8 +1416,12 @@ class TmdbMetadataService(
                     placeOfBirth = person.placeOfBirth?.takeIf { it.isNotBlank() },
                     profilePhoto = buildImageUrl(person.profilePath, "w500"),
                     knownFor = person.knownForDepartment?.takeIf { it.isNotBlank() },
-                    movieCredits = movieCredits,
-                    tvCredits = tvCredits
+                    movieCredits = movieCredits.map { it.preview },
+                    tvCredits = tvCredits.map { it.preview },
+                    knownForCredits = knownFor.map { it.preview },
+                    creditRoles = (movieCredits + tvCredits)
+                        .mapNotNull { credit -> credit.role?.let { PersonFilmography.creditKey(credit.preview) to it } }
+                        .toMap()
                 )
                 personCache[cacheKey] = detail
                 detail
@@ -1443,140 +1437,115 @@ class TmdbMetadataService(
         return department != "acting" && department != "actors"
     }
 
-    private fun mapMovieCreditsFromCast(
-        cast: List<TmdbPersonCreditCast>,
+    private fun castCredit(
+        credit: TmdbPersonCreditCast,
         preferredLanguage: String,
         englishTitlesById: Map<Int, String>
-    ): List<MetaPreview> {
-        val seenMovieIds = mutableSetOf<Int>()
-        return cast
-            .filter { it.mediaType == "movie" && it.posterPath != null }
-            .sortedByDescending { it.voteAverage ?: 0.0 }
-            .mapNotNull { credit ->
-                if (!seenMovieIds.add(credit.id)) return@mapNotNull null
-                val title = resolveDisplayLabel(
-                    localized = credit.title ?: credit.name,
-                    original = credit.originalTitle ?: credit.originalName,
-                    fallbackEnglish = englishTitlesById[credit.id],
-                    preferredLanguage = preferredLanguage
-                ) ?: return@mapNotNull null
-                val year = credit.releaseDate?.take(4)
-                MetaPreview(
-                    id = "tmdb:${credit.id}",
-                    type = ContentType.MOVIE,
-                    name = title,
-                    poster = buildImageUrl(credit.posterPath, "w500"),
-                    posterShape = PosterShape.POSTER,
-                    background = buildImageUrl(credit.backdropPath, "w1280"),
-                    logo = null,
-                    description = credit.overview?.takeIf { it.isNotBlank() },
-                    releaseInfo = year,
-                    imdbRating = credit.voteAverage?.toFloat(),
-                    genres = emptyList()
-                )
-            }
+    ): PersonCredit? {
+        val preview = creditPreview(
+            id = credit.id,
+            mediaType = credit.mediaType,
+            title = credit.title,
+            name = credit.name,
+            originalTitle = credit.originalTitle,
+            originalName = credit.originalName,
+            posterPath = credit.posterPath,
+            backdropPath = credit.backdropPath,
+            date = if (credit.mediaType == "tv") credit.firstAirDate else credit.releaseDate,
+            overview = credit.overview,
+            voteAverage = credit.voteAverage,
+            voteCount = credit.voteCount,
+            preferredLanguage = preferredLanguage,
+            englishTitlesById = englishTitlesById
+        ) ?: return null
+        return PersonCredit(
+            preview = preview,
+            role = credit.character?.trim()?.takeIf { it.isNotEmpty() },
+            date = if (credit.mediaType == "tv") credit.firstAirDate else credit.releaseDate,
+            popularity = credit.popularity ?: 0.0,
+            voteCount = credit.voteCount ?: 0,
+            genreIds = credit.genreIds.orEmpty(),
+            isCast = true
+        )
     }
 
-    private fun mapMovieCreditsFromCrew(
-        crew: List<TmdbPersonCreditCrew>,
+    private fun crewCredit(
+        credit: TmdbPersonCreditCrew,
         preferredLanguage: String,
         englishTitlesById: Map<Int, String>
-    ): List<MetaPreview> {
-        val seenMovieIds = mutableSetOf<Int>()
-        return crew
-            .filter { it.mediaType == "movie" && it.posterPath != null }
-            .sortedByDescending { it.voteAverage ?: 0.0 }
-            .mapNotNull { credit ->
-                if (!seenMovieIds.add(credit.id)) return@mapNotNull null
-                val title = resolveDisplayLabel(
-                    localized = credit.title ?: credit.name,
-                    original = credit.originalTitle ?: credit.originalName,
-                    fallbackEnglish = englishTitlesById[credit.id],
-                    preferredLanguage = preferredLanguage
-                ) ?: return@mapNotNull null
-                val year = credit.releaseDate?.take(4)
-                MetaPreview(
-                    id = "tmdb:${credit.id}",
-                    type = ContentType.MOVIE,
-                    name = title,
-                    poster = buildImageUrl(credit.posterPath, "w500"),
-                    posterShape = PosterShape.POSTER,
-                    background = buildImageUrl(credit.backdropPath, "w1280"),
-                    logo = null,
-                    description = credit.overview?.takeIf { it.isNotBlank() },
-                    releaseInfo = year,
-                    imdbRating = credit.voteAverage?.toFloat(),
-                    genres = emptyList()
-                )
-            }
+    ): PersonCredit? {
+        val preview = creditPreview(
+            id = credit.id,
+            mediaType = credit.mediaType,
+            title = credit.title,
+            name = credit.name,
+            originalTitle = credit.originalTitle,
+            originalName = credit.originalName,
+            posterPath = credit.posterPath,
+            backdropPath = credit.backdropPath,
+            date = if (credit.mediaType == "tv") credit.firstAirDate else credit.releaseDate,
+            overview = credit.overview,
+            voteAverage = credit.voteAverage,
+            voteCount = credit.voteCount,
+            preferredLanguage = preferredLanguage,
+            englishTitlesById = englishTitlesById
+        ) ?: return null
+        return PersonCredit(
+            preview = preview,
+            role = credit.job?.trim()?.takeIf { it.isNotEmpty() },
+            date = if (credit.mediaType == "tv") credit.firstAirDate else credit.releaseDate,
+            popularity = credit.popularity ?: 0.0,
+            voteCount = credit.voteCount ?: 0,
+            genreIds = credit.genreIds.orEmpty(),
+            isCast = false
+        )
     }
 
-    private fun mapTvCreditsFromCast(
-        cast: List<TmdbPersonCreditCast>,
+    /**
+     * The card for one credit. Posterless credits are kept: the card shows a placeholder with the
+     * title under it, which is better than a filmography with holes in it (#656).
+     */
+    private fun creditPreview(
+        id: Int,
+        mediaType: String?,
+        title: String?,
+        name: String?,
+        originalTitle: String?,
+        originalName: String?,
+        posterPath: String?,
+        backdropPath: String?,
+        date: String?,
+        overview: String?,
+        voteAverage: Double?,
+        voteCount: Int?,
         preferredLanguage: String,
         englishTitlesById: Map<Int, String>
-    ): List<MetaPreview> {
-        val seenTvIds = mutableSetOf<Int>()
-        return cast
-            .filter { it.mediaType == "tv" && it.posterPath != null }
-            .sortedByDescending { it.voteAverage ?: 0.0 }
-            .mapNotNull { credit ->
-                if (!seenTvIds.add(credit.id)) return@mapNotNull null
-                val title = resolveDisplayLabel(
-                    localized = credit.name ?: credit.title,
-                    original = credit.originalName ?: credit.originalTitle,
-                    fallbackEnglish = englishTitlesById[credit.id],
-                    preferredLanguage = preferredLanguage
-                ) ?: return@mapNotNull null
-                val year = credit.firstAirDate?.take(4)
-                MetaPreview(
-                    id = "tmdb:${credit.id}",
-                    type = ContentType.SERIES,
-                    name = title,
-                    poster = buildImageUrl(credit.posterPath, "w500"),
-                    posterShape = PosterShape.POSTER,
-                    background = buildImageUrl(credit.backdropPath, "w1280"),
-                    logo = null,
-                    description = credit.overview?.takeIf { it.isNotBlank() },
-                    releaseInfo = year,
-                    imdbRating = credit.voteAverage?.toFloat(),
-                    genres = emptyList()
-                )
-            }
-    }
-
-    private fun mapTvCreditsFromCrew(
-        crew: List<TmdbPersonCreditCrew>,
-        preferredLanguage: String,
-        englishTitlesById: Map<Int, String>
-    ): List<MetaPreview> {
-        val seenTvIds = mutableSetOf<Int>()
-        return crew
-            .filter { it.mediaType == "tv" && it.posterPath != null }
-            .sortedByDescending { it.voteAverage ?: 0.0 }
-            .mapNotNull { credit ->
-                if (!seenTvIds.add(credit.id)) return@mapNotNull null
-                val title = resolveDisplayLabel(
-                    localized = credit.name ?: credit.title,
-                    original = credit.originalName ?: credit.originalTitle,
-                    fallbackEnglish = englishTitlesById[credit.id],
-                    preferredLanguage = preferredLanguage
-                ) ?: return@mapNotNull null
-                val year = credit.firstAirDate?.take(4)
-                MetaPreview(
-                    id = "tmdb:${credit.id}",
-                    type = ContentType.SERIES,
-                    name = title,
-                    poster = buildImageUrl(credit.posterPath, "w500"),
-                    posterShape = PosterShape.POSTER,
-                    background = buildImageUrl(credit.backdropPath, "w1280"),
-                    logo = null,
-                    description = credit.overview?.takeIf { it.isNotBlank() },
-                    releaseInfo = year,
-                    imdbRating = credit.voteAverage?.toFloat(),
-                    genres = emptyList()
-                )
-            }
+    ): MetaPreview? {
+        val isTv = when (mediaType) {
+            "tv" -> true
+            "movie" -> false
+            else -> return null
+        }
+        val label = resolveDisplayLabel(
+            localized = if (isTv) name ?: title else title ?: name,
+            original = if (isTv) originalName ?: originalTitle else originalTitle ?: originalName,
+            fallbackEnglish = englishTitlesById[id],
+            preferredLanguage = preferredLanguage
+        ) ?: return null
+        return MetaPreview(
+            id = "tmdb:$id",
+            type = if (isTv) ContentType.SERIES else ContentType.MOVIE,
+            name = label,
+            poster = buildImageUrl(posterPath, "w500"),
+            posterShape = PosterShape.POSTER,
+            background = buildImageUrl(backdropPath, "w1280"),
+            logo = null,
+            description = overview?.takeIf { it.isNotBlank() },
+            releaseInfo = date?.take(4)?.takeIf { it.isNotBlank() },
+            imdbRating = voteAverage?.toFloat(),
+            genres = emptyList(),
+            voteCount = voteCount
+        )
     }
 }
 

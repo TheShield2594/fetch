@@ -950,6 +950,51 @@ class TmdbMetadataServiceTest {
     }
 
     @Test
+    fun `fetchPersonDetail splits movies and shows, keeps roles and leaves out talk shows`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getPersonDetails(6384, any(), "en") } returns Response.success(
+            TmdbPersonResponse(id = 6384, name = "Keanu Reeves", knownForDepartment = "Acting")
+        )
+        coEvery { api.getPersonCombinedCredits(6384, any(), "en") } returns Response.success(
+            TmdbPersonCreditsResponse(
+                cast = listOf(
+                    TmdbPersonCreditCast(
+                        id = 603, title = "The Matrix", mediaType = "movie", posterPath = "/m.jpg",
+                        releaseDate = "1999-03-31", character = "Neo", popularity = 80.0, voteCount = 25_000
+                    ),
+                    TmdbPersonCreditCast(
+                        id = 245891, title = "John Wick", mediaType = "movie", posterPath = "/jw.jpg",
+                        releaseDate = "2014-10-22", character = "John Wick", popularity = 60.0, voteCount = 19_000
+                    ),
+                    // Posterless and undated: kept, at the end.
+                    TmdbPersonCreditCast(id = 9999, title = "Untitled Project", mediaType = "movie", character = "Lead"),
+                    TmdbPersonCreditCast(
+                        id = 1, name = "The Tonight Show", mediaType = "tv", posterPath = "/t.jpg",
+                        firstAirDate = "1954-09-27", character = "Self - Guest", genreIds = listOf(10767)
+                    ),
+                    TmdbPersonCreditCast(
+                        id = 2, name = "Evening News", mediaType = "tv", posterPath = "/n.jpg",
+                        firstAirDate = "1990-01-01", character = "Interviewee", genreIds = listOf(10763)
+                    ),
+                    TmdbPersonCreditCast(
+                        id = 603, name = "Swedish Dicks", mediaType = "tv", posterPath = "/s.jpg",
+                        firstAirDate = "2016-08-01", character = "Tex", popularity = 3.0, voteCount = 40
+                    )
+                )
+            )
+        )
+
+        val detail = TmdbMetadataService(api).fetchPersonDetail(personId = 6384, language = "en")!!
+
+        assertEquals(listOf("John Wick", "The Matrix", "Untitled Project"), detail.movieCredits.map { it.name })
+        assertEquals(listOf("Swedish Dicks"), detail.tvCredits.map { it.name })
+        assertEquals(listOf("The Matrix", "John Wick", "Swedish Dicks"), detail.knownForCredits.map { it.name })
+        assertEquals("Neo", detail.creditRoles["movie:tmdb:603"])
+        assertEquals("Tex", detail.creditRoles["series:tmdb:603"])
+        assertNull(detail.movieCredits.last().poster)
+    }
+
+    @Test
     fun `fetchMovieCollection falls back CJK titles to English`() = runTest {
         val api = mockk<TmdbApi>()
         coEvery { api.getCollectionDetails(10, any(), "tr-TR") } returns Response.success(

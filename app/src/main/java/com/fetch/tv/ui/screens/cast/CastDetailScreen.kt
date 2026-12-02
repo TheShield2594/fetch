@@ -188,10 +188,17 @@ private fun CastDetailContent(
     val backgroundColor = FetchTheme.colors.Background
     val accentColor = FetchTheme.colors.Secondary
 
-    val allCredits = remember(person.movieCredits, person.tvCredits) {
-        (person.movieCredits + person.tvCredits)
-            .distinctBy { it.id }
-            .sortedByDescending { releaseYearSortKey(it.releaseInfo) }
+    // "Known for", then Movies and TV apart (#656); the service has already ordered each and left
+    // out talk-show, news and "Self" appearances.
+    val knownForTitle = stringResource(R.string.cast_detail_known_for)
+    val moviesTitle = stringResource(R.string.cast_detail_movies)
+    val showsTitle = stringResource(R.string.cast_detail_shows)
+    val filmographySections = remember(person.knownForCredits, person.movieCredits, person.tvCredits, knownForTitle, moviesTitle, showsTitle) {
+        listOf(
+            FilmographySection("known_for", knownForTitle, person.knownForCredits),
+            FilmographySection("movies", moviesTitle, person.movieCredits),
+            FilmographySection("shows", showsTitle, person.tvCredits)
+        ).filter { it.credits.isNotEmpty() }
     }
 
     val globalLandscape = LocalLandscapePosterMode.current
@@ -214,10 +221,12 @@ private fun CastDetailContent(
         }
     }
 
-    val firstPosterFocusRequester = remember { FocusRequester() }
+    // One requester per row, made once: the three rows are fixed, only which ones show changes.
+    val sectionFocusRequesters = remember { listOf("known_for", "movies", "shows").associateWith { FocusRequester() } }
     var isBiographyTruncated by rememberSaveable(person.tmdbId) { mutableStateOf(false) }
 
-    // Focus restoration state for filmography row
+    // Focus restoration state for the filmography rows: "section|item id", since a title can be in
+    // "Known for" and in Movies at once.
     var pendingRestoreItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var restoreFocusToken by rememberSaveable { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -271,7 +280,8 @@ private fun CastDetailContent(
 
             val fullMotion = FetchTheme.fullMotion
             AnimatedVisibility(
-                visible = allCredits.isNotEmpty() && !isBiographyExpanded,
+                visible = filmographySections.isNotEmpty() && !isBiographyExpanded,
+                modifier = Modifier.weight(1f, fill = false),
                 enter = fadeIn(FetchMotion.enterTween()) +
                     expandVertically(FetchMotion.moveTween(), expandFrom = Alignment.Top) +
                     (if (fullMotion) slideInVertically(FetchMotion.enterTween()) { it / 4 } else EnterTransition.None),
@@ -279,39 +289,53 @@ private fun CastDetailContent(
                     shrinkVertically(FetchMotion.moveTween(), shrinkTowards = Alignment.Top) +
                     (if (fullMotion) slideOutVertically(FetchMotion.exitTween()) { it / 4 } else ExitTransition.None)
             ) {
-                Column {
-                    SectionHeader(
-                        title = stringResource(R.string.cast_detail_filmography),
-                        count = allCredits.size
-                    )
-                    FilmographyRow(
-                        credits = allCredits,
-                        posterCardStyle = filmographyPosterStyle,
-                        firstItemFocusRequester = firstPosterFocusRequester,
-                        restoreItemId = pendingRestoreItemId,
-                        restoreFocusToken = restoreFocusToken,
-                        onRestoreFocusHandled = { pendingRestoreItemId = null },
-                        onItemClick = { item ->
-                            pendingRestoreItemId = item.id
-                            onNavigateToDetail(item.id, item.apiType, null)
-                        },
-                        onItemLongPress = { item ->
-                            posterOptions.show(item, null)
-                        },
-                        isItemWatched = isItemWatched
-                    )
+                // Up to three rows don't fit under the hero, so they scroll; focus brings each into view.
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    filmographySections.forEachIndexed { sectionIndex, section ->
+                        val sectionFocusRequester = sectionFocusRequesters.getValue(section.key)
+                        val restorePrefix = "${section.key}|"
+                        SectionHeader(
+                            title = section.title,
+                            count = section.credits.size
+                        )
+                        FilmographyRow(
+                            credits = section.credits,
+                            posterCardStyle = filmographyPosterStyle,
+                            firstItemFocusRequester = sectionFocusRequester,
+                            requestInitialFocus = sectionIndex == 0,
+                            restoreItemId = pendingRestoreItemId
+                                ?.takeIf { it.startsWith(restorePrefix) }
+                                ?.removePrefix(restorePrefix),
+                            restoreFocusToken = restoreFocusToken,
+                            onRestoreFocusHandled = { pendingRestoreItemId = null },
+                            onItemClick = { item ->
+                                pendingRestoreItemId = restorePrefix + item.id
+                                onNavigateToDetail(item.id, item.apiType, null)
+                            },
+                            onItemLongPress = { item ->
+                                posterOptions.show(item, null)
+                            },
+                            isItemWatched = isItemWatched,
+                            subtitleFor = { item -> creditSubtitle(person, item) }
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-private fun releaseYearSortKey(releaseInfo: String?): Int {
-    return releaseInfo
-        ?.trim()
-        ?.take(4)
-        ?.toIntOrNull()
-        ?: 0
+private data class FilmographySection(
+    val key: String,
+    val title: String,
+    val credits: List<MetaPreview>
+)
+
+/** "Neo · 1999": the role they had, and the year, under each card (#656). */
+private fun creditSubtitle(person: PersonDetail, item: MetaPreview): String? {
+    val role = person.creditRoles["${item.apiType}:${item.id}"]?.takeIf { it.isNotBlank() }
+    val year = item.releaseInfo?.trim()?.takeIf { it.isNotEmpty() }
+    return listOfNotNull(role, year).joinToString(" · ").ifEmpty { null }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -574,14 +598,16 @@ private fun FilmographyRow(
     credits: List<MetaPreview>,
     posterCardStyle: PosterCardStyle,
     firstItemFocusRequester: FocusRequester,
+    requestInitialFocus: Boolean = true,
     restoreItemId: String? = null,
     restoreFocusToken: Int = 0,
     onRestoreFocusHandled: () -> Unit = {},
     onItemClick: (MetaPreview) -> Unit,
     onItemLongPress: (MetaPreview) -> Unit = {},
-    isItemWatched: (MetaPreview) -> Boolean = { false }
+    isItemWatched: (MetaPreview) -> Boolean = { false },
+    subtitleFor: (MetaPreview) -> String? = { null }
 ) {
-    val hasRequestedInitialFocus = remember(credits) { mutableStateOf(false) }
+    val hasRequestedInitialFocus = remember(credits) { mutableStateOf(!requestInitialFocus) }
     val restoreFocusRequester = remember { FocusRequester() }
     var restorePending by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
@@ -637,6 +663,7 @@ private fun FilmographyRow(
                 },
                 posterCardStyle = posterCardStyle,
                 showLabel = true,
+                subtitle = subtitleFor(item),
                 focusRequester = itemFocusRequester,
                 onFocused = {
                     if (isRestoreTarget && restoreFocusToken > 0) {

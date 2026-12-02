@@ -72,7 +72,8 @@ internal fun PlaybackAudioSection(
 
     SettingsActionRow(
         title = stringResource(R.string.audio_decoder_priority),
-        subtitle = null,
+        // The chosen option's description, as on Essential mode's page (#898).
+        subtitle = decoderPriorityDescription(settings.decoderPriority),
         value = decoderPriorityLabel(settings.decoderPriority),
         enabled = enabled,
         onClick = { onOpenDialog(PlaybackDialog.DECODER_PRIORITY) }
@@ -87,7 +88,7 @@ internal fun PlaybackAudioSection(
     SettingsDependentRows(visible = settings.effectiveDownmixEnabled) {
         SettingsActionRow(
             title = stringResource(R.string.audio_number_of_channels),
-            subtitle = null,
+            subtitle = stringResource(R.string.audio_number_of_channels_desc),
             value = settings.audioOutputChannels.displayLabel,
             enabled = enabled,
             onClick = { onOpenDialog(PlaybackDialog.AUDIO_OUTPUT_CHANNELS) }

@@ -2875,6 +2875,7 @@
     <string name="ranking_drop_undecodable_sub">Based on the decoders, HDR formats and resolution this device reports</string>
     <string name="ranking_any">Any</string>
     <string name="ranking_preferred_codec_sub">First choice highest</string>
+    <string name="ranking_preferred_codec_desc">Sources in these codecs rank higher, your first choice highest.</string>
     <string name="ranking_conflict_quality">Preferred quality is above the maximum quality, so it is never reached.</string>
     <string name="ranking_conflict_size">The minimum file size is above the maximum file size, so no file can match.</string>
     <string name="ranking_conflict_preferred_size">Preferred file size is above the maximum file size.</string>
@@ -2915,6 +2916,7 @@
     <string name="ranking_max_results">Results to keep</string>
     <string name="ranking_max_results_sub">The rest move to Other sources</string>
     <string name="ranking_max_per_resolution">Results per resolution</string>
+    <string name="ranking_max_per_resolution_sub">How many sources of each resolution to keep; the rest move to Other sources</string>
     <string name="ranking_none">None</string>
     <string name="ranking_groups_input_sub">Separate groups with commas, for example FLUX, NTb.</string>
     <string name="ranking_group_prefer">Prefer</string>

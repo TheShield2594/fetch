@@ -29,7 +29,8 @@ internal fun PlaybackPlayerSection(
     }
     SettingsActionRow(
         title = stringResource(R.string.playback_internal_player_engine),
-        subtitle = null,
+        // What the chosen engine is for, as its option in the picker says (#898).
+        subtitle = internalEngineDescription(settings.internalPlayerEngine),
         value = internalEngineLabel(settings.internalPlayerEngine),
         enabled = !usesExternalPlayer,
         onClick = { onOpenDialog(PlaybackDialog.INTERNAL_ENGINE) }
@@ -252,6 +253,13 @@ private fun playerPreferenceLabel(preference: PlayerPreference): String = when (
     PlayerPreference.INTERNAL -> stringResource(R.string.playback_player_internal)
     PlayerPreference.EXTERNAL -> stringResource(R.string.playback_player_external)
     PlayerPreference.ASK_EVERY_TIME -> stringResource(R.string.playback_player_ask)
+}
+
+@Composable
+private fun internalEngineDescription(engine: InternalPlayerEngine): String = when (engine) {
+    InternalPlayerEngine.EXOPLAYER -> stringResource(R.string.playback_engine_exoplayer_desc)
+    InternalPlayerEngine.MPV_PLAYER -> stringResource(R.string.playback_engine_mvplayer_desc)
+    InternalPlayerEngine.AUTO -> stringResource(R.string.playback_player_auto_desc)
 }
 
 @Composable

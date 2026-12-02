@@ -88,7 +88,7 @@ internal fun PlaybackStreamRankingRows(
     )
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_codec),
-        subtitle = null,
+        subtitle = stringResource(R.string.ranking_preferred_codec_desc),
         // The whole ranked list: desktop and the phone hub can set more than one.
         value = rules.preferredCodecs.joinToString(", ") { it.label }.ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_CODEC) }
@@ -274,7 +274,7 @@ internal fun PlaybackStreamRankingRows(
     )
     SettingsActionRow(
         title = stringResource(R.string.ranking_max_per_resolution),
-        subtitle = null,
+        subtitle = stringResource(R.string.ranking_max_per_resolution_sub),
         value = rules.maxPerResolution.limitLabel(),
         onClick = { onOpenDialog(PlaybackDialog.RANKING_MAX_PER_RESOLUTION) }
     )

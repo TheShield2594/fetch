@@ -69,7 +69,7 @@ internal fun PlaybackVideoSection(
     SettingsSectionLabel(text = stringResource(R.string.playback_auto_frame_rate))
     SettingsActionRow(
         title = stringResource(R.string.playback_afr_mode),
-        subtitle = null,
+        subtitle = stringResource(R.string.essential_frame_rate_matching_subtitle),
         value = frameRateMatchingLabel(settings.frameRateMatchingMode),
         titleTrailingIcon = if (showAfrWarning) Icons.Default.Warning else null,
         titleTrailingIconTint = FetchTheme.colors.Warning,
@@ -112,7 +112,7 @@ internal fun PlaybackVideoSection(
             subtitle = if (dv81Conversion && !DoviBridge.isNativeEnabledInBuild) {
                 stringResource(R.string.dv7_mode_dv81_libdovi_unavailable_desc)
             } else {
-                null
+                stringResource(R.string.dv7_handling_dialog_subtitle)
             },
             value = dv7HandlingModeLabel(settings.dv7HandlingMode),
             enabled = enabled,

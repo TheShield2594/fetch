@@ -90,6 +90,41 @@ describe("ProviderKeysSettings", () => {
     expect(within(row("IntroDB API key")).getByText("Set")).toBeInTheDocument();
   });
 
+  it("a save that finishes after the keys turned unreadable doesn't turn the rows back on", async () => {
+    const user = userEvent.setup();
+    let finishFirst: (value: ReturnType<typeof names>) => void = () => {};
+    update
+      .mockImplementationOnce(() => new Promise((resolve) => (finishFirst = resolve)))
+      .mockRejectedValueOnce(new ApiError("unreadable", 409, "provider_keys_unreadable"));
+    render(<ProviderKeysSettings />);
+    await within(row("TMDB API key")).findByText("Set");
+
+    await user.type(screen.getByLabelText("MDBList API key"), "a");
+    await user.click(within(row("MDBList API key")).getByRole("button", { name: /Save/ }));
+    await user.type(screen.getByLabelText("IntroDB API key"), "b");
+    await user.click(within(row("IntroDB API key")).getByRole("button", { name: /Save/ }));
+    expect(await screen.findByText(/can't be read since the server's encryption key changed/)).toBeInTheDocument();
+
+    finishFirst({ ...names(["mdblist_api_key"]), version: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByLabelText("TMDB API key")).toBeDisabled();
+  });
+
+  it("an unreadable first read wins over a newer save", async () => {
+    const user = userEvent.setup();
+    let answerFirstRead: (value: ReturnType<typeof names>) => void = () => {};
+    getNames.mockImplementation(() => new Promise((resolve) => (answerFirstRead = resolve)));
+    update.mockResolvedValue({ ...names(["introdb_api_key"]), version: 5 });
+    render(<ProviderKeysSettings />);
+    await user.type(screen.getByLabelText("IntroDB API key"), "k");
+    await user.click(within(row("IntroDB API key")).getByRole("button", { name: /Save/ }));
+    await within(row("IntroDB API key")).findByText("Set");
+
+    answerFirstRead({ ...names([], false), version: 1 });
+    expect(await screen.findByText(/can't be read since the server's encryption key changed/)).toBeInTheDocument();
+    expect(screen.getByLabelText("TMDB API key")).toBeDisabled();
+  });
+
   it("keeps a key typed while an earlier one was saving", async () => {
     const user = userEvent.setup();
     let finish: (value: ReturnType<typeof names>) => void = () => {};

@@ -163,12 +163,15 @@ export function ProviderKeysSettings() {
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   // Answers can arrive out of order (the first read, and saves from several
-  // rows): only a newer version replaces what is shown. An unreadable answer
-  // replaces it whatever its version, since nothing else can be trusted then.
+  // rows). An unreadable answer always wins, and stays until a fresh read
+  // ("Check again") says otherwise: a save that was already on its way can't
+  // turn the rows back on. Otherwise only a newer version replaces what is shown.
   const setNames = (next: ProviderKeyNames) =>
-    setNamesState((current) =>
-      current === null || !next.readable || !current.readable || next.version >= current.version ? next : current
-    );
+    setNamesState((current) => {
+      if (!next.readable) return next;
+      if (current && !current.readable) return current;
+      return current === null || next.version >= current.version ? next : current;
+    });
 
   useEffect(() => {
     if (!profileId) return;
@@ -176,8 +179,10 @@ export function ProviderKeysSettings() {
     api.getProviderKeyNames(profileId).then(
       (result) => {
         if (cancelled) return;
-        // A fresh read after the keys became readable again always wins.
-        setNamesState((current) => (current === null || !current.readable || result.version >= current.version ? result : current));
+        // A fresh read settles an unreadable state either way; otherwise newest wins.
+        setNamesState((current) =>
+          current === null || !result.readable || !current.readable || result.version >= current.version ? result : current
+        );
         setLoadError(null);
         setChecking(false);
       },

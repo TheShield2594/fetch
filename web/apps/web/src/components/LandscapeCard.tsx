@@ -158,7 +158,7 @@ export function LandscapeCard({
             className={`pointer-events-auto flex flex-none items-center justify-center rounded-full transition-transform duration-fast active:scale-95 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${lead ? "h-12 w-12" : "h-9 w-9"}`}
             // White rather than the accent: it sits on artwork of unknown
             // colour, and white is the only fill legible over all of it.
-            style={{ background: "rgba(255,255,255,0.92)", color: "#000" }}
+            style={{ background: "var(--on-art)", color: "var(--on-art-ink)" }}
           >
             {busy ? (
               <RotateCw className={`${lead ? "h-5 w-5" : "h-4 w-4"} animate-spin`} />

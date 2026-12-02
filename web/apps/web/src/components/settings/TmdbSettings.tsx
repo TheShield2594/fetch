@@ -130,7 +130,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
             <button
               type="button"
               onClick={remove}
-              className="btn-secondary hover:bg-rose-600 hover:text-white"
+              className="btn-secondary hover:bg-danger/15 hover:text-danger"
             >
               <Unplug size={16} /> Remove Key
             </button>

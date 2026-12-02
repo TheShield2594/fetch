@@ -108,7 +108,7 @@ function ApiKeyForm() {
           </p>
         )
       ) : status?.hasKey ? (
-        <button type="button" onClick={() => void remove()} className="btn-secondary hover:bg-rose-600 hover:text-white">
+        <button type="button" onClick={() => void remove()} className="btn-secondary hover:bg-danger/15 hover:text-danger">
           <Unplug size={16} /> Remove key
         </button>
       ) : (

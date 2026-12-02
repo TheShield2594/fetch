@@ -255,7 +255,7 @@ function AddItemModal({
         />
       }
     >
-      {error && <p role="alert" className="mb-2 rounded-lg bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{error}</p>}
       {searching && <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>Searching…</p>}
       {!searching && query.trim() && results.length === 0 && (
         <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>No results found.</p>
@@ -847,7 +847,7 @@ function ListView({
       </div>
 
       {confirmDelete && (
-        <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3">
+        <div className="mb-4 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3">
           <div className="mb-2 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 flex-none text-danger" />
             <p role="alert" className="text-xs font-semibold text-danger">Delete "{list.name}"?</p>
@@ -868,7 +868,7 @@ function ListView({
       )}
 
       {error && (
-        <p role="alert" className="mb-4 rounded-xl border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-sm text-danger">{error}</p>
+        <p role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger">{error}</p>
       )}
 
       {/* Search and sort on one row, then the mode switches beside them. */}
@@ -1244,7 +1244,7 @@ export function ListsPage() {
   return (
     <PageFrame>
       {error && (
-        <p role="alert" className="mb-4 rounded-xl border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-sm text-danger">{error}</p>
+        <p role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger">{error}</p>
       )}
 
       {selectedListId === null ? (

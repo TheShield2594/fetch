@@ -906,7 +906,7 @@ function TvStep({ onContinue, onBack }: { onContinue: () => void; onBack: () => 
 function DoneStep({ tmdbConfigured, onFinish, onBack }: { tmdbConfigured: boolean; onFinish: () => void; onBack: () => void }) {
   return (
     <div className="space-y-4 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15 ring-1 ring-emerald-500/20">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/15 ring-1 ring-success/20">
         <Check className="h-7 w-7 text-success" />
       </div>
       <div>

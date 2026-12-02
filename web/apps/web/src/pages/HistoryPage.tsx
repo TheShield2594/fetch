@@ -560,7 +560,7 @@ export function HistoryPage() {
         type="button"
         onClick={() => void handleDelete(event)}
         disabled={deletingId === event.id}
-        className={`${ROW_ACTION} hover:bg-rose-500/10 disabled:opacity-50 focus-visible:ring-danger`}
+        className={`${ROW_ACTION} hover:bg-danger/10 disabled:opacity-50 focus-visible:ring-danger`}
         aria-label={`Delete watch of ${watchEventLabel(event)}`}
         title="Remove from history"
       >

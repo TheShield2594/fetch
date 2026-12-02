@@ -156,9 +156,9 @@ function AddonManifestUrl({
           // and it eases with the rest.
           className={`flex-none inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-2 text-xs font-semibold transition-[color,background-color,border-color,box-shadow,opacity] duration-base ${
             copied
-              ? "bg-emerald-500/15 text-success ring-1 ring-emerald-500/20"
+              ? "bg-success/15 text-success ring-1 ring-success/20"
               : copyError
-                ? "bg-rose-500/15 text-danger ring-1 ring-rose-500/20"
+                ? "bg-danger/15 text-danger ring-1 ring-danger/20"
                 : "hover:bg-[var(--surface-strong)]"
           }`}
           style={!copied && !copyError ? { color: "var(--text-dim)", borderColor: "var(--border)", background: "var(--bg-0)" } : undefined}
@@ -333,12 +333,8 @@ export function AddonSettings() {
           return (
             <label
               key={catalog.id}
-              className={`flex items-center gap-3 rounded-xl border px-4 py-3 cursor-pointer transition-colors ${
-                isAiCatalog
-                  ? "border-plum-500/30 bg-plum-500/5 hover:bg-plum-500/10"
-                  : "hover:bg-[var(--surface-strong)] border-[var(--border)]"
-              } ${isAiCatalog && !aiConfigured ? "opacity-50" : ""}`}
-              style={isAiCatalog ? undefined : { background: "var(--surface)" }}
+              className={`flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--surface-strong)] ${isAiCatalog && !aiConfigured ? "opacity-50" : ""}`}
+              style={{ background: "var(--surface)" }}
             >
               <input
                 type="checkbox"
@@ -349,7 +345,7 @@ export function AddonSettings() {
               />
               <span className="flex-1 text-sm font-medium" style={{ color: "var(--text)" }}>{catalog.label}</span>
               {isAiCatalog && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-plum-500/80 px-1.5 py-0.5 text-2xs font-semibold text-white">
+                <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>
                   <Sparkles className="h-2.5 w-2.5" /> AI
                 </span>
               )}

@@ -629,11 +629,11 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
                   title={`${full} — open in History`}
                   className="group flex flex-col items-center gap-1 rounded-lg px-0.5 pb-1 pt-4 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
-                  {band(m.episodes, episodeMax, "bg-plum-500/70 group-hover:bg-plum-500", "h-[104px]")}
+                  {band(m.episodes, episodeMax, "bg-chart-episode", "h-[104px]")}
                   {/* The films' band, under a hairline: a second axis, not a
                       continuation of the first. */}
                   <span className="mt-4 block w-full border-t pt-4" style={{ borderColor: "var(--border)" }}>
-                    {band(m.movies, filmMax, "bg-accent-500/70 group-hover:bg-accent-500", "h-[56px]")}
+                    {band(m.movies, filmMax, "bg-chart-film", "h-[56px]")}
                   </span>
                   <span className="meta-row" style={{ color: "var(--text-mute)" }}>
                     {date.toLocaleDateString(undefined, { month: "short" })}
@@ -646,10 +646,10 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "var(--text-dim)" }}>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-plum-500/70" /> Episodes
+          <span className="h-2.5 w-2.5 rounded-sm bg-chart-episode" /> Episodes
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-accent-500/70" /> Films
+          <span className="h-2.5 w-2.5 rounded-sm bg-chart-film" /> Films
         </span>
         <span style={{ color: "var(--text-mute)" }}>Each on its own scale. Pick a month to see it in History.</span>
       </div>

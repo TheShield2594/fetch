@@ -156,9 +156,9 @@ function ToastRegion({
           // take a second Undo click during the animation.
           className={`glass-surface ${toast.exiting ? "toast-exit pointer-events-none" : "toast-enter"} flex items-center gap-3 rounded-xl border px-5 py-3.5 shadow-e2 ${
             toast.type === "success"
-              ? "border-emerald-500/30"
+              ? "border-success/30"
               : toast.type === "error"
-                ? "border-rose-500/30"
+                ? "border-danger/30"
                 : "border-accent-500/30"
           }`}
           style={{ borderLeftWidth: "4px", background: "var(--bg-1)" }}

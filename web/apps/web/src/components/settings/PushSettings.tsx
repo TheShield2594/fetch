@@ -151,7 +151,7 @@ export function PushSettings() {
           disabled={busy}
           // Utilities outrank the .btn-secondary hover, so the destructive hover
           // lands without needing !important.
-          className={subscribed ? "btn-secondary hover:bg-rose-600 hover:text-white" : "btn-primary"}
+          className={subscribed ? "btn-secondary hover:bg-danger/15 hover:text-danger" : "btn-primary"}
         >
           {busy ? (
             <><Loader2 size={16} className="animate-spin" /> {subscribed ? "Disabling…" : "Enabling…"}</>

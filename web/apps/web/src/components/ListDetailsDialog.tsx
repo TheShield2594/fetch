@@ -135,7 +135,7 @@ export function ListDetailsDialog({
             </p>
           </div>
           {error && (
-            <p role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-danger">{error}</p>
+            <p role="alert" className="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>
           )}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={requestClose} className="btn-secondary">Cancel</button>

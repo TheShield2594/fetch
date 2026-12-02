@@ -74,7 +74,7 @@ export function OmdbSettings() {
           <button
             type="button"
             onClick={disconnect}
-            className="btn-secondary hover:bg-rose-600 hover:text-white"
+            className="btn-secondary hover:bg-danger/15 hover:text-danger"
           >
             <Unplug size={16} /> Remove Key
           </button>

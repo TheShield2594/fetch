@@ -55,7 +55,7 @@ export function DiscoverFeature({
     <section
       aria-labelledby="discover-feature-title"
       className="card-pressable relative isolate flex min-h-[26rem] flex-col justify-end overflow-hidden rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)]"
-      style={{ background: "#111" }}
+      style={{ background: "var(--art-placeholder)" }}
     >
       <Poster
         src={art}
@@ -106,7 +106,7 @@ export function DiscoverFeature({
             className="pointer-events-auto mt-5 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-transform duration-fast active:scale-[0.97] disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
             // White on the art, as the landscape card's action is: it is the
             // one fill legible over a still of any colour.
-            style={{ background: "rgba(255,255,255,0.94)", color: "#000" }}
+            style={{ background: "var(--on-art)", color: "var(--on-art-ink)" }}
           >
             {watchlist.state === "busy" ? (
               <RotateCw aria-hidden="true" className="h-4 w-4 animate-spin" />

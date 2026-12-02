@@ -12,8 +12,8 @@ export function NowPlayingList({ sessions }: { sessions: ScrobbleSession[] }) {
           it look like a kicker — the level says where it sits. */}
       <h2 className={`flex items-center gap-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
         <span className="relative flex h-2 w-2">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-success" />
         </span>
         Playing now
       </h2>
@@ -47,7 +47,7 @@ export function NowPlayingList({ sessions }: { sessions: ScrobbleSession[] }) {
               </p>
               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
                 <div
-                  className={`h-full rounded-full ${session.status === "paused" ? "bg-amber-400" : "bg-emerald-500"}`}
+                  className={`h-full rounded-full ${session.status === "paused" ? "bg-warning" : "bg-success"}`}
                   style={{ width: `${Math.round(session.progress)}%` }}
                 />
               </div>

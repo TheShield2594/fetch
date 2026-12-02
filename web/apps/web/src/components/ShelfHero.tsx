@@ -35,10 +35,10 @@ const SHELF_HERO_SCRIM =
   "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.6) 38%, rgba(0,0,0,0.1) 75%), linear-gradient(to right, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 60%)";
 
 /** White fills: the one fill legible over a still of any colour. */
-const PRIMARY_STYLE = { background: "rgba(255,255,255,0.94)", color: "#000" } as const;
+const PRIMARY_STYLE = { background: "var(--on-art)", color: "var(--on-art-ink)" } as const;
 const SECONDARY_STYLE = {
   background: "rgba(255,255,255,0.14)",
-  color: "#fff",
+  color: "var(--on-art-text)",
   border: "1px solid rgba(255,255,255,0.32)",
 } as const;
 const BUTTON =
@@ -87,7 +87,7 @@ export function ShelfHero({
   return (
     <div
       className={`relative isolate flex min-h-[17rem] flex-col justify-end overflow-hidden rounded-3xl shadow-e1 sm:min-h-[19rem] lg:min-h-[21rem] ${className}`.trimEnd()}
-      style={{ background: "#111" }}
+      style={{ background: "var(--art-placeholder)" }}
     >
       <Poster
         src={art ?? undefined}

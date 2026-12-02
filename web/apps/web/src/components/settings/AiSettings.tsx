@@ -397,7 +397,7 @@ export function AiSettings() {
                 href={activePreset.helpUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-block text-xs text-violet-600 underline"
+                className="mt-1 inline-block text-xs text-accent-text underline"
               >
                 Where do I find my {activePreset.label} API key?
               </a>
@@ -658,11 +658,11 @@ export function AiSettings() {
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-[color,background-color,box-shadow,opacity] duration-base ${
+          className={
             saved
-              ? "bg-emerald-500/15 text-success ring-1 ring-emerald-500/20"
-              : "bg-plum-500 text-white hover:bg-plum-600 disabled:opacity-40 disabled:cursor-not-allowed"
-          }`}
+              ? "inline-flex items-center gap-2 rounded-xl bg-success/15 px-4 py-2 text-sm font-semibold text-success ring-1 ring-success/20 transition-[color,background-color,box-shadow,opacity] duration-base"
+              : "btn-primary"
+          }
         >
           {saved ? (
             <>
@@ -681,11 +681,11 @@ export function AiSettings() {
             type="button"
             onClick={handleRemove}
             disabled={removing}
-            // Tints of rose-500 rather than the rose-50/100/200 steps this
-            // carried: those are near-white fixed values, so on the four dark
+            // Tints of the danger token rather than the rose-50/100/200 steps
+            // this carried: those are near-white fixed values, so on the four dark
             // themes the button was a white slab and its own label sat at
             // 2.18:1 on it. A tint tracks whatever it is laid over.
-            className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-danger transition-[color,background-color,box-shadow,opacity] duration-base hover:bg-rose-500/15 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 rounded-xl border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger transition-[color,background-color,box-shadow,opacity] duration-base hover:bg-danger/15 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {removing ? (
               <>

@@ -179,7 +179,7 @@ export function PreferencesSettings() {
         />
         <div>
           <span className="text-sm font-medium flex items-center gap-2" style={{ color: "var(--text)" }}>
-            <Shield size={14} className="text-plum-500" />
+            <Shield size={14} className="text-[var(--text-mute)]" />
             Spoiler Protection
           </span>
           <p className="mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>

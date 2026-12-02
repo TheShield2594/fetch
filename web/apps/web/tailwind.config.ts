@@ -5,19 +5,6 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: {
-          100: "#ece4d2",
-          200: "#d4cbb9",
-          300: "#b5ab9a",
-          400: "#8f8475",
-          500: "#6f6457",
-          600: "#4f463c",
-          700: "#3a322a",
-          800: "#2a241e",
-          850: "#221d18",
-          900: "#1c1814",
-          950: "#14110d",
-        },
         accent: {
           100: "rgb(var(--accent-tint-rgb))",
           300: "rgb(var(--accent-light-rgb))",
@@ -41,20 +28,8 @@ export default {
         // The focus indicator, which answers SC 1.4.11's 3:1 rather than
         // 1.4.3's 4.5:1 — `ring-focus` everywhere a control takes a ring.
         focus: "var(--focus-ring)",
-        cream: {
-          50: "#faf6ef",
-          100: "#f3ecdd",
-          200: "#e8dec6",
-          300: "#d6c79e",
-        },
-        moss: {
-          400: "#8a9863",
-          500: "#6a7a44",
-        },
-        plum: {
-          500: "#7e5570",
-          600: "#6b4560",
-        },
+        // Stats' two series (see --chart-* in src/index.css).
+        chart: { film: "var(--chart-film)", episode: "var(--chart-episode)" },
       },
       // One interface face, and a mono face for content that is genuinely code.
       // Both point at the variable rather than restating a stack, so a utility

@@ -58,7 +58,7 @@ internal fun PlayerRuntimeController.tryNextSourceAfterFailure(
     if (failedSourceKeys.size >= MAX_NEXT_SOURCE_ATTEMPTS) return false
 
     showRecoveryOverlay()
-    nextSourceJob = scope.launch {
+    nextSourceJob = itemScope.launch { // Ends with the item (#945).
         val next = try {
             nextPlayableSource(request, requestKey)
         } catch (error: CancellationException) {
@@ -101,7 +101,7 @@ internal fun PlayerRuntimeController.failOverFromPlaceholderClip(): Boolean {
     // The clip stops while the sources are looked up; it plays on if none is left.
     setPlaybackPaused(true)
     showRecoveryOverlay()
-    nextSourceJob = scope.launch {
+    nextSourceJob = itemScope.launch { // Ends with the item (#945).
         val next = try {
             nextPlayableSource(request, requestKey)
         } catch (error: CancellationException) {
@@ -214,7 +214,7 @@ private fun PlayerRuntimeController.continueMidPlaybackRecovery(
     rememberFailedSource(advanced.requestKey)
     val failedUrl = currentStreamUrl
     showRecoveryOverlay()
-    nextSourceJob = scope.launch {
+    nextSourceJob = itemScope.launch { // Ends with the item (#945).
         val replacement = try {
             if (step == MidPlaybackRecoveryPolicy.Step.REFRESH_SAME_SOURCE) {
                 refreshedSameSource(request)
@@ -327,7 +327,7 @@ internal fun PlayerRuntimeController.tryNextSourceFromError() {
     _uiState.update { it.copy(error = null, showErrorRecoveryActions = false) }
     showRecoveryOverlay()
     val failedUrl = currentStreamUrl
-    nextSourceJob = scope.launch {
+    nextSourceJob = itemScope.launch { // Ends with the item (#945).
         val next = try {
             nextPlayableSource(request, requestKey, skipPanelList = true)
         } catch (error: CancellationException) {

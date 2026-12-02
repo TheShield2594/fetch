@@ -174,6 +174,12 @@ internal fun PlayerRuntimeController.initializePlayer(
         runtimeInternalPlayerEngineOverride = overrideInternalPlayerEngine
     }
     val engineOverride = runtimeInternalPlayerEngineOverride
+    // A re-init of the stream already on screen (a retry, a network recovery, an engine switch)
+    // keeps a pause the user made, as if startPaused were passed (#945). A new stream or a new
+    // item has cleared it already, so it starts playing as before.
+    val initKey = PlayerInitKey(playbackItem.generation, url)
+    val keepUserPause = initKey.keepsUserPause(lastPlayerInitKey, userPausedManually)
+    lastPlayerInitKey = initKey
 
     scope.launch {
         try {
@@ -186,7 +192,7 @@ internal fun PlayerRuntimeController.initializePlayer(
             lastPlaybackDiagnosticsForReport = LastPlaybackDiagnostics.EMPTY
             playbackAnalyticsDiagnostics.reset()
             resetLoadingOverlayForNewStream()
-            if (startPaused) {
+            if (startPaused || keepUserPause) {
                 userPausedManually = true
                 shouldEnforceAutoplayOnFirstReady = false
             }
@@ -2215,25 +2221,9 @@ internal fun PlayerRuntimeController.resetLoadingOverlayForNewStream() {
     // retry refill the budget that allowed it, and let a re-init forget that the title was watched.
     shouldEnforceAutoplayOnFirstReady = true
     userPausedManually = false
-    hasAttemptedDv7ToDv81ForCurrentPlayback = false
-    isExperimentalDv7ToDv81ActiveForCurrentPlayback = false
-    isVc1TrackSelectionBypassActiveForCurrentPlayback = false
-    isSafeAudioModeActiveForCurrentPlayback = false
-    isAudioDisabledForCurrentPlayback = false
-    dv7ToDv81LastProbeReasonForCurrentPlayback = null
-    playerInitializationStartedAtMs = 0L
+    // Every per-build flag and the video track snapshot start over together (#945).
+    initAttempt = PlayerInitAttempt()
     lastKnownDuration = 0L
-    currentStreamHasVideoTrack = false
-    currentVideoTrackIsLikelyVc1 = false
-    currentVideoTrackMimeType = null
-    currentVideoTrackCodecs = null
-    currentVideoTrackWidth = 0
-    currentVideoTrackHeight = 0
-    currentVideoTrackBitrate = -1
-    currentVideoTrackColorTransfer = null
-    currentVideoTrackSelected = false
-    currentVideoTrackBestSupport = C.FORMAT_UNSUPPORTED_TYPE
-    lastLoggedVideoTrackSignature = null
     _uiState.update { state ->
         state.copy(
             showLoadingOverlay = state.loadingOverlayEnabled,

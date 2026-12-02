@@ -1051,7 +1051,7 @@ export function ShelfPage() {
                   ref={setRail}
                   role="list"
                   aria-label="More to pick up"
-                  className="scrollbar-hide -mx-5 mt-1.5 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 py-1.5 sm:-mx-1.5 sm:scroll-px-1.5 sm:px-1.5"
+                  className="scrollbar-hide -mx-5 mt-1.5 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 py-1.5 sm:-mx-2 sm:scroll-px-2 sm:px-2"
                 >
                   {railShown.map((item, index) => (
                     <div role="listitem" key={item.key} className="flex-none">

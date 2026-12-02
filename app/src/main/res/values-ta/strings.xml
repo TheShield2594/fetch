@@ -2389,4 +2389,16 @@
     <string name="youtube_sign_out_confirm_message">உங்கள் சந்தாக்களும் பரிந்துரைகளும் காட்டப்படாது. எப்போது வேண்டுமானாலும் மீண்டும் உள்நுழையலாம்.</string>
     <string name="advanced_clear_cw_cache_confirm_title">தொடர்ந்து பார்க்க தற்காலிகச் சேமிப்பை அழிக்கவா?</string>
     <string name="advanced_clear_cw_cache_confirm_message">அடுத்த முறை முகப்பு ஏற்றப்படும்போது படங்களும் விவரங்களும் மீண்டும் பெறப்படும். உங்கள் முன்னேற்றம் வைக்கப்படும்.</string>
+    <string name="hero_more">மேலும்</string>
+    <string name="catalog_row_films">%1$s: திரைப்படங்கள்</string>
+    <string name="catalog_row_shows">%1$s: தொடர்கள்</string>
+    <string name="profile_pin_locked_wait">பல முறை தவறாக முயற்சித்துவிட்டீர்கள். சிறிது ஓய்வு எடுத்து %1$s கழித்து மீண்டும் முயற்சிக்கவும்.</string>
+    <plurals name="profile_pin_locked_seconds">
+        <item quantity="one">%d வினாடி</item>
+        <item quantity="other">%d வினாடிகள்</item>
+    </plurals>
+    <plurals name="profile_pin_locked_minutes">
+        <item quantity="one">ஒரு நிமிடம்</item>
+        <item quantity="other">%d நிமிடங்கள்</item>
+    </plurals>
 </resources>

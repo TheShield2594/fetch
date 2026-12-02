@@ -120,7 +120,7 @@ export function PreferencesSettings() {
 
       {/* Language */}
       <div>
-        <label htmlFor="pref-language" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Metadata Language</label>
+        <label htmlFor="pref-language" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Metadata language</label>
         <SelectField
           id="pref-language"
           value={language}
@@ -145,7 +145,7 @@ export function PreferencesSettings() {
 
       {/* Region */}
       <div>
-        <label htmlFor="pref-region" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Streaming Region</label>
+        <label htmlFor="pref-region" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Streaming region</label>
         <SelectField
           id="pref-region"
           value={region}

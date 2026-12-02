@@ -15,7 +15,7 @@ describe("the watch dialog's options", () => {
     const field = screen.getByLabelText("Watch date and time");
     await user.clear(field);
     await user.type(field, "2023-05-06T21:15");
-    await user.click(screen.getByRole("button", { name: "Log Watch" }));
+    await user.click(screen.getByRole("button", { name: "Log watch" }));
 
     expect(onLog).toHaveBeenCalledWith({ watchedAt: new Date("2023-05-06T21:15").toISOString() }, undefined);
   });

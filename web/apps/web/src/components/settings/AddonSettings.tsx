@@ -362,7 +362,7 @@ export function AddonSettings() {
       {/* User lists */}
       {availableLists.length > 0 && (
         <div className="space-y-2">
-          <p className={`pt-1 ${KICKER}`} style={{ color: "var(--text-mute)" }}>My Lists</p>
+          <p className={`pt-1 ${KICKER}`} style={{ color: "var(--text-mute)" }}>My lists</p>
           <p className="text-xs" style={{ color: "var(--text-mute)" }}>Each list adds separate film and show catalogs to Stremio.</p>
           {availableLists.map((list) => {
             const catalogId = `list:${list.id}`;

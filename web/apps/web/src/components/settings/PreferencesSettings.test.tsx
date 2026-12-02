@@ -28,7 +28,7 @@ beforeEach(() => {
 
 async function renderLoaded() {
   render(<PreferencesSettings />);
-  await screen.findByLabelText("Metadata Language");
+  await screen.findByLabelText("Metadata language");
 }
 
 describe("PreferencesSettings", () => {
@@ -36,7 +36,7 @@ describe("PreferencesSettings", () => {
     await renderLoaded();
     expect(screen.queryByRole("button", { name: /save preferences/i })).not.toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText("Metadata Language"), "fr-FR");
+    await userEvent.selectOptions(screen.getByLabelText("Metadata language"), "fr-FR");
 
     await waitFor(() => expect(updatePreferences).toHaveBeenCalledTimes(1));
     expect(updatePreferences).toHaveBeenCalledWith(expect.objectContaining({ language: "fr-FR" }));
@@ -46,7 +46,7 @@ describe("PreferencesSettings", () => {
     // The change handler fires before its own setState has landed, so a save
     // that read `language` back out of state would post the previous value.
     await renderLoaded();
-    await userEvent.selectOptions(screen.getByLabelText("Streaming Region"), "DE");
+    await userEvent.selectOptions(screen.getByLabelText("Streaming region"), "DE");
 
     await waitFor(() => expect(updatePreferences).toHaveBeenCalledTimes(1));
     // Only the changed field: a member's region change must never carry the
@@ -67,7 +67,7 @@ describe("PreferencesSettings", () => {
 
   it("confirms a save in a live region", async () => {
     await renderLoaded();
-    await userEvent.selectOptions(screen.getByLabelText("Metadata Language"), "de-DE");
+    await userEvent.selectOptions(screen.getByLabelText("Metadata language"), "de-DE");
     expect(await screen.findByText("Saved")).toBeInTheDocument();
   });
 
@@ -75,7 +75,7 @@ describe("PreferencesSettings", () => {
     updatePreferences.mockRejectedValue(new Error("nope"));
     await renderLoaded();
 
-    await userEvent.selectOptions(screen.getByLabelText("Metadata Language"), "ja-JP");
+    await userEvent.selectOptions(screen.getByLabelText("Metadata language"), "ja-JP");
 
     expect(await screen.findByText("nope")).toBeInTheDocument();
     expect(screen.queryByText("Saved")).not.toBeInTheDocument();
@@ -85,8 +85,8 @@ describe("PreferencesSettings", () => {
     signedIn.isAdmin = false;
     await renderLoaded();
 
-    expect(screen.getByLabelText("Metadata Language")).toBeDisabled();
-    expect(screen.getByLabelText("Streaming Region")).toBeEnabled();
+    expect(screen.getByLabelText("Metadata language")).toBeDisabled();
+    expect(screen.getByLabelText("Streaming region")).toBeEnabled();
     expect(screen.getByText(/only the admin can change it/i)).toBeInTheDocument();
   });
 
@@ -96,7 +96,7 @@ describe("PreferencesSettings", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
 
-    expect(await screen.findByLabelText("Metadata Language")).toHaveValue("fr-FR");
+    expect(await screen.findByLabelText("Metadata language")).toHaveValue("fr-FR");
     expect(updatePreferences).not.toHaveBeenCalled();
   });
 });

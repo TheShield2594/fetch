@@ -209,7 +209,7 @@ export function ProfilePage() {
       <section aria-labelledby="profile-lists" className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="profile-lists" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Lists</h2>
-          <Link to="/lists" className="tap-target text-sm font-medium text-accent-text">Open Lists</Link>
+          <Link to="/lists" className="tap-target text-sm font-medium text-accent-text">Open lists</Link>
         </div>
         {lists === null ? (
           <p className="text-sm" style={{ color: "var(--text-mute)" }}>{loading ? "Loading…" : "Lists couldn't be loaded."}</p>

@@ -283,7 +283,7 @@ export function WatchDateModal({
                 onClick={() => { if (customIso) void submit({ watchedAt: customIso }); }}
                 className="btn-primary flex-1"
               >
-                {saving ? "Saving…" : "Log Watch"}
+                {saving ? "Saving…" : "Log watch"}
               </button>
             </div>
           </div>

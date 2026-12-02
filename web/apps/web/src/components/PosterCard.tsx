@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { BookmarkCheck, Check } from "lucide-react";
+import { BookmarkCheck, Check, Ellipsis } from "lucide-react";
 import { Poster } from "./Poster";
 import { MyRating } from "./MyRating";
 import { formatRating, ratingLabel } from "../utils/rating";
@@ -209,6 +209,24 @@ export function PosterCard({
         )}
         {progress && <div className="absolute inset-x-2 bottom-2">{progress}</div>}
       </div>
+      {/* The quick actions under a finger. Holding the card opens the same
+          sheet, but nothing says so; this says so, where a phone has no hover
+          to reveal the actions the way a mouse does. */}
+      {onLongPress && !selection && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 hidden aspect-poster [@media(pointer:coarse)]:block">
+          <button
+            type="button"
+            onClick={onLongPress}
+            aria-label={`More for ${name}`}
+            aria-haspopup="dialog"
+            className={`pointer-events-auto absolute right-0.5 flex h-11 w-11 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${progress ? "bottom-5" : "bottom-0.5"}`}
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: "rgba(0,0,0,0.55)" }}>
+              <Ellipsis aria-hidden="true" className="h-4 w-4" />
+            </span>
+          </button>
+        </div>
+      )}
       {selection && <div className="absolute inset-0 z-10">{selection}</div>}
       {(quickAction || cornerAction || actions) && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 aspect-poster">

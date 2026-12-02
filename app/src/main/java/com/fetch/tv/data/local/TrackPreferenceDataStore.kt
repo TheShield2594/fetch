@@ -15,7 +15,7 @@ class TrackPreferenceDataStore @Inject constructor(
     private val profileManager: ProfileManager
 ) {
     companion object {
-        private const val FEATURE = "track_preference"
+        const val FEATURE = "track_preference"
         private const val SUB_TYPE = "sub_type"
         private const val SUB_LANG = "sub_lang"
         private const val SUB_NAME = "sub_name"

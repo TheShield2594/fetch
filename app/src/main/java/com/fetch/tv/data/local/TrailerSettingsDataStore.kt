@@ -22,7 +22,7 @@ class TrailerSettingsDataStore @Inject constructor(
     private val profileManager: ProfileManager
 ) {
     companion object {
-        private const val FEATURE = "trailer_settings"
+        const val FEATURE = "trailer_settings"
     }
 
     private val default4kTrailers = TrailerVideoPolicy.default4kTrailers(context)

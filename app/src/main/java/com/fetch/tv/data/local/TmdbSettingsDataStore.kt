@@ -26,7 +26,7 @@ class TmdbSettingsDataStore @Inject constructor(
     private val profileManager: ProfileManager
 ) {
     companion object {
-        private const val FEATURE = "tmdb_settings"
+        const val FEATURE = "tmdb_settings"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

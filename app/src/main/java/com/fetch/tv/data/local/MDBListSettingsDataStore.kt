@@ -20,7 +20,7 @@ class MDBListSettingsDataStore @Inject constructor(
     private val profileManager: ProfileManager
 ) {
     companion object {
-        private const val FEATURE = "mdblist_settings"
+        const val FEATURE = "mdblist_settings"
     }
 
     private fun store(profileId: Int) =

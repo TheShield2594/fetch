@@ -1,6 +1,7 @@
 package com.fetch.tv.core.player
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
 import com.fetch.tv.core.network.NetworkResult
@@ -222,6 +223,145 @@ internal fun externalFallbackRuntimeMinutes(meta: Meta, season: Int?, episode: I
 /** The percentage sent with a scrobble stop; 0 (no scrobble) without a duration. */
 internal fun externalScrobblePercent(positionMs: Long, durationMs: Long): Float =
     if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat() * 100f).coerceIn(0f, 100f) else 0f
+
+/**
+ * Where an external player starts: the saved resume point, or the beginning when nothing is
+ * saved or the title was finished. A position saved without a duration is used as it is.
+ */
+internal fun externalResumePositionMs(saved: WatchProgress?): Long {
+    if (saved == null || saved.isCompleted()) return 0L
+    return if (saved.duration > 0L) saved.resolveResumePosition(saved.duration) else saved.position
+}
+
+/**
+ * Whether a background refresh that found no next episode leaves the one already taken from
+ * the screen's complete episode list: an addon's refresh can return a thinner list without it.
+ * A shuffle pick always replaces it.
+ */
+internal fun keepsLoadedSuccessor(
+    current: ExternalNextEpisodeSnapshot,
+    refreshed: ExternalNextEpisodeSnapshot
+): Boolean = !refreshed.shufflePlayback && current.hasNextEpisode == true && refreshed.hasNextEpisode == false
+
+/**
+ * The progress saved for a playback the player reported. An [explicitPercent] of 100 makes it
+ * watched whatever position and duration came back (Just Player sends only that it ended).
+ */
+internal fun ExternalPlaybackMetadata.toWatchProgress(
+    positionMs: Long,
+    durationMs: Long?,
+    explicitPercent: Float?,
+    nowMs: Long
+): WatchProgress = WatchProgress(
+    contentId = contentId,
+    contentType = contentType,
+    name = contentName,
+    poster = poster,
+    backdrop = backdrop,
+    logo = logo,
+    videoId = videoId,
+    season = season,
+    episode = episode,
+    episodeTitle = episodeTitle,
+    position = positionMs,
+    duration = durationMs ?: 0L,
+    progressPercent = explicitPercent,
+    lastWatched = nowMs
+)
+
+/**
+ * What a scrobble names, or null when a tracker couldn't tell which title it is: no usable id,
+ * or a series without the episode.
+ */
+internal fun externalScrobbleItem(metadata: ExternalPlaybackMetadata): TrackingMediaReference? =
+    buildTrackingMediaReference(
+        contentType = metadata.contentType,
+        parentMetaId = metadata.contentId,
+        videoId = metadata.videoId,
+        title = metadata.contentName,
+        releaseInfo = metadata.year,
+        seasonNumber = metadata.season,
+        episodeNumber = metadata.episode,
+        episodeTitle = metadata.episodeTitle
+    )
+        .takeIf { media ->
+            media.hasResolvableIdentity &&
+                (media.kind == TrackingMediaKind.MOVIE ||
+                    media.kind == TrackingMediaKind.ANIME ||
+                    media.episode != null)
+        }
+
+// ─── The disk copy of a pending playback, read back when the player killed Fetch's process ───
+
+/** Stands for no season or episode number, which an Int preference can't hold as null. */
+private const val NO_NUMBER = Int.MIN_VALUE
+
+internal fun SharedPreferences.Editor.putExternalPlaybackMetadata(m: ExternalPlaybackMetadata) {
+    putString("contentId", m.contentId)
+    putString("contentType", m.contentType)
+    putString("contentName", m.contentName)
+    putString("poster", m.poster)
+    putString("backdrop", m.backdrop)
+    putString("logo", m.logo)
+    putString("videoId", m.videoId)
+    putInt("season", m.season ?: NO_NUMBER)
+    putInt("episode", m.episode ?: NO_NUMBER)
+    putString("episodeTitle", m.episodeTitle)
+    putString("year", m.year)
+    putInt("profileId", m.profileId)
+}
+
+/** The pending playback, or null when none was saved or it names no profile. */
+internal fun SharedPreferences.readExternalPlaybackMetadata(): ExternalPlaybackMetadata? {
+    val contentId = getString("contentId", null) ?: return null
+    if (!contains("profileId")) return null
+    val profileId = getInt("profileId", NO_NUMBER).takeIf { it > 0 } ?: return null
+    return ExternalPlaybackMetadata(
+        contentId = contentId,
+        contentType = getString("contentType", "movie") ?: "movie",
+        contentName = getString("contentName", "") ?: "",
+        poster = getString("poster", null),
+        backdrop = getString("backdrop", null),
+        logo = getString("logo", null),
+        videoId = getString("videoId", contentId) ?: contentId,
+        season = getInt("season", NO_NUMBER).takeIf { it != NO_NUMBER },
+        episode = getInt("episode", NO_NUMBER).takeIf { it != NO_NUMBER },
+        episodeTitle = getString("episodeTitle", null),
+        year = getString("year", null),
+        profileId = profileId
+    )
+}
+
+internal fun SharedPreferences.Editor.putExternalAutoNextState(
+    snapshot: ExternalNextEpisodeSnapshot,
+    autoNextEnabled: Boolean?
+) {
+    putBoolean("autoNextEnabledPresent", autoNextEnabled != null)
+    putBoolean("autoNextEnabled", autoNextEnabled == true)
+    putBoolean("nextEpisodeSnapshotPresent", true)
+    putBoolean("nextEpisodeMetadataResolved", snapshot.metadataResolved)
+    putBoolean("nextEpisodeShufflePlayback", snapshot.shufflePlayback)
+    putString("nextEpisodeVideoId", snapshot.nextVideoId)
+    putInt("nextEpisodeSeason", snapshot.nextSeason ?: NO_NUMBER)
+    putInt("nextEpisodeNumber", snapshot.nextEpisode ?: NO_NUMBER)
+}
+
+/** The auto-play setting the launch was made with, or null when it wasn't read yet. */
+internal fun SharedPreferences.readExternalAutoNextEnabled(): Boolean? {
+    if (!getBoolean("autoNextEnabledPresent", false)) return null
+    return getBoolean("autoNextEnabled", false)
+}
+
+internal fun SharedPreferences.readExternalNextEpisodeSnapshot(): ExternalNextEpisodeSnapshot {
+    if (!getBoolean("nextEpisodeSnapshotPresent", false)) return ExternalNextEpisodeSnapshot.Unknown
+    return ExternalNextEpisodeSnapshot(
+        metadataResolved = getBoolean("nextEpisodeMetadataResolved", false),
+        nextVideoId = getString("nextEpisodeVideoId", null),
+        shufflePlayback = getBoolean("nextEpisodeShufflePlayback", false),
+        nextSeason = getInt("nextEpisodeSeason", NO_NUMBER).takeIf { it != NO_NUMBER },
+        nextEpisode = getInt("nextEpisodeNumber", NO_NUMBER).takeIf { it != NO_NUMBER }
+    )
+}
 
 /**
  * Application-scoped singleton that tracks external player playback.
@@ -772,82 +912,22 @@ class ExternalPlaybackTracker @Inject constructor(
     // --- Disk persistence for pendingMetadata (survives process death) -------------
 
     private fun persistMetadata(m: ExternalPlaybackMetadata) {
-        persistedPrefs.edit {
-            putString("contentId", m.contentId)
-            putString("contentType", m.contentType)
-            putString("contentName", m.contentName)
-            putString("poster", m.poster)
-            putString("backdrop", m.backdrop)
-            putString("logo", m.logo)
-            putString("videoId", m.videoId)
-            putInt("season", m.season ?: Int.MIN_VALUE)
-            putInt("episode", m.episode ?: Int.MIN_VALUE)
-            putString("episodeTitle", m.episodeTitle)
-            putString("year", m.year)
-            putInt("profileId", m.profileId)
-        }
+        persistedPrefs.edit { putExternalPlaybackMetadata(m) }
     }
 
     private fun persistAutoNextState(
         snapshot: ExternalNextEpisodeSnapshot,
         autoNextEnabled: Boolean?
     ) {
-        persistedPrefs.edit {
-            putBoolean("autoNextEnabledPresent", autoNextEnabled != null)
-            putBoolean("autoNextEnabled", autoNextEnabled == true)
-            putBoolean("nextEpisodeSnapshotPresent", true)
-            putBoolean("nextEpisodeMetadataResolved", snapshot.metadataResolved)
-            putBoolean("nextEpisodeShufflePlayback", snapshot.shufflePlayback)
-            putString("nextEpisodeVideoId", snapshot.nextVideoId)
-            putInt("nextEpisodeSeason", snapshot.nextSeason ?: Int.MIN_VALUE)
-            putInt("nextEpisodeNumber", snapshot.nextEpisode ?: Int.MIN_VALUE)
-        }
+        persistedPrefs.edit { putExternalAutoNextState(snapshot, autoNextEnabled) }
     }
 
-    private fun loadPersistedAutoNextEnabled(): Boolean? {
-        val p = persistedPrefs
-        if (!p.getBoolean("autoNextEnabledPresent", false)) return null
-        return p.getBoolean("autoNextEnabled", false)
-    }
+    private fun loadPersistedAutoNextEnabled(): Boolean? = persistedPrefs.readExternalAutoNextEnabled()
 
-    private fun loadPersistedNextEpisodeSnapshot(): ExternalNextEpisodeSnapshot {
-        val p = persistedPrefs
-        if (!p.getBoolean("nextEpisodeSnapshotPresent", false)) {
-            return ExternalNextEpisodeSnapshot.Unknown
-        }
-        return ExternalNextEpisodeSnapshot(
-            metadataResolved = p.getBoolean("nextEpisodeMetadataResolved", false),
-            nextVideoId = p.getString("nextEpisodeVideoId", null),
-            shufflePlayback = p.getBoolean("nextEpisodeShufflePlayback", false),
-            nextSeason = p.getInt("nextEpisodeSeason", Int.MIN_VALUE)
-                .takeIf { it != Int.MIN_VALUE },
-            nextEpisode = p.getInt("nextEpisodeNumber", Int.MIN_VALUE)
-                .takeIf { it != Int.MIN_VALUE }
-        )
-    }
+    private fun loadPersistedNextEpisodeSnapshot(): ExternalNextEpisodeSnapshot =
+        persistedPrefs.readExternalNextEpisodeSnapshot()
 
-    private fun loadPersistedMetadata(): ExternalPlaybackMetadata? {
-        val p = persistedPrefs
-        val contentId = p.getString("contentId", null) ?: return null
-        if (!p.contains("profileId")) return null
-        val profileId = p.getInt("profileId", Int.MIN_VALUE).takeIf { it > 0 } ?: return null
-        val season = p.getInt("season", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
-        val episode = p.getInt("episode", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
-        return ExternalPlaybackMetadata(
-            contentId = contentId,
-            contentType = p.getString("contentType", "movie") ?: "movie",
-            contentName = p.getString("contentName", "") ?: "",
-            poster = p.getString("poster", null),
-            backdrop = p.getString("backdrop", null),
-            logo = p.getString("logo", null),
-            videoId = p.getString("videoId", contentId) ?: contentId,
-            season = season,
-            episode = episode,
-            episodeTitle = p.getString("episodeTitle", null),
-            year = p.getString("year", null),
-            profileId = profileId
-        )
-    }
+    private fun loadPersistedMetadata(): ExternalPlaybackMetadata? = persistedPrefs.readExternalPlaybackMetadata()
 
     private fun clearPersistedMetadata() {
         persistedPrefs.edit { clear() }
@@ -878,9 +958,7 @@ class ExternalPlaybackTracker @Inject constructor(
                 if (refreshedSnapshot.metadataResolved) {
                     // Keep a playable successor captured from the screen's complete episode list
                     // if a background addon refresh returns a thinner list with no successor.
-                    val keepLoadedSuccessor = !refreshedSnapshot.shufflePlayback &&
-                        nextEpisodeSnapshot.hasNextEpisode == true &&
-                        refreshedSnapshot.hasNextEpisode == false
+                    val keepLoadedSuccessor = keepsLoadedSuccessor(nextEpisodeSnapshot, refreshedSnapshot)
                     if (!keepLoadedSuccessor) {
                         nextEpisodeSnapshot = refreshedSnapshot
                         persistAutoNextState(refreshedSnapshot, enabled)
@@ -1341,13 +1419,7 @@ class ExternalPlaybackTracker @Inject constructor(
         } else {
             watchProgressRepository.getProgress(metadata.contentId, metadata.profileId)
         }
-        val wp = flow.firstOrNull() ?: return 0L
-        if (wp.isCompleted()) return 0L
-        return if (wp.duration > 0L) {
-            wp.resolveResumePosition(wp.duration)
-        } else {
-            wp.position
-        }
+        return externalResumePositionMs(flow.firstOrNull())
     }
 
     // ===================== Progress save + Trakt scrobble =====================
@@ -1361,22 +1433,7 @@ class ExternalPlaybackTracker @Inject constructor(
         val effectiveDuration = durationMs ?: 0L
 
         scope.launch {
-            val progress = WatchProgress(
-                contentId = metadata.contentId,
-                contentType = metadata.contentType,
-                name = metadata.contentName,
-                poster = metadata.poster,
-                backdrop = metadata.backdrop,
-                logo = metadata.logo,
-                videoId = metadata.videoId,
-                season = metadata.season,
-                episode = metadata.episode,
-                episodeTitle = metadata.episodeTitle,
-                position = positionMs,
-                duration = effectiveDuration,
-                progressPercent = explicitPercent,
-                lastWatched = System.currentTimeMillis()
-            )
+            val progress = metadata.toWatchProgress(positionMs, durationMs, explicitPercent, System.currentTimeMillis())
             Log.d(TAG, "Saving progress: pos=${positionMs}ms, dur=${effectiveDuration}ms, " +
                 "content=${metadata.contentId}, video=${metadata.videoId}, " +
                 "progressPct=${progress.progressPercentage}, isInProgress=${progress.isInProgress()}")
@@ -1384,7 +1441,7 @@ class ExternalPlaybackTracker @Inject constructor(
 
             val progressPercent = externalScrobblePercent(positionMs, effectiveDuration)
             if (progressPercent > 0f) {
-                val scrobbleItem = buildScrobbleItem(metadata)
+                val scrobbleItem = externalScrobbleItem(metadata)
                 if (scrobbleItem != null) {
                     trackingScrobbleCoordinator.scrobble(
                         TrackingScrobbleAction.START,
@@ -1398,22 +1455,4 @@ class ExternalPlaybackTracker @Inject constructor(
             }
         }
     }
-
-    private fun buildScrobbleItem(metadata: ExternalPlaybackMetadata): TrackingMediaReference? =
-        buildTrackingMediaReference(
-            contentType = metadata.contentType,
-            parentMetaId = metadata.contentId,
-            videoId = metadata.videoId,
-            title = metadata.contentName,
-            releaseInfo = metadata.year,
-            seasonNumber = metadata.season,
-            episodeNumber = metadata.episode,
-            episodeTitle = metadata.episodeTitle
-        )
-            .takeIf { media ->
-                media.hasResolvableIdentity &&
-                    (media.kind == TrackingMediaKind.MOVIE ||
-                        media.kind == TrackingMediaKind.ANIME ||
-                        media.episode != null)
-            }
 }

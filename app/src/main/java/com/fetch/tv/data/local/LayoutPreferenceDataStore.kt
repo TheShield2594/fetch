@@ -55,7 +55,7 @@ class LayoutPreferenceDataStore @Inject constructor(
 ) {
     companion object {
         private const val TAG = "LayoutPreferenceDS"
-        private const val FEATURE = "layout_settings"
+        const val FEATURE = "layout_settings"
         private const val DEFAULT_POSTER_CARD_WIDTH_DP = 126
         private const val DEFAULT_POSTER_CARD_HEIGHT_DP = 189
         private const val DEFAULT_POSTER_CARD_CORNER_RADIUS_DP = THEME_CARD_CORNER_RADIUS

@@ -4,20 +4,37 @@ import com.fetch.tv.R
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.core.parental.ParentalControls
 import com.fetch.tv.core.profile.ProfileManager
+import com.fetch.tv.core.profile.ProfileTransfer
 import com.fetch.tv.core.profile.TvBackup
 import com.fetch.tv.core.profile.TvBackupRestoreResult
 import com.fetch.tv.core.profile.TvBackupUnlock
+import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import com.fetch.tv.data.anilist.AniListApi
 import com.fetch.tv.data.anilist.AniListApiException
 import com.fetch.tv.data.anilist.AniListAuthStore
 import com.fetch.tv.data.anilist.AniListViewer
 import com.fetch.tv.data.local.MDBListSettingsDataStore
+import com.fetch.tv.data.local.PlayerSettingsDataStore
+import com.fetch.tv.data.local.TraktAuthDataStore
+import com.fetch.tv.data.local.TraktAuthState
+import com.fetch.tv.data.mal.MalApi
+import com.fetch.tv.data.mal.MalApiException
+import com.fetch.tv.data.mal.MalAuthState
+import com.fetch.tv.data.mal.MalAuthStore
+import com.fetch.tv.data.mal.MalTokens
+import com.fetch.tv.data.mal.MalUser
 import com.fetch.tv.data.mediaserver.ServerConnection
 import com.fetch.tv.data.mediaserver.ServerException
 import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerProvider
 import com.fetch.tv.data.mediaserver.ServerRepository
 import com.fetch.tv.data.mediaserver.ServerSignInMethod
+import com.fetch.tv.data.mediaserver.ServersUiState
+import com.fetch.tv.data.remote.dto.trakt.TraktDeviceCodeResponseDto
+import com.fetch.tv.data.repository.TraktAuthService
+import com.fetch.tv.data.simkl.SimklAuthRepository
+import com.fetch.tv.data.simkl.SimklAuthState
+import com.fetch.tv.data.simkl.SimklPinSession
 import com.fetch.tv.data.remote.api.MDBListApi
 import com.fetch.tv.data.website.FetchWebsitePairing
 import com.fetch.tv.data.website.FetchWebsiteStore
@@ -25,12 +42,14 @@ import com.fetch.tv.data.website.WebsitePairingState
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.AddonBehaviorHints
 import com.fetch.tv.domain.model.AddonResource
+import com.fetch.tv.domain.model.MDBListSettings
 import com.fetch.tv.domain.model.UserProfile
 import com.fetch.tv.domain.repository.AddonRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -53,8 +72,9 @@ import retrofit2.Response
 
 /**
  * The phone hub's actions on the TV (#580): what a locked profile may not change, how account
- * keys and media servers are checked before they are saved, and the addon a phone sends, from
- * proposal to the TV's yes or no. Only [PhoneHubState.urlFor] was tested before.
+ * keys, sign-ins and media servers are checked before they are saved, what the accounts page
+ * shows, profile files, and the addon a phone sends, from proposal to the TV's yes or no. Only
+ * [PhoneHubState.urlFor] was tested before.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
@@ -81,21 +101,29 @@ class PhoneHubControllerTest {
         every { addonChangeProfileId() } returns 1
     }
 
+    private val traktAuthService = mockk<TraktAuthService>(relaxed = true)
+    private val traktAuthDataStore = mockk<TraktAuthDataStore>(relaxed = true)
+    private val simklAuth = mockk<SimklAuthRepository>(relaxed = true)
+    private val playerSettings = mockk<PlayerSettingsDataStore>(relaxed = true)
+    private val profileTransfer = mockk<ProfileTransfer>(relaxed = true)
+    private val malApi = mockk<MalApi>(relaxed = true)
+    private val malAuth = mockk<MalAuthStore>(relaxed = true)
+
     private val controller = PhoneHubController(
         context = app,
         remoteCommandBus = mockk(relaxed = true),
         mdbListSettingsDataStore = mdbListSettings,
         mdbListApi = mdbListApi,
-        traktAuthService = mockk(relaxed = true),
-        traktAuthDataStore = mockk(relaxed = true),
+        traktAuthService = traktAuthService,
+        traktAuthDataStore = traktAuthDataStore,
         traktProgressService = mockk(relaxed = true),
-        simklAuthRepository = mockk(relaxed = true),
+        simklAuthRepository = simklAuth,
         serverRepository = serverRepository,
-        playerSettingsDataStore = mockk(relaxed = true),
+        playerSettingsDataStore = playerSettings,
         streamBadgeSettingsDataStore = mockk(relaxed = true),
         layoutPreferenceDataStore = mockk(relaxed = true),
         parentalControls = parentalControls,
-        profileTransfer = mockk(relaxed = true),
+        profileTransfer = profileTransfer,
         tvBackup = tvBackup,
         addonRepository = addons,
         profileManager = profileManager,
@@ -103,8 +131,8 @@ class PhoneHubControllerTest {
         websitePairing = dagger.Lazy { websitePairing },
         aniListApi = aniListApi,
         aniListAuth = aniListAuth,
-        malApi = mockk(relaxed = true),
-        malAuth = mockk(relaxed = true),
+        malApi = malApi,
+        malAuth = malAuth,
         titles = dagger.Lazy { mockk(relaxed = true) }
     )
 
@@ -180,6 +208,141 @@ class PhoneHubControllerTest {
     @Test
     fun aMalCodeWithoutASignInStartedOnTheTvIsRejected() = runBlocking {
         assertEquals(PhoneHubResult(false, text(R.string.phone_web_mal_rejected)), controller.connectMal("def502abc"))
+    }
+
+    /** What [PhoneHubController.accountStatus] reads, for a TV signed in to nothing. */
+    private fun signedOutAccounts() {
+        every { mdbListSettings.settings } returns flowOf(MDBListSettings())
+        coEvery { traktAuthDataStore.getCurrentState() } returns TraktAuthState()
+        every { simklAuth.state } returns MutableStateFlow(SimklAuthState())
+        every { serverRepository.providers } returns emptyList()
+        every { serverRepository.uiState } returns MutableStateFlow(ServersUiState())
+        every { aniListApi.isConfigured } returns false
+        every { malApi.isConfigured } returns true
+        every { malApi.authorizeUrl(any(), any()) } answers { "https://myanimelist.net/v1/oauth2/authorize?state=${secondArg<String>()}" }
+        coEvery { malAuth.current(any()) } returns MalAuthState()
+        every { malAuth.activeProfileId() } returns 2
+    }
+
+    @Test
+    fun aMalSignInIsTheOneTheTvStartedAndIsUsedOnce() = runBlocking {
+        signedOutAccounts()
+        // The link stays the same while the page polls, so a phone that opened it can finish it.
+        val link = controller.accountStatus().mal!!.authorizeUrl
+        assertEquals(link, controller.accountStatus().mal!!.authorizeUrl)
+        val state = link.substringAfter("state=")
+        val verifier = slot<String>()
+        coEvery { malApi.exchangeCode("def502", capture(verifier)) } returns MalTokens("access", "refresh", 0L)
+        coEvery { malApi.me("access") } returns MalUser(9, "Frieren")
+
+        // A callback page from someone else's sign-in carries another state.
+        val rejected = text(R.string.phone_web_mal_rejected)
+        assertEquals(PhoneHubResult(false, rejected), controller.connectMal("https://x.example/mal-callback.html?code=def502&state=other"))
+        coVerify(exactly = 0) { malApi.exchangeCode(any(), any()) }
+
+        assertEquals(
+            PhoneHubResult(true, text(R.string.phone_web_mal_connected, "Frieren")),
+            controller.connectMal("https://x.example/mal-callback.html?code=def502&state=$state")
+        )
+        coVerify { malAuth.save(2, MalTokens("access", "refresh", 0L), MalUser(9, "Frieren")) }
+        // The verifier sent is the one in the link the phone opened, never one the phone sent.
+        assertTrue(verifier.captured.isNotBlank())
+        // Used: the same code can't sign in again.
+        assertEquals(PhoneHubResult(false, rejected), controller.connectMal("def502"))
+    }
+
+    @Test
+    fun aMalExchangeThatFailsSaysWhetherToTryAnotherCode() = runBlocking {
+        signedOutAccounts()
+        controller.accountStatus()
+        coEvery { malApi.exchangeCode("expired", any()) } throws MalApiException("invalid_grant", unauthorized = true)
+        coEvery { malApi.exchangeCode("down", any()) } throws MalApiException("503")
+        coEvery { malApi.exchangeCode("odd", any()) } throws IllegalStateException("parse")
+
+        assertEquals(PhoneHubResult(false, text(R.string.phone_web_mal_rejected)), controller.connectMal("expired"))
+        assertEquals(PhoneHubResult(false, text(R.string.phone_web_mal_unavailable)), controller.connectMal("down"))
+        assertEquals(PhoneHubResult(false, text(R.string.phone_web_mal_unavailable)), controller.connectMal("odd"))
+        coVerify(exactly = 0) { malAuth.save(any(), any(), any()) }
+    }
+
+    @Test
+    fun theAccountsPageShowsWhatIsSignedInAndTheCodesStillWaiting() = runBlocking {
+        signedOutAccounts()
+        every { mdbListSettings.settings } returns flowOf(MDBListSettings(apiKey = "key"))
+        val jellyfin = mockk<ServerProvider> {
+            every { id } returns "jellyfin"
+            every { displayName } returns "Jellyfin"
+            every { signInMethod } returns ServerSignInMethod.PASSWORD
+        }
+        val plex = mockk<ServerProvider> { every { signInMethod } returns ServerSignInMethod.LINK_CODE }
+        every { serverRepository.providers } returns listOf(jellyfin, plex)
+        val den = mockk<ServerConnection> {
+            every { name } returns "Den"
+            every { userName } returns "viewer"
+        }
+        every { serverRepository.uiState } returns MutableStateFlow(ServersUiState(connections = listOf(den)))
+        coEvery { traktAuthService.startDeviceAuth() } returns Result.success(
+            TraktDeviceCodeResponseDto("device", "ABCD", "https://trakt.tv/activate", expiresIn = 600, interval = 600)
+        )
+        coEvery { simklAuth.startPinAuth() } returns SimklPinSession("WXYZ", "https://simkl.com/pin", Long.MAX_VALUE, 600)
+
+        assertEquals(PhoneHubDeviceCode("ABCD", "https://trakt.tv/activate"), controller.startTrackerSignIn("trakt").getOrThrow())
+        assertEquals(PhoneHubDeviceCode("WXYZ", "https://simkl.com/pin"), controller.startTrackerSignIn("simkl").getOrThrow())
+        assertTrue(controller.startTrackerSignIn("letterboxd").isFailure)
+
+        val status = controller.accountStatus()
+        assertTrue(status.mdbListKeySet)
+        // Plex signs in with a code shown on the TV, so the phone isn't offered it.
+        assertEquals(listOf("jellyfin" to "Jellyfin"), status.mediaServerProviders)
+        assertEquals(listOf("Den (viewer)"), status.mediaServers)
+        assertEquals(PhoneHubTrackerStatus(false, null, PhoneHubDeviceCode("ABCD", "https://trakt.tv/activate")), status.trakt)
+        assertEquals(PhoneHubDeviceCode("WXYZ", "https://simkl.com/pin"), status.simkl.pendingCode)
+        // No AniList client id in this build: the section is hidden.
+        assertNull(status.aniList)
+
+        // Once signed in, the code isn't offered again.
+        coEvery { traktAuthDataStore.getCurrentState() } returns TraktAuthState(accessToken = "a", refreshToken = "r", username = "walt")
+        assertEquals(PhoneHubTrackerStatus(true, "walt", null), controller.accountStatus().trakt)
+    }
+
+    @Test
+    fun aProfileFileSaysWhyItCouldNotBeMadeOrRead() = runBlocking {
+        val document = buildJsonObject { put("kind", "profile") }
+        coEvery { profileTransfer.export(1, any()) } returns document
+        coEvery { profileTransfer.export(2, any()) } throws IllegalArgumentException("Unlock Kids first.")
+        coEvery { profileTransfer.export(3, any()) } throws java.io.IOException("disk")
+        assertEquals(document, controller.exportProfile(1).getOrThrow())
+        assertEquals("Unlock Kids first.", controller.exportProfile(2).exceptionOrNull()?.message)
+        assertEquals(text(R.string.phone_web_error_export), controller.exportProfile(3).exceptionOrNull()?.message)
+
+        coEvery { profileTransfer.import(document) } returns UserProfile(4, "Guest", "#fff")
+        assertEquals(PhoneHubResult(true, text(R.string.phone_web_profile_added, "Guest")), controller.importProfile(document))
+        val wrongFile = buildJsonObject { put("kind", "other") }
+        coEvery { profileTransfer.import(wrongFile) } throws IllegalArgumentException("Not a Fetch profile.")
+        assertEquals(PhoneHubResult(false, "Not a Fetch profile."), controller.importProfile(wrongFile))
+        val broken = buildJsonObject { put("kind", "broken") }
+        coEvery { profileTransfer.import(broken) } throws java.io.IOException("disk")
+        assertEquals(PhoneHubResult(false, text(R.string.phone_web_profile_add_failed)), controller.importProfile(broken))
+
+        // A locked profile can't take or give one.
+        gated = true
+        val blocked = text(R.string.phone_hub_parental_blocked)
+        assertEquals(blocked, controller.exportProfile(1).exceptionOrNull()?.message)
+        assertEquals(PhoneHubResult(false, blocked), controller.importProfile(document))
+        coVerify(exactly = 1) { profileTransfer.export(1, any()) }
+        coVerify(exactly = 1) { profileTransfer.import(document) }
+    }
+
+    @Test
+    fun aLockedProfileCantChangeStreamRanking() = runBlocking {
+        val rules = StreamRankingRules()
+        controller.saveRankingRules(rules)
+        coVerify(exactly = 1) { playerSettings.setStreamRankingRules(rules) }
+
+        gated = true
+        val error = runCatching { controller.saveRankingRules(rules) }.exceptionOrNull()
+        assertEquals(text(R.string.phone_hub_parental_blocked), error?.message)
+        coVerify(exactly = 1) { playerSettings.setStreamRankingRules(any()) }
     }
 
     // ─── Media servers ───

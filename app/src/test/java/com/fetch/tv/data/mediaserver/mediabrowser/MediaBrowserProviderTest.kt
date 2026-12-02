@@ -6,14 +6,22 @@ import com.fetch.tv.data.mediaserver.ServerEpisode
 import com.fetch.tv.data.mediaserver.ServerException
 import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerIndexEntry
+import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerLibrary
 import com.fetch.tv.data.mediaserver.ServerMediaKind
+import com.fetch.tv.data.mediaserver.ServerPlayMethod
+import com.fetch.tv.data.mediaserver.ServerPlaybackRequest
+import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
+import com.fetch.tv.data.mediaserver.ServerPlayerCapabilities
+import com.fetch.tv.data.mediaserver.ServerSeekThumbnails
 import com.fetch.tv.data.mediaserver.ServerSession
+import com.fetch.tv.data.mediaserver.emby.EmbyProvider
 import com.fetch.tv.data.mediaserver.jellyfin.JellyfinProvider
 import com.fetch.tv.domain.model.FilterRowFilters
 import com.fetch.tv.domain.model.FilterRowSort
 import com.fetch.tv.domain.model.WatchedFilter
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,7 +31,7 @@ import org.junit.Test
 /**
  * The parts of [MediaBrowserProvider] the request and playback tests don't reach (#580): sign-in
  * replies that leave something out, sign-out, filtered and collection pages, genres, the
- * external-id index and finding one episode of a show.
+ * external-id index, finding one episode of a show, seek thumbnails and ending a transcode.
  */
 class MediaBrowserProviderTest {
     private val movies = ServerLibrary("lib1", "Movies", ServerMediaKind.MOVIE)
@@ -274,6 +282,102 @@ class MediaBrowserProviderTest {
         assertEquals("u1", query["userId"])
         assertEquals("12", query["limit"])
         assertTrue(query["fields"].orEmpty().contains("ProviderIds"))
+    }
+
+    // ─── Seek thumbnails and the end of a transcode ───
+
+    private fun playback(provider: MediaBrowserProvider, source: String, playSessionId: String? = "ps1") =
+        provider.playbackSession(
+            session,
+            ServerPlaybackRequest(
+                target = ServerPlaybackTarget(ServerItemRef("cabc", "item1"), mediaSourceId = "ms2"),
+                capabilities = ServerPlayerCapabilities()
+            ),
+            Json { ignoreUnknownKeys = true }.decodeFromString(
+                PlaybackInfoResult.serializer(),
+                """{${playSessionId?.let { "\"PlaySessionId\": \"$it\", " }.orEmpty()}"MediaSources": [$source]}"""
+            ),
+            deviceId = "device-1"
+        )
+
+    private fun layout(width: Int, count: Int = 100) =
+        """"$width": {"Width": $width, "Height": ${width * 9 / 16}, "TileWidth": 10, "TileHeight": 10, "ThumbnailCount": $count, "Interval": 10000}"""
+
+    @Test
+    fun seekThumbnailsUseTheSmallestTrickplayLayoutWideEnoughForTheBubble() = runTest {
+        val http = TestHttp {
+            """{"Id": "item1", "Trickplay": {
+                "ms1": {${layout(320)}},
+                "ms2": {${layout(160)}, ${layout(640)}, ${layout(320)}, ${layout(280, count = 0)}}
+            }}"""
+        }
+        val jellyfin = JellyfinProvider(http.client, testIdentity)
+
+        val tiles = jellyfin.seekThumbnails(session, playback(jellyfin, """{"Id": "ms2", "SupportsDirectPlay": true}""")) as ServerSeekThumbnails.Tiles
+
+        // 280 is narrower than 320 but has no thumbnails; 160 is too small for the bubble.
+        assertEquals(320, tiles.width)
+        assertEquals(180, tiles.height)
+        assertEquals(10 to 10, tiles.columns to tiles.rows)
+        assertEquals(100, tiles.thumbnailCount)
+        assertEquals(10_000L, tiles.intervalMs)
+        // The route names the version being played, since Jellyfin reads the route item's tiles.
+        assertEquals("https://media.example.com/jellyfin/Videos/ms2/Trickplay/320/7.jpg?mediaSourceId=ms2", tiles.urlForTile(7))
+        assertTrue(tiles.headers.getValue("Authorization").endsWith("Token=\"secret\""))
+        val request = http.requests.single()
+        assertEquals("/jellyfin/Items/item1", request.url.encodedPath)
+        assertEquals("Trickplay", request.query()["fields"])
+    }
+
+    @Test
+    fun seekThumbnailsFallBackToWhatTheServerHas() = runTest {
+        suspend fun tilesFor(trickplay: String): ServerSeekThumbnails? {
+            val http = TestHttp { """{"Id": "item1", "Trickplay": {$trickplay}}""" }
+            val jellyfin = JellyfinProvider(http.client, testIdentity)
+            return jellyfin.seekThumbnails(session, playback(jellyfin, """{"Id": "ms2", "SupportsDirectPlay": true}"""))
+        }
+
+        // Tiles made only for another version of the item are better than none.
+        val other = tilesFor(""""ms1": {${layout(320)}}""") as ServerSeekThumbnails.Tiles
+        assertTrue(other.tileUrl.startsWith("https://media.example.com/jellyfin/Videos/ms1/Trickplay/320/"))
+        // Only small layouts: the widest of them.
+        assertEquals(200, (tilesFor(""""ms2": {${layout(120)}, ${layout(200)}}""") as ServerSeekThumbnails.Tiles).width)
+        // None made yet, or none usable.
+        assertNull(tilesFor(""))
+        assertNull(tilesFor(""""ms2": {${layout(320, count = 0)}}"""))
+    }
+
+    @Test
+    fun embySeekThumbnailsAreItsBifIndexWithoutAskingTheServer() = runTest {
+        val http = TestHttp()
+        val emby = EmbyProvider(http.client, testIdentity)
+        val bif = emby.seekThumbnails(session, playback(emby, """{"Id": "ms 2", "SupportsDirectPlay": true}""")) as ServerSeekThumbnails.Bif
+        assertEquals("https://media.example.com/jellyfin/emby/Videos/item1/index.bif?Width=320&MediaSourceId=ms+2", bif.url)
+        assertTrue(http.requests.isEmpty())
+    }
+
+    @Test
+    fun releasingAPlaybackEndsOnlyAServerTranscode() = runTest {
+        val http = TestHttp { "" }
+        val jellyfin = JellyfinProvider(http.client, testIdentity)
+
+        // Direct play has nothing running on the server, and without a play session there is
+        // nothing to name; neither sends a request.
+        jellyfin.release(session, playback(jellyfin, """{"Id": "ms2", "SupportsDirectPlay": true}"""))
+        jellyfin.release(
+            session,
+            playback(jellyfin, """{"Id": "ms2", "TranscodingUrl": "/videos/item1/master.m3u8?MediaSourceId=ms2"}""", playSessionId = null)
+        )
+        assertTrue(http.requests.isEmpty())
+
+        val transcode = playback(jellyfin, """{"Id": "ms2", "TranscodingUrl": "/videos/item1/master.m3u8?MediaSourceId=ms2"}""")
+        assertEquals(ServerPlayMethod.TRANSCODE, transcode.playMethod)
+        jellyfin.release(session, transcode)
+
+        // It stops the encode without a stop report, which could move the resume point (#702).
+        val request = http.requests.single()
+        assertEquals("DELETE /jellyfin/Videos/ActiveEncodings", "${request.method} ${request.url.encodedPath}")
+        assertEquals(mapOf("deviceId" to "device-1", "playSessionId" to "ps1"), request.query())
     }
 
     private fun Request.query(): Map<String, String?> =

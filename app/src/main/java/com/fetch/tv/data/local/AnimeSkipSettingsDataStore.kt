@@ -17,7 +17,7 @@ class AnimeSkipSettingsDataStore @Inject constructor(
     private val profileManager: ProfileManager
 ) {
     companion object {
-        private const val FEATURE = "animeskip_settings"
+        const val FEATURE = "animeskip_settings"
     }
 
     private fun store(profileId: Int) = factory.get(profileId, FEATURE)

@@ -147,7 +147,7 @@
      file holds itself to. Held at the alpha that clears it instead; see the
      contrast note at the top. */
   --text-dim: rgba(60,60,67,0.85);
-  --text-mute: rgba(60,60,67,0.75);
+  --text-mute: rgba(60,60,67,0.8);
   /* Fetch red, as on the dark themes: Light is Fetch's palette on a light
      ground rather than a platform palette of its own. White on the fill is
      4.7:1; red text needs the deeper --accent-text, 6.2:1 on --bg-0. */
@@ -767,6 +767,14 @@ body {
 }
 
 @layer base {
+  /* Every field's placeholder in the muted text token, which is measured at
+     4.5:1 on every surface in every theme. Left to the browser it was its own
+     grey, as low as 1.1:1 on the dark themes, in all but a handful of fields. */
+  ::placeholder {
+    color: var(--text-mute);
+    opacity: 1;
+  }
+
   /*
    * Colours only. `transition-all` here animated layout properties too —
    * width, height, padding, top/left — so anything that resized on a state

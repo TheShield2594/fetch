@@ -94,7 +94,11 @@ export function HomeLayoutSettings() {
   const move = (from: number, to: number) => change((current) => moveItem(current, from, to));
   const toggleHidden = (key: string) =>
     change((current) => current.map((row) => (row.key === key ? { ...row, hidden: !row.hidden } : row)));
-  const { rowProps, dragOverIndex } = useDragReorder(move);
+  // Not while saving, as the arrows aren't (#1022). A rename or a hidden row
+  // changed meanwhile is put back on top of the saved layout by
+  // useVersionedDocument, but a move is judged against the whole order, and
+  // the order the save answers with can differ from the one dragged over.
+  const { rowProps, dragOverIndex } = useDragReorder(move, { disabled: saving });
   const [renaming, setRenaming] = useState<{ key: string; draft: string } | null>(null);
   const renameInput = useRef<HTMLInputElement>(null);
   const renamingKey = renaming?.key ?? null;

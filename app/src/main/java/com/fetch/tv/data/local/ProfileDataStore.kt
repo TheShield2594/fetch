@@ -200,7 +200,7 @@ class ProfileDataStore @Inject constructor(
         val slots = profileSlotsOnDisk(java.io.File(context.filesDir, "datastore"))
         android.util.Log.w("ProfileDataStore", "No profile list backup; rebuilt slots $slots from disk")
         val profiles = listOf(defaultPrimaryProfile()) + slots.map { id ->
-            UserProfile(id = id, name = context.getString(R.string.profile_default_name, id), avatarColorHex = "#1E88E5")
+            UserProfile(id = id, name = context.getString(R.string.profile_default_name, id), avatarColorHex = com.fetch.tv.domain.model.PROFILE_AVATAR_COLORS[1])
         }
         return mutablePreferencesOf().apply { this[profilesJsonKey] = serializeProfiles(profiles) }
     }
@@ -208,7 +208,7 @@ class ProfileDataStore @Inject constructor(
     private fun defaultPrimaryProfile() = UserProfile(
         id = 1,
         name = context.getString(R.string.profile_default_name, 1),
-        avatarColorHex = "#1E88E5"
+        avatarColorHex = com.fetch.tv.domain.model.PROFILE_AVATAR_COLORS[1]
     )
 
     private fun parseProfiles(json: String?): List<UserProfile> {
@@ -261,7 +261,8 @@ internal data class ProfileJson(
     fun toDomain() = UserProfile(
         id = id,
         name = name,
-        avatarColorHex = avatarColorHex,
+        // A colour from the old bright palette is drawn in its muted shade.
+        avatarColorHex = com.fetch.tv.domain.model.profileAvatarColor(avatarColorHex),
         usesPrimaryAddons = usesPrimaryAddons,
         avatarId = avatarId,
         avatarUrl = avatarUrl,

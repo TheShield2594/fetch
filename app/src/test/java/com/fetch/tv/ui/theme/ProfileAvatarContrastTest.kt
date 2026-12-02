@@ -22,10 +22,17 @@ class ProfileAvatarContrastTest {
     }
 
     @Test
-    fun `white stays on dark fills and flips on amber and cyan`() {
-        assertEquals(Color.White, readableContentOn(parse("#6D4C41"), MIN_LARGE_TEXT_CONTRAST))
+    fun `every avatar colour carries a white initial at body-text contrast`() {
+        PROFILE_AVATAR_COLORS.forEach { hex ->
+            val fill = parse(hex)
+            assertEquals(hex, Color.White, readableContentOn(fill, MIN_TEXT_CONTRAST))
+            assertTrue("$hex is ${contrastRatio(Color.White, fill)}:1", contrastRatio(Color.White, fill) >= MIN_TEXT_CONTRAST)
+        }
+    }
+
+    @Test
+    fun `a white fill flips the initial to near-black`() {
         assertEquals(FetchPrimitives.neutral925, readableContentOn(parse("#FFB300"), MIN_LARGE_TEXT_CONTRAST))
-        assertEquals(FetchPrimitives.neutral925, readableContentOn(parse("#00ACC1"), MIN_LARGE_TEXT_CONTRAST))
     }
 
     @Test

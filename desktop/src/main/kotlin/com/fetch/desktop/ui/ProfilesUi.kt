@@ -63,8 +63,10 @@ import com.fetch.desktop.data.DesktopProfile
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 
+/** A profile's stored colour, in its current shade (see `profileAvatarColor`); neutral if unreadable. */
 fun parseHexColor(hex: String): Color =
-    runCatching { Color(0xFF000000 or hex.removePrefix("#").toLong(16)) }.getOrDefault(Color(0xFF555555))
+    runCatching { Color(0xFF000000 or com.fetch.tv.domain.model.profileAvatarColor(hex).removePrefix("#").toLong(16)) }
+        .getOrDefault(Color(com.fetch.tv.ui.brand.BrandPalette.PROFILE_NEUTRAL))
 
 /**
  * "Who's watching?": pick a profile, or add one. A profile with a PIN asks for it first, and so

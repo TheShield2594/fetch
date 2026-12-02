@@ -1,6 +1,6 @@
 import type { Profile } from "../api";
 import { avatarColor, initials } from "../utils/avatar";
-import { avatarImageSources, avatarImageUrl, builtinAvatar } from "../utils/builtinAvatars";
+import { avatarImageSources, avatarImageUrl, builtinAvatar, profileColor } from "../utils/builtinAvatars";
 
 const SIZES = {
   // The rail's row: one letter at the 12px floor rather than two below it.
@@ -30,7 +30,7 @@ export function ProfileAvatar({
   size?: keyof typeof SIZES;
 }) {
   const avatar = builtinAvatar(profile.avatarId);
-  const background = profile.avatarColorHex ?? avatar?.bgColor ?? avatarColor(profile.name);
+  const background = profile.avatarColorHex ? profileColor(profile.avatarColorHex) : (avatar?.bgColor ?? avatarColor(profile.name));
   return (
     <span
       aria-hidden="true"

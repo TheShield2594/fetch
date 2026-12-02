@@ -1156,7 +1156,7 @@ open class MainActivity : ComponentActivity() {
                                 sidebarCollapsed = sidebarCollapsed,
                                 hideBuiltInHeaders = false,
                                 activeProfileName = activeProfile?.name ?: "",
-                                activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
+                                activeProfileColorHex = activeProfile?.avatarColorHex ?: com.fetch.tv.domain.model.PROFILE_AVATAR_COLORS[1],
                                 activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
                                 showProfileSelector = profiles.size > 1,
                                 kidsProfile = parentalRestrictions.isKidsProfile,

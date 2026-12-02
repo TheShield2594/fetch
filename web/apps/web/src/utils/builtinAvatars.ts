@@ -70,14 +70,30 @@ export const avatarImageSources = (id: string) => ({
   srcSet: `${avatarImageUrl(id, 64)} 1x, ${avatarImageUrl(id, 128)} 2x`,
 });
 
-/** The colours the TV offers for a profile (`PROFILE_AVATAR_COLORS`). */
+/**
+ * The colours a profile can pick, on every client (`PROFILE_AVATAR_COLORS` in
+ * :shared). Muted mid-tones that each carry a white initial at 5:1 or better,
+ * and none of them the accent, so a profile chip never reads as a button.
+ */
 export const PROFILE_COLORS: { hex: string; name: string }[] = [
-  { hex: "#E53935", name: "Crimson" },
-  { hex: "#1E88E5", name: "Ocean" },
-  { hex: "#8E24AA", name: "Violet" },
-  { hex: "#43A047", name: "Emerald" },
-  { hex: "#FFB300", name: "Amber" },
-  { hex: "#D81B60", name: "Rose" },
-  { hex: "#00ACC1", name: "Cyan" },
+  { hex: "#9A3F36", name: "Crimson" },
+  { hex: "#35577F", name: "Ocean" },
+  { hex: "#5B4A86", name: "Violet" },
+  { hex: "#2F6B4A", name: "Emerald" },
+  { hex: "#8A6416", name: "Amber" },
+  { hex: "#8A3F62", name: "Rose" },
+  { hex: "#2A6A73", name: "Cyan" },
   { hex: "#6D4C41", name: "Brown" },
 ];
+
+/** The palette before it was muted, in the same order. */
+const LEGACY_PROFILE_COLORS = ["#E53935", "#1E88E5", "#8E24AA", "#43A047", "#FFB300", "#D81B60", "#00ACC1", "#6D4C41"];
+
+/**
+ * The colour to draw for a stored hex: one from the old bright palette takes
+ * its muted shade, so a profile made before the change matches one made after.
+ */
+export function profileColor(hex: string): string {
+  const index = LEGACY_PROFILE_COLORS.findIndex((old) => old.toLowerCase() === hex.trim().toLowerCase());
+  return index >= 0 ? (PROFILE_COLORS[index]?.hex ?? hex) : hex;
+}

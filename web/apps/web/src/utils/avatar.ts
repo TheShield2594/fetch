@@ -1,3 +1,5 @@
+import { PROFILE_COLORS } from "./builtinAvatars";
+
 /**
  * What a profile looks like when it has chosen neither a colour nor a picture
  * (see `ProfileAvatar`, which prefers those).
@@ -7,14 +9,8 @@
  * for the same profile to be drawn in two different ones on two screens.
  */
 
-const AVATAR_COLORS: [string, ...string[]] = [
-  "#f97316",
-  "#0ea5e9",
-  "#a855f7",
-  "#22c55e",
-  "#ec4899",
-  "#eab308",
-];
+/** The same palette a profile picks from, so a derived colour is one it could have chosen. */
+const AVATAR_COLORS = PROFILE_COLORS.map((color) => color.hex) as [string, ...string[]];
 
 /**
  * A stable colour for `name`, picked from a small palette.

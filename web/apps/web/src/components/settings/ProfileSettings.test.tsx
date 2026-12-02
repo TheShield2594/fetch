@@ -181,7 +181,7 @@ describe("ProfileSettings editing", () => {
 
   it("saves name, colour, picture and a rating limit together, with the PIN of a locked profile", async () => {
     const user = userEvent.setup();
-    updateProfile.mockResolvedValue({ profile: { ...KID, avatarColorHex: "#43A047", avatarId: "fetch:fox" } });
+    updateProfile.mockResolvedValue({ profile: { ...KID, avatarColorHex: "#2F6B4A", avatarId: "fetch:fox" } });
     await renderSettings();
 
     const sheet = await openSheet(user, "Kid");
@@ -198,7 +198,7 @@ describe("ProfileSettings editing", () => {
 
     await waitFor(() =>
       expect(updateProfile).toHaveBeenCalledWith(KID.id, {
-        avatarColorHex: "#43A047",
+        avatarColorHex: "#2F6B4A",
         avatarId: "fetch:fox",
         usesPrimaryAddons: false,
         parental: { isKidsProfile: false, maxRating: "TEENS", allowUnrated: true },

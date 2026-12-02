@@ -3427,18 +3427,21 @@ internal fun nextProfileColor(profiles: List<UserProfile>): String {
 
 @Composable
 private fun profileColorName(colorHex: String): String? {
-    val res = when (colorHex.uppercase()) {
-        "#E53935" -> R.string.cd_profile_color_crimson
-        "#1E88E5" -> R.string.cd_profile_color_ocean
-        "#8E24AA" -> R.string.cd_profile_color_violet
-        "#43A047" -> R.string.cd_profile_color_emerald
-        "#FFB300" -> R.string.cd_profile_color_amber
-        "#D81B60" -> R.string.cd_profile_color_rose
-        "#00ACC1" -> R.string.cd_profile_color_cyan
-        "#6D4C41" -> R.string.cd_profile_color_brown
-        else -> return null
+    // By position in the shared palette, so the name follows the colour, old shade or new.
+    val names = listOf(
+        R.string.cd_profile_color_crimson,
+        R.string.cd_profile_color_ocean,
+        R.string.cd_profile_color_violet,
+        R.string.cd_profile_color_emerald,
+        R.string.cd_profile_color_amber,
+        R.string.cd_profile_color_rose,
+        R.string.cd_profile_color_cyan,
+        R.string.cd_profile_color_brown
+    )
+    val index = PROFILE_AVATAR_COLORS.indexOfFirst {
+        it.equals(com.fetch.tv.domain.model.profileAvatarColor(colorHex), ignoreCase = true)
     }
-    return stringResource(res)
+    return stringResource(names.getOrNull(index) ?: return null)
 }
 
 // One row so it fits the editor's left column on a 960x540dp screen.

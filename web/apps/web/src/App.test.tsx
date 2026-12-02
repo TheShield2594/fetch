@@ -209,12 +209,13 @@ describe("the profile in the shell", () => {
     const trigger = await headerTrigger();
     // ProfileAvatar paints the profile's colour behind its initials.
     const avatar = first(trigger.querySelectorAll("span"), "avatar");
-    expect(avatar).toHaveStyle({ backgroundColor: "#1e88e5" });
+    // Stored in the old bright palette; drawn in its muted shade.
+    expect(avatar).toHaveStyle({ backgroundColor: "#35577f" });
     expect(avatar).toHaveTextContent("A");
     const rail = within(first(document.querySelectorAll("aside"), "rail")).getByRole("button", {
       name: "Profile menu, Alice",
     });
-    expect(first(rail.querySelectorAll("span"), "rail avatar")).toHaveStyle({ backgroundColor: "#1e88e5" });
+    expect(first(rail.querySelectorAll("span"), "rail avatar")).toHaveStyle({ backgroundColor: "#35577f" });
   });
 
   it("applies the profile's saved theme when the profile arrives", async () => {

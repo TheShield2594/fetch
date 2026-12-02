@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import com.fetch.tv.R
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -39,7 +41,7 @@ fun EmptyScreenState(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    icon: ImageVector? = null,
+    @Suppress("UNUSED_PARAMETER") icon: ImageVector? = null,
     height: Dp = 400.dp,
     action: StateAction? = null
 ) {
@@ -51,15 +53,16 @@ fun EmptyScreenState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(80.dp),
-                tint = FetchTheme.colors.TextTertiary
-            )
-            Spacer(modifier = Modifier.height(FetchTheme.spacing.xl))
-        }
+        // The dog, on every empty state: the one place it appears besides the logo, so it means
+        // "nothing here yet" wherever it turns up. [icon] is no longer drawn; a generic glyph
+        // per screen said less than the one mark did.
+        Icon(
+            painter = painterResource(R.drawable.ic_fetch_dog),
+            contentDescription = null,
+            modifier = Modifier.size(80.dp),
+            tint = FetchTheme.colors.TextTertiary
+        )
+        Spacer(modifier = Modifier.height(FetchTheme.spacing.xl))
 
         Text(
             text = title,

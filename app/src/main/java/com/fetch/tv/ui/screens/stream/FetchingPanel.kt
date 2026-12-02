@@ -54,6 +54,7 @@ import com.fetch.tv.ui.components.SourceChipItem
 import com.fetch.tv.ui.components.SourceChipStatus
 import com.fetch.tv.ui.components.sourceChipLabel
 import com.fetch.tv.ui.theme.FetchTheme
+import com.fetch.tv.ui.components.FetchingDots
 import com.fetch.tv.ui.theme.FetchMotion
 import kotlinx.coroutines.delay
 
@@ -116,6 +117,9 @@ internal fun FetchingPanel(
             .padding(FetchTheme.spacing.xl),
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
     ) {
+        // The signature: FETCH in dots, a band of light crossing it while addons answer, coming
+        // apart as the best stream's own words arrive below.
+        FetchingDots(resolved = hasBest, height = FetchTheme.spacing.xl)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

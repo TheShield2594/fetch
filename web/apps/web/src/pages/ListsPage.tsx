@@ -377,7 +377,7 @@ function ListsIndex({
               <div className="transition-transform duration-base group-hover:scale-[1.03]">
                 <ListCover covers={list.covers ?? []} />
               </div>
-              <p className="mt-2 truncate text-[0.8125rem] font-semibold" style={{ color: "var(--text)" }}>{list.name}</p>
+              <p className="mt-2 truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>{list.name}</p>
               <p className="meta truncate" style={{ color: "var(--text-mute)" }}>
                 {plural(list.itemCount, "title")}
                 {list.link && ` · ${list.link.provider === "trakt" ? "Trakt" : "MDBList"}`}

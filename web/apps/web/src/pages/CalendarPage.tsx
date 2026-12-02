@@ -231,7 +231,7 @@ function EntryRow({ entry, onSelect }: { entry: CalendarEntry; onSelect: (entry:
         <p className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{entry.seriesName}</span>
           {badge && (
-            <span className="flex-none rounded-full bg-accent-500 px-2 py-0.5 text-[0.6875rem] font-semibold text-accent-on">
+            <span className="flex-none rounded-full bg-accent-500 px-2 py-0.5 text-2xs font-semibold text-accent-on">
               {badge}
             </span>
           )}

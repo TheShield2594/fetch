@@ -75,7 +75,7 @@ export function initialPinned(): boolean {
  * slightly different heights stops reading as one column.
  */
 const RAIL_ROW =
-  "group relative flex items-center gap-2.5 rounded-[0.4375rem] px-2.5 py-[0.4375rem] text-[0.8125rem] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
+  "group relative flex items-center gap-2.5 rounded-[0.4375rem] px-2.5 py-[0.4375rem] text-footnote transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
 
 /** The label over a group. Sentence case, and it fades out with the labels it heads. */
 function RailSectionLabel({ children, expanded }: { children: string; expanded: boolean }) {
@@ -527,7 +527,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={togglePin}
-            className="flex w-full items-center gap-2.5 rounded-[0.4375rem] px-2.5 py-[0.4375rem] text-[0.8125rem] transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            className="flex w-full items-center gap-2.5 rounded-[0.4375rem] px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
             style={{ color: "var(--text-dim)" }}
             aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
             title={expanded ? undefined : pinned ? "Unpin sidebar" : "Pin sidebar open"}

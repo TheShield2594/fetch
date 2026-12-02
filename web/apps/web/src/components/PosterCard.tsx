@@ -66,7 +66,7 @@ export function CardRatingMark({ rating }: { rating: CardRating }) {
 }
 
 /** The caption's two text styles, exported for the landscape card and the skeletons. */
-export const CARD_TITLE = "mt-2 truncate text-[0.8125rem] font-semibold";
+export const CARD_TITLE = "mt-2 truncate text-footnote font-semibold";
 export const CARD_META = "meta truncate";
 
 export function PosterCard({

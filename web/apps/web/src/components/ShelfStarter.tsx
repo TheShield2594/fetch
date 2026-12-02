@@ -104,7 +104,7 @@ export function ShelfStarter({
           <h2 id="shelf-starter" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
             Start your shelf
           </h2>
-          <p className="mt-1 text-[0.9375rem]" style={{ color: "var(--text-dim)" }}>
+          <p className="mt-1 text-callout" style={{ color: "var(--text-dim)" }}>
             {watchlist
               ? "Trending this week. Tap + on anything you want to watch: it goes on your watchlist, and your TV sees it too."
               : "Trending this week. Open one to add it to a list."}

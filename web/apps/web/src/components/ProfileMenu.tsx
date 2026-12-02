@@ -50,7 +50,7 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
         className={
           variant === "header"
             ? "tap-target flex h-[2.125rem] w-[2.125rem] flex-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            : "flex w-full items-center gap-2.5 rounded-[0.4375rem] px-2 py-[0.3125rem] text-[0.8125rem] transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            : "flex w-full items-center gap-2.5 rounded-[0.4375rem] px-2 py-[0.3125rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         }
         style={variant === "rail" ? { color: "var(--text-dim)" } : undefined}
       >
@@ -184,7 +184,7 @@ function ProfileMenuPanel({
           <ProfileAvatar profile={profile} size="md" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
-              <span className="truncate text-[0.9375rem] font-semibold" style={{ color: "var(--text)" }}>{profile.name}</span>
+              <span className="truncate text-callout font-semibold" style={{ color: "var(--text)" }}>{profile.name}</span>
               {isKids && <KidsChip />}
             </span>
             <span className="block text-xs" style={{ color: "var(--text-mute)" }}>Your profile</span>

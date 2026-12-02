@@ -247,7 +247,7 @@ function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => voi
                   onTouchStart={() => prefetchRoute(item.to)}
                   onPointerEnter={() => prefetchRoute(item.to)}
                   aria-current={isActive ? "page" : undefined}
-                  className="flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3 text-[1.0625rem] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  className="flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3 text-headline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   style={{ color: isActive ? "var(--accent-text)" : "var(--text)" }}
                 >
                   <Icon

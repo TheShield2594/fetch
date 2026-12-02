@@ -63,7 +63,7 @@ export function CardActionSheet({
   }, [sheetRef]);
 
   const row =
-    "flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 text-left text-[1.0625rem] transition-colors duration-fast hover:bg-[var(--surface)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+    "flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 text-left text-headline transition-colors duration-fast hover:bg-[var(--surface)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
   const icon = "h-[1.375rem] w-[1.375rem] flex-none";
   const iconStyle = { color: "rgb(var(--accent-rgb))" } as const;
 

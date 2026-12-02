@@ -92,7 +92,7 @@ export function DiscoverFeature({
         )}
         {item.description && (
           <p
-            className="mt-3 line-clamp-3 max-w-xl text-[0.9375rem] leading-relaxed"
+            className="mt-3 line-clamp-3 max-w-xl text-callout leading-relaxed"
             style={{ color: "rgba(255,255,255,0.86)" }}
           >
             {item.description}

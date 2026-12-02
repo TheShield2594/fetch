@@ -540,7 +540,7 @@ function AppShell({
                 // a screen reader doesn't read the glyph out as "command K".
                 aria-label="Search"
                 aria-keyshortcuts="Meta+K Control+K"
-                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-[0.8125rem] transition-colors hover:bg-[var(--surface-strong)] sm:flex"
+                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] sm:flex"
                 style={{ border: "0.5px solid var(--border)", color: "var(--text-mute)", background: "var(--surface)" }}
               >
                 <Search className="h-3.5 w-3.5 flex-none" />

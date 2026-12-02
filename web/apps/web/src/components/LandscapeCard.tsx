@@ -142,7 +142,7 @@ export function LandscapeCard({
               the Shelf's one display-rank element, capped from `lg` where it
               shares the row with the rail. */}
           <p
-            className={`line-clamp-2 text-white ${lead ? `mt-1 ${DISPLAY_TITLE} lg:text-[2.75rem]` : "mt-0.5 text-[0.9375rem] font-bold leading-snug"}`}
+            className={`line-clamp-2 text-white ${lead ? `mt-1 ${DISPLAY_TITLE} lg:text-display-cap` : "mt-0.5 text-callout font-bold leading-snug"}`}
           >
             {title}
           </p>
@@ -175,7 +175,7 @@ export function LandscapeCard({
       {badge && (
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute rounded-full bg-accent-500 font-semibold text-accent-on shadow-e1 ${lead ? "left-4 top-4 px-3 py-1 text-xs" : "left-2.5 top-2.5 px-2 py-0.5 text-[0.6875rem]"}`}
+          className={`pointer-events-none absolute rounded-full bg-accent-500 font-semibold text-accent-on shadow-e1 ${lead ? "left-4 top-4 px-3 py-1 text-xs" : "left-2.5 top-2.5 px-2 py-0.5 text-2xs"}`}
         >
           {badge}
         </span>

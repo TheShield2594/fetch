@@ -56,7 +56,7 @@ export function TicketTile({
       {/* Proportional figures. Tabular ones would hold five tiles' digits to
           one width, but this face gives "," and "." a digit's width with them,
           and "1,204" reads "1 , 204". Lining figures keep the heights level. */}
-      <span className="truncate text-[2rem] font-extrabold leading-none tracking-[-0.02em] lining-nums" style={{ color: "var(--text)" }}>
+      <span className="truncate text-large-title font-extrabold leading-none tracking-[-0.02em] lining-nums" style={{ color: "var(--text)" }}>
         {typeof value === "number" ? value.toLocaleString() : value}
       </span>
       {bars && bars.length > 0 ? (

@@ -354,14 +354,14 @@ export function StatsPage() {
             <>
               {/* Said as a sentence, in the page's largest type, rather than
                   boxed into four tiles: these are one fact about one year. */}
-              <p className="mt-2 text-balance text-[1.75rem] font-bold leading-tight tracking-[-0.02em] sm:text-[2.25rem]" style={{ color: "var(--text)" }}>
+              <p className="mt-2 text-balance text-title1 font-bold leading-tight tracking-[-0.02em] sm:text-large-title" style={{ color: "var(--text)" }}>
                 {[
                   review.totalMovies > 0 ? plural(review.totalMovies, "film", "films") : null,
                   review.totalEpisodes > 0 ? plural(review.totalEpisodes, "episode", "episodes") : null,
                 ].filter(Boolean).join(" and ")}
                 .
               </p>
-              <p className="mt-1.5 text-[0.9375rem]" style={{ color: "var(--text-dim)" }}>
+              <p className="mt-1.5 text-callout" style={{ color: "var(--text-dim)" }}>
                 {review.totalRuntimeMinutes > 0 && <>About {formatMinutes(review.totalRuntimeMinutes)} of watching. </>}
                 {busiestMonth?.name && (
                   <>
@@ -550,9 +550,9 @@ export function StatsPage() {
                 {/* The number in the wordmark's dots, the unit in type: the
                     figure is what the screen is for, and "days" is a word. */}
                 <dd className="flex min-w-0 items-end gap-2 leading-none" style={{ color: "var(--text)" }}>
-                  <DotNumber value={figure.value.toLocaleString()} className="text-[1.75rem]" />
+                  <DotNumber value={figure.value.toLocaleString()} className="text-title1" />
                   {figure.unit && (
-                    <span className="text-[0.9375rem] font-semibold" style={{ color: "var(--text-dim)" }}>
+                    <span className="text-callout font-semibold" style={{ color: "var(--text-dim)" }}>
                       {figure.value === 1 ? figure.unit[0] : figure.unit[1]}
                     </span>
                   )}

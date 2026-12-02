@@ -51,6 +51,20 @@ export default {
         // kept as a distinct token so dense metadata can carry tighter tracking
         // than body `xs` without dropping below the readable minimum.
         "2xs": ["0.75rem", { lineHeight: "1rem" }],
+        // The rest of the scale by role, named as the platform names them, so a
+        // size is a rank rather than a number someone typed. Size only: line
+        // height stays with the caller (`leading-*`), as it did with the
+        // arbitrary values these replace. Nothing goes below `2xs`'s 12px.
+        footnote: "0.8125rem",
+        callout: "0.9375rem",
+        headline: "1.0625rem",
+        title2: "1.375rem",
+        title1: "1.75rem",
+        "large-title": "2.125rem",
+        // The display rank's cap where it shares a row (the Shelf's lead card).
+        "display-cap": "2.75rem",
+        // The display rank: fluid from 44px on a phone to 64px wide.
+        display: "clamp(2.75rem, 1.9rem + 3.6vw, 4rem)",
       },
       aspectRatio: {
         poster: "2 / 3",

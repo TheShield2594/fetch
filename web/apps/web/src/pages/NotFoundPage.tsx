@@ -21,7 +21,7 @@ export function NotFoundPage() {
       <h1 className={`mt-6 ${PAGE_TITLE}`} style={{ color: "var(--text)" }}>
         Page not found
       </h1>
-      <p className="mt-2 max-w-md text-[0.9375rem]" style={{ color: "var(--text-dim)" }}>
+      <p className="mt-2 max-w-md text-callout" style={{ color: "var(--text-dim)" }}>
         Nothing lives at this address. The link may be old, or the page may have moved.
       </p>
       <div className="mt-6 flex flex-wrap gap-2">

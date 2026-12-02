@@ -552,7 +552,7 @@ export function DetailPanel({
               {/* One line of facts, and the certification as a badge at the end
                   of it — see `buildMetaLine` for why that one leaves the run. */}
               {(factLine.length > 0 || item.certification || hasRating || item.status) && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] lg:mt-2.5 lg:text-[0.9375rem]" style={{ color: "var(--text-dim)" }}>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote lg:mt-2.5 lg:text-callout" style={{ color: "var(--text-dim)" }}>
                   {factLine.map((part, index) => (
                     <span key={part} className="flex items-center gap-2">
                       {index > 0 && <span aria-hidden="true" style={{ color: "var(--text-mute)" }}>·</span>}
@@ -569,7 +569,7 @@ export function DetailPanel({
                       className="inline-flex items-center gap-1 font-semibold text-warning"
                       title={ratingLabel(item.rating!)}
                     >
-                      <span className="text-[0.6875rem] font-bold tracking-[0.02em]">TMDB</span>
+                      <span className="text-2xs font-bold tracking-[0.02em]">TMDB</span>
                       <span>{formatRating(item.rating!)}</span>
                       <span className="font-normal" style={{ color: "var(--text-mute)" }}>
                         /{RATING_MAX}
@@ -599,7 +599,7 @@ export function DetailPanel({
                   person is not the same kind of fact as a year or a genre, and
                   it is the one line here that names someone. */}
               {director && (
-                <p className="mt-1 truncate text-[0.8125rem] lg:text-[0.9375rem]" style={{ color: "var(--text-mute)" }}>
+                <p className="mt-1 truncate text-footnote lg:text-callout" style={{ color: "var(--text-mute)" }}>
                   {item.type === "movie" ? "Directed by " : "Created by "}
                   <span style={{ color: "var(--text-dim)" }}>{director}</span>
                 </p>
@@ -628,7 +628,7 @@ export function DetailPanel({
                 type="button"
                 onClick={openWatchModal}
                 disabled={!progressionReady}
-                className="btn-primary h-[3.125rem] min-w-0 flex-1 rounded-2xl text-[1.0625rem]"
+                className="btn-primary h-[3.125rem] min-w-0 flex-1 rounded-2xl text-headline"
               >
                 <Play className="h-4 w-4 translate-x-[1px] fill-current" />
                 {/* Named only once the episode is known — see `progressionReady`.

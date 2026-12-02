@@ -47,13 +47,13 @@ function UpcomingCard({ entry, onOpen }: { entry: CalendarEntry; onOpen: () => v
       </div>
       {/* The badge sits by the title, not on the still, which stays clean. */}
       <p className="mt-2 flex min-w-0 items-center gap-2">
-        <span className="truncate text-[0.8125rem] font-semibold" style={{ color: "var(--text)" }}>
+        <span className="truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>
           {entry.seriesName}
         </span>
         {badge && (
           <span
             aria-hidden="true"
-            className="flex-none rounded-full bg-accent-500 px-2 py-0.5 text-[0.6875rem] font-semibold text-accent-on"
+            className="flex-none rounded-full bg-accent-500 px-2 py-0.5 text-2xs font-semibold text-accent-on"
           >
             {badge}
           </span>

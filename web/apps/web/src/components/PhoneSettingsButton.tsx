@@ -1,5 +1,5 @@
 import { Settings } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
 import { prefetchRoute } from "../utils/routePrefetch";
@@ -22,7 +22,9 @@ export function PhoneSettingsButton() {
   const warm = () => prefetchRoute("/settings");
   // A kids profile is kept out of Settings (see KidsGate): no button to it.
   const isKids = useIsKidsProfile();
-  if (isKids) return null;
+  // On Settings itself it would be a button to where you already are.
+  const { pathname } = useLocation();
+  if (isKids || pathname.startsWith("/settings")) return null;
 
   return (
     <Link

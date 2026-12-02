@@ -96,6 +96,8 @@ internal fun FloatingSidebarButton(
     Row(
         modifier = modifier
             .height(slotSize)
+            // A pointer remote's hover focuses the item once the rail is open; clicks go to clickable below (#665).
+            .focusOnPointerHover(enabled = expanded)
             .focusProperties { canFocus = expanded }
             .onFocusChanged { isFocused = it.hasFocus }
             .clickable(

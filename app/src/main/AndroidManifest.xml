@@ -61,6 +61,14 @@
         android:theme="@style/Theme.MyApplication"
         tools:targetApi="33">
 
+        <!-- Pointer remotes (#665): the app works with a cursor as well as the D-pad (hover moves
+             focus, a click activates), so Google TV can offer it to devices with one. This only
+             declares support; the touchscreen feature above stays optional, so D-pad-only TVs
+             still get the app. -->
+        <meta-data
+            android:name="android.software.leanback.supports_touch"
+            android:value="true" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

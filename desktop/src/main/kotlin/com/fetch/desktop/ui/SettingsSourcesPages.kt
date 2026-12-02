@@ -36,7 +36,7 @@ internal fun TmdbPage(state: AppState) {
                 else -> "No key: TMDB features are off, and rating limits only know ratings your addons give. Add a free key from themoviedb.org."
             }
         )
-        TextRow("Your TMDB key", "An API key (v3) or read access token (v4). Leave empty to use the build's.", own.orEmpty()) { key ->
+        TextRow("Your TMDB key", "An API key (v3) or read access token (v4). Leave empty to use the build's.", own.orEmpty(), masked = true) { key ->
             state.updateSettings { it.copy(tmdbApiKey = key.ifBlank { null }) }
         }
     }

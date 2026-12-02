@@ -57,18 +57,20 @@ fun AnimeSkipSettings(state: AppState) {
             state.updateExtras { it.copy(animeSkipEnabled = v) }
         }
         if (e.animeSkipEnabled) {
-            SecretTextRow(
+            TextRow(
                 "Client ID",
                 error ?: if (checking) "Checking with Anime Skip…" else "Required to fetch skip timestamps from anime-skip.com. Create your own at anime-skip.com/account/settings.",
                 e.animeSkipClientId,
-                isError = error != null
+                masked = true,
+                isError = error != null,
+                showSaved = false
             ) { value ->
                 error = null
                 check?.cancel()
                 if (value.isBlank()) {
                     checking = false
                     state.updateExtras { it.copy(animeSkipClientId = "") }
-                    return@SecretTextRow
+                    return@TextRow
                 }
                 checking = true
                 check = scope.launch {
@@ -262,9 +264,3 @@ private val TRAILER_DELAYS = listOf(2, 3, 5, 7, 10, 15, 20, 30)
 
 private fun List<DropdownOption<Int>>.withCurrentInt(current: Int): List<DropdownOption<Int>> =
     if (any { it.value == current }) this else (this + DropdownOption(current, "$current")).sortedBy { it.value }
-
-/** A text setting shown masked, saved when Enter is pressed or the field loses focus ([SettingsTextField]). */
-@Composable
-private fun SecretTextRow(title: String, description: String?, value: String, isError: Boolean = false, onSave: (String) -> Unit) {
-    SettingsRow(title, description, descriptionIsError = isError) { SettingsTextField(value, onSave, masked = true) }
-}

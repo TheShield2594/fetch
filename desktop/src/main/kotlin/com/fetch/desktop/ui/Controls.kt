@@ -5,6 +5,7 @@ import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -272,6 +273,9 @@ fun SettingsRow(
                 if (onClick != null) {
                     Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
                         .pointerHoverIcon(PointerIcon.Hand)
+                } else if (onKey != null) {
+                    // A stepper: a keyboard stop for its arrows, with nothing to click.
+                    Modifier.focusable(interactionSource = interaction)
                 } else Modifier
             )
             .padding(horizontal = 20.dp, vertical = 14.dp)
@@ -328,20 +332,7 @@ fun <T> SettingsChoice(
         title,
         description,
         onClick = { open.value = true },
-        onKey = { event ->
-            val step = when {
-                !event.isPlainKeyDown() -> 0
-                event.key == Key.DirectionLeft -> -1
-                event.key == Key.DirectionRight -> 1
-                else -> 0
-            }
-            val next = options.getOrNull(options.indexOfFirst { it.value == selected } + step)
-            if (step == 0 || next == null || options.none { it.value == selected }) false
-            else {
-                onSelect(next.value)
-                true
-            }
-        }
+        onKey = stepKey(options, selected, onSelect)
     ) {
         FilterDropdown(label = "", selected = selected, options = options, onSelect = onSelect, translateOptions = translateOptions, openState = open)
     }

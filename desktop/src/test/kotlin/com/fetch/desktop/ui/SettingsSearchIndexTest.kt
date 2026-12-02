@@ -57,8 +57,8 @@ class SettingsSearchIndexTest {
      * the helpers that make one from their first argument, sections and page headers.
      */
     private val titled = listOf(
-        "SettingsRow", "SettingsToggle", "SettingsChoice", "SettingsTextRow", "TextRow", "TextListRow", "SecretTextRow",
-        "LayoutTextRow", "SettingsSection", "PageHeader", "SubPageHeader", "SettingsHeader"
+        "SettingsRow", "SettingsToggle", "SettingsChoice", "SettingsSegmented", "SettingsStepper", "TextRow", "TextListRow",
+        "SettingsSection", "PageHeader", "SubPageHeader", "SettingsHeader"
     )
 
     /**
@@ -189,7 +189,7 @@ class SettingsSearchIndexTest {
         val pageSources = File("src/main/kotlin/com/fetch/desktop/ui").listFiles().orEmpty()
             .filter { it.name in settingsPageFiles }
             .joinToString("\n") { it.readText() }
-        val shown = titlesIn(pageSources, listOf("SettingsRow", "SettingsToggle", "SettingsChoice"))
+        val shown = titlesIn(pageSources, listOf("SettingsRow", "SettingsToggle", "SettingsChoice", "SettingsSegmented", "SettingsStepper", "TextRow"))
         val indexed = settingsSearchIndex.map { it.title }.toSet()
         assertEquals("rows Settings shows that search can't find", emptySet<String>(), shown - indexed - notSearchable)
     }
@@ -209,7 +209,7 @@ class SettingsSearchIndexTest {
     private val notSearchable = setOf(
         "TMDB", "MDBList", "Version %1\$s", "Player", "Install Fetch %1\$s with apt", "Download Fetch %1\$s",
         "Install Fetch \${update.version} with apt", "Download Fetch \${update.version}", "yt-dlp isn't installed",
-        "Not on this profile", "Couldn't load your channels"
+        "Not on this profile", "Couldn't load your channels", "Rename"
     )
 
     private fun titlesIn(source: String, names: List<String>): Set<String> {

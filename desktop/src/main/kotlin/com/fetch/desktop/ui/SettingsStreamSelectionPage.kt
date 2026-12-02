@@ -153,13 +153,11 @@ internal fun StreamSelectionPage(state: AppState) {
     }
 }
 
-/** A comma-separated list, saved on Enter or when the field loses focus ([SettingsTextField]). */
+/** A comma-separated list in Settings' one text row ([TextRow]). */
 @Composable
 private fun TextListRow(title: String, values: List<String>, onChange: (List<String>) -> Unit) {
-    SettingsRow(title, "Comma-separated, any case.") {
-        SettingsTextField(values.joinToString(", "), onCommit = { text ->
-            val parsed = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            if (parsed != values) onChange(parsed)
-        })
+    TextRow(title, "Comma-separated, any case.", values.joinToString(", ")) { text ->
+        val parsed = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (parsed != values) onChange(parsed)
     }
 }

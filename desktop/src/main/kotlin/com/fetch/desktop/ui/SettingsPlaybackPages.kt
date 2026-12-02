@@ -295,15 +295,10 @@ internal fun SkipSegmentsPage(state: AppState) {
         TextRow(
             "IntroDB API key",
             "Lets you mark intros and end credits from the built-in player and send them to IntroDB. Create a key on introdb.app; it starts with idb_.",
-            p.introDbApiKey.orEmpty()
+            p.introDbApiKey.orEmpty(),
+            masked = true
         ) { v -> state.updatePlayerSettings { it.copy(introDbApiKey = v.ifBlank { null }) } }
     }
-}
-
-/** A free-text setting, saved on Enter or when the field loses focus ([SettingsTextField]). */
-@Composable
-internal fun TextRow(title: String, description: String?, value: String, onChange: (String) -> Unit) {
-    SettingsRow(title, description) { SettingsTextField(value, onChange) }
 }
 
 private val TextColors = listOf(

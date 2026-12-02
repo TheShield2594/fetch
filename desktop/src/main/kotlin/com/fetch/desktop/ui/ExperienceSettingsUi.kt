@@ -164,7 +164,7 @@ fun EssentialTmdbPage(state: AppState) {
         SettingsToggle("Use TMDB", "Artwork, cast, episode titles and trailers on top of what addons give.", t.enabled) { v ->
             state.updateSettings { it.copy(tmdb = it.tmdb.copy(enabled = v)) }
         }
-        SettingsTextRow("Your TMDB key", "An API key (v3) or read access token (v4). Leave empty to use the build's.", state.settings.tmdbApiKey.orEmpty()) { key ->
+        TextRow("Your TMDB key", "An API key (v3) or read access token (v4). Leave empty to use the build's.", state.settings.tmdbApiKey.orEmpty(), masked = true) { key ->
             state.updateSettings { it.copy(tmdbApiKey = key.ifBlank { null }) }
         }
     }
@@ -217,10 +217,4 @@ fun EssentialAboutPage(state: AppState) {
         SettingsRow("Privacy Policy", "No telemetry, no required account.", onClick = { uri.openUri(AppInfo.PRIVACY_URL) })
         SettingsRow("Licenses & Attribution", null, onClick = { uri.openUri(AppInfo.LICENSE_URL) })
     }
-}
-
-/** A free-text setting, saved on Enter or when the field loses focus ([SettingsTextField]). */
-@Composable
-internal fun SettingsTextRow(title: String, description: String?, value: String, onChange: (String) -> Unit) {
-    SettingsRow(title, description) { SettingsTextField(value, onChange) }
 }

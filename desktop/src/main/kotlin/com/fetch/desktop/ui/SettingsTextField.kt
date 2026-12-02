@@ -91,12 +91,14 @@ internal fun SettingsTextField(
     width: Dp = SettingsFieldWidth.Standard,
     masked: Boolean = false,
     autoFocus: Boolean = false,
+    /** Off where the save is checked first and the row says how it went. */
+    showSaved: Boolean = true,
     onFinish: (() -> Unit)? = null
 ) {
     var text by remember(value) { mutableStateOf(value) }
     var lastSaved by remember(value) { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf(false) }
-    var showSaved by remember { mutableStateOf(false) }
+    var savedShown by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val focus = remember { FocusRequester() }
     val latestValue by rememberUpdatedState(value)
@@ -106,15 +108,15 @@ internal fun SettingsTextField(
         val pending = TextCommit.pending(text, value, lastSaved) ?: return false
         lastSaved = pending
         onCommit(pending)
-        showSaved = true
+        savedShown = showSaved
         return true
     }
 
     if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    LaunchedEffect(showSaved) {
-        if (showSaved) {
+    LaunchedEffect(savedShown) {
+        if (savedShown) {
             delay(2_000)
-            showSaved = false
+            savedShown = false
         }
     }
     DisposableEffect(Unit) {
@@ -125,7 +127,7 @@ internal fun SettingsTextField(
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (showSaved) Text(tr("Saved"), color = FetchPalette.TextMuted, fontSize = 13.sp)
+        if (savedShown) Text(tr("Saved"), color = FetchPalette.TextMuted, fontSize = 13.sp)
         BasicTextField(
             value = text,
             onValueChange = { text = it },

@@ -203,7 +203,7 @@ fun LayoutExtrasSections(state: AppState) {
         }
     }
     SettingsSection("Custom Poster Source") {
-        LayoutTextRow(
+        TextRow(
             "URL Pattern",
             "A poster URL pattern from an external service. If a placeholder has no value for a title, its own poster is used.",
             l.customPosterUrlPattern,
@@ -300,7 +300,7 @@ fun HomeCatalogsList(state: AppState) {
                     val custom = l.customCatalogTitles[row.tvKey()]
                     if (renaming == key) {
                         // Enter, a blur or Esc ends the rename, changed or not; Esc keeps the old name (#892).
-                        LayoutTextRow(
+                        TextRow(
                             "Rename",
                             tr("Leave empty for the catalog's own name (%1\$s).", row.title(s.showCatalogType)),
                             custom.orEmpty(),
@@ -375,21 +375,4 @@ internal fun homeCatalogMoveBounds(list: List<String>, catalogs: List<String>, k
     val at = order.indexOf(key)
     if (at < 0) return false to false
     return (at > 0) to (at < order.lastIndex)
-}
-
-/**
- * A text setting saved when the field loses focus or Enter is pressed ([SettingsTextField]).
- * [onFinish] runs after Enter, a blur or Esc whether or not the text changed (Rename ends with it).
- */
-@Composable
-fun LayoutTextRow(
-    title: String,
-    description: String?,
-    value: String,
-    width: Dp = SettingsFieldWidth.Standard,
-    autoFocus: Boolean = false,
-    onFinish: (() -> Unit)? = null,
-    onChange: (String) -> Unit
-) {
-    SettingsRow(title, description) { SettingsTextField(value, onChange, width = width, autoFocus = autoFocus, onFinish = onFinish) }
 }

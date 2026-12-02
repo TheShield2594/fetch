@@ -242,18 +242,18 @@ const JSON_VALUED_KEYS: JsonValuedKey[] = [
   },
 ];
 
-/** FNV-1a of `text`, as four hex digits: enough to tell a handful of addresses apart. */
+/** FNV-1a of `text`, as eight hex digits: two addresses sharing one is a one-in-four-billion chance. */
 const shortHash = (text: string): string => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
-  return (hash & 0xffff).toString(16).padStart(4, "0");
+  return hash.toString(16).padStart(8, "0");
 };
 
 /** A badge pack as people know it: its address without the scheme, or "Pasted pack N". */
-const packName = (sourceUrl: string): string => {
+export const packName = (sourceUrl: string): string => {
   const pasted = /^pasted:pack-(\d+)$/.exec(sourceUrl);
   if (pasted) return `Pasted pack ${pasted[1]}`;
   try {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
 import type { Collection, HomeRow } from "../../api";
-import { mergeCollections, mergeHomeLayout, mergeKeys, mergeOrder, mergeTvSettings, sameValue } from "./merge";
+import { mergeCollections, mergeHomeLayout, mergeKeys, mergeOrder, mergeTvSettings, packName, sameValue } from "./merge";
 
 describe("sameValue", () => {
   it("ignores the order object keys were written in, but not array order", () => {
@@ -194,6 +194,8 @@ describe("mergeTvSettings: ranking rules and badge packs, field by field", () =>
     const dropLabels = twoDropped.conflicts.filter((label) => label.includes("left out"));
     expect(new Set(dropLabels).size).toBe(dropLabels.length);
     expect(dropLabels.join(" ")).not.toContain("token");
+    // Two queries a four-digit hash would have named alike.
+    expect(packName("https://example.com/badges.json?pack=95")).not.toBe(packName("https://example.com/badges.json?pack=530"));
 
     // One side edited a pack the other removed: the edit stands.
     const edited = mergeTvSettings(packs(a, b), packs(aOff, b), packs(b));

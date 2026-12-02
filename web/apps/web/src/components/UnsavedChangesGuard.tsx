@@ -1,5 +1,6 @@
-import { useContext, useEffect, useId } from "react";
-import { UNSAFE_DataRouterContext, useBlocker, type BlockerFunction } from "react-router";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { UNSAFE_NavigationContext, useInRouterContext, useLocation } from "react-router";
+import { addNavigationGuard, guardNavigator } from "../utils/navigationGuard";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useScrollLock } from "../hooks/useScrollLock";
@@ -25,24 +26,39 @@ export function UnsavedChangesGuard({ when }: { when: boolean }) {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [when]);
 
-  // Blocking a navigation needs a data router (main.tsx has one). A test
-  // rendering a form under a plain MemoryRouter still gets the rest.
-  const dataRouter = useContext(UNSAFE_DataRouterContext);
-  return dataRouter ? <RouteBlocker when={when} /> : null;
+  // A form rendered outside a router (a test) still gets the tab-close prompt.
+  return useInRouterContext() ? <RouteBlocker when={when} /> : null;
 }
 
 function RouteBlocker({ when }: { when: boolean }) {
-  const shouldBlock: BlockerFunction = ({ currentLocation, nextLocation }) =>
-    when && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search);
-  const blocker = useBlocker(shouldBlock);
+  const { navigator } = useContext(UNSAFE_NavigationContext);
+  const location = useLocation();
+  /** The navigation waiting on an answer. */
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const latest = useRef({ when, pathname: location.pathname, search: location.search });
+  useLayoutEffect(() => {
+    latest.current = { when, pathname: location.pathname, search: location.search };
+  });
 
-  // The edits were saved or dropped while the question was up: nothing left to lose.
   useEffect(() => {
-    if (blocker.state === "blocked" && !when) blocker.proceed();
-  }, [blocker, when]);
+    guardNavigator(navigator as unknown as Parameters<typeof guardNavigator>[0]);
+    return addNavigationGuard({
+      shouldBlock: (next) =>
+        latest.current.when && (next.pathname !== latest.current.pathname || next.search !== latest.current.search),
+      onBlocked: (proceed) => setPending(() => proceed),
+    });
+  }, [navigator]);
 
-  if (blocker.state !== "blocked") return null;
-  return <DiscardChangesDialog onDiscard={() => blocker.proceed()} onKeep={() => blocker.reset()} />;
+  if (!pending) return null;
+  return (
+    <DiscardChangesDialog
+      onDiscard={() => {
+        setPending(null);
+        pending();
+      }}
+      onKeep={() => setPending(null)}
+    />
+  );
 }
 
 /**

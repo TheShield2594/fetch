@@ -11,8 +11,7 @@ const offsets = new Map<string, number>();
 /**
  * Scroll on route changes, as a browser does between documents: a new page
  * (a link, a redirect) opens at the top, and Back or Forward returns to where
- * that page was left. The app renders no `<ScrollRestoration>` (its pages are
- * `<Routes>` under one catch-all route), so
+ * that page was left. A plain `BrowserRouter` has no `<ScrollRestoration>`, so
  * without this the window kept whatever offset the last page had.
  *
  * A change of search params alone (filters, a sort) keeps the offset; only a

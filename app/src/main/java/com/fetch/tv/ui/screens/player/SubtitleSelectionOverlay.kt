@@ -373,6 +373,7 @@ private fun SubtitleSelectionOverlaySession(
         sessionInternalTracks,
         sessionSelectedInternalIndex,
         sessionSelectedAddonSubtitle,
+        internalTracks,
         selectedInternalIndex,
         selectedAddonSubtitle,
         assAddonSubtitleUrls
@@ -393,7 +394,8 @@ private fun SubtitleSelectionOverlaySession(
             null -> PlayerSubtitleUtils.isSelectedSubtitleAss(
                 // The live selection, not the one the panel opened with: focusing a language now
                 // changes the options rail without a pick, and the lock must follow what plays.
-                selectedTrackCodecs = listOf(sessionInternalTracks.getOrNull(selectedInternalIndex)?.codec),
+                // The live tracks too: an ASS track that arrived after the panel opened isn't in the snapshot.
+                selectedTrackCodecs = listOf(internalTracks.getOrNull(selectedInternalIndex)?.codec),
                 selectedAddonUrl = selectedAddonSubtitle?.url,
                 assUrlsByContent = assAddonSubtitleUrls
             )

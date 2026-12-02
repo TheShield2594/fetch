@@ -176,7 +176,7 @@ export function StatsPage() {
     api.getYearInReview(year)
       .then((data) => { if (!cancelled) { setYearReview(data); setYearError(null); } })
       .catch((err) => {
-        if (!cancelled) setYearError({ year, message: userMessage(err, "Failed to load year in review") });
+        if (!cancelled) setYearError({ year, message: userMessage(err, `Couldn't load your ${year} summary.`) });
       });
     return () => { cancelled = true; };
   }, [year, yearReload]);
@@ -359,7 +359,9 @@ export function StatsPage() {
         <div>
           <h2 id="stats-year" className={KICKER} style={{ color: "var(--text-mute)" }}>{year} in review</h2>
           {reviewError ? (
-            <p role="alert" className="mt-2 text-sm text-danger">{reviewError}</p>
+            <div className="mt-2">
+              <SectionError message={reviewError} onRetry={() => setYearReload((n) => n + 1)} />
+            </div>
           ) : !review ? (
             <div className="skeleton mt-3 h-10 w-2/3 rounded-xl" />
           ) : yearIsEmpty ? (

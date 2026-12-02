@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -341,10 +341,12 @@ describe("StatsPage — a refresh that fails", () => {
       titleClose.current?.({ wrote: true });
     });
 
-    expect(await screen.findByText(/couldn't refresh your stats/i)).toBeInTheDocument();
+    const refreshError = await screen.findByText(/couldn't refresh your stats/i);
     expect(picker).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    // The Retry beside that message, not the year summary's own.
+    const row = refreshError.closest("[role=alert]") ?? refreshError.parentElement!;
+    await userEvent.click(within(row as HTMLElement).getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByText(/couldn't refresh your stats/i)).not.toBeInTheDocument());
   });
 });

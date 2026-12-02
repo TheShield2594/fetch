@@ -60,6 +60,9 @@ export const SETTINGS_GROUPS: { id: SettingsGroup; label: string }[] = [
  */
 export type SettingsScope = "profile" | "account" | "server" | "browser";
 
+/** The groups in the order a friend meets them: theirs first. */
+const FRIEND_GROUP_ORDER: SettingsGroup[] = ["profile", "account", "sources", "metadata", "server", "about"];
+
 /** The scope in words, as the section's header says it. */
 export function scopeLabel(scope: SettingsScope, profileName?: string | undefined): string {
   switch (scope) {
@@ -504,11 +507,15 @@ function SectionNav({
   current: string | null;
   searching: boolean;
 }) {
+  // Anyone but the admin is here for their own profile and account first;
+  // the apps they can connect come after, and the server's groups not at all.
+  const { isAdmin } = useAccount();
+  const order = isAdmin ? SETTINGS_GROUPS : FRIEND_GROUP_ORDER.map((id) => SETTINGS_GROUPS.find((g) => g.id === id)!);
   // While searching the results span every group, so a run of one-row
   // headings would be noise rather than structure.
   const groups = searching
     ? [{ id: "results", label: "", items: sections }]
-    : SETTINGS_GROUPS.map((g) => ({ ...g, items: sections.filter((s) => s.group === g.id) })).filter((g) => g.items.length > 0);
+    : order.map((g) => ({ ...g, items: sections.filter((s) => s.group === g.id) })).filter((g) => g.items.length > 0);
   return (
     <nav aria-label="Settings sections" className="space-y-4">
       {groups.map((group) => (
@@ -558,6 +565,7 @@ function ScopeLine({ section }: { section: SettingsSection }) {
   // Read without `useProfile`, which throws outside a provider: the scope
   // still has words to say without a name.
   const profileName = useContext(ProfileContext)?.profile?.name;
+  const { isAdmin } = useAccount();
   if (!section.scope) return null;
   return (
     <div className="w-full basis-full text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
@@ -566,7 +574,8 @@ function ScopeLine({ section }: { section: SettingsSection }) {
         {scopeLabel(section.scope, profileName)}
         {section.adminOnly ? ". Only the admin can change it." : ""}
       </p>
-      {section.scopeNote && <p className="mt-0.5">{section.scopeNote}</p>}
+      {/* The notes are about what the admin can do: only theirs to read. */}
+      {section.scopeNote && isAdmin && <p className="mt-0.5">{section.scopeNote}</p>}
     </div>
   );
 }

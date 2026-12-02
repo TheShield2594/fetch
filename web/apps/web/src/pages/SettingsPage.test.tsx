@@ -346,6 +346,14 @@ describe("SettingsPage for an account that isn't the admin", () => {
     }
   });
 
+  it("lists a friend's own groups first, the apps they can connect after", () => {
+    signedIn.isAdmin = false;
+    renderAt();
+
+    const labels = [...nav().querySelectorAll("p.eyebrow")].map((p) => p.textContent);
+    expect(labels.slice(0, 3)).toEqual(["This profile", "Your account", "Connected apps"]);
+  });
+
   it("still finds the plumbing left out of the list by searching for it", async () => {
     signedIn.isAdmin = false;
     renderAt();

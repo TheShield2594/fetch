@@ -489,7 +489,7 @@ private fun StreamResolution.displayLabel(): String =
 @Composable
 private fun Double?.sizeLabel(): String = when {
     this == null -> stringResource(R.string.ranking_no_limit)
-    this < 1.0 -> "${(this * 1024).toInt()} MB"
+    this < 1.0 -> rememberSettingsUnits().megabytes((this * 1024).toInt())
     else -> stringResource(R.string.ranking_size_gb, this.toInt())
 }
 

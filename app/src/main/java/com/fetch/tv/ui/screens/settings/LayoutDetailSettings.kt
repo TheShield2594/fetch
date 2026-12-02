@@ -84,7 +84,7 @@ internal fun LayoutDetailPageSection(
         SliderSettingsItem(
             title = stringResource(R.string.audio_trailer_delay),
             value = uiState.detailPageTrailerAutoplayDelaySeconds,
-            valueText = "${uiState.detailPageTrailerAutoplayDelaySeconds}s",
+            valueText = rememberSettingsUnits().seconds(uiState.detailPageTrailerAutoplayDelaySeconds),
             minValue = 3,
             maxValue = 15,
             step = 1,

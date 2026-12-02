@@ -132,6 +132,7 @@ internal fun PlaybackStreamSelectionSection(
     )
 
     val timeoutSeconds = settings.streamAutoPlayTimeoutSeconds
+    val units = rememberSettingsUnits()
     SliderSettingsItem(
         title = stringResource(R.string.autoplay_timeout_title),
         subtitle = stringResource(R.string.autoplay_timeout_sub),
@@ -140,7 +141,7 @@ internal fun PlaybackStreamSelectionSection(
         valueText = when (timeoutSeconds) {
             0 -> stringResource(R.string.autoplay_timeout_instant)
             PlayerSettings.STREAM_AUTOPLAY_TIMEOUT_UNLIMITED -> stringResource(R.string.autoplay_timeout_unlimited)
-            else -> "${timeoutSeconds}s"
+            else -> units.seconds(timeoutSeconds)
         },
         onValueChange = { seconds -> onUpdate { setStreamAutoPlayTimeoutSeconds(seconds) } }
     )
@@ -206,6 +207,7 @@ internal fun PlaybackUpNextSection(
         )
     }
 
+    val units = rememberSettingsUnits()
     // Not hidden with auto-play off: the threshold also decides when the Up Next card appears.
     SettingsActionRow(
         title = stringResource(R.string.autoplay_threshold_mode),
@@ -222,7 +224,7 @@ internal fun PlaybackUpNextSection(
             title = stringResource(R.string.autoplay_threshold_pct_title),
             subtitle = stringResource(R.string.autoplay_threshold_pct_sub),
             value = (settings.nextEpisodeThresholdPercent * 2f).roundToInt(),
-            valueText = "${formatHalfStepValue(settings.nextEpisodeThresholdPercent)}%",
+            valueText = units.percent(settings.nextEpisodeThresholdPercent.toDouble()),
             minValue = 194,
             maxValue = 200,
             step = 1,
@@ -232,7 +234,7 @@ internal fun PlaybackUpNextSection(
             title = stringResource(R.string.autoplay_threshold_min_title),
             subtitle = stringResource(R.string.autoplay_threshold_pct_sub),
             value = (settings.nextEpisodeThresholdMinutesBeforeEnd * 2f).roundToInt(),
-            valueText = "${formatHalfStepValue(settings.nextEpisodeThresholdMinutesBeforeEnd)} min",
+            valueText = units.minutes(settings.nextEpisodeThresholdMinutesBeforeEnd.toDouble()),
             minValue = 0,
             maxValue = 7,
             step = 1,
@@ -294,7 +296,7 @@ internal fun PlaybackUpNextSection(
             title = stringResource(R.string.autoplay_post_play_movie_threshold),
             subtitle = stringResource(R.string.autoplay_post_play_movie_threshold_sub),
             value = settings.postPlayMovieThresholdPercent,
-            valueText = "${settings.postPlayMovieThresholdPercent}%",
+            valueText = units.percent(settings.postPlayMovieThresholdPercent.toDouble()),
             minValue = PlayerSettings.MIN_POST_PLAY_MOVIE_THRESHOLD_PERCENT,
             maxValue = PlayerSettings.MAX_POST_PLAY_MOVIE_THRESHOLD_PERCENT,
             step = 1,
@@ -306,14 +308,6 @@ internal fun PlaybackUpNextSection(
 @Composable
 private fun selectionSummary(selectedCount: Int, allLabel: String): String =
     if (selectedCount == 0) allLabel else stringResource(R.string.autoplay_selected_count, selectedCount)
-
-private fun formatHalfStepValue(value: Float): String {
-    return if (value % 1f == 0f) {
-        value.toInt().toString()
-    } else {
-        String.format(Locale.US, "%.1f", value)
-    }
-}
 
 @Composable
 internal fun AutoPlaySettingsDialogs(

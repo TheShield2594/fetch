@@ -357,7 +357,7 @@ fun AdvancedSettingsContent(
                             val bitrateMbps = estimatedBitrate?.takeIf { it > 0 }?.let { it.toDouble() / 1_000_000.0 }
                             if (bitrateMbps != null) {
                                 Text(
-                                    text = stringResource(R.string.stream_test_video_bitrate, "%.1f Mbps".format(bitrateMbps)),
+                                    text = stringResource(R.string.stream_test_video_bitrate, rememberSettingsUnits().megabitsPerSecond(bitrateMbps)),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                     color = FetchTheme.colors.TextPrimary
                                 )
@@ -563,7 +563,7 @@ private fun StreamTestResultRow(
         Text(
             text = when {
                 isRunning -> stringResource(R.string.stream_test_btn_running)
-                speed != null -> "%.1f Mbps".format(speed)
+                speed != null -> rememberSettingsUnits().megabitsPerSecond(speed)
                 else -> "---"
             },
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),

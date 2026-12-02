@@ -3156,6 +3156,8 @@
     <string name="unit_size_kb">%1$s KB</string>
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
+    <string name="unit_seconds">%1$s s</string>
+    <string name="unit_minutes">%1$s min</string>
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Estimated memory usage: %1$s / %2$d MB</string>

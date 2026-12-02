@@ -144,6 +144,7 @@ private fun CustomBufferControls(
     updateMemory: PlaybackSettingsUpdate
 ) {
     val context = LocalContext.current
+    val units = rememberSettingsUnits()
     val buffer = settings.bufferSettings
     val isNativeMemory = settings.fetchPerformanceModeEnabled
     val maxDuration = if (isNativeMemory) 1200 else 120
@@ -156,12 +157,12 @@ private fun CustomBufferControls(
         title = stringResource(R.string.playback_buffer_min),
         subtitle = stringResource(R.string.playback_buffer_min_sub),
         value = buffer.minBufferMs / 1000,
-        valueText = "${buffer.minBufferMs / 1000}s",
+        valueText = units.seconds(buffer.minBufferMs / 1000),
         minValue = 5,
         maxValue = maxDuration,
         step = durationStep,
         onValueChange = { seconds -> onUpdate { setBufferMinBufferMs(seconds * 1000) } },
-        formatValue = { "${it}s" }
+        formatValue = units::seconds
     )
 
     val minBufferSeconds = buffer.minBufferMs / 1000
@@ -173,20 +174,20 @@ private fun CustomBufferControls(
         valueText = if (maxBufferSeconds == minBufferSeconds) {
             stringResource(R.string.playback_buffer_value_same_as_min, maxBufferSeconds)
         } else {
-            "${maxBufferSeconds}s"
+            units.seconds(maxBufferSeconds)
         },
         minValue = 5,
         maxValue = maxDuration,
         step = durationStep,
         onValueChange = { seconds -> onUpdate { setBufferMaxBufferMs(maxOf(seconds, minBufferSeconds) * 1000) } },
-        formatValue = { "${it}s" }
+        formatValue = units::seconds
     )
 
     SliderSettingsItem(
         title = stringResource(R.string.playback_buffer_initial),
         subtitle = stringResource(R.string.playback_buffer_initial_sub),
         value = buffer.bufferForPlaybackMs / 1000,
-        valueText = "${buffer.bufferForPlaybackMs / 1000}s",
+        valueText = units.seconds(buffer.bufferForPlaybackMs / 1000),
         minValue = 1,
         maxValue = BufferSettings.MAX_BUFFER_FOR_PLAYBACK_MS / 1000,
         step = 1,
@@ -197,7 +198,7 @@ private fun CustomBufferControls(
         title = stringResource(R.string.playback_buffer_after_rebuffer),
         subtitle = stringResource(R.string.playback_buffer_after_rebuffer_sub),
         value = buffer.bufferForPlaybackAfterRebufferMs / 1000,
-        valueText = "${buffer.bufferForPlaybackAfterRebufferMs / 1000}s",
+        valueText = units.seconds(buffer.bufferForPlaybackAfterRebufferMs / 1000),
         minValue = 1,
         maxValue = BufferSettings.MAX_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS / 1000,
         step = 1,
@@ -208,7 +209,7 @@ private fun CustomBufferControls(
         title = stringResource(R.string.playback_buffer_back),
         subtitle = stringResource(R.string.playback_buffer_back_sub),
         value = buffer.backBufferDurationMs / 1000,
-        valueText = "${buffer.backBufferDurationMs / 1000}s",
+        valueText = units.seconds(buffer.backBufferDurationMs / 1000),
         minValue = 0,
         maxValue = 120,
         step = 5,
@@ -271,16 +272,17 @@ private fun CustomBufferControls(
         subtitle = stringResource(R.string.playback_buffer_target_sub),
         value = bufferSizeMb,
         valueText = if (settings.fetchPerformanceModeEnabled && parallelActive && parallelOverheadMb > 0) {
-            "$effectiveExoMb+$parallelOverheadMb MB"
+            // The buffer and the parallel connections' share, in one unit.
+            stringResource(R.string.unit_size_mb, "${units.number(effectiveExoMb)}+${units.number(parallelOverheadMb)}")
         } else {
-            "$bufferSizeMb MB"
+            units.megabytes(bufferSizeMb)
         },
         minValue = minBufferSizeMb,
         maxValue = maxBufferSizeMb,
         step = MemoryBudget.BUFFER_STEP_MB,
         onValueChange = { mb -> updateMemory { setBufferTargetSizeMb(mb) } },
         enabled = !budgetManaged,
-        formatValue = { "$it MB" },
+        formatValue = units::megabytes,
         geometricPresets = true
     )
     if (budgetManaged) {
@@ -321,6 +323,7 @@ private fun DiskCacheControls(
     onUpdate: PlaybackSettingsUpdate
 ) {
     val context = LocalContext.current
+    val units = rememberSettingsUnits()
 
     SettingsToggleRow(
         title = stringResource(R.string.playback_cache_vod),
@@ -352,12 +355,12 @@ private fun DiskCacheControls(
             title = stringResource(R.string.playback_cache_vod_size),
             subtitle = stringResource(R.string.playback_cache_vod_size_sub),
             value = manualCacheMb,
-            valueText = "$manualCacheMb MB",
+            valueText = units.megabytes(manualCacheMb),
             minValue = PlayerSettings.MIN_VOD_CACHE_SIZE_MB,
             maxValue = maxManualCacheMb,
             step = 50,
             onValueChange = { mb -> onUpdate { setVodCacheSizeMb(mb) } },
-            formatValue = { "$it MB" },
+            formatValue = units::megabytes,
             geometricPresets = true
         )
     }
@@ -390,6 +393,7 @@ private fun ParallelNetworkControls(
     settings: PlayerSettings,
     updateMemory: PlaybackSettingsUpdate
 ) {
+    val units = rememberSettingsUnits()
     SettingsToggleRow(
         title = stringResource(R.string.playback_net_parallel),
         subtitle = stringResource(R.string.playback_net_parallel_sub),
@@ -417,21 +421,21 @@ private fun ParallelNetworkControls(
                 settings.parallelConnectionCount
             )
         }
-        val chunkSizes = PARALLEL_CHUNK_SIZES.filter { it.first <= maxChunkSizeMb * 1024 }
+        val chunkSizes = PARALLEL_CHUNK_SIZES_KB.filter { it <= maxChunkSizeMb * 1024 }
         val currentKb = settings.parallelChunkSizeKb
         // The memory budget can store whole-MB sizes that are not on the list: show the stored
         // value as it is and step from the nearest entry on the next press.
-        val currentIndex = nearestChunkSizeIndex(chunkSizes.map { it.first }, currentKb)
+        val currentIndex = nearestChunkSizeIndex(chunkSizes, currentKb)
         SliderSettingsItem(
             title = stringResource(R.string.playback_net_chunk_size),
             subtitle = stringResource(R.string.playback_net_chunk_size_sub),
             value = currentIndex,
-            valueText = chunkSizes.firstOrNull { it.first == currentKb }?.second ?: chunkSizeLabel(currentKb),
+            valueText = units.sizeFromKb(currentKb),
             minValue = 0,
             maxValue = (chunkSizes.size - 1).coerceAtLeast(0),
             step = 1,
             onValueChange = { index ->
-                chunkSizes.getOrNull(index)?.let { (kb, _) -> updateMemory { setParallelChunkSizeKb(kb) } }
+                chunkSizes.getOrNull(index)?.let { kb -> updateMemory { setParallelChunkSizeKb(kb) } }
             }
         )
     }
@@ -527,23 +531,8 @@ internal fun nearestChunkSizeIndex(sizesKb: List<Int>, currentKb: Int): Int {
     return sizesKb.indices.minBy { kotlin.math.abs(sizesKb[it].toLong() - currentKb) }
 }
 
-internal fun chunkSizeLabel(kb: Int): String =
-    if (kb >= 1024 && kb % 1024 == 0) "${kb / 1024} MB" else "$kb KB"
-
-private val PARALLEL_CHUNK_SIZES = listOf(
-    256 to "256 KB",
-    512 to "512 KB",
-    1024 to "1 MB",
-    2048 to "2 MB",
-    4096 to "4 MB",
-    8192 to "8 MB",
-    16384 to "16 MB",
-    24576 to "24 MB",
-    32768 to "32 MB",
-    49152 to "48 MB",
-    65536 to "64 MB",
-    98304 to "96 MB",
-    131072 to "128 MB"
+private val PARALLEL_CHUNK_SIZES_KB = listOf(
+    256, 512, 1024, 2048, 4096, 8192, 16384, 24576, 32768, 49152, 65536, 98304, 131072
 )
 
 @Composable

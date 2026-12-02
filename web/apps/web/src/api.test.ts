@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { api, ApiContractError, ApiError, invalidatedCachePrefixes, migrateLegacySession, OfflineWriteQueuedError, runtimeConfig } from "./api";
 import { readCache, resetDataCacheForTests, writeCache } from "./utils/dataCache";
 import { first } from "./test/present";
@@ -818,5 +820,53 @@ describe("rateLimitedMessage", () => {
     expect(rateLimitedMessage(60)).toMatch(/Try again in about a minute\.$/);
     expect(rateLimitedMessage(12)).toMatch(/Try again in 12 seconds\.$/);
     expect(rateLimitedMessage(undefined)).toMatch(/Try again in a moment\.$/);
+  });
+});
+
+/*
+ * index.html starts the Shelf's first three requests during HTML parse. The paths
+ * there have to stay what api.ts asks for, or the head start is a wasted
+ * request: this runs the real inline script and checks the app claims each.
+ */
+describe("the index.html preload", () => {
+  const preloadScript = () => {
+    const html = readFileSync(resolve(__dirname, "../index.html"), "utf8");
+    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+      .map((m) => m[1] ?? "")
+      .find((body) => body.includes("__FETCH_PRELOAD__"));
+    if (!script) throw new Error("no preload script in index.html");
+    return script;
+  };
+
+  afterEach(() => {
+    delete window.__FETCH_PRELOAD__;
+  });
+
+  it("is what the Shelf claims, even with the Shelf's abort signal", async () => {
+    window.localStorage.setItem("fetch_session_id", "session-1");
+    window.localStorage.setItem("fetch_profile_id", "p1");
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/series/progress")
+        ? json({ progress: [] })
+        : url.endsWith("/lists/items")
+          ? json({ items: [] })
+          : json({ lists: [] }),
+    );
+
+    new Function(preloadScript())();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    const signal = new AbortController().signal;
+    await api.getLists(signal);
+    await api.getAllListItems(signal);
+    await api.getSeriesProgress(signal);
+
+    // All answered by the preload: no second request for any.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      `${runtimeConfig.getApiBase()}/lists?fields=summary`,
+      `${runtimeConfig.getApiBase()}/lists/items`,
+      `${runtimeConfig.getApiBase()}/series/progress`,
+    ]);
   });
 });

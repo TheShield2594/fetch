@@ -115,7 +115,7 @@ const authHeaders = (hasBody: boolean) => {
 
 declare global {
   interface Window {
-    /** Set by the inline preload script in index.html — in-flight responses started during HTML parse. */
+    /** Set by the inline preload script in index.html: in-flight responses started during HTML parse, keyed by full URL. */
     __FETCH_PRELOAD__?: Record<string, Promise<Response | null>> | undefined;
   }
 }
@@ -129,9 +129,11 @@ declare global {
 function claimPreloadedResponse(path: string): Promise<Response | null> | null {
   const preloaded = window.__FETCH_PRELOAD__;
   if (!preloaded) return null;
-  const pending = preloaded[path];
+  // Keyed by full URL: a preload sent to another base is not this request.
+  const url = `${runtimeConfig.getApiBase()}${path}`;
+  const pending = preloaded[url];
   if (!pending) return null;
-  delete preloaded[path];
+  delete preloaded[url];
   return pending;
 }
 
@@ -247,12 +249,12 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
   let response: Response;
   try {
     // A GET the preload script already started: adopt it rather than issue a
-    // second one. Only for plain GETs — anything with a body, custom headers or
-    // a caller-supplied signal is not the request that was preloaded.
+    // second one. Only for plain GETs: anything with a body or custom headers
+    // is not the request that was preloaded. A caller's signal is fine (the
+    // Shelf always passes one): it aborts `controller`, which the race below
+    // honours.
     const claimed =
-      method === "GET" && !init?.body && !init?.headers && !init?.signal
-        ? claimPreloadedResponse(path)
-        : null;
+      method === "GET" && !init?.body && !init?.headers ? claimPreloadedResponse(path) : null;
 
     // An adopted preload is a promise nothing else governs: the timeout above
     // and any caller abort apply to `fetch`, not to a request the page head

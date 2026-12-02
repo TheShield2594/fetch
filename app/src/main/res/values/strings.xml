@@ -1029,7 +1029,7 @@
     <string name="layout_collapse_sidebar_sub">Hide sidebar by default; show when focused.</string>
     <string name="layout_live_tv">Live TV</string>
     <string name="layout_live_tv_sub">Show Live TV in the sidebar, with a guide to your live channels.</string>
-    <string name="layout_live_tv_sub_no_source">Shows in the sidebar once you add a live TV addon, or connect a Jellyfin or Emby server with Live TV.</string>
+    <string name="layout_live_tv_sub_no_source">Shows in the sidebar once you add a live TV addon, or connect a Jellyfin, Emby or Plex server with Live TV.</string>
     <string name="layout_hero_section">Show hero</string>
     <string name="layout_hero_section_sub">Show the large featured title at the top of Home.</string>
     <string name="layout_fullscreen_hero_backdrop">Fullscreen hero backdrop</string>

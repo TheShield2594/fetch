@@ -1,0 +1,35 @@
+{
+  "MediaContainer": {
+    "size": 3,
+    "Channel": [
+      {
+        "callSign": "KCBS",
+        "channelVcn": "2.1",
+        "hd": true,
+        "identifier": "002",
+        "key": "5d8a1b2c3e4f-002",
+        "language": "eng",
+        "thumb": "https://provider-static.plex.tv/epg/images/ott_channels/logos/kcbs.png",
+        "title": "KCBS CBS 2",
+        "vcn": "2.1"
+      },
+      {
+        "callSign": "KNBC",
+        "hd": true,
+        "identifier": "004",
+        "key": "5d8a1b2c3e4f-004",
+        "language": "eng",
+        "thumb": "/library/metadata/channel/004/thumb",
+        "title": "",
+        "vcn": "4.1"
+      },
+      {
+        "callSign": "KCAL",
+        "identifier": "009",
+        "key": "5d8a1b2c3e4f-009",
+        "title": "KCAL 9",
+        "vcn": "9.1"
+      }
+    ]
+  }
+}

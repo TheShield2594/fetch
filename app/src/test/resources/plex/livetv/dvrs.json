@@ -1,0 +1,38 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "Dvr": [
+      {
+        "key": "12",
+        "uuid": "a7c1f9a2-5e9b-4c43-9d55-0f3c2b6a9e11",
+        "language": "eng",
+        "lineupTitle": "Antenna (Over-the-air)",
+        "lineup": "lineup://tv.plex.providers.epg.cloud/OTA-US-94103?Antenna",
+        "country": "usa",
+        "epgIdentifier": "tv.plex.providers.epg.cloud:12",
+        "refreshedAt": 1764720000,
+        "Device": [
+          {
+            "parentID": 12,
+            "key": "18",
+            "uri": "http://192.168.1.40:80",
+            "uuid": "device://tv.plex.grabbers.hdhomerun/1053ABCD",
+            "make": "Silicondust",
+            "model": "HDHomeRun CONNECT",
+            "tuners": 2,
+            "status": "alive",
+            "state": "1",
+            "ChannelMapping": [
+              { "channelKey": "2.1", "deviceIdentifier": "2.1", "enabled": "1", "lineupIdentifier": "002" },
+              { "channelKey": "4.1", "deviceIdentifier": "4.1", "enabled": "1", "lineupIdentifier": "004" },
+              { "channelKey": "9.1", "deviceIdentifier": "9.1", "enabled": "0", "lineupIdentifier": "009" }
+            ]
+          }
+        ],
+        "Setting": [
+          { "id": "minVideoQuality", "value": "0" }
+        ]
+      }
+    ]
+  }
+}

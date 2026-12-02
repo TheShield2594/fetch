@@ -451,7 +451,14 @@ export function SearchPage() {
             aria-label="Search films and shows"
             className="w-full rounded-full py-3.5 pl-14 pr-12 text-base placeholder:text-[var(--text-mute)] field-control transition-[border-color,box-shadow] duration-base"
             style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
-            autoFocus={typeof window !== "undefined" && !window.matchMedia("(pointer: coarse)").matches}
+            // Arriving at Search is asking to type, on a phone too (the Search
+            // tab put you on <main>, with nothing to type into). Not under a
+            // finger when a query is already showing results: a shared link
+            // shouldn't open the keyboard over what it came to show.
+            autoFocus={
+              typeof window !== "undefined" &&
+              (!filters.query || !window.matchMedia("(pointer: coarse)").matches)
+            }
           />
           {filters.query && (
             <button

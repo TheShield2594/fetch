@@ -28,13 +28,13 @@ private fun AmbientSettingsSection(state: AppState) {
             update(a.copy(enabled = it))
         }
         if (a.enabled) {
-            SettingsChoice(
+            SettingsStepper(
                 "Start After",
                 "How long to wait before Ambient Mode starts.",
                 a.timeoutMinutes,
                 listOf(1, 2, 5, 10, 15, 30).map { DropdownOption(it, if (it == 1) "1 minute" else tr("%1\$d minutes", it)) }
             ) { update(a.copy(timeoutMinutes = it)) }
-            SettingsChoice(
+            SettingsSegmented(
                 "Show",
                 "Artwork from your catalogs, or a clock with what to resume.",
                 a.face,
@@ -72,7 +72,7 @@ internal fun LayoutPage(state: AppState) {
     // detail page follow.
     LayoutExtrasSections(state)
     SettingsSection("Navigation") {
-        SettingsChoice(
+        SettingsSegmented(
             "Discover Location",
             "Where Discover lives.",
             s.discoverInSidebar,

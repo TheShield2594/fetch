@@ -92,7 +92,7 @@ fun SubtitleExtrasSettings(state: AppState) {
         SettingsToggle("Show Only Preferred Languages", "Hide all other subtitle languages from the player's list.", e.subtitleOnlyPreferredLanguages) { v ->
             state.updateExtras { it.copy(subtitleOnlyPreferredLanguages = v) }
         }
-        SettingsChoice(
+        SettingsSegmented(
             "Organise subtitles",
             "How the built-in player lists the file's subtitles and your addons'.",
             e.subtitleOrganization,
@@ -109,7 +109,7 @@ fun SubtitleExtrasSettings(state: AppState) {
             SettingsChoice("HDR Text Color", null, e.subtitleHdrColor.uppercase(), HdrColors.withCurrent(e.subtitleHdrColor)) { v ->
                 state.updateExtras { it.copy(subtitleHdrColor = v) }
             }
-            SettingsChoice(
+            SettingsStepper(
                 "HDR Subtitle Brightness",
                 "Lower is dimmer; 0 still leaves readable text.",
                 e.subtitleHdrBrightness,
@@ -124,7 +124,7 @@ fun SubtitleExtrasSettings(state: AppState) {
             e.autoSync
         ) { v -> state.updateExtras { it.copy(autoSync = v) } }
         if (e.autoSync) {
-            SettingsChoice(
+            SettingsStepper(
                 "Auto Sync Tolerance",
                 "Keep the original timing when the correction needed is this small or smaller.",
                 e.autoSyncToleranceMs,
@@ -152,7 +152,7 @@ fun AudioExtrasSettings(state: AppState) {
             "Save and restore the built-in player's audio delay for the current audio output.",
             e.rememberAudioDelayPerDevice
         ) { v -> state.updateExtras { it.copy(rememberAudioDelayPerDevice = v) } }
-        SettingsChoice(
+        SettingsStepper(
             "Dialogue boost",
             "The centre channel's level when surround is mixed down to fewer speakers, relative to the usual −3 dB. Also in the player's Audio panel.",
             e.centerMixLevelDb,
@@ -193,7 +193,7 @@ fun TrailerSettings(state: AppState) {
             updateLayout { it.copy(focusedPosterTrailer = v) }
         }
         if (l.focusedPosterTrailer) {
-            SettingsChoice(
+            SettingsSegmented(
                 "Trailer Location",
                 when (l.focusedPosterTrailerTarget) {
                     FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD ->
@@ -217,7 +217,7 @@ fun TrailerSettings(state: AppState) {
         }
         // Both trailers need Auto-play Trailers on, so the delay shows with it (#894: one row).
         if (l.trailersEnabled) {
-            SettingsChoice(
+            SettingsStepper(
                 "Trailer Delay",
                 when {
                     !l.focusedPosterTrailer -> "How long a title page waits before its trailer starts."

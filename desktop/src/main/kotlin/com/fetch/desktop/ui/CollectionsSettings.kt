@@ -328,7 +328,7 @@ private fun CollectionEditor(state: AppState, drafts: CollectionEditorDrafts, on
         LabeledField(tr("Title"), draft.title, tr("Untitled folder row")) { draft = draft.copy(title = it.take(80)) }
         LabeledField(tr("Backdrop image"), draft.backdropImageUrl.orEmpty(), "https://… (shown behind its folders' pages)") { draft = draft.copy(backdropImageUrl = it) }
         SettingsToggle("Pin to top", "Show this folder row before the other rows on Home.", draft.pinToTop) { draft = draft.copy(pinToTop = it) }
-        SettingsChoice("Folder view", "How a folder's page shows its sources.", draft.viewMode, ViewModes) { draft = draft.copy(viewMode = it) }
+        SettingsSegmented("Folder view", "How a folder's page shows its sources.", draft.viewMode, ViewModes) { draft = draft.copy(viewMode = it) }
         SettingsToggle("Show \"All\" tab", "A tab with every source together, for folders with two sources or more.", draft.showAllTab) { draft = draft.copy(showAllTab = it) }
     }
     SettingsSection("Folders") {
@@ -416,7 +416,7 @@ private fun FolderEditor(state: AppState, drafts: CollectionEditorDrafts, initia
     }
     SettingsSection("Folder") {
         LabeledField(tr("Title"), folder.title, tr("Untitled")) { folder = folder.copy(title = it.take(60)) }
-        SettingsChoice("Cover", null, cover, CoverKind.entries.map { DropdownOption(it, it.label) }) {
+        SettingsSegmented("Cover", null, cover, CoverKind.entries.map { DropdownOption(it, it.label) }) {
             cover = it
             folder = when (it) {
                 CoverKind.IMAGE -> folder.copy(coverEmoji = null)
@@ -432,7 +432,7 @@ private fun FolderEditor(state: AppState, drafts: CollectionEditorDrafts, initia
             }
             CoverKind.NONE -> Unit
         }
-        SettingsChoice("Tile shape", null, folder.tileShape, TileShapes) { folder = folder.copy(tileShape = it) }
+        SettingsSegmented("Tile shape", null, folder.tileShape, TileShapes) { folder = folder.copy(tileShape = it) }
         SettingsToggle("Hide title", "Show only the cover on the tile.", folder.hideTitle) { folder = folder.copy(hideTitle = it) }
         LabeledField(tr("Hover animation"), folder.focusGifUrl.orEmpty(), tr("A GIF address, played over the cover on hover (optional)")) { folder = folder.copy(focusGifUrl = it) }
         LabeledField(tr("Page backdrop"), folder.heroBackdropUrl.orEmpty(), "https://… (optional)") { folder = folder.copy(heroBackdropUrl = it) }

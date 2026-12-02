@@ -81,11 +81,11 @@ fun MediaServersPage(state: AppState, header: Boolean = true) {
     }
     if (servers.accounts.isNotEmpty()) {
         SettingsSection("Playback") {
-            SettingsChoice(
+            SettingsStepper(
                 "Media server quality",
                 "Original plays the file as it is. A limit makes the server transcode, for slow connections.",
                 state.settings.player.serverMaxBitrateKbps,
-                listOf<Int?>(null, 20_000, 10_000, 8_000, 4_000, 2_000).map { kbps ->
+                listOf<Int?>(2_000, 4_000, 8_000, 10_000, 20_000, null).map { kbps ->
                     DropdownOption(kbps, kbps?.let { "${it / 1000} Mbps" } ?: "Original")
                 }
             ) { kbps -> state.updateSettings { it.copy(player = it.player.copy(serverMaxBitrateKbps = kbps)) } }

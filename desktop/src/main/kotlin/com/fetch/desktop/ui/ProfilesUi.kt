@@ -502,19 +502,19 @@ fun LimitsDialog(profile: DesktopProfile, onDismiss: () -> Unit, extra: @Composa
                         limits.allowUnrated
                     ) { limits = limits.copy(allowUnrated = it) }
                 }
-                SettingsChoice(
+                SettingsStepper(
                     "Daily screen time",
                     null,
                     limits.dailyMinutes,
                     DailyChoices.map { DropdownOption(it, it?.let(::minutesLabel) ?: "No limit") }
                 ) { limits = limits.copy(dailyMinutes = it) }
-                SettingsChoice(
+                SettingsStepper(
                     "Bedtime",
                     "No playback from this time until 7:00.",
                     limits.bedtimeStartMinute,
                     BedtimeChoices.map { DropdownOption(it, it?.let(::clockLabel) ?: "Off") }
                 ) { limits = limits.copy(bedtimeStartMinute = it) }
-                SettingsChoice(
+                SettingsStepper(
                     "Autoplay in a row",
                     "Episodes Up Next plays before stopping.",
                     limits.autoplayCap,

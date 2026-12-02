@@ -35,7 +35,7 @@ fun DefaultPlayerChoice(state: AppState) {
     val p = state.settings.player
     val mpv = rememberMpvPath()
     val libmpv = remember { LibMpv.available }
-    SettingsChoice(
+    SettingsSegmented(
         "Default Player",
         when {
             p.askPlayer -> "Fetch asks each time you press Play."
@@ -77,7 +77,7 @@ internal fun PlayerPage(state: AppState) {
         ContentWarningsSetting(state)
     }
     SettingsSection("Buffer") {
-        SettingsChoice(
+        SettingsStepper(
             "Cache size",
             "How much of the stream mpv reads ahead. More smooths out slow servers; it uses memory.",
             p.cacheMb,
@@ -109,13 +109,13 @@ internal fun VideoPage(state: AppState) {
                 p.builtInGpu
             ) { v -> state.updatePlayerSettings { it.copy(builtInGpu = v) } }
         }
-        SettingsChoice(
+        SettingsSegmented(
             "Hardware Decoding",
             "How mpv uses the graphics card to decode video.",
             p.hwdec,
             HwDec.entries.map { DropdownOption(it, it.label) }
         ) { v -> state.updatePlayerSettings { it.copy(hwdec = v) } }
-        SettingsChoice(
+        SettingsSegmented(
             "Picture",
             "How the video fills the screen. The built-in player can change it while playing.",
             p.videoFit,
@@ -144,7 +144,7 @@ internal fun UpNextPage(state: AppState) {
                 state.updatePlayerSettings { it.copy(stillWatching = v) }
             }
             if (p.stillWatching) {
-                SettingsChoice("Ask after", null, p.stillWatchingEpisodes, (1..6).map { DropdownOption(it, if (it == 1) "1 episode" else "$it episodes") }) { v ->
+                SettingsStepper("Ask after", null, p.stillWatchingEpisodes, (1..6).map { DropdownOption(it, if (it == 1) "1 episode" else "$it episodes") }) { v ->
                     state.updatePlayerSettings { it.copy(stillWatchingEpisodes = v) }
                 }
             }
@@ -178,13 +178,13 @@ internal fun AudioPage(state: AppState) {
         ) { v -> state.updatePlayerSettings { it.copy(audioPassthrough = v) } }
     }
     SettingsSection("Mixing") {
-        SettingsChoice("Channels", "Mix surround down to fewer speakers, or keep what the file has.", p.audioChannels, AudioChannels.entries.map { DropdownOption(it, it.label) }) { v ->
+        SettingsSegmented("Channels", "Mix surround down to fewer speakers, or keep what the file has.", p.audioChannels, AudioChannels.entries.map { DropdownOption(it, it.label) }) { v ->
             state.updatePlayerSettings { it.copy(audioChannels = v) }
         }
         SettingsToggle("Normalize downmix", "Keep a downmixed track as loud as the original, so dialogue doesn't get quiet.", p.normalizeDownmix) { v ->
             state.updatePlayerSettings { it.copy(normalizeDownmix = v) }
         }
-        SettingsChoice(
+        SettingsStepper(
             "Volume boost",
             "Amplify quiet files. Not applied to passthrough audio.",
             p.volumeBoostDb,
@@ -211,7 +211,7 @@ internal fun SubtitlesPage(state: AppState) {
             p.secondarySubtitleLanguage,
             listOf(DropdownOption<String?>(null, "None")) + LanguageOptions
         ) { v -> state.updatePlayerSettings { it.copy(secondarySubtitleLanguage = v) } }
-        SettingsChoice("Show subtitles", null, p.subtitleMode, SubtitleMode.entries.map { DropdownOption(it, it.label) }) { v ->
+        SettingsSegmented("Show subtitles", null, p.subtitleMode, SubtitleMode.entries.map { DropdownOption(it, it.label) }) { v ->
             state.updatePlayerSettings { it.copy(subtitleMode = v) }
         }
         SettingsToggle(
@@ -227,7 +227,7 @@ internal fun SubtitlesPage(state: AppState) {
         }
     }
     SettingsSection("Style") {
-        SettingsChoice(
+        SettingsStepper(
             "Size",
             null,
             p.subtitleScale,
@@ -242,7 +242,7 @@ internal fun SubtitlesPage(state: AppState) {
             SettingsToggle("Outline", null, p.subtitleOutline) { v -> state.updatePlayerSettings { it.copy(subtitleOutline = v) } }
             if (p.subtitleOutline) {
                 SettingsChoice("Outline color", null, p.subtitleOutlineColor.uppercase(), OutlineColors) { v -> state.updatePlayerSettings { it.copy(subtitleOutlineColor = v) } }
-                SettingsChoice(
+                SettingsStepper(
                     "Outline width",
                     null,
                     p.subtitleOutlineSize,
@@ -250,13 +250,13 @@ internal fun SubtitlesPage(state: AppState) {
                 ) { v -> state.updatePlayerSettings { it.copy(subtitleOutlineSize = v) } }
             }
         }
-        SettingsChoice(
+        SettingsStepper(
             "Vertical position",
             "Move subtitles up from the bottom of the picture.",
             p.subtitlePosition,
             listOf(100, 95, 90, 85, 80, 70).map { DropdownOption(it, if (it == 100) "Bottom" else "${100 - it}% up") }
         ) { v -> state.updatePlayerSettings { it.copy(subtitlePosition = v) } }
-        SettingsChoice(
+        SettingsSegmented(
             "Styled subtitles (ASS/SSA)",
             "Anime and fansubs often carry their own fonts and colors.",
             p.assOverride,

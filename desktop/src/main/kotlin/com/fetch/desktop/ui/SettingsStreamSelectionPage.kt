@@ -44,7 +44,7 @@ internal fun StreamSelectionPage(state: AppState) {
 
     SettingsSection("When you press Play") {
         val s = state.settings
-        SettingsChoice("Play", "What Play starts once the sources are in.", s.autoPlayMode, AutoPlayMode.entries.map { DropdownOption(it, it.label) }) { v ->
+        SettingsSegmented("Play", "What Play starts once the sources are in.", s.autoPlayMode, AutoPlayMode.entries.map { DropdownOption(it, it.label) }) { v ->
             state.updateSettings { it.copy(autoPlayMode = v) }
         }
         if (s.autoPlayMode == AutoPlayMode.REGEX_MATCH) {
@@ -72,7 +72,7 @@ internal fun StreamSelectionPage(state: AppState) {
         SettingsChoice("Maximum quality", "Anything above this isn't auto-played.", rules.maxResolution, QualityOptions) {
             update(rules.copy(maxResolution = it))
         }
-        SettingsChoice(
+        SettingsSegmented(
             "Preferred video codec",
             null,
             rules.preferredCodecs.firstOrNull(),
@@ -82,11 +82,11 @@ internal fun StreamSelectionPage(state: AppState) {
     }
 
     SettingsSection("File size") {
-        SettingsChoice("Preferred file size", "Larger files still play but rank lower.", rules.preferredMaxSizeGb, PreferredSizeOptions) {
+        SettingsStepper("Preferred file size", "Larger files still play but rank lower.", rules.preferredMaxSizeGb, PreferredSizeOptions) {
             update(rules.copy(preferredMaxSizeGb = it))
         }
-        SettingsChoice("Maximum file size", null, rules.maxSizeGb, PreferredSizeOptions) { update(rules.copy(maxSizeGb = it)) }
-        SettingsChoice("Minimum file size", null, rules.minSizeGb, MinSizeOptions) { update(rules.copy(minSizeGb = it)) }
+        SettingsStepper("Maximum file size", null, rules.maxSizeGb, PreferredSizeOptions) { update(rules.copy(maxSizeGb = it)) }
+        SettingsStepper("Minimum file size", null, rules.minSizeGb, MinSizeOptions) { update(rules.copy(minSizeGb = it)) }
     }
 
     SettingsSection("Languages") {
@@ -142,8 +142,8 @@ internal fun StreamSelectionPage(state: AppState) {
         SettingsToggle("Prefer cached debrid results", "Cached links start instantly.", rules.preferCachedDebrid) {
             update(rules.copy(preferCachedDebrid = it))
         }
-        SettingsChoice("Results to keep", null, rules.maxResults, LimitOptions) { update(rules.copy(maxResults = it)) }
-        SettingsChoice("Results per resolution", null, rules.maxPerResolution, LimitOptions) { update(rules.copy(maxPerResolution = it)) }
+        SettingsStepper("Results to keep", null, rules.maxResults, LimitOptions) { update(rules.copy(maxResults = it)) }
+        SettingsStepper("Results per resolution", null, rules.maxPerResolution, LimitOptions) { update(rules.copy(maxPerResolution = it)) }
     }
 }
 

@@ -22,7 +22,7 @@ private fun number(value: Float): String = if (value % 1f == 0f) value.toInt().t
 fun StreamAutoPlaySettings(state: AppState) {
     val s = state.settings
     val ap = s.autoPlay
-    SettingsChoice(
+    SettingsStepper(
         "Stream selection timeout",
         "How long Play waits for your addons before picking from what's in. Instant takes the first answer; Unlimited waits for every addon (at most a minute).",
         AutoPlaySettings.normalizeTimeout(s.addonTimeoutSeconds),
@@ -42,7 +42,7 @@ fun StreamAutoPlaySettings(state: AppState) {
         ap.reuseLastLink
     ) { v -> state.updateAutoPlay { it.copy(reuseLastLink = v) } }
     if (ap.reuseLastLink) {
-        SettingsChoice(
+        SettingsStepper(
             "Last link cache duration",
             null,
             ap.reuseLastLinkCacheHours,
@@ -117,20 +117,20 @@ fun UpNextAutoPlaySettings(state: AppState) {
     val ap = state.settings.autoPlay
     val autoplay = state.settings.player.autoplayNextEpisode
     SettingsSection("Next episode threshold") {
-        SettingsChoice(
+        SettingsSegmented(
             "Threshold mode",
             "When the next episode's card shows and, with autoplay, the next episode starts. Credits times from IntroDB come first.",
             ap.nextEpisodeThresholdMode,
             NextEpisodeThresholdMode.entries.map { DropdownOption(it, it.label) }
         ) { v -> state.updateAutoPlay { it.copy(nextEpisodeThresholdMode = v) } }
         when (ap.nextEpisodeThresholdMode) {
-            NextEpisodeThresholdMode.PERCENTAGE -> SettingsChoice(
+            NextEpisodeThresholdMode.PERCENTAGE -> SettingsStepper(
                 "Threshold percentage",
                 "Show at this share of the episode when no credits time is known.",
                 AutoPlaySettings.halfStep(ap.nextEpisodeThresholdPercent, 97f, 100f),
                 halfSteps(97f, 100f).map { DropdownOption(it, "${number(it)}%") }
             ) { v -> state.updateAutoPlay { it.copy(nextEpisodeThresholdPercent = v) } }
-            NextEpisodeThresholdMode.MINUTES_BEFORE_END -> SettingsChoice(
+            NextEpisodeThresholdMode.MINUTES_BEFORE_END -> SettingsStepper(
                 "Threshold minutes",
                 "Show this many minutes before the end when no credits time is known.",
                 AutoPlaySettings.halfStep(ap.nextEpisodeThresholdMinutesBeforeEnd, 0f, 3.5f),
@@ -173,7 +173,7 @@ fun UpNextAutoPlaySettings(state: AppState) {
             ap.postPlayRecommendations
         ) { v -> state.updateAutoPlay { it.copy(postPlayRecommendations = v) } }
         if (ap.postPlayRecommendations) {
-            SettingsChoice(
+            SettingsStepper(
                 "Movie recommendation timing",
                 "When the recommendation appears, unless IntroDB knows the credits. Episodes follow the next episode threshold.",
                 ap.postPlayMovieThresholdPercent.coerceIn(AutoPlaySettings.MIN_POST_PLAY_MOVIE_THRESHOLD_PERCENT, AutoPlaySettings.MAX_POST_PLAY_MOVIE_THRESHOLD_PERCENT),

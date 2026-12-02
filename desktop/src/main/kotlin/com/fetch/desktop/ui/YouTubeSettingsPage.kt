@@ -91,7 +91,7 @@ fun YouTubeSettingsPage(state: AppState) {
             "Skips sponsor spots, self-promotion and subscribe reminders that SponsorBlock users have marked",
             s.sponsorBlockEnabled
         ) { on -> update { it.copy(sponsorBlockEnabled = on) } }
-        SettingsChoice(
+        SettingsStepper(
             "Video quality",
             "The highest quality to play, when the video has it",
             s.videoHeight,
@@ -126,7 +126,7 @@ fun YouTubeSettingsPage(state: AppState) {
                     "Show plays it through, marked on the built-in player's seek bar in its colour, as the other kinds are."
             )
             SponsorBlockCategory.entries.forEach { category ->
-                SettingsChoice(
+                SettingsSegmented(
                     category.label.replaceFirstChar { it.titlecase() },
                     null,
                     s.mode(category),

@@ -50,7 +50,7 @@ fun LayoutExtrasSections(state: AppState) {
                 "Show the episode after the furthest one watched. Turn off for rewatches, to follow the most recent one instead.",
                 s.nextUpFromFurthest
             ) { v -> state.updateSettings { it.copy(nextUpFromFurthest = v) } }
-            SettingsChoice(
+            SettingsSegmented(
                 "Sort Order",
                 when (s.continueWatchingSort) {
                     com.fetch.tv.domain.model.ContinueWatchingSortMode.DEFAULT -> "Sort all items by recency."
@@ -65,7 +65,7 @@ fun LayoutExtrasSections(state: AppState) {
                 )
             ) { v -> state.updateSettings { it.copy(continueWatchingSort = v) } }
         }
-        SettingsChoice(
+        SettingsSegmented(
             "Card Style",
             when (l.continueWatchingCardStyle) {
                 ContinueWatchingCardStyle.CARD -> "Landscape cards with the title underneath."
@@ -110,7 +110,7 @@ fun LayoutExtrasSections(state: AppState) {
                 ordered = true
             )
         }
-        SettingsChoice(
+        SettingsSegmented(
             "Overall Ratings",
             if (l.homeRatings.showRatings) "Standard and TMDB ratings are shown." else "Standard and TMDB ratings are hidden on Home.",
             l.homeRatings,
@@ -130,19 +130,19 @@ fun LayoutExtrasSections(state: AppState) {
             "Ignore landscape poster from addon and use backdrop with clearlogo overlay instead.",
             l.alwaysShowLandscapeLogo
         ) { v -> update { it.copy(alwaysShowLandscapeLogo = v) } }
-        SettingsChoice(
+        SettingsStepper(
             "Card Width",
             "Poster cards' width (TV sizes; 126 is the default).",
             l.posterCardWidthDp,
             (listOf(104, 114, 126, 138, 150, 164) + l.posterCardWidthDp).distinct().sorted().map { DropdownOption(it, if (it == LayoutPrefs.TV_POSTER_WIDTH_DP) "$it (default)" else "$it") }
         ) { v -> update { it.copy(posterCardWidthDp = v) } }
-        SettingsChoice(
+        SettingsStepper(
             "Card Height",
             "Poster cards' height (189 is the default).",
             l.posterCardHeightDp,
             (listOf(156, 171, 189, 207, 225, 246) + l.posterCardHeightDp).distinct().sorted().map { DropdownOption(it, if (it == LayoutPrefs.TV_POSTER_HEIGHT_DP) "$it (default)" else "$it") }
         ) { v -> update { it.copy(posterCardHeightDp = v) } }
-        SettingsChoice(
+        SettingsStepper(
             "Corner Radius",
             null,
             l.posterCardCornerRadiusDp,
@@ -155,7 +155,7 @@ fun LayoutExtrasSections(state: AppState) {
             update { it.copy(expandFocusedPoster = v) }
         }
         if (l.expandFocusedPoster) {
-            SettingsChoice(
+            SettingsStepper(
                 "Backdrop Expand Delay",
                 "How long to wait before expanding a card.",
                 l.expandFocusedPosterDelaySeconds,
@@ -165,7 +165,7 @@ fun LayoutExtrasSections(state: AppState) {
     }
     TrailerSettings(state)
     SettingsSection("Detail Page") {
-        SettingsChoice(
+        SettingsSegmented(
             "Episode Options Overlay",
             when (l.episodeOptionsOverlay) {
                 EpisodeOptionsOverlayStyle.BLUR -> "Blurred episode artwork behind an episode's sources."
@@ -185,7 +185,7 @@ fun LayoutExtrasSections(state: AppState) {
         SettingsToggle("Blur Unwatched Episodes", "Blur episode thumbnails until watched to avoid spoilers.", l.blurUnwatchedEpisodes) { v ->
             update { it.copy(blurUnwatchedEpisodes = v) }
         }
-        SettingsChoice(
+        SettingsSegmented(
             "Episode Ratings",
             "Choose which episode ratings are visible.",
             l.detailRatings,

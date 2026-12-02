@@ -174,7 +174,7 @@ fun StreamBadgesSettingsPage(state: StreamBadgesState, onBack: () -> Unit) {
                 checked = state.showFileSizeBadges,
                 onChange = state::setShowFileSizeBadges
             )
-            SettingsChoice(
+            SettingsSegmented(
                 "Badge position",
                 "Choose whether Fusion and size badges appear above or below stream cards.",
                 selected = state.badgePlacement,

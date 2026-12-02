@@ -244,7 +244,9 @@ export function useCardActions(config: CardActionsConfig | null): {
           onClick={toggleWatchlist}
           disabled={watchlistBusy}
           aria-label={watchlistLabel}
-          title={watchlistLabel}
+          // The key in the tooltip, where a mouse user learns it.
+          title={`${watchlistLabel} (W)`}
+          aria-keyshortcuts="W"
           className={DISC}
           style={DISC_STYLE}
         >
@@ -262,7 +264,8 @@ export function useCardActions(config: CardActionsConfig | null): {
         onClick={markWatched}
         disabled={markingNext}
         aria-label={watchedLabel}
-        title={watchedLabel}
+        title={`${watchedLabel} (M)`}
+        aria-keyshortcuts="M"
         className={DISC}
         style={DISC_STYLE}
       >
@@ -277,7 +280,7 @@ export function useCardActions(config: CardActionsConfig | null): {
         onClick={() => setSheet("rate")}
         aria-label={`Rate ${title.name}`}
         aria-haspopup="dialog"
-        title={`Rate ${title.name}`}
+        title={`Rate ${title.name} (1–5)`}
         className={DISC}
         style={DISC_STYLE}
       >

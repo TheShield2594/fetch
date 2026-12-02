@@ -174,7 +174,8 @@ describe("mergeTvSettings: ranking rules and badge packs, field by field", () =>
     };
     expect(kept.imports).toHaveLength(3);
     expect(kept.imports.filter((pack) => pack.isActive)).toHaveLength(1);
-    expect(capped.conflicts).toContain("Stream badges");
+    // The pack left out is named in the notice, so it can be added again.
+    expect(capped.conflicts.some((label) => /^Stream badges: “[cd]” left out/.test(label))).toBe(true);
 
     // One side edited a pack the other removed: the edit stands.
     const edited = mergeTvSettings(packs(a, b), packs(aOff, b), packs(b));

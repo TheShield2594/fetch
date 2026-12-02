@@ -734,6 +734,7 @@ class AppState(
 
     /** The website's settings blob applies here; one it never had is given ours. */
     private suspend fun pullWebsiteSettings(web: com.fetch.desktop.website.FetchWebsiteSync) {
+        val pushesBeforeRead = settingsPushes
         val remote = web.settings(profile.id) ?: return
         if (remote.version == 0) {
             // Under the badge lock, with the badges read inside it: a debounced badge push can't
@@ -751,20 +752,25 @@ class AppState(
             return
         }
         val shared = com.fetch.desktop.sync.SyncSettingsBlob.sharedSettings(remote.settings)
-        applyingFromServer = true
-        try {
-            updateSettings { shared.applyTo(it) }
-            // A badge change still waiting to go out wins over the website's older copy, and is
-            // tried again now if an earlier push of it failed.
-            val pendingBadges = badgesBeforePush
-            if (pendingBadges == null) shared.streamBadges?.let(badges::applyRemote)
-            else if (badgesPushJob?.isActive != true) queueBadgesPush(pendingBadges)
-        } finally {
-            applyingFromServer = false
-        }
-        // What was just taken in is what the next push compares this computer's settings with.
-        val scope = web.profileId(profile.id)?.let(::settingsBaseScope) ?: return
+        val scope = web.profileId(profile.id)?.let(::settingsBaseScope)
         settingsBaseMutex.withLock {
+            // A push that landed after the read wrote newer settings than the copy read, and left
+            // a newer base: taking in the older copy would undo it here, and saving it as the base
+            // would hide this computer's next change from the website. The next sync reads again.
+            if (settingsPushes != pushesBeforeRead) return
+            applyingFromServer = true
+            try {
+                updateSettings { shared.applyTo(it) }
+                // A badge change still waiting to go out wins over the website's older copy, and
+                // is tried again now if an earlier push of it failed.
+                val pendingBadges = badgesBeforePush
+                if (pendingBadges == null) shared.streamBadges?.let(badges::applyRemote)
+                else if (badgesPushJob?.isActive != true) queueBadgesPush(pendingBadges)
+            } finally {
+                applyingFromServer = false
+            }
+            // What was just taken in is what the next push compares this computer's settings with.
+            if (scope == null) return
             val slice = com.fetch.desktop.sync.SyncSettingsBlob.sharedSlice(remote.settings)
             // A badge change still on its way was made against the old badge rules: the base keeps
             // them until that push lands, so the website's packs read in here merge with it rather
@@ -810,8 +816,12 @@ class AppState(
             if (replace) null else settingsBaseScope(id)?.let(settingsBase::load)
         } ?: return false
         settingsBaseScope(result.profileId)?.let { saveSettingsBase(settingsBase, it, result.base) }
+        settingsPushes++
         true
     }
+
+    /** Pushes written so far, under [settingsBaseMutex]: a pull that read before one landed is stale. */
+    private var settingsPushes = 0
 
     fun start() {
         scope.launch {

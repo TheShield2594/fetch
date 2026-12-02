@@ -13,7 +13,7 @@
  * changed it to the same value, that value; both changed it differently,
  * objects merge again one level down and arrays as sets — what a side added
  * stays, what it removed goes, elements matched by value (primitives) or by
- * `id`, else `sourceUrl` (objects); an element one side removed while the
+ * `id`, else `sourceUrl`, else name and pattern (objects); an element one side removed while the
  * other changed it is kept. An absent field next to an array reads as an
  * empty one, which is what a serializer that leaves out defaults means.
  */
@@ -94,6 +94,11 @@ function keyFunction(elements: Json[]): ((element: Json) => string) | null {
         ? (element) => ((element as JsonObject)[field] as string).trim().toLowerCase()
         : (element) => (element as JsonObject)[field] as string;
     }
+  }
+  // Badges a pack gave no ids: told apart by name and pattern, which a switch
+  // doesn't change (two alike settle the whole array, as `byKey` finds).
+  if (elements.every((element) => typeof (element as JsonObject).name === "string" && typeof (element as JsonObject).pattern === "string")) {
+    return (element) => `${(element as JsonObject).name as string}\u0000${(element as JsonObject).pattern as string}`;
   }
   return null;
 }

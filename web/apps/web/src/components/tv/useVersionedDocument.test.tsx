@@ -57,6 +57,26 @@ describe("useVersionedDocument", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it("drops work started before the edits were thrown away, but not work started before a save", async () => {
+    const load = vi.fn(async () => ({ doc: { a: 1 }, version: 2 }));
+    const save = vi.fn(async (doc: Doc, version: number) => ({ doc, version: version + 1 }));
+    const { result } = setup(load, save);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const beforeDiscard = result.current.edits;
+    act(() => result.current.change({ a: 2 }));
+    act(() => result.current.discard());
+    act(() => result.current.changeSince(beforeDiscard, (d) => ({ ...d, b: 1 })));
+    expect(result.current.doc).toEqual({ a: 1 });
+    expect(result.current.dirty).toBe(false);
+
+    const beforeSave = result.current.edits;
+    act(() => result.current.change({ a: 3 }));
+    await act(() => result.current.save());
+    act(() => result.current.changeSince(beforeSave, (d) => ({ ...d, b: 1 })));
+    expect(result.current.doc).toEqual({ a: 3, b: 1 });
+  });
+
   it("merges and retries on a 412, then asks only about keys changed on both sides", async () => {
     const load = vi
       .fn<() => Promise<VersionedDocument<Doc>>>()

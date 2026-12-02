@@ -164,14 +164,34 @@ export const withBadgeRules = (document: TvSettingsDocument, rules: StreamBadgeR
   });
 };
 
-/** `StreamBadgeRules.upsert`: replaces a pack from the same address, or adds it; the new one becomes active. */
+/** How a badge is recognised across downloads of its pack: its id, else its name and pattern. */
+const badgeKey = (filter: StreamBadgeFilter): string =>
+  filter.id.trim() !== "" ? `id:${filter.id}` : `np:${filter.name}\u0000${filter.pattern}`;
+
+/** `fresh`, a new download of `old`'s pack, with each badge still on or off as it was in `old`. */
+const keepSwitches = (old: StreamBadgeImport, fresh: StreamBadgeImport): StreamBadgeImport => {
+  const switches = new Map(old.filters.map((filter) => [badgeKey(filter), filter.isEnabled]));
+  return {
+    ...fresh,
+    filters: fresh.filters.map((filter) => {
+      const enabled = switches.get(badgeKey(filter));
+      return enabled === undefined ? filter : { ...filter, isEnabled: enabled };
+    }),
+  };
+};
+
+/**
+ * `StreamBadgeRules.upsert`: `pack` added, or in place of the pack from the
+ * same address — keeping which of its badges were switched off — and made the
+ * active one unless `activate` is false.
+ */
 export const upsertBadgePack = (rules: StreamBadgeRules, pack: StreamBadgeImport, activate = true): StreamBadgeRules => {
   const sourceUrl = pack.sourceUrl.trim();
   if (sourceUrl === "") return normalizeBadgeRules(rules);
   const next = { ...pack, sourceUrl, isActive: activate };
   const exists = rules.imports.some((other) => sameUrl(other.sourceUrl, sourceUrl));
   const imports = exists
-    ? rules.imports.map((other) => (sameUrl(other.sourceUrl, sourceUrl) ? next : other))
+    ? rules.imports.map((other) => (sameUrl(other.sourceUrl, sourceUrl) ? keepSwitches(other, next) : other))
     : [...rules.imports, next];
   return normalizeBadgeRules({
     imports: activate ? imports.map((other) => ({ ...other, isActive: sameUrl(other.sourceUrl, sourceUrl) })) : imports,

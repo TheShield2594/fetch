@@ -165,6 +165,17 @@ describe("mergeTvSettings: ranking rules and badge packs, field by field", () =>
     const stored = (merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value;
     expect(JSON.parse(stored)).toEqual({ imports: [aOff, b] });
 
+    // Each side switched off a different badge of a pack whose badges have no ids: both stand.
+    const two = { sourceUrl: "https://a", filters: [{ name: "A", pattern: "a" }, { name: "B", pattern: "b" }], isActive: true };
+    const switched = mergeTvSettings(
+      packs(two),
+      packs({ ...two, filters: [{ name: "A", pattern: "a", isEnabled: false }, { name: "B", pattern: "b" }] }),
+      packs({ ...two, filters: [{ name: "A", pattern: "a" }, { name: "B", pattern: "b", isEnabled: false }] })
+    );
+    expect(switched.conflicts).toEqual([]);
+    const switchedStored = (switched.merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value;
+    expect((JSON.parse(switchedStored) as { imports: { filters: { isEnabled?: boolean }[] }[] }).imports[0]!.filters.map((f) => f.isEnabled)).toEqual([false, false]);
+
     // Packs added on both sides past the TV's three: one in use, the extra one left out and said so.
     const c = { sourceUrl: "https://c", filters: [{ name: "C", pattern: "c" }], isActive: true };
     const d = { sourceUrl: "https://d", filters: [{ name: "D", pattern: "d" }], isActive: true };

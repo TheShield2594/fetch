@@ -104,6 +104,17 @@ describe("keeping packs", () => {
     expect(isBadgePackLimitReached(rules, "https://c")).toBe(false);
   });
 
+  it("keeps which badges were switched off when a pack is downloaded again", () => {
+    let rules = upsertBadgePack({ imports: [] }, pack("https://a/pack.json", [filter("A", "a"), filter("B", "b")]));
+    rules = setBadgeEnabled(rules, "https://a/pack.json", 1, false);
+    rules = upsertBadgePack(rules, pack("https://a/pack.json", [filter("B", "b"), filter("A", "a"), filter("C", "c")]));
+    expect(rules.imports[0]!.filters.map((f) => [f.name, f.isEnabled])).toEqual([
+      ["B", false],
+      ["A", true],
+      ["C", true],
+    ]);
+  });
+
   it("switches the active pack, removes one, and toggles a badge", () => {
     let rules = upsertBadgePack(upsertBadgePack({ imports: [] }, a), b);
     rules = setActiveBadgePack(rules, "https://a/pack.json");

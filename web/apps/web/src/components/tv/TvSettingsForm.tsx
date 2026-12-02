@@ -274,6 +274,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     doc: document,
     version,
     loadedAt,
+    edits,
     loading,
     loadError,
     saving,
@@ -282,6 +283,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     dirty,
     conflict,
     change,
+    changeSince,
     save,
     reload,
     resolveConflict,
@@ -417,7 +419,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
             key={loadedAt}
             profileId={profileId}
             rules={readRankingRules(document)}
-            onChange={(rules) => change((current) => withRankingRules(current, rules))}
+            onChange={(rules) => changeSince(edits, (current) => withRankingRules(current, rules))}
           />
         </section>
       )}
@@ -436,7 +438,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
           <StreamBadgesEditor
             key={loadedAt}
             rules={readBadgeRules(document)}
-            onChange={(update) => change((current) => withBadgeRules(current, update(readBadgeRules(current))))}
+            onChange={(update) => changeSince(edits, (current) => withBadgeRules(current, update(readBadgeRules(current))))}
             placement={String(readTvValue(document, STREAM_BADGE_FEATURE, "stream_badge_placement") ?? "BOTTOM")}
             showFileSize={readTvValue(document, STREAM_BADGE_FEATURE, "show_file_size_badges") !== false}
             showAddon={readTvValue(document, STREAM_BADGE_FEATURE, "show_addon_logo") !== false}

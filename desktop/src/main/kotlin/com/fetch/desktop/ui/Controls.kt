@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -171,6 +172,7 @@ fun <T> FilterDropdown(
 /** A page heading with an optional line under it, as at the top of Library and Discover. */
 @Composable
 fun PageHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
+    SettingsPreviewHeaderReport(title, subtitle)
     // A settings page's header lights up when search opened the page by it.
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier.settingsHighlight(settingsRowHighlighted(title))) {
         Text(tr(title), style = MaterialTheme.typography.headlineLarge, color = FetchPalette.TextPrimary)
@@ -253,10 +255,15 @@ fun SettingsRow(
     onKey: ((KeyEvent) -> Boolean)? = null,
     /** The description is an error (a failed check), shown in the error colour. */
     descriptionIsError: Boolean = false,
+    /** For an on/off row, whether it is on: the preview panel tells its default from it (#898). */
+    previewChecked: Boolean? = null,
     trailing: @Composable () -> Unit = {}
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    // The preview panel beside the page shows the row under the pointer or with keyboard focus.
+    SettingsPreviewReport(title, description, previewChecked, active = hovered || focused)
     // The row Settings search jumped to scrolls into view and lights up for a moment.
     val highlighted = settingsRowHighlighted(title)
     Row(
@@ -287,7 +294,8 @@ fun SettingsRow(
                     tr(description),
                     color = if (descriptionIsError) FetchPalette.Error else FetchPalette.TextMuted,
                     fontSize = 13.sp,
-                    maxLines = 3,
+                    // The panel beside the page shows it in full.
+                    maxLines = settingsDescriptionMaxLines(),
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -298,7 +306,7 @@ fun SettingsRow(
 
 @Composable
 fun SettingsToggle(title: String, description: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
-    SettingsRow(title, description, onClick = { onChange(!checked) }) {
+    SettingsRow(title, description, onClick = { onChange(!checked) }, previewChecked = checked) {
         Switch(
             checked = checked,
             onCheckedChange = onChange,

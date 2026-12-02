@@ -142,6 +142,8 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
                     val pinned = remember(page) { SettingsPinnedBar() }
                     // The bar sits below the scrolling page, not over it, so a row that takes
                     // focus is scrolled into view above the bar.
+                    // The preview panel beside the page (#898).
+                    SettingsPreviewLayout(state, page) {
                     Column(Modifier.fillMaxSize()) {
                         ScrollbarBox(scroll, Modifier.weight(1f).fillMaxWidth()) {
                             Column(
@@ -160,6 +162,7 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
                             }
                         }
                         PinnedBar(pinned)
+                    }
                     }
                 }
             }

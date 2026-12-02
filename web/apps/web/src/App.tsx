@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clearBootLanding } from "./utils/bootLanding";
-import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Search } from "lucide-react";
 import { api, inviteCodeFromPath, type Profile, runtimeConfig } from "./api";
 import { useCommandPalette } from "./hooks/useCommandPalette";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FetchLoader } from "./components/FetchLoader";
+import { BrandMark } from "./components/BrandMark";
 import { CardFocusRing } from "./components/CardFocusRing";
 import { installCardShortcuts } from "./utils/cardShortcuts";
 import { InstallBanner } from "./components/InstallBanner";
@@ -538,6 +539,15 @@ function AppShell({
               field at the top of the content, with a spacer in its place so the
               controls on the right sit still between routes. ⌘K still reaches
               the palette from anywhere. */}
+          {/* On a phone the rail and its wordmark are gone, so the mark sits
+              here: Fetch on every screen, and the way back to the Shelf. */}
+          <Link
+            to="/"
+            aria-label="Fetch, back to the Shelf"
+            className="tap-target -ml-0.5 flex flex-none rounded-[0.6rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
+          >
+            <BrandMark className="h-8 w-8" />
+          </Link>
           <div className="flex-1" aria-hidden={onSearchRoute ? "true" : undefined}>
             {!onSearchRoute && (
               <button

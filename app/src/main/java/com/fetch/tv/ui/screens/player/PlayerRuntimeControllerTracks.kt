@@ -508,8 +508,10 @@ internal fun PlayerRuntimeController.maybeRestorePendingAudioSelectionAfterSubti
     }
 
     // The track itself first: since #774 two unlabelled tracks of one language share a title.
+    // Language must agree only when the saved selection had one: tracks with no language still
+    // restore by id.
     val trackIdIndex = pending.trackId?.takeIf { it.isNotBlank() }?.let { id ->
-        audioTracks.indexOfFirst { it.trackId == id && languageMatches(it.language) }
+        audioTracks.indexOfFirst { it.trackId == id && (targetLang.isNullOrBlank() || languageMatches(it.language)) }
     } ?: -1
 
     val exactNameIndex = if (trackIdIndex < 0 && !targetName.isNullOrBlank()) {

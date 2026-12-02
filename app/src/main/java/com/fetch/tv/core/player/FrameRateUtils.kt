@@ -461,37 +461,67 @@ object FrameRateUtils {
             activity.window?.decorView?.display?.mode
         }
 
-        val settled = withTimeoutOrNull(SWITCH_TIMEOUT_MS) {
-            displayModeChecks(activity).first {
-                val mode = readMode() ?: return@first true
-                lastMode = mode
-                if (!reached(mode)) return@first false
-                // Confirmed only if it still holds a moment later: a mode seen mid-switch can flip back.
-                delay(SWITCH_CONFIRM_MS)
-                // No reading to confirm with is no confirmation: keep waiting, until the timeout.
-                val confirmed = readMode() ?: return@first false
-                lastMode = confirmed
-                reached(confirmed)
-            }
-        }
-        val settledMode = lastMode
-        if (settled != null && settledMode != null && reached(settledMode)) {
+        val confirmedMode = awaitConfirmedMode(
+            checks = displayModeChecks(activity),
+            readMode = ::readMode,
+            reached = ::reached,
+            timeoutMs = SWITCH_TIMEOUT_MS,
+            confirmDelayMs = SWITCH_CONFIRM_MS,
+            onRead = { lastMode = it }
+        )
+        if (confirmedMode != null) {
             Log.d(
                 TAG,
-                "Display mode switch stabilized at ${settledMode.refreshRate}Hz (modeId=${settledMode.modeId})"
+                "Display mode switch stabilized at ${confirmedMode.refreshRate}Hz (modeId=${confirmedMode.modeId})"
             )
-            return DisplayModeSwitchResult(settledMode, matched = true)
+            return DisplayModeSwitchResult(confirmedMode, matched = true)
         }
 
+        // Never confirmed (timed out, or the display stopped answering): report the last mode seen,
+        // but not as matched, so nothing reuses it as a settled switch.
         val fallbackMode = lastMode ?: expectedMode
         Log.w(
             TAG,
             "Display mode switch not confirmed after ${SWITCH_TIMEOUT_MS}ms, using ${fallbackMode.refreshRate}Hz"
         )
-        return DisplayModeSwitchResult(
-            fallbackMode,
-            matched = matchesTargetRefresh(fallbackMode.refreshRate, expectedMode.refreshRate)
-        )
+        return DisplayModeSwitchResult(fallbackMode, matched = false)
+    }
+
+    /**
+     * Waits for a display mode that [reached] the target and still does [confirmDelayMs] later
+     * (#954), reading on each of [checks]. Returns that confirmed mode, or null when none is
+     * confirmed within [timeoutMs] or the display stops answering ([readMode] returns null).
+     * Generic over the mode type so it can be tested without a display.
+     */
+    internal suspend fun <M : Any> awaitConfirmedMode(
+        checks: Flow<Unit>,
+        readMode: suspend () -> M?,
+        reached: (M) -> Boolean,
+        timeoutMs: Long,
+        confirmDelayMs: Long,
+        onRead: (M) -> Unit = {}
+    ): M? {
+        var confirmed: M? = null
+        withTimeoutOrNull(timeoutMs) {
+            checks.first {
+                // No display to read: stop waiting, unconfirmed.
+                val mode = readMode() ?: return@first true
+                onRead(mode)
+                if (!reached(mode)) return@first false
+                // Confirmed only if it still holds a moment later: a mode seen mid-switch can flip back.
+                delay(confirmDelayMs)
+                // No reading to confirm with is no confirmation: keep waiting, until the timeout.
+                val again = readMode() ?: return@first false
+                onRead(again)
+                if (reached(again)) {
+                    confirmed = again
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        return confirmed
     }
 
     /**

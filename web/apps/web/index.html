@@ -176,11 +176,19 @@
           // is how it recognises them. A mismatch is not a breakage — the response
           // goes unclaimed and the app fetches again — but it is a wasted request.
           //
-          // The Shelf's three that decide what it draws: the lists, the whole
-          // library in one answer, and what is part-way watched (Up next). The
-          // check-in and the one-row history are cheap and only decorate a
-          // string, so they wait their turn.
-          var paths = ["/lists?fields=summary", "/lists/items", "/series/progress"];
+          // Every request the Shelf opens with: it draws once all of them have
+          // answered (ShelfPage's `load`), so one left out sets the pace. The
+          // lists, the whole library, what is part-way watched (Up next), the
+          // check-in, the last watch, playback positions and the watched marks.
+          var paths = [
+            "/lists?fields=summary",
+            "/lists/items",
+            "/series/progress",
+            "/checkin",
+            "/watch/history?limit=1&offset=0",
+            "/playback",
+            "/watch/titles",
+          ];
 
           var preloaded = {};
           for (var i = 0; i < paths.length; i++) {

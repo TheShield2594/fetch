@@ -824,7 +824,7 @@ describe("rateLimitedMessage", () => {
 });
 
 /*
- * index.html starts the Shelf's first three requests during HTML parse. The paths
+ * index.html starts the Shelf's opening requests during HTML parse. The paths
  * there have to stay what api.ts asks for, or the head start is a wasted
  * request: this runs the real inline script and checks the app claims each.
  */
@@ -845,28 +845,37 @@ describe("the index.html preload", () => {
   it("is what the Shelf claims, even with the Shelf's abort signal", async () => {
     window.localStorage.setItem("fetch_session_id", "session-1");
     window.localStorage.setItem("fetch_profile_id", "p1");
+    const bodies: [string, unknown][] = [
+      ["/lists?fields=summary", { lists: [] }],
+      ["/lists/items", { items: [] }],
+      ["/series/progress", { progress: [] }],
+      ["/checkin", { checkin: null }],
+      ["/watch/history?limit=1&offset=0", { history: [], hasMore: false }],
+      ["/playback", { playback: [] }],
+      ["/watch/titles", { movies: [], series: [] }],
+    ];
     fetchMock.mockImplementation(async (url: string) =>
-      url.endsWith("/series/progress")
-        ? json({ progress: [] })
-        : url.endsWith("/lists/items")
-          ? json({ items: [] })
-          : json({ lists: [] }),
+      json(bodies.find(([path]) => url.endsWith(path))?.[1] ?? {}),
     );
 
     new Function(preloadScript())();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(bodies.length);
 
+    // What ShelfPage's `load` asks for.
     const signal = new AbortController().signal;
-    await api.getLists(signal);
-    await api.getAllListItems(signal);
-    await api.getSeriesProgress(signal);
+    await Promise.all([
+      api.getLists(signal),
+      api.getAllListItems(signal),
+      api.getSeriesProgress(signal),
+      api.getCheckin(signal),
+      api.getWatchHistory(1, 0, { signal }),
+      api.getPlayback(signal),
+      api.getWatchedTitles(signal),
+    ]);
 
     // All answered by the preload: no second request for any.
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
-      `${runtimeConfig.getApiBase()}/lists?fields=summary`,
-      `${runtimeConfig.getApiBase()}/lists/items`,
-      `${runtimeConfig.getApiBase()}/series/progress`,
-    ]);
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(
+      bodies.map(([path]) => `${runtimeConfig.getApiBase()}${path}`),
+    );
   });
 });

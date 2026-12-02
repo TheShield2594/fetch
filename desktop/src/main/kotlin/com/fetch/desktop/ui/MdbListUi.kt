@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -34,8 +33,6 @@ import com.fetch.desktop.mdblist.valueOf
 import com.fetch.tv.domain.model.MDBListRatings
 import com.fetch.tv.domain.model.RottenTomatoesStatus
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 // --- Rating badges ---
 
@@ -152,22 +149,16 @@ fun MdbListPage(state: AppState) {
     SettingsSection("Account") {
         val a = account.account
         if (a != null) {
-            SettingsRow(
+            // Who, when it last synced, Sync now and Disconnect, as every account (#900).
+            ConnectedAccountRow(
                 "MDBList",
-                "Connected" + (a.userName?.let { " as $it" } ?: "") + (if (a.usesApiKey) " with an API key" else "") +
-                    ". Its Watchlist and lists are in the Library."
-            ) { SecondaryButton("Disconnect", onClick = account::signOut) }
-            SettingsRow(
-                "Sync lists now",
-                when {
-                    account.refreshing -> "Syncing…"
-                    account.lastSyncedAt != null -> "Last synced " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(account.lastSyncedAt!!))
-                    else -> "Fetch syncs when it starts."
-                },
-                onClick = { state.lists.refresh() }
-            ) {
-                if (account.refreshing) CircularProgressIndicator(Modifier.size(22.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
-            }
+                who = a.userName,
+                lastSyncedAt = account.lastSyncedAt,
+                syncing = account.refreshing,
+                onSyncNow = { state.lists.refresh() },
+                onDisconnect = account::signOut,
+                detail = if (a.usesApiKey) "With an API key. Its Watchlist and lists are in the Library." else "Its Watchlist and lists are in the Library."
+            )
         } else {
             SettingsRow(
                 "MDBList",

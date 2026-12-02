@@ -58,7 +58,7 @@ class SettingsSearchIndexTest {
      */
     private val titled = listOf(
         "SettingsRow", "SettingsToggle", "SettingsChoice", "SettingsSegmented", "SettingsStepper", "TextRow", "TextListRow",
-        "SettingsSection", "PageHeader", "SubPageHeader", "SettingsHeader"
+        "ConnectedAccountRow", "SettingsSection", "PageHeader", "SubPageHeader", "SettingsHeader"
     )
 
     /**
@@ -189,7 +189,7 @@ class SettingsSearchIndexTest {
         val pageSources = File("src/main/kotlin/com/fetch/desktop/ui").listFiles().orEmpty()
             .filter { it.name in settingsPageFiles }
             .joinToString("\n") { it.readText() }
-        val shown = titlesIn(pageSources, listOf("SettingsRow", "SettingsToggle", "SettingsChoice", "SettingsSegmented", "SettingsStepper", "TextRow"))
+        val shown = titlesIn(pageSources, listOf("SettingsRow", "SettingsToggle", "SettingsChoice", "SettingsSegmented", "SettingsStepper", "TextRow", "ConnectedAccountRow"))
         val indexed = settingsSearchIndex.map { it.title }.toSet()
         assertEquals("rows Settings shows that search can't find", emptySet<String>(), shown - indexed - notSearchable)
     }

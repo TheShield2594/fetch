@@ -286,8 +286,8 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     both(MDBLIST, "mdblist_show_on_hero_title", "hero", "home", section = "ratings"),
     tv(MDBLIST, "mdblist_dialog_title"),
     desktop(MDBLIST, "which_ratings_in_order", "order", "providers", "rotten tomatoes", "imdb"),
-    desktop(MDBLIST, "mdblist", "account", "connect", "watchlist", "lists", section = "account"),
-    desktop(MDBLIST, "sync_lists_now", "refresh", "lists", "watchlist", section = "account"),
+    // The desktop's connected account row holds Sync now and Disconnect (#900).
+    desktop(MDBLIST, "mdblist", "account", "connect", "watchlist", "lists", "sync now", "refresh", "disconnect", section = "account"),
     desktop(MDBLIST, "connect_with_an_api_key", "account", section = "account"),
     desktop(MDBLIST, "which_lists_to_show", "library lists", section = "library_lists"),
 
@@ -435,8 +435,8 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(TRACKING, "trakt_more_like_this_source_dialog_title"),
     both(TRACKING, "tracking_simkl_anime_id_title", "anime", "simkl", "mal", "anilist", section = "title_pages"),
     tv(TRACKING, "tracking_accounts_title", essential = ON_TV),
-    both(TRACKING, "trakt_name", "scrobble", "watchlist", "connect", "history", "disconnect", essential = ON_TV),
-    both(TRACKING, "simkl_name", "scrobble", "watchlist", "connect", "history", "disconnect", "anime", essential = ON_TV),
+    both(TRACKING, "trakt_name", "scrobble", "watchlist", "connect", "history", "disconnect", "sync now", essential = ON_TV),
+    both(TRACKING, "simkl_name", "scrobble", "watchlist", "connect", "history", "disconnect", "sync now", "anime", essential = ON_TV),
     tv(TRACKING, "mdblist_name", essential = ON_TV),
     tv(TRACKING, "anilist_name"),
     tv(TRACKING, "mal_name"),
@@ -454,12 +454,11 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(TRACKING, "tracking_import_dialog_title"),
     tv(TRACKING, "tracking_import_done_title"),
     tv(TRACKING, "tracking_import_failed_title"),
-    desktop(TRACKING, "sync_now", "tracking", "refresh", section = "sync"),
 
     // YOUTUBE
     tv(YOUTUBE, "youtube_name"),
     both(YOUTUBE, "youtube_sign_in_title", "youtube", "google", "account", section = "account"),
-    both(YOUTUBE, "youtube_account_title", "youtube", "google", "switch channel", "channel", "brand account", section = "account"),
+    both(YOUTUBE, "youtube_account_title", "youtube", "google", "switch channel", "channel", "brand account", "disconnect", "sign out", section = "account"),
     both(YOUTUBE, "youtube_sponsor_block_title", "sponsorblock", section = "playback"),
     both(YOUTUBE, "youtube_sponsor_block_categories_title", "sponsorblock", "segments", "skip", "ask"),
     both(YOUTUBE, "youtube_quality_title", "youtube quality", "resolution", section = "playback"),
@@ -471,7 +470,8 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     both(YOUTUBE, "youtube_home_row_title", "subscriptions row", "home", section = "feeds"),
     both(YOUTUBE, "youtube_dearrow_title", "dearrow", "clickbait", section = "feeds"),
     both(YOUTUBE, "youtube_return_dislike_title", "return youtube dislike", section = "playback"),
-    both(YOUTUBE, "youtube_sign_out_title", "youtube", "sign out", "log out", section = "account"),
+    // On desktop, Disconnect is on the account row (#900).
+    tv(YOUTUBE, "youtube_sign_out_title", "youtube", "sign out", "log out", section = "account"),
     tv(YOUTUBE, "youtube_channel_picker_title"),
     desktop(YOUTUBE, "play_signed_in", "cookies", "browser", "members-only", "age-restricted", "yt-dlp", section = "playback"),
     desktop(

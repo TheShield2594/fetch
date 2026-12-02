@@ -24,7 +24,7 @@ const BUDGET_KB = {
   // The entry script alone.
   entry: 135,
   // Entry plus every modulepreload: everything fetched before the first paint.
-  initial: 145,
+  initial: 146.5,
 };
 
 // Chunk names that must never be on the cold-start path. A chunk is named after

@@ -932,9 +932,7 @@ private fun HeroImdbMeta(
         horizontalArrangement = Arrangement.spacedBy(spacing)
     ) {
         ImdbRatingSourceLabel(
-            logoModifier = Modifier.size(logoSize),
-            textStyle = textStyle,
-            textColor = textColor
+            modifier = Modifier.size(logoSize)
         )
         Text(
             text = imdbText,

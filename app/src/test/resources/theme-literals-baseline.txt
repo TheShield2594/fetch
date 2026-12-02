@@ -137,9 +137,9 @@ com/fetch/tv/ui/screens/detail/CompanyLogosSection.kt|DP|4
 com/fetch/tv/ui/screens/detail/CompanyLogosSection.kt|FOCUS_SCALE|1
 com/fetch/tv/ui/screens/detail/CompanyLogosSection.kt|WHITE_BLACK|3
 com/fetch/tv/ui/screens/detail/DetailButtons.kt|FOCUS_SCALE|1
-com/fetch/tv/ui/screens/detail/EpisodeOptionsOverlay.kt|ALPHA|13
+com/fetch/tv/ui/screens/detail/EpisodeOptionsOverlay.kt|ALPHA|12
 com/fetch/tv/ui/screens/detail/EpisodeOptionsOverlay.kt|DP|10
-com/fetch/tv/ui/screens/detail/EpisodeOptionsOverlay.kt|WHITE_BLACK|4
+com/fetch/tv/ui/screens/detail/EpisodeOptionsOverlay.kt|WHITE_BLACK|3
 com/fetch/tv/ui/screens/detail/EpisodeRatingsSection.kt|DP|9
 com/fetch/tv/ui/screens/detail/EpisodeRatingsSection.kt|FOCUS_SCALE|2
 com/fetch/tv/ui/screens/detail/EpisodeShuffleDialog.kt|DP|1

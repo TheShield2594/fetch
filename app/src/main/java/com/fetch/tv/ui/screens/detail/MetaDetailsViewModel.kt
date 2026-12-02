@@ -2,7 +2,6 @@ package com.fetch.tv.ui.screens.detail
 
 import com.fetch.tv.core.util.WatchedWhen
 import com.fetch.tv.core.util.watchedAtFor
-import androidx.core.net.toUri
 import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
 import android.util.Log
 import androidx.annotation.StringRes
@@ -72,7 +71,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import android.content.Context
-import android.content.Intent
 import com.fetch.tv.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject

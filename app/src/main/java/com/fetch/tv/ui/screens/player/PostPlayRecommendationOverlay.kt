@@ -667,9 +667,7 @@ private fun StandardRatingsRow(
     ) {
         imdbRating?.let { rating ->
             ImdbRatingSourceLabel(
-                logoModifier = Modifier.size(30.dp),
-                textStyle = MaterialTheme.typography.labelLarge,
-                textColor = FetchTheme.extendedColors.textSecondary
+                modifier = Modifier.size(30.dp)
             )
             Text(
                 text = String.format(Locale.US, "%.1f", rating),

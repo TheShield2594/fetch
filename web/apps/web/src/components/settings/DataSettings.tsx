@@ -4,7 +4,7 @@ import { DotSpinner } from "../DotSpinner";
 import { api, type ExportPayload, type ExternalImportFormat } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { useProfile } from "../../hooks/useProfile";
-import { Check, AlertCircle, Download, Eraser, Upload } from "lucide-react";
+import { Check, AlertCircle, Download, Eraser, RefreshCw, Upload } from "lucide-react";
 import { SelectField } from "../SelectField";
 import { ConfirmReview } from "../ConfirmReview";
 import { downloadProfileExport } from "../../utils/exportDownload";
@@ -184,6 +184,7 @@ export function DataSettings() {
   const csvFileInputRef = useRef<HTMLInputElement>(null);
   const externalFileInputRef = useRef<HTMLInputElement>(null);
 
+  const [confirmingSync, setConfirmingSync] = useState(false);
   const refreshAll = async () => {
     setSyncing(true);
     setResult(null);
@@ -369,14 +370,29 @@ export function DataSettings() {
       {isAdmin && (
       <div className="space-y-4">
         <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>Re-fetch metadata (posters, descriptions, etc.) for all tracked items from TMDB.</p>
-        <button
-          type="button"
-          onClick={refreshAll}
-          disabled={syncing}
-          className="btn-primary"
-        >
-          {syncing ? <><DotSpinner size={16} /> Syncing…</> : "Sync all metadata"}
-        </button>
+        {/* Secondary and asked first: a long job against the TMDB quota, not
+            something to start by brushing a button. */}
+        {confirmingSync ? (
+          <ConfirmReview
+            label="Sync all metadata"
+            message={<>Re-fetch posters and details for the stalest titles in the library? It can take a few minutes and uses TMDB requests. Nothing you have logged changes.</>}
+            confirmLabel="Sync now"
+            tone="primary"
+            icon={<RefreshCw size={14} />}
+            onConfirm={() => { setConfirmingSync(false); void refreshAll(); }}
+            onCancel={() => setConfirmingSync(false)}
+            className="space-y-3 rounded-xl border p-3"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmingSync(true)}
+            disabled={syncing}
+            className="btn-secondary"
+          >
+            {syncing ? <><DotSpinner size={16} /> Syncing…</> : "Sync all metadata"}
+          </button>
+        )}
         {result && <p className="flex items-center gap-2 text-sm text-success"><Check size={16} /> {result}</p>}
         {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
       </div>

@@ -1,3 +1,4 @@
+import { plural } from "../utils/plural";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { BarChart3, Bell, ChevronRight, Download, List as ListIcon, Loader2, Pencil, Users } from "lucide-react";
@@ -125,7 +126,9 @@ export function ProfilePage() {
 
   const index = household.findIndex((p) => p.id === profile.id);
   const isPrimary = index === 0;
-  const hoursThisYear = year ? Math.round(year.totalRuntimeMinutes / 60) : null;
+  // Nothing rather than "NaN" if an answer comes back without the total.
+  const hoursThisYear =
+    year && Number.isFinite(year.totalRuntimeMinutes) ? Math.round(year.totalRuntimeMinutes / 60) : null;
 
   const exportNow = async () => {
     setExporting(true);
@@ -177,7 +180,8 @@ export function ProfilePage() {
         </dl>
         {detailed && detailed.currentStreak > 0 && (
           <p className="text-sm" style={{ color: "var(--text-dim)" }}>
-            On a {detailed.currentStreak.toLocaleString()}-day streak. The longest was {detailed.longestStreak.toLocaleString()} days.
+            On a {detailed.currentStreak.toLocaleString()}-day streak. The longest was{" "}
+            {plural(Math.max(detailed.longestStreak, detailed.currentStreak), "day", "days")}.
           </p>
         )}
       </section>

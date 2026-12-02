@@ -98,13 +98,13 @@ describe("tmdbHealth", () => {
   it("says where a configured key came from, since one of the two can't be edited here", () => {
     expect(tmdbHealth({ configured: true, source: "env" })).toEqual({
       tone: "ok",
-      label: "Set up by the server",
+      label: "Ready (set by the server)",
       // Nothing to enter in Settings, so the section is left out there.
       setByServer: true,
     });
     expect(tmdbHealth({ configured: true, source: "db" })).toEqual({
       tone: "ok",
-      label: "Set up",
+      label: "Ready",
     });
   });
 });
@@ -112,7 +112,7 @@ describe("tmdbHealth", () => {
 describe("optionalKeyHealth", () => {
   it("is never a fault — these buy extra ratings and prettier posters, nothing more", () => {
     expect(optionalKeyHealth(false)).toEqual({ tone: "idle", label: "Not set up" });
-    expect(optionalKeyHealth(true)).toEqual({ tone: "ok", label: "Set up" });
+    expect(optionalKeyHealth(true)).toEqual({ tone: "ok", label: "Ready" });
   });
 });
 

@@ -199,12 +199,12 @@ export function webhookHealth(
  */
 export function tmdbHealth(status: TmdbStatus): SectionHealth {
   if (!status.configured) return { tone: "warn", label: "Not set up — no artwork" };
-  if (status.source === "env") return { tone: "ok", label: "Set up by the server", setByServer: true };
-  return { tone: "ok", label: "Set up" };
+  if (status.source === "env") return { tone: "ok", label: "Ready (set by the server)", setByServer: true };
+  return { tone: "ok", label: "Ready" };
 }
 
 /** OMDB, RPDB: extra ratings and prettier posters. Nice to have, never a fault. */
-export function optionalKeyHealth(configured: boolean, whenSet = "Set up"): SectionHealth {
+export function optionalKeyHealth(configured: boolean, whenSet = "Ready"): SectionHealth {
   return configured ? { tone: "ok", label: whenSet } : { tone: "idle", label: "Not set up" };
 }
 

@@ -79,3 +79,37 @@ describe("POST /auth/login", () => {
     expect(pinHashMock.pinMatches).toHaveBeenCalledTimes(1);
   });
 });
+
+// A personal access token acts as its account (lib/request-auth.ts), but the
+// account itself — its password and name, its sign-ins, its second factor, its
+// other tokens — and the admin's routes stay with a signed-in session.
+describe("what a personal access token can't do", () => {
+  const PAT = { kind: "pat", tokenId: "t1", accountId: "acc-1", readOnly: false } as const;
+  const ID = "11111111-1111-4111-8111-111111111111";
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each([
+    ["POST", "/auth/password", 400],
+    ["PATCH", "/auth/me", 400],
+    ["DELETE", "/auth/me", 400],
+    ["GET", "/auth/sessions", 400],
+    ["DELETE", `/auth/sessions/${ID}`, 400],
+    ["POST", "/auth/sessions/revoke-others", 400],
+    ["POST", "/auth/session", 400],
+    ["GET", "/auth/totp", 400],
+    ["POST", "/auth/totp/setup", 400],
+    ["POST", "/auth/invites", 403],
+    ["GET", "/auth/accounts", 403],
+    ["DELETE", `/auth/accounts/${ID}`, 403],
+    ["POST", `/auth/accounts/${ID}/make-admin`, 403],
+  ] as const)("%s %s", async (method, url, status) => {
+    const app = await buildRouteApp(() => import("./auth.js"), {}, PAT);
+
+    const response = await app.inject({ method, url, payload: { currentPassword: "x", newPassword: "y".repeat(12) } });
+
+    expect(response.statusCode).toBe(status);
+    expect(prismaMock.account.findUnique).not.toHaveBeenCalled();
+    expect(pinHashMock.pinMatches).not.toHaveBeenCalled();
+  });
+});

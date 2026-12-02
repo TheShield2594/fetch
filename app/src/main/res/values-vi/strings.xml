@@ -366,7 +366,6 @@
     <string name="appearance_app_icon_picker_title">Chọn Biểu tượng ứng dụng &amp; Ảnh biểu ngữ</string>
     <string name="appearance_app_icon_picker_subtitle">Mỗi kiểu bao gồm một biểu tượng vuông và ảnh biểu ngữ TV đi kèm</string>
     <string name="appearance_app_icon_confirmation_title">Đổi biểu tượng ứng dụng?</string>
-    <string name="appearance_app_icon_confirmation_message">Chuyển sang %1$s sẽ đóng Fetch. Ảnh biểu ngữ TV có thể cần khởi động lại thiết bị để cập nhật. Chọn OK để tiếp tục.</string>
     <string name="appearance_app_icon_change_failed">Không thể thay đổi biểu tượng và ảnh biểu ngữ. Vui lòng thử lại.</string>
     <string name="appearance_app_icon_original">Gốc</string>
     <string name="appearance_app_icon_arctic_blue">Xanh Bắc Cực</string>

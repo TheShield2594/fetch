@@ -2373,7 +2373,6 @@
     <string name="playback_pause_overlay_delay">Tampilkan layar jeda setelah</string>
     <string name="playback_pause_overlay_delay_sub">Berapa lama pemutaran dijeda sebelum layar jeda muncul.</string>
     <string name="prefer_next_time_hint">Tekan Atas untuk memilih</string>
-    <string name="appearance_app_icon_confirmation_action">Ubah dan tutup Fetch</string>
     <string name="cd_selected_rank">Dipilih, pilihan %1$d</string>
     <string name="sub_color_preview_sample">Contoh baris subtitle</string>
     <string name="cd_color_transparent">Transparan</string>
@@ -2401,7 +2400,6 @@
     <string name="playback_memory_status_safe">Dalam batas</string>
     <string name="playback_memory_status_warning">Di atas batas aman</string>
     <string name="playback_memory_status_danger">Terlalu tinggi untuk perangkat ini</string>
-    <string name="appearance_app_icon_confirmation_message">Mengubah ke %1$s akan menutup Fetch. Banner TV mungkin memerlukan restart perangkat sebelum diperbarui.</string>
     <string name="live_tv_guide_failed">Tidak dapat memuat panduan.</string>
     <string name="servers_refresh_libraries_sub">Memeriksa koneksi dan mengambil ulang daftar pustaka.</string>
     <string name="servers_refreshing">Memeriksa…</string>

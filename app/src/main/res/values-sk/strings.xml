@@ -2191,7 +2191,6 @@
     <string name="appearance_app_icon_picker_title">Vybrať ikonu aplikácie a banner</string>
     <string name="appearance_app_icon_picker_subtitle">Každý štýl obsahuje zodpovedajúcu štvorcovú ikonu a TV banner</string>
     <string name="appearance_app_icon_confirmation_title">Zmeniť ikonu aplikácie?</string>
-    <string name="appearance_app_icon_confirmation_message">Zmena na %1$s zatvorí aplikáciu Fetch. TV banner sa môže aktualizovať až po reštarte zariadenia. Pokračujte výberom možnosti OK.</string>
     <string name="appearance_app_icon_change_failed">Ikonu a banner sa nepodarilo zmeniť. Skúste to znova.</string>
     <string name="appearance_app_icon_original">Pôvodná</string>
     <string name="appearance_app_icon_arctic_blue">Arktická</string>

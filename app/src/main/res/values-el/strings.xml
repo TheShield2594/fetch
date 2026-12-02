@@ -2269,7 +2269,6 @@
   <string name="appearance_app_icon_picker_title">Επιλογή εικονιδίου εφαρμογής &amp; Banner</string>
   <string name="appearance_app_icon_picker_subtitle">Κάθε στυλ περιλαμβάνει αντίστοιχο τετράγωνο εικονίδιο και banner TV</string>
   <string name="appearance_app_icon_confirmation_title">Αλλαγή εικονιδίου εφαρμογής;</string>
-  <string name="appearance_app_icon_confirmation_message">Η αλλαγή σε %1$s θα κλείσει το Fetch. Το banner TV μπορεί να απαιτήσει επανεκκίνηση της συσκευής για να ενημερωθεί. Επιλέξτε OK για να συνεχίσετε.</string>
   <string name="appearance_app_icon_change_failed">Δεν ήταν δυνατή η αλλαγή του εικονιδίου και του banner. Δοκιμάστε ξανά.</string>
   <string name="appearance_app_icon_original">Αρχικό</string>
   <string name="appearance_app_icon_arctic_blue">Αρκτικό μπλε</string>

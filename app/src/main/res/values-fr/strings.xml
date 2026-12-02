@@ -372,7 +372,6 @@
     <string name="appearance_app_icon_picker_title">Choisir l’icône et la bannière de l’application</string>
     <string name="appearance_app_icon_picker_subtitle">Chaque style comprend une icône carrée et une bannière TV assorties</string>
     <string name="appearance_app_icon_confirmation_title">Changer l’icône de l’application&#160;?</string>
-    <string name="appearance_app_icon_confirmation_message">Passer à %1$s fermera Fetch. La bannière TV peut nécessiter un redémarrage de l’appareil pour être mise à jour. Sélectionnez OK pour continuer.</string>
     <string name="appearance_app_icon_change_failed">Impossible de modifier l’icône et la bannière. Veuillez réessayer.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Bleu arctique</string>

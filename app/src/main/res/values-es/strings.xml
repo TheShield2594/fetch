@@ -358,7 +358,6 @@
     <string name="appearance_app_icon_picker_title">Elige icono &amp; banner de la app</string>
     <string name="appearance_app_icon_picker_subtitle">Cada estilo incluye un icono cuadrado y un banner de TV a juego</string>
     <string name="appearance_app_icon_confirmation_title">¿Cambiar icono de la app?</string>
-    <string name="appearance_app_icon_confirmation_message">Cambiar a %1$s cerrará Fetch. Es posible que el banner de TV requiera reiniciar el dispositivo antes de actualizarse. Selecciona OK para continuar.</string>
     <string name="appearance_app_icon_change_failed">No se pudo cambiar el icono y el banner. Inténtalo de nuevo.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Azul ártico</string>

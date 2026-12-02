@@ -14,7 +14,6 @@ import javax.inject.Singleton
 
 data class AppIconSettingsState(
     val selected: AppIconOption = AppIconOption.ORIGINAL,
-    val pending: AppIconOption? = null,
     val changeFailed: Boolean = false
 )
 
@@ -44,9 +43,8 @@ class AppIconManager @Inject constructor(
 
     fun select(option: AppIconOption): Boolean {
         val current = _state.value
-        if (current.pending != null || current.selected == option) return false
+        if (current.selected == option) return false
 
-        _state.value = current.copy(pending = option, changeFailed = false)
         val changed = activate(option)
         _state.value = if (changed) {
             AppIconSettingsState(selected = option)

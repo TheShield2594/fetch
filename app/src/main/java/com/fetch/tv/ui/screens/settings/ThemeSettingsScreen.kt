@@ -8,7 +8,6 @@ import com.fetch.tv.ui.theme.FetchTheme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.Process
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -87,6 +86,9 @@ fun ThemeSettingsContent(
     var restoreCustomThemeFocus by remember { mutableStateOf(false) }
     var appIconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
     var lastPickedAppIcon by remember { mutableStateOf<AppIconOption?>(null) }
+    // A language picked but not yet applied: applying it restarts the app, so it is asked first,
+    // as the bitmap settings and the icon change are (#888). The empty string is the system language.
+    var languageToConfirm by remember { mutableStateOf<String?>(null) }
     var pendingLanguageRestart by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
@@ -111,8 +113,8 @@ fun ThemeSettingsContent(
     val strRestartHint = stringResource(R.string.appearance_language_restart_hint)
     var showRestartHint by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pendingLanguageRestart, showLanguageDialog) {
-        if (pendingLanguageRestart && !showLanguageDialog) {
+    LaunchedEffect(pendingLanguageRestart) {
+        if (pendingLanguageRestart) {
             // Let the dialog window detach before recreating the Activity to avoid focus/window ANRs.
             delay(150)
             val activity = context.findActivity()
@@ -266,7 +268,6 @@ fun ThemeSettingsContent(
                 title = stringResource(R.string.appearance_app_icon_and_banner),
                 subtitle = stringResource(R.string.appearance_app_icon_and_banner_subtitle),
                 value = appIconState.selected.localizedName(),
-                enabled = appIconState.pending == null,
                 onClick = {
                     viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
                     showAppIconDialog = true
@@ -340,18 +341,27 @@ fun ThemeSettingsContent(
             languages = supportedLocales.mapNotNull { (tag, name) -> tag?.let { it to name } },
             selectedValue = selectedTag,
             onOptionSelected = { tag ->
-                val previousTag = selectedTag
-                val newTag = tag ?: ""
+                showLanguageDialog = false
+                if (selectedTag != tag) languageToConfirm = tag ?: ""
+            },
+            onDismiss = { showLanguageDialog = false }
+        )
+    }
+
+    languageToConfirm?.let { newTag ->
+        SettingsConfirmDialog(
+            heading = stringResource(R.string.advanced_restart_confirm_title),
+            message = stringResource(R.string.advanced_restart_confirm_message),
+            confirmText = stringResource(R.string.advanced_restart_confirm_action),
+            onConfirm = {
+                languageToConfirm = null
                 context.getSharedPreferences("app_locale", android.content.Context.MODE_PRIVATE)
                     .edit { putString("locale_tag", newTag) }
                 LocaleCache.localeTag = newTag
-                selectedTag = tag
-                showLanguageDialog = false
-                if (previousTag != tag) {
-                    pendingLanguageRestart = true
-                }
+                selectedTag = newTag.ifEmpty { null }
+                pendingLanguageRestart = true
             },
-            onDismiss = { showLanguageDialog = false }
+            onDismiss = { languageToConfirm = null }
         )
     }
 
@@ -376,14 +386,15 @@ fun ThemeSettingsContent(
     }
 
     appIconConfirmation?.let { option ->
-        AppIconChangeConfirmationDialog(
-            option = option,
+        // Asked first like every change that restarts the app (#888); confirming relaunches Fetch
+        // under the new icon rather than only closing it.
+        SettingsConfirmDialog(
+            heading = stringResource(R.string.appearance_app_icon_confirmation_title),
+            message = stringResource(R.string.appearance_app_icon_restart_message, option.localizedName()),
+            confirmText = stringResource(R.string.advanced_restart_confirm_action),
             onConfirm = {
                 appIconConfirmation = null
-                if (viewModel.selectAppIcon(option)) {
-                    context.findActivity()?.finishAffinity()
-                    Process.killProcess(Process.myPid())
-                }
+                viewModel.selectAppIconAndRestart(option)
             },
             onDismiss = { appIconConfirmation = null }
         )

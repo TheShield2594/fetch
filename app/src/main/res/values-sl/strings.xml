@@ -2253,7 +2253,6 @@
     <string name="playback_pause_overlay_delay">Zaslon premora se prikaže po</string>
     <string name="playback_pause_overlay_delay_sub">Kako dolgo je predvajanje zaustavljeno, preden se prikaže zaslon premora.</string>
     <string name="prefer_next_time_hint">Pritisnite gor za izbiro</string>
-    <string name="appearance_app_icon_confirmation_action">Spremeni in zapri Fetch</string>
     <string name="cd_selected_rank">Izbrano, izbira %1$d</string>
     <string name="sub_color_preview_sample">Vzorčna vrstica podnapisov</string>
     <string name="cd_color_transparent">Prosojno</string>
@@ -2281,7 +2280,6 @@
     <string name="playback_memory_status_safe">Znotraj omejitve</string>
     <string name="playback_memory_status_warning">Nad varno mejo</string>
     <string name="playback_memory_status_danger">Previsoko za to napravo</string>
-    <string name="appearance_app_icon_confirmation_message">Sprememba v %1$s bo zaprla Fetch. Pasica na televizorju se morda posodobi šele po ponovnem zagonu naprave.</string>
     <string name="essential_stream_selection_sub">Vir izberite sami ali samodejno zaženite najboljše ujemanje.</string>
     <string name="essential_stream_mode_advanced_hint">Nastavljeno na strani Napredno. Za zamenjavo izberite drugo možnost.</string>
     <string name="settings_language_device_hint">Jezik te naprave</string>

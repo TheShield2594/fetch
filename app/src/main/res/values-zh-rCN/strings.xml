@@ -346,7 +346,6 @@
     <string name="appearance_app_icon_picker_title">选择应用图标与横幅</string>
     <string name="appearance_app_icon_picker_subtitle">每种样式都包含匹配的方形图标和电视横幅</string>
     <string name="appearance_app_icon_confirmation_title">更改应用图标？</string>
-    <string name="appearance_app_icon_confirmation_message">切换到 %1$s 将关闭 Fetch。电视横幅可能需要重启设备才能更新。选择「确定」以继续。</string>
     <string name="appearance_app_icon_change_failed">无法更改图标和横幅。请重试。</string>
     <string name="appearance_app_icon_original">原始</string>
     <string name="appearance_app_icon_arctic_blue">极地蓝</string>

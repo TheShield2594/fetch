@@ -490,8 +490,7 @@
     <string name="appearance_app_icon_picker_title">Choose app icon &amp; banner</string>
     <string name="appearance_app_icon_picker_subtitle">Each style includes a matching square icon and TV banner</string>
     <string name="appearance_app_icon_confirmation_title">Change app icon?</string>
-    <string name="appearance_app_icon_confirmation_message">Changing to %1$s will close Fetch. The TV banner may require a device restart before it updates.</string>
-    <string name="appearance_app_icon_confirmation_action">Change and close Fetch</string>
+    <string name="appearance_app_icon_restart_message">Changing to %1$s restarts Fetch. The TV banner may need a device restart before it updates.</string>
     <string name="appearance_app_icon_change_failed">The icon and banner could not be changed. Please try again.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Arctic blue</string>

@@ -157,13 +157,21 @@ fun ThemeSettingsContent(
         SettingsGroupCard(
             modifier = Modifier.fillMaxWidth(),
             title = stringResource(R.string.appearance_color_theme),
-            subtitle = stringResource(R.string.appearance_color_theme_subtitle)
+            subtitle = stringResource(R.string.appearance_color_theme_subtitle),
+            // Theme, contrast and AMOLED show a small Home in the look they give (#898).
+            previewSample = { ThemeSample() }
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyRow(
                     state = themeRowState,
                     modifier = Modifier
                         .fillMaxWidth()
+                        // The swatches report as one row: the setting and the theme chosen.
+                        .settingsPreviewSource(
+                            title = stringResource(R.string.appearance_color_theme),
+                            description = stringResource(R.string.appearance_color_theme_subtitle),
+                            value = uiState.selectedTheme.localizedName()
+                        )
                         .settingsOptionRow(firstThemeFocusRequester),
                     contentPadding = PaddingValues(horizontal = FetchTheme.spacing.xs, vertical = FetchTheme.spacing.xs),
                     horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
@@ -283,7 +291,9 @@ fun ThemeSettingsContent(
             ),
             subtitle = stringResource(
                 if (essentialMode) R.string.appearance_language_subtitle else R.string.appearance_font_and_language_subtitle
-            )
+            ),
+            // The font shows in the small Home too.
+            previewSample = { ThemeSample() }
         ) {
             if (!essentialMode) SettingsActionRow(
                 title = stringResource(R.string.appearance_font),

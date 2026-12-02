@@ -2457,67 +2457,7 @@ private fun PlayerView.applySubtitleStyleIfNeeded(
     // The system caption style (Accessibility › Captions) when the user chose to follow it and
     // captions are on there (#453). Position below stays the app's.
     val useSystemStyle = systemCaptionStyleApplies(context, subtitleStyle)
-    subView.apply {
-        if (useSystemStyle) {
-            setUserDefaultTextSize()
-            setUserDefaultStyle()
-            setApplyEmbeddedFontSizes(false)
-            alpha = 1f
-        } else {
-            val baseFontSize = 24f
-            val scaledFontSize = baseFontSize * (subtitleStyle.size / 100f)
-            setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, scaledFontSize)
-            setApplyEmbeddedFontSizes(false)
-
-            val typeface = if (subtitleStyle.bold) {
-                android.graphics.Typeface.DEFAULT_BOLD
-            } else {
-                android.graphics.Typeface.DEFAULT
-            }
-
-            val edgeType = if (subtitleStyle.outlineEnabled) {
-                androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE
-            } else {
-                androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE
-            }
-
-            val layerColors = subtitleLayerColors(
-                textColor = subtitleStyle.textColor,
-                backgroundColor = subtitleStyle.backgroundColor,
-                outlineColor = subtitleStyle.outlineColor,
-                outlineEnabled = subtitleStyle.outlineEnabled
-            )
-            setStyle(
-                androidx.media3.ui.CaptionStyleCompat(
-                    layerColors.text,
-                    layerColors.background,
-                    android.graphics.Color.TRANSPARENT,
-                    edgeType,
-                    layerColors.outline,
-                    typeface
-                )
-            )
-            alpha = layerColors.layerAlpha
-        }
-
-        // Embedded colours and fonts would override the system style the user chose.
-        setApplyEmbeddedStyles(!isAss && !useSystemStyle)
-
-        val bottomPaddingFraction =
-            (0.06f + (subtitleStyle.verticalOffset / 250f)).coerceIn(0f, 0.4f)
-        setBottomPaddingFraction(bottomPaddingFraction)
-
-        post {
-            val extraPadding = (height * (subtitleStyle.verticalOffset / 400f)).toInt().coerceAtLeast(0)
-            setPadding(paddingLeft, paddingTop, paddingRight, extraPadding)
-            val availableHeight = height - extraPadding
-            if (liftPx > 0f && availableHeight > 0) {
-                setBottomPaddingFraction(
-                    maxOf(bottomPaddingFraction, (liftPx - extraPadding) / availableHeight).coerceIn(0f, 0.5f)
-                )
-            }
-        }
-    }
+    subView.applyFetchSubtitleStyle(subtitleStyle, useSystemStyle, isAss, liftPx)
 }
 
 private fun PlayerView.syncLibassOverlay(

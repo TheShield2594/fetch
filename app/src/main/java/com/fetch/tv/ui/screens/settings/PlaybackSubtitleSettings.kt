@@ -174,101 +174,107 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled
     )
 
-    SettingsSectionLabel(text = stringResource(R.string.sub_style_label))
-    SettingsToggleRow(
-        title = stringResource(R.string.sub_use_system_caption_style),
-        subtitle = stringResource(R.string.sub_use_system_caption_style_sub),
-        checked = style.useSystemCaptionStyle,
-        onToggle = { onUpdate { setSubtitleUseSystemCaptionStyle(!style.useSystemCaptionStyle) } },
-        enabled = enabled
-    )
-    // The system style replaces these only while captions are on in the system settings;
-    // otherwise the app style below still applies, on both engines. Position always does.
-    val systemStyleApplies = com.fetch.tv.ui.screens.player.systemCaptionStyleApplies(
-        androidx.compose.ui.platform.LocalContext.current,
-        style
-    )
-    val styleEnabled = enabled && !systemStyleApplies
-    SliderSettingsItem(
-        title = stringResource(R.string.sub_size),
-        value = style.size,
-        valueText = "${style.size}%",
-        minValue = 50,
-        maxValue = 200,
-        step = 10,
-        onValueChange = { size -> onUpdate { setSubtitleSize(size) } },
-        enabled = styleEnabled
-    )
-    SliderSettingsItem(
-        title = stringResource(R.string.sub_vertical_offset),
-        value = style.verticalOffset,
-        valueText = "${style.verticalOffset}%",
-        minValue = -20,
-        maxValue = 50,
-        step = 1,
-        onValueChange = { offset -> onUpdate { setSubtitleVerticalOffset(offset) } },
-        enabled = enabled,
-        formatValue = { "$it%" }
-    )
-    SettingsToggleRow(
-        title = stringResource(R.string.sub_bold),
-        subtitle = stringResource(R.string.sub_bold_sub),
-        checked = style.bold,
-        onToggle = { onUpdate { setSubtitleBold(!style.bold) } },
-        enabled = styleEnabled
-    )
-    ColorSettingsItem(
-        title = stringResource(R.string.sub_text_color),
-        currentColor = Color(style.textColor),
-        onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_TEXT_COLOR) },
-        enabled = styleEnabled
-    )
-    ColorSettingsItem(
-        title = stringResource(R.string.sub_bg_color),
-        currentColor = Color(style.backgroundColor),
-        showTransparent = style.backgroundColor == Color.Transparent.toArgb(),
-        onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_BACKGROUND_COLOR) },
-        enabled = styleEnabled
-    )
-    SettingsToggleRow(
-        title = stringResource(R.string.sub_outline),
-        subtitle = stringResource(R.string.sub_outline_sub),
-        checked = style.outlineEnabled,
-        onToggle = { onUpdate { setSubtitleOutlineEnabled(!style.outlineEnabled) } },
-        enabled = styleEnabled
-    )
-    if (style.outlineEnabled) {
-        ColorSettingsItem(
-            title = stringResource(R.string.sub_outline_color),
-            currentColor = Color(style.outlineColor),
-            onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_OUTLINE_COLOR) },
+    // Each style row shows a line in the style set so far (#898).
+    SettingsPreviewSample(sample = { SubtitleStyleSample(style) }) {
+        SettingsSectionLabel(text = stringResource(R.string.sub_style_label))
+        SettingsToggleRow(
+            title = stringResource(R.string.sub_use_system_caption_style),
+            subtitle = stringResource(R.string.sub_use_system_caption_style_sub),
+            checked = style.useSystemCaptionStyle,
+            onToggle = { onUpdate { setSubtitleUseSystemCaptionStyle(!style.useSystemCaptionStyle) } },
+            enabled = enabled
+        )
+        // The system style replaces these only while captions are on in the system settings;
+        // otherwise the app style below still applies, on both engines. Position always does.
+        val systemStyleApplies = com.fetch.tv.ui.screens.player.systemCaptionStyleApplies(
+            androidx.compose.ui.platform.LocalContext.current,
+            style
+        )
+        val styleEnabled = enabled && !systemStyleApplies
+        SliderSettingsItem(
+            title = stringResource(R.string.sub_size),
+            value = style.size,
+            valueText = "${style.size}%",
+            minValue = 50,
+            maxValue = 200,
+            step = 10,
+            onValueChange = { size -> onUpdate { setSubtitleSize(size) } },
             enabled = styleEnabled
         )
-    }
-    SettingsToggleRow(
-        title = stringResource(R.string.sub_hdr_style),
-        subtitle = stringResource(R.string.sub_hdr_style_sub),
-        checked = style.hdrStyleEnabled,
-        onToggle = { onUpdate { setSubtitleHdrStyleEnabled(!style.hdrStyleEnabled) } },
-        enabled = enabled
-    )
-    if (style.hdrStyleEnabled) {
-        ColorSettingsItem(
-            title = stringResource(R.string.sub_hdr_text_color),
-            currentColor = Color(style.hdrTextColor),
-            onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_HDR_TEXT_COLOR) },
-            enabled = enabled
-        )
         SliderSettingsItem(
-            title = stringResource(R.string.sub_hdr_brightness),
-            value = style.hdrBrightness,
-            valueText = "${style.hdrBrightness}%",
-            minValue = SubtitleStyleSettings.HDR_BRIGHTNESS_MIN,
-            maxValue = SubtitleStyleSettings.HDR_BRIGHTNESS_MAX,
-            step = 5,
-            onValueChange = { brightness -> onUpdate { setSubtitleHdrBrightness(brightness) } },
+            title = stringResource(R.string.sub_vertical_offset),
+            value = style.verticalOffset,
+            valueText = "${style.verticalOffset}%",
+            minValue = -20,
+            maxValue = 50,
+            step = 1,
+            onValueChange = { offset -> onUpdate { setSubtitleVerticalOffset(offset) } },
+            enabled = enabled,
+            formatValue = { "$it%" }
+        )
+        SettingsToggleRow(
+            title = stringResource(R.string.sub_bold),
+            subtitle = stringResource(R.string.sub_bold_sub),
+            checked = style.bold,
+            onToggle = { onUpdate { setSubtitleBold(!style.bold) } },
+            enabled = styleEnabled
+        )
+        ColorSettingsItem(
+            title = stringResource(R.string.sub_text_color),
+            currentColor = Color(style.textColor),
+            onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_TEXT_COLOR) },
+            enabled = styleEnabled
+        )
+        ColorSettingsItem(
+            title = stringResource(R.string.sub_bg_color),
+            currentColor = Color(style.backgroundColor),
+            showTransparent = style.backgroundColor == Color.Transparent.toArgb(),
+            onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_BACKGROUND_COLOR) },
+            enabled = styleEnabled
+        )
+        SettingsToggleRow(
+            title = stringResource(R.string.sub_outline),
+            subtitle = stringResource(R.string.sub_outline_sub),
+            checked = style.outlineEnabled,
+            onToggle = { onUpdate { setSubtitleOutlineEnabled(!style.outlineEnabled) } },
+            enabled = styleEnabled
+        )
+        if (style.outlineEnabled) {
+            ColorSettingsItem(
+                title = stringResource(R.string.sub_outline_color),
+                currentColor = Color(style.outlineColor),
+                onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_OUTLINE_COLOR) },
+                enabled = styleEnabled
+            )
+        }
+    }
+    // The HDR rows show the line as it looks on HDR video.
+    SettingsPreviewSample(sample = { SubtitleStyleSample(style.forVideo(isHdrVideo = true)) }) {
+        SettingsToggleRow(
+            title = stringResource(R.string.sub_hdr_style),
+            subtitle = stringResource(R.string.sub_hdr_style_sub),
+            checked = style.hdrStyleEnabled,
+            onToggle = { onUpdate { setSubtitleHdrStyleEnabled(!style.hdrStyleEnabled) } },
             enabled = enabled
         )
+        if (style.hdrStyleEnabled) {
+            ColorSettingsItem(
+                title = stringResource(R.string.sub_hdr_text_color),
+                currentColor = Color(style.hdrTextColor),
+                onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_HDR_TEXT_COLOR) },
+                enabled = enabled
+            )
+            SliderSettingsItem(
+                title = stringResource(R.string.sub_hdr_brightness),
+                value = style.hdrBrightness,
+                valueText = "${style.hdrBrightness}%",
+                minValue = SubtitleStyleSettings.HDR_BRIGHTNESS_MIN,
+                maxValue = SubtitleStyleSettings.HDR_BRIGHTNESS_MAX,
+                step = 5,
+                onValueChange = { brightness -> onUpdate { setSubtitleHdrBrightness(brightness) } },
+                enabled = enabled
+            )
+        }
     }
 
     SettingsSectionLabel(text = stringResource(R.string.sub_advanced_section))
@@ -280,10 +286,12 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled
     )
     SettingsDependentRows(visible = settings.useLibass) {
+        val libassMode = libassRenderTypeOptions().firstOrNull { it.value == settings.libassRenderType }
         SettingsActionRow(
             title = stringResource(R.string.sub_libass_mode),
-            subtitle = null,
-            value = libassRenderTypeOptions().firstOrNull { it.value == settings.libassRenderType }?.title,
+            // What the chosen mode does, as its option in the picker says (#898).
+            subtitle = libassMode?.description,
+            value = libassMode?.title,
             enabled = enabled,
             onClick = { onOpenDialog(PlaybackDialog.LIBASS_RENDER_TYPE) }
         )

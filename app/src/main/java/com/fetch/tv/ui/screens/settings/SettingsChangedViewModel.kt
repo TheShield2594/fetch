@@ -216,6 +216,10 @@ class SettingsChangedViewModel @Inject constructor(
         add(deviceLocalPlayer.playerStatsHudButtonEnabled.changedRow(SettingsSearchKey(advanced, R.string.advanced_player_stats_hud), false))
     }
 
+    /** Every row [changedSettings] compares with its default, so knows the default of (#898). */
+    internal val trackedSettings: Set<SettingsSearchKey> =
+        sources.flatMapTo(HashSet()) { (it as? SettingsChangedRows)?.keys.orEmpty() }
+
     internal val changedSettings: StateFlow<Set<SettingsSearchKey>> =
         combine(sources) { sets -> sets.flatMapTo(HashSet()) { it } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())

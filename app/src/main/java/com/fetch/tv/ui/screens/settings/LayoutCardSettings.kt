@@ -484,6 +484,7 @@ private fun <T : Any> ChoiceRow(
     LazyRow(
         modifier = Modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, description = null, value = selectedLabel)
             .settingsOptionRow(firstOptionFocusRequester),
         contentPadding = PaddingValues(end = FetchTheme.spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)

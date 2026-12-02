@@ -342,8 +342,16 @@ internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     subtitle: String? = null,
+    /** A live sample in the preview panel for the rows in this group (#898). */
+    previewSample: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (previewSample != null) {
+        SettingsPreviewSample(sample = previewSample) {
+            SettingsGroupCard(modifier = modifier, title = title, subtitle = subtitle, content = content)
+        }
+        return
+    }
     Column(
         modifier = modifier
             // A title names the card's rows as a whole, so landing on it lands on its first row.
@@ -386,6 +394,7 @@ internal fun SettingsToggleRow(
         },
         modifier = modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, subtitle, checked = checked)
             .fillMaxWidth()
             .heightIn(min = SettingsRowMinHeight)
             .semantics {
@@ -432,7 +441,9 @@ internal fun SettingsToggleRow(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = FetchTheme.colors.TextSecondary.copy(alpha = contentAlpha),
-                        maxLines = if (expandSubtitleOnFocus && isFocused) 8 else 3,
+                        maxLines = settingsRowSubtitleMaxLines(
+                            if (expandSubtitleOnFocus && isFocused) 8 else SETTINGS_ROW_SUBTITLE_MAX_LINES
+                        ),
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -470,6 +481,7 @@ internal fun SettingsActionRow(
         onClick = { if (enabled) onClick() },
         modifier = modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, subtitle, value = value)
             .padding(top = FetchTheme.spacing.xxs, bottom = FetchTheme.spacing.xxs)
             .fillMaxWidth()
             .semantics {
@@ -535,7 +547,7 @@ internal fun SettingsActionRow(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = FetchTheme.colors.TextSecondary.copy(alpha = contentAlpha),
-                        maxLines = 3,
+                        maxLines = settingsRowSubtitleMaxLines(),
                         overflow = TextOverflow.Ellipsis
                     )
                 }

@@ -155,6 +155,7 @@ internal fun SettingsPageHeader(
     modifier: Modifier = Modifier
 ) {
     SettingsPageTitleTarget(title)
+    SettingsPreviewHeaderReport(title, subtitle)
     val crumbs = LocalSettingsBreadcrumb.current
     Column(
         modifier = modifier.fillMaxWidth(),

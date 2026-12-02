@@ -204,6 +204,7 @@ private fun SliderSettingsItemLayout(
         onClick = { if (enabled) onClick?.invoke() },
         modifier = modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, subtitle, value = valueText)
             .fillMaxWidth()
             .onFocusChanged { state -> isFocused = state.isFocused }
             .onKeyEvent { event ->
@@ -262,7 +263,7 @@ private fun SliderSettingsItemLayout(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = FetchTheme.colors.TextSecondary.copy(alpha = contentAlpha),
-                            maxLines = 3,
+                            maxLines = settingsRowSubtitleMaxLines(),
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -351,6 +352,7 @@ internal fun ColorSettingsItem(
         onClick = { if (enabled) onClick() },
         modifier = Modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, description = null, value = colorValue)
             .fillMaxWidth()
             .semantics {
                 if (!enabled) disabled()

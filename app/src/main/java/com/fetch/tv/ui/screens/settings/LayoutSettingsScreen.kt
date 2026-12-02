@@ -170,9 +170,23 @@ private fun LayoutSectionContent(
         LayoutSection.HOME_LAYOUT -> LayoutHomeLayoutSection(uiState, onEvent)
         LayoutSection.HOME_CONTENT -> LayoutHomeContentSection(uiState, onEvent)
         LayoutSection.SIDEBAR -> LayoutSidebarSection(uiState, onEvent)
-        LayoutSection.CONTINUE_WATCHING -> LayoutContinueWatchingSection(uiState, onEvent)
+        LayoutSection.CONTINUE_WATCHING -> SettingsPreviewSample(
+            sample = {
+                ContinueWatchingCardSample(
+                    cardStyle = uiState.continueWatchingCardStyle,
+                    widthDp = uiState.posterCardWidthDp,
+                    heightDp = uiState.posterCardHeightDp,
+                    cornerRadiusDp = uiState.posterCardCornerRadiusDp,
+                    useEpisodeThumbnails = uiState.useEpisodeThumbnailsInCw
+                )
+            }
+        ) {
+            LayoutContinueWatchingSection(uiState, onEvent)
+        }
         LayoutSection.FOCUSED_POSTER -> LayoutFocusedPosterSection(uiState, onEvent)
-        LayoutSection.POSTER_CARD -> LayoutPosterCardSection(uiState, onEvent)
+        LayoutSection.POSTER_CARD -> SettingsPreviewSample(sample = { PosterCardSample(uiState) }) {
+            LayoutPosterCardSection(uiState, onEvent)
+        }
         LayoutSection.CUSTOM_POSTERS -> LayoutCustomPosterSection(
             uiState = uiState,
             onEvent = onEvent,

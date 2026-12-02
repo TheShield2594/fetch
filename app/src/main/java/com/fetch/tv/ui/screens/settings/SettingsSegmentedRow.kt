@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.focusGroup
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -35,6 +36,7 @@ internal fun <T> SettingsSegmentedRow(
     Column(
         modifier = modifier
             .settingsRowTarget(title)
+            .settingsPreviewSource(title, subtitle, value = options.firstOrNull { it.value == selected }?.label)
             .fillMaxWidth()
             .padding(horizontal = SettingsRowContentInset, vertical = FetchTheme.spacing.sm),
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
@@ -61,7 +63,9 @@ internal fun <T> SettingsSegmentedRow(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = FetchTheme.colors.TextSecondary.copy(alpha = contentAlpha)
+                color = FetchTheme.colors.TextSecondary.copy(alpha = contentAlpha),
+                maxLines = settingsRowSubtitleMaxLines(otherwise = Int.MAX_VALUE),
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

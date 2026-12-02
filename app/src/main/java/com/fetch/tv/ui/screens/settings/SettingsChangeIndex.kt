@@ -22,14 +22,29 @@ internal class SettingsChangeRule<S>(
 internal fun <S> rule(category: SettingsCategory, @StringRes title: Int, value: (S) -> Any?) =
     SettingsChangeRule(SettingsSearchKey(category, title), value)
 
+/**
+ * The changed rows among [keys]: a flow that also says which rows it compares, so the settings
+ * preview panel knows which rows have a default it can show (#898).
+ */
+internal class SettingsChangedRows(
+    val keys: Set<SettingsSearchKey>,
+    flow: Flow<Set<SettingsSearchKey>>
+) : Flow<Set<SettingsSearchKey>> by flow
+
 /** The rows of [rules] whose value in this flow's snapshot differs from [default]. */
-internal fun <S> Flow<S>.changedRows(default: S, rules: List<SettingsChangeRule<S>>): Flow<Set<SettingsSearchKey>> =
-    map { current -> rules.filter { it.isChanged(current, default) }.mapTo(HashSet()) { it.key } }
-        .distinctUntilChanged()
+internal fun <S> Flow<S>.changedRows(default: S, rules: List<SettingsChangeRule<S>>): SettingsChangedRows =
+    SettingsChangedRows(
+        rules.mapTo(HashSet()) { it.key },
+        map { current -> rules.filter { it.isChanged(current, default) }.mapTo(HashSet()) { it.key } }
+            .distinctUntilChanged()
+    )
 
 /** A row backed by a flow of its own, changed when the flow's value isn't [default]. */
-internal fun <T> Flow<T>.changedRow(key: SettingsSearchKey, default: T): Flow<Set<SettingsSearchKey>> =
-    map { value -> if (value != default) setOf(key) else emptySet() }.distinctUntilChanged()
+internal fun <T> Flow<T>.changedRow(key: SettingsSearchKey, default: T): SettingsChangedRows =
+    SettingsChangedRows(
+        setOf(key),
+        map { value -> if (value != default) setOf(key) else emptySet() }.distinctUntilChanged()
+    )
 
 // Rows that combine fields with others (downmix only applying to the FFmpeg decoder, say) compare
 // the field the row edits, not the combination it shows: that is what the profile changed.

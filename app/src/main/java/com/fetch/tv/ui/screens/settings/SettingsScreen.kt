@@ -286,6 +286,7 @@ internal fun SettingsScreen(
     // Whether the rail's search field is taking typing, rather than just holding focus.
     var railSearchEditing by remember { mutableStateOf(false) }
     val changedSettings by changedViewModel.changedSettings.collectAsStateWithLifecycle()
+    val previewState = remember { SettingsPreviewState() }
     val phoneSearchQuery by searchViewModel.pendingPhoneQuery.collectAsStateWithLifecycle()
     LaunchedEffect(phoneSearchQuery) {
         if (phoneSearchQuery == null) return@LaunchedEffect
@@ -726,13 +727,31 @@ internal fun SettingsScreen(
                         }
                     }
             ) {
-                val entryTitle = visibleSections.firstOrNull { it.category == selectedCategory }?.title.orEmpty()
+                val entrySection = visibleSections.firstOrNull { it.category == selectedCategory }
+                val entryTitle = entrySection?.title.orEmpty()
+                // The panel beside the list (#898): the focused row in full, or the page's hero.
+                SettingsPreviewLayout(
+                    state = previewState,
+                    panel = { panelModifier ->
+                        SettingsPreviewPanel(
+                            state = previewState,
+                            paneFocused = detailHasFocus,
+                            entryTitle = entryTitle,
+                            entryIcon = entrySection?.icon,
+                            entryRawIcon = entrySection?.rawIconRes,
+                            tracked = changedViewModel.trackedSettings,
+                            changed = changedSettings,
+                            modifier = panelModifier
+                        )
+                    }
+                ) {
                 CompositionLocalProvider(
                     // Offered to the levels of this entry; each level keeps it only for its own page.
                     LocalSettingsRowTarget provides rowTarget?.takeIf {
                         visibleCategories.railEntryFor(it.category) == selectedCategory
                     },
-                    LocalSettingsPaneFocused provides detailHasFocus
+                    LocalSettingsPaneFocused provides detailHasFocus,
+                    LocalSettingsPreview provides previewState
                 ) {
                     // Keyed so each entry starts at its top rather than at the last one's scroll position.
                     key(selectedCategory) {
@@ -760,7 +779,8 @@ internal fun SettingsScreen(
                             )
                         } else CompositionLocalProvider(
                             LocalSettingsRowTarget provides LocalSettingsRowTarget.current?.takeIf { it.category == page },
-                            LocalSettingsChildPages provides visibleCategories.childPagesOf(page)
+                            LocalSettingsChildPages provides visibleCategories.childPagesOf(page),
+                            LocalSettingsPreviewPage provides page
                         ) {
                     SettingsPageContent(
                         page = page,
@@ -793,6 +813,7 @@ internal fun SettingsScreen(
                     }
                     }
                     }
+                }
                 }
             }
             }

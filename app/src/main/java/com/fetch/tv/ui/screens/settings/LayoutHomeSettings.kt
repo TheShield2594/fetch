@@ -83,12 +83,15 @@ internal fun LayoutHomeContentSection(
     onEvent: (LayoutSettingsEvent) -> Unit
 ) {
     // Home cards carry their own titles; these two apply to the poster grids in Search and See all.
-    SettingsToggleRow(
-        title = stringResource(R.string.layout_poster_labels),
-        subtitle = stringResource(R.string.layout_poster_labels_sub),
-        checked = uiState.posterLabelsEnabled,
-        onToggle = { onEvent(LayoutSettingsEvent.SetPosterLabelsEnabled(!uiState.posterLabelsEnabled)) }
-    )
+    // Shows the card it labels (#898).
+    SettingsPreviewSample(sample = { PosterCardSample(uiState) }) {
+        SettingsToggleRow(
+            title = stringResource(R.string.layout_poster_labels),
+            subtitle = stringResource(R.string.layout_poster_labels_sub),
+            checked = uiState.posterLabelsEnabled,
+            onToggle = { onEvent(LayoutSettingsEvent.SetPosterLabelsEnabled(!uiState.posterLabelsEnabled)) }
+        )
+    }
     SettingsToggleRow(
         title = stringResource(R.string.layout_browse_hero),
         subtitle = stringResource(R.string.layout_browse_hero_sub),

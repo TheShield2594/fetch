@@ -43,7 +43,11 @@ data class FetchSettingsSizes(
     /** A switch's track. */
     val switchWidth: Dp,
     /** An icon inside a row or option, such as a check mark. */
-    val rowIcon: Dp
+    val rowIcon: Dp,
+    /** The narrowest pane that has room for the preview panel beside its list (#898). */
+    val previewMinPaneWidth: Dp,
+    /** The page's icon in the preview panel's hero. */
+    val previewHeroIcon: Dp
 )
 
 @Immutable
@@ -80,7 +84,9 @@ object FetchSizes {
             valueMaxWidth = 260.dp,
             shortListMaxHeight = 260.dp,
             switchWidth = 46.dp,
-            rowIcon = 20.dp
+            rowIcon = 20.dp,
+            previewMinPaneWidth = 600.dp,
+            previewHeroIcon = 48.dp
         ),
         player = FetchPlayerSizes(
             seekThumbnailWidth = 192.dp

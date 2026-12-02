@@ -84,7 +84,7 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
       {state.status === "ready" && (
         <>
           <header className="mb-6">
-            <p className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-mute)" }}>
+            <p className="text-xs font-medium" style={{ color: "var(--text-mute)" }}>
               Shared list
             </p>
             <h1 className={`mt-1 ${PAGE_TITLE}`}>{state.data.list.name}</h1>

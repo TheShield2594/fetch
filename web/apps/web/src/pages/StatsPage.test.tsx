@@ -237,13 +237,13 @@ describe("StatsPage — everything leads somewhere", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "View details for Law & Order: SVU" }));
+    await user.click(await screen.findByRole("button", { name: "Open details for Law & Order: SVU" }));
     expect(openTitle).toHaveBeenLastCalledWith(expect.objectContaining({ imdbId: "tt-svu", type: "series" }));
 
-    await user.click(screen.getByRole("button", { name: "View details for Ronin" }));
+    await user.click(screen.getByRole("button", { name: "Open details for Ronin" }));
     expect(openTitle).toHaveBeenLastCalledWith(expect.objectContaining({ imdbId: "tt-ronin", type: "movie" }));
 
-    await user.click(screen.getByRole("button", { name: "View details for Heat" }));
+    await user.click(screen.getByRole("button", { name: "Open details for Heat" }));
     expect(openTitle).toHaveBeenLastCalledWith(expect.objectContaining({ imdbId: "tt-heat", type: "movie" }));
   });
 
@@ -286,7 +286,7 @@ describe("StatsPage — everything leads somewhere", () => {
 
   it("captions posters in words, not with the API's type", async () => {
     renderPage();
-    await screen.findByRole("button", { name: "View details for Heat" });
+    await screen.findByRole("button", { name: "Open details for Heat" });
 
     expect(screen.queryByText("movie")).toBeNull();
     expect(screen.queryByText("series")).toBeNull();

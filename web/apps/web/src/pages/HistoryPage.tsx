@@ -598,7 +598,7 @@ export function HistoryPage() {
     <button
       type="button"
       onClick={() => openTitle(toSearchResult(event))}
-      aria-label={`View details for ${label}`}
+      aria-label={`Open details for ${label}`}
       className="absolute inset-0 z-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
     />
   );

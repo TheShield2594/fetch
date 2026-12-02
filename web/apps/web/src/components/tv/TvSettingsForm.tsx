@@ -30,7 +30,7 @@ import { ConflictNotice } from "./ConflictNotice";
 import { mergeTvSettings } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 
-const groupHeading = "text-xs font-semibold uppercase tracking-wide";
+const groupHeading = "text-xs font-semibold";
 const switchRow =
   "flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 cursor-pointer";
 

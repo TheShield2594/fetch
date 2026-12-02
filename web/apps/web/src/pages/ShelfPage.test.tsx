@@ -542,7 +542,7 @@ describe("ShelfPage", () => {
     // Opening a title and adding it from the panel reloads the page on
     // close; the shelf now answers with a title, and the starter stays up.
     getListItems.mockResolvedValue({ items: [item("tt10", "Lanterns")] });
-    await user.click(screen.getByRole("button", { name: "View details for Lanterns" }));
+    await user.click(screen.getByRole("button", { name: "Open details for Lanterns" }));
     await screen.findByText("Detail panel: Lanterns");
     writes.count += 1;
     const listCalls = getAllListItems.mock.calls.length;

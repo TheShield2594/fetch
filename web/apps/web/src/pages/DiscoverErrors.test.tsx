@@ -148,7 +148,7 @@ describe("Discover's trending rail", () => {
 
     // The first comes back as the lead, the rest as the rail.
     expect(await screen.findByRole("button", { name: "Open details for Arrival" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "View details for Solaris" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Open details for Solaris" })).toBeInTheDocument();
   });
 
   it("drops the needs-a-key note once a load succeeds", async () => {

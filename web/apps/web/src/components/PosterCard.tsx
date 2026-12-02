@@ -99,7 +99,7 @@ export function PosterCard({
   name: string;
   /** Omit for a card that is not itself a button. */
   onOpen?: (() => void) | undefined;
-  /** Defaults to "View details for <name>". */
+  /** Defaults to "Open details for <name>". */
   openLabel?: string | undefined;
   eager?: boolean | undefined;
   /** Omit inside a `PosterGrid` or a rail that provides `PosterSizesContext`. */
@@ -170,7 +170,7 @@ export function PosterCard({
             openWithTransition(frameRef.current, onOpen);
           }}
           {...(onLongPress ? longPress.handlers : {})}
-          aria-label={openLabel ?? `View details for ${name}`}
+          aria-label={openLabel ?? `Open details for ${name}`}
           className={`card-hit absolute inset-0 z-10 cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset${onLongPress ? " select-none" : ""}`}
           // No image callout or text selection under a held finger: the hold
           // is the card's own gesture.

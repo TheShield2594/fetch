@@ -138,7 +138,7 @@ export function TvOverview() {
 
       {overview.devices && (
         <section aria-labelledby="tv-overview-devices" className="space-y-2">
-          <h4 id="tv-overview-devices" className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-mute)" }}>
+          <h4 id="tv-overview-devices" className="text-xs font-semibold" style={{ color: "var(--text-mute)" }}>
             Paired TVs
           </h4>
           {overview.devices.length === 0 ? (

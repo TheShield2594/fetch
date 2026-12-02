@@ -353,7 +353,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                         {r.type === "movie"
                           ? <Film aria-hidden="true" className="inline h-3 w-3" />
                           : <Tv aria-hidden="true" className="inline h-3 w-3" />}
-                        <span className="sr-only">{r.type === "movie" ? "Movie" : "Series"}</span>
+                        <span className="sr-only">{r.type === "movie" ? "Film" : "Show"}</span>
                       </p>
                     </div>
                   </button>

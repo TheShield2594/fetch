@@ -8,7 +8,7 @@ import { ConflictNotice } from "./ConflictNotice";
 import { mergeHomeLayout } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 
-const TYPE_LABELS: Record<string, string> = { movie: "Movies", series: "Series", anime: "Anime", tv: "TV", channel: "Channels" };
+const TYPE_LABELS: Record<string, string> = { movie: "Films", series: "Shows", anime: "Anime", tv: "TV", channel: "Channels" };
 
 /** The line under a row's title: where it comes from. */
 function describeRow(row: HomeRow): string {

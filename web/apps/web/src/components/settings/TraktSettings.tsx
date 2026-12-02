@@ -6,14 +6,14 @@ import { StatusBadge } from "./StatusBadge";
 // The server's counters, in the order they read best as a summary. Anything the
 // server adds later still shows, under its raw key, rather than disappearing.
 const IMPORT_LABELS: Record<string, string> = {
-  historyMovies: "movie plays",
+  historyMovies: "film plays",
   historyEpisodes: "episode plays",
-  movies: "movies watched (no play history)",
+  movies: "films watched (no play history)",
   episodes: "episodes watched (no play history)",
   ratings: "ratings",
-  watchlistMovies: "watchlist movies",
+  watchlistMovies: "watchlist films",
   watchlistShows: "watchlist shows",
-  collectionMovies: "collection movies",
+  collectionMovies: "collection films",
   collectionShows: "collection shows",
   lists: "lists",
   listItems: "list items",

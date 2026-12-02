@@ -25,25 +25,25 @@ const MONTH_NAMES = [
 type Milestone = { label: string; threshold: number; icon: typeof Film };
 
 const MOVIE_MILESTONES: Milestone[] = [
-  { label: "10 Movies", threshold: 10, icon: Film },
-  { label: "50 Movies", threshold: 50, icon: Film },
-  { label: "100 Movies", threshold: 100, icon: Film },
-  { label: "250 Movies", threshold: 250, icon: Film },
-  { label: "500 Movies", threshold: 500, icon: Film },
+  { label: "10 films", threshold: 10, icon: Film },
+  { label: "50 films", threshold: 50, icon: Film },
+  { label: "100 films", threshold: 100, icon: Film },
+  { label: "250 films", threshold: 250, icon: Film },
+  { label: "500 films", threshold: 500, icon: Film },
 ];
 
 const EPISODE_MILESTONES: Milestone[] = [
-  { label: "100 Episodes", threshold: 100, icon: BarChart3 },
-  { label: "500 Episodes", threshold: 500, icon: BarChart3 },
-  { label: "1,000 Episodes", threshold: 1000, icon: BarChart3 },
-  { label: "2,500 Episodes", threshold: 2500, icon: BarChart3 },
+  { label: "100 episodes", threshold: 100, icon: BarChart3 },
+  { label: "500 episodes", threshold: 500, icon: BarChart3 },
+  { label: "1,000 episodes", threshold: 1000, icon: BarChart3 },
+  { label: "2,500 episodes", threshold: 2500, icon: BarChart3 },
 ];
 
 const STREAK_MILESTONES: Milestone[] = [
-  { label: "3-Day Streak", threshold: 3, icon: Flame },
-  { label: "7-Day Streak", threshold: 7, icon: Flame },
-  { label: "30-Day Streak", threshold: 30, icon: Flame },
-  { label: "100-Day Streak", threshold: 100, icon: Flame },
+  { label: "3-day streak", threshold: 3, icon: Flame },
+  { label: "7-day streak", threshold: 7, icon: Flame },
+  { label: "30-day streak", threshold: 30, icon: Flame },
+  { label: "100-day streak", threshold: 100, icon: Flame },
 ];
 
 function nextMilestone(milestones: Milestone[], value: number) {

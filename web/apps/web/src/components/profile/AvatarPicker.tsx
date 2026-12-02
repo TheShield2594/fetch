@@ -3,7 +3,7 @@ import { BUILTIN_AVATARS, avatarImageSources, PROFILE_COLORS } from "../../utils
 
 export type AvatarChoice = { avatarColorHex: string | null; avatarId: string | null };
 
-const LEGEND = "text-xs font-semibold uppercase tracking-[0.04em]";
+const LEGEND = "text-xs font-semibold";
 
 /**
  * A profile's picture and colour: the 40 illustrated avatars the TV ships, or

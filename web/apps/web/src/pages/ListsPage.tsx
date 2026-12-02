@@ -242,8 +242,8 @@ function AddItemModal({
       titleId="add-item-modal-title"
       query={query}
       onQueryChange={setQuery}
-      placeholder="Search movies & series…"
-      inputLabel="Search movies and series"
+      placeholder="Search films & shows…"
+      inputLabel="Search films and shows"
       onClose={onClose}
       filters={
         <SegmentedControl

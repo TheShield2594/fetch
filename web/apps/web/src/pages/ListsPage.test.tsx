@@ -263,7 +263,7 @@ describe("ListsPage add-item modal", () => {
     await screen.findByText("Solaris");
     await user.click(screen.getByRole("button", { name: "Add" }));
     const dialog = within(screen.getByRole("dialog"));
-    await user.type(dialog.getByLabelText("Search movies and series"), "sol");
+    await user.type(dialog.getByLabelText("Search films and shows"), "sol");
     return dialog;
   };
 
@@ -357,7 +357,7 @@ describe("ListsPage add-item modal", () => {
     await waitFor(() => expect(search).toHaveBeenCalledTimes(2));
 
     search.mockImplementation(async (type) => (type === "movie" ? [result("Sunshine")] : []));
-    await user.type(dialog.getByLabelText("Search movies and series"), "ar");
+    await user.type(dialog.getByLabelText("Search films and shows"), "ar");
     expect(await dialog.findByRole("button", { name: /Sunshine/ })).toBeInTheDocument();
 
     releaseStale();

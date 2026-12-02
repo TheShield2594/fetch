@@ -243,7 +243,7 @@ export function NotificationChannelsSettings() {
                   <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
                     {channel.name}
                   </span>
-                  <span className="text-2xs uppercase tracking-wide" style={{ color: "var(--text-mute)" }}>
+                  <span className="text-2xs font-semibold" style={{ color: "var(--text-mute)" }}>
                     {kindSpec(channel.kind).label}
                   </span>
                   <StatusBadge ok={channel.enabled} label={channel.enabled ? "Enabled" : "Disabled"} />

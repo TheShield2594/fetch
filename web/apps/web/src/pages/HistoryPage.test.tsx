@@ -153,7 +153,7 @@ describe("HistoryPage", () => {
     renderPage();
     await screen.findByText("Alien");
 
-    const open = screen.getByRole("button", { name: /view details for alien/i });
+    const open = screen.getByRole("button", { name: /open details for alien/i });
     const note = screen.getByRole("button", { name: /add note to alien/i });
     const remove = screen.getByRole("button", { name: /delete watch of alien/i });
 
@@ -298,8 +298,8 @@ describe("HistoryPage caching and pagination", () => {
 
   // An episode row writes its title and its S2E7 in separate elements, so the
   // row's accessible name is what names one whole row.
-  const findEpisode = () => screen.findByRole("button", { name: "View details for Twin Peaks S2E7" });
-  const episodeRow = () => screen.queryByRole("button", { name: "View details for Twin Peaks S2E7" });
+  const findEpisode = () => screen.findByRole("button", { name: "Open details for Twin Peaks S2E7" });
+  const episodeRow = () => screen.queryByRole("button", { name: "Open details for Twin Peaks S2E7" });
 
   /*
    * The cache key has to carry the filter, because the filter is half the
@@ -688,7 +688,7 @@ describe("HistoryPage binges, days and finding things", () => {
 
     expect(await screen.findByText("S2 E13–E18 · 6 episodes")).toBeInTheDocument();
     expect(screen.getAllByText("Law & Order: SVU")).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: /view details for/i })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /open details for/i })).toHaveLength(1);
     // The per-watch controls are a click away, not gone.
     expect(screen.queryByRole("button", { name: /delete watch of/i })).toBeNull();
   });
@@ -715,7 +715,7 @@ describe("HistoryPage binges, days and finding things", () => {
     getWatchHistory.mockResolvedValue(BINGE);
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "View details for Law & Order: SVU" }));
+    await user.click(await screen.findByRole("button", { name: "Open details for Law & Order: SVU" }));
 
     expect(openTitle).toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt-svu", type: "series" }));
   });

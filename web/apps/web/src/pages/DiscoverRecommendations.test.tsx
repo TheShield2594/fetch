@@ -84,9 +84,9 @@ const recs = (...names: string[]) => ({ metas: names.map(meta), reasons: {} });
 
 // A card writes its title twice — once over the poster, once beneath it — so
 // the accessible name of its single button is what identifies one card.
-const card = (name: string) => screen.findByRole("button", { name: `View details for ${name}` });
+const card = (name: string) => screen.findByRole("button", { name: `Open details for ${name}` });
 const cardIsGone = (name: string) =>
-  expect(screen.queryByRole("button", { name: `View details for ${name}` })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: `Open details for ${name}` })).not.toBeInTheDocument();
 
 // Scoped to the rail that failed: "Retry" is the label every section's error
 // card uses.

@@ -390,8 +390,8 @@ describe("SearchPage filters", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: /sort/i }), "title");
 
     await waitFor(() => {
-      const titles = screen.getAllByRole("button", { name: /^View details for/ }).map((el) =>
-        el.getAttribute("aria-label")?.replace("View details for ", "")
+      const titles = screen.getAllByRole("button", { name: /^Open details for/ }).map((el) =>
+        el.getAttribute("aria-label")?.replace("Open details for ", "")
       );
       expect(titles).toEqual(["Alien", "Solaris", "Sunshine"]);
     });
@@ -466,7 +466,7 @@ describe("SearchPage browse state", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "Trending this week" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "View details for Dune" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open details for Dune" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Dune to a list" })).toBeInTheDocument();
   });
 

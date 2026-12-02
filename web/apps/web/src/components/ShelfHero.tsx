@@ -160,7 +160,7 @@ export function ShelfHero({
             style={SECONDARY_STYLE}
           >
             <Info aria-hidden="true" className="h-4 w-4" />
-            Details
+            Open details
           </button>
         </div>
       </div>

@@ -108,7 +108,7 @@ export function CardActionSheet({
             <p className="meta" style={{ color: "var(--text-mute)" }}>
               {kindWord(title.type)}
               {watched && " · Watched"}
-              {watchlist?.member && ` · On ${watchlist.label}`}
+              {watchlist?.member && ` · In ${watchlist.label}`}
             </p>
           </div>
           {/* On a phone too: a screen reader has no scrim to tap. */}

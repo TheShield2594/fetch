@@ -142,6 +142,39 @@ object FetchServerAddress {
         return baseUrl.resolve(reference)?.toString()?.trimEnd('/')
     }
 
+    /** The website's default port next to the API's [DEFAULT_API_PORT] in the standard layout. */
+    const val DEFAULT_WEB_PORT = 7002
+
+    /**
+     * The website beside the API at [apiUrl], in the two standard layouts: one domain behind a
+     * reverse proxy (`https://fetch.example.com/api` → `https://fetch.example.com`), or the
+     * containers on their default ports (`http://192.168.1.25:7000` → `:7002`). Null when the
+     * API is anywhere else, since guessing would send people to a page that isn't there.
+     */
+    fun conventionalWebUrl(apiUrl: String): String? {
+        val url = apiUrl.trim().toHttpUrlOrNull() ?: return null
+        // Encoded, so a prefix such as `team%2Fblue` keeps its escaped slash, and every segment is
+        // kept as it is (`team//api` has an empty one); only a trailing slash's empty segment is
+        // set aside. The result is in directory form (ending in `/`), so a page is resolved under it.
+        val segments = url.encodedPathSegments.let { if (it.lastOrNull() == "") it.dropLast(1) else it }
+        val origin = url.newBuilder().encodedPath("/").query(null).fragment(null)
+        if (segments.lastOrNull().equals("api", ignoreCase = true)) {
+            val prefix = segments.dropLast(1)
+            return origin.build().toString() + prefix.joinToString("") { "$it/" }
+        }
+        if (url.port == DEFAULT_API_PORT && segments.all { it.isEmpty() }) {
+            return origin.port(DEFAULT_WEB_PORT).build().toString()
+        }
+        return null
+    }
+
+    /**
+     * The website's page for a profile's stream ranking rules and badge packs (#1036): where a
+     * paired TV sends someone who wants to edit them, with the TV's own LAN pages the fallback.
+     */
+    fun streamSettingsUrl(webUrl: String): String =
+        (if (webUrl.endsWith("/")) webUrl else "$webUrl/") + "tv?section=tv-streams"
+
     /** The website page that confirms a pairing [code], filled in. */
     fun confirmUrl(webUrl: String, code: String): String =
         "${webUrl.trimEnd('/')}/pair?code=${URLEncoder.encode(code, "UTF-8").replace("+", "%20")}"

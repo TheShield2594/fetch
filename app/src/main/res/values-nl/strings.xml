@@ -2671,4 +2671,8 @@
     <string name="kids_hours">%1$d u</string>
     <string name="kids_hours_minutes">%1$d u %2$d min</string>
     <string name="custom_theme_low_contrast">Tekst zou op deze kleuren moeilijk leesbaar zijn. Kies kleuren met een meer gelijke helderheid om op te slaan.</string>
+    <string name="stream_badge_qr_instruction_website">Scan deze code om badgepakketten en streamrangschikking op je Fetch-website te beheren. Wijzigingen bereiken deze tv bij de volgende synchronisatie.</string>
+    <string name="stream_badge_qr_use_this_tv">Gebruik in plaats daarvan de pagina van deze tv</string>
+    <string name="phone_web_card_on_website_sub">Op je Fetch-website, voor het profiel dat je daar opent</string>
+    <string name="phone_web_on_this_tv_instead">Website niet bereikbaar? Gebruik de eigen pagina\'s van deze tv:</string>
 </resources>

@@ -1131,6 +1131,7 @@ export const encodePalette = (colors: string[]): string =>
 // with `ignoreUnknownKeys`, so only the fields below are edited here and the
 // rest of the object is carried through as it was.
 
+/** `StreamResolution` in the app, best first. `UNKNOWN` is only a minimum ("any"). */
 export const STREAM_RESOLUTIONS: Option[] = [
   { value: "UHD_2160", label: "4K" },
   { value: "QHD_1440", label: "1440p" },
@@ -1138,13 +1139,53 @@ export const STREAM_RESOLUTIONS: Option[] = [
   { value: "HD_720", label: "720p" },
   { value: "SD_576", label: "576p" },
   { value: "SD_480", label: "480p" },
+  { value: "SD_360", label: "360p" },
 ];
 
+/** The "no minimum" resolution: the TV's `StreamResolution.UNKNOWN`. */
+export const ANY_RESOLUTION = "UNKNOWN";
+
+/** `VideoCodec` in the app. */
 export const VIDEO_CODECS: Option[] = [
   { value: "AV1", label: "AV1" },
   { value: "HEVC", label: "HEVC" },
   { value: "AVC", label: "H.264" },
   { value: "VP9", label: "VP9" },
+  { value: "VC1", label: "VC-1" },
+  { value: "MPEG2", label: "MPEG-2" },
+];
+
+/** `AudioFormat` in the app. */
+export const AUDIO_FORMATS: Option[] = [
+  { value: "TRUEHD", label: "TrueHD" },
+  { value: "DTS_HD_MA", label: "DTS-HD MA" },
+  { value: "DTS_X", label: "DTS:X" },
+  { value: "DTS", label: "DTS" },
+  { value: "EAC3", label: "DD+" },
+  { value: "AC3", label: "DD" },
+  { value: "FLAC", label: "FLAC" },
+  { value: "OPUS", label: "Opus" },
+  { value: "AAC", label: "AAC" },
+  { value: "MP3", label: "MP3" },
+];
+
+/** `ReleaseSource` in the app, best first. */
+export const RELEASE_SOURCES: Option[] = [
+  { value: "REMUX", label: "Remux" },
+  { value: "BLURAY", label: "BluRay" },
+  { value: "WEB_DL", label: "WEB-DL" },
+  { value: "WEBRIP", label: "WEBRip" },
+  { value: "HDTV", label: "HDTV" },
+  { value: "DVD", label: "DVD" },
+  { value: "TELESYNC", label: "TS" },
+  { value: "CAM", label: "CAM" },
+];
+
+/** The Dolby Vision profiles the TV tells apart. */
+export const DOLBY_VISION_PROFILES: NumberOption[] = [
+  { value: 5, label: "Profile 5" },
+  { value: 7, label: "Profile 7" },
+  { value: 8, label: "Profile 8" },
 ];
 
 /** `StreamLanguage` in the app: the languages a stream's name or flags can be matched against. */
@@ -1167,54 +1208,253 @@ export const STREAM_LANGUAGES: Option[] = [
   { value: "MULTI", label: "Multi audio" },
 ];
 
-/** The ranking fields the website edits, with the TV's defaults. */
+/**
+ * Every field of the TV's `StreamRankingRules`, with its defaults. Lists that
+ * are sets on the TV are arrays here too; their order is kept but means
+ * nothing. Fields a newer TV adds are carried through untouched.
+ */
 export type RankingRules = {
+  // Prefer
   preferredResolution: string;
-  maxResolution: string;
   preferredCodecs: string[];
-  preferHdr: boolean;
-  excludeDolbyVision: boolean;
-  excludeCamAndTelesync: boolean;
-  preferCachedDebrid: boolean;
-  maxSizeGb: number | null;
+  preferredAudio: string[];
   preferredLanguages: string[];
+  preferHdr: boolean;
+  preferCachedDebrid: boolean;
+  preferOwnLibrary: boolean;
   preferredKeywords: string[];
+  preferredReleaseGroups: string[];
+  preferredAddons: string[];
+  /** Larger streams are still allowed but rank lower; null means no preference. */
+  preferredMaxSizeGb: number | null;
+  // Require
+  maxResolution: string;
+  minResolution: string;
+  requiredLanguages: string[];
+  maxSizeGb: number | null;
+  minSizeGb: number | null;
+  dropUndecodable: boolean;
+  // Exclude
+  excludedResolutions: string[];
+  excludedSources: string[];
+  excludedCodecs: string[];
+  excludedAudio: string[];
+  excludedLanguages: string[];
   excludedKeywords: string[];
+  excludedReleaseGroups: string[];
+  excludedDolbyVisionProfiles: number[];
+  excludeDolbyVision: boolean;
+  excludeHdr: boolean;
+  excludeCamAndTelesync: boolean;
+  exclude3d: boolean;
+  // Limits
+  maxPerResolution: number;
+  maxPerSource: number;
+  maxResults: number;
   [key: string]: unknown;
 };
 
 export const DEFAULT_RANKING_RULES: RankingRules = {
   preferredResolution: "UHD_2160",
-  maxResolution: "UHD_2160",
   preferredCodecs: [],
-  preferHdr: true,
-  excludeDolbyVision: false,
-  excludeCamAndTelesync: true,
-  preferCachedDebrid: true,
-  maxSizeGb: null,
+  preferredAudio: [],
   preferredLanguages: [],
+  preferHdr: true,
+  preferCachedDebrid: true,
+  preferOwnLibrary: true,
   preferredKeywords: [],
+  preferredReleaseGroups: [],
+  preferredAddons: [],
+  preferredMaxSizeGb: null,
+  maxResolution: "UHD_2160",
+  minResolution: ANY_RESOLUTION,
+  requiredLanguages: [],
+  maxSizeGb: null,
+  minSizeGb: null,
+  dropUndecodable: true,
+  excludedResolutions: [],
+  excludedSources: [],
+  excludedCodecs: [],
+  excludedAudio: [],
+  excludedLanguages: [],
   excludedKeywords: [],
+  excludedReleaseGroups: [],
+  excludedDolbyVisionProfiles: [],
+  excludeDolbyVision: false,
+  excludeHdr: false,
+  excludeCamAndTelesync: true,
+  exclude3d: true,
+  maxPerResolution: 0,
+  maxPerSource: 0,
+  maxResults: 0,
 };
 
-/** The rules the document holds, over the TV's defaults; unknown fields are kept. */
+type RankingFieldKind = "enum" | "enumList" | "stringList" | "intList" | "boolean" | "size" | "count";
+
+/** How each field is typed, and the values an enum field may hold on the TV. */
+const RANKING_FIELD_KINDS: Record<keyof typeof DEFAULT_RANKING_RULES & string, { kind: RankingFieldKind; values?: readonly (string | number)[] }> = (() => {
+  const values = (options: { value: string | number }[]) => options.map((option) => option.value);
+  const resolutions = [...values(STREAM_RESOLUTIONS), ANY_RESOLUTION];
+  return {
+    preferredResolution: { kind: "enum", values: resolutions },
+    preferredCodecs: { kind: "enumList", values: values(VIDEO_CODECS) },
+    preferredAudio: { kind: "enumList", values: values(AUDIO_FORMATS) },
+    preferredLanguages: { kind: "enumList", values: values(STREAM_LANGUAGES) },
+    preferHdr: { kind: "boolean" },
+    preferCachedDebrid: { kind: "boolean" },
+    preferOwnLibrary: { kind: "boolean" },
+    preferredKeywords: { kind: "stringList" },
+    preferredReleaseGroups: { kind: "stringList" },
+    preferredAddons: { kind: "stringList" },
+    preferredMaxSizeGb: { kind: "size" },
+    maxResolution: { kind: "enum", values: resolutions },
+    minResolution: { kind: "enum", values: resolutions },
+    requiredLanguages: { kind: "enumList", values: values(STREAM_LANGUAGES) },
+    maxSizeGb: { kind: "size" },
+    minSizeGb: { kind: "size" },
+    dropUndecodable: { kind: "boolean" },
+    excludedResolutions: { kind: "enumList", values: resolutions },
+    excludedSources: { kind: "enumList", values: [...values(RELEASE_SOURCES), "UNKNOWN"] },
+    excludedCodecs: { kind: "enumList", values: [...values(VIDEO_CODECS), "UNKNOWN"] },
+    excludedAudio: { kind: "enumList", values: values(AUDIO_FORMATS) },
+    excludedLanguages: { kind: "enumList", values: values(STREAM_LANGUAGES) },
+    excludedKeywords: { kind: "stringList" },
+    excludedReleaseGroups: { kind: "stringList" },
+    excludedDolbyVisionProfiles: { kind: "intList" },
+    excludeDolbyVision: { kind: "boolean" },
+    excludeHdr: { kind: "boolean" },
+    excludeCamAndTelesync: { kind: "boolean" },
+    exclude3d: { kind: "boolean" },
+    maxPerResolution: { kind: "count" },
+    maxPerSource: { kind: "count" },
+    maxResults: { kind: "count" },
+  };
+})();
+
+/** The fields of `RankingRules` the TV defines, in the order above. */
+export const RANKING_RULE_FIELDS = Object.keys(DEFAULT_RANKING_RULES) as (keyof typeof DEFAULT_RANKING_RULES & string)[];
+
+/**
+ * One field's value in the type the TV decodes, or undefined when it isn't
+ * one. With `knownOnly`, enum values this build doesn't list are dropped too
+ * (an import: the TV would refuse the whole object over one); without it they
+ * are kept, since a newer TV may know them.
+ */
+const sanitizeRankingField = (key: string, value: unknown, knownOnly: boolean): unknown => {
+  const spec = RANKING_FIELD_KINDS[key as keyof typeof RANKING_FIELD_KINDS];
+  // A field this build doesn't know: kept on the stored document (a newer TV's), left out of an import.
+  if (!spec) return knownOnly ? undefined : value;
+  const known = (entry: unknown) => !knownOnly || spec.values === undefined || spec.values.includes(entry as string);
+  switch (spec.kind) {
+    case "enum":
+      return typeof value === "string" && known(value) ? value : undefined;
+    case "enumList":
+    case "stringList": {
+      if (!Array.isArray(value)) return undefined;
+      const strings = value.filter((entry): entry is string => typeof entry === "string");
+      const cleaned = spec.kind === "stringList" ? strings.map((entry) => entry.trim()).filter(Boolean) : strings.filter(known);
+      return [...new Set(cleaned)];
+    }
+    case "intList":
+      return Array.isArray(value)
+        ? [...new Set(value.filter((entry): entry is number => typeof entry === "number" && Number.isInteger(entry)))]
+        : undefined;
+    case "boolean":
+      return typeof value === "boolean" ? value : undefined;
+    case "size":
+      if (value === null) return null;
+      return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+    case "count":
+      return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
+  }
+};
+
+const rulesFrom = (parsed: Record<string, unknown>, knownOnly: boolean): RankingRules => {
+  const rules: RankingRules = { ...DEFAULT_RANKING_RULES };
+  for (const [key, value] of Object.entries(parsed)) {
+    const clean = sanitizeRankingField(key, value, knownOnly);
+    if (clean !== undefined) rules[key] = clean;
+  }
+  return rules;
+};
+
+/**
+ * The rules the document holds, over the TV's defaults. A field of the wrong
+ * type reads as its default (the TV would refuse it); unknown fields, and
+ * values a newer TV may have added to a list, are kept.
+ */
 export const readRankingRules = (document: TvSettingsDocument): RankingRules => {
   const raw = readTvValue(document, PLAYER_FEATURE, RANKING_RULES_KEY);
   if (typeof raw !== "string") return { ...DEFAULT_RANKING_RULES };
   try {
     const parsed: unknown = JSON.parse(raw);
-    return isRecord(parsed) ? { ...DEFAULT_RANKING_RULES, ...parsed } : { ...DEFAULT_RANKING_RULES };
+    return isRecord(parsed) ? rulesFrom(parsed, false) : { ...DEFAULT_RANKING_RULES };
   } catch {
     return { ...DEFAULT_RANKING_RULES };
   }
 };
 
-export const withRankingRules = (document: TvSettingsDocument, rules: RankingRules): TvSettingsDocument => {
-  // `maxSizeGb: null` is the TV's default and its "no cap"; leaving it out says
-  // the same thing in the form the TV writes.
-  const { maxSizeGb, ...rest } = rules;
-  const stored = maxSizeGb === null ? rest : { ...rest, maxSizeGb };
-  return withTvValue(document, PLAYER_FEATURE, RANKING_RULES_KEY, { type: "string", value: JSON.stringify(stored) });
+const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The rules as the TV stores them: fields at their default left out (the TV
+ * serializes with `encodeDefaults = false`), so a save from here changes only
+ * what was changed, and a field-level merge sees nothing else move.
+ */
+export const storedRankingRules = (rules: RankingRules): Record<string, unknown> => {
+  const stored: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rules)) {
+    if (value === undefined) continue;
+    if (key in DEFAULT_RANKING_RULES && sameJson(value, DEFAULT_RANKING_RULES[key])) continue;
+    stored[key] = value;
+  }
+  return stored;
+};
+
+export const withRankingRules = (document: TvSettingsDocument, rules: RankingRules): TvSettingsDocument =>
+  withTvValue(document, PLAYER_FEATURE, RANKING_RULES_KEY, { type: "string", value: JSON.stringify(storedRankingRules(rules)) });
+
+/** The rules as a JSON file to keep or move: only what differs from the defaults. */
+export const exportRankingRules = (rules: RankingRules): string => `${JSON.stringify(storedRankingRules(rules), null, 2)}\n`;
+
+export type RankingRulesImport = { ok: true; rules: RankingRules; ignored: string[] } | { ok: false; error: string };
+
+/**
+ * Rules from an exported file (or the TV's stored string). Fields are checked
+ * against the TV's types and values; anything the TV couldn't read is left
+ * out and named in `ignored`, so one bad value can't make the TV fall back to
+ * its defaults for everything.
+ */
+export const importRankingRules = (text: string): RankingRulesImport => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "That isn't JSON." };
+  }
+  // Also accept the stored form: a JSON string holding the object.
+  if (typeof parsed === "string") {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return { ok: false, error: "That isn't a set of ranking rules." };
+    }
+  }
+  if (!isRecord(parsed)) return { ok: false, error: "That isn't a set of ranking rules (expected a JSON object)." };
+  // `ignored`: fields dropped or cleaned up. `usable`: known fields with something left to keep.
+  const ignored: string[] = [];
+  let usable = 0;
+  for (const [key, value] of Object.entries(parsed)) {
+    const clean = sanitizeRankingField(key, value, true);
+    // A list that only held values the TV doesn't know has nothing left to keep; an empty one sent as such does.
+    const emptiedList = Array.isArray(value) && value.length > 0 && Array.isArray(clean) && clean.length === 0;
+    if (clean !== undefined && !emptiedList) usable++;
+    if (clean === undefined || !sameJson(clean, value)) ignored.push(key);
+  }
+  if (Object.keys(parsed).length > 0 && usable === 0) {
+    return { ok: false, error: "None of those fields are ranking rules this TV knows." };
+  }
+  return { ok: true, rules: rulesFrom(parsed, true), ignored };
 };
 
 // ─── MDBList ratings ───

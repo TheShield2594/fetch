@@ -27,6 +27,7 @@ describe("PairPage", () => {
     await waitFor(() => expect(api.confirmPairing).toHaveBeenCalledWith("WXYZ-2345", undefined));
     expect(await screen.findByText("TV is signed in.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to TV" })).toHaveAttribute("href", "/tv");
+    expect(screen.getByRole("link", { name: "Set it up step by step" })).toHaveAttribute("href", "/tv/setup?step=pair");
   });
 
   it("asks for the code when the link brought none, and says to check it when it did", () => {

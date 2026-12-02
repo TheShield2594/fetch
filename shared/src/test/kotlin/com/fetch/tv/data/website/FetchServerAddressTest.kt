@@ -113,4 +113,33 @@ class FetchServerAddressTest {
             FetchServerAddress.confirmUrl("https://fetch.example.com/", "ABCD-1234")
         )
     }
+
+    @Test
+    fun `finds the website beside the API in the standard layouts only`() {
+        assertEquals("https://fetch.example.com/", FetchServerAddress.conventionalWebUrl("https://fetch.example.com/api"))
+        assertEquals("https://example.com/fetch/", FetchServerAddress.conventionalWebUrl("https://example.com/fetch/api/"))
+        assertEquals("http://192.168.1.25:7002/", FetchServerAddress.conventionalWebUrl("http://192.168.1.25:7000"))
+        assertEquals("https://example.com/team%2Fblue/", FetchServerAddress.conventionalWebUrl("https://example.com/team%2Fblue/api"))
+        assertEquals("https://example.com/team//", FetchServerAddress.conventionalWebUrl("https://example.com/team//api"))
+        assertNull(FetchServerAddress.conventionalWebUrl("http://192.168.1.25:8080"))
+        assertNull(FetchServerAddress.conventionalWebUrl("https://api.example.com"))
+        assertNull(FetchServerAddress.conventionalWebUrl("not a url"))
+    }
+
+    @Test
+    fun `links to the website's stream settings`() {
+        assertEquals(
+            "https://fetch.example.com/tv?section=tv-streams",
+            FetchServerAddress.streamSettingsUrl("https://fetch.example.com")
+        )
+        // Every segment of the website's prefix stays, empty ones included.
+        assertEquals(
+            "https://example.com/team//tv?section=tv-streams",
+            FetchServerAddress.conventionalWebUrl("https://example.com/team//api")?.let(FetchServerAddress::streamSettingsUrl)
+        )
+        assertEquals(
+            "https://example.com/fetch/tv?section=tv-streams",
+            FetchServerAddress.conventionalWebUrl("https://example.com/fetch/api")?.let(FetchServerAddress::streamSettingsUrl)
+        )
+    }
 }

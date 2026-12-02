@@ -57,6 +57,26 @@ describe("useVersionedDocument", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it("drops work started before the edits were thrown away, but not work started before a save", async () => {
+    const load = vi.fn(async () => ({ doc: { a: 1 }, version: 2 }));
+    const save = vi.fn(async (doc: Doc, version: number) => ({ doc, version: version + 1 }));
+    const { result } = setup(load, save);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const beforeDiscard = result.current.edits;
+    act(() => result.current.change({ a: 2 }));
+    act(() => result.current.discard());
+    act(() => result.current.changeSince(beforeDiscard, (d) => ({ ...d, b: 1 })));
+    expect(result.current.doc).toEqual({ a: 1 });
+    expect(result.current.dirty).toBe(false);
+
+    const beforeSave = result.current.edits;
+    act(() => result.current.change({ a: 3 }));
+    await act(() => result.current.save());
+    act(() => result.current.changeSince(beforeSave, (d) => ({ ...d, b: 1 })));
+    expect(result.current.doc).toEqual({ a: 3, b: 1 });
+  });
+
   it("merges and retries on a 412, then asks only about keys changed on both sides", async () => {
     const load = vi
       .fn<() => Promise<VersionedDocument<Doc>>>()
@@ -84,6 +104,33 @@ describe("useVersionedDocument", () => {
     expect(save.mock.calls[2]).toEqual([{ a: 9, b: 2, tv: true }, 3]);
     expect(result.current.conflict).toBeNull();
     expect(result.current.version).toBe(4);
+  });
+
+  it("asks again, naming them, when edits made while it asked clash too", async () => {
+    const load = vi
+      .fn<() => Promise<VersionedDocument<Doc>>>()
+      .mockResolvedValueOnce({ doc: { a: 1, b: 1 }, version: 1 })
+      .mockResolvedValueOnce({ doc: { a: 9, b: 9 }, version: 2 });
+    const save = vi
+      .fn<(doc: Doc, version: number) => Promise<VersionedDocument<Doc>>>()
+      .mockRejectedValueOnce(conflictError())
+      .mockImplementation(async (doc, version) => ({ doc, version: version + 1 }));
+    const { result } = setup(load, save);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.change({ a: 5, b: 1 }));
+    await act(() => result.current.save());
+    expect(result.current.conflict).toEqual({ labels: ["a"] });
+
+    // While the question is up, `b` is edited too, which the other device also changed.
+    act(() => result.current.change((d) => ({ ...d, b: 5 })));
+    await act(() => result.current.resolveConflict("mine"));
+    expect(result.current.conflict).toEqual({ labels: ["a", "b"] });
+    expect(save).toHaveBeenCalledTimes(1);
+
+    await act(() => result.current.resolveConflict("mine"));
+    expect(save.mock.calls[1]).toEqual([{ a: 5, b: 5 }, 2]);
+    expect(result.current.conflict).toBeNull();
   });
 
   it("gives up, keeping the edits, when every retry meets yet another save", async () => {

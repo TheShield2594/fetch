@@ -2303,4 +2303,8 @@
     <string name="playback_adaptive_video_cap">Omejitev kakovosti pretakanja</string>
     <string name="playback_adaptive_video_cap_sub">Največja velikost slike, ki jo Samodejno uporabi za prilagodljive tokove (TV v živo, prekodiranja strežnika, povezave HLS in DASH). Samo ExoPlayer. Nižja porabi manj podatkov. Kakovost, izbrana v predvajalniku, še vedno velja.</string>
     <string name="playback_adaptive_video_cap_none">Brez omejitve</string>
+    <string name="stream_badge_qr_instruction_website">Skenirajte to kodo za upravljanje paketov značk in razvrščanja pretokov na spletnem mestu Fetch. Spremembe pridejo na ta TV ob naslednji sinhronizaciji.</string>
+    <string name="stream_badge_qr_use_this_tv">Raje uporabi stran tega TV-ja</string>
+    <string name="phone_web_card_on_website_sub">Na vašem spletnem mestu Fetch, za profil, ki ga tam odprete</string>
+    <string name="phone_web_on_this_tv_instead">Spletno mesto ni dosegljivo? Uporabite strani tega TV-ja:</string>
 </resources>

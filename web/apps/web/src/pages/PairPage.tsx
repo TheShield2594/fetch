@@ -28,7 +28,11 @@ export function PairPage() {
           <p className="text-sm" style={{ color: "var(--text-dim)" }}>
             The TV finishes on its own in a few seconds. You can sign it out at any time from the TV page.
           </p>
-          <Link to="/tv" className="btn-secondary">Go to TV</Link>
+          <div className="flex flex-wrap gap-2">
+            {/* On to the guided setup, which watches for it to check in (#1045). */}
+            <Link to="/tv/setup?step=pair" className="btn-primary">Set it up step by step</Link>
+            <Link to="/tv" className="btn-secondary">Go to TV</Link>
+          </div>
         </div>
       ) : (
         <>

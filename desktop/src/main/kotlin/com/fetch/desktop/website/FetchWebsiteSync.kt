@@ -133,26 +133,40 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         return unlessLocked { client.tvSettings(remote.id, website.profileToken(remote.id)) }
     }
 
+    /** The id of the website profile in [slot]; null when there is none. */
+    suspend fun profileId(slot: Int): String? = website.profileFor(slot)?.id
+
     /**
-     * Writes [settings]' non-null fields into the profile's blob on the website, keeping every
-     * other key (the TV's own and the website's). Read just before, so the version sent is
-     * current; a save that still races another is tried once more on the newer blob. True when
-     * the website took it; false when nothing was written (no website profile in [slot], or it is
-     * locked), so a caller keeping a change pending can keep it.
+     * Writes [settings]' non-null fields that changed here since [base] into the profile's blob
+     * on the website ([SyncSettingsBlob.mergeSharedSettings]), keeping every other key (the TV's
+     * own and the website's) and what the website or a TV changed meanwhile. [base] gives what
+     * the last sync with that website profile agreed on (by its id, so another account's profile
+     * never inherits it); with none, every field given is written, as before. Read just before,
+     * so the version sent is current; a save that still races another is merged again on the
+     * newer blob, once. Returns the base to keep once the website has it, or null when nothing
+     * was written (no website profile in [slot], or it is locked), so a caller keeping a change
+     * pending can keep it.
      */
-    suspend fun pushSharedSettings(slot: Int, settings: RemoteSharedSettings): Boolean {
-        val remote = website.profileFor(slot) ?: return false
+    suspend fun pushSharedSettings(
+        slot: Int,
+        settings: RemoteSharedSettings,
+        base: (profileId: String) -> JsonObject? = { null },
+    ): SharedSettingsPushResult? {
+        val remote = website.profileFor(slot) ?: return null
         val token = website.profileToken(remote.id)
+        val lastSynced = base(remote.id)
         repeat(2) { attempt ->
-            val current = unlessLocked { client.tvSettings(remote.id, token) } ?: return false
+            val current = unlessLocked { client.tvSettings(remote.id, token) } ?: return null
+            val merged = SyncSettingsBlob.mergeSharedSettings(current.settings, settings, lastSynced)
+            if (!merged.changed) return SharedSettingsPushResult(remote.id, merged.base)
             try {
-                client.putTvSettings(remote.id, token, SyncSettingsBlob.withSharedSettings(current.settings, settings), current.version)
-                return true
+                client.putTvSettings(remote.id, token, merged.blob, current.version)
+                return SharedSettingsPushResult(remote.id, merged.base)
             } catch (e: FetchWebsiteException) {
                 if (e.status != 412 || attempt == 1) throw e
             }
         }
-        return false
+        return null
     }
 
     // --- API keys ---
@@ -297,6 +311,9 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
  * and keeps its newer value; [merged]'s base still says what the website holds, so it goes up next.
  */
 data class ProviderKeySyncResult(val profileId: String, val read: Map<String, String>, val merged: com.fetch.tv.data.website.FetchProviderKeys.Merged)
+
+/** What a settings push left: the website profile it was for, and the base to keep for the next push. */
+data class SharedSettingsPushResult(val profileId: String, val base: JsonObject)
 
 /**
  * Translations between the website's profiles, addons and Home rows and the TV's sync shapes

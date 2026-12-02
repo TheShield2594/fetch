@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
 import type { Collection, HomeRow } from "../../api";
-import { mergeCollections, mergeHomeLayout, mergeKeys, mergeOrder, mergeTvSettings, sameValue } from "./merge";
+import { mergeCollections, mergeHomeLayout, mergeKeys, mergeOrder, mergeTvSettings, packName, sameValue } from "./merge";
 
 describe("sameValue", () => {
   it("ignores the order object keys were written in, but not array order", () => {
@@ -119,6 +119,96 @@ describe("mergeTvSettings", () => {
   it("names a key it has no form for by its path", () => {
     const at = (value: string): TvSettingsDocument => ({ ...base, features: { other: { thing: pref(value) } } });
     expect(mergeTvSettings(at("a"), at("b"), at("c")).conflicts).toEqual(["other.thing"]);
+  });
+});
+
+describe("mergeTvSettings: ranking rules and badge packs, field by field", () => {
+  const rules = (value: Record<string, unknown>): TvSettingsDocument => ({
+    features: { player_settings: { stream_ranking_rules: { type: "string", value: JSON.stringify(value) } } },
+  });
+  const ranking = (doc: TvSettingsDocument) =>
+    JSON.parse((doc.features!.player_settings as Record<string, { value: string }>).stream_ranking_rules!.value) as Record<string, unknown>;
+
+  it("keeps a ranking edit from each side when they touch different fields", () => {
+    const base = rules({ maxPerSource: 2 });
+    const { merged, conflicts } = mergeTvSettings(
+      base,
+      rules({ maxPerSource: 2, excludedAudio: ["MP3"] }),
+      rules({ maxPerSource: 2, preferredReleaseGroups: ["FLUX"] })
+    );
+    expect(conflicts).toEqual([]);
+    expect(ranking(merged)).toEqual({ maxPerSource: 2, excludedAudio: ["MP3"], preferredReleaseGroups: ["FLUX"] });
+  });
+
+  it("merges list fields as sets and reports a field both changed", () => {
+    const base = rules({ excludedKeywords: ["HC"], maxResults: 5 });
+    const { merged, conflicts } = mergeTvSettings(
+      base,
+      rules({ excludedKeywords: ["HC", "KORSUB"], maxResults: 10 }),
+      rules({ excludedKeywords: [], maxResults: 20 }),
+      "mine"
+    );
+    expect(conflicts).toEqual(["Best match ranking"]);
+    expect(ranking(merged)).toEqual({ excludedKeywords: ["KORSUB"], maxResults: 10 });
+  });
+
+  it("merges badge packs by address, and drops the key when none are left", () => {
+    const packs = (...imports: Record<string, unknown>[]): TvSettingsDocument => ({
+      features: { stream_badge_settings: { stream_badge_rules: { type: "string", value: JSON.stringify({ imports }) } } },
+    });
+    const a = { sourceUrl: "https://a", filters: [{ name: "A", pattern: "a" }], isActive: true };
+    const b = { sourceUrl: "https://b", filters: [{ name: "B", pattern: "b" }], isActive: false };
+    const aOff = { ...a, filters: [{ name: "A", pattern: "a", isEnabled: false }] };
+    // I turned a badge off; the TV added a pack.
+    const { merged, conflicts } = mergeTvSettings(packs(a), packs(aOff), packs(a, b));
+    expect(conflicts).toEqual([]);
+    const stored = (merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value;
+    expect(JSON.parse(stored)).toEqual({ imports: [aOff, b] });
+
+    // Each side switched off a different badge of a pack whose badges have no ids: both stand.
+    const two = { sourceUrl: "https://a", filters: [{ name: "A", pattern: "a" }, { name: "B", pattern: "b" }], isActive: true };
+    const switched = mergeTvSettings(
+      packs(two),
+      packs({ ...two, filters: [{ name: "A", pattern: "a", isEnabled: false }, { name: "B", pattern: "b" }] }),
+      packs({ ...two, filters: [{ name: "A", pattern: "a" }, { name: "B", pattern: "b", isEnabled: false }] })
+    );
+    expect(switched.conflicts).toEqual([]);
+    const switchedStored = (switched.merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value;
+    expect((JSON.parse(switchedStored) as { imports: { filters: { isEnabled?: boolean }[] }[] }).imports[0]!.filters.map((f) => f.isEnabled)).toEqual([false, false]);
+
+    // Packs added on both sides past the TV's three: one in use, the extra one left out and said so.
+    const c = { sourceUrl: "https://c", filters: [{ name: "C", pattern: "c" }], isActive: true };
+    const d = { sourceUrl: "https://d", filters: [{ name: "D", pattern: "d" }], isActive: true };
+    const capped = mergeTvSettings(packs(a, b), packs(a, b, c), packs(a, b, d));
+    const kept = JSON.parse((capped.merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value) as {
+      imports: { sourceUrl: string; isActive: boolean }[];
+    };
+    expect(kept.imports).toHaveLength(3);
+    expect(kept.imports.filter((pack) => pack.isActive)).toHaveLength(1);
+    // The pack left out is named in the notice, so it can be added again.
+    expect(capped.conflicts.some((label) => /^Stream badges: “[cd]” left out/.test(label))).toBe(true);
+
+    // Packs that differ only in a query get different names, and the query isn't shown.
+    const q = (query: string) => ({ sourceUrl: `https://example.com/badges.json?${query}`, filters: [{ name: query, pattern: query }], isActive: false });
+    const twoDropped = mergeTvSettings(packs(a, b), packs(a, b, q("pack=x&token=s1")), packs(a, b, q("pack=y&token=s2")));
+    const dropLabels = twoDropped.conflicts.filter((label) => label.includes("left out"));
+    expect(new Set(dropLabels).size).toBe(dropLabels.length);
+    expect(dropLabels.join(" ")).not.toContain("token");
+    // Two queries a four-digit hash would have named alike.
+    expect(packName("https://example.com/badges.json?pack=95")).not.toBe(packName("https://example.com/badges.json?pack=530"));
+
+    // One side edited a pack the other removed: the edit stands.
+    const edited = mergeTvSettings(packs(a, b), packs(aOff, b), packs(b));
+    const editedStored = (edited.merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value;
+    expect((JSON.parse(editedStored) as { imports: { sourceUrl: string }[] }).imports.map((pack) => pack.sourceUrl)).toContain("https://a");
+
+    // I removed the only pack while the TV changed nothing in it.
+    const removed = mergeTvSettings(packs(a), { features: { stream_badge_settings: {} } }, packs(a));
+    expect((removed.merged.features?.stream_badge_settings as Record<string, unknown> | undefined)?.stream_badge_rules).toBeUndefined();
+
+    // Both sides changed the packs, and between them took every one out.
+    const emptied = mergeTvSettings(packs(a, b), packs(b), packs(a));
+    expect((emptied.merged.features?.stream_badge_settings as Record<string, unknown> | undefined)?.stream_badge_rules).toBeUndefined();
   });
 });
 

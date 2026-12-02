@@ -139,7 +139,7 @@ describe("TvSettingsForm", () => {
 
   it("takes a file-size limit below 1 GB, and empty as no limit", async () => {
     await renderForm("streams");
-    const limit = screen.getByLabelText("Largest file (GB, empty for no limit)");
+    const limit = screen.getByLabelText("Largest file (GB)");
     await userEvent.type(limit, "0.5");
     expect(limit).toHaveValue(0.5);
     await userEvent.tab();

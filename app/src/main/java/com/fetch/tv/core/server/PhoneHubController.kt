@@ -415,6 +415,9 @@ class PhoneHubController @Inject constructor(
 
     override fun settingsChangeBlocked(): String? = settingsBlocked()?.message
 
+    override fun websiteStreamSettingsUrl(): String? =
+        websiteStore.session.value?.websiteUrl?.let(com.fetch.tv.data.website.FetchServerAddress::streamSettingsUrl)
+
     override suspend fun websiteStatus(): PhoneHubWebsiteStatus {
         val pairing = websitePairing.get()
         return websiteStatusOf(pairing.state.value).copy(

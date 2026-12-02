@@ -2783,4 +2783,8 @@
     <string name="kids_hours">%1$d ώ.</string>
     <string name="kids_hours_minutes">%1$d ώ. %2$d λεπ.</string>
     <string name="custom_theme_low_contrast">Το κείμενο θα διαβαζόταν δύσκολα σε αυτά τα χρώματα. Επιλέξτε χρώματα με πιο κοντινή φωτεινότητα για αποθήκευση.</string>
+    <string name="stream_badge_qr_instruction_website">Σαρώστε αυτόν τον κωδικό για να διαχειριστείτε πακέτα σημάτων και την κατάταξη ροών στον ιστότοπο Fetch σας. Οι αλλαγές φτάνουν σε αυτή την τηλεόραση στον επόμενο συγχρονισμό.</string>
+    <string name="stream_badge_qr_use_this_tv">Χρήση της σελίδας αυτής της τηλεόρασης</string>
+    <string name="phone_web_card_on_website_sub">Στον ιστότοπο Fetch σας, για το προφίλ που ανοίγετε εκεί</string>
+    <string name="phone_web_on_this_tv_instead">Ο ιστότοπος δεν είναι προσβάσιμος; Χρησιμοποιήστε τις σελίδες αυτής της τηλεόρασης:</string>
 </resources>

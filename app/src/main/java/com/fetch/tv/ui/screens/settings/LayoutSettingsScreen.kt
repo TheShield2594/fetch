@@ -131,12 +131,25 @@ fun LayoutSettingsContent(
             QrCodeOverlay(
                 qrBitmap = streamBadgeUiState.qrCodeBitmap,
                 serverUrl = streamBadgeUiState.serverUrl,
-                instruction = stringResource(R.string.stream_badge_qr_instruction),
+                // This TV's page couldn't start from the website's code: say why, keep the
+                // website's code, and leave "Use this TV's page instead" there to try again.
+                instruction = streamBadgeUiState.serverError?.takeIf { streamBadgeUiState.opensWebsite }
+                    ?: stringResource(
+                        if (streamBadgeUiState.opensWebsite) R.string.stream_badge_qr_instruction_website
+                        else R.string.stream_badge_qr_instruction
+                    ),
                 onClose = {
                     restoreFocusTo = streamBadgeConfigureFocusRequester
                     viewModel.stopStreamBadgeQrMode()
                 },
-                qrSize = 168.dp
+                qrSize = 168.dp,
+                secondaryAction = if (streamBadgeUiState.opensWebsite) {
+                    com.fetch.tv.ui.components.StateAction(stringResource(R.string.stream_badge_qr_use_this_tv)) {
+                        viewModel.startStreamBadgeQrMode(useThisTv = true)
+                    }
+                } else {
+                    null
+                }
             )
         }
     }
@@ -202,7 +215,7 @@ private fun LayoutSectionContent(
             onShowFileSizeBadgesChange = viewModel::setShowFileSizeBadges,
             onShowAddonLogoChange = viewModel::setShowAddonLogo,
             onBadgePlacementSelected = viewModel::setStreamBadgePlacement,
-            onConfigureBadges = viewModel::startStreamBadgeQrMode,
+            onConfigureBadges = { viewModel.startStreamBadgeQrMode() },
             configureFocusRequester = streamBadgeConfigureFocusRequester
         )
     }

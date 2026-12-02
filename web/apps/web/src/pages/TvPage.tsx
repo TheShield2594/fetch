@@ -1,6 +1,6 @@
 import { type ReactNode, useContext, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, ListFilter, Palette, Puzzle, SlidersHorizontal } from "lucide-react";
+import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, ListFilter, Palette, Puzzle, SlidersHorizontal, Wand2 } from "lucide-react";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { DevicesSettings } from "../components/settings/DevicesSettings";
 import { HomeLayoutSettings } from "../components/tv/HomeLayoutSettings";
@@ -221,6 +221,33 @@ export function TvPage() {
         className=""
         summary={<p>The Fetch app on your TV: which ones are signed in, and what each profile sees there.</p>}
       />
+
+      {/* The guided way through, for a new TV or computer (#1045): the tiles
+          below are each one part of it, for changing later. */}
+      <section
+        aria-labelledby="tv-setup"
+        className="flex flex-wrap items-center gap-4 rounded-2xl border p-4 sm:p-5"
+        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-11 w-11 flex-none items-center justify-center rounded-2xl"
+          style={{ background: "var(--surface-strong)", color: "rgb(var(--accent-rgb))" }}
+        >
+          <Wand2 size={22} />
+        </span>
+        <div className="min-w-0 flex-1 basis-56">
+          <h2 id="tv-setup" className="text-base font-semibold" style={{ color: "var(--text)" }}>
+            Set up your TV or computer
+          </h2>
+          <p className="mt-0.5 text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+            Pair it, then its sources, metadata keys and look, step by step as on the device.
+          </p>
+        </div>
+        <Link to="/tv/setup" className="btn-primary">
+          Start setup <ChevronRight size={16} />
+        </Link>
+      </section>
 
       <section aria-labelledby="tv-devices" className="space-y-3">
         <h2 id="tv-devices" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Your TVs</h2>

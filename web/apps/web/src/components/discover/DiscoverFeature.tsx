@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { DISPLAY_TITLE } from "../typography";
@@ -5,10 +6,12 @@ import type { TrendingMeta } from "../../api";
 import { Poster } from "../Poster";
 import { metaRun, kindWord } from "../PosterCard";
 import { formatRating } from "../../utils/rating";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { HERO_BACKDROP_SIZES } from "./hero";
 
 /**
- * Discover's lead: one title the viewer has not seen, drawn large.
+ * Discover's lead: a few titles the viewer has not seen, drawn large, one at a
+ * time.
  *
  * It used to be a 300px band across the top of the page holding the show the
  * viewer was already in the middle of — a face cropped at the eyebrows, a
@@ -17,10 +20,14 @@ import { HERO_BACKDROP_SIZES } from "./hero";
  * three-fifths of the screen, so the backdrop is a picture rather than a
  * strip, and the title at the size of the thing it is.
  *
- * The whole card opens the title; the one button on it puts it on the
- * watchlist. Everything on the art is white over a fixed dark scrim — not a
- * theme colour, which on the light theme is a cream that vanishes into a
- * bright still.
+ * One title was one chance (#1083): it now crossfades through the handful the
+ * page hands it, with a dot for each. It holds still while a mouse is over it
+ * or focus is inside it, while the tab is hidden, and — under
+ * prefers-reduced-motion — altogether, leaving the dots and a swipe to move it.
+ *
+ * Each slide opens its title; the one button on it puts it on the watchlist.
+ * Everything on the art is white over a fixed dark scrim — not a theme colour,
+ * which on the light theme is a cream that vanishes into a bright still.
  */
 
 export type FeatureWatchlist = {
@@ -28,22 +35,228 @@ export type FeatureWatchlist = {
   onAdd: () => void;
 };
 
+/** How long each title holds before the next fades in. */
+export const FEATURE_ROTATE_MS = 7000;
+/** The crossfade, as `duration-700` on the slide. */
+const FEATURE_FADE_MS = 700;
+
+/** How far a finger has to travel sideways before it counts as a swipe. */
+const SWIPE_MIN_PX = 40;
+
 // Dark from the floor up and from the reading edge across: the title and the
 // paragraph under it need a floor, and the picture still needs its middle.
 const FEATURE_SCRIM =
   "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.55) 32%, rgba(0,0,0,0) 65%), linear-gradient(to right, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 55%)";
 
+const ON_ART_DIM = "rgba(255,255,255,0.78)";
+
+function subscribeVisibility(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+const readHidden = () => document.visibilityState === "hidden";
+
+/** Whether the tab is in the background, where nobody is watching it turn. */
+function useDocumentHidden(): boolean {
+  return useSyncExternalStore(subscribeVisibility, readHidden, () => false);
+}
+
 export function DiscoverFeature({
+  items,
+  reasonFor,
+  onOpen,
+  watchlistFor,
+}: {
+  /** The titles to rotate through, in order. Chosen once by the page. */
+  items: readonly TrendingMeta[];
+  /** Why this title — "Trending this week". Said above the title. */
+  reasonFor: (item: TrendingMeta) => string;
+  onOpen: (item: TrendingMeta) => void;
+  /** Null when the profile has no watchlist to add to. */
+  watchlistFor: (item: TrendingMeta) => FeatureWatchlist | null;
+}) {
+  const count = items.length;
+  const [active, setActive] = useState(0);
+  // The slide that was showing before `active`, kept opaque underneath while
+  // the new one fades in over it — two half-transparent slides would let the
+  // card's black through and dim the middle of every crossfade.
+  const [previous, setPrevious] = useState<number | null>(null);
+  // Slides whose art has been asked for. Every slide is in the DOM from the
+  // start, but a hidden backdrop still downloads, so each one's art waits until
+  // it is shown or is next in line.
+  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]));
+  const [hovered, setHovered] = useState(false);
+  const [focusedWithin, setFocusedWithin] = useState(false);
+  const hidden = useDocumentHidden();
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+
+  const index = Math.min(active, Math.max(count - 1, 0));
+  const autoAdvance = count > 1 && !reduceMotion;
+  const paused = hovered || focusedWithin || hidden;
+  const upNext = count > 1 ? (index + 1) % count : index;
+
+  const show = useCallback(
+    (target: number) => {
+      if (count === 0) return;
+      const next = ((target % count) + count) % count;
+      if (next === index) return;
+      setPrevious(index);
+      setActive(next);
+      setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+    },
+    [count, index]
+  );
+
+  // Once the fade is over, the outgoing slide goes back to hidden, so showing
+  // it again fades it in rather than cutting to it (its opacity would
+  // otherwise already be 1, and a transition only runs on a change).
+  useEffect(() => {
+    if (previous === null) return;
+    const id = window.setTimeout(() => setPrevious(null), FEATURE_FADE_MS);
+    return () => window.clearTimeout(id);
+  }, [previous, index]);
+
+  // A fresh timer per slide, so a dot or a swipe gives the title it lands on
+  // the full interval rather than whatever was left of the last one's.
+  useEffect(() => {
+    if (!autoAdvance || paused) return;
+    const id = window.setTimeout(() => show(index + 1), FEATURE_ROTATE_MS);
+    return () => window.clearTimeout(id);
+  }, [autoAdvance, paused, index, show]);
+
+  // Hover, focus and swipes are listened for on the element rather than
+  // through props: the card is a region, not a control, and the touch
+  // listeners can be passive — a vertical drag over the card is the page
+  // scrolling, and must never wait on this.
+  const step = useRef((delta: number) => show(index + delta));
+  useEffect(() => {
+    step.current = (delta: number) => show(index + delta);
+  });
+  const sectionRef = useRef<HTMLElement>(null);
+  const hasItems = count > 0;
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    // A mouse only: a tap also sends pointerenter, and nothing would send the
+    // leave until the next tap somewhere else.
+    const onEnter = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") setHovered(true);
+    };
+    const onLeave = () => setHovered(false);
+    const onFocusIn = () => setFocusedWithin(true);
+    const onFocusOut = (e: FocusEvent) => {
+      if (!el.contains(e.relatedTarget as Node | null)) setFocusedWithin(false);
+    };
+    let start: { x: number; y: number } | null = null;
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      start = t ? { x: t.clientX, y: t.clientY } : null;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      const from = start;
+      start = null;
+      const t = e.changedTouches[0];
+      if (!from || !t) return;
+      const dx = t.clientX - from.x;
+      const dy = t.clientY - from.y;
+      // Mostly sideways and far enough: anything else is a scroll or a tap.
+      if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) <= Math.abs(dy)) return;
+      step.current(dx < 0 ? 1 : -1);
+    };
+    el.addEventListener("pointerenter", onEnter);
+    el.addEventListener("pointerleave", onLeave);
+    el.addEventListener("focusin", onFocusIn);
+    el.addEventListener("focusout", onFocusOut);
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchend", onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener("pointerenter", onEnter);
+      el.removeEventListener("pointerleave", onLeave);
+      el.removeEventListener("focusin", onFocusIn);
+      el.removeEventListener("focusout", onFocusOut);
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchend", onTouchEnd);
+    };
+  }, [hasItems]);
+
+  if (count === 0) return null;
+
+  return (
+    <section
+      ref={sectionRef}
+      aria-label="Featured"
+      aria-roledescription={count > 1 ? "carousel" : undefined}
+      // Quiet while it turns by itself; a title picked by hand is announced.
+      aria-live={autoAdvance && !paused ? "off" : "polite"}
+      className="relative isolate grid min-h-[26rem] touch-pan-y overflow-hidden rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)]"
+      style={{ background: "var(--art-placeholder)" }}
+    >
+      {items.map((item, i) => (
+        <FeatureSlide
+          key={item.id}
+          item={item}
+          position={i}
+          count={count}
+          state={i === index ? "active" : i === previous ? "leaving" : "hidden"}
+          showArt={visited.has(i) || i === upNext}
+          reason={reasonFor(item)}
+          onOpen={() => onOpen(item)}
+          watchlist={watchlistFor(item)}
+        />
+      ))}
+
+      {count > 1 && (
+        // Bottom-left under the caption on a phone, where the caption leaves
+        // room for them; the far corner from the reading edge from `sm` up.
+        <div
+          role="group"
+          aria-label="Choose a featured title"
+          className="absolute bottom-3 left-3 z-10 flex items-center sm:bottom-6 sm:left-auto sm:right-6"
+        >
+          {items.map((item, i) => {
+            const current = i === index;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => show(i)}
+                aria-label={`Show ${item.name}, ${i + 1} of ${count}`}
+                aria-current={current ? "true" : undefined}
+                className="group grid h-8 min-w-8 place-items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`block h-1.5 rounded-full transition-[width,opacity] duration-base ease-settle ${
+                    current ? "w-5 opacity-95" : "w-1.5 opacity-50 group-hover:opacity-80"
+                  }`}
+                  style={{ background: "var(--on-art-text)" }}
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function FeatureSlide({
   item,
+  position,
+  count,
+  state,
+  showArt,
   reason,
   onOpen,
   watchlist,
 }: {
   item: TrendingMeta;
-  /** Why this title — "Trending this week". Said above the title. */
+  position: number;
+  count: number;
+  state: "active" | "leaving" | "hidden";
+  showArt: boolean;
   reason: string;
   onOpen: () => void;
-  /** Null when the profile has no watchlist to add to. */
   watchlist: FeatureWatchlist | null;
 }) {
   const art = item.background ?? item.poster;
@@ -51,21 +264,36 @@ export function DiscoverFeature({
   const genres = item.genres?.slice(0, 2).join(", ");
   const rating = item.rating != null && item.rating > 0 ? `TMDB ${formatRating(item.rating)}` : null;
   const meta = metaRun(kindWord(item.type), item.year, genres || null, rating);
+  const isActive = state === "active";
+  const titleId = `discover-feature-title-${position}`;
 
   return (
-    <section
-      aria-labelledby="discover-feature-title"
-      className="card-pressable relative isolate flex min-h-[26rem] flex-col justify-end overflow-hidden rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)]"
-      style={{ background: "var(--art-placeholder)" }}
+    // Every slide sits in the one grid cell, so the card is as tall as its
+    // tallest caption and the slides stack without leaving the flow. Only the
+    // incoming slide eases — it fades in over the outgoing one, which stays
+    // opaque beneath it — and the reduced-motion rule in index.css collapses
+    // that fade to a cut.
+    <div
+      role={count > 1 ? "group" : undefined}
+      aria-roledescription={count > 1 ? "slide" : undefined}
+      aria-labelledby={titleId}
+      aria-hidden={isActive ? undefined : true}
+      inert={!isActive}
+      className={`card-pressable relative col-start-1 row-start-1 flex flex-col justify-end ${
+        isActive ? "transition-opacity duration-700 ease-in-out" : ""
+      }`}
+      style={{ opacity: state === "hidden" ? 0 : 1, zIndex: isActive ? 2 : state === "leaving" ? 1 : 0 }}
     >
-      <Poster
-        src={art}
-        alt=""
-        variant={isBackdrop ? "backdrop" : "poster"}
-        eager
-        sizes={HERO_BACKDROP_SIZES}
-        className="absolute inset-0 h-full w-full"
-      />
+      {showArt && (
+        <Poster
+          src={art}
+          alt=""
+          variant={isBackdrop ? "backdrop" : "poster"}
+          eager={position === 0}
+          sizes={HERO_BACKDROP_SIZES}
+          className="absolute inset-0 h-full w-full"
+        />
+      )}
       <div aria-hidden="true" className="absolute inset-0" style={{ background: FEATURE_SCRIM }} />
       {/* The card's open target, under the caption. The caption is
           pointer-events-none above it and the watchlist button opts back in,
@@ -76,24 +304,25 @@ export function DiscoverFeature({
         aria-label={`Open details for ${item.name}`}
         className="card-hit absolute inset-0 h-full w-full rounded-3xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
       />
-      <div className="pointer-events-none relative z-10 max-w-2xl p-5 sm:p-8">
-        <p className="eyebrow" style={{ color: "rgba(255,255,255,0.78)" }}>
+      {/* Room at the foot for the dots on a phone, which sit under the caption there. */}
+      <div className={`pointer-events-none relative z-10 max-w-2xl p-5 sm:p-8 ${count > 1 ? "pb-12" : ""}`}>
+        <p className="eyebrow" style={{ color: ON_ART_DIM }}>
           {reason}
         </p>
-        <h2
-          id="discover-feature-title"
-          className={`mt-1.5 text-white ${DISPLAY_TITLE}`}
-        >
+        <h2 id={titleId} className={`mt-1.5 text-white ${DISPLAY_TITLE}`}>
           {item.name}
         </h2>
         {meta && (
-          <p className="meta-row mt-2" style={{ color: "rgba(255,255,255,0.78)" }}>
+          <p className="meta-row mt-2" style={{ color: ON_ART_DIM }}>
             {meta}
           </p>
         )}
+        {/* Not below `sm`: on a phone the title, the facts and the button are
+            what fit over the art, and three clamped lines pushed the card past
+            most of the first screen. */}
         {item.description && (
           <p
-            className="mt-3 line-clamp-3 max-w-xl text-callout leading-relaxed"
+            className="mt-3 hidden max-w-xl text-callout leading-relaxed sm:line-clamp-3"
             style={{ color: "rgba(255,255,255,0.86)" }}
           >
             {item.description}
@@ -120,6 +349,6 @@ export function DiscoverFeature({
           </button>
         )}
       </div>
-    </section>
+    </div>
   );
 }

@@ -2403,4 +2403,8 @@
     <string name="playback_adaptive_video_cap">ஸ்ட்ரீமிங் தர வரம்பு</string>
     <string name="playback_adaptive_video_cap_sub">தகவமைப்பு ஸ்ட்ரீம்களுக்கு (நேரலை டிவி, சர்வர் டிரான்ஸ்கோடுகள், HLS மற்றும் DASH இணைப்புகள்) தானியங்கு பயன்படுத்தும் அதிகபட்ச படஅளவு. ExoPlayer மட்டும். குறைவானது குறைந்த தரவைப் பயன்படுத்தும். பிளேயரில் தேர்ந்தெடுத்த தரம் அப்படியே பொருந்தும்.</string>
     <string name="playback_adaptive_video_cap_none">வரம்பு இல்லை</string>
+    <string name="stream_badge_qr_instruction_website">உங்கள் Fetch இணையதளத்தில் பேட்ஜ் தொகுப்புகளையும் ஸ்ட்ரீம் தரவரிசையையும் நிர்வகிக்க இந்தக் குறியீட்டை ஸ்கேன் செய்யவும். மாற்றங்கள் அடுத்த ஒத்திசைவில் இந்த டிவிக்கு வரும்.</string>
+    <string name="stream_badge_qr_use_this_tv">இதற்குப் பதிலாக இந்த டிவியின் பக்கத்தைப் பயன்படுத்து</string>
+    <string name="phone_web_card_on_website_sub">உங்கள் Fetch இணையதளத்தில், அங்கே நீங்கள் திறக்கும் சுயவிவரத்திற்கு</string>
+    <string name="phone_web_on_this_tv_instead">இணையதளத்தை அடைய முடியவில்லையா? இந்த டிவியின் சொந்தப் பக்கங்களைப் பயன்படுத்தவும்:</string>
 </resources>

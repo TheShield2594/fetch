@@ -33,6 +33,7 @@ export const loadProfilePage = () => import("../pages/ProfilePage");
 export const loadPairPage = () => import("../pages/PairPage");
 export const loadLinkPage = () => import("../pages/LinkPage");
 export const loadTvPage = () => import("../pages/TvPage");
+export const loadTvSetupPage = () => import("../pages/TvSetupPage");
 export const loadNotFoundPage = () => import("../pages/NotFoundPage");
 export const loadProfileSwitcher = () => import("../pages/ProfileSwitcher");
 export const loadSetupWizard = () => import("../pages/SetupWizard");
@@ -139,6 +140,7 @@ const ROUTE_LOADERS: Record<string, Loader> = {
   "/settings": loadSettingsPage,
   "/profile": loadProfilePage,
   "/tv": loadTvPage,
+  "/tv/setup": loadTvSetupPage,
 };
 
 const started = new Set<Loader>();

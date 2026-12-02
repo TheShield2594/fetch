@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SetupWizard, WIZARD_STEPS, previousStep } from "./SetupWizard";
+import { SetupWizard, TV_SETUP_AFTER_WIZARD, WIZARD_STEPS, previousStep } from "./SetupWizard";
 import { ApiError } from "../api/client";
 import { readSetupProgress, shouldResumeSetup } from "../utils/setupProgress";
 
@@ -341,6 +341,25 @@ describe("SetupWizard, first run", () => {
 
     expect(await screen.findByText("Living room is signed in.")).toBeInTheDocument();
     expect(confirmPairing).toHaveBeenCalledWith("ABCD-EFGH", undefined);
+  });
+
+  // #1045: pairing is only the first of the TV's steps; the rest are offered next.
+  it("hands a paired TV on to the guided TV setup", async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    render(<SetupWizard onComplete={onComplete} />);
+    await createAdmin(user);
+    await nameProfile(user);
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+
+    expect(screen.queryByRole("button", { name: /set up its sources and look/i })).toBeNull();
+    await user.type(await screen.findByLabelText("Code on the TV"), "abcdefgh");
+    await user.click(screen.getByRole("button", { name: /sign in tv/i }));
+    await user.click(await screen.findByRole("button", { name: /set up its sources and look/i }));
+
+    expect(onComplete).toHaveBeenCalledWith(TV_SETUP_AFTER_WIZARD);
+    expect(TV_SETUP_AFTER_WIZARD).toBe("/tv/setup?step=sources");
   });
 });
 

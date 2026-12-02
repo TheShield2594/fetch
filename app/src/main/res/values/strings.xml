@@ -1271,6 +1271,8 @@
     <string name="settings_fusion_badge_group_title">Group %1$d</string>
     <string name="settings_fusion_badge_other_group_title">Other Fusion badges</string>
     <string name="stream_badge_qr_instruction">Scan this QR code on your phone to manage Fusion badge URLs.</string>
+    <string name="stream_badge_qr_instruction_website">Scan this code to manage badge packs and stream ranking on your Fetch website. Changes reach this TV on its next sync.</string>
+    <string name="stream_badge_qr_use_this_tv">Use this TV\'s page instead</string>
     <string name="streams_size">SIZE %1$s</string>
     <string name="action_import">Import</string>
     <string name="action_delete">Delete</string>

@@ -2641,4 +2641,8 @@
     <string name="kids_hours">%1$d ч</string>
     <string name="kids_hours_minutes">%1$d ч %2$d мин</string>
     <string name="custom_theme_low_contrast">Текст на этих цветах будет трудно читать. Чтобы сохранить, выберите цвета с более близкой яркостью.</string>
+    <string name="stream_badge_qr_instruction_website">Отсканируйте этот код, чтобы управлять наборами значков и ранжированием потоков на вашем сайте Fetch. Изменения дойдут до этого телевизора при следующей синхронизации.</string>
+    <string name="stream_badge_qr_use_this_tv">Использовать страницу этого телевизора</string>
+    <string name="phone_web_card_on_website_sub">На вашем сайте Fetch, для профиля, который вы там откроете</string>
+    <string name="phone_web_on_this_tv_instead">Сайт недоступен? Используйте страницы этого телевизора:</string>
 </resources>

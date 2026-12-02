@@ -56,6 +56,18 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
   const versionRef = useRef(version);
   /** Bumped whenever the document is replaced from the server, for fields that keep their own text. */
   const [loadedAt, setLoadedAt] = useState(0);
+  /**
+   * Bumped whenever unsaved edits are thrown away (a reload, a discard,
+   * another profile), so work started before that (an import still
+   * downloading) can't bring them back: see `changeSince`. A save doesn't
+   * bump it, so such work still lands on the saved document.
+   */
+  const [edits, setEdits] = useState(0);
+  const editsRef = useRef(0);
+  const dropEdits = useCallback(() => {
+    editsRef.current += 1;
+    setEdits(editsRef.current);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -106,6 +118,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
     };
   }, [enabled, resetKey, reloadToken, settle]);
 
+  useEffect(dropEdits, [resetKey, dropEdits]);
+
   /** Back to what is stored now, from the server: drops unsaved edits. */
   const reload = useCallback(() => {
     setLoading(true);
@@ -113,7 +127,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
     setPending(null);
     setSaveError(null);
     setReloadToken((n) => n + 1);
-  }, []);
+    dropEdits();
+  }, [dropEdits]);
 
   /** Back to what was loaded, without asking the server. */
   const discard = useCallback(() => {
@@ -121,7 +136,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
     setSaveError(null);
     setDoc(baseRef.current);
     setLoadedAt((n) => n + 1);
-  }, [setDoc]);
+    dropEdits();
+  }, [setDoc, dropEdits]);
 
   const change = useCallback(
     (next: T | ((current: T) => T)) => {
@@ -129,6 +145,14 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
       setSaved(false);
     },
     [setDoc]
+  );
+
+  /** `change`, unless the edits made since `since` (an `edits` value) were thrown away. */
+  const changeSince = useCallback(
+    (since: number, next: T | ((current: T) => T)) => {
+      if (since === editsRef.current) change(next);
+    },
+    [change]
   );
 
   const save = useCallback(async () => {
@@ -180,8 +204,14 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
   const resolveConflict = useCallback(
     async (prefer: MergePrefer) => {
       if (!pending) return;
-      // Edits made while the question was up count as this person's too.
-      const { merged } = opts.current.merge(pending.base, docRef.current, pending.theirs, prefer);
+      // Edits made while the question was up count as this person's too, and
+      // can clash with the other device in ways the question didn't name: then
+      // it is asked again, naming them, rather than settled unseen.
+      const { merged, conflicts } = opts.current.merge(pending.base, docRef.current, pending.theirs, prefer);
+      if (conflicts.some((label) => !pending.labels.includes(label))) {
+        setPending({ ...pending, labels: conflicts });
+        return;
+      }
       setPending(null);
       settle(pending.theirs, pending.version, merged);
       await save();
@@ -193,6 +223,7 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
     doc,
     version,
     loadedAt,
+    edits,
     loading,
     loadError,
     saving,
@@ -201,6 +232,7 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
     dirty: !sameValue(doc, base),
     conflict: pending ? ({ labels: pending.labels } satisfies VersionedDocumentConflict) : null,
     change,
+    changeSince,
     save,
     reload,
     discard,

@@ -56,6 +56,9 @@ export type HomeLayout = { rows: HomeRow[]; version: number; updatedAt: string |
 
 export type TvSettings = { settings: TvSettingsDocument; version: number; updatedAt: string | null };
 
+/** Which of a profile's device API keys are set. `readable: false`: stored, but the server can't decrypt them. */
+export type ProviderKeyNames = { names: string[]; readable: boolean; version: number; updatedAt: string | null };
+
 export type SyncOverviewProfile = {
   id: string;
   name: string;
@@ -157,6 +160,19 @@ export const tvApi = {
       method: "PUT",
       headers: ifMatch(version),
       body: JSON.stringify({ settings }),
+    });
+  },
+
+  // API keys for the profile's devices: write-only from here, so only the
+  // names that are set ever come back.
+  getProviderKeyNames(profileId: string) {
+    return request<ProviderKeyNames>(profilePath(profileId, "provider-keys/names"));
+  },
+  /** Sets or removes single keys; the rest stay as a device last saved them. */
+  updateProviderKeys(profileId: string, change: { set?: Record<string, string>; remove?: string[] }) {
+    return request<ProviderKeyNames>(profilePath(profileId, "provider-keys"), {
+      method: "PATCH",
+      body: JSON.stringify(change),
     });
   },
 };

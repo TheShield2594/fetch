@@ -115,11 +115,29 @@ class PhoneHubWebPage(private val resources: Resources) {
         </body></html>
     """.trimIndent()
 
-    fun landing(sections: Set<String>): String {
-        val extra = buildString {
-            if (PhoneHubServer.SECTION_BADGES in sections) {
-                append(card("/${PhoneHubServer.SECTION_BADGES}/", R.string.phone_web_card_badges, R.string.phone_web_card_badges_sub))
+    /**
+     * The hub's front page. With [websiteStreams] (the paired website's Streams page), Stream
+     * ranking and Stream badges open the website, where every rule and badge pack can be edited
+     * and the change reaches all this profile's devices (#1036); this TV's own pages stay one
+     * link below, for when the website can't be reached.
+     */
+    fun landing(sections: Set<String>, websiteStreams: String? = null): String {
+        val hasBadges = PhoneHubServer.SECTION_BADGES in sections
+        val localBadges = "/${PhoneHubServer.SECTION_BADGES}/"
+        val streamCards = if (websiteStreams != null) {
+            val href = escapeHtml(websiteStreams)
+            buildString {
+                append(externalCard(href, R.string.phone_web_card_ranking, R.string.phone_web_card_on_website_sub))
+                if (hasBadges) append(externalCard(href, R.string.phone_web_card_badges, R.string.phone_web_card_on_website_sub))
+                append("""<p class="hint">${h(R.string.phone_web_on_this_tv_instead)} <a href="/ranking">${h(R.string.phone_web_card_ranking)}</a>""")
+                if (hasBadges) append(""" &middot; <a href="$localBadges">${h(R.string.phone_web_card_badges)}</a>""")
+                append("</p>")
             }
+        } else {
+            card("/ranking", R.string.phone_web_card_ranking, R.string.phone_web_card_ranking_sub) +
+                (if (hasBadges) card(localBadges, R.string.phone_web_card_badges, R.string.phone_web_card_badges_sub) else "")
+        }
+        val extra = buildString {
             if (PhoneHubServer.SECTION_POSTERS in sections) {
                 append(card("/${PhoneHubServer.SECTION_POSTERS}/", R.string.phone_web_card_posters, R.string.phone_web_card_posters_sub))
             }
@@ -133,7 +151,7 @@ class PhoneHubWebPage(private val resources: Resources) {
                 ${card("/addons", R.string.phone_web_card_addons, R.string.phone_web_card_addons_sub)}
                 ${card("/accounts", R.string.phone_web_card_accounts, R.string.phone_web_card_accounts_sub)}
                 ${card("/website", R.string.phone_web_card_website, R.string.phone_web_card_website_sub)}
-                ${card("/ranking", R.string.phone_web_card_ranking, R.string.phone_web_card_ranking_sub)}
+                $streamCards
                 ${card("/profiles", R.string.phone_web_card_profiles, R.string.phone_web_card_profiles_sub)}
                 ${card("/backup", R.string.phone_web_card_backup, R.string.phone_web_card_backup_sub)}
                 $extra
@@ -142,6 +160,10 @@ class PhoneHubWebPage(private val resources: Resources) {
             """
         )
     }
+
+    /** A card that opens [href] (already escaped) on another site, in a new tab. */
+    private fun externalCard(href: String, @StringRes title: Int, @StringRes subtitle: Int) =
+        """<a class="card" href="$href" target="_blank" rel="noopener">${h(title)}<span>${h(subtitle)}</span></a>"""
 
     private fun card(href: String, @StringRes title: Int, @StringRes subtitle: Int) =
         """<a class="card" href="$href">${h(title)}<span>${h(subtitle)}</span></a>"""

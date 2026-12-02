@@ -141,6 +141,12 @@ interface PhoneHubActions {
     suspend fun websiteStatus(): PhoneHubWebsiteStatus = PhoneHubWebsiteStatus(state = "idle")
 
     /**
+     * The paired website's page for stream ranking and badges, or null when this TV isn't paired
+     * or the website's address isn't known: the hub then links its own pages only (#1036).
+     */
+    fun websiteStreamSettingsUrl(): String? = null
+
+    /**
      * Starts signing the TV in to the Fetch website at [address] (the website's or its API's)
      * and returns once there is a code to confirm, or a reason there isn't.
      */
@@ -192,7 +198,7 @@ class PhoneHubServer(
     private fun pages() = PhoneHubWebPage(resources())
 
     private fun route(session: IHTTPSession, uri: String): Response = when {
-        session.method == Method.GET && uri == "/" -> html(pages().landing(sections.keys))
+        session.method == Method.GET && uri == "/" -> html(pages().landing(sections.keys, actions.websiteStreamSettingsUrl()))
         session.method == Method.GET && uri == "/remote" -> html(pages().remote())
         session.method == Method.GET && uri == "/accounts" -> html(pages().accounts())
         session.method == Method.GET && uri == "/ranking" -> html(pages().ranking())

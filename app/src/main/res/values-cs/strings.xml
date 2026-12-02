@@ -2470,4 +2470,8 @@
     <string name="playback_adaptive_video_cap">Omezení kvality streamování</string>
     <string name="playback_adaptive_video_cap_sub">Nejvyšší velikost obrazu, kterou Automaticky používá pro adaptivní streamy (živé vysílání, překódování na serveru, odkazy HLS a DASH). Pouze ExoPlayer. Nižší spotřebuje méně dat. Kvalita zvolená v přehrávači platí i nadále.</string>
     <string name="playback_adaptive_video_cap_none">Bez omezení</string>
+    <string name="stream_badge_qr_instruction_website">Naskenujte tento kód a spravujte balíčky odznaků a řazení streamů na svém webu Fetch. Změny se do této televize dostanou při příští synchronizaci.</string>
+    <string name="stream_badge_qr_use_this_tv">Použít raději stránku této televize</string>
+    <string name="phone_web_card_on_website_sub">Na vašem webu Fetch, pro profil, který tam otevřete</string>
+    <string name="phone_web_on_this_tv_instead">Web není dostupný? Použijte vlastní stránky této televize:</string>
 </resources>

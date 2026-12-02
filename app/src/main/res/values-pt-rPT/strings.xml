@@ -2315,4 +2315,8 @@
     <string name="playback_adaptive_video_cap">Limite de qualidade de streaming</string>
     <string name="playback_adaptive_video_cap_sub">Tamanho máximo de imagem que Automática usa em streams adaptativos (TV em direto, transcodificações do servidor, ligações HLS e DASH). Só ExoPlayer. Mais baixo usa menos dados. Uma qualidade escolhida no leitor continua a aplicar-se.</string>
     <string name="playback_adaptive_video_cap_none">Sem limite</string>
+    <string name="stream_badge_qr_instruction_website">Leia este código para gerir pacotes de distintivos e a classificação de streams no seu site Fetch. As alterações chegam a esta TV na próxima sincronização.</string>
+    <string name="stream_badge_qr_use_this_tv">Usar antes a página desta TV</string>
+    <string name="phone_web_card_on_website_sub">No seu site Fetch, para o perfil que abrir lá</string>
+    <string name="phone_web_on_this_tv_instead">Site inacessível? Use as páginas desta TV:</string>
 </resources>

@@ -18,12 +18,16 @@
 
 import {
   MDBLIST_FEATURE,
+  PLAYER_FEATURE,
   RANKING_RULES_KEY,
+  STREAM_BADGE_FEATURE,
   mdbListSettingLabel,
   TV_SETTING_GROUPS,
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
+import { STREAM_BADGE_IMPORT_LIMIT, STREAM_BADGE_RULES_KEY, encodeBadgeRules, readBadgeRules } from "@fetch/shared/stream-badges";
 import type { Collection, HomeRow } from "../../api";
+import { mergeJson } from "./jsonMerge";
 
 export type MergePrefer = "mine" | "theirs";
 export type MergeResult<T> = { merged: T; conflicts: string[] };
@@ -185,11 +189,96 @@ const tvSettingLabel = (flat: string): string => {
   if (flat.startsWith(TOP)) return flat.slice(TOP.length);
   const path = flat.slice(FEATURE.length);
   if (path.endsWith(`${SEP}${RANKING_RULES_KEY}`)) return "Best match ranking";
+  if (path.endsWith(`${SEP}${STREAM_BADGE_RULES_KEY}`)) return "Stream badges";
   if (path.startsWith(`${MDBLIST_FEATURE}${SEP}`)) {
     const label = mdbListSettingLabel(path.slice(MDBLIST_FEATURE.length + SEP.length));
     if (label) return label;
   }
   return TV_FIELD_LABELS.get(path) ?? path.split(SEP).join(".");
+};
+
+/**
+ * The settings whose value is a whole JSON document, merged field by field as
+ * the TV merges them (`FetchWebsiteTvMappings.kt`) rather than as one key, so
+ * a ranking change here and a badge pack switched on the TV both survive.
+ * Absent means the TV's defaults: no packs, default rules.
+ */
+type JsonValuedKey = {
+  flat: string;
+  label: string;
+  /**
+   * The merged document as it should be stored: undefined for "no key", and
+   * whether something had to be left out to keep it within the TV's rules.
+   */
+  finish: (merged: unknown) => { value: string | undefined; dropped: string[] };
+};
+
+const JSON_VALUED_KEYS: JsonValuedKey[] = [
+  {
+    flat: `${FEATURE}${PLAYER_FEATURE}${SEP}${RANKING_RULES_KEY}`,
+    label: "Best match ranking",
+    finish: (merged) => ({ value: merged === undefined ? undefined : JSON.stringify(merged), dropped: [] }),
+  },
+  {
+    flat: `${FEATURE}${STREAM_BADGE_FEATURE}${SEP}${STREAM_BADGE_RULES_KEY}`,
+    label: "Stream badges",
+    // Packs added on two devices can merge into more than the TV keeps, or two
+    // in use: normalized as the TV and `readBadgeRules` do, and said so when a
+    // pack had to go, so it can be added again.
+    finish: (merged) => {
+      const imports = (merged as { imports?: unknown } | undefined)?.imports;
+      const before = Array.isArray(imports)
+        ? imports.map((pack) => String((pack as { sourceUrl?: unknown } | null)?.sourceUrl ?? "").trim()).filter(Boolean)
+        : [];
+      const rules = readBadgeRules({
+        features: { [STREAM_BADGE_FEATURE]: { [STREAM_BADGE_RULES_KEY]: { type: "string", value: JSON.stringify(merged ?? {}) } } },
+      });
+      const kept = new Set(rules.imports.map((pack) => pack.sourceUrl.toLowerCase()));
+      return {
+        value: rules.imports.length === 0 ? undefined : encodeBadgeRules(rules),
+        dropped: [...new Set(before.filter((url) => !kept.has(url.toLowerCase())))],
+      };
+    },
+  },
+];
+
+/** FNV-1a of `text`, as eight hex digits: two addresses sharing one is a one-in-four-billion chance. */
+const shortHash = (text: string): string => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+};
+
+/** A badge pack as people know it: its address without the scheme, or "Pasted pack N". */
+export const packName = (sourceUrl: string): string => {
+  const pasted = /^pasted:pack-(\d+)$/.exec(sourceUrl);
+  if (pasted) return `Pasted pack ${pasted[1]}`;
+  try {
+    const url = new URL(sourceUrl);
+    const name = `${url.host}${url.pathname === "/" ? "" : url.pathname}`;
+    // A query can hold a token, so it isn't shown; packs that differ only there
+    // still get different names, from a short hash of the whole address.
+    return url.search ? `${name} #${shortHash(sourceUrl)}` : name;
+  } catch {
+    return sourceUrl;
+  }
+};
+
+/** A stored string preference's JSON object, `{}` when absent, or null when it is something else. */
+const jsonPref = (pref: unknown): Record<string, unknown> | null => {
+  if (pref === undefined) return {};
+  if (!pref || typeof pref !== "object" || (pref as { type?: unknown }).type !== "string") return null;
+  const value = (pref as { value?: unknown }).value;
+  if (typeof value !== "string") return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 };
 
 /** TV settings, merged key by key within each feature, as the TV merges them. */
@@ -199,8 +288,32 @@ export function mergeTvSettings(
   theirs: TvSettingsDocument,
   prefer: MergePrefer = "theirs"
 ): MergeResult<TvSettingsDocument> {
-  const { merged, conflicts } = mergeKeys(flattenTvSettings(base), flattenTvSettings(mine), flattenTvSettings(theirs), prefer);
-  return { merged: unflattenTvSettings(merged, theirs), conflicts: conflicts.map(tvSettingLabel) };
+  const flatBase = flattenTvSettings(base);
+  const flatMine = flattenTvSettings(mine);
+  const flatTheirs = flattenTvSettings(theirs);
+  const fieldConflicts: string[] = [];
+  for (const { flat, label, finish } of JSON_VALUED_KEYS) {
+    const b = read(flatBase, flat);
+    const m = read(flatMine, flat);
+    const t = read(flatTheirs, flat);
+    if (sameValue(m, t) || sameValue(m, b) || sameValue(t, b)) continue;
+    const [jb, jm, jt] = [jsonPref(b), jsonPref(m), jsonPref(t)];
+    if (!jb || !jm || !jt) continue; // Not JSON on some side: merged as one key below.
+    const { merged, conflicts } = mergeJson(jb, jm, jt, prefer);
+    const finished = finish(merged);
+    if (conflicts.length > 0) fieldConflicts.push(label);
+    // Named, so it can be added again: the TV keeps three packs, and the two
+    // sides' additions together went past that whichever side is kept.
+    for (const url of finished.dropped) fieldConflicts.push(`${label}: “${packName(url)}” left out (the TV keeps ${STREAM_BADGE_IMPORT_LIMIT} packs)`);
+    const value = finished.value === undefined ? undefined : { type: "string", value: finished.value };
+    // Both sides now agree, so the key-level merge below takes it as is.
+    for (const record of [flatMine, flatTheirs]) {
+      if (value === undefined) delete record[flat];
+      else record[flat] = value;
+    }
+  }
+  const { merged, conflicts } = mergeKeys(flatBase, flatMine, flatTheirs, prefer);
+  return { merged: unflattenTvSettings(merged, theirs), conflicts: [...conflicts.map(tvSettingLabel), ...fieldConflicts] };
 }
 
 // ─── Home layout ───

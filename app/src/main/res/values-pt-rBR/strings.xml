@@ -2707,4 +2707,8 @@
     <string name="kids_hours">%1$d h</string>
     <string name="kids_hours_minutes">%1$d h %2$d min</string>
     <string name="custom_theme_low_contrast">O texto ficaria difícil de ler sobre essas cores. Escolha cores com brilho mais parecido para salvar.</string>
+    <string name="stream_badge_qr_instruction_website">Escaneie este código para gerenciar pacotes de selos e a classificação de streams no seu site Fetch. As alterações chegam a esta TV na próxima sincronização.</string>
+    <string name="stream_badge_qr_use_this_tv">Usar a página desta TV</string>
+    <string name="phone_web_card_on_website_sub">No seu site Fetch, para o perfil que você abrir lá</string>
+    <string name="phone_web_on_this_tv_instead">Site fora do ar? Use as páginas desta TV:</string>
 </resources>

@@ -16,6 +16,10 @@ import {
   readMdbListRatingSettings,
   readPalette,
   readRankingRules,
+  exportRankingRules,
+  importRankingRules,
+  storedRankingRules,
+  DEFAULT_RANKING_RULES,
   visibleMdbListSources,
   withField,
   withMdbListRatingSettings,
@@ -91,6 +95,67 @@ describe("ranking rules", () => {
     expect(stored.preferHdr).toBe(false);
     expect(stored.maxPerSource).toBe(3);
     expect("maxSizeGb" in stored).toBe(false);
+  });
+
+  it("reads every field the TV has, and a field of the wrong type as its default", () => {
+    const doc = {
+      features: {
+        player_settings: {
+          stream_ranking_rules: {
+            type: "string",
+            value: JSON.stringify({ minResolution: "HD_720", excludedSources: ["CAM", "NEWER_SOURCE"], maxResults: "ten", exclude3d: false }),
+          },
+        },
+      },
+    };
+    const rules = readRankingRules(doc);
+    expect(rules.minResolution).toBe("HD_720");
+    // A value a newer TV may know is kept rather than dropped on save.
+    expect(rules.excludedSources).toEqual(["CAM", "NEWER_SOURCE"]);
+    expect(rules.maxResults).toBe(0);
+    expect(rules.exclude3d).toBe(false);
+    expect(rules.preferOwnLibrary).toBe(true);
+  });
+
+  it("stores only what differs from the TV's defaults, as the TV does", () => {
+    expect(storedRankingRules({ ...DEFAULT_RANKING_RULES })).toEqual({});
+    expect(storedRankingRules({ ...DEFAULT_RANKING_RULES, excludedAudio: ["MP3"], maxPerSource: 2, future: 1 })).toEqual({
+      excludedAudio: ["MP3"],
+      maxPerSource: 2,
+      future: 1,
+    });
+  });
+
+  it("exports and imports the same rules", () => {
+    const rules = { ...DEFAULT_RANKING_RULES, preferredReleaseGroups: ["FLUX"], requiredLanguages: ["ENGLISH"], minSizeGb: 1.5 };
+    const result = importRankingRules(exportRankingRules(rules));
+    expect(result).toEqual({ ok: true, rules, ignored: [] });
+  });
+
+  it("imports leave out what the TV couldn't read, and say so", () => {
+    const result = importRankingRules(JSON.stringify({ preferredCodecs: ["HEVC", "BOGUS"], maxResults: -1, notARule: true, preferHdr: false }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rules.preferredCodecs).toEqual(["HEVC"]);
+    expect(result.rules.maxResults).toBe(0);
+    expect(result.rules.preferHdr).toBe(false);
+    expect(result.ignored.sort()).toEqual(["maxResults", "notARule", "preferredCodecs"]);
+    expect("notARule" in result.rules).toBe(false);
+    // A field cleaned up still counts as usable.
+    expect(importRankingRules(JSON.stringify({ preferredCodecs: ["HEVC", "BOGUS"] }))).toMatchObject({
+      ok: true,
+      ignored: ["preferredCodecs"],
+    });
+  });
+
+  it("imports the stored string form, and refuses what isn't rules", () => {
+    expect(importRankingRules(JSON.stringify(JSON.stringify({ exclude3d: false }))).ok).toBe(true);
+    expect(importRankingRules("[1]").ok).toBe(false);
+    expect(importRankingRules("not json").ok).toBe(false);
+    expect(importRankingRules(JSON.stringify({ nothing: 1 })).ok).toBe(false);
+    // A list of values the TV doesn't know is nothing usable; an empty list on purpose is.
+    expect(importRankingRules(JSON.stringify({ preferredCodecs: ["BOGUS"] })).ok).toBe(false);
+    expect(importRankingRules(JSON.stringify({ preferredCodecs: [] })).ok).toBe(true);
   });
 
   it("falls back to the defaults when the stored rules aren't JSON", () => {

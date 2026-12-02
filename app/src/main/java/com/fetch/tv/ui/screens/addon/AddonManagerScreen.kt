@@ -920,7 +920,9 @@ internal fun QrCodeOverlay(
      * Set when the server couldn't start: [instruction] is then the error, drawn as one, and
      * Retry takes the QR code's place and the initial focus.
      */
-    onRetry: (() -> Unit)? = null
+    onRetry: (() -> Unit)? = null,
+    /** Another way to do the same thing, shown above Close, e.g. this TV's own page instead of the website. */
+    secondaryAction: StateAction? = null
 ) {
     val focusRequester = remember { FocusRequester() }
     val retryFocusRequester = remember { FocusRequester() }
@@ -989,6 +991,11 @@ internal fun QrCodeOverlay(
             }
 
             Spacer(modifier = Modifier.height(FetchTheme.spacing.xl))
+
+            if (secondaryAction != null && !isError) {
+                StateActionButton(secondaryAction)
+                Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
+            }
 
             Surface(
                 onClick = onClose,

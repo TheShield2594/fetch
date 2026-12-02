@@ -2433,4 +2433,8 @@
     <string name="kids_hours">%1$d orë</string>
     <string name="kids_hours_minutes">%1$d orë %2$d min</string>
     <string name="custom_theme_low_contrast">Teksti do të lexohej me vështirësi mbi këto ngjyra. Zgjidhni ngjyra me ndriçim më të afërt për ta ruajtur.</string>
+    <string name="stream_badge_qr_instruction_website">Skanoni këtë kod për të menaxhuar paketat e distinktivëve dhe renditjen e transmetimeve në faqen tuaj Fetch. Ndryshimet arrijnë në këtë televizor në sinkronizimin e ardhshëm.</string>
+    <string name="stream_badge_qr_use_this_tv">Përdor faqen e këtij televizori</string>
+    <string name="phone_web_card_on_website_sub">Në faqen tuaj Fetch, për profilin që hapni atje</string>
+    <string name="phone_web_on_this_tv_instead">Faqja nuk arrihet? Përdorni faqet e këtij televizori:</string>
 </resources>

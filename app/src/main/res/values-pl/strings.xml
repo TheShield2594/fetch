@@ -2954,4 +2954,8 @@
     <string name="kids_hours">%1$d godz.</string>
     <string name="kids_hours_minutes">%1$d godz. %2$d min</string>
     <string name="custom_theme_low_contrast">Tekst byłby trudny do odczytania na tych kolorach. Aby zapisać, wybierz kolory o bardziej zbliżonej jasności.</string>
+    <string name="stream_badge_qr_instruction_website">Zeskanuj ten kod, aby zarządzać pakietami odznak i rankingiem strumieni w swojej witrynie Fetch. Zmiany trafią do tego telewizora przy następnej synchronizacji.</string>
+    <string name="stream_badge_qr_use_this_tv">Użyj zamiast tego strony tego telewizora</string>
+    <string name="phone_web_card_on_website_sub">W Twojej witrynie Fetch, dla profilu, który tam otworzysz</string>
+    <string name="phone_web_on_this_tv_instead">Witryna niedostępna? Użyj stron tego telewizora:</string>
 </resources>

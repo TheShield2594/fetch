@@ -12,6 +12,7 @@ import type { StremioMetaPreview } from "../lib/types.js";
 import { outboundScopeForProfile } from "../lib/integration-owner.js";
 import { fetchManifest, manifestUrlForLog, normalizeManifestUrl } from "../lib/addon-manifest.js";
 import { addonBase, fetchAddonCatalog } from "../lib/addon-catalog.js";
+import { badgePackUrlForLog, fetchBadgePack, normalizeBadgePackUrl } from "../lib/badge-pack.js";
 
 const PREVIEW_LIMIT = 20;
 
@@ -213,6 +214,26 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
       }
       const { id, name, catalogs } = result.manifest;
       return { manifest: { id, name, transportUrl: base, catalogs } };
+    }
+  );
+
+  // A stream badge pack file, fetched for the website's badge settings, which
+  // parses it with the TV's rules. Through the server for the reason above.
+  app.post<{ Body: unknown }>(
+    "/collections/badge-pack",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const raw = ((request.body ?? {}) as { url?: unknown }).url;
+      const packUrl = typeof raw === "string" && raw.length <= 2048 ? normalizeBadgePackUrl(raw) : null;
+      if (!packUrl) {
+        return reply.code(400).send({ error: "That isn't a web address. It should start with https://." });
+      }
+      const result = await fetchBadgePack(packUrl, await outboundScopeForProfile(request.profileId!));
+      if (!result.ok) {
+        if (result.detail) request.log.info({ pack: badgePackUrlForLog(packUrl), detail: result.detail }, "Badge pack refused");
+        return reply.code(400).send({ error: result.reason, code: "badge_pack_invalid" });
+      }
+      return { url: packUrl, body: result.body };
     }
   );
 

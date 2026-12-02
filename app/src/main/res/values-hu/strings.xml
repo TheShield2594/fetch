@@ -2827,4 +2827,8 @@
     <string name="kids_hours">%1$d óra</string>
     <string name="kids_hours_minutes">%1$d ó %2$d perc</string>
     <string name="custom_theme_low_contrast">Ezeken a színeken nehezen lenne olvasható a szöveg. A mentéshez válassz hasonlóbb fényerejű színeket.</string>
+    <string name="stream_badge_qr_instruction_website">Olvassa be ezt a kódot a jelvénycsomagok és a streamrangsor kezeléséhez a Fetch webhelyén. A módosítások a következő szinkronizáláskor érkeznek meg erre a tévére.</string>
+    <string name="stream_badge_qr_use_this_tv">Inkább ennek a tévének az oldalát használom</string>
+    <string name="phone_web_card_on_website_sub">A Fetch webhelyén, az ott megnyitott profilhoz</string>
+    <string name="phone_web_on_this_tv_instead">Nem érhető el a webhely? Használja ennek a tévének a saját oldalait:</string>
 </resources>

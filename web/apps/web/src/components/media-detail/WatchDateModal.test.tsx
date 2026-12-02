@@ -53,7 +53,7 @@ describe("the watch dialog's options", () => {
     expect(screen.queryByLabelText("Season")).toBeNull();
     expect(screen.getByRole("heading", { name: "When did you watch S2 E4?" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Now watching/ }));
+    await user.click(screen.getByRole("button", { name: /Watching now/ }));
     expect(onWatchNow).toHaveBeenCalledWith({ season: 2, episode: 4 });
     expect(onLog).not.toHaveBeenCalled();
   });
@@ -85,7 +85,7 @@ describe("the watch dialog's options", () => {
       <WatchDateModal target={{ kind: "season", seriesImdbId: "tt1", season: 1, name: "Season 1" }} onLog={onLog} onClose={vi.fn()} />
     );
 
-    expect(screen.queryByRole("button", { name: /Now watching/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Watching now/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Release dates/ }));
     expect(onLog).toHaveBeenCalledWith({ watchedAt: expect.any(String), releaseDates: true }, undefined);
   });

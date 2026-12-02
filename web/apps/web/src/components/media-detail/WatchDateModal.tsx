@@ -207,7 +207,7 @@ export function WatchDateModal({
                 title="Checks in now; the watch is logged when you check out"
                 className="btn-secondary col-span-2 flex-col items-start justify-center gap-0.5 py-3 text-left"
               >
-                <span className="text-sm font-semibold">Now watching</span>
+                <span className="text-sm font-semibold">Watching now</span>
                 <span className="text-2xs" style={{ color: "var(--text-mute)" }}>Check in, and log it when you finish</span>
               </button>
             )}

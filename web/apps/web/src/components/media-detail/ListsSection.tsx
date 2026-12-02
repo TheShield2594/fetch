@@ -7,7 +7,7 @@ import { AddToListControl } from "../AddToListControl";
 
 /*
  * One shape for every chip in the row. Red is kept for the panel's one primary
- * action, "Log a watch", so adding to the Watchlist is an outline pill like
+ * action, "Mark watched", so adding to the Watchlist is an outline pill like
  * "Add to list", and a list the title is on is a check-and-× chip, whichever
  * list it is. The bookmark is the Watchlist's glyph everywhere: the poster
  * cards' quick action uses it too.

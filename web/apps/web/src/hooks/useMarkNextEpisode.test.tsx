@@ -109,7 +109,7 @@ describe("useMarkNextEpisode", () => {
     await user.click(await markButton());
 
     expect(await screen.findByRole("heading", { name: "When did you watch S1 E4?" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Now watching/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Watching now/ })).toBeInTheDocument();
     expect(markNextEpisodeWatched).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: /Unknown date/ }));

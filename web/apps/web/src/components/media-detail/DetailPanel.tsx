@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import {
-  Check, Film, Play, X,
-} from "lucide-react";
+import { Check, Film, Radio, X } from "lucide-react";
 import { Poster } from "../Poster";
 import { parseSizedTmdbImage, tmdbImageAtWidth } from "../../poster-widths";
 import { api, type CheckIn, markWatchStateStale, OfflineWriteQueuedError, type SearchResult, type TrendingMeta, type WatchEvent, type WatchProviders } from "../../api";
@@ -632,15 +630,16 @@ export function DetailPanel({
                 disabled={!progressionReady}
                 className="btn-primary h-[3.125rem] min-w-0 flex-1 rounded-2xl text-headline"
               >
-                <Play className="h-4 w-4 translate-x-[1px] fill-current" />
-                {/* Named only once the episode is known — see `progressionReady`.
-                    "Continue" alone is true while we are still finding out; a
-                    number would not be. */}
+                <Check className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.5} />
+                {/* One verb for one act, as on every card: the website marks
+                    things watched, it never plays them, so no play triangle.
+                    Named with the episode only once it is known (see
+                    `progressionReady`). */}
                 {item.type === "movie"
-                  ? "Log a watch"
+                  ? "Mark watched"
                   : nextUp
-                    ? `Continue · S${nextUp.season} E${nextUp.episode}`
-                    : "Continue"}
+                    ? `Mark S${nextUp.season} E${nextUp.episode} watched`
+                    : "Mark watched"}
               </button>
               <button
                 type="button"
@@ -649,13 +648,13 @@ export function DetailPanel({
                 // action does: the dialog this opens defaults to the next
                 // episode, which is not known until both have arrived.
                 disabled={checkinLoading || !!activeCheckin || !progressionReady}
-                // Named for what it does rather than for its glyph, and titled as
-                // well — it is a 50px square with no label under it.
-                aria-label={activeCheckin ? "Already checked in" : `Check in to ${item.name}`}
-                title={activeCheckin ? "Already checked in" : "Check in"}
-                className="btn-secondary h-[3.125rem] w-[3.125rem] flex-none rounded-2xl px-0"
+                // Said in words: a check here meant "check in" while every
+                // other check in the app means "mark watched".
+                aria-label={activeCheckin ? "Already watching something" : `Watching ${item.name} now`}
+                className="btn-secondary h-[3.125rem] flex-none rounded-2xl px-4 text-callout"
               >
-                <Check className="h-[1.125rem] w-[1.125rem]" />
+                <Radio aria-hidden="true" className="h-4 w-4" />
+                Watching now
               </button>
               {/* Series only, and only once the dropped state is known — which
                   covers both "still loading" and "the bundle failed". Offering

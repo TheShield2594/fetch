@@ -829,7 +829,7 @@ export function ShelfPage() {
             touchedAt: parseTime(series?.lastWatchedAt),
             action: series
               ? {
-                  icon: "play",
+                  icon: "check",
                   label: `Mark S${series.nextSeason}:E${series.nextEpisode} of ${entry.title} watched`,
                   onClick: () => markNext(series),
                   busy: isMarking(series.imdbId),

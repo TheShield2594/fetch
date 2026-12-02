@@ -59,11 +59,24 @@ export const listsApi = {
       body: JSON.stringify(from === undefined ? { items: refs } : { items: refs, from }),
     });
   },
-  /** Answers with the titles actually removed; ones already gone are skipped. */
+  /** At most 500 a call. Answers with the titles actually removed; ones already gone are skipped. */
   removeFromListBulk(listId: string, items: ListItemRef[]) {
     return request<{ removed: ListItemRef[] }>(`/lists/${encodeURIComponent(listId)}/items/remove`, {
       method: "POST",
       body: JSON.stringify({ items: items.map(({ type, imdbId }) => ({ type, imdbId })) }),
+    });
+  },
+  /**
+   * Several titles into one list (at most 500 a call). Answers with the titles
+   * actually added; ones already there are skipped, which leaves them in the
+   * list as asked.
+   */
+  addToListBulk(listId: string, items: { type: MediaType; imdbId: string; title?: string }[]) {
+    return request<{ added: ListItemRef[] }>(`/lists/${encodeURIComponent(listId)}/items/add`, {
+      method: "POST",
+      body: JSON.stringify({
+        items: items.map(({ type, imdbId, title }) => (title ? { type, imdbId, title } : { type, imdbId })),
+      }),
     });
   },
   addToList(listId: string, payload: { type: MediaType; imdbId: string; title: string }) {

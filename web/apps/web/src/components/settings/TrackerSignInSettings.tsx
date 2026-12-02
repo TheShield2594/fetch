@@ -4,6 +4,7 @@ import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ExternalLink, RefreshCw, Unplug } from "lucide-react";
 import { api, type TrackerSyncSummary } from "../../api";
 import { StatusBadge } from "./StatusBadge";
+import { SyncFailure } from "./SyncFailure";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -55,6 +56,8 @@ export function TrackerSignInSettings({
   const [busy, setBusy] = useState<"connect" | "sync" | "disconnect" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  /** Which of Sync now and Import everything again failed, and why. */
+  const [syncFailure, setSyncFailure] = useState<{ full: boolean; reason: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,11 +121,12 @@ export function TrackerSignInSettings({
     setBusy("sync");
     setError(null);
     setResult(null);
+    setSyncFailure(null);
     try {
       setResult(trackerSummaryText(name, await client.sync(full)));
       setStatus(await client.status());
     } catch (err) {
-      setError(userMessage(err, `${name} sync failed.`));
+      setSyncFailure({ full, reason: userMessage(err, `${name} didn't answer. Check your connection, then retry.`) });
     } finally {
       setBusy(null);
     }
@@ -186,6 +190,15 @@ export function TrackerSignInSettings({
       )}
 
       {result && <p role="status">{result}</p>}
+      {syncFailure && (
+        <SyncFailure
+          service={name}
+          action={syncFailure.full ? "import" : "sync"}
+          reason={syncFailure.reason}
+          busy={busy !== null}
+          onRetry={() => void sync(syncFailure.full)}
+        />
+      )}
       {error && (
         <p role="alert" className="flex items-center gap-2 text-danger">
           <AlertCircle size={16} /> {error}

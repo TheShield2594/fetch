@@ -30,6 +30,7 @@ import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeTvSettings } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
+import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 
 const groupHeading = "text-xs font-semibold";
 const switchRow =
@@ -661,6 +662,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
         </section>
       )}
 
+      <UnsavedChangesGuard when={dirty} />
       <div
         className={`flex flex-wrap items-center gap-2 ${dirty ? "sticky bottom-3 z-10 rounded-2xl border p-3 shadow-e1" : ""}`}
         style={dirty ? { borderColor: "var(--border-strong)", background: "var(--surface-strong)" } : undefined}

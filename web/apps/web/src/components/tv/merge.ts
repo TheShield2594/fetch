@@ -17,7 +17,9 @@
  */
 
 import {
+  MDBLIST_FEATURE,
   RANKING_RULES_KEY,
+  mdbListSettingLabel,
   TV_SETTING_GROUPS,
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
@@ -183,6 +185,10 @@ const tvSettingLabel = (flat: string): string => {
   if (flat.startsWith(TOP)) return flat.slice(TOP.length);
   const path = flat.slice(FEATURE.length);
   if (path.endsWith(`${SEP}${RANKING_RULES_KEY}`)) return "Best match ranking";
+  if (path.startsWith(`${MDBLIST_FEATURE}${SEP}`)) {
+    const label = mdbListSettingLabel(path.slice(MDBLIST_FEATURE.length + SEP.length));
+    if (label) return label;
+  }
   return TV_FIELD_LABELS.get(path) ?? path.split(SEP).join(".");
 };
 

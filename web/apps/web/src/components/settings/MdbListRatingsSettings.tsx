@@ -13,16 +13,19 @@ import { useSettingsHealth } from "../../hooks/useSettingsHealth";
 import { RemoveKeyButton } from "./RemoveKeyButton";
 import { useProfile } from "../../hooks/useProfile";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
+import { ConflictNotice } from "../tv/ConflictNotice";
+import { mergeTvSettings } from "../tv/merge";
+import { useVersionedDocument } from "../tv/useVersionedDocument";
 import {
   ReorderControls,
   errorMessage,
-  isVersionConflict,
   moveItem,
   rowClass,
   rowStyle,
   useDragReorder,
 } from "../tv/reorder";
 import { StatusBadge } from "./StatusBadge";
+import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 
 const switchRow =
   "flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 cursor-pointer";
@@ -170,75 +173,34 @@ function ApiKeyForm() {
  * reaches the TV on its next sync and the TV's choices show up here.
  */
 function DisplayForm({ profileId }: { profileId: string }) {
-  const [document, setDocument] = useState<TvSettingsDocument>({});
-  const [version, setVersion] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const [reloadToken, setReloadToken] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
+  // The TV saves this document 1.5 s after any change to it (its episode queue
+  // and hidden titles live here too), so a save from here often meets a newer
+  // version: the hook merges the edits made here onto it rather than drop them.
+  const { doc: document, loading, loadError, saving, saveError, saved, dirty, conflict, change: changeDocument, save, reload, resolveConflict } =
+    useVersionedDocument<TvSettingsDocument>({
+      resetKey: profileId,
+      initial: {},
+      load: async () => {
         const result = await api.getTvSettings(profileId);
-        if (cancelled) return;
         // No document is a failed load with a Retry, not a crash further in.
         if (!result?.settings || typeof result.settings !== "object") throw new TypeError("Unexpected answer");
-        setDocument(result.settings);
-        setVersion(result.version);
-        setDirty(false);
-        setLoadError(null);
-      } catch (err) {
-        if (!cancelled) setLoadError(errorMessage(err, "Couldn't load the rating settings."));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId, reloadToken]);
+        return { doc: result.settings, version: result.version };
+      },
+      save: async (settings, at) => {
+        const result = await api.saveTvSettings(profileId, settings, at);
+        return { doc: result.settings, version: result.version };
+      },
+      merge: mergeTvSettings,
+      loadErrorMessage: "Couldn't load the rating settings.",
+      saveErrorMessage: "Couldn't save the rating settings.",
+    });
 
   const settings = readMdbListRatingSettings(document);
 
-  const change = (next: MdbListRatingSettings) => {
-    setDocument(withMdbListRatingSettings(document, next));
-    setDirty(true);
-    setSaved(false);
-  };
+  const change = (next: MdbListRatingSettings) => changeDocument((current) => withMdbListRatingSettings(current, next));
 
   const move = (from: number, to: number) => change({ ...settings, order: moveItem(settings.order, from, to) });
   const { rowProps, dragOverIndex } = useDragReorder(move);
-
-  const reload = () => {
-    setLoading(true);
-    setConflict(false);
-    setSaveError(null);
-    setReloadToken((n) => n + 1);
-  };
-
-  const save = async () => {
-    setSaving(true);
-    setSaveError(null);
-    setConflict(false);
-    try {
-      const result = await api.saveTvSettings(profileId, document, version);
-      setDocument(result.settings);
-      setVersion(result.version);
-      setDirty(false);
-      setSaved(true);
-    } catch (err) {
-      if (isVersionConflict(err)) setConflict(true);
-      else setSaveError(errorMessage(err, "Couldn't save the rating settings."));
-    } finally {
-      setSaving(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -310,6 +272,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
         </ol>
       </fieldset>
 
+      <UnsavedChangesGuard when={dirty} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
           {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save rating settings
@@ -325,12 +288,12 @@ function DisplayForm({ profileId }: { profileId: string }) {
       </div>
 
       {conflict && (
-        <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
-          <AlertCircle size={16} /> These settings were changed on another device since you opened them.
-          <button type="button" onClick={reload} className="btn-secondary btn-sm">
-            Load the latest
-          </button>
-        </p>
+        <ConflictNotice
+          subject="These settings were"
+          labels={conflict.labels}
+          disabled={saving}
+          onResolve={(prefer) => void resolveConflict(prefer)}
+        />
       )}
       {saveError && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">

@@ -1,7 +1,7 @@
 import "./sentry";
 import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
 import { App } from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { UpdatePrompt } from "./components/UpdatePrompt";
@@ -29,6 +29,23 @@ const sharedList = sharedListFromPath(window.location.pathname);
 // Its own chunk: only a shared list's link draws it, so the app's cold start doesn't carry it.
 const SharedListPage = lazy(() => import("./pages/SharedListPage").then((m) => ({ default: m.SharedListPage })));
 
+// A data router, for what only one offers: `useBlocker`, which keeps a form with
+// unsaved edits from being left without a word (UnsavedChangesGuard). The app
+// still declares its pages with `<Routes>`; this one route hands it every path.
+// The app's own boundary sits inside it, so a crash still shows Fetch's error
+// screen rather than the router's.
+const createRouter = () =>
+  createBrowserRouter([
+    {
+      path: "*",
+      element: (
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+      ),
+    },
+  ]);
+
 const render = () =>
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
@@ -39,9 +56,7 @@ const render = () =>
           </Suspense>
         ) : (
           <>
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
+            <RouterProvider router={createRouter()} />
             <UpdatePrompt />
           </>
         )}

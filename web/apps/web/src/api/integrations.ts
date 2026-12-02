@@ -176,6 +176,17 @@ export const integrationsApi = {
     // for a decade-old library on a slow connection rather than a routine sync.
     return request<{ imported: Record<string, number> }>("/trakt/import", { method: "POST", timeoutMs: 900000 });
   },
+  /**
+   * What a scheduled sync does, now: new plays since the last one, the
+   * watchlist both ways and resume points. Import everything again is
+   * `traktImport`.
+   */
+  traktSync() {
+    return request<{
+      importedWatchEvents: { movies: number; episodes: number };
+      watchlist: { addedLocally: number };
+    }>("/trakt/poll", { method: "POST", body: JSON.stringify({}), timeoutMs: 300000 });
+  },
   traktDisconnect() {
     return request<{ disconnected: boolean }>("/trakt/disconnect", { method: "POST" });
   },

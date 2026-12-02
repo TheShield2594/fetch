@@ -10,6 +10,7 @@ import {
   encodePalette,
   hexToArgb,
   isFieldVisible,
+  mdbListSettingLabel,
   readField,
   readHiddenTitles,
   readMdbListRatingSettings,
@@ -154,6 +155,20 @@ describe("MDBList rating settings", () => {
       value: "mal,imdb,trakt,tmdb,tomatoes,audience,letterboxd,metacritic",
     });
     expect(readMdbListRatingSettings(next).order[0]).toBe("mal");
+  });
+
+  it("writes only the keys that changed, so defaults nobody chose stay unset", () => {
+    const settings = readMdbListRatingSettings({});
+    const next = withMdbListRatingSettings({}, { ...settings, enabled: true });
+    expect(next.features?.mdblist_settings).toEqual({ mdblist_enabled: { type: "boolean", value: true } });
+    expect(withMdbListRatingSettings({}, settings)).toEqual({});
+  });
+
+  it("names each key for a conflict", () => {
+    expect(mdbListSettingLabel("mdblist_enabled")).toBe("Show MDBList ratings");
+    expect(mdbListSettingLabel("mdblist_show_tomatoes")).toBe("Whether Rotten Tomatoes is shown");
+    expect(mdbListSettingLabel("mdblist_rating_order")).toBe("The order of the ratings");
+    expect(mdbListSettingLabel("mdblist_show_on_hero")).toBeUndefined();
   });
 });
 

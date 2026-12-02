@@ -143,6 +143,32 @@ function sortItems(items: readonly ListItemWithMeta[], sortBy: SortOption): List
   }
 }
 
+/** The most titles one bulk add or remove may name: the server's cap. */
+const BULK_CHUNK = 500;
+
+/**
+ * `run` over `items` in chunks the server accepts, one after another. Select
+ * all can pick a whole list, which can be thousands of titles. Stops at the
+ * first chunk that fails (a 429 says to slow down, not to try the rest), and
+ * says which titles went through and which didn't.
+ */
+async function inBulkChunks<T>(
+  items: readonly T[],
+  run: (chunk: T[]) => Promise<unknown>
+): Promise<{ done: T[]; failed: T[]; error: unknown }> {
+  const done: T[] = [];
+  for (let start = 0; start < items.length; start += BULK_CHUNK) {
+    const chunk = items.slice(start, start + BULK_CHUNK);
+    try {
+      await run(chunk);
+    } catch (error) {
+      return { done, failed: items.slice(start), error };
+    }
+    done.push(...chunk);
+  }
+  return { done, failed: [], error: null };
+}
+
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 const reasonOf = (error: unknown, fallback: string) =>
@@ -685,14 +711,14 @@ function ListView({
     all.some((item) => item.position != null) ? sortItems(all, "manual") : null;
 
   const undoRemove = async (removed: readonly ListItemWithMeta[], arrangement: ListItemWithMeta[] | null) => {
-    const results = await Promise.allSettled(
-      removed.map((item) => api.addToList(list.id, { type: item.type, imdbId: item.imdbId, title: itemName(item) }))
+    // A title already back — another tab, the TV — is skipped by the server,
+    // which is the same outcome as putting it back.
+    const { failed } = await inBulkChunks(removed, (chunk) =>
+      api.addToListBulk(
+        list.id,
+        chunk.map((item) => ({ type: item.type, imdbId: item.imdbId, title: itemName(item) }))
+      )
     );
-    // A 409 is a title already back — another tab, the TV — which is the same
-    // outcome as putting it back.
-    const failed = results.filter(
-      (result) => result.status === "rejected" && !(result.reason instanceof ApiError && result.reason.status === 409)
-    ).length;
     if (arrangement) {
       try {
         await api.reorderList(list.id, arrangement);
@@ -700,7 +726,7 @@ function ListView({
         /* the titles are back; only their places were lost */
       }
     }
-    if (failed > 0) showToast(`Couldn't put back ${plural(failed, "title")}`, "error");
+    if (failed.length > 0) showToast(`Couldn't put back ${plural(failed.length, "title")}`, "error");
     await Promise.all([loadItems({ quiet: true }), onListsChanged()]);
   };
 
@@ -710,20 +736,29 @@ function ListView({
     const arrangement = arrangementOf(items);
     const chosenKeys = new Set(chosen.map(itemKey));
     setBulkBusy(true);
-    // Optimistic: they leave the grid now, and come back if the call fails.
+    // Optimistic: they leave the grid now, and the ones whose call fails come back.
     setItems((prev) => prev.filter((item) => !chosenKeys.has(itemKey(item))));
     try {
-      await api.removeFromListBulk(list.id, chosen);
+      const { done, failed, error } = await inBulkChunks(chosen, (chunk) => api.removeFromListBulk(list.id, chunk));
+      if (failed.length > 0) {
+        setItems((prev) => [...prev, ...failed.filter((item) => !prev.some((p) => itemKey(p) === itemKey(item)))]);
+      }
+      if (done.length === 0) {
+        showToast(`Couldn't remove ${plural(chosen.length, "title")} (${reasonOf(error, "unknown error")})`, "error");
+        return;
+      }
       endSelecting();
-      showToast(
-        chosen.length === 1 ? `Removed "${itemName(chosen[0]!)}"` : `Removed ${plural(chosen.length, "title")}`,
-        "info",
-        { action: { label: "Undo", onAction: () => void undoRemove(chosen, arrangement) } }
-      );
+      const undo = { action: { label: "Undo", onAction: () => void undoRemove(done, arrangement) } };
+      if (failed.length > 0) {
+        showToast(
+          `Removed ${plural(done.length, "title")}; couldn't remove ${failed.length} (${reasonOf(error, "unknown error")})`,
+          "error",
+          undo
+        );
+      } else {
+        showToast(done.length === 1 ? `Removed "${itemName(done[0]!)}"` : `Removed ${plural(done.length, "title")}`, "info", undo);
+      }
       void onListsChanged();
-    } catch (err) {
-      setItems((prev) => [...prev, ...chosen.filter((item) => !prev.some((p) => itemKey(p) === itemKey(item)))]);
-      showToast(`Couldn't remove ${plural(chosen.length, "title")} (${reasonOf(err, "unknown error")})`, "error");
     } finally {
       setBulkBusy(false);
     }
@@ -737,36 +772,33 @@ function ListView({
     if (chosen.length === 0 || bulkBusy) return;
     setBulkBusy(true);
     try {
-      const results = await Promise.allSettled(
-        chosen.map((item) => api.addToList(target.id, { type: item.type, imdbId: item.imdbId, title: itemName(item) }))
+      const { done: landed, failed } = await inBulkChunks(chosen, (chunk) =>
+        api.addToListBulk(
+          target.id,
+          chunk.map((item) => ({ type: item.type, imdbId: item.imdbId, title: itemName(item) }))
+        )
       );
-      const landed = chosen.filter((_, index) => {
-        const result = results[index];
-        return (
-          result?.status === "fulfilled" ||
-          (result?.status === "rejected" && result.reason instanceof ApiError && result.reason.status === 409)
-        );
-      });
-      const failed = chosen.length - landed.length;
       if (landed.length === 0) {
         showToast(`Couldn't move to ${target.name}`, "error");
         return;
       }
-      try {
-        await api.removeFromListBulk(list.id, landed);
-      } catch (err) {
-        showToast(`Added to ${target.name}, but couldn't take them out of ${list.name} (${reasonOf(err, "unknown error")})`, "error");
+      const { done: moved, error } = await inBulkChunks(landed, (chunk) => api.removeFromListBulk(list.id, chunk));
+      const movedKeys = new Set(moved.map(itemKey));
+      setItems((prev) => prev.filter((item) => !movedKeys.has(itemKey(item))));
+      if (moved.length < landed.length) {
+        showToast(
+          `Added to ${target.name}, but couldn't take ${plural(landed.length - moved.length, "title")} out of ${list.name} (${reasonOf(error, "unknown error")})`,
+          "error"
+        );
         void onListsChanged();
         return;
       }
-      const landedKeys = new Set(landed.map(itemKey));
-      setItems((prev) => prev.filter((item) => !landedKeys.has(itemKey(item))));
       endSelecting();
       showToast(
-        failed > 0
-          ? `Moved ${plural(landed.length, "title")} to ${target.name}; ${failed} couldn't be moved`
-          : `Moved ${plural(landed.length, "title")} to ${target.name}`,
-        failed > 0 ? "error" : "success"
+        failed.length > 0
+          ? `Moved ${plural(moved.length, "title")} to ${target.name}; ${failed.length} couldn't be moved`
+          : `Moved ${plural(moved.length, "title")} to ${target.name}`,
+        failed.length > 0 ? "error" : "success"
       );
       void onListsChanged();
     } finally {

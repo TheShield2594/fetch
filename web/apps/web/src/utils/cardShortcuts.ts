@@ -25,6 +25,7 @@ export type CardShortcutHandlers = {
 /** The shortcuts, for the ⌘K palette's list of them. */
 export const CARD_SHORTCUTS: readonly { keys: string; does: string }[] = [
   { keys: "← →", does: "Move along a row" },
+  { keys: "↑ ↓", does: "Move up or down a grid" },
   { keys: "W", does: "Add to or remove from your Watchlist" },
   { keys: "M", does: "Mark watched" },
   { keys: "1–5", does: "Rate in stars" },
@@ -66,6 +67,31 @@ export function neighbourCard(card: HTMLElement, step: -1 | 1): HTMLElement | nu
 }
 
 /**
+ * The card above or below `card` in a grid: in the nearest row that way, the
+ * one whose centre is closest to this one's. Null in a single-row rail, so Up
+ * and Down there still scroll the page.
+ */
+export function cardBelowOrAbove(card: HTMLElement, step: -1 | 1): HTMLElement | null {
+  for (let group = card.parentElement; group; group = group.parentElement) {
+    const cards = [...group.querySelectorAll<HTMLElement>(".card-hit")];
+    if (cards.length < 2) continue;
+    const here = card.getBoundingClientRect();
+    const centre = (r: DOMRect) => r.left + r.width / 2;
+    const others = cards
+      .filter((c) => c !== card)
+      .map((c) => ({ c, r: c.getBoundingClientRect() }))
+      // Another row: past this card's middle, that way.
+      .filter(({ r }) => (step === 1 ? r.top > here.top + here.height / 2 : r.bottom < here.bottom - here.height / 2));
+    if (others.length === 0) return null;
+    const rowTop = step === 1 ? Math.min(...others.map(({ r }) => r.top)) : Math.max(...others.map(({ r }) => r.top));
+    const row = others.filter(({ r }) => Math.abs(r.top - rowTop) < here.height / 2);
+    row.sort((a, b) => Math.abs(centre(a.r) - centre(here)) - Math.abs(centre(b.r) - centre(here)));
+    return row[0]?.c ?? null;
+  }
+  return null;
+}
+
+/**
  * If `card` leaves the page in the next moment while it has focus, focus the
  * card that took its place in the row, or the one before it at the end.
  */
@@ -87,6 +113,14 @@ export function handleCardShortcut(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return false;
   const target = event.target instanceof HTMLElement ? event.target : null;
   if (!target?.classList.contains("card-hit")) return false;
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    const next = cardBelowOrAbove(target, event.key === "ArrowUp" ? -1 : 1);
+    if (!next) return false;
+    event.preventDefault();
+    next.focus();
+    next.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    return true;
+  }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     const next = neighbourCard(target, event.key === "ArrowLeft" ? -1 : 1);
     if (!next) return false;

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { ChevronRight, Download, Lock, LogOut, Palette, Users, UserCog } from "lucide-react";
+import { ChevronRight, Download, Lock, LogOut, Palette, Users, UserCog, Keyboard } from "lucide-react";
 import { api } from "../api";
 import { lockActiveProfile, useIsKidsProfile, useProfile } from "../hooks/useProfile";
 import { useEscapeKey } from "../hooks/useEscapeKey";
+import { openShortcutsSheet } from "./ShortcutsSheet";
 import { MANUAL_INSTALL_HINT, useInstallOffer } from "../hooks/useInstallOffer";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { ThemePicker } from "./ThemePicker";
@@ -134,7 +135,10 @@ function ProfileMenuPanel({
   // moves; Tab still leaves, which closes it (below).
   const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
-    const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]") ?? []);
+    // Only what is showing: some rows are hidden under a finger.
+    const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]") ?? []).filter(
+      (el) => getComputedStyle(el).display !== "none"
+    );
     if (items.length === 0) return;
     e.preventDefault();
     const at = items.indexOf(document.activeElement as HTMLElement);
@@ -273,6 +277,23 @@ function ProfileMenuPanel({
           <Palette className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
           Appearance
         </Link>
+      )}
+      {/* Where someone looking for a quicker way would look; not on a touch
+          screen, which has no keys to press. */}
+      {!isKids && (
+        <button
+          type="button"
+          className={`${ROW} hidden [@media(pointer:fine)]:flex`}
+          style={{ color: "var(--text)" }}
+          onClick={() => {
+            onClose(false);
+            openShortcutsSheet();
+          }}
+        >
+          <Keyboard className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
+          <span className="flex-1">Keyboard shortcuts</span>
+          <kbd className="rounded px-1.5 text-2xs font-medium" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>?</kbd>
+        </button>
       )}
       {canInstall && (
         <button

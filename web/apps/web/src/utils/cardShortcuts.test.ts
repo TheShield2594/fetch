@@ -125,3 +125,41 @@ describe("rateFromCard", () => {
     expect(api.deleteRating).toHaveBeenCalledWith("movie", "tt1");
   });
 });
+
+describe("Up and Down in a grid", () => {
+  /** A 3-column grid of 100px cards, laid out by stubbing their rectangles. */
+  function grid(count: number, columns: number) {
+    const group = document.createElement("div");
+    document.body.append(group);
+    return Array.from({ length: count }, (_, i) => {
+      const root = document.createElement("div");
+      const hit = document.createElement("button");
+      hit.className = "card-hit";
+      root.append(hit);
+      group.append(root);
+      const left = (i % columns) * 110;
+      const top = Math.floor(i / columns) * 160;
+      hit.getBoundingClientRect = () => ({ left, top, width: 100, height: 150, right: left + 100, bottom: top + 150, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      return hit;
+    });
+  }
+
+  it("moves to the card in the same column of the next and previous row", () => {
+    const cards = grid(7, 3);
+    expect(press(cards[1]!, "ArrowDown").handled).toBe(true);
+    expect(document.activeElement).toBe(cards[4]);
+    press(cards[4]!, "ArrowUp");
+    expect(document.activeElement).toBe(cards[1]);
+  });
+
+  it("lands on the nearest card of a short last row", () => {
+    const cards = grid(7, 3);
+    press(cards[5]!, "ArrowDown");
+    expect(document.activeElement).toBe(cards[6]);
+  });
+
+  it("leaves Up and Down to the page in a one-row rail", () => {
+    const cards = grid(4, 10);
+    expect(press(cards[1]!, "ArrowDown").handled).toBe(false);
+  });
+});

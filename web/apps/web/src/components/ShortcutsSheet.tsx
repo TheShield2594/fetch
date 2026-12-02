@@ -20,6 +20,11 @@ const GROUPS: { title: string; rows: readonly { keys: string; does: string }[] }
   { title: "On a focused card", rows: CARD_SHORTCUTS },
 ];
 
+const OPEN_EVENT = "fetch:shortcuts";
+
+/** Opens the sheet from a menu item, as "?" does. */
+export const openShortcutsSheet = () => window.dispatchEvent(new Event(OPEN_EVENT));
+
 /** True while typing, where "?" is a character rather than a command. */
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -41,8 +46,13 @@ export function ShortcutsSheet() {
       e.preventDefault();
       setOpen((v) => !v);
     };
+    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_EVENT, onOpen);
+    };
   }, [open]);
 
   if (!open) return null;

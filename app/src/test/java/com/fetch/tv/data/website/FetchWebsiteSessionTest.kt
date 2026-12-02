@@ -27,8 +27,8 @@ class FetchWebsiteSessionTest {
 
     @Test
     fun `without one, finds the website beside the API in the standard layouts`() {
-        assertEquals("http://192.168.1.25:7002", FetchWebsiteSession("http://192.168.1.25:7000", "t", "TV").websiteUrl)
-        assertEquals("https://fetch.example.com", FetchWebsiteSession("https://fetch.example.com/api", "t", "TV").websiteUrl)
+        assertEquals("http://192.168.1.25:7002/", FetchWebsiteSession("http://192.168.1.25:7000", "t", "TV").websiteUrl)
+        assertEquals("https://fetch.example.com/", FetchWebsiteSession("https://fetch.example.com/api", "t", "TV").websiteUrl)
         assertNull(FetchWebsiteSession("https://api.example.com", "t", "TV").websiteUrl)
     }
 

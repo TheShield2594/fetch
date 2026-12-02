@@ -153,15 +153,17 @@ object FetchServerAddress {
      */
     fun conventionalWebUrl(apiUrl: String): String? {
         val url = apiUrl.trim().toHttpUrlOrNull() ?: return null
-        // Encoded, so a prefix such as `team%2Fblue` keeps its escaped slash; only a trailing
-        // empty segment (from a trailing slash) is set aside.
+        // Encoded, so a prefix such as `team%2Fblue` keeps its escaped slash, and every segment is
+        // kept as it is (`team//api` has an empty one); only a trailing slash's empty segment is
+        // set aside. The result is in directory form (ending in `/`), so a page is resolved under it.
         val segments = url.encodedPathSegments.let { if (it.lastOrNull() == "") it.dropLast(1) else it }
+        val origin = url.newBuilder().encodedPath("/").query(null).fragment(null)
         if (segments.lastOrNull().equals("api", ignoreCase = true)) {
-            val path = segments.dropLast(1).joinToString("/")
-            return url.newBuilder().encodedPath("/$path").query(null).fragment(null).build().toString().trimEnd('/')
+            val prefix = segments.dropLast(1)
+            return origin.build().toString() + prefix.joinToString("") { "$it/" }
         }
         if (url.port == DEFAULT_API_PORT && segments.all { it.isEmpty() }) {
-            return url.newBuilder().port(DEFAULT_WEB_PORT).encodedPath("/").query(null).fragment(null).build().toString().trimEnd('/')
+            return origin.port(DEFAULT_WEB_PORT).build().toString()
         }
         return null
     }
@@ -170,7 +172,8 @@ object FetchServerAddress {
      * The website's page for a profile's stream ranking rules and badge packs (#1036): where a
      * paired TV sends someone who wants to edit them, with the TV's own LAN pages the fallback.
      */
-    fun streamSettingsUrl(webUrl: String): String = "${webUrl.trimEnd('/')}/tv?section=tv-streams"
+    fun streamSettingsUrl(webUrl: String): String =
+        (if (webUrl.endsWith("/")) webUrl else "$webUrl/") + "tv?section=tv-streams"
 
     /** The website page that confirms a pairing [code], filled in. */
     fun confirmUrl(webUrl: String, code: String): String =

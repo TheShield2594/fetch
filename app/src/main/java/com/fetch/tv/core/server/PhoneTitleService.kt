@@ -10,6 +10,7 @@ import com.fetch.tv.core.parental.ParentalControls
 import com.fetch.tv.core.remote.RemoteCommand
 import com.fetch.tv.core.remote.RemoteCommandBus
 import com.fetch.tv.core.tmdb.TmdbService
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.core.util.withAppLocale
 import com.fetch.tv.data.remote.api.TraktApi
 import com.fetch.tv.data.repository.normalizeContentId
@@ -222,7 +223,7 @@ class PhoneTitleService @Inject constructor(
     private suspend fun canonicalId(id: String, type: String): String {
         val tmdb = parseContentIds(id).tmdb ?: return id
         if (!id.startsWith("tmdb:")) return id
-        return runCatching { tmdbService.tmdbToImdb(tmdb, type) }.getOrNull()?.takeIf { it.isNotBlank() } ?: id
+        return runSuspendCatching { tmdbService.tmdbToImdb(tmdb, type) }.getOrNull()?.takeIf { it.isNotBlank() } ?: id
     }
 
     private suspend fun loadMeta(type: String, id: String): Meta? = try {

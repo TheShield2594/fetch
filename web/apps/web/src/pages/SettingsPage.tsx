@@ -89,6 +89,11 @@ export type SettingsSection = {
    * means nothing until you are told it is where the review scores come from.
    */
   what?: string;
+  /**
+   * The section draws its own connected/not-connected line, so its header
+   * doesn't repeat it (Trakt said "Connected" twice).
+   */
+  ownsStatus?: true;
   icon: ReactNode;
   /** Extra terms the section should be findable by; the title is always searched. */
   keywords: string;
@@ -142,6 +147,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   // the ones that can quietly stop working.
   {
     id: "trakt",
+    ownsStatus: true,
     what: "Keeps your watch history, ratings and lists in step with your Trakt account.",
     group: "sources",
     scope: "profile",
@@ -615,7 +621,7 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
           {section.title}
         </h2>
-        {health && <HealthMark health={health} />}
+        {health && !section.ownsStatus && <HealthMark health={health} />}
         {section.scope && <ScopeLine section={section} />}
         {section.what && (
           <p className="w-full text-sm [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>{section.what}</p>
@@ -744,7 +750,11 @@ export function SettingsPage() {
       <div className="mt-4 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         {/* The list. From `lg` always beside the content; below it, only on
             the index — a phone shows one thing at a time. */}
-        <aside className={`space-y-4 lg:sticky lg:top-[84px] lg:max-h-[calc(100dvh-104px)] lg:overflow-y-auto lg:pb-4 hidden lg:block`}>
+        {/* Flows with the page. It was sticky with a scroll of its own, which
+            hid the last six sections (Account, Invites, About…) below a fold
+            with nothing to say there was more: the page beside it was too
+            short to scroll, so the list just seemed to end at Profiles. */}
+        <aside className="hidden space-y-4 lg:block lg:pb-4">
           {search}
           {searchStatus}
           <SectionNav sections={listed} health={health} current={current?.id ?? null} searching={searching} />

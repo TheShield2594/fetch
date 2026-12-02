@@ -12,6 +12,7 @@ import com.fetch.tv.data.local.InternalPlayerEngine
 import com.fetch.tv.data.local.Dv7HandlingMode
 import com.fetch.tv.data.local.PlayerSettings
 import com.fetch.tv.data.local.PlayerSettingsDataStore
+import com.fetch.tv.data.local.PlayerSettingsGroup
 import com.fetch.tv.data.local.SubtitleMode
 import com.fetch.tv.data.local.PlayerPreference
 import com.fetch.tv.core.player.LastPlaybackDiagnostics
@@ -177,6 +178,15 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     suspend fun setTransparentLetterbox(enabled: Boolean) {
         deviceLocalPlayerPreferences.setTransparentLetterbox(enabled)
+    }
+
+    /** A page's "Reset to default" (#900): its rows go back to a new profile's values. */
+    suspend fun resetToDefaults(group: PlayerSettingsGroup) {
+        playerSettingsDataStore.resetToDefaults(group)
+        // The Video page's letterbox row is kept per device rather than per profile.
+        if (group == PlayerSettingsGroup.VIDEO) {
+            deviceLocalPlayerPreferences.setTransparentLetterbox(DeviceLocalPlayerPreferences.TRANSPARENT_LETTERBOX_DEFAULT)
+        }
     }
 
     suspend fun setSkipIntroEnabled(enabled: Boolean) {

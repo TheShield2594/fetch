@@ -9,6 +9,7 @@ import com.fetch.tv.data.local.AutoSkipSegmentType
 import com.fetch.tv.data.local.InternalPlayerEngine
 import com.fetch.tv.data.local.PlayerPreference
 import com.fetch.tv.data.local.PlayerSettings
+import com.fetch.tv.data.local.PlayerSettingsGroup
 
 @Composable
 internal fun PlaybackPlayerSection(
@@ -115,6 +116,8 @@ internal fun PlaybackSkipSegmentsSection(
             onUpdate = onUpdate
         )
     }
+    // Above the marker sources, which it leaves alone.
+    PlaybackSectionResetButton(PlayerSettingsGroup.SKIP_SEGMENTS, onUpdate)
     // Where the markers come from: the IntroDB server and key, drawn by the screen that has them.
     LocalSkipMarkerRows.current()
     // Anime Skip, the other marker source, a level below so every skip setting is reached from

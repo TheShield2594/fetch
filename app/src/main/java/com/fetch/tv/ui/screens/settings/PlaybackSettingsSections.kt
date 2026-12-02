@@ -10,7 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.fetch.tv.R
 import com.fetch.tv.data.local.PlayerSettings
+import com.fetch.tv.data.local.PlayerSettingsGroup
 
 internal object PlaybackSettingsTestTags {
     fun section(section: PlaybackSection): String = "playback_section_${section.name.lowercase()}"
@@ -55,6 +57,11 @@ internal fun PlaybackSettingsSections(
                     onOpenDialog = onOpenDialog,
                     onMemorySettingChanged = onMemorySettingChanged
                 )
+                // Skip segments places its own, above the rows it doesn't reset; Buffer & network
+                // has one for each half.
+                if (section != PlaybackSection.SKIP_SEGMENTS) {
+                    section.resetGroup?.let { group -> PlaybackSectionResetButton(group, onUpdate) }
+                }
             }
         }
     }
@@ -115,4 +122,27 @@ internal fun PlaybackSettingsDialogs(
             VideoSettingsDialogs(dialog, settings, onUpdate, onDismiss)
         }
     }
+}
+
+/** What a section's "Reset to default" puts back (#900); null for a section with no tuned values. */
+internal val PlaybackSection.resetGroup: PlayerSettingsGroup?
+    get() = when (this) {
+        PlaybackSection.PLAYER, PlaybackSection.BUFFER_NETWORK -> null
+        PlaybackSection.STREAM_SELECTION -> PlayerSettingsGroup.STREAM_SELECTION
+        PlaybackSection.UP_NEXT -> PlayerSettingsGroup.UP_NEXT
+        PlaybackSection.SKIP_SEGMENTS -> PlayerSettingsGroup.SKIP_SEGMENTS
+        PlaybackSection.PLAYER_INTERFACE -> PlayerSettingsGroup.PLAYER_INTERFACE
+        PlaybackSection.AUDIO -> PlayerSettingsGroup.AUDIO
+        PlaybackSection.SUBTITLES -> PlayerSettingsGroup.SUBTITLES
+        PlaybackSection.VIDEO -> PlayerSettingsGroup.VIDEO
+    }
+
+/** "Reset to default" under a section: asks first, then puts back the rows above it. */
+@Composable
+internal fun PlaybackSectionResetButton(group: PlayerSettingsGroup, onUpdate: PlaybackSettingsUpdate) {
+    SettingsResetButton(
+        text = stringResource(R.string.playback_reset_to_default),
+        confirmTitle = stringResource(R.string.playback_reset_to_default),
+        onConfirm = { onUpdate { resetToDefaults(group) } }
+    )
 }

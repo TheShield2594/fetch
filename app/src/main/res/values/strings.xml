@@ -3601,4 +3601,5 @@
     <string name="servers_refresh_ok">Connected. The library list is up to date.</string>
     <string name="settings_phone_typing_title">Or type it on your phone</string>
     <string name="settings_phone_typing_keyboard">Scan the code, keep this field selected, and type on the phone\'s keyboard. Your phone must be on the same network.</string>
+    <string name="playback_page_audio_subtitles">Audio &amp; subtitles</string>
 </resources>

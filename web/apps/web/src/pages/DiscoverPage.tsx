@@ -103,7 +103,10 @@ const AI_CONFIG_CACHE_KEY = "dash:ai-config";
 /** Shared with the Shelf, which asks the same question. */
 const CHECKIN_CACHE_KEY = "dash:checkin";
 const NOW_PLAYING_CACHE_KEY = "dash:now-playing";
-const MAIN_LOAD_KEYS = ["dash:progress", "dash:history", CHECKIN_CACHE_KEY, NOW_PLAYING_CACHE_KEY] as const;
+// The watched titles are one of `load`'s answers too: with them missing (an
+// earlier request for them failed), the page loads again rather than letting
+// the lead settle without them (#1083).
+const MAIN_LOAD_KEYS = ["dash:progress", "dash:history", "dash:watched-titles", CHECKIN_CACHE_KEY, NOW_PLAYING_CACHE_KEY] as const;
 
 export function DiscoverPage() {
   const { isAdmin } = useAccount();

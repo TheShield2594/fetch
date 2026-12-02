@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { TrendingMeta } from "../api";
 import { ToastProvider } from "../hooks/useToast";
-import { resetDataCacheForTests } from "../utils/dataCache";
+import { resetDataCacheForTests, writeCache } from "../utils/dataCache";
 import { FEATURE_GRACE_MS } from "../components/discover/featureCandidates";
 import { DiscoverPage } from "./DiscoverPage";
 
@@ -109,6 +109,20 @@ describe("Discover's lead", () => {
 
     await waitFor(() => expect(featureList()).toEqual(["Arrival", "Dark", "Solaris", "Fargo", "Stalker"]));
     expect(leadHeading()).toHaveTextContent("Arrival");
+  });
+
+  it("loads again when the watched titles aren't cached, even with the rest fresh", async () => {
+    // An earlier visit cached everything but the watched titles (that request failed).
+    writeCache("dash:progress", []);
+    writeCache("dash:history", []);
+    writeCache("dash:checkin", null);
+    writeCache("dash:now-playing", []);
+    vi.mocked(api.getWatchedTitles).mockResolvedValue({ movies: [ARRIVAL.id], series: [] });
+    renderDiscover();
+
+    await waitFor(() => expect(api.getWatchedTitles).toHaveBeenCalled());
+    await waitFor(() => expect(featureList().length).toBeGreaterThan(0));
+    expect(featureList()).not.toContain("Arrival");
   });
 
   it("waits for the watched titles rather than showing one it then takes back", async () => {

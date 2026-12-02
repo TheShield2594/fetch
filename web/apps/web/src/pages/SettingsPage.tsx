@@ -3,6 +3,7 @@ import { Link as RouterLink, Navigate, useSearchParams } from "react-router";
 import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, Webhook, ListChecks, Server, Palette, KeyRound, CalendarPlus } from "lucide-react";
 import { healthDotClass, healthSummary, type SectionHealth } from "../components/settings/health";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { AccountSettings } from "../components/settings/AccountSettings";
 import { InvitesSettings } from "../components/settings/InvitesSettings";
 import { WebhookSettings } from "../components/settings/WebhookSettings";
@@ -620,7 +621,11 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
           <p className="w-full text-sm [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>{section.what}</p>
         )}
       </header>
-      {section.content}
+      {/* One section failing leaves the rest of Settings, and its menu,
+          working: the error is a line in this pane. */}
+      <ErrorBoundary key={section.id} variant="section" name={`${section.title} settings`}>
+        {section.content}
+      </ErrorBoundary>
     </section>
   );
 }

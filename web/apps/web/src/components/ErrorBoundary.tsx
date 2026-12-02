@@ -12,9 +12,18 @@ import { SECTION_TITLE } from "./typography";
  * tab bar are still rendered and still work, so the fallback is one panel in
  * the content column and the user can navigate away from the broken view.
  */
-type ErrorBoundaryVariant = "app" | "page";
+type ErrorBoundaryVariant = "app" | "page" | "section";
 
-type ErrorBoundaryProps = { children: ReactNode; variant?: ErrorBoundaryVariant };
+type ErrorBoundaryProps = {
+  children: ReactNode;
+  variant?: ErrorBoundaryVariant;
+  /**
+   * For `section`: what failed, in words ("notification settings"). A section
+   * boundary wraps one pane of a page that otherwise works, so its fallback is
+   * a line in that pane, not a page-sized panel — the menu beside it stays.
+   */
+  name?: string;
+};
 type ErrorBoundaryState = { hasError: boolean; error: Error | null };
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -40,6 +49,17 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   };
 
   render() {
+    if (this.state.hasError && this.props.variant === "section") {
+      return (
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <AlertTriangle aria-hidden="true" className="h-4 w-4 flex-none text-danger" />
+          <span style={{ color: "var(--text)" }}>Couldn&apos;t show {this.props.name ?? "this section"}.</span>
+          <button type="button" onClick={this.resetErrorBoundary} className="btn-secondary btn-sm">
+            Retry
+          </button>
+        </div>
+      );
+    }
     if (this.state.hasError) {
       const isPage = this.props.variant === "page";
       return (

@@ -177,6 +177,13 @@ describe("mergeTvSettings: ranking rules and badge packs, field by field", () =>
     // The pack left out is named in the notice, so it can be added again.
     expect(capped.conflicts.some((label) => /^Stream badges: “[cd]” left out/.test(label))).toBe(true);
 
+    // Packs that differ only in a query get different names, and the query isn't shown.
+    const q = (query: string) => ({ sourceUrl: `https://example.com/badges.json?${query}`, filters: [{ name: query, pattern: query }], isActive: false });
+    const twoDropped = mergeTvSettings(packs(a, b), packs(a, b, q("pack=x&token=s1")), packs(a, b, q("pack=y&token=s2")));
+    const dropLabels = twoDropped.conflicts.filter((label) => label.includes("left out"));
+    expect(new Set(dropLabels).size).toBe(dropLabels.length);
+    expect(dropLabels.join(" ")).not.toContain("token");
+
     // One side edited a pack the other removed: the edit stands.
     const edited = mergeTvSettings(packs(a, b), packs(aOff, b), packs(b));
     const editedStored = (edited.merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value;

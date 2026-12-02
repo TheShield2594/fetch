@@ -242,13 +242,26 @@ const JSON_VALUED_KEYS: JsonValuedKey[] = [
   },
 ];
 
+/** FNV-1a of `text`, as four hex digits: enough to tell a handful of addresses apart. */
+const shortHash = (text: string): string => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return (hash & 0xffff).toString(16).padStart(4, "0");
+};
+
 /** A badge pack as people know it: its address without the scheme, or "Pasted pack N". */
 const packName = (sourceUrl: string): string => {
   const pasted = /^pasted:pack-(\d+)$/.exec(sourceUrl);
   if (pasted) return `Pasted pack ${pasted[1]}`;
   try {
     const url = new URL(sourceUrl);
-    return `${url.host}${url.pathname === "/" ? "" : url.pathname}`;
+    const name = `${url.host}${url.pathname === "/" ? "" : url.pathname}`;
+    // A query can hold a token, so it isn't shown; packs that differ only there
+    // still get different names, from a short hash of the whole address.
+    return url.search ? `${name} #${shortHash(sourceUrl)}` : name;
   } catch {
     return sourceUrl;
   }

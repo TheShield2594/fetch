@@ -26,9 +26,8 @@ class ProfileSettingsViewModel @Inject constructor(
         viewModelScope.launch { parentalControls.setLockUnrestrictedProfiles(enabled) }
     }
 
-    val isPrimaryProfileActive: StateFlow<Boolean> = profileManager.activeProfileId
-        .map { it == 1 }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val isPrimaryProfileActive: StateFlow<Boolean> = profileManager.primaryProfileActive
+        .stateIn(viewModelScope, SharingStarted.Eagerly, profileManager.isPrimaryProfileActive)
 
     val profiles: StateFlow<List<UserProfile>> = profileManager.profiles
 

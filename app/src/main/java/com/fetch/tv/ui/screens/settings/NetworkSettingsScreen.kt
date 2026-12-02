@@ -50,40 +50,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-@dagger.hilt.EntryPoint
-@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
-private interface ClearCwCacheEntryPoint {
-    fun cwEnrichmentCache(): com.fetch.tv.data.local.ContinueWatchingEnrichmentCache
-    fun profileManager(): com.fetch.tv.core.profile.ProfileManager
-}
-
-@dagger.hilt.EntryPoint
-@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
-private interface ProfileManagerEntryPoint {
-    fun profileManager(): com.fetch.tv.core.profile.ProfileManager
-}
-
 /** "Confirm before exiting", shared by the Advanced page in both experience modes. */
 @Composable
-internal fun ConfirmExitToggleRow() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val profileManager = remember {
-        dagger.hilt.android.EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            ProfileManagerEntryPoint::class.java
-        ).profileManager()
-    }
-    val confirmExitEnabled by profileManager.confirmExitEnabled.collectAsStateWithLifecycle()
+internal fun ConfirmExitToggleRow(viewModel: AdvancedSettingsViewModel = hiltViewModel()) {
+    val confirmExitEnabled by viewModel.confirmExitEnabled.collectAsStateWithLifecycle()
     SettingsToggleRow(
         title = stringResource(R.string.advanced_confirm_exit),
         subtitle = stringResource(R.string.advanced_confirm_exit_subtitle),
         checked = confirmExitEnabled,
-        onToggle = {
-            scope.launch {
-                profileManager.setConfirmExitEnabled(!confirmExitEnabled)
-            }
-        }
+        onToggle = { viewModel.setConfirmExitEnabled(!confirmExitEnabled) }
     )
 }
 
@@ -95,7 +70,6 @@ fun AdvancedSettingsContent(
     experienceModeViewModel: ExperienceModeSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
 
     val scope = rememberCoroutineScope()
     val unknownError = stringResource(R.string.error_unknown)
@@ -164,8 +138,6 @@ fun AdvancedSettingsContent(
     var showExperienceModeConfirmation by remember { mutableStateOf(false) }
     var showAddonTimeoutDialog by remember { mutableStateOf(false) }
     var pendingRestartEvent by remember { mutableStateOf<AdvancedSettingsEvent?>(null) }
-    // Outside the list item, so scrolling it away does not forget the done state (#888).
-    var cleared by remember { mutableStateOf(false) }
     // Four parts (#902): how the app behaves, how fast it is, read-only diagnostics, and
     // maintenance, with Debug last in debug builds.
     SettingsLazyPage(
@@ -200,25 +172,15 @@ fun AdvancedSettingsContent(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_startup)
             ) {
-                val profileManager = remember {
-                    dagger.hilt.android.EntryPointAccessors.fromApplication(
-                        context.applicationContext,
-                        ProfileManagerEntryPoint::class.java
-                    ).profileManager()
-                }
-                val startupSplashEnabled by profileManager.startupSplashEnabled.collectAsStateWithLifecycle()
+                val startupSplashEnabled by viewModel.startupSplashEnabled.collectAsStateWithLifecycle()
                 SettingsToggleRow(
                     title = stringResource(R.string.appearance_startup_splash),
                     subtitle = stringResource(R.string.appearance_startup_splash_subtitle),
                     checked = startupSplashEnabled,
-                    onToggle = {
-                        scope.launch {
-                            profileManager.setStartupSplashEnabled(!startupSplashEnabled)
-                        }
-                    }
+                    onToggle = { viewModel.setStartupSplashEnabled(!startupSplashEnabled) }
                 )
 
-                ConfirmExitToggleRow()
+                ConfirmExitToggleRow(viewModel)
             }
         }
 
@@ -524,27 +486,19 @@ fun AdvancedSettingsContent(
                         confirmText = stringResource(R.string.action_clear),
                         onConfirm = {
                             confirmClear = false
-                            scope.launch {
-                                val entryPoint = dagger.hilt.android.EntryPointAccessors
-                                    .fromApplication(
-                                        context.applicationContext,
-                                        ClearCwCacheEntryPoint::class.java
-                                    )
-                                entryPoint.cwEnrichmentCache().clearAll(entryPoint.profileManager().currentProfileId())
-                                cleared = true
-                            }
+                            viewModel.clearContinueWatchingCache()
                         },
                         onDismiss = { confirmClear = false }
                     )
                 }
                 SettingsActionRow(
                     title = stringResource(R.string.advanced_clear_cw_cache),
-                    subtitle = if (cleared) {
+                    subtitle = if (uiState.continueWatchingCacheCleared) {
                         stringResource(R.string.advanced_clear_cw_cache_done)
                     } else {
                         stringResource(R.string.advanced_clear_cw_cache_subtitle)
                     },
-                    onClick = { if (!cleared) confirmClear = true }
+                    onClick = { if (!uiState.continueWatchingCacheCleared) confirmClear = true }
                 )
             }
         }

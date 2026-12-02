@@ -1,8 +1,14 @@
-import { useRef, type ReactNode } from "react";
-import { Check, Play, RotateCw, X } from "lucide-react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Check, Ellipsis, Play, RotateCw, X } from "lucide-react";
+import { useMediaQuery } from "../hooks/useMediaQuery";
+import type { CardActionsTitle } from "./CardQuickActions";
 import { Poster } from "./Poster";
 import { openWithTransition } from "../utils/viewTransition";
 import { DISPLAY_TITLE } from "./typography";
+
+// Only fetched when a phone opens a card's ⋯, as CardQuickActions does.
+const CardActionSheet = lazy(() => import("./CardActionSheet").then((m) => ({ default: m.CardActionSheet })));
 
 /**
  * The landscape card: the other half of the card system, beside `PosterCard`.
@@ -45,6 +51,7 @@ export function LandscapeCard({
   openLabel,
   action,
   dismiss,
+  sheetTitle,
   badge,
   size = "rail",
   eager = false,
@@ -62,6 +69,11 @@ export function LandscapeCard({
   action?: LandscapeAction | undefined;
   dismiss?: { label: string; onClick: () => void } | undefined;
   /**
+   * The title, for the sheet a touch screen gets in place of the × (see
+   * below). Without it the × stays on the card everywhere.
+   */
+  sheetTitle?: CardActionsTitle | undefined;
+  /**
    * A short word pinned to the top-left of the art, such as "Premiere". It is
    * drawn only: put the same words in `openLabel` where they matter.
    */
@@ -74,6 +86,12 @@ export function LandscapeCard({
   const lead = size === "lead";
   const busy = action?.busy ?? false;
   const artRef = useRef<HTMLDivElement>(null);
+  // On a touch screen the × sat a thumb's width from the ✓, which is the one
+  // thing on the card nobody should hit by accident. There, Remove goes into
+  // the card's ⋯ sheet with its other actions.
+  const coarse = useMediaQuery("(pointer: coarse)");
+  const overflow = coarse && dismiss && sheetTitle ? sheetTitle : null;
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   return (
     // Rest, hover (the still eases in and the card lifts), pressed (the card
@@ -162,7 +180,54 @@ export function LandscapeCard({
           {badge}
         </span>
       )}
-      {dismiss && (
+      {overflow && (
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          aria-label={`More for ${title}`}
+          aria-haspopup="dialog"
+          className="absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: "rgba(0,0,0,0.55)" }}>
+            <Ellipsis aria-hidden="true" className="h-4 w-4" />
+          </span>
+        </button>
+      )}
+      {overflow &&
+        sheetOpen &&
+        createPortal(
+          <Suspense fallback={null}>
+            <CardActionSheet
+              title={overflow}
+              mode="all"
+              watchlist={null}
+              watched={false}
+              watchedBusy={busy}
+              onMarkWatched={
+                action
+                  ? () => {
+                      setSheetOpen(false);
+                      action.onClick();
+                    }
+                  : undefined
+              }
+              onOpen={() => {
+                setSheetOpen(false);
+                onOpen();
+              }}
+              remove={{
+                label: "Remove from Up next",
+                onRemove: () => {
+                  setSheetOpen(false);
+                  dismiss?.onClick();
+                },
+              }}
+              onClose={() => setSheetOpen(false)}
+            />
+          </Suspense>,
+          document.body,
+        )}
+      {dismiss && !overflow && (
         <button
           type="button"
           onClick={dismiss.onClick}

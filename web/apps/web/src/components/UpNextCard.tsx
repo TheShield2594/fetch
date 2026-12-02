@@ -1,5 +1,6 @@
 import type { ShelfEntry } from "../pages/shelf";
 import { LandscapeCard, type LandscapeAction } from "./LandscapeCard";
+import type { CardActionsTitle } from "./CardQuickActions";
 import { ProgressRuler } from "./ProgressRuler";
 
 /*
@@ -68,9 +69,18 @@ export function UpNextCard({
       openLabel={`Open details for ${entry.title}`}
       action={item.action}
       dismiss={item.dismiss}
+      sheetTitle={sheetTitle(entry)}
       size={lead ? "lead" : "rail"}
       eager={eager}
       className={className ?? (lead ? "w-full" : "w-[15rem] flex-none snap-start")}
     />
   );
+}
+
+/** The title a card's ⋯ sheet is about: its show or film, never an episode. */
+function sheetTitle(entry: UpNextItem["entry"]): CardActionsTitle | undefined {
+  if (entry.item) return { imdbId: entry.item.imdbId, type: entry.item.type, name: entry.title };
+  const point = entry.playback;
+  if (!point) return undefined;
+  return { imdbId: point.imdbId, type: point.type === "movie" ? "movie" : "series", name: entry.title };
 }

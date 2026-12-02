@@ -1071,7 +1071,6 @@
     <string name="profile_avatar_focus_hint">Fokusiraj avatar za prikaz njegova naziva</string>
     <string name="profile_avatar_category_all">Sve</string>
     <string name="profile_add_new">Dodaj profil</string>
-    <string name="profile_cancel">Odustani</string>
     <string name="profile_save">Spremi</string>
     <string name="profile_copy_settings_label">Kopiraj postavke</string>
     <string name="profile_copy_settings_setup_title">Postavke profila</string>
@@ -1085,7 +1084,6 @@
     <string name="profile_copy_settings_from">Kopiraj iz</string>
     <string name="profile_copy_settings_action">Kopiraj postavke</string>
     <string name="profile_copy_settings_copying">Kopiranje\u2026</string>
-    <string name="profile_copy_settings_apply">Primijeni</string>
     <string name="profile_copy_settings_credentials_off">API ključevi: ne kopiraj</string>
     <string name="profile_copy_settings_credentials_on">API ključevi: kopiraj nedostajuće</string>
     <string name="profile_copy_settings_details">Postojeći API ključevi se zadržavaju. OAuth, dodaci, izgled početnog zaslona, PIN, povijest, biblioteka, preuzimanja i postavke specifične za uređaj ostaju nepromijenjeni.</string>

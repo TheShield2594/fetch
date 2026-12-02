@@ -811,7 +811,6 @@
     <string name="profile_avatar_focus_hint">அதன் பெயரை காண ஒரு அவதாரில் கவனம் செலுத்தவும்</string>
     <string name="profile_avatar_category_all">அனைத்தும்</string>
     <string name="profile_add_new">சுயவிவரம் சேர்</string>
-    <string name="profile_cancel">ரத்து செய்</string>
     <string name="profile_save">சேமி</string>
     <string name="profile_pin_set">பின் அமை</string>
     <string name="profile_pin_change">பின் மாற்று</string>

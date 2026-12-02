@@ -834,7 +834,6 @@
     <string name="profile_avatar_focus_hint">Сфокусуйтесь на аватарі, щоб побачити його назву</string>
     <string name="profile_avatar_category_all">Всі</string>
     <string name="profile_add_new">Додати профіль</string>
-    <string name="profile_cancel">Скасувати</string>
     <string name="profile_save">Зберегти</string>
     <string name="profile_pin_set">Встановити PIN</string>
     <string name="profile_pin_change">Змінити PIN</string>

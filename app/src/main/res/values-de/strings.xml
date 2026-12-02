@@ -815,7 +815,6 @@
     <string name="profile_avatar_focus_hint">Avatar fokussieren, um seinen Namen anzuzeigen</string>
     <string name="profile_avatar_category_all">Alle</string>
     <string name="profile_add_new">Profil hinzufügen</string>
-    <string name="profile_cancel">Abbrechen</string>
     <string name="profile_save">Speichern</string>
     <string name="profile_pin_set">PIN festlegen</string>
     <string name="profile_pin_change">PIN ändern</string>

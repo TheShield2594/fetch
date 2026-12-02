@@ -838,7 +838,6 @@
     <string name="profile_avatar_focus_hint">Fokusér på en avatar for at se dens navn</string>
     <string name="profile_avatar_category_all">Alle</string>
     <string name="profile_add_new">Tilføj profil</string>
-    <string name="profile_cancel">Annullér</string>
     <string name="profile_save">Gem</string>
     <string name="profile_pin_set">Indstil PIN</string>
     <string name="profile_pin_change">Skift PIN</string>

@@ -847,7 +847,6 @@
     <string name="profile_avatar_focus_hint">قف على الصورة الرمزية لعرض الاسم</string>
     <string name="profile_avatar_category_all">الكل</string>
     <string name="profile_add_new">إضافة ملف شخصي</string>
-    <string name="profile_cancel">إلغاء</string>
     <string name="profile_save">حفظ</string>
     <string name="profile_pin_set">تعيين رمز PIN</string>
     <string name="profile_pin_change">تغيير رمز PIN</string>

@@ -1093,7 +1093,6 @@
     <string name="profile_avatar_focus_hint">Jelölj ki egy avatart a név megjelenítéséhez</string>
     <string name="profile_avatar_category_all">Összes</string>
     <string name="profile_add_new">Új profil</string>
-    <string name="profile_cancel">Mégse</string>
     <string name="profile_save">Mentés</string>
     <string name="profile_copy_settings_label">Beállítások másolása</string>
     <string name="profile_copy_settings_setup_title">Profilbeállítások</string>
@@ -1107,7 +1106,6 @@
     <string name="profile_copy_settings_from">Másolás innen</string>
     <string name="profile_copy_settings_action">Beállítások másolása</string>
     <string name="profile_copy_settings_copying">Másolás…</string>
-    <string name="profile_copy_settings_apply">Alkalmazás</string>
     <string name="profile_copy_settings_credentials_off">API-kulcsok: másolás nélkül</string>
     <string name="profile_copy_settings_credentials_on">API-kulcsok: a hiányzók másolása</string>
     <string name="profile_copy_settings_details">A meglévő API-kulcsok megmaradnak. Az OAuth-kapcsolatok, bővítmények, kezdőlapelrendezés, PIN-kód, előzmények, könyvtár, letöltések és eszközspecifikus beállítások nem változnak.</string>

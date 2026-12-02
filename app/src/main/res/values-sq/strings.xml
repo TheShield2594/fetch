@@ -869,7 +869,6 @@
     <string name="profile_avatar_focus_hint">Fokuso një avatar për të parë emrin e tij</string>
     <string name="profile_avatar_category_all">Të gjitha</string>
     <string name="profile_add_new">Shto profil</string>
-    <string name="profile_cancel">Anulo</string>
     <string name="profile_save">Ruaj</string>
     <string name="profile_pin_set">Cakto PIN</string>
     <string name="profile_pin_change">Ndrysho PIN</string>

@@ -766,7 +766,6 @@
        <string name="profile_avatar_focus_hint">Označite avatar za prikaz imena</string>
     <string name="profile_avatar_category_all">Vse</string>
     <string name="profile_add_new">Dodaj profil</string>
-	<string name="profile_cancel">Prekliči</string>
 	<string name="profile_save">Shrani</string>														   
           <string name="profile_pin_set">Nastavi kodo PIN</string>
     <string name="profile_pin_change">Spremeni kodo PIN</string>

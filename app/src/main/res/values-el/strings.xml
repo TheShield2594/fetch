@@ -1034,7 +1034,6 @@
   <string name="profile_avatar_focus_hint">Εστιάστε σε ένα avatar για να δείτε το όνομά του</string>
   <string name="profile_avatar_category_all">Όλα</string>
   <string name="profile_add_new">Προσθήκη προφίλ</string>
-  <string name="profile_cancel">Ακύρωση</string>
   <string name="profile_save">Αποθήκευση</string>
   <string name="profile_copy_settings_label">Αντιγραφή ρυθμίσεων</string>
   <string name="profile_copy_settings_setup_title">Ρυθμίσεις προφίλ</string>
@@ -1048,7 +1047,6 @@
   <string name="profile_copy_settings_from">Αντιγραφή από</string>
   <string name="profile_copy_settings_action">Αντιγραφή ρυθμίσεων</string>
   <string name="profile_copy_settings_copying">Αντιγραφή\u2026</string>
-  <string name="profile_copy_settings_apply">Εφαρμογή</string>
   <string name="profile_copy_settings_credentials_off">Κλειδιά API: Μην αντιγράψετε</string>
   <string name="profile_copy_settings_credentials_on">Κλειδιά API: Αντιγραφή κλειδιών που λείπουν</string>
   <string name="profile_copy_settings_details">Τα υπάρχοντα κλειδιά API διατηρούνται. Το OAuth, τα πρόσθετα, η διάταξη αρχικής, το PIN, το ιστορικό, η βιβλιοθήκη, οι λήψεις και οι ρυθμίσεις που αφορούν τη συσκευή παραμένουν αμετάβλητα.</string>

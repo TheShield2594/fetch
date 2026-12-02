@@ -522,7 +522,6 @@
     <string name="profile_avatar_focus_hint">Fokuser en avatar for å vise dens navn</string>
     <string name="profile_avatar_category_all">Alle</string>
     <string name="profile_add_new">Legg til profil</string>
-    <string name="profile_cancel">Avbryt</string>
     <string name="profile_save">Lagre</string>
     <string name="profile_pin_set">Angi PIN</string>
     <string name="profile_pin_change">Endre PIN</string>

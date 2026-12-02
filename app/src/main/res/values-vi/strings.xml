@@ -1098,7 +1098,6 @@
     <string name="profile_avatar_focus_hint">Chọn ảnh đại diện để xem tên</string>
     <string name="profile_avatar_category_all">Tất cả</string>
     <string name="profile_add_new">Thêm hồ sơ</string>
-    <string name="profile_cancel">Hủy</string>
     <string name="profile_save">Lưu</string>
     <string name="profile_copy_settings_label">Sao chép cài đặt</string>
     <string name="profile_copy_settings_setup_title">Cài đặt hồ sơ</string>
@@ -1112,7 +1111,6 @@
     <string name="profile_copy_settings_from">Sao chép từ</string>
     <string name="profile_copy_settings_action">Sao chép cài đặt</string>
     <string name="profile_copy_settings_copying">Đang sao chép\u2026</string>
-    <string name="profile_copy_settings_apply">Áp dụng</string>
     <string name="profile_copy_settings_credentials_off">Mã khóa API: Không sao chép</string>
     <string name="profile_copy_settings_credentials_on">Mã khóa API: Sao chép khóa còn thiếu</string>
     <string name="profile_copy_settings_details">Các mã khóa API hiện có được giữ lại. Giao thức ủy quyền OAuth, tiện ích, bố cục trang chủ, mã PIN, lịch sử, thư viện, tải xuống và cài đặt riêng theo thiết bị sẽ không thay đổi.</string>

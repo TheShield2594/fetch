@@ -836,7 +836,6 @@
     <string name="profile_avatar_focus_hint">アバターを選択して名前を確認</string>
     <string name="profile_avatar_category_all">すべて</string>
     <string name="profile_add_new">プロフィールを追加</string>
-    <string name="profile_cancel">キャンセル</string>
     <string name="profile_save">保存</string>
     <string name="profile_pin_set">PINを設定</string>
     <string name="profile_pin_change">PINを変更</string>

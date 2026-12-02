@@ -672,7 +672,6 @@
     <string name="profile_avatar_focus_hint">Сфокусируйтесь на аватаре, чтобы увидеть его имя</string>
     <string name="profile_avatar_category_all">Все</string>
     <string name="profile_add_new">Добавить профиль</string>
-    <string name="profile_cancel">Отмена</string>
     <string name="profile_save">Сохранить</string>
     <string name="profile_copy_settings_label">Копировать настройки</string>
     <string name="profile_copy_settings_setup_title">Настройки профиля</string>
@@ -686,7 +685,6 @@
     <string name="profile_copy_settings_from">Копировать из</string>
     <string name="profile_copy_settings_action">Копировать настройки</string>
     <string name="profile_copy_settings_copying">Копирование…</string>
-    <string name="profile_copy_settings_apply">Применить</string>
     <string name="profile_copy_settings_credentials_off">API-ключи: не копировать</string>
     <string name="profile_copy_settings_credentials_on">API-ключи: копировать отсутствующие ключи</string>
     <string name="profile_copy_settings_details">Существующие API-ключи сохраняются. OAuth, аддоны, макет главного экрана, PIN-код, история, библиотека, загрузки и настройки, специфичные для устройства, остаются без изменений.</string>

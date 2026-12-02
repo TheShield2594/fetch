@@ -1120,7 +1120,6 @@
     <string name="profile_avatar_focus_hint">התמקדות באווטאר מציגה את שמו.</string>
     <string name="profile_avatar_category_all">הכול</string>
     <string name="profile_add_new">הוספת פרופיל</string>
-    <string name="profile_cancel">ביטול</string>
     <string name="profile_save">שמירה</string>
     <string name="profile_copy_settings_label">העתקת הגדרות</string>
     <string name="profile_copy_settings_setup_title">הגדרות פרופיל</string>
@@ -1134,7 +1133,6 @@
     <string name="profile_copy_settings_from">העתקה מ-</string>
     <string name="profile_copy_settings_action">העתקת הגדרות</string>
     <string name="profile_copy_settings_copying">מעתיק…</string>
-    <string name="profile_copy_settings_apply">החלה</string>
     <string name="profile_copy_settings_credentials_off">מפתחות API: לא להעתיק</string>
     <string name="profile_copy_settings_credentials_on">מפתחות API: העתקת מפתחות חסרים</string>
     <string name="profile_copy_settings_details">מפתחות API קיימים נשמרים. הרשאות OAuth, תוספים, פריסת דף הבית, סיסמה, היסטוריה, ספרייה, הורדות והגדרות ספציפיות למכשיר נשארות ללא שינוי.</string>

@@ -853,7 +853,6 @@
     <string name="profile_avatar_focus_hint">Zaměřte avatara pro zobrazení jeho jména</string>
     <string name="profile_avatar_category_all">Vše</string>
     <string name="profile_add_new">Přidat profil</string>
-    <string name="profile_cancel">Zrušit</string>
     <string name="profile_save">Uložit</string>
     <string name="profile_pin_set">Nastavit PIN</string>
     <string name="profile_pin_change">Změnit PIN</string>

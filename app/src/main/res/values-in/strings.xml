@@ -830,7 +830,6 @@
     <string name="profile_avatar_focus_hint">Fokuskan avatar untuk melihat namanya</string>
     <string name="profile_avatar_category_all">Semua</string>
     <string name="profile_add_new">Tambah Profil</string>
-    <string name="profile_cancel">Batal</string>
     <string name="profile_save">Simpan</string>
     <string name="profile_pin_set">Atur PIN</string>
     <string name="profile_pin_change">Ubah PIN</string>

@@ -842,7 +842,6 @@
     <string name="profile_avatar_focus_hint">Фокусирай аватар, за да видиш името му</string>
     <string name="profile_avatar_category_all">Всички</string>
     <string name="profile_add_new">Добави профил</string>
-    <string name="profile_cancel">Отказ</string>
     <string name="profile_save">Запази</string>
     <string name="profile_pin_set">Задай PIN</string>
     <string name="profile_pin_change">Промени PIN</string>

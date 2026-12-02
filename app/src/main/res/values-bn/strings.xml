@@ -1033,7 +1033,6 @@
     <string name="profile_avatar_focus_hint">নাম দেখতে একটি অ্যাভাটারের উপর ফোকাস করুন</string>
     <string name="profile_avatar_category_all">সব</string>
     <string name="profile_add_new">প্রোফাইল যোগ করুন</string>
-    <string name="profile_cancel">বাতিল</string>
     <string name="profile_save">সেভ</string>
     <string name="profile_copy_settings_label">সেটিংস কপি করুন</string>
     <string name="profile_copy_settings_setup_title">প্রোফাইল সেটিংস</string>
@@ -1047,7 +1046,6 @@
     <string name="profile_copy_settings_from">যেখান থেকে কপি করা হবে</string>
     <string name="profile_copy_settings_action">সেটিংস কপি করুন</string>
     <string name="profile_copy_settings_copying">কপি করা হচ্ছে…</string>
-    <string name="profile_copy_settings_apply">অ্যাপ্লাই করুন</string>
     <string name="profile_copy_settings_credentials_off">এপিআই কি: কপি করবেন না</string>
     <string name="profile_copy_settings_credentials_on">এপিআই কি: মিসিং কিগুলো কপি করুন</string>
     <string name="profile_copy_settings_details">বিদ্যমান এপিআই কিগুলো রাখা হয়েছে। OAuth, অ্যাডন, হোম লেআউট, পিন, হিস্ট্রি, লাইব্রেরি, ডাউনলোড এবং নির্দিষ্ট ডিভাইসের সেটিংস অপরিবর্তিত থাকবে।</string>

@@ -1018,7 +1018,6 @@
     <string name="profile_avatar_focus_hint">聚焦头像以查看其名称</string>
     <string name="profile_avatar_category_all">全部</string>
     <string name="profile_add_new">添加个人资料</string>
-    <string name="profile_cancel">取消</string>
     <string name="profile_save">保存</string>
     <string name="profile_copy_settings_label">复制设置</string>
     <string name="profile_copy_settings_setup_title">个人资料设置</string>
@@ -1032,7 +1031,6 @@
     <string name="profile_copy_settings_from">复制自</string>
     <string name="profile_copy_settings_action">复制设置</string>
     <string name="profile_copy_settings_copying">复制中…</string>
-    <string name="profile_copy_settings_apply">应用</string>
     <string name="profile_copy_settings_credentials_off">API 密钥：不复制</string>
     <string name="profile_copy_settings_credentials_on">API 密钥：复制缺失的密钥</string>
     <string name="profile_copy_settings_details">保留现有 API 密钥。OAuth、扩展、首页布局、PIN、历史记录、媒体库、下载和设备特定设置保持不变。</string>

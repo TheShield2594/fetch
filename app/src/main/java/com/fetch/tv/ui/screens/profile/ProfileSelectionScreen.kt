@@ -1229,7 +1229,7 @@ fun ProfileSelectionScreen(
                         contentColor = FetchTheme.colors.TextPrimary
                     )
                 ) {
-                    Text(stringResource(R.string.profile_cancel))
+                    Text(stringResource(R.string.action_cancel))
                 }
                 Button(
                     onClick = {
@@ -2083,7 +2083,7 @@ private fun CreateProfileOverlay(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)) {
                     OverlayButton(
-                        text = stringResource(R.string.profile_cancel),
+                        text = stringResource(R.string.action_cancel),
                         isPrimary = false,
                         enabled = !isCreating,
                         onClick = onDismiss
@@ -2537,7 +2537,7 @@ private fun EditProfileOverlay(
                     )
 
                     OverlayButton(
-                        text = stringResource(R.string.profile_cancel),
+                        text = stringResource(R.string.action_cancel),
                         isPrimary = false,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = onDismiss

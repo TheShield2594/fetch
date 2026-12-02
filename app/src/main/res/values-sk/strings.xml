@@ -808,7 +808,6 @@
     <string name="profile_avatar_focus_hint">Zamerajte avatar pre zobrazenie jeho názvu</string>
     <string name="profile_avatar_category_all">Všetky</string>
     <string name="profile_add_new">Pridať profil</string>
-    <string name="profile_cancel">Zrušiť</string>
     <string name="profile_save">Uložiť</string>
     <string name="profile_pin_set">Nastaviť PIN</string>
     <string name="profile_pin_change">Zmeniť PIN</string>
@@ -2220,7 +2219,6 @@
     <string name="profile_copy_settings_from">Kopírovať z</string>
     <string name="profile_copy_settings_action">Kopírovať nastavenia</string>
     <string name="profile_copy_settings_copying">Kopíruje sa\u2026</string>
-    <string name="profile_copy_settings_apply">Použiť</string>
     <string name="profile_copy_settings_credentials_off">API kľúče: Nekopírovať</string>
     <string name="profile_copy_settings_credentials_on">API kľúče: Kopírovať chýbajúce kľúče</string>
     <string name="profile_copy_settings_details">Existujúce API kľúče budú zachované. OAuth, doplnky, rozloženie domovskej obrazovky, PIN, história, knižnica, stiahnuté súbory a nastavenia špecifické pre zariadenie zostanú nezmenené.</string>

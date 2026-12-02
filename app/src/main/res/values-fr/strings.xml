@@ -1119,7 +1119,6 @@
     <string name="profile_avatar_focus_hint">Sélectionnez un avatar pour voir son nom</string>
     <string name="profile_avatar_category_all">Tous</string>
     <string name="profile_add_new">Ajouter un profil</string>
-    <string name="profile_cancel">Annuler</string>
     <string name="profile_save">Enregistrer</string>
     <string name="profile_copy_settings_label">Copier les paramètres</string>
     <string name="profile_copy_settings_setup_title">Paramètres du profil</string>
@@ -1133,7 +1132,6 @@
     <string name="profile_copy_settings_from">Copier depuis</string>
     <string name="profile_copy_settings_action">Copier les paramètres</string>
     <string name="profile_copy_settings_copying">Copie en cours…</string>
-    <string name="profile_copy_settings_apply">Appliquer</string>
     <string name="profile_copy_settings_credentials_off">Clés API&#160;: ne pas copier</string>
     <string name="profile_copy_settings_credentials_on">Clés API&#160;: copier les clés manquantes</string>
     <string name="profile_copy_settings_details">Les clés API existantes sont conservées. Les connexions OAuth, les addons, la disposition de l’accueil, le code PIN, l’historique, la bibliothèque, les téléchargements et les paramètres propres à l’appareil restent inchangés.</string>

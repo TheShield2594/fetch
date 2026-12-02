@@ -585,7 +585,6 @@
     <string name="profile_avatar_focus_hint">Skup się na awatarze, aby zobaczyć jego nazwę</string>
     <string name="profile_avatar_category_all">Wszystkie</string>
     <string name="profile_add_new">Dodaj profil</string>
-    <string name="profile_cancel">Anuluj</string>
     <string name="profile_save">Zapisz</string>
     <string name="profile_saving">Zapisywanie…</string>
     <string name="profile_selection_options_title">Opcje profilu</string>
@@ -2384,7 +2383,6 @@
     <!-- Profile copy settings -->
     <string name="profile_create_error">Nie udało się utworzyć profilu. Spróbuj ponownie.</string>
     <string name="profile_copy_settings_action">Kopiuj ustawienia</string>
-    <string name="profile_copy_settings_apply">Zastosuj</string>
     <string name="profile_copy_settings_copying">Kopiowanie\u2026</string>
     <string name="profile_copy_settings_create_fresh">Ustawienia: Zacznij od nowa</string>
     <string name="profile_copy_settings_create_source">Ustawienia: %1$s</string>

@@ -960,7 +960,6 @@
     <string name="profile_avatar_focus_hint">Zet de focus op een avatar om de naam te zien</string>
     <string name="profile_avatar_category_all">Alle</string>
     <string name="profile_add_new">Profiel toevoegen</string>
-    <string name="profile_cancel">Annuleren</string>
     <string name="profile_save">Opslaan</string>
     <string name="profile_copy_settings_label">Instellingen kopiëren</string>
     <string name="profile_copy_settings_setup_title">Profielinstellingen</string>
@@ -974,7 +973,6 @@
     <string name="profile_copy_settings_from">Kopiëren van</string>
     <string name="profile_copy_settings_action">Instellingen kopiëren</string>
     <string name="profile_copy_settings_copying">Kopiëren\u2026</string>
-    <string name="profile_copy_settings_apply">Toepassen</string>
     <string name="profile_copy_settings_credentials_off">API-sleutels: niet kopiëren</string>
     <string name="profile_copy_settings_credentials_on">API-sleutels: ontbrekende sleutels kopiëren</string>
     <string name="profile_copy_settings_details">Bestaande API-sleutels blijven behouden. OAuth, add-ons, startindeling, pincode, geschiedenis, bibliotheek, downloads en apparaatspecifieke instellingen blijven ongewijzigd.</string>

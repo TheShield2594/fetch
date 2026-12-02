@@ -1467,7 +1467,6 @@
     <string name="avatar_name_clapper">Clapper</string>
     <string name="avatar_name_donut">Donut</string>
     <string name="profile_add_new">Add profile</string>
-    <string name="profile_cancel">Cancel</string>
     <string name="profile_save">Save</string>
     <string name="profile_copy_settings_label">Copy settings</string>
     <string name="profile_copy_settings_setup_title">Profile settings</string>
@@ -1492,7 +1491,6 @@
     <string name="profile_copy_settings_from">Copy from</string>
     <string name="profile_copy_settings_action">Copy settings</string>
     <string name="profile_copy_settings_copying">Copying\u2026</string>
-    <string name="profile_copy_settings_apply">Apply</string>
     <string name="profile_copy_settings_credentials_off">API Keys: Do Not Copy</string>
     <string name="profile_copy_settings_credentials_on">API Keys: Copy Missing Keys</string>
     <string name="profile_copy_settings_details">Existing API keys are kept. OAuth, addons, home layout, PIN, history, library, downloads, and device-specific settings stay unchanged.</string>

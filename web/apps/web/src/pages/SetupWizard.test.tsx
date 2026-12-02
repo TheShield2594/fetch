@@ -336,7 +336,7 @@ describe("SetupWizard, first run", () => {
     await user.click(await screen.findByRole("button", { name: /continue/i }));
     await user.click(await screen.findByRole("button", { name: /continue/i }));
 
-    await user.type(await screen.findByLabelText("Code shown on the TV"), "abcdefgh");
+    await user.type(await screen.findByLabelText("Code on the TV"), "abcdefgh");
     await user.click(screen.getByRole("button", { name: /sign in tv/i }));
 
     expect(await screen.findByText("Living room is signed in.")).toBeInTheDocument();

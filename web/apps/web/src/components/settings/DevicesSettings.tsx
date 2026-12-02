@@ -50,14 +50,14 @@ export function PairingCodeForm({
       const { deviceName } = await api.confirmPairing(code, name.trim() || undefined);
       setCode("");
       setName("");
-      onPaired(deviceName);
+      // An answer with no name still signed a TV in: say so rather than
+      // clearing the form in silence.
+      onPaired(deviceName?.trim() || name.trim() || "Your TV");
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 404
           ? "That code is wrong or has expired. Check the TV for the current one."
-          : err instanceof Error
-            ? err.message
-            : "Could not confirm the code."
+          : userMessage(err, "Couldn't confirm the code. Try again in a moment.")
       );
     } finally {
       setSaving(false);
@@ -65,33 +65,41 @@ export function PairingCodeForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={submit} className="max-w-2xl space-y-2">
       {/* Stacked on a phone, which is where a TV's QR code sends people: in one
           wrapping row the name field shrank to a few pixels ("Na"). One row
           from `sm` up, the name field taking the room the code leaves. */}
-      <div data-testid="pairing-controls" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <input
-          type="text"
-          value={code}
-          onChange={(e) => setCode(formatPairingCodeInput(e.target.value))}
-          placeholder="ABCD-EFGH"
-          aria-label="Code shown on the TV"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          className={`${INPUT} ${COARSE_TARGET} font-mono tracking-[0.12em] sm:w-44 sm:flex-none`}
-          style={INPUT_STYLE}
-        />
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Name (optional, e.g. Living room)"
-          aria-label="Name for this TV"
-          maxLength={80}
-          className={`${INPUT} ${COARSE_TARGET} sm:min-w-[12rem] sm:flex-1`}
-          style={INPUT_STYLE}
-        />
+      <div data-testid="pairing-controls" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
+        {/* Labels that stay once typing starts: a placeholder alone was the
+            only thing saying what each field was for. */}
+        <label className="flex flex-col gap-1 sm:w-44 sm:flex-none">
+          <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>Code on the TV</span>
+          <input
+            type="text"
+            value={code}
+            onChange={(e) => setCode(formatPairingCodeInput(e.target.value))}
+            placeholder="ABCD-EFGH"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            className={`${INPUT} ${COARSE_TARGET} num w-full tracking-[0.12em]`}
+            style={INPUT_STYLE}
+          />
+        </label>
+        <label className="flex flex-col gap-1 sm:min-w-[12rem] sm:flex-1">
+          <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+            Name <span className="font-normal" style={{ color: "var(--text-mute)" }}>(optional)</span>
+          </span>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Living room"
+            maxLength={80}
+            className={`${INPUT} ${COARSE_TARGET} w-full`}
+            style={INPUT_STYLE}
+          />
+        </label>
         <button
           type="submit"
           disabled={saving || !isCompleteCode(code)}

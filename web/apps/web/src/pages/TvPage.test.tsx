@@ -32,7 +32,7 @@ describe("TvPage", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "TV" })).toBeInTheDocument();
     expect(await screen.findByText("No TV is signed in yet")).toBeInTheDocument();
-    expect(screen.getByLabelText("Code shown on the TV")).toBeInTheDocument();
+    expect(screen.getByLabelText("Code on the TV")).toBeInTheDocument();
   });
 
   it("gathers every TV setting under one destination", () => {

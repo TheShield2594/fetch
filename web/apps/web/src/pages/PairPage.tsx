@@ -31,8 +31,10 @@ export function PairPage() {
           <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
             {/* Without a code in the link there is nothing on screen to check
                 yet, so the first words say what to do instead. */}
-            {initialCode.trim() ? "Check that the code matches the one on the TV, then confirm." : "Type the code your TV shows."}{" "}
-            The TV gets its own sign-in, which you can revoke without affecting anything else.
+            {initialCode.trim()
+              ? "Check that the code matches the one on the TV, then confirm."
+              : "Type the code your TV shows. It's on the TV under Settings › Account › Fetch website."}{" "}
+            The TV gets its own sign-in, which you can sign out at any time without affecting anything else.
           </p>
           <PairingCodeForm initialCode={initialCode} onPaired={setPairedName} />
         </>

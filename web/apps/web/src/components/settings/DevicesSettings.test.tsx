@@ -97,8 +97,8 @@ describe("DevicesSettings", () => {
     confirmPairing.mockResolvedValue({ deviceName: "Bedroom" });
     await renderDevices();
 
-    await user.type(screen.getByLabelText("Code shown on the TV"), "abcdefgh");
-    await user.type(screen.getByLabelText("Name for this TV"), "Bedroom");
+    await user.type(screen.getByLabelText("Code on the TV"), "abcdefgh");
+    await user.type(screen.getByLabelText(/^Name/i), "Bedroom");
     await user.click(screen.getByRole("button", { name: "Sign in TV" }));
 
     await waitFor(() => expect(confirmPairing).toHaveBeenCalledWith("ABCD-EFGH", "Bedroom"));
@@ -110,7 +110,7 @@ describe("DevicesSettings", () => {
     confirmPairing.mockRejectedValue(new ApiError("nope", 404));
     await renderDevices();
 
-    await user.type(screen.getByLabelText("Code shown on the TV"), "ABCDEFGH");
+    await user.type(screen.getByLabelText("Code on the TV"), "ABCDEFGH");
     await user.click(screen.getByRole("button", { name: "Sign in TV" }));
 
     expect(await screen.findByText(/wrong or has expired/)).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe("DevicesSettings", () => {
   it("won't submit half a code", async () => {
     const user = userEvent.setup();
     await renderDevices();
-    await user.type(screen.getByLabelText("Code shown on the TV"), "ABC");
+    await user.type(screen.getByLabelText("Code on the TV"), "ABC");
     expect(screen.getByRole("button", { name: "Sign in TV" })).toBeDisabled();
   });
 

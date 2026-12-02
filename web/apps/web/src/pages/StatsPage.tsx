@@ -334,7 +334,7 @@ export function StatsPage() {
             aria-label="Year in review: year"
             value={year}
             onChange={(e) => setYear(Number(e.target.value))}
-            className="rounded-lg px-3 py-1.5 text-sm"
+            className="rounded-lg py-1.5 pl-3 pr-8 text-sm"
           >
             {yearOptions.map((y) => (
               <option key={y} value={y}>{y}</option>
@@ -615,7 +615,7 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
   return (
     <div>
       <div className="-mx-1 overflow-x-auto px-1 pb-1">
-        <ol className="flex min-w-[21rem] gap-1 sm:gap-1.5" aria-label="Films and episodes watched in each of the last 12 months">
+        <ol className="flex min-w-[18rem] gap-0.5 sm:gap-1.5" aria-label="Films and episodes watched in each of the last 12 months">
           {monthly.map((m) => {
             const date = new Date(m.month + "-15");
             const full = date.toLocaleDateString(undefined, { month: "long", year: "numeric" });

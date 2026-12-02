@@ -87,15 +87,13 @@ function playCountsOf(episodes: WatchedEpisode[]): Record<string, number> {
 const totalPlays = (removed: RemovedEpisodePlay[]) => removed.reduce((sum, e) => sum + e.plays, 0);
 
 export function SeasonsSection({
-  imdbId, seasons, loading, onError, onToast, onWatchNow, onWatched,
+  imdbId, seasons, loading, onError, onToast, onWatched,
 }: {
   imdbId: string;
   seasons: SeasonInfo[];
   loading: boolean;
   onError?: (message: string) => void;
   onToast?: (message: string, type: "success" | "info", options?: ShowToastOptions) => void;
-  /** Checks in to an episode — the watch dialog's "Now watching". Left out when one is already running. */
-  onWatchNow?: ((season: number, episode: number) => Promise<void>) | undefined;
   /** Something was logged here, for a caller showing the history to refresh it. */
   onWatched?: (() => void) | undefined;
 }) {
@@ -974,11 +972,6 @@ export function SeasonsSection({
               if (season) await logSeason(season, when);
             }
           }}
-          onWatchNow={
-            logTarget.kind === "episode" && onWatchNow
-              ? () => onWatchNow(logTarget.season, logTarget.episode)
-              : undefined
-          }
           onClose={() => setLogTarget(null)}
         />
       )}

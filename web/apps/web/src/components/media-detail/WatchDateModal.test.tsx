@@ -36,15 +36,12 @@ describe("the watch dialog's options", () => {
     expect(onLog).toHaveBeenLastCalledWith({ watchedAt: expect.any(String), dateUnknown: true }, undefined);
   });
 
-  it("uses a fixed episode's air date and offers to check in to it", async () => {
-    const user = userEvent.setup();
+  it("names a fixed episode, logs only, and focuses Just now", async () => {
     const onLog = vi.fn().mockResolvedValue(undefined);
-    const onWatchNow = vi.fn().mockResolvedValue(undefined);
     render(
       <WatchDateModal
         target={{ kind: "episode", seriesImdbId: "tt1", season: 2, episode: 4, fixed: true, airDate: "2019-03-01", name: "Pilot" }}
         onLog={onLog}
-        onWatchNow={onWatchNow}
         onClose={vi.fn()}
       />
     );
@@ -53,8 +50,10 @@ describe("the watch dialog's options", () => {
     expect(screen.queryByLabelText("Season")).toBeNull();
     expect(screen.getByRole("heading", { name: "When did you watch S2 E4?" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Watching now/ }));
-    expect(onWatchNow).toHaveBeenCalledWith({ season: 2, episode: 4 });
+    // Checking in is the panel's own button; this dialog only logs.
+    expect(screen.queryByRole("button", { name: /Watching now/ })).toBeNull();
+    // Enter on opening logs it rather than closing the dialog.
+    expect(screen.getByRole("button", { name: "Just now" })).toHaveFocus();
     expect(onLog).not.toHaveBeenCalled();
   });
 

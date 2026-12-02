@@ -740,7 +740,6 @@ export function DetailPanel({
                   loading={sectionsLoading}
                   onError={(msg) => onShowToast(msg, "error")}
                   onToast={onShowToast}
-                  onWatchNow={activeCheckin || checkinLoading ? undefined : (season, episode) => handleCheckin(season, episode)}
                   onWatched={() => {
                     void api.getWatchHistory(50, 0, { imdbId: item.imdbId }).then(onHistoryChange).catch(() => undefined);
                   }}
@@ -810,11 +809,6 @@ export function DetailPanel({
           target={watchTarget}
           seasons={seasons}
           onLog={handleLog}
-          onWatchNow={
-            activeCheckin || checkinLoading
-              ? undefined
-              : (episode) => handleCheckin(episode?.season, episode?.episode)
-          }
           loadReleaseDate={item.type === "series" ? loadReleaseDate : undefined}
           onClose={() => setWatchTarget(null)}
         />

@@ -444,10 +444,7 @@ export function ShelfPage() {
 
   // The same mark, toast and Undo as Discover's pick-up strip: the mark and
   // one progress read, two requests in all.
-  const { markNext, isMarking, markDialog } = useMarkNextEpisode(refreshProgress, {
-    canCheckIn: !checkin,
-    onCheckedIn: setCheckin,
-  });
+  const { markNext, isMarking, markDialog } = useMarkNextEpisode(refreshProgress);
 
   useEffect(() => {
     if (sort !== "rating" || ratings !== null) return;

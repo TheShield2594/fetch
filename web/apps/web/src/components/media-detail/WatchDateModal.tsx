@@ -42,7 +42,6 @@ export function WatchDateModal({
   target,
   seasons = NO_SEASONS,
   onLog,
-  onWatchNow,
   loadReleaseDate,
   onClose,
 }: {
@@ -50,12 +49,6 @@ export function WatchDateModal({
   /** The show's seasons, for an episode target. Without them the pickers fall back to typed numbers. */
   seasons?: readonly PickerSeason[];
   onLog: (when: WatchWhen, episode?: { season: number; episode: number }) => Promise<void>;
-  /**
-   * "Now watching": checks in rather than logging, and the watch is logged on
-   * check-out. Left out where checking in is not on offer (one is already
-   * running, or the target is a whole season).
-   */
-  onWatchNow?: ((episode?: { season: number; episode: number }) => Promise<void>) | undefined;
   /**
    * Looks up the release date when the target doesn't carry one: the air date
    * of the episode in the pickers (or of a fixed episode handed over without
@@ -199,23 +192,14 @@ export function WatchDateModal({
 
         {mode === "quick" ? (
           <div className="grid grid-cols-2 gap-2">
-            {onWatchNow && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void run(() => onWatchNow(episodeInfo), "Could not check in")}
-                title="Checks in now; the watch is logged when you check out"
-                className="btn-secondary col-span-2 flex-col items-start justify-center gap-0.5 py-3 text-left"
-              >
-                <span className="text-sm font-semibold">Watching now</span>
-                <span className="text-2xs" style={{ color: "var(--text-mute)" }}>Check in, and log it when you finish</span>
-              </button>
-            )}
             <button
               type="button"
               disabled={saving}
               onClick={() => void submit({ watchedAt: new Date().toISOString() })}
               className="btn-primary py-3"
+              // The common answer, so Enter on opening logs it rather than
+              // closing the dialog.
+              data-autofocus
             >
               Just now
             </button>

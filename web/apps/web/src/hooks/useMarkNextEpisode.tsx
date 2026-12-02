@@ -1,6 +1,6 @@
 import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, runtimeConfig, type CheckIn, type SeriesProgress } from "../api";
+import { api, runtimeConfig, type SeriesProgress } from "../api";
 import { useToast } from "./useToast";
 import { WatchDateModal } from "../components/media-detail/WatchDateModal";
 import type { WatchWhen } from "../components/media-detail/detailPanelUtils";
@@ -24,13 +24,9 @@ import { loadEpisodeAirDate } from "../utils/releaseDates";
  * is skipped once the page has gone: the request can outlive the screen that
  * made it, and a refetch for a page nobody is looking at writes its answer
  * into whichever profile's cache is current by the time it lands.
- *
- * `checkIn` is the dialog's "Now watching": `onCheckedIn` hears the check-in it
- * starts, and `canCheckIn: false` (one is already running) leaves it out.
  */
 export function useMarkNextEpisode(
   onChanged: () => unknown,
-  checkIn: { canCheckIn: boolean; onCheckedIn: (checkin: CheckIn) => void } = { canCheckIn: false, onCheckedIn: () => {} }
 ) {
   const { showToast } = useToast();
   const [marking, setMarking] = useState<ReadonlySet<string>>(() => new Set());
@@ -142,19 +138,6 @@ export function useMarkNextEpisode(
         name: asking.name,
       }}
       onLog={(when) => logNext(asking, when)}
-      onWatchNow={!checkIn.canCheckIn ? undefined : async () => {
-        const res = await api.startCheckin({
-          type: "episode",
-          imdbId: asking.imdbId,
-          seriesImdbId: asking.imdbId,
-          name: asking.name,
-          poster: asking.poster,
-          season: asking.nextSeason,
-          episode: asking.nextEpisode,
-        });
-        if (mountedRef.current) checkIn.onCheckedIn(res.checkin);
-        showToast(`Checked in to S${asking.nextSeason}:E${asking.nextEpisode} of ${asking.name}`, "info");
-      }}
       loadReleaseDate={loadReleaseDate}
       onClose={() => setAsking(null)}
     />

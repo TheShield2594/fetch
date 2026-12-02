@@ -58,7 +58,7 @@ const severance: SeriesProgress = {
 
 function Harness() {
   const refetch = () => api.getSeriesProgress();
-  const { markNext, isMarking, markDialog } = useMarkNextEpisode(refetch, { canCheckIn: true, onCheckedIn: () => {} });
+  const { markNext, isMarking, markDialog } = useMarkNextEpisode(refetch);
   return (
     <>
       <button
@@ -109,7 +109,9 @@ describe("useMarkNextEpisode", () => {
     await user.click(await markButton());
 
     expect(await screen.findByRole("heading", { name: "When did you watch S1 E4?" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Watching now/ })).toBeInTheDocument();
+    // One dialog everywhere: logging only, with the common answer focused.
+    expect(screen.queryByRole("button", { name: /Watching now/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Just now" })).toHaveFocus();
     expect(markNextEpisodeWatched).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: /Unknown date/ }));

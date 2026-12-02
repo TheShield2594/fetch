@@ -824,6 +824,17 @@ export function ShelfPage() {
       ];
   const [leadItem, ...railItems] = upNext;
 
+  // The hero slides in (`card-advance`) when the lead *changes*: the one
+  // finished, the next moving up. The first one the page draws is already
+  // fading in with the content, and sliding it too only held back the
+  // largest thing on screen.
+  const heroKey = leadItem?.key ?? watchlistPick?.key ?? null;
+  const [firstHeroKey, setFirstHeroKey] = useState<string | null>(heroKey);
+  useEffect(() => {
+    if (firstHeroKey === null && heroKey !== null) setFirstHeroKey(heroKey);
+  }, [firstHeroKey, heroKey]);
+  const heroAdvance = (key: string) => (firstHeroKey !== null && key !== firstHeroKey ? "card-advance" : "");
+
   const setParam = (name: string, value: string | null) =>
     setSearchParams(
       (prev) => {
@@ -970,7 +981,7 @@ export function ShelfPage() {
                * thing moves up, it slides into the place rather than the band
                * being redrawn under you.
                */}
-              <div key={leadItem.key} className="card-advance">
+              <div key={leadItem.key} className={heroAdvance(leadItem.key)}>
                 <ShelfHero
                   kicker="Up next"
                   kickerId="shelf-up-next"
@@ -1014,7 +1025,7 @@ export function ShelfPage() {
 
           {/* Nothing in progress: the hero leads with the next best thing. */}
           {!leadItem && watchlistPick && (
-            <section aria-labelledby="shelf-hero" key={watchlistPick.key} className="card-advance">
+            <section aria-labelledby="shelf-hero" key={watchlistPick.key} className={heroAdvance(watchlistPick.key)}>
               <WatchlistHero
                 entry={watchlistPick}
                 actions={cardActions(watchlistPick)!}

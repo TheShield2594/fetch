@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   MAX_BADGE_FILTERS,
@@ -153,12 +155,24 @@ describe("matching for the preview", () => {
   });
 
   it("never stalls on a pattern built to backtrack", () => {
-    // Both take seconds or more in a backtracking engine at these lengths.
-    const patterns = ["^(a+(b)?)+$", `^${"a?".repeat(28)}${"a".repeat(28)}b$`];
-    const rules = upsertBadgePack({ imports: [] }, pack("u", [...patterns.map((p, i) => filter(`Bad${i}`, p)), filter("A", "a")]));
-    const started = Date.now();
-    expect(matchBadges(rules, `${"a".repeat(120)}!`).map((b) => b.name)).toEqual(["A"]);
-    expect(Date.now() - started).toBeLessThan(500);
+    // Run in a child process the test kills after a deadline, so a matcher that
+    // did hang fails this test instead of hanging the whole run. Both patterns
+    // take seconds or more in a backtracking engine at these lengths.
+    const script = `
+      const { matchBadges, upsertBadgePack } = await import(${JSON.stringify(fileURLToPath(new URL("./stream-badges.ts", import.meta.url)))});
+      const filter = (name, pattern) => ({ id: "", groupId: "", name, pattern, imageURL: "", isEnabled: true, tagColor: "", tagStyle: "", textColor: "", borderColor: "" });
+      const patterns = ["^(a+(b)?)+$", "^" + "a?".repeat(28) + "a".repeat(28) + "b$"];
+      const rules = upsertBadgePack({ imports: [] }, { sourceUrl: "u", groups: [], isActive: true, filters: [...patterns.map((p, i) => filter("Bad" + i, p)), filter("A", "a")] });
+      process.stdout.write(JSON.stringify(matchBadges(rules, "a".repeat(120) + "!").map((b) => b.name)));
+    `;
+    const child = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
+      cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+      timeout: 10_000,
+      encoding: "utf8",
+    });
+    expect(child.error, child.stderr).toBeUndefined();
+    expect(child.signal).toBeNull();
+    expect(JSON.parse(child.stdout)).toEqual(["A"]);
   });
 
   it("reads colours the way the TV does", () => {

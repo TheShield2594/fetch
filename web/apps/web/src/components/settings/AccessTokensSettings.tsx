@@ -73,7 +73,7 @@ export function AccessTokensSettings() {
   useEffect(() => {
     api.getAccessTokens().then((res) => {
       // An answer without the list is a failure, not a load that never ends.
-      if (!Array.isArray(res?.tokens)) throw new Error("Unexpected answer");
+      if (!Array.isArray(res?.tokens)) throw new TypeError("Unexpected answer");
       setTokens(res.tokens);
     }).catch((err: unknown) => {
       setError(userMessage(err, "Couldn't load your access tokens."));

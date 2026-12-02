@@ -187,6 +187,8 @@ function DisplayForm({ profileId }: { profileId: string }) {
       try {
         const result = await api.getTvSettings(profileId);
         if (cancelled) return;
+        // No document is a failed load with a Retry, not a crash further in.
+        if (!result?.settings || typeof result.settings !== "object") throw new TypeError("Unexpected answer");
         setDocument(result.settings);
         setVersion(result.version);
         setDirty(false);

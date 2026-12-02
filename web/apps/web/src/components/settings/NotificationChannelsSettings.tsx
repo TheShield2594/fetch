@@ -101,10 +101,12 @@ export function NotificationChannelsSettings() {
     void (async () => {
       try {
         const { channels: loaded } = await api.getNotificationChannels();
+        // No list is a failed load, not a crash on `.length` further down.
+        if (!Array.isArray(loaded)) throw new TypeError("Unexpected answer");
         setChannels(loaded);
         setLoadError(null);
       } catch (err) {
-        setLoadError(userMessage(err, "Failed to load notification channels"));
+        setLoadError(userMessage(err, "Couldn't load your notification channels."));
       } finally {
         setLoading(false);
       }

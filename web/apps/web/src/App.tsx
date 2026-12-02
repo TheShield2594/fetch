@@ -619,9 +619,11 @@ function AppShell({
                       profile has on them. Pairing and the account's TVs are kept
                       from a kids profile as Settings is. */}
                   <Route path="/tv" element={<KidsGate title="TV" reason="Managing the TV is"><TvPage /></KidsGate>} />
-                  {/* Collections became Home folders, on the TV page beside Home
-                      rows. Old links and bookmarks land there. */}
-                  <Route path="/collections" element={<Navigate to="/tv?section=home-folders" replace />} />
+                  {/* Home folders live on the TV page beside Home rows. This is
+                      their short address. The old /collections one is retired:
+                      it opened TV folders while sounding like the "Collection"
+                      list, and now finds nothing rather than the wrong thing. */}
+                  <Route path="/home-folders" element={<Navigate to="/tv?section=home-folders" replace />} />
                   {/* One place to manage profiles: Settings → Profile. */}
                   <Route path="/profiles" element={<Navigate to="/settings?section=profile" replace />} />
                   {/* Signed in already: the sign-in card has nothing to do. */}

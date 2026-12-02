@@ -238,6 +238,13 @@ describe("the profile in the shell", () => {
     renderAt("/profiles");
     expect(await screen.findByRole("heading", { name: "Profiles" })).toBeInTheDocument();
   });
+
+  // /collections opened the TV's Home folders while sounding like the
+  // "Collection" list. Home folders have their own address now.
+  it("no longer answers /collections", async () => {
+    renderAt("/collections");
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+  });
 });
 
 /*

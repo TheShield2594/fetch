@@ -92,7 +92,7 @@ fun Sidebar(
                 modifier = Modifier.height(36.dp).padding(start = 8.dp)
             ) {
                 FetchMark(size = 36.dp)
-                if (expanded) FetchWordmark(height = 14.dp)
+                if (expanded) FetchWordmark(height = com.fetch.tv.ui.brand.Wordmark.RAIL_HEIGHT_DP.dp)
             }
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),

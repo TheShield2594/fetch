@@ -4,6 +4,7 @@ import androidx.annotation.FontRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import com.fetch.tv.ui.brand.TypeScale
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -87,104 +88,32 @@ data class FetchTextStyleTokens(
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 fun buildFetchTypography(fontFamily: FontFamily): Typography {
-    // 14sp body text: secondary lines people actually read (settings subtitles, addon names,
-    // episode descriptions, exclusion reasons). 28px at 1080p, not the 12sp badge floor.
-    val body14 = TextStyle(
+    // The roles live in :shared's TypeScale, so the desktop sets the same scale. Display sizes
+    // are titles over artwork: medium, not heavy, a cinema title card rather than a headline.
+    fun style(role: TypeScale.Role) = TextStyle(
         fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.sp
-    )
-    // 14sp labels: small titles, buttons and metadata lines ("2024 · 2h 10m · 4K"), read rather
-    // than glanced at.
-    val label14 = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.sp
+        fontWeight = FontWeight(role.weight),
+        fontSize = role.size.sp,
+        lineHeight = role.lineHeight.sp,
+        letterSpacing = role.letterSpacing.sp
     )
     return Typography(
-        // Display sizes are titles over artwork: medium, not heavy, so they read as a cinema
-        // title card rather than a block headline.
-        displayLarge = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 48.sp,
-            lineHeight = 52.sp,
-            letterSpacing = (-1).sp
-        ),
-        displayMedium = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 36.sp,
-            lineHeight = 42.sp,
-            letterSpacing = (-0.5).sp
-        ),
-        displaySmall = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 32.sp,
-            lineHeight = 38.sp,
-            letterSpacing = (-0.5).sp
-        ),
-        headlineLarge = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 28.sp,
-            lineHeight = 34.sp,
-            letterSpacing = (-0.25).sp
-        ),
-        headlineMedium = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 24.sp,
-            lineHeight = 30.sp,
-            letterSpacing = 0.sp
-        ),
-        headlineSmall = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 20.sp,
-            lineHeight = 26.sp,
-            letterSpacing = 0.sp
-        ),
-        titleLarge = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 20.sp,
-            lineHeight = 28.sp,
-            letterSpacing = 0.sp
-        ),
-        titleMedium = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 16.sp,
-            lineHeight = 24.sp,
-            letterSpacing = 0.sp
-        ),
-        titleSmall = label14,
-        bodyLarge = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.Normal,
-            fontSize = 16.sp,
-            lineHeight = 24.sp,
-            letterSpacing = 0.sp
-        ),
-        bodyMedium = body14,
-        bodySmall = body14,
-        labelLarge = label14,
-        labelMedium = label14,
-        labelSmall = TextStyle(
-            fontFamily = fontFamily,
-            fontWeight = FontWeight.Medium,
-            // 12sp is the floor for every style: 24px at 1080p. Only badges and chips sit here;
-            // anything read as a sentence or a metadata line uses bodySmall or labelMedium (14sp).
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            letterSpacing = 0.2.sp
-        )
+        displayLarge = style(TypeScale.displayLarge),
+        displayMedium = style(TypeScale.displayMedium),
+        displaySmall = style(TypeScale.displaySmall),
+        headlineLarge = style(TypeScale.headlineLarge),
+        headlineMedium = style(TypeScale.headlineMedium),
+        headlineSmall = style(TypeScale.headlineSmall),
+        titleLarge = style(TypeScale.titleLarge),
+        titleMedium = style(TypeScale.titleMedium),
+        titleSmall = style(TypeScale.titleSmall),
+        bodyLarge = style(TypeScale.bodyLarge),
+        bodyMedium = style(TypeScale.bodyMedium),
+        bodySmall = style(TypeScale.bodySmall),
+        labelLarge = style(TypeScale.labelLarge),
+        labelMedium = style(TypeScale.labelMedium),
+        // 12sp is the floor for every style: 24px at 1080p. Only badges and chips sit here.
+        labelSmall = style(TypeScale.labelSmall)
     )
 }
 

@@ -143,16 +143,16 @@ class ReadmeScreenshots {
                     Icon(Icons.Default.Home, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 SidebarSampleItem("Search") { tint ->
-                    Icon(rememberRawSvgPainter(R.raw.sidebar_search), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 SidebarSampleItem("Discover") { tint ->
                     Icon(Icons.Default.Explore, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 SidebarSampleItem("Library") { tint ->
-                    Icon(rememberRawSvgPainter(R.raw.sidebar_library), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Icon(androidx.compose.material.icons.Icons.Default.VideoLibrary, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 SidebarSampleItem("Settings") { tint ->
-                    Icon(rememberRawSvgPainter(R.raw.sidebar_settings), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Icon(androidx.compose.material.icons.Icons.Default.Settings, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.height(FetchComponents.tokens.sidebar.floatingGap))
                 SidebarSampleItem("Alex") { _ ->

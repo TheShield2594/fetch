@@ -2,6 +2,7 @@ package com.fetch.desktop.ui
 
 import com.fetch.tv.ui.brand.BrandPalette
 import com.fetch.tv.ui.brand.FocusSpec
+import com.fetch.tv.ui.brand.TypeScale
 import androidx.compose.foundation.LocalScrollbarStyle
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,18 +109,44 @@ private fun fetchColors() = darkColorScheme(
     error = FetchPalette.Error
 )
 
-private val FetchTypography = Typography().let { base ->
-    base.copy(
-        displaySmall = base.displaySmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
-        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Bold),
-        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+/**
+ * The TV's type scale, from :shared's TypeScale: the "title card" voice, display sizes in Medium
+ * rather than Material's stock scale with an ExtraBold display, so a title on the desktop is set
+ * the way the TV sets it. The family is applied per Appearance › App Font (see withFontFamily).
+ */
+private val FetchTypography: Typography = run {
+    fun style(role: TypeScale.Role) = TextStyle(
+        fontWeight = FontWeight(role.weight),
+        fontSize = role.size.sp,
+        lineHeight = role.lineHeight.sp,
+        letterSpacing = role.letterSpacing.sp
+    )
+    Typography(
+        displayLarge = style(TypeScale.displayLarge),
+        displayMedium = style(TypeScale.displayMedium),
+        displaySmall = style(TypeScale.displaySmall),
+        headlineLarge = style(TypeScale.headlineLarge),
+        headlineMedium = style(TypeScale.headlineMedium),
+        headlineSmall = style(TypeScale.headlineSmall),
+        titleLarge = style(TypeScale.titleLarge),
+        titleMedium = style(TypeScale.titleMedium),
+        titleSmall = style(TypeScale.titleSmall),
+        bodyLarge = style(TypeScale.bodyLarge),
+        bodyMedium = style(TypeScale.bodyMedium),
+        bodySmall = style(TypeScale.bodySmall),
+        labelLarge = style(TypeScale.labelLarge),
+        labelMedium = style(TypeScale.labelMedium),
+        labelSmall = style(TypeScale.labelSmall)
     )
 }
 
-/** Small uppercase label, like "BEST MATCH" on the TV detail page. */
-val OverlineStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+/** Small uppercase label, like "BEST MATCH" on the TV detail page: the TV's badge style. */
+val OverlineStyle = TextStyle(
+    fontSize = TypeScale.labelSmall.size.sp,
+    lineHeight = TypeScale.labelSmall.lineHeight.sp,
+    fontWeight = FontWeight.SemiBold,
+    letterSpacing = 1.6.sp
+)
 
 /**
  * A thin, rounded scrollbar that brightens on hover. Every long page has one, so a mouse user

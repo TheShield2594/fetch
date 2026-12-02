@@ -281,7 +281,7 @@ private fun InviteStep(onAnswer: (FirstRunPath) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 FetchMark(size = 64.dp)
-                FetchWordmark(height = 32.dp)
+                FetchWordmark(height = com.fetch.tv.ui.brand.Wordmark.TITLE_HEIGHT_DP.dp)
             }
             Spacer(Modifier.height(12.dp))
             StepIntro(

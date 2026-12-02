@@ -79,7 +79,7 @@ class StreamBadgeConfigServer(
     private fun serveSettings(): Response {
         val settings = currentSettingsProvider()
         val rulesJson = badgeJson.encodeToString(StreamBadgeRules.serializer(), settings.rules.normalized())
-        val responseJson = """{"settings":{"streamBadgeRules":$rulesJson,"showFileSizeBadges":${settings.showFileSizeBadges},"badgePlacement":"${settings.badgePlacement.name}"}}"""
+        val responseJson = """{"settings":{"streamBadgeRules":$rulesJson,"showFileSizeBadges":${settings.showFileSizeBadges},"showAddonLogo":${settings.showAddonLogo},"badgePlacement":"${settings.badgePlacement.name}"}}"""
         return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", responseJson)
     }
 
@@ -88,13 +88,18 @@ class StreamBadgeConfigServer(
         val currentSettings = currentSettingsProvider()
         val streamBadgeRules = parseStreamBadgeRules(parsed?.get("streamBadgeRules")) ?: currentSettings.rules.normalized()
         val showFileSizeBadges = (parsed?.get("showFileSizeBadges") as? Boolean) ?: currentSettings.showFileSizeBadges
+        // The phone page posts only the field the person changed, so every setting it
+        // leaves out keeps its current value. Building a fresh StreamBadgeSettings here
+        // used to reset "Addon logo and name" to its default on any placement change (#1031).
+        val showAddonLogo = (parsed?.get("showAddonLogo") as? Boolean) ?: currentSettings.showAddonLogo
         val badgePlacement = (parsed?.get("badgePlacement") as? String)
             .toStreamBadgePlacement()
             ?: currentSettings.badgePlacement
         onSettingsChanged(
-            StreamBadgeSettings(
+            currentSettings.copy(
                 rules = streamBadgeRules,
                 showFileSizeBadges = showFileSizeBadges,
+                showAddonLogo = showAddonLogo,
                 badgePlacement = badgePlacement
             )
         )

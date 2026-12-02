@@ -143,6 +143,40 @@ class StreamBadgeConfigServerTest {
         assertTrue(body.contains("\"badgePlacement\":\"TOP\""))
     }
 
+    @Test
+    fun `changing badge placement keeps addon logo off`() {
+        // #1031: the phone page posts only the placement; the addon logo toggle the
+        // person turned off on the TV must survive it.
+        var settings = StreamBadgeSettings(showAddonLogo = false, showFileSizeBadges = false)
+        val server = StreamBadgeConfigServer(
+            currentSettingsProvider = { settings },
+            onSettingsChanged = { settings = it }
+        )
+
+        val response = server.serve(FakePostSession(Gson().toJson(mapOf("badgePlacement" to "TOP"))))
+
+        assertEquals(NanoHTTPD.Response.Status.OK, response.status)
+        assertEquals(StreamBadgePlacement.TOP, settings.badgePlacement)
+        assertEquals(false, settings.showAddonLogo)
+        assertEquals(false, settings.showFileSizeBadges)
+    }
+
+    @Test
+    fun `addon logo setting can be changed from the settings payload and is served back`() {
+        var settings = StreamBadgeSettings()
+        val server = StreamBadgeConfigServer(
+            currentSettingsProvider = { settings },
+            onSettingsChanged = { settings = it }
+        )
+
+        server.serve(FakePostSession(Gson().toJson(mapOf("showAddonLogo" to false))))
+        val body = server.serve(FakeGetSession()).data
+            .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+
+        assertEquals(false, settings.showAddonLogo)
+        assertTrue(body.contains("\"showAddonLogo\":false"))
+    }
+
     private class FakePostSession(
         body: String,
         private val uri: String = "/api/settings"

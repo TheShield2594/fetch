@@ -33,12 +33,6 @@ export type SectionHealth = {
   /** Short enough for a row: "4m ago", "Token expired", "Not set up". */
   label: string;
   /**
-   * The same state in as few words as it can be put, for the 220px rail, where
-   * `label` would truncate mid-word. Set only where the two differ — the rail
-   * falls back to `label`, which is short enough almost everywhere.
-   */
-  short?: string;
-  /**
    * The deployment's environment already supplies this, so there is nothing to
    * set here: Settings leaves the section out, while the status board still
    * reports it.
@@ -61,6 +55,21 @@ export type SectionHealth = {
  */
 
 /** The status-dot modifier for a tone. `idle` takes the unmodified dot. */
+/**
+ * The worst state any section is in, if it is one someone should act on: what
+ * the single dot on Settings says (the rail's row and the phone's gear). Each
+ * reader only has the sections they can fix, so a friend never gets a dot for
+ * the admin's keys.
+ */
+export function worstHealthTone(sections: Record<string, SectionHealth>): "bad" | "warn" | null {
+  const tones = Object.values(sections).map((section) => section.tone);
+  return tones.includes("bad") ? "bad" : tones.includes("warn") ? "warn" : null;
+}
+
+/** What the dot means, for a screen reader and a tooltip. */
+export const worstHealthLabel = (tone: "bad" | "warn"): string =>
+  tone === "bad" ? "something isn't working" : "something needs a look";
+
 export const healthDotClass = (tone: HealthTone): string =>
   tone === "ok" ? "status-dot status-dot--ok"
     : tone === "warn" ? "status-dot status-dot--warn"
@@ -132,7 +141,7 @@ export function trackerHealth(
   status: { configured: boolean; connected: boolean; lastSyncedAt: string | null },
   timeAgo: (iso: string) => string
 ): SectionHealth {
-  if (!status.configured) return { tone: "idle", label: "Not available here", short: "Unavailable" };
+  if (!status.configured) return { tone: "idle", label: "Not available here" };
   if (!status.connected) return { tone: "idle", label: "Not connected" };
   return { tone: "ok", label: status.lastSyncedAt ? `Synced ${timeAgo(status.lastSyncedAt)}` : "Connected" };
 }
@@ -153,8 +162,8 @@ export function mediaServersHealth(
     .at(-1);
   const count = `${servers.length} ${servers.length === 1 ? "server" : "servers"}`;
   return latest
-    ? { tone: "ok", label: `${count} · synced ${timeAgo(latest)}`, short: `Synced ${timeAgo(latest)}` }
-    : { tone: "ok", label: `${count} linked`, short: "Linked" };
+    ? { tone: "ok", label: `${count} · synced ${timeAgo(latest)}` }
+    : { tone: "ok", label: `${count} linked` };
 }
 
 /**
@@ -171,15 +180,15 @@ export function webhookHealth(
   timeAgo: (iso: string) => string,
   now = Date.now()
 ): SectionHealth {
-  if (!status.configured) return { tone: "idle", label: "No link yet", short: "No link" };
+  if (!status.configured) return { tone: "idle", label: "No link yet" };
   if (status.lastUsedAt) {
-    return { tone: "ok", label: `Last delivery ${timeAgo(status.lastUsedAt)}`, short: `Heard ${timeAgo(status.lastUsedAt)}` };
+    return { tone: "ok", label: `Last delivery ${timeAgo(status.lastUsedAt)}` };
   }
   const made = status.createdAt ? Date.parse(status.createdAt) : NaN;
   const settling = Number.isFinite(made) && now - made < 24 * 60 * 60 * 1000;
   return settling
-    ? { tone: "ok", label: "Waiting for the first delivery", short: "Waiting" }
-    : { tone: "warn", label: "Nothing received yet", short: "Nothing yet" };
+    ? { tone: "ok", label: "Waiting for the first delivery" }
+    : { tone: "warn", label: "Nothing received yet" };
 }
 
 /**
@@ -189,9 +198,9 @@ export function webhookHealth(
  * state.
  */
 export function tmdbHealth(status: TmdbStatus): SectionHealth {
-  if (!status.configured) return { tone: "warn", label: "No key — artwork is off", short: "No key" };
-  if (status.source === "env") return { tone: "ok", label: "Key set (env)", short: "Key set", setByServer: true };
-  return { tone: "ok", label: "Key set", short: "Key set" };
+  if (!status.configured) return { tone: "warn", label: "No key — artwork is off" };
+  if (status.source === "env") return { tone: "ok", label: "Key set (env)", setByServer: true };
+  return { tone: "ok", label: "Key set" };
 }
 
 /** OMDB, RPDB: extra ratings and prettier posters. Nice to have, never a fault. */

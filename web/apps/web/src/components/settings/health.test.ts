@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { JobRun } from "../../api";
 import {
   healthDotClass,
+  worstHealthTone,
   healthSummary,
   jobsHealth,
   lastRunLabel,
@@ -91,7 +92,6 @@ describe("tmdbHealth", () => {
     expect(tmdbHealth({ configured: false, source: null })).toEqual({
       tone: "warn",
       label: "No key — artwork is off",
-      short: "No key",
     });
   });
 
@@ -99,26 +99,13 @@ describe("tmdbHealth", () => {
     expect(tmdbHealth({ configured: true, source: "env" })).toEqual({
       tone: "ok",
       label: "Key set (env)",
-      short: "Key set",
       // Nothing to enter in Settings, so the section is left out there.
       setByServer: true,
     });
     expect(tmdbHealth({ configured: true, source: "db" })).toEqual({
       tone: "ok",
       label: "Key set",
-      short: "Key set",
     });
-  });
-
-  /*
-   * TMDB is the only mapper that needs a `short`, and it is why the field
-   * exists: the rail is 220px wide, and "No key — artwork is off" truncates
-   * there mid-word. Every other label is already short enough to print whole,
-   * which is what the fallback in `railSources` relies on.
-   */
-  it("is the one status whose full sentence is too long for a 220px rail", () => {
-    const long = tmdbHealth({ configured: false, source: null });
-    expect(long.short!.length).toBeLessThan(long.label.length);
   });
 });
 
@@ -221,7 +208,7 @@ describe("mediaServersHealth", () => {
 
   it("counts the servers and reports the most recent sync", () => {
     const health = mediaServersHealth([{ lastSyncedAt: "2026-01-01" }, { lastSyncedAt: "2026-03-01" }, { lastSyncedAt: null }], ago);
-    expect(health).toEqual({ tone: "ok", label: "3 servers · synced at 2026-03-01", short: "Synced at 2026-03-01" });
+    expect(health).toEqual({ tone: "ok", label: "3 servers · synced at 2026-03-01" });
   });
 });
 
@@ -249,5 +236,14 @@ describe("webhookHealth", () => {
       tone: "warn",
       label: "Nothing received yet",
     });
+  });
+});
+
+describe("worstHealthTone", () => {
+  it("is the worst state someone should act on, or nothing", () => {
+    expect(worstHealthTone({})).toBeNull();
+    expect(worstHealthTone({ a: { tone: "ok", label: "" }, b: { tone: "idle", label: "" } })).toBeNull();
+    expect(worstHealthTone({ a: { tone: "ok", label: "" }, b: { tone: "warn", label: "" } })).toBe("warn");
+    expect(worstHealthTone({ a: { tone: "bad", label: "" }, b: { tone: "warn", label: "" } })).toBe("bad");
   });
 });

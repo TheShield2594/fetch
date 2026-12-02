@@ -1,7 +1,7 @@
 import { Settings } from "lucide-react";
 import { Link } from "react-router";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
-import { healthDotClass, type HealthTone } from "./settings/health";
+import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
 import { prefetchRoute } from "../utils/routePrefetch";
 import { useIsKidsProfile } from "../hooks/useProfile";
 
@@ -18,8 +18,7 @@ import { useIsKidsProfile } from "../hooks/useProfile";
  */
 export function PhoneSettingsButton() {
   const { sections } = useSettingsHealth();
-  const tones = Object.values(sections).map((h) => h.tone);
-  const worst: HealthTone | null = tones.includes("bad") ? "bad" : tones.includes("warn") ? "warn" : null;
+  const worst = worstHealthTone(sections);
   const warm = () => prefetchRoute("/settings");
   // A kids profile is kept out of Settings (see KidsGate): no button to it.
   const isKids = useIsKidsProfile();
@@ -30,7 +29,7 @@ export function PhoneSettingsButton() {
       to="/settings"
       onPointerDown={warm}
       onFocus={warm}
-      aria-label={worst ? `Settings, ${worst === "bad" ? "a source has a problem" : "a source needs attention"}` : "Settings"}
+      aria-label={worst ? `Settings, ${worstHealthLabel(worst)}` : "Settings"}
       // The theme toggle's shape beside it, so the header's round buttons read
       // as one set.
       className="relative flex h-10 w-10 flex-none items-center justify-center rounded-full transition-[background-color,transform] duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"

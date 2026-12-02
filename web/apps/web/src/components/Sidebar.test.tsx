@@ -117,17 +117,6 @@ describe("Sidebar", () => {
    * own — the Settings row above them is the page. As NavLinks they all lit up
    * beside it the moment you arrived there.
    */
-  it("leaves the source rows uncurrent on the settings route", async () => {
-    health.value = { trakt: { tone: "ok", label: "Synced 4m ago" } };
-    renderSidebar(true, "/settings?section=trakt");
-
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    await within(nav).findByRole("link", { name: /Trakt/ });
-
-    expect(currentRows()).toHaveLength(1);
-    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
-  });
-
   /*
    * The rail was a menu of routes with a column of empty space under it. A
    * source list on the platform carries the app's own contents: your lists by
@@ -215,28 +204,27 @@ describe("Sidebar", () => {
    * The dot is never the whole message (SC 1.4.1) — the words beside it are
    * what separate "Synced 4m ago" from "Token expired".
    */
-  it("puts each configured source's state in the rail, in words as well as colour", async () => {
+  /*
+   * The rail is not where the household's plumbing lives: no Sources section,
+   * just one dot on Settings, and only when something wants a look.
+   */
+  it("lists no sources, only a dot on Settings when one needs a look", async () => {
     health.value = { trakt: { tone: "ok", label: "Synced 4m ago" } };
-    renderSidebar(true);
+    const { unmount } = renderSidebar(true);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
-    const row = await within(nav).findByRole("link", { name: /Trakt/ });
-    expect(row).toHaveTextContent("Synced 4m ago");
-    // Its own section, not the tab it is on: one click from the field that fixes it.
-    expect(row).toHaveAttribute("href", "/settings?section=trakt");
-    expect(within(nav).getByText("Sources")).toBeInTheDocument();
-  });
-
-  // A source nobody has set up is doing what it was asked to; five rows reading
-  // "Not set" would be a permanent to-do list beside every screen in the app.
-  it("leaves an unconfigured source out rather than listing it as not set", async () => {
-    health.value = { omdb: { tone: "idle", label: "Not set" } };
-    renderSidebar(true);
-
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    await waitFor(() => expect(within(nav).getByText("TV & settings")).toBeInTheDocument());
+    const settings = await within(nav).findByRole("link", { name: "Settings" });
     expect(within(nav).queryByText("Sources")).toBeNull();
-    expect(within(nav).queryByRole("link", { name: /OMDb/ })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: /Trakt/ })).toBeNull();
+    expect(settings.querySelector(".status-dot")).toBeNull();
+    unmount();
+
+    health.value = { trakt: { tone: "bad", label: "Token expired" } };
+    renderSidebar(true);
+    const flagged = await within(screen.getByRole("navigation", { name: "Primary" })).findByRole("link", {
+      name: /^Settings.*something isn.t working$/,
+    });
+    expect(flagged.querySelector(".status-dot--bad")).not.toBeNull();
   });
 
   // Below `sm` this component is `display: none` and the tab bar navigates

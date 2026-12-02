@@ -3,8 +3,8 @@ import { Link, NavLink, useLocation } from "react-router";
 import { BarChart3, CalendarDays, Compass, History, Library, List, Pin, PinOff, Search, Settings, Tv } from "lucide-react";
 import { api, type CatalogList } from "../api";
 import { BrandMark, BrandWordmark } from "./BrandMark";
-import { healthDotClass } from "./settings/health";
-import { listTint, orderListsForRail, railSources } from "./sidebar-data";
+import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
+import { listTint, orderListsForRail } from "./sidebar-data";
 import { useCachedState } from "../hooks/useCachedState";
 import { isFresh } from "../utils/dataCache";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -158,9 +158,11 @@ export function Sidebar({
   const { sections: health } = useSettingsHealth();
   const railLists = useMemo(() => orderListsForRail(lists), [lists]);
   // A kids profile is kept out of Settings (see KidsGate), so the rail drops
-  // every way into it: the Sources shortcuts and the Settings row.
+  // the Settings row.
   const isKids = useIsKidsProfile();
-  const sources = useMemo(() => (isKids ? [] : railSources(health)), [health, isKids]);
+  // How the household's sign-ins and keys are doing is one dot on Settings,
+  // shown only when something wants a look: not a section of every page.
+  const worst = worstHealthTone(health);
 
 
   useEffect(() => {
@@ -234,13 +236,13 @@ export function Sidebar({
     // navigation, so without this the rail would appear with its marker still
     // holding those zeroes until the next route change.
     //
-    // `expanded` and the lists too: the list and source rows come and go with
+    // `expanded` and the lists too: the list rows come and go with
     // the rail opening, which moves every row below them.
     //
     // `isKids` as well: a kids profile's rail has no Settings row, and the
     // profile lands after the rail has measured, so the marker would otherwise
     // stay where that row was.
-  }, [location.pathname, location.search, railVisible, expanded, railLists.length, sources.length, isKids]);
+  }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids]);
 
   useEffect(() => {
     hintSeenRef.current = localStorage.getItem(HINT_KEY) === "1";
@@ -482,69 +484,38 @@ export function Sidebar({
             </span>
           </Link>
 
-          {/*
-            * Sources, with whether they are working — open rail only, for the
-            * same reason as the lists: collapsed, each was a bare health dot.
-            *
-            * Only the ones that are actually set up — see `railSources`. Each
-            * opens its own section of Settings, so "Token expired" is one click
-            * from the field that fixes it rather than a tab away.
-            *
-            * Plain links, and never `aria-current`: they are shortcuts into
-            * one page, and the Settings row below is the one that *is* that
-            * page.
-            *
-            * The dot is never the whole message (SC 1.4.1): the words beside
-            * it are what separate "Synced 4m ago" from "Token expired", and
-            * the row's `title` carries the unabbreviated version.
-            */}
-          {expanded && sources.length > 0 && (
-            <>
-              <RailSectionLabel expanded={expanded}>Sources</RailSectionLabel>
-              {sources.map((source) => (
-                <Link
-                  key={source.id}
-                  to={source.href}
-                  className={`${RAIL_ROW} hover:bg-[var(--surface)]`}
-                  style={{ color: "var(--text-dim)" }}
-                  title={`${source.label} — ${source.health.label}`}
-                  onPointerEnter={() => prefetchRoute("/settings")}
-                  onFocus={() => prefetchRoute("/settings")}
-                >
-                  <span className="flex h-[1.0625rem] w-[1.0625rem] flex-none items-center justify-center">
-                    <span aria-hidden="true" className={healthDotClass(source.health.tone)} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{source.label}</span>
-                  <span className="max-w-[6.5rem] flex-none truncate" style={{ color: "var(--text-mute)" }}>
-                    {source.status}
-                  </span>
-                </Link>
-              ))}
-            </>
-          )}
-
           {!isKids && <RailSectionLabel expanded={expanded}>TV &amp; settings</RailSectionLabel>}
-          {(isKids ? [] : SIDEBAR_MANAGE_ITEMS).map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `${RAIL_ROW} ${isActive ? "font-medium" : "hover:bg-[var(--surface)]"}`}
-              style={({ isActive }) => ({ color: isActive ? "var(--text)" : "var(--text-dim)" })}
-              title={expanded ? undefined : item.label}
-              onPointerEnter={() => prefetchRoute(item.to)}
-              onFocus={() => prefetchRoute(item.to)}
-            >
-              <item.icon
-                className="h-[1.0625rem] w-[1.0625rem] flex-none"
-                strokeWidth={2}
-                style={{ color: "var(--nav-glyph)" }}
-              />
-              <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
-                {item.label}
-              </span>
-            </NavLink>
-          ))}
+          {(isKids ? [] : SIDEBAR_MANAGE_ITEMS).map((item) => {
+            const dot = item.to === "/settings" ? worst : null;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) => `${RAIL_ROW} ${isActive ? "font-medium" : "hover:bg-[var(--surface)]"}`}
+                style={({ isActive }) => ({ color: isActive ? "var(--text)" : "var(--text-dim)" })}
+                title={expanded ? (dot ? `${item.label}: ${worstHealthLabel(dot)}` : undefined) : item.label}
+                onPointerEnter={() => prefetchRoute(item.to)}
+                onFocus={() => prefetchRoute(item.to)}
+              >
+                <span className="relative flex flex-none">
+                  <item.icon
+                    className="h-[1.0625rem] w-[1.0625rem] flex-none"
+                    strokeWidth={2}
+                    style={{ color: "var(--nav-glyph)" }}
+                  />
+                  {/* On the icon, so it shows with the rail collapsed too. The
+                      words are for a screen reader: the dot is never the whole
+                      message (SC 1.4.1). */}
+                  {dot && <span aria-hidden="true" className={`${healthDotClass(dot)} absolute -right-1 -top-1`} />}
+                </span>
+                <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+                  {item.label}
+                </span>
+                {dot && <span className="sr-only">, {worstHealthLabel(dot)}</span>}
+              </NavLink>
+            );
+          })}
         </nav>
 
         {/* A hairline and a little air, so the two controls at the bottom read

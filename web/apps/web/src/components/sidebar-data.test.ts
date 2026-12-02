@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogList } from "../api";
-import type { SectionHealth } from "./settings/health";
-import { LIST_TINTS, listTint, orderListsForRail, RAIL_SOURCES, railSources } from "./sidebar-data";
+import { LIST_TINTS, listTint, orderListsForRail } from "./sidebar-data";
 import { at } from "../test/present";
 
 const list = (over: Partial<CatalogList> = {}): CatalogList => ({
@@ -12,7 +11,6 @@ const list = (over: Partial<CatalogList> = {}): CatalogList => ({
   ...over,
 });
 
-const ok = (label = "Synced 4m ago"): SectionHealth => ({ tone: "ok", label });
 
 describe("listTint", () => {
   /*
@@ -62,61 +60,5 @@ describe("orderListsForRail", () => {
     const input = [list({ id: "z", name: "Zombies" }), list({ id: "w", kind: "watchlist" })];
     orderListsForRail(input);
     expect(input.map((l) => l.id)).toEqual(["z", "w"]);
-  });
-});
-
-describe("railSources", () => {
-  it("draws a row for each source that is set up, in a fixed order", () => {
-    const rows = railSources({ tmdb: ok("Key set"), trakt: ok() });
-    expect(rows.map((r) => r.id)).toEqual(["trakt", "tmdb"]);
-    expect(rows.map((r) => r.label)).toEqual(["Trakt", "TMDB"]);
-  });
-
-  /*
-   * A source nobody has configured is doing exactly what it was asked to. Five
-   * rows reading "Not set" would be a permanent to-do list in the chrome of
-   * every screen.
-   */
-  it("leaves out a source nobody has set up", () => {
-    expect(railSources({ omdb: { tone: "idle", label: "Not set" } })).toEqual([]);
-  });
-
-  /*
-   * The same distinction the Settings page draws: "we asked and there is no
-   * key" is an answer, "we could not ask" is not — and neither is worth a dot.
-   */
-  it("leaves out a source whose status could not be read at all", () => {
-    expect(railSources({})).toEqual([]);
-  });
-
-  it("prints the short status where the mapper wrote one, and the label otherwise", () => {
-    const rows = railSources({
-      trakt: ok("Synced 4m ago"),
-      tmdb: { tone: "warn", label: "No key — artwork is off", short: "No key" },
-    });
-
-    expect(rows.map((r) => r.status)).toEqual(["Synced 4m ago", "No key"]);
-    // The unabbreviated sentence survives on the row, for its `title`.
-    expect(at(rows, 1, "source row").health.label).toBe("No key — artwork is off");
-  });
-
-  /*
-   * Sync Status is health, and it is the one entry that is about this server's
-   * own scheduled work rather than about a source. A row for it in a section
-   * called "Sources" would be claiming the server is a place history comes from.
-   */
-  it("never draws the server's own job status as a source", () => {
-    expect(RAIL_SOURCES.map((s) => s.id)).not.toContain("job-status");
-    expect(railSources({ "job-status": ok("All healthy") })).toEqual([]);
-  });
-
-  it("links each row to its own Settings section, or to the tab when the server set it up", () => {
-    const rows = railSources({
-      trakt: ok("Synced"),
-      tmdb: { tone: "ok", label: "Key set (env)", short: "Key set", setByServer: true },
-    });
-    // Settings doesn't list a section the server's environment answers, so a
-    // link to it would open on nothing.
-    expect(rows.map((r) => r.href)).toEqual(["/settings?section=trakt", "/settings"]);
   });
 });

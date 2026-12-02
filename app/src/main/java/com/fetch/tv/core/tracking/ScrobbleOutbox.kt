@@ -178,7 +178,7 @@ class ScrobbleOutbox internal constructor(
             )
         }
 
-        private fun encodeMedia(media: TrackingMediaReference) = buildJsonObject {
+        internal fun encodeMedia(media: TrackingMediaReference) = buildJsonObject {
             put("kind", media.kind.name)
             media.title?.let { put("title", it) }
             media.year?.let { put("year", it) }
@@ -216,7 +216,7 @@ class ScrobbleOutbox internal constructor(
             }
         }
 
-        private fun decodeMedia(json: JsonObject): TrackingMediaReference? {
+        internal fun decodeMedia(json: JsonObject): TrackingMediaReference? {
             val kind = runCatching { TrackingMediaKind.valueOf(json.string("kind").orEmpty()) }.getOrNull() ?: return null
             val ids = (json["ids"] as? JsonObject) ?: JsonObject(emptyMap())
             val episode = (json["episode"] as? JsonObject)?.let { e ->

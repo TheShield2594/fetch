@@ -66,7 +66,10 @@ fun PosterOptionsDialog(
     /** Further entries after the built-in ones, such as the parental one. */
     extraActions: @Composable () -> Unit = {},
     /** Puts Add to / Remove from library first and focused, for screens that browse new titles (#857). */
-    libraryActionFirst: Boolean = false
+    libraryActionFirst: Boolean = false,
+    /** "Rate" (#652); null when no tracker that takes ratings is connected. */
+    onRate: (() -> Unit)? = null,
+    currentRating: Int? = null
 ) {
     val primaryFocusRequester = remember { FocusRequester() }
 
@@ -142,6 +145,25 @@ fun PosterOptionsDialog(
                         stringResource(R.string.hero_mark_unwatched)
                     } else {
                         stringResource(R.string.hero_mark_watched)
+                    }
+                )
+            }
+        }
+
+        if (onRate != null) {
+            Button(
+                onClick = onRate,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.colors(
+                    containerColor = FetchTheme.colors.BackgroundCard,
+                    contentColor = FetchTheme.colors.TextPrimary
+                )
+            ) {
+                Text(
+                    if (currentRating != null) {
+                        stringResource(R.string.rating_action_rated, currentRating)
+                    } else {
+                        stringResource(R.string.rating_action_rate)
                     }
                 )
             }
@@ -318,6 +340,8 @@ fun PosterOptionsHost(
             },
             onNotInterested = if (showNotInterested) controller::markNotInterested else null,
             libraryActionFirst = libraryActionFirst,
+            onRate = if (state.canRate) controller::openRatingPicker else null,
+            currentRating = state.currentRating,
             extraActions = {
                 extraActions(target)
                 ParentalTitleMenuButton(
@@ -328,6 +352,18 @@ fun PosterOptionsHost(
         )
     }
     LocalParentalTitleDialogHost.current()
+
+    if (state.ratingPickerActive && target != null) {
+        com.fetch.tv.ui.components.rating.RatingPickerDialog(
+            title = target.name,
+            currentRating = state.currentRating,
+            providerNames = com.fetch.tv.ui.components.rating.ratingProviderNames(state.ratingProviders),
+            isPending = state.isRatingPending,
+            onRate = { controller.rate(it) },
+            onClear = { controller.rate(null) },
+            onDismiss = controller::dismissRatingPicker
+        )
+    }
 
     if (state.listPickerActive) {
         val localTab = LibraryListTab(

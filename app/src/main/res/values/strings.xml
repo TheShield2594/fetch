@@ -2110,6 +2110,24 @@
     <string name="cast_detail_known_for">Known for</string>
     <string name="cast_detail_movies">Movies</string>
     <string name="cast_detail_shows">TV shows</string>
+    <!-- Rating titles from the TV, synced to Trakt and Simkl (#652) -->
+    <string name="rating_action_rate">Rate</string>
+    <string name="rating_action_rated">Your rating: %1$d/10</string>
+    <string name="rating_dialog_title">Rate %1$s</string>
+    <string name="rating_dialog_subtitle">Out of 10. Sent to %1$s.</string>
+    <string name="rating_dialog_subtitle_current">You rated it %1$d/10. Sent to %2$s.</string>
+    <string name="rating_score_label">%1$d out of 10</string>
+    <string name="rating_remove">Remove rating</string>
+    <string name="rating_provider_trakt">Trakt</string>
+    <string name="rating_provider_simkl">Simkl</string>
+    <string name="rating_provider_both">%1$s and %2$s</string>
+    <string name="rating_saved">Rated %1$d/10</string>
+    <string name="rating_removed">Rating removed</string>
+    <string name="rating_queued">Rating saved. It will be sent when your tracker can be reached.</string>
+    <string name="rating_rejected">Your tracker couldn\'t find this title, so the rating wasn\'t saved.</string>
+    <string name="rating_blocked">Ask a parent to unlock this profile to rate titles.</string>
+    <string name="rating_not_connected">Connect Trakt or Simkl to rate titles.</string>
+    <string name="rating_not_ratable">This title can\'t be rated: it has no IMDb or TMDB id.</string>
     <string name="cast_detail_born">Born: %1$s</string>
     <string name="cast_detail_born_died">Born: %1$s — †%2$s</string>
     <string name="cast_detail_age">age %1$d</string>

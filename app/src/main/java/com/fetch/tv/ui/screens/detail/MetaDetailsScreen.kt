@@ -540,6 +540,26 @@ fun MetaDetailsScreen(
         }
     }
 
+    // The 1 to 10 picker behind the hero's Rate button (#652).
+    var showRatingPicker by remember { mutableStateOf(false) }
+    if (showRatingPicker && uiState.canRate) {
+        com.fetch.tv.ui.components.rating.RatingPickerDialog(
+            title = uiState.meta?.name.orEmpty(),
+            currentRating = uiState.userRating,
+            providerNames = com.fetch.tv.ui.components.rating.ratingProviderNames(uiState.ratingProviders),
+            isPending = uiState.isRatingPending,
+            onRate = { rating ->
+                showRatingPicker = false
+                viewModel.onEvent(MetaDetailsEvent.OnRate(rating))
+            },
+            onClear = {
+                showRatingPicker = false
+                viewModel.onEvent(MetaDetailsEvent.OnRate(null))
+            },
+            onDismiss = { showRatingPicker = false }
+        )
+    }
+
     // An error stays until it has been up long enough to read and the user then presses a key.
     var userErrorReadyToDismiss by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.userMessage, uiState.userMessageIsError) {
@@ -997,6 +1017,12 @@ fun MetaDetailsScreen(
                     onPlayButtonFocused = { viewModel.onEvent(MetaDetailsEvent.OnPlayButtonFocused) },
                     onToggleLibrary = { viewModel.onEvent(MetaDetailsEvent.OnToggleLibrary) },
                     onLibraryLongPress = { viewModel.onEvent(MetaDetailsEvent.OnLibraryLongPress) },
+                    userRating = uiState.userRating,
+                    onRateClick = if (uiState.canRate) {
+                        { showRatingPicker = true }
+                    } else {
+                        null
+                    },
                     onToggleMovieWatched = { viewModel.onEvent(MetaDetailsEvent.OnToggleMovieWatched) },
                     onToggleEpisodeWatched = { video ->
                         viewModel.onEvent(MetaDetailsEvent.OnToggleEpisodeWatched(video))
@@ -1255,6 +1281,9 @@ private fun MetaDetailsContent(
     onPlayButtonFocused: () -> Unit,
     onToggleLibrary: () -> Unit,
     onLibraryLongPress: () -> Unit,
+    /** The profile's rating and the Rate button (#652); null hides the button. */
+    userRating: Int? = null,
+    onRateClick: (() -> Unit)? = null,
     onToggleMovieWatched: () -> Unit,
     onToggleEpisodeWatched: (Video) -> Unit,
     onMarkSeasonWatched: (Int) -> Unit,
@@ -2419,6 +2448,8 @@ private fun MetaDetailsContent(
                         isInLibrary = isInLibrary,
                         onToggleLibrary = onToggleLibrary,
                         onLibraryLongPress = onLibraryLongPress,
+                        userRating = userRating,
+                        onRateClick = onRateClick,
                         isMovieWatched = isMovieWatched,
                         isMovieWatchedPending = isMovieWatchedPending,
                         onToggleMovieWatched = onToggleMovieWatched,

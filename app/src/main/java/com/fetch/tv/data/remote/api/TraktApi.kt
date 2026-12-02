@@ -18,6 +18,8 @@ import com.fetch.tv.data.remote.dto.trakt.TraktListSummaryDto
 import com.fetch.tv.data.remote.dto.trakt.TraktMovieDto
 import com.fetch.tv.data.remote.dto.trakt.TraktPlaybackItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktProminentListDto
+import com.fetch.tv.data.remote.dto.trakt.TraktRatedItemDto
+import com.fetch.tv.data.remote.dto.trakt.TraktRatingsRequestDto
 import com.fetch.tv.data.remote.dto.trakt.TraktReorderListsRequestDto
 import com.fetch.tv.data.remote.dto.trakt.TraktReorderListsResponseDto
 import com.fetch.tv.data.remote.dto.trakt.TraktRefreshTokenRequestDto
@@ -371,6 +373,26 @@ interface TraktApi {
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 1000
     ): Response<List<TraktListItemDto>>
+
+    /** Rates movies and shows, 1 to 10; a new rating replaces the old one (#652). */
+    @POST("sync/ratings")
+    suspend fun addRatings(
+        @Header("Authorization") authorization: String,
+        @Body body: TraktRatingsRequestDto
+    ): Response<TraktListItemsMutationResponseDto>
+
+    @POST("sync/ratings/remove")
+    suspend fun removeRatings(
+        @Header("Authorization") authorization: String,
+        @Body body: TraktRatingsRequestDto
+    ): Response<TraktListItemsMutationResponseDto>
+
+    /** The user's ratings of one type ("movies" or "shows"), for showing the current one. */
+    @GET("sync/ratings/{type}")
+    suspend fun getRatings(
+        @Header("Authorization") authorization: String,
+        @Path("type") type: String
+    ): Response<List<TraktRatedItemDto>>
 
     @POST("sync/watchlist")
     suspend fun addToWatchlist(

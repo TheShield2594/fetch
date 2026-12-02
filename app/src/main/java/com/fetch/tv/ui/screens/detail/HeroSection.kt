@@ -143,6 +143,10 @@ fun HeroContentSection(
     isInLibrary: Boolean,
     onToggleLibrary: () -> Unit,
     onLibraryLongPress: () -> Unit,
+    /** The profile's rating, 1 to 10, shown on the Rate button (#652). */
+    userRating: Int? = null,
+    /** Opens the rating picker; null hides the button (no tracker that takes ratings). */
+    onRateClick: (() -> Unit)? = null,
     isMovieWatched: Boolean,
     isMovieWatchedPending: Boolean,
     onToggleMovieWatched: () -> Unit,
@@ -433,7 +437,8 @@ fun HeroContentSection(
                         // One overflow for everything past Play and the Watchlist: the row was up
                         // to seven peers, each a stop for the remote and none of them the point.
                         val canShowSources = onSourcesClick != null && isPlayEnabled
-                        val hasMore = canShowSources || meta.apiType == "movie" || trailerAvailable || showRandomEpisodeButton
+                        val hasMore = canShowSources || meta.apiType == "movie" || trailerAvailable || showRandomEpisodeButton ||
+                            onRateClick != null
                         if (hasMore) {
                             var moreOpen by remember { mutableStateOf(false) }
                             // Shuffle's overlay hands focus back here when it closes.
@@ -466,6 +471,15 @@ fun HeroContentSection(
                                         null
                                     },
                                     onWatched = { close(); onToggleMovieWatched() },
+                                    // The picker is its own dialog, so the menu closes first.
+                                    rateLabel = onRateClick?.let {
+                                        if (userRating != null) {
+                                            stringResource(R.string.rating_action_rated, userRating)
+                                        } else {
+                                            stringResource(R.string.rating_action_rate)
+                                        }
+                                    },
+                                    onRate = { moreOpen = false; onRateClick?.invoke() },
                                     trailerLabel = if (trailerAvailable) stringResource(R.string.hero_play_trailer) else null,
                                     onTrailer = { moreOpen = false; onTrailerClick() },
                                     shuffleLabel = if (showRandomEpisodeButton && !shuffleActionPending) {
@@ -549,6 +563,8 @@ private fun HeroMoreMenu(
     onSources: () -> Unit,
     watchedLabel: String?,
     onWatched: () -> Unit,
+    rateLabel: String?,
+    onRate: () -> Unit,
     trailerLabel: String?,
     onTrailer: () -> Unit,
     shuffleLabel: String?,
@@ -559,6 +575,7 @@ private fun HeroMoreMenu(
     val entries = listOfNotNull(
         sourcesLabel?.let { it to onSources },
         watchedLabel?.let { it to onWatched },
+        rateLabel?.let { it to onRate },
         trailerLabel?.let { it to onTrailer },
         shuffleLabel?.let { it to onShuffle }
     )

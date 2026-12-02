@@ -114,6 +114,8 @@ class MetaDetailsViewModel @Inject constructor(
     private val titleVisibility: com.fetch.tv.core.hidden.TitleVisibilityFilter,
     /** A server title's external ids and similar list, for its "More like this" (#655). */
     private val serverCatalog: com.fetch.tv.data.mediaserver.ServerCatalog,
+    /** Ratings synced to Trakt and Simkl (#652). */
+    private val titleRatings: com.fetch.tv.core.tracking.TitleRatingRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val itemId: String = savedStateHandle["itemId"] ?: ""
@@ -379,6 +381,7 @@ class MetaDetailsViewModel @Inject constructor(
             is MetaDetailsEvent.OnCommentsModeSelected -> selectCommentsMode(event.mode)
             is MetaDetailsEvent.OnCommentsEpisodeSelected -> selectCommentsEpisode(event.video)
             MetaDetailsEvent.OnToggleLibrary -> toggleLibrary()
+            is MetaDetailsEvent.OnRate -> rateTitle(event.rating)
             MetaDetailsEvent.OnRetry -> loadMeta()
             MetaDetailsEvent.OnRetryComments -> _uiState.value.meta?.let { loadComments(it, forceRefresh = true) }
             MetaDetailsEvent.OnLoadMoreComments -> loadMoreComments()
@@ -1036,6 +1039,8 @@ class MetaDetailsViewModel @Inject constructor(
                 shouldShowCommentsSection = traktCommentsEnabled && traktAuthenticated && supportsComments(meta)
             )
         }
+
+        loadUserRating(meta)
 
         // Calculate next to watch after meta is loaded
         reevaluateSeriesWatchedBadge()
@@ -2917,6 +2922,73 @@ class MetaDetailsViewModel @Inject constructor(
             localizedContext.getString(R.string.library_server_title_unsupported)
         } else {
             localizedContext.getString(fallback)
+        }
+    }
+
+    private var ratingJob: Job? = null
+
+    /** The rating media for this title; a server title is rated by its own IMDb or TMDB id. */
+    private suspend fun ratingMedia(meta: Meta): com.fetch.tv.core.tracking.TrackingMediaReference {
+        val serverIds = if (isServerItem) {
+            (ServerItemRef.parse(meta.id) ?: ServerItemRef.parse(itemId))?.let { serverCatalog.externalIds(it) }
+        } else {
+            null
+        }
+        return com.fetch.tv.core.tracking.ratingMediaReference(
+            contentType = meta.apiType,
+            contentId = meta.id,
+            title = meta.name,
+            releaseInfo = meta.releaseInfo,
+            imdbId = meta.imdbId,
+            extraIds = serverIds
+        )
+    }
+
+    /** Shows "Rate" when Trakt or Simkl is connected, with the rating the tracker reports (#652). */
+    private fun loadUserRating(meta: Meta) {
+        ratingJob?.cancel()
+        ratingJob = viewModelScope.launch {
+            val providers = titleRatings.connectedProviders()
+            val media = ratingMedia(meta)
+            val canRate = providers.isNotEmpty() && media.ids.hasAny
+            _uiState.update {
+                it.copy(canRate = canRate, ratingProviders = providers, userRating = null)
+            }
+            if (!canRate) return@launch
+            val current = try {
+                titleRatings.currentRating(media)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to read the rating of ${meta.id}: ${error.message}")
+                null
+            }
+            _uiState.update { state -> if (state.meta?.id == meta.id) state.copy(userRating = current) else state }
+        }
+    }
+
+    private fun rateTitle(rating: Int?) {
+        val meta = _uiState.value.meta ?: return
+        if (_uiState.value.isRatingPending) return
+        _uiState.update { it.copy(isRatingPending = true) }
+        viewModelScope.launch {
+            val result = try {
+                titleRatings.rate(ratingMedia(meta), rating)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to rate ${meta.id}: ${error.message}")
+                com.fetch.tv.core.tracking.TitleRatingResult.QUEUED
+            }
+            val stored = result == com.fetch.tv.core.tracking.TitleRatingResult.SAVED ||
+                result == com.fetch.tv.core.tracking.TitleRatingResult.QUEUED
+            _uiState.update {
+                it.copy(isRatingPending = false, userRating = if (stored) rating else it.userRating)
+            }
+            showMessage(
+                com.fetch.tv.ui.components.rating.ratingResultMessage(localizedContext, result, rating),
+                isError = !stored
+            )
         }
     }
 

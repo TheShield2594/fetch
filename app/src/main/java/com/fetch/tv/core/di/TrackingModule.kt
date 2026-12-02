@@ -128,6 +128,18 @@ abstract class TrackingModule {
 
     @Binds
     @IntoSet
+    abstract fun bindTraktRatingWriter(
+        writer: com.fetch.tv.data.repository.TraktRatingWriter
+    ): com.fetch.tv.core.tracking.TrackingRatingWriter
+
+    @Binds
+    @IntoSet
+    abstract fun bindSimklRatingWriter(
+        writer: com.fetch.tv.data.simkl.SimklRatingWriter
+    ): com.fetch.tv.core.tracking.TrackingRatingWriter
+
+    @Binds
+    @IntoSet
     abstract fun bindTraktTrackingProvider(
         provider: TraktTrackingProvider
     ): TrackingProvider

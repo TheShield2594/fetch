@@ -54,6 +54,42 @@ fun buildSimklHistoryRemovalBody(
     )
 )
 
+/**
+ * The `/sync/ratings` body for one title (#652): under "movies" or "shows" (Simkl files anime under
+ * shows), rated [rating] from 1 to 10 at [ratedAtEpochMs].
+ */
+fun buildSimklRatingBody(
+    media: TrackingMediaReference,
+    rating: Int,
+    ratedAtEpochMs: Long?,
+    json: Json = SimklMutationJson
+): String = encodeRatingRequest(media, SimklRatingItemDto(
+    title = media.title.nonBlankOrNull(),
+    year = media.year,
+    ids = media.ids.toSimklJsonObjectOrNull(),
+    rating = rating,
+    ratedAt = ratedAtEpochMs?.epochMsToUtcIso()
+), json)
+
+/** The `/sync/ratings/remove` body for one title: its ids alone. */
+fun buildSimklRatingRemovalBody(
+    media: TrackingMediaReference,
+    json: Json = SimklMutationJson
+): String = encodeRatingRequest(media, SimklRatingItemDto(
+    title = media.title.nonBlankOrNull(),
+    year = media.year,
+    ids = media.ids.toSimklJsonObjectOrNull()
+), json)
+
+private fun encodeRatingRequest(media: TrackingMediaReference, item: SimklRatingItemDto, json: Json): String =
+    json.encodeToString(
+        if (media.kind == TrackingMediaKind.MOVIE) {
+            SimklRatingRequestDto(movies = listOf(item))
+        } else {
+            SimklRatingRequestDto(shows = listOf(item))
+        }
+    )
+
 fun buildSimklScrobbleBody(
     event: TrackingScrobbleEvent,
     json: Json = SimklMutationJson
@@ -239,6 +275,21 @@ private data class SimklListItemDto(
     val title: String? = null,
     val year: Int? = null,
     val ids: JsonObject? = null
+)
+
+@Serializable
+private data class SimklRatingRequestDto(
+    val movies: List<SimklRatingItemDto> = emptyList(),
+    val shows: List<SimklRatingItemDto> = emptyList()
+)
+
+@Serializable
+private data class SimklRatingItemDto(
+    val title: String? = null,
+    val year: Int? = null,
+    val ids: JsonObject? = null,
+    val rating: Int? = null,
+    @SerialName("rated_at") val ratedAt: String? = null
 )
 
 @Serializable

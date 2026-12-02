@@ -285,6 +285,9 @@ open class MainActivity : ComponentActivity() {
     lateinit var scrobbleOutbox: dagger.Lazy<com.fetch.tv.core.tracking.ScrobbleOutbox>
 
     @Inject
+    lateinit var titleRatings: dagger.Lazy<com.fetch.tv.core.tracking.TitleRatingRepository>
+
+    @Inject
     lateinit var profileManager: ProfileManager
 
     @Inject
@@ -1300,6 +1303,8 @@ open class MainActivity : ComponentActivity() {
         }
         // Watched marks a tracker didn't take last time (#619).
         scrobbleOutbox.get().requestDrain()
+        // Ratings made while a tracker couldn't be reached (#652).
+        titleRatings.get().requestDrain()
     }
 
     /**

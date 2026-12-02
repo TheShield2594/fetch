@@ -1,5 +1,7 @@
 package com.fetch.desktop.ui
 
+import com.fetch.tv.ui.brand.BrandPalette.Marks as M
+
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,28 +78,28 @@ private fun MdbListBadge(provider: String, value: Double, ratings: MDBListRating
 /** The mark's text, its colour and the text colour on it. */
 private fun badgeStyle(provider: String, value: Double, ratings: MDBListRatings): Triple<String, Color, Color> = when (provider) {
     "imdb" -> Triple("IMDb", FetchPalette.Imdb, Color.Black)
-    "tmdb" -> Triple("TMDB", Color(0xFF01B4E4), Color(0xFF0D253F))
-    "trakt" -> Triple("Trakt", Color(0xFFED1C24), Color.White)
-    "letterboxd" -> Triple("Letterboxd", Color(0xFF202830), Color(0xFF40BCF4))
-    "mal" -> Triple("MAL", Color(0xFF2E51A2), Color.White)
+    "tmdb" -> Triple("TMDB", Color(M.TMDB), Color(M.TMDB_INK))
+    "trakt" -> Triple("Trakt", Color(M.TRAKT), Color.White)
+    "letterboxd" -> Triple("Letterboxd", Color(M.LETTERBOXD), Color(M.LETTERBOXD_INK))
+    "mal" -> Triple("MAL", Color(M.MAL), Color.White)
     "metacritic" -> Triple(
         "Metacritic",
         when {
-            value >= 61 -> Color(0xFF00CE7A)
-            value >= 40 -> Color(0xFFFFBD3F)
-            else -> Color(0xFFFF6874)
+            value >= 61 -> Color(M.SCORE_GOOD)
+            value >= 40 -> Color(M.SCORE_MIXED)
+            else -> Color(M.SCORE_BAD)
         },
         Color.Black
     )
     "tomatoes" -> when (ratings.tomatoesStatus) {
-        RottenTomatoesStatus.CERTIFIED_FRESH -> Triple("Certified Fresh", Color(0xFFFA320A), Color.White)
-        RottenTomatoesStatus.ROTTEN -> Triple("Rotten", Color(0xFF0AC855), Color.Black)
-        else -> Triple("Tomatometer", Color(0xFFFA320A), Color.White)
+        RottenTomatoesStatus.CERTIFIED_FRESH -> Triple("Certified Fresh", Color(M.RT_FRESH), Color.White)
+        RottenTomatoesStatus.ROTTEN -> Triple("Rotten", Color(M.RT_ROTTEN), Color.Black)
+        else -> Triple("Tomatometer", Color(M.RT_FRESH), Color.White)
     }
     "audience" -> when (ratings.audienceStatus) {
-        RottenTomatoesStatus.VERIFIED_HOT -> Triple("Verified Hot", Color(0xFFFFB600), Color.Black)
-        RottenTomatoesStatus.STALE -> Triple("Audience", Color(0xFF6E7A8A), Color.White)
-        else -> Triple("Audience", Color(0xFFFFB600), Color.Black)
+        RottenTomatoesStatus.VERIFIED_HOT -> Triple("Verified Hot", Color(M.RT_AUDIENCE), Color.Black)
+        RottenTomatoesStatus.STALE -> Triple("Audience", Color(M.RT_AUDIENCE_STALE), Color.White)
+        else -> Triple("Audience", Color(M.RT_AUDIENCE), Color.Black)
     }
     else -> Triple(provider, FetchPalette.SurfaceHigh, Color.White)
 }

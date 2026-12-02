@@ -1,5 +1,7 @@
 package com.fetch.desktop.ui
 
+import com.fetch.tv.ui.brand.BrandPalette
+
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -113,7 +115,7 @@ val YouTubeIcon: ImageVector = ImageVector.Builder(defaultWidth = 24.dp, default
 
 private val VideoCardWidth = 300.dp
 private val ShortCardWidth = 170.dp
-private val LiveRed = Color(0xFFCC0000)
+private val LiveRed = Color(BrandPalette.Marks.YOUTUBE_LIVE)
 
 /**
  * The YouTube page, as on the TV: Home, Subscriptions, History, Library and Search tabs over the

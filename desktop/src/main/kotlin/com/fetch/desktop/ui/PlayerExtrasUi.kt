@@ -423,7 +423,7 @@ private fun DebugStatsOverlay(mpv: EmbeddedMpv, modifier: Modifier) {
                 Text(stat.label, modifier = Modifier.width(72.dp), fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = FetchPalette.TextMuted)
                 val (color, weight) = when (stat.severity) {
                     DebugStatSeverity.DANGER -> FetchPalette.Error to FontWeight.Bold
-                    DebugStatSeverity.WARNING -> Color(0xFFF5A524) to FontWeight.Bold
+                    DebugStatSeverity.WARNING -> FetchPalette.Warning to FontWeight.Bold
                     DebugStatSeverity.NORMAL -> Color.White to FontWeight.Normal
                 }
                 Text(stat.value, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = weight, color = color)

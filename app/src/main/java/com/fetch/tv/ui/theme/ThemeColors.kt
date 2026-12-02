@@ -1,6 +1,7 @@
 package com.fetch.tv.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.fetch.tv.ui.brand.BrandPalette
 import com.fetch.tv.domain.model.AppTheme
 import com.fetch.tv.domain.model.CustomThemeColors
 
@@ -33,7 +34,28 @@ data class ThemeColorPalette(
  * Fetch red: the main action, watch progress and the current page. Deep enough that white text
  * on it passes 4.5:1.
  */
-val FetchRed = Color(0xFFDC2B33)
+val FetchRed = Color(BrandPalette.FETCH_RED)
+
+/**
+ * A built-in theme's palette from its :shared colours: the same values the desktop reads, so a
+ * theme looks the same on both.
+ */
+private fun BrandPalette.Theme.toPalette() = ThemeColorPalette(
+    secondary = Color(accent),
+    secondaryVariant = Color(accentPressed),
+    onSecondary = Color(onAccent),
+    onSecondaryVariant = Color(onAccent),
+    focusBackground = Color(focusBackground),
+    background = Color(background),
+    backgroundElevated = Color(backgroundElevated),
+    backgroundCard = Color(backgroundCard),
+    surface = Color(surface),
+    surfaceVariant = Color(surfaceVariant),
+    panel = Color(backgroundElevated),
+    field = Color(surface),
+    menu = Color(surface),
+    modal = Color(backgroundElevated)
+)
 
 object ThemeColors {
     // Each built-in theme is an art direction, not a hue swap: its own tinted ground ramp
@@ -44,76 +66,16 @@ object ThemeColors {
      * as the only colour: the main action, progress and the current page. The artwork brings
      * the rest.
      */
-    val Fetch = ThemeColorPalette(
-        secondary = FetchRed,
-        secondaryVariant = Color(0xFFC0222A),
-        onSecondary = Color(0xFFFFFFFF),
-        onSecondaryVariant = Color(0xFFFFFFFF),
-        focusBackground = Color(0xFF2A2A2E),
-        background = Color(0xFF0A0A0B),
-        backgroundElevated = Color(0xFF111113),
-        backgroundCard = Color(0xFF151517),
-        surface = Color(0xFF18181B),
-        surfaceVariant = Color(0xFF202023),
-        panel = Color(0xFF111113),
-        field = Color(0xFF18181B),
-        menu = Color(0xFF18181B),
-        modal = Color(0xFF111113)
-    )
+    val Fetch = BrandPalette.Fetch.toPalette()
 
     /** Blue-black night with a lifted blue, so the Play label can be dark. */
-    val Ocean = ThemeColorPalette(
-        secondary = Color(0xFF4CB5F5),
-        secondaryVariant = Color(0xFF2E95D6),
-        onSecondary = Color(0xFF0A0F14),
-        onSecondaryVariant = Color(0xFF0A0F14),
-        focusBackground = Color(0xFF1F3242),
-        background = Color(0xFF0A0F14),
-        backgroundElevated = Color(0xFF101820),
-        backgroundCard = Color(0xFF131D27),
-        surface = Color(0xFF16212C),
-        surfaceVariant = Color(0xFF1A2733),
-        panel = Color(0xFF101820),
-        field = Color(0xFF16212C),
-        menu = Color(0xFF16212C),
-        modal = Color(0xFF101820)
-    )
+    val Ocean = BrandPalette.Ocean.toPalette()
 
     /** Green-room black with a clean signal green. */
-    val Emerald = ThemeColorPalette(
-        secondary = Color(0xFF3DD68C),
-        secondaryVariant = Color(0xFF26B873),
-        onSecondary = Color(0xFF0B110E),
-        onSecondaryVariant = Color(0xFF0B110E),
-        focusBackground = Color(0xFF213A2D),
-        background = Color(0xFF0B110E),
-        backgroundElevated = Color(0xFF111A15),
-        backgroundCard = Color(0xFF142019),
-        surface = Color(0xFF16231C),
-        surfaceVariant = Color(0xFF1B2A22),
-        panel = Color(0xFF111A15),
-        field = Color(0xFF16231C),
-        menu = Color(0xFF16231C),
-        modal = Color(0xFF111A15)
-    )
+    val Emerald = BrandPalette.Emerald.toPalette()
 
     /** Tungsten warmth: brown-black ground, a marquee-bulb accent. */
-    val Amber = ThemeColorPalette(
-        secondary = Color(0xFFF5A524),
-        secondaryVariant = Color(0xFFD88A0E),
-        onSecondary = Color(0xFF120F0B),
-        onSecondaryVariant = Color(0xFF120F0B),
-        focusBackground = Color(0xFF3A2F20),
-        background = Color(0xFF120F0B),
-        backgroundElevated = Color(0xFF1B1711),
-        backgroundCard = Color(0xFF201B14),
-        surface = Color(0xFF231D16),
-        surfaceVariant = Color(0xFF2C251B),
-        panel = Color(0xFF1B1711),
-        field = Color(0xFF231D16),
-        menu = Color(0xFF231D16),
-        modal = Color(0xFF1B1711)
-    )
+    val Amber = BrandPalette.Amber.toPalette()
 
     /**
      * The neutral theme: no hue at all, a near-white accent with a near-black label, so actions
@@ -124,7 +86,7 @@ object ThemeColors {
         secondaryVariant = FetchPrimitives.neutral200,
         onSecondary = FetchPrimitives.neutral925,
         onSecondaryVariant = FetchPrimitives.neutral925,
-        focusBackground = Color(0xFF303030),
+        focusBackground = Color(BrandPalette.White.focusBackground),
         backgroundCard = FetchPrimitives.neutral850
     )
 

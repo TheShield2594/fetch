@@ -3,6 +3,7 @@ package com.fetch.tv.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.fetch.tv.domain.model.CustomThemeColors
+import com.fetch.tv.ui.brand.BrandPalette.CustomGround as G
 
 /**
  * Builds a palette from the member's colours. The surfaces take a faint tint of the chosen accent;
@@ -25,16 +26,16 @@ fun CustomThemeColors.toColorPalette(): ThemeColorPalette {
         onSecondary = bestLabelOn(brushColors),
         onSecondaryVariant = bestLabelOn(listOf(gradient[2])),
         accentGradient = brushColors,
-        focusBackground = surface(0xFF242424, 0.18f),
-        background = surface(0xFF0C0D0F, 0.025f),
-        backgroundElevated = surface(0xFF17191D, 0.045f),
+        focusBackground = surface(G.FOCUS, 0.18f),
+        background = surface(G.BACKGROUND, 0.025f),
+        backgroundElevated = surface(G.ELEVATED, 0.045f),
         backgroundCard = parts.backgroundCard,
-        surface = surface(0xFF1C1F23, 0.05f),
-        surfaceVariant = surface(0xFF292E35, 0.06f),
-        panel = surface(0xFF17191D, 0.045f),
-        field = surface(0xFF24282E, 0.055f),
-        menu = surface(0xFF1C1F23, 0.05f),
-        modal = surface(0xFF17191D, 0.045f)
+        surface = surface(G.SURFACE, 0.05f),
+        surfaceVariant = surface(G.VARIANT, 0.06f),
+        panel = surface(G.ELEVATED, 0.045f),
+        field = surface(G.FIELD, 0.055f),
+        menu = surface(G.SURFACE, 0.05f),
+        modal = surface(G.ELEVATED, 0.045f)
     )
 }
 
@@ -81,7 +82,7 @@ private fun CustomThemeColors.contrastParts(): CustomContrastParts {
     val picked = colors.map { Color(it or 0xFF000000.toInt()) }
     val tint = picked[1]
     val surface = { base: Long, amount: Float -> lerp(Color(base), tint, amount) }
-    val backgroundCard = surface(0xFF20242A, 0.06f)
+    val backgroundCard = surface(G.CARD, 0.06f)
     val lifted = picked.map { it.liftedForContrast(backgroundCard, MIN_CONTROL_CONTRAST) }
     val accent = lifted[1]
     val brush = if (isSolid) listOf(accent) else lifted

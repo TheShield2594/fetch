@@ -434,7 +434,8 @@ fun PosterCard(
 fun ArtPlaceholder(name: String) {
     Box(
         Modifier.fillMaxSize().background(
-            Brush.linearGradient(listOf(Color(0xFF2B2B33), Color(0xFF18181D)))
+            // The theme's own greys, so a missing poster sits in Ocean's blue-black on Ocean.
+            Brush.linearGradient(listOf(FetchPalette.SurfaceHigh, FetchPalette.Surface))
         ),
         contentAlignment = Alignment.Center
     ) {

@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.tv.ui.brand.BrandPalette
 import com.fetch.tv.ui.brand.FocusSpec
 import androidx.compose.foundation.LocalScrollbarStyle
 import androidx.compose.foundation.ScrollbarStyle
@@ -71,21 +72,18 @@ object FetchPalette {
         fontState.value = appearance.appFont
         setTheme(theme)
     }
-    val Imdb = Color(0xFFF5C518)
+    val Imdb = Color(BrandPalette.Marks.IMDB)
     /** The TV's error red (see FocusSpec.ERROR_ARGB): softer than the accent, so it can't pass for a button. */
     val Error = Color(FocusSpec.ERROR_ARGB)
-    val Warning = Color(0xFFFFB74D)
+    val Warning = Color(BrandPalette.WARNING)
+    val Success = Color(BrandPalette.SUCCESS)
+    /** "Live": its own red, since the accent means go and here. */
+    val Live = Color(BrandPalette.LIVE)
 }
 
-/** Each theme's accent, from the TV app's palettes. */
-fun accentFor(theme: AppTheme): Color = when (theme) {
-    AppTheme.FETCH -> Color(0xFFDC2B33)
-    AppTheme.CUSTOM -> FetchPalette.CustomAccent
-    AppTheme.OCEAN -> Color(0xFF4CB5F5)
-    AppTheme.EMERALD -> Color(0xFF3DD68C)
-    AppTheme.AMBER -> Color(0xFFF5A524)
-    AppTheme.WHITE -> Color(0xFFF5F5F5)
-}
+/** Each theme's accent, from :shared's palette (the same the TV reads). */
+fun accentFor(theme: AppTheme): Color =
+    if (theme == AppTheme.CUSTOM) FetchPalette.CustomAccent else Color(BrandPalette.theme(theme).accent)
 
 private fun fetchColors() = darkColorScheme(
     primary = FetchPalette.Accent,

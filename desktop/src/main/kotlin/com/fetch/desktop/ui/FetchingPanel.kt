@@ -42,7 +42,7 @@ import com.fetch.tv.core.streams.SpecLine
 import com.fetch.tv.core.streams.ranking.RankedStream
 import kotlinx.coroutines.delay
 
-private val Success = Color(0xFF4CAF50)
+private val Success = FetchPalette.Success
 
 /**
  * The TV's fetching panel, shown while auto-play waits for the addons: how many have answered,

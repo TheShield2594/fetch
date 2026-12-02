@@ -153,6 +153,20 @@ object BrandPalette {
         AppTheme.WHITE -> White
     }
 
+    /**
+     * The Custom theme's ground before the person's colour tints it: each client mixes a few
+     * percent of the picked middle colour into these.
+     */
+    object CustomGround {
+        const val BACKGROUND = 0xFF0C0D0FL
+        const val ELEVATED = 0xFF17191DL
+        const val SURFACE = 0xFF1C1F23L
+        const val CARD = 0xFF20242AL
+        const val FIELD = 0xFF24282EL
+        const val VARIANT = 0xFF292E35L
+        const val FOCUS = 0xFF242424L
+    }
+
     // ─── Other people's marks ──────────────────────────────────────────────────
     /**
      * Colours that belong to someone else's brand or to a convention outside Fetch, drawn only

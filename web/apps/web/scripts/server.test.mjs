@@ -157,12 +157,28 @@ describe("SPA fallback", () => {
     }
   });
 
-  it("answers a missing file with index.html too, as `serve -s` did", async () => {
+  it("answers a missing file outside /assets/ with index.html too, as `serve -s` did", async () => {
     const base = await startWeb();
-    const response = await request(base, "/assets/gone-000000.js");
+    const response = await request(base, "/icons/gone-512.png");
 
     expect(response.status).toBe(200);
     expect(response.body.toString()).toBe(INDEX_HTML);
+  });
+
+  // #1060: a page open across an upgrade asks for a chunk the new build
+  // renamed. The shell in its place was a 200 the browser could only report
+  // as a MIME error.
+  it("answers a missing build file under /assets/ with a 404, not the shell", async () => {
+    const base = await startWeb();
+    for (const path of ["/assets/gone-000000.js", "/assets/gone-000000.css", "/assets/nested/gone.js", "/assets/"]) {
+      const response = await request(base, path);
+      expect(response.status).toBe(404);
+      expect(response.headers["content-type"]).toBe("text/plain; charset=utf-8");
+      expect(response.body.toString()).not.toContain("<html");
+      expectSecurityHeaders(response);
+    }
+    // The ones that are there are still served.
+    expect((await request(base, "/assets/app-abc123.js")).status).toBe(200);
   });
 
   it("only looks up paths with an extension, as `serve -s` did", async () => {

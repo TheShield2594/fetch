@@ -1478,7 +1478,8 @@ body {
      sets the height of the rows it sits in (see above). */
   .btn-primary:not(.btn-xs),
   .btn-secondary:not(.btn-xs),
-  .select-control {
+  .select-control,
+  .segmented-option {
     min-height: 2.75rem;
   }
 }

@@ -636,7 +636,7 @@ export function DiscoverPage() {
   );
 
   const seeAll = (to: string, label: string) => (
-    <Link to={to} className="whitespace-nowrap text-sm font-medium text-accent-text underline-offset-2 transition-colors hover:underline">
+    <Link to={to} className="tap-target whitespace-nowrap rounded text-sm font-medium text-accent-text underline-offset-2 transition-colors hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">
       {label} &rarr;
     </Link>
   );

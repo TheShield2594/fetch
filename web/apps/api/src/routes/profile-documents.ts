@@ -12,7 +12,7 @@ import {
   sendVersionConflict,
   writeProfileDocument,
 } from "../lib/profile-document.js";
-import { openProviderKeys, providerKeysProblem, sealProviderKeys, type ProviderKeys } from "../lib/provider-keys.js";
+import { MAX_PROVIDER_KEYS, openProviderKeys, providerKeysProblem, sealProviderKeys, type ProviderKeys } from "../lib/provider-keys.js";
 import {
   MAX_HOME_ROWS,
   MAX_ROW_KEY_LENGTH,
@@ -73,6 +73,40 @@ const requireDevice = async (request: FastifyRequest, reply: FastifyReply) => {
     return reply.code(403).send({ error: "Only a paired TV or computer can read or change these keys", code: "device_required" });
   }
 };
+
+/**
+ * The website's way in, write-only: someone signed in to the website can put a
+ * key in for the profile's devices (the guided TV setup, #1045) and see which
+ * names are set, but is never given a key back. A personal access token or
+ * `API_TOKEN` gets neither: a script has no reason to hand a TV a key.
+ */
+const requireSessionOrDevice = async (request: FastifyRequest, reply: FastifyReply) => {
+  const kind = request.auth?.kind;
+  if (kind !== "session" && kind !== "device") {
+    return reply
+      .code(403)
+      .send({ error: "Only the website or a paired TV or computer can change these keys", code: "session_required" });
+  }
+};
+
+const providerKeysPatchSchema = {
+  type: "object",
+  properties: {
+    set: { type: "object" },
+    remove: { type: "array", maxItems: MAX_PROVIDER_KEYS, items: { type: "string", maxLength: 64 } },
+  },
+} as const;
+
+/** What the website is told about a profile's keys: their names, never the keys. */
+const providerKeyNamesView = (keys: ProviderKeys | null, stored: { version: number; updatedAt: Date } | null) => ({
+  names: Object.keys(keys ?? {}).sort(),
+  readable: keys !== null,
+  version: stored?.version ?? 0,
+  updatedAt: stored?.updatedAt.toISOString() ?? null,
+});
+
+/** How many times a patch re-reads and re-applies itself when a device saved in between. */
+const PATCH_ATTEMPTS = 3;
 
 const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfileParam);
@@ -233,6 +267,61 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
         version: result.stored.version,
         updatedAt: result.stored.updatedAt.toISOString(),
       };
+    }
+  );
+
+  // Which keys are set, by name, for the website's forms. Never the keys.
+  app.get<{ Params: { id: string } }>(
+    "/profiles/:id/provider-keys/names",
+    { preHandler: requireSessionOrDevice },
+    async (request, reply) => {
+      const stored = await getProfileDocument(request.profileId!, "provider-keys");
+      reply.header("Cache-Control", "no-store");
+      return providerKeyNamesView(stored ? openProviderKeys(stored.document) : {}, stored);
+    }
+  );
+
+  // Sets or removes single keys without reading the rest back: the website
+  // sends the one key typed into it, and the profile's devices pick it up on
+  // their next sync (a device takes the website's key for any it hasn't changed
+  // itself since). Applied to whatever is stored now, so no If-Match: the
+  // names it doesn't touch are kept as a device last saved them.
+  app.patch<{ Params: { id: string }; Body: { set?: Record<string, unknown>; remove?: string[] } }>(
+    "/profiles/:id/provider-keys",
+    { preHandler: requireSessionOrDevice, schema: { body: providerKeysPatchSchema } },
+    async (request, reply) => {
+      const set = request.body.set ?? {};
+      const remove = request.body.remove ?? [];
+      const setProblem = providerKeysProblem(set);
+      if (setProblem) return reply.code(400).send({ error: `set ${setProblem}` });
+      if (Object.keys(set).length === 0 && remove.length === 0) {
+        return reply.code(400).send({ error: "Send a key to set or a name to remove" });
+      }
+      reply.header("Cache-Control", "no-store");
+
+      for (let attempt = 0; attempt < PATCH_ATTEMPTS; attempt++) {
+        const stored = await getProfileDocument(request.profileId!, "provider-keys");
+        const current = stored ? openProviderKeys(stored.document) : {};
+        // Written over, keys the server can no longer read would be lost for
+        // good, and the devices would take that as every key removed. A device
+        // saves its own again first.
+        if (current === null) {
+          return reply.code(409).send({
+            error:
+              "This profile's saved keys can't be read since the server's encryption key changed. Open Fetch on one of its TVs or computers so it saves them again, then try once more.",
+            code: "provider_keys_unreadable",
+          });
+        }
+        const next: ProviderKeys = { ...current };
+        for (const name of remove) delete next[name];
+        for (const [name, key] of Object.entries(set)) next[name] = (key as string).trim();
+        const problem = providerKeysProblem(next);
+        if (problem) return reply.code(400).send({ error: `keys ${problem}` });
+
+        const result = await writeProfileDocument(request.profileId!, "provider-keys", sealProviderKeys(next), stored?.version ?? 0);
+        if (result.ok) return providerKeyNamesView(next, result.stored);
+      }
+      return reply.code(409).send({ error: "These keys kept changing while saving. Try again.", code: "version_conflict" });
     }
   );
 };

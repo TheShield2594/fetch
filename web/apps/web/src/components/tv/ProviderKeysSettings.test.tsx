@@ -1,0 +1,82 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ProviderKeysSettings } from "./ProviderKeysSettings";
+
+const PROFILE = { id: "11111111-1111-4111-8111-111111111111", name: "Alex", hasPin: false };
+
+vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: PROFILE }) }));
+
+vi.mock("../../api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api")>();
+  return { ...actual, api: { getProviderKeyNames: vi.fn(), updateProviderKeys: vi.fn() } };
+});
+
+const { api, ApiError } = await import("../../api");
+const getNames = vi.mocked(api.getProviderKeyNames);
+const update = vi.mocked(api.updateProviderKeys);
+
+const names = (list: string[], readable = true) => ({ names: list, readable, version: 1, updatedAt: null });
+
+const row = (label: string) => screen.getByLabelText(label).closest("li")!;
+
+describe("ProviderKeysSettings", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getNames.mockResolvedValue(names(["tmdb_api_key"]));
+  });
+
+  it("says which keys are set, without ever showing one", async () => {
+    render(<ProviderKeysSettings />);
+
+    expect(await within(row("TMDB API key")).findByText("Set")).toBeInTheDocument();
+    expect(within(row("MDBList API key")).getByText("Not set")).toBeInTheDocument();
+    expect(screen.getByLabelText("TMDB API key")).toHaveValue("");
+    expect(screen.getByLabelText("TMDB API key")).toHaveAttribute("type", "password");
+    expect(getNames).toHaveBeenCalledWith(PROFILE.id);
+  });
+
+  it("sends one key, and clears the field once it is saved", async () => {
+    const user = userEvent.setup();
+    update.mockResolvedValue(names(["mdblist_api_key", "tmdb_api_key"]));
+    render(<ProviderKeysSettings />);
+    await within(row("TMDB API key")).findByText("Set");
+
+    await user.type(screen.getByLabelText("MDBList API key"), "  my-mdblist-key ");
+    await user.click(within(row("MDBList API key")).getByRole("button", { name: /Save/ }));
+
+    expect(update).toHaveBeenCalledWith(PROFILE.id, { set: { mdblist_api_key: "my-mdblist-key" } });
+    expect(await within(row("MDBList API key")).findByText("Set")).toBeInTheDocument();
+    expect(screen.getByLabelText("MDBList API key")).toHaveValue("");
+  });
+
+  it("removes a key by name", async () => {
+    const user = userEvent.setup();
+    update.mockResolvedValue(names([]));
+    render(<ProviderKeysSettings />);
+    await user.click(await screen.findByRole("button", { name: "Remove the TMDB API key" }));
+
+    expect(update).toHaveBeenCalledWith(PROFILE.id, { remove: ["tmdb_api_key"] });
+    expect(await within(row("TMDB API key")).findByText("Not set")).toBeInTheDocument();
+  });
+
+  it("says so, and stops, when the stored keys can't be read", async () => {
+    getNames.mockResolvedValue(names([], false));
+    render(<ProviderKeysSettings />);
+
+    expect(await screen.findByText(/can't be read since the server's encryption key changed/)).toBeInTheDocument();
+    expect(screen.getByLabelText("TMDB API key")).toBeDisabled();
+  });
+
+  it("shows why a save failed", async () => {
+    const user = userEvent.setup();
+    update.mockRejectedValue(new ApiError("keys must be shorter", 400));
+    render(<ProviderKeysSettings />);
+    await within(row("TMDB API key")).findByText("Set");
+
+    await user.type(screen.getByLabelText("Anime-Skip client id"), "abc");
+    await user.click(within(row("Anime-Skip client id")).getByRole("button", { name: /Save/ }));
+
+    expect(await within(row("Anime-Skip client id")).findByRole("alert")).toHaveTextContent("keys must be shorter");
+  });
+});

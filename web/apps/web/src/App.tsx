@@ -44,6 +44,7 @@ import {
   loadPairPage,
   loadLinkPage,
   loadTvPage,
+  loadTvSetupPage,
   schedulePrefetchOnIdle,
 } from "./utils/routePrefetch";
 import { paletteShortcutHint } from "./utils/shortcut";
@@ -88,6 +89,7 @@ const ProfilePage = lazy(() => loadProfilePage().then((m) => ({ default: m.Profi
 const PairPage = lazy(() => loadPairPage().then((m) => ({ default: m.PairPage })));
 const LinkPage = lazy(() => loadLinkPage().then((m) => ({ default: m.LinkPage })));
 const TvPage = lazy(() => loadTvPage().then((m) => ({ default: m.TvPage })));
+const TvSetupPage = lazy(() => loadTvSetupPage().then((m) => ({ default: m.TvSetupPage })));
 
 const LoadingFallback = ({ label = "Loading…" }: { label?: string }) => (
   <FetchLoader label={label} className="items-center py-24" />
@@ -233,12 +235,16 @@ export function App() {
   }
 
   if (needsSetup) {
-    const setupDone = () => {
+    const setupDone = (next?: unknown) => {
       // An invite link, or the plain sign-in card, has done its job; the
       // app's own routes take over. Through the router: a bare
       // history.replaceState leaves it on `/invite/<code>`, which no route
-      // matches (#978).
-      if (inviteCodeFromPath(location.pathname) !== null || location.pathname === SIGN_IN_PATH) {
+      // matches (#978). The wizard's TV step can instead hand on to the
+      // guided TV setup (#1045); anything else passed in (a click event) isn't
+      // a destination.
+      if (typeof next === "string" && next.startsWith("/")) {
+        navigate(next, { replace: true });
+      } else if (inviteCodeFromPath(location.pathname) !== null || location.pathname === SIGN_IN_PATH) {
         navigate("/", { replace: true });
       }
       setNeedsSetup(false);
@@ -647,6 +653,8 @@ function AppShell({
                       profile has on them. Pairing and the account's TVs are kept
                       from a kids profile as Settings is. */}
                   <Route path="/tv" element={<KidsGate title="TV" reason="Managing the TV is"><TvPage /></KidsGate>} />
+                  {/* The guided setup, step by step as the device's own first run (#1045). */}
+                  <Route path="/tv/setup" element={<KidsGate title="TV" reason="Managing the TV is"><TvSetupPage /></KidsGate>} />
                   {/* Home folders live on the TV page beside Home rows. This is
                       their short address. The old /collections one is retired:
                       it opened TV folders while sounding like the "Collection"

@@ -869,8 +869,11 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
   );
 }
 
-/** "Have a Fetch TV?": the pairing box, skippable. */
-function TvStep({ onContinue, onBack }: { onContinue: () => void; onBack: () => void }) {
+/**
+ * "Have a Fetch TV?": the pairing box, skippable. Once one is paired, the rest
+ * of its setup (sources, keys, look) is offered as the TV page's guided flow.
+ */
+function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onBack: () => void; onSetUpTv: () => void }) {
   const [paired, setPaired] = useState<string[]>([]);
 
   return (
@@ -900,6 +903,11 @@ function TvStep({ onContinue, onBack }: { onContinue: () => void; onBack: () => 
       <button type="button" onClick={onContinue} className={`${paired.length > 0 ? "btn-primary" : "btn-secondary"} btn-lg w-full`}>
         {paired.length > 0 ? <>Continue <ArrowRight size={16} /></> : "Skip, I'll do it later"}
       </button>
+      {paired.length > 0 && (
+        <button type="button" onClick={onSetUpTv} className="btn-secondary btn-lg w-full">
+          Set up its sources and look
+        </button>
+      )}
       <BackButton onBack={onBack} />
     </div>
   );
@@ -934,7 +942,11 @@ function DoneStep({ tmdbConfigured, onFinish, onBack }: { tmdbConfigured: boolea
   );
 }
 
-export function SetupWizard({ onComplete }: { onComplete: () => void }) {
+/** Where "set up the TV's sources and look" lands once the wizard is done: the guided TV setup, past pairing. */
+export const TV_SETUP_AFTER_WIZARD = "/tv/setup?step=sources";
+
+/** `onComplete` is told where to go next when that isn't the Shelf. */
+export function SetupWizard({ onComplete }: { onComplete: (next?: string) => void }) {
   const [inviteCode] = useState(() => inviteCodeFromPath(window.location.pathname));
   // A first run left part-way (a reload, a crash, a closed tab, "Finish
   // later") picks up at the step it reached rather than being lost (#979).
@@ -1158,7 +1170,14 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
         />
       )}
       {step === "history" && <HistoryStep onContinue={() => setStep("tv")} onBack={goBack} />}
-      {step === "tv" && <TvStep onContinue={() => setStep("done")} onBack={goBack} />}
+      {step === "tv" && (
+        <TvStep onContinue={() => setStep("done")} onBack={goBack} onSetUpTv={() => {
+            // Setup is finished, as from the last step: only the TV's own steps are left.
+            clearSetupProgress();
+            onComplete(TV_SETUP_AFTER_WIZARD);
+          }}
+        />
+      )}
       {step === "done" && <DoneStep tmdbConfigured={tmdbConfigured} onFinish={finish} onBack={goBack} />}
     </WizardShell>
   );

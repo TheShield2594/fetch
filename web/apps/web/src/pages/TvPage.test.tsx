@@ -54,6 +54,14 @@ describe("TvPage", () => {
     }
   });
 
+  // #1045: the guided setup is offered above the tiles.
+  it("offers the guided setup", () => {
+    renderAt();
+
+    expect(screen.getByRole("heading", { level: 2, name: "Set up your TV or computer" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Start setup/ })).toHaveAttribute("href", "/tv/setup");
+  });
+
   it("opens one section by its address, with the way back", () => {
     renderAt("/tv?section=home-folders");
 

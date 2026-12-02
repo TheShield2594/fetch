@@ -185,7 +185,9 @@ export function PosterCard({
         {marker && <div className="absolute left-2 top-2">{marker}</div>}
         {marked && (
           // Decorative: what they say is in the caption's sr-only text.
-          <div aria-hidden="true" className="absolute right-2 top-2 flex gap-1">
+          // Stands aside while the quick actions show: one of them is the
+          // same bookmark, as a button, and two of it read as a mistake.
+          <div aria-hidden="true" className={`absolute right-2 top-2 flex gap-1 transition-opacity duration-fast${quickAction || actions ? " [@media(hover:hover)]:group-hover:opacity-0 group-focus-within:opacity-0" : ""}`}>
             {watched && (
               <span
                 title="Watched"

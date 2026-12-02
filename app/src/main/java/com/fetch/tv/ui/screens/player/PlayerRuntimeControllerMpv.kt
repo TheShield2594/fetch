@@ -624,33 +624,20 @@ private fun PlayerRuntimeController.applyMpvTrackSnapshot(snapshot: MpvTrackSnap
 
     val audioTracks = snapshot.audioTracks
         .mapIndexed { index, track ->
-            // Labelled as ExoPlayer labels its tracks (#767): the codec's name rather than
-            // ffmpeg's id, the channel layout, the language's name, and audio description said.
+            // Labelled as ExoPlayer labels its tracks (#767, #774): the codec's name rather than
+            // ffmpeg's id, the title or the language's name, the details on the card's second line.
             val codecName = mpvAudioCodecName(track.codec, track.codecProfile)
-            val channelLayout = track.channelCount?.takeIf { it > 0 }
-                ?.let { CustomDefaultTrackNameProvider.getChannelLayoutName(it) }
-            val langDisplay = track.language?.takeIf { it != "und" }?.let {
-                com.fetch.tv.ui.util.languageCodeToName(it)
-            }
-            val baseName = track.title ?: langDisplay ?: track.name
-            val suffix = listOfNotNull(codecName, channelLayout).joinToString(" ")
-            val namedName = if (suffix.isNotEmpty()) "$baseName ($suffix)" else baseName
-            val describesVideo = track.describesVideo
-            val displayName = if (describesVideo) {
-                context.getString(com.fetch.tv.R.string.player_track_audio_description, namedName)
-            } else {
-                namedName
-            }
             TrackInfo(
                 index = index,
-                name = displayName,
+                name = TrackLabels.trackTitle(track.title, track.language, track.name),
                 language = track.language,
                 trackId = track.id.toString(),
                 codec = codecName,
                 channelCount = track.channelCount,
                 isSelected = track.isSelected,
                 sampleRate = track.sampleRate,
-                describesVideo = describesVideo
+                describesVideo = track.describesVideo,
+                isCommentary = TrackLabels.isCommentary(listOf(track.title))
             )
         }
 
@@ -659,12 +646,14 @@ private fun PlayerRuntimeController.applyMpvTrackSnapshot(snapshot: MpvTrackSnap
         .mapIndexed { index, track ->
             TrackInfo(
                 index = index,
-                name = track.name,
+                name = TrackLabels.trackTitle(track.title, track.language, track.name),
                 language = track.language,
                 trackId = track.id.toString(),
                 codec = track.codec,
                 isForced = track.isForced,
-                isSelected = track.isSelected
+                isSelected = track.isSelected,
+                isSdh = track.hearingImpaired || TrackLabels.isSdh(listOf(track.title)),
+                isCommentary = TrackLabels.isCommentary(listOf(track.title))
             )
         }
 

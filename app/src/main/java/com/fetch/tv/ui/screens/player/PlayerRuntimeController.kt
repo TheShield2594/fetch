@@ -679,6 +679,9 @@ class PlayerRuntimeController(
     // Addon subtitle URLs with no .ass/.ssa extension whose body turned out to be ASS (#951).
     internal val assSubtitleUrlsByContent: MutableSet<String> =
         java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+    // Subtitle URLs whose server sent an ASS/SSA Content-Type (#951); the body sniff above confirms them.
+    internal val assSubtitleUrlsByContentType: MutableSet<String> =
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     internal var subtitleDisabledByPersistedPreference: Boolean = false
     internal var subtitleAddonRestoredByPersistedPreference: Boolean = false
     internal var pendingRestoredAddonSubtitle: com.fetch.tv.domain.model.Subtitle? = null
@@ -692,6 +695,8 @@ class PlayerRuntimeController(
     internal val failedSourceKeys: MutableSet<String> = mutableSetOf()
     internal val failedSourceUrls: MutableSet<String> = mutableSetOf()
     internal var failedSourcesRequestKey: String? = null
+    /** Start-up failures per host for [failedSourcesRequestKey]: a host that keeps failing is passed over (#970). */
+    internal val failedSourceHosts = com.fetch.tv.core.player.SourceHostFailures()
     internal var nextSourceJob: Job? = null
     /** A stream that failed after it started playing, being recovered at its position. */
     internal var midPlaybackRecovery: MidPlaybackRecovery? = null

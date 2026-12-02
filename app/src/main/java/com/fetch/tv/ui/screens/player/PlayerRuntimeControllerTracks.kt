@@ -98,35 +98,27 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
                     if (isSelected) selectedAudioIndex = audioTracks.size
 
                     val codecName = CustomDefaultTrackNameProvider.formatNameFromMime(format.sampleMimeType)
-                    val channelLayout = CustomDefaultTrackNameProvider.getChannelLayoutName(
-                        format.channelCount
-                    )
-                    val langDisplay = format.language?.takeIf { it != "und" }?.let {
-                        com.fetch.tv.ui.util.languageCodeToName(it)
-                    }
-                    val baseName = format.label ?: langDisplay ?: context.getString(com.fetch.tv.R.string.player_track_audio_fallback, audioTracks.size + 1)
-                    val suffix = listOfNotNull(codecName, channelLayout).joinToString(" ")
                     val describesVideo = (format.roleFlags and C.ROLE_FLAG_DESCRIBES_VIDEO) != 0
-                    val namedName = if (suffix.isNotEmpty()) "$baseName ($suffix)" else baseName
-                    // Say it in the menu: otherwise a described track looks like any other copy
-                    // of the same language, and nobody can pick it on purpose.
-                    val displayName = if (describesVideo) {
-                        context.getString(com.fetch.tv.R.string.player_track_audio_description, namedName)
-                    } else {
-                        namedName
-                    }
-
+                    // The title is the label or the language; codec, layout and flags are the
+                    // card's detail line, the same for both engines (#774).
+                    val trackTexts = listOf(format.label, format.id)
                     audioTracks.add(
                         TrackInfo(
                             index = audioTracks.size,
-                            name = displayName,
+                            name = TrackLabels.trackTitle(
+                                format.label,
+                                format.language,
+                                context.getString(com.fetch.tv.R.string.player_track_audio_fallback, audioTracks.size + 1)
+                            ),
                             language = format.language,
                             trackId = format.id,
                             codec = codecName,
                             channelCount = format.channelCount.takeIf { it > 0 },
                             isSelected = isSelected,
                             sampleRate = format.sampleRate.takeIf { it > 0 },
-                            describesVideo = describesVideo
+                            describesVideo = describesVideo,
+                            isCommentary = TrackLabels.isCommentary(trackTexts, format.roleFlags),
+                            isSupported = trackGroup.isTrackSupported(i)
                         )
                     )
                 }
@@ -149,12 +141,19 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
                     subtitleTracks.add(
                         TrackInfo(
                             index = subtitleTracks.size,
-                            name = format.label ?: format.language ?: context.getString(com.fetch.tv.R.string.player_track_subtitle_fallback, subtitleTracks.size + 1),
+                            // An unlabelled track reads "English", not "en" (#774).
+                            name = TrackLabels.trackTitle(
+                                format.label,
+                                format.language,
+                                context.getString(com.fetch.tv.R.string.player_track_subtitle_fallback, subtitleTracks.size + 1)
+                            ),
                             language = format.language,
                             trackId = format.id,
                             codec = CustomDefaultTrackNameProvider.formatNameFromMime(format.sampleMimeType),
                             isForced = hasForcedFlag || nameHintForced || isSongsAndSigns,
-                            isSelected = isSelected
+                            isSelected = isSelected,
+                            isSdh = TrackLabels.isSdh(listOf(format.label, format.id), format.roleFlags),
+                            isCommentary = TrackLabels.isCommentary(listOf(format.label, format.id), format.roleFlags)
                         )
                     )
                 }
@@ -1035,15 +1034,17 @@ internal fun PlayerRuntimeController.findBestInternalSubtitleTrackIndex(
             }
             continue
         }
-        val preferredCandidateIndexes = candidateIndexes.filter { index -> !subtitleTracks[index].isForced }
-            .takeIf { it.isNotEmpty() }
-            ?: if (normalOnly) {
-                // Forced tracks are the only candidates but we explicitly want non-forced.
-                // Continue to the next target or let addon fallback handle it.
-                continue
-            } else {
-                candidateIndexes
-            }
+        val preferredCandidateIndexes = TrackLabels.preferPlainSubtitles(
+            candidateIndexes.filter { index -> !subtitleTracks[index].isForced }
+                .takeIf { it.isNotEmpty() }
+                ?: if (normalOnly) {
+                    // Forced tracks are the only candidates but we explicitly want non-forced.
+                    // Continue to the next target or let addon fallback handle it.
+                    continue
+                } else {
+                    candidateIndexes
+                }
+        ) { index -> subtitleTracks[index] } // Plain before SDH, commentary last (#774).
         if (preferredCandidateIndexes.size == 1) {
             // For regional targets, verify the single candidate is actually the right variant.
             // A track with language="por" matches both "pt" and "pt-br" by language code,

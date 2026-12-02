@@ -1990,6 +1990,7 @@ fun PlayerScreen(
             loadingAddonSubtitleUrl = uiState.loadingAddonSubtitleUrl,
             useLibass = uiState.useLibass,
             isUsingMpv = uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER,
+            assAddonSubtitleUrls = uiState.assAddonSubtitleUrls,
             onInternalTrackSelected = { viewModel.onEvent(PlayerEvent.OnSelectSubtitleTrack(it)) },
             onAddonSubtitleSelected = { viewModel.onEvent(PlayerEvent.OnSelectAddonSubtitle(it)) },
             onDisableSubtitles = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
@@ -2226,7 +2227,7 @@ private fun ExoPlayerSurface(
                 // Re-apply subtitle style when tracks change so style is applied
                 // even when subtitles are enabled after initial player setup.
                 playerView.post {
-                    playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, force = true)
+                    playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, controller.assSubtitleUrlsByContent, force = true)
                 }
             }
         }
@@ -2283,14 +2284,14 @@ private fun ExoPlayerSurface(
     }
 
     LaunchedEffect(playerView, subtitleStyle, subtitleLiftPx) {
-        playerView.applySubtitleStyleIfNeeded(subtitleStyle, subtitleLiftPx)
+        playerView.applySubtitleStyleIfNeeded(subtitleStyle, subtitleLiftPx, controller.assSubtitleUrlsByContent)
     }
 
     // A change in the system caption settings (on/off, style, size), live or while the app was in
     // the background, re-applies the style, which otherwise only follows the app's own settings.
     SystemCaptionStyleWatcher {
         playerView.post {
-            playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, force = true)
+            playerView.applySubtitleStyleIfNeeded(latestSubtitleStyle, latestSubtitleLiftPx, controller.assSubtitleUrlsByContent, force = true)
         }
     }
 }
@@ -2362,25 +2363,20 @@ private fun Modifier.reportSubtitleClearance(gapPx: Float, onClearance: (Float) 
         }
     }
 
-private fun PlayerView.isAssOrSsaSubtitleSelected(): Boolean {
-    val currentTracks = player?.currentTracks
-    if (currentTracks != null) {
-        for (group in currentTracks.groups) {
-            if (group.type != androidx.media3.common.C.TRACK_TYPE_TEXT) continue
-            for (index in 0 until group.length) {
-                if (!group.isTrackSelected(index)) continue
-                val format = group.getTrackFormat(index)
-                if (PlayerSubtitleUtils.isAssCodec(format.sampleMimeType)) return true
-                val hasAssCodec = PlayerSubtitleUtils.isAssCodec(format.codecs)
-                if (hasAssCodec) return true
-            }
+private fun PlayerView.isAssOrSsaSubtitleSelected(assUrlsByContent: Set<String>): Boolean {
+    val selectedCodecs = mutableListOf<String?>()
+    player?.currentTracks?.groups?.forEach { group ->
+        if (group.type != androidx.media3.common.C.TRACK_TYPE_TEXT) return@forEach
+        for (index in 0 until group.length) {
+            if (!group.isTrackSelected(index)) continue
+            val format = group.getTrackFormat(index)
+            selectedCodecs += format.sampleMimeType
+            selectedCodecs += format.codecs
         }
     }
+    // A sidecar addon subtitle is drawn outside the player's tracks; its key is its URL.
     val sidecarKey = subtitleView?.getTag(R.id.player_view_sidecar_generation_tag) as? String
-    if (PlayerSubtitleUtils.isAssSubtitleUrl(sidecarKey)) {
-        return true
-    }
-    return false
+    return PlayerSubtitleUtils.isSelectedSubtitleAss(selectedCodecs, sidecarKey, assUrlsByContent)
 }
 
 /**
@@ -2398,9 +2394,10 @@ internal fun systemCaptionStyleApplies(context: android.content.Context, style: 
 private fun PlayerView.applySubtitleStyleIfNeeded(
     subtitleStyle: SubtitleStyleSettings,
     liftPx: Float,
+    assUrlsByContent: Set<String>,
     force: Boolean = false
 ) {
-    val isAss = isAssOrSsaSubtitleSelected()
+    val isAss = isAssOrSsaSubtitleSelected(assUrlsByContent)
     val config = SubtitleAppliedConfig(subtitleStyle, isAss, liftPx)
     if (!force && getTag(R.id.player_view_subtitle_style_tag) == config) {
         return

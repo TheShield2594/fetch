@@ -1689,6 +1689,7 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         }
         is PlayerEvent.OnEpisodeStreamSelected -> {
             currentStreamPickedByUser = true
+            resetFailedSourceHosts()
             switchToEpisodeStream(event.stream)
         }
         PlayerEvent.OnShowSourcesPanel -> {
@@ -1735,6 +1736,7 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             }
             // A placeholder clip from a source picked by hand plays on, with a notice (#969).
             currentStreamPickedByUser = true
+            resetFailedSourceHosts()
             // Start the new source where this one is now. Reloading the saved progress races the
             // save that the switch itself fires, and can land on the last 30 s save point.
             switchToSourceStream(

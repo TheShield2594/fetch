@@ -104,6 +104,7 @@ internal fun SubtitleSelectionOverlay(
     loadingAddonSubtitleUrl: String? = null,
     useLibass: Boolean = false,
     isUsingMpv: Boolean = false,
+    assAddonSubtitleUrls: Set<String> = emptySet(),
     onInternalTrackSelected: (Int) -> Unit,
     onAddonSubtitleSelected: (Subtitle) -> Unit,
     onDisableSubtitles: () -> Unit,
@@ -142,6 +143,7 @@ internal fun SubtitleSelectionOverlay(
             onRetryAddonSubtitles = onRetryAddonSubtitles,
             loadingAddonSubtitleUrl = loadingAddonSubtitleUrl,
             useLibass = useLibass,
+            assAddonSubtitleUrls = assAddonSubtitleUrls,
             isUsingMpv = isUsingMpv,
             onInternalTrackSelected = onInternalTrackSelected,
             onAddonSubtitleSelected = onAddonSubtitleSelected,
@@ -174,6 +176,7 @@ private fun SubtitleSelectionOverlaySession(
     loadingAddonSubtitleUrl: String? = null,
     useLibass: Boolean = false,
     isUsingMpv: Boolean = false,
+    assAddonSubtitleUrls: Set<String> = emptySet(),
     onInternalTrackSelected: (Int) -> Unit,
     onAddonSubtitleSelected: (Subtitle) -> Unit,
     onDisableSubtitles: () -> Unit,
@@ -185,6 +188,8 @@ private fun SubtitleSelectionOverlaySession(
     val unknownLabel = stringResource(R.string.subtitle_language_unknown)
     val builtInLabel = stringResource(R.string.subtitle_built_in)
     val forcedLabel = stringResource(R.string.sub_forced_lang)
+    val sdhLabel = stringResource(R.string.player_track_sdh)
+    val commentaryLabel = stringResource(R.string.player_track_commentary)
     val metaContext = LocalContext.current
     val resources = LocalResources.current
     val joinMeta: (List<String?>) -> String = { parts -> metaContext.joinPlayerMeta(parts) }
@@ -257,6 +262,8 @@ private fun SubtitleSelectionOverlaySession(
             selectedOptionId = activeSelectedOptionId,
             builtInLabel = builtInLabel,
             forcedLabel = forcedLabel,
+            sdhLabel = sdhLabel,
+            commentaryLabel = commentaryLabel,
             joinMeta = joinMeta
         )
     }
@@ -365,17 +372,27 @@ private fun SubtitleSelectionOverlaySession(
         selectedOptionId,
         sessionInternalTracks,
         sessionSelectedInternalIndex,
-        sessionSelectedAddonSubtitle
+        sessionSelectedAddonSubtitle,
+        assAddonSubtitleUrls
     ) {
         if (!useLibass && !isUsingMpv) return@remember false
         val selectedOption = subtitleOptions.firstOrNull { it.id == selectedOptionId }
         val isAss = when (selectedOption?.kind) {
-            SubtitleOptionKind.INTERNAL -> PlayerSubtitleUtils.isAssCodec(
-                selectedOption.internalTrackIndex?.let { sessionInternalTracks.getOrNull(it) }?.codec
+            SubtitleOptionKind.INTERNAL -> PlayerSubtitleUtils.isSelectedSubtitleAss(
+                selectedTrackCodecs = listOf(selectedOption.internalTrackIndex?.let { sessionInternalTracks.getOrNull(it) }?.codec),
+                selectedAddonUrl = null,
+                assUrlsByContent = assAddonSubtitleUrls
             )
-            SubtitleOptionKind.ADDON -> PlayerSubtitleUtils.isAssSubtitleUrl(selectedOption.addonSubtitle?.url)
-            null -> PlayerSubtitleUtils.isAssCodec(sessionInternalTracks.getOrNull(sessionSelectedInternalIndex)?.codec) ||
-                PlayerSubtitleUtils.isAssSubtitleUrl(sessionSelectedAddonSubtitle?.url)
+            SubtitleOptionKind.ADDON -> PlayerSubtitleUtils.isSelectedSubtitleAss(
+                selectedTrackCodecs = emptyList(),
+                selectedAddonUrl = selectedOption.addonSubtitle?.url,
+                assUrlsByContent = assAddonSubtitleUrls
+            )
+            null -> PlayerSubtitleUtils.isSelectedSubtitleAss(
+                selectedTrackCodecs = listOf(sessionInternalTracks.getOrNull(sessionSelectedInternalIndex)?.codec),
+                selectedAddonUrl = sessionSelectedAddonSubtitle?.url,
+                assUrlsByContent = assAddonSubtitleUrls
+            )
         }
         isAss && (isUsingMpv || useLibass)
     }
@@ -2105,6 +2122,8 @@ private fun buildSubtitleOptionRailItems(
     selectedOptionId: String?,
     builtInLabel: String,
     forcedLabel: String,
+    sdhLabel: String,
+    commentaryLabel: String,
     joinMeta: (List<String?>) -> String
 ): List<SubtitleOptionRailItem> {
     if (selectedLanguageKey == SubtitleOffLanguageKey) return emptyList()
@@ -2121,7 +2140,10 @@ private fun buildSubtitleOptionRailItems(
                 Subtitle.languageCodeToName(PlayerSubtitleUtils.normalizeLanguageCode(subtitle.lang))
             },
             sourceLabel = if (subtitle.isStreamProvided) builtInLabel else subtitle.addonName,
-            meta = subtitle.id.takeIf { it.isNotBlank() && it != subtitle.lang && it != subtitle.url },
+            // The release the file was timed for, when the addon says, rather than its opaque id (#774).
+            meta = joinMeta(
+                listOf(subtitle.releaseName, if (subtitle.hearingImpaired) sdhLabel else null)
+            ).takeIf { it.isNotBlank() },
             isSelected = optionId == selectedOptionId,
             addonSubtitle = subtitle
         )
@@ -2144,7 +2166,12 @@ private fun buildSubtitleOptionRailItems(
                 title = track.name,
                 sourceLabel = builtInLabel,
                 meta = joinMeta(
-                    listOf(track.codec, if (track.isForced) forcedLabel else null)
+                    listOf(
+                        track.codec,
+                        if (track.isForced) forcedLabel else null,
+                        if (track.isSdh) sdhLabel else null,
+                        if (track.isCommentary) commentaryLabel else null
+                    )
                 ).ifBlank { null },
                 isSelected = "internal:${track.index}" == selectedOptionId,
                 internalTrackIndex = track.index

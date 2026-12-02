@@ -89,6 +89,13 @@ data class SubtitleDto(
     // response over one bad subtitle entry. The mapper drops or defaults them.
     @Json(name = "url") val url: String? = null,
     @Json(name = "lang") val lang: String? = null,
-    @Json(name = "headers") val headers: Map<String, String>? = null
+    @Json(name = "headers") val headers: Map<String, String>? = null,
+    // Not part of the Stremio protocol, but sent by several subtitle addons (#774).
+    @Json(name = "label") val label: String? = null,
+    @Json(name = "title") val title: String? = null,
+    @Json(name = "release") val release: String? = null,
+    @Json(name = "releaseName") val releaseName: String? = null,
+    @Json(name = "hearing_impaired") val hearingImpaired: Boolean? = null,
+    @Json(name = "hi") val hi: Boolean? = null
 )
 

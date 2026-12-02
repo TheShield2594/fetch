@@ -162,6 +162,8 @@ data class PlayerUiState(
     /** URL of the addon subtitle mpv is still downloading after a pick; its row shows a spinner. */
     val loadingAddonSubtitleUrl: String? = null,
     val selectedAddonSubtitle: Subtitle? = null,
+    /** Addon subtitle URLs with no .ass/.ssa extension found to be ASS by their body or Content-Type (#951). */
+    val assAddonSubtitleUrls: Set<String> = emptySet(),
     val installedSubtitleAddonOrder: List<String> = emptyList(),
     // Episodes/streams side panel (for series)
     val isLoadingEpisodes: Boolean = false,
@@ -344,7 +346,13 @@ data class TrackInfo(
     val isSelected: Boolean = false,
     val sampleRate: Int? = null,
     /** An audio-description track: narration of what's on screen, flagged by the stream. */
-    val describesVideo: Boolean = false
+    val describesVideo: Boolean = false,
+    /** Subtitles for the deaf and hard of hearing, flagged by the stream or named so (#774). */
+    val isSdh: Boolean = false,
+    /** A commentary track, flagged by the stream or named so (#774). */
+    val isCommentary: Boolean = false,
+    /** False when the device can't decode the track; it can't be picked (#774). */
+    val isSupported: Boolean = true
 )
 
 data class NextEpisodeInfo(

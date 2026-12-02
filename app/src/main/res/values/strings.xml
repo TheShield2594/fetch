@@ -2676,6 +2676,12 @@
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_track_audio_fallback">Audio %1$d</string>
     <string name="player_track_audio_description">%1$s · Audio description</string>
+    <!-- Subtitles for the deaf and hard of hearing; the usual abbreviation (#774). -->
+    <string name="player_track_sdh" translatable="false">SDH</string>
+    <!-- A director's or cast commentary audio or subtitle track (#774). -->
+    <string name="player_track_commentary">Commentary</string>
+    <!-- An audio track this device can't decode, so it can't be picked (#774). -->
+    <string name="player_track_unsupported">Not supported</string>
     <string name="player_track_subtitle_fallback">Subtitle %1$d</string>
 
     <!-- Player runtime: error recovery -->

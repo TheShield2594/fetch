@@ -343,9 +343,7 @@ internal fun VideoSettingsDialogs(
                 onUpdate { setAdaptiveVideoMaxHeight(height) }
                 onDismiss()
             },
-            onDismiss = onDismiss,
-            width = 460.dp,
-            maxHeight = 360.dp
+            onDismiss = onDismiss
         )
         PlaybackDialog.MPV_HARDWARE_DECODE_MODE -> MpvHardwareDecodeModeDialog(
             selectedMode = settings.mpvHardwareDecodeMode,

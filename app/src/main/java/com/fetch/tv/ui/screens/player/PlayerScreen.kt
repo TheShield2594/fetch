@@ -4690,40 +4690,7 @@ private fun ChoiceItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val contentColor = playerChoiceRowContentColor(selected = isSelected)
-    Card(
-        onClick = onClick,
-        modifier = modifier
-            .playerChoiceSemantics(selected = isSelected)
-            .fillMaxWidth(),
-        colors = playerChoiceRowColors(selected = isSelected),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(FetchTheme.radii.md)),
-        border = playerChoiceRowBorder(),
-        scale = CardScale.None
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(FetchTheme.spacing.lg),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = contentColor
-            )
-
-            if (isSelected) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = stringResource(R.string.cd_selected),
-                    tint = contentColor,
-                    modifier = Modifier.size(FetchTheme.spacing.xl)
-                )
-            }
-        }
-    }
+    PlayerChoiceRow(label = label, selected = isSelected, onClick = onClick, modifier = modifier)
 }
 
 /**

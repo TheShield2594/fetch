@@ -5,16 +5,12 @@ package com.fetch.tv.ui.screens.player
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,17 +18,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
@@ -147,7 +138,7 @@ internal fun QuickTracksSheet(
             )
             LazyColumn(
                 state = listState,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
                 contentPadding = PaddingValues(bottom = FetchTheme.spacing.sm),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -228,48 +219,14 @@ private fun QuickTrackChoice(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    Card(
-        onClick = { if (enabled) onClick() },
-        modifier = modifier
-            .playerChoiceSemantics(selected = selected)
-            .fillMaxWidth(),
-        colors = playerChoiceRowColors(selected = selected),
-        shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
-        border = playerChoiceRowBorder(),
-        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = playerChoiceRowContentColor(selected = selected),
-                    maxLines = 1
-                )
-                if (detail.isNotBlank()) {
-                    Text(
-                        text = detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (selected) FetchTheme.colors.OnSelectedRowMuted else FetchTheme.colors.TextTertiary,
-                        maxLines = 1
-                    )
-                }
-            }
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = FetchTheme.colors.OnSelectedRow
-                )
-            }
-        }
-    }
+    PlayerChoiceRow(
+        label = title,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        detail = detail,
+        enabled = enabled
+    )
 }
 
 /** When a held OK counts as a long press (#772), kept free of Android so it can be tested. */

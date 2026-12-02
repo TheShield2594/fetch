@@ -143,27 +143,21 @@ describe("matching for the preview", () => {
     expect(matchBadges(rules, "Film.2160p.UHD.HDR.ATMOS").map((b) => b.name)).toEqual(["4K", "Atmos"]);
   });
 
-  it("is case-sensitive like the TV, and flags what the TV skips or can't be tried here", () => {
-    expect(compileBadge(filter("x", "hdr")).regex?.test("HDR")).toBe(false);
+  it("matches as the TV's RE2 does: case-sensitive unless (?i), and skipping what RE2 can't compile", () => {
+    expect(compileBadge(filter("x", "hdr")).test?.("HDR")).toBe(false);
+    expect(compileBadge(filter("x", "(?i)hdr")).test?.("HDR")).toBe(true);
     expect(compileBadge(filter("x", "(?=a)b")).issue).toBe("tv-skips");
     expect(compileBadge(filter("x", "(a)\\1")).issue).toBe("tv-skips");
-    expect(compileBadge(filter("x", "(a+)+$")).issue).toBe("not-previewed");
-    expect(compileBadge(filter("x", "(a|aa)*b")).issue).toBe("not-previewed");
-    expect(compileBadge(filter("x", "(DV|DoVi)")).issue).toBeNull();
-    // A repeated group hiding its inner quantifier inside another group.
-    expect(compileBadge(filter("x", "^(a+(b)?)+$")).issue).toBe("not-previewed");
-    expect(compileBadge(filter("x", "(?:x(?:a|b))*")).issue).toBe("not-previewed");
-    expect(compileBadge(filter("x", ".*a.*b.*c.*d")).issue).toBe("not-previewed");
-    // Ordinary badge patterns still run.
-    expect(compileBadge(filter("x", "\\b(?:DV|DoVi|Dolby.?Vision)\\b")).issue).toBeNull();
-    expect(compileBadge(filter("x", "(?i)\\b(?:2160p|4k|uhd)\\b")).issue).toBeNull();
-    expect(compileBadge(filter("x", "[(+*]+(ab){2}")).issue).toBeNull();
+    expect(compileBadge(filter("x", "a".repeat(1_001))).issue).toBe("tv-skips");
+    expect(compileBadge(filter("x", "\\b(?:DV|DoVi|Dolby.?Vision)\\b")).test?.("Film.DoVi.mkv")).toBe(true);
   });
 
   it("never stalls on a pattern built to backtrack", () => {
-    const rules = upsertBadgePack({ imports: [] }, pack("u", [filter("Bad", "^(a+(b)?)+$"), filter("A", "a")]));
+    // Both take seconds or more in a backtracking engine at these lengths.
+    const patterns = ["^(a+(b)?)+$", `^${"a?".repeat(28)}${"a".repeat(28)}b$`];
+    const rules = upsertBadgePack({ imports: [] }, pack("u", [...patterns.map((p, i) => filter(`Bad${i}`, p)), filter("A", "a")]));
     const started = Date.now();
-    expect(matchBadges(rules, `${"a".repeat(60)}!`).map((b) => b.name)).toEqual(["A"]);
+    expect(matchBadges(rules, `${"a".repeat(120)}!`).map((b) => b.name)).toEqual(["A"]);
     expect(Date.now() - started).toBeLessThan(500);
   });
 

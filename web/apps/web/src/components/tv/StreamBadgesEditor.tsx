@@ -94,7 +94,6 @@ function BadgePreview({
   const [release, setRelease] = useState(SAMPLE_RELEASE);
   const compiled = useMemo(() => compileActiveBadges(rules), [rules]);
   const badges = useMemo(() => matchBadges(rules, release, compiled), [rules, release, compiled]);
-  const unpreviewed = compiled.filter((entry) => entry.issue === "not-previewed").length;
 
   const badgeRow =
     badges.length > 0 || showFileSize ? (
@@ -147,8 +146,6 @@ function BadgePreview({
       <p className="text-xs" style={{ color: "var(--text-mute)" }}>
         {badges.length === 0 ? "No badge of the pack in use matches that name. " : ""}
         Badge pictures from other sites may show as names here; the TV shows the pictures.
-        {unpreviewed > 0 &&
-          ` ${unpreviewed} ${unpreviewed === 1 ? "badge's pattern is" : "badges' patterns are"} too complex to try in the browser; the TV still matches ${unpreviewed === 1 ? "it" : "them"}.`}
       </p>
     </div>
   );
@@ -221,7 +218,7 @@ function PackBadges({
                     <span className="block truncate text-2xs" style={{ color: "var(--text-mute)" }}>
                       {issue === "tv-skips" ? (
                         <span className="inline-flex items-center gap-1 text-warning">
-                          <AlertTriangle size={11} aria-hidden="true" /> The TV skips this one: its pattern uses lookaround or backreferences.
+                          <AlertTriangle size={11} aria-hidden="true" /> The TV skips this one: its pattern needs syntax RE2 lacks (lookaround, backreferences) or is too long.
                         </span>
                       ) : (
                         (group ?? "")

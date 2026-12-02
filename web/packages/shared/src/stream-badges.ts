@@ -14,6 +14,7 @@
  * is stored exactly as the TV would store it.
  */
 
+import { RE2JS } from "re2js";
 import { STREAM_BADGE_FEATURE, readTvValue, withTvValue, withoutTvValue, type TvSettingsDocument } from "./tv-settings.js";
 
 export { STREAM_BADGE_FEATURE };
@@ -305,144 +306,39 @@ export const pastedBadgePackUrl = (rules: StreamBadgeRules): string => {
 };
 
 // ─── Matching, for the preview ───
+//
+// With RE2 itself (re2js, a port of the engine the TV compiles badge
+// patterns with, `RegexGuard`), so a badge matches here exactly when it
+// matches on the TV, and in linear time: a pack someone imports can't stall
+// the page however its patterns are written, which the browser's own
+// backtracking RegExp can't promise.
 
-/** Why a badge won't show on the TV, or can't be tried here; null when it can be matched. */
-export type BadgePatternIssue = "tv-skips" | "not-previewed";
+/** Why a badge won't show on the TV: its pattern is too long, or needs syntax RE2 lacks (lookaround, backreferences). */
+export type BadgePatternIssue = "tv-skips";
 
-export type CompiledBadge = { filter: StreamBadgeFilter; regex: RegExp | null; issue: BadgePatternIssue | null };
-
-/** Syntax RE2 doesn't have, so the TV's `RegexGuard` skips the badge (lookaround, backreferences, possessives). */
-const RE2_UNSUPPORTED = /\(\?<?[=!]|\\[1-9]|\\k<|[*+?}]\+/;
-
-/**
- * Whether a pattern could take this browser more than a moment to match: the
- * TV matches in linear time (RE2), but the browser backtracks, so the preview
- * leaves out
- *
- *  - any repeated group (`*`, `+`, `{n,}`, `{n,m}` past one) that holds,
- *    at any depth, another quantifier or an alternation — `(a+)+`,
- *    `(a|aa)*`, `^(a+(b)?)+$` — which can take exponential time; and
- *  - patterns with more than [MAX_UNBOUNDED_QUANTIFIERS] unbounded
- *    quantifiers, which can take polynomial time of that degree.
- *
- * It reads the pattern's structure (escapes and character classes skipped), so
- * nesting can't hide a repeated group the way it could from a single regex.
- */
-export const isRiskyPattern = (source: string): boolean => {
-  type Group = { risky: boolean };
-  const stack: Group[] = [{ risky: false }];
-  let unbounded = 0;
-  // What the next quantifier applies to: a plain atom, or a just-closed group.
-  let lastGroup: Group | null = null;
-  let i = 0;
-  const top = () => stack[stack.length - 1]!;
-  const markOpen = () => {
-    for (const group of stack) group.risky = true;
-  };
-  /** The quantifier at `at`, as [length, repeats more than once, unbounded], or null. */
-  const quantifierAt = (at: number): [number, boolean, boolean] | null => {
-    const c = source[at];
-    if (c === "*") return [1, true, true];
-    if (c === "+") return [1, true, true];
-    if (c === "?") return [1, false, false];
-    if (c === "{") {
-      const m = /^\{(\d*)(,?)(\d*)\}/.exec(source.slice(at));
-      if (!m) return null;
-      const max = m[2] === "" ? Number(m[1] || 0) : m[3] === "" ? Infinity : Number(m[3]);
-      return [m[0].length, max > 1, max === Infinity];
-    }
-    return null;
-  };
-  while (i < source.length) {
-    const c = source[i]!;
-    if (c === "\\") {
-      i += 2;
-      lastGroup = null;
-    } else if (c === "[") {
-      // A character class is one atom; `]` right after `[` or `[^` is literal.
-      let j = i + 1;
-      if (source[j] === "^") j++;
-      if (source[j] === "]") j++;
-      while (j < source.length && source[j] !== "]") j += source[j] === "\\" ? 2 : 1;
-      i = j + 1;
-      lastGroup = null;
-    } else if (c === "(") {
-      stack.push({ risky: false });
-      i++;
-      // `(?:`, `(?i)` and the like: the `?` opens a group, it doesn't repeat anything.
-      if (source[i] === "?") {
-        i++;
-        while (i < source.length && /[a-zA-Z:=!<>]/.test(source[i]!)) i++;
-      }
-      lastGroup = null;
-    } else if (c === ")") {
-      const closed = stack.length > 1 ? stack.pop()! : { risky: false };
-      if (closed.risky) top().risky = true;
-      lastGroup = closed;
-      i++;
-    } else if (c === "|") {
-      top().risky = true;
-      lastGroup = null;
-      i++;
-    } else {
-      const quantifier = quantifierAt(i);
-      if (quantifier) {
-        const [length, repeats, isUnbounded] = quantifier;
-        if (isUnbounded) unbounded++;
-        if (repeats && lastGroup?.risky) return true;
-        markOpen();
-        i += length;
-        if (source[i] === "?" || source[i] === "+") i++; // lazy or possessive
-        lastGroup = null;
-      } else {
-        lastGroup = null;
-        i++;
-      }
-    }
-  }
-  return unbounded > MAX_UNBOUNDED_QUANTIFIERS;
-};
-
-/** More unbounded quantifiers than this, and a pattern isn't tried in the browser. */
-export const MAX_UNBOUNDED_QUANTIFIERS = 3;
+export type CompiledBadge = { filter: StreamBadgeFilter; test: ((text: string) => boolean) | null; issue: BadgePatternIssue | null };
 
 /**
- * The badge's pattern as a browser regex, as close to the TV's as one can be:
- * case-sensitive unless the pattern opens with `(?i)`, which RE2 reads and
- * JavaScript doesn't.
+ * The badge's pattern compiled as the TV compiles it: RE2, case-sensitive
+ * unless the pattern says otherwise (`(?i)`), and skipped when it is longer
+ * than the TV takes or doesn't compile.
  */
 export const compileBadge = (filter: StreamBadgeFilter): CompiledBadge => {
   const pattern = filter.pattern;
-  if (pattern.trim() === "" || pattern.length > MAX_BADGE_PATTERN_LENGTH || RE2_UNSUPPORTED.test(pattern)) {
-    return { filter, regex: null, issue: "tv-skips" };
-  }
-  let source = pattern;
-  let flags = "u";
-  const inline = /^\(\?([imsU]+)\)/.exec(source);
-  if (inline) {
-    if (/[^is]/.test(inline[1]!)) return { filter, regex: null, issue: "not-previewed" };
-    source = source.slice(inline[0].length);
-    if (inline[1]!.includes("i")) flags += "i";
-    if (inline[1]!.includes("s")) flags += "s";
-  }
-  if (isRiskyPattern(source)) return { filter, regex: null, issue: "not-previewed" };
+  if (pattern.trim() === "" || pattern.length > MAX_BADGE_PATTERN_LENGTH) return { filter, test: null, issue: "tv-skips" };
   try {
-    return { filter, regex: new RegExp(source, flags), issue: null };
+    const compiled = RE2JS.compile(pattern);
+    return { filter, test: (text) => compiled.matcher(text).find(), issue: null };
   } catch {
-    try {
-      // Some RE2 escapes (`\Q`, `\z`, POSIX classes) aren't valid with `u`.
-      return { filter, regex: new RegExp(source, flags.replace("u", "")), issue: null };
-    } catch {
-      return { filter, regex: null, issue: "not-previewed" };
-    }
+    return { filter, test: null, issue: "tv-skips" };
   }
 };
 
 /** A badge as a stream card shows it. */
 export type MatchedBadge = Pick<StreamBadgeFilter, "name" | "imageURL" | "tagColor" | "tagStyle" | "textColor" | "borderColor">;
 
-/** Preview text is cut to this, which with [isRiskyPattern] bounds how long a match can take. */
-const MAX_PREVIEW_TEXT = 200;
+/** Preview text is cut to this: a release name, not a document. */
+const MAX_PREVIEW_TEXT = 500;
 
 /**
  * The badges the active pack's enabled filters put on a stream named `text`,
@@ -454,8 +350,8 @@ export const matchBadges = (rules: StreamBadgeRules, text: string, compiled?: Co
   if (candidate.trim() === "") return [];
   const list = compiled ?? compileActiveBadges(rules);
   const matched = new Map<string, MatchedBadge>();
-  for (const { filter, regex } of list) {
-    if (!regex || !regex.test(candidate)) continue;
+  for (const { filter, test } of list) {
+    if (!test || !test(candidate)) continue;
     const key = filter.imageURL.trim() || filter.name;
     if (!matched.has(key)) {
       matched.set(key, {

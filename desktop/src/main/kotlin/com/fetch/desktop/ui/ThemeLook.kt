@@ -58,7 +58,8 @@ fun surfaceColors(theme: AppTheme, appearance: AppearanceSettings): SurfaceColor
         c = c.copy(
             background = surface(CustomGround.BACKGROUND, 0.025f),
             surface = surface(CustomGround.SURFACE, 0.05f),
-            surfaceRaised = surface(CustomGround.VARIANT, 0.06f),
+            // The card the accent is lifted against (see customCard), so the 3:1 holds.
+            surfaceRaised = surface(CustomGround.CARD, 0.06f),
             surfaceHigh = surface(CustomGround.FOCUS, 0.18f)
         )
     }

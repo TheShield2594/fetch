@@ -786,7 +786,7 @@ export function DetailPanel({
                 initialListIds={item.lists}
                 showToast={onShowToast}
               />
-              <StarRating imdbId={item.imdbId} type={item.type} onError={(msg) => onShowToast(msg, "error")} />
+              <StarRating imdbId={item.imdbId} type={item.type} subject={item.name} onToast={onShowToast} onError={(msg) => onShowToast(msg, "error")} />
               <TagsSection imdbId={item.imdbId} type={item.type} onError={(msg) => onShowToast(msg, "error")} />
             </section>
 

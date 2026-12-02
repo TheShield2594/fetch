@@ -4,7 +4,8 @@ import { ExternalLink, Star } from "lucide-react";
 import { api, ApiError, type MediaType, type RatingType } from "../../api";
 import { ImdbLogo, RtLogo, McIcon, TmdbLogo } from "./RatingLogos";
 import { StarPicker } from "../StarPicker";
-import { STARS_MAX } from "../../utils/rating";
+import { STARS_MAX, formatStars } from "../../utils/rating";
+import type { ShowToast } from "../../hooks/useToast";
 import { KICKER } from "../typography";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 
@@ -116,7 +117,7 @@ export function ExternalRatings({
 }
 
 export function StarRating({
-  imdbId, type, season, episode, onError,
+  imdbId, type, season, episode, onError, onToast, subject,
 }: {
   imdbId: string;
   type: RatingType;
@@ -124,6 +125,13 @@ export function StarRating({
   season?: number;
   episode?: number;
   onError?: (message: string) => void;
+  /**
+   * Says what was saved, with Undo, as rating from a card does: the stars
+   * alone changing was the only sign a rating had been kept.
+   */
+  onToast?: ShowToast | undefined;
+  /** The title, for that message. */
+  subject?: string | undefined;
 }) {
   const [userRating, setUserRating] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -169,13 +177,24 @@ export function StarRating({
     const requested = identity;
     setSaving(true);
     try {
+      const previous = userRating;
+      // Undo puts back exactly what was there: the old rating, or none.
+      const undo = () => {
+        const back = previous === null ? api.deleteRating(type, imdbId, target) : api.setRating(imdbId, type, previous, target);
+        void back
+          .then(() => { if (isCurrent(requested)) setUserRating(previous); })
+          .catch((err: unknown) => onError?.(userMessage(err, "Couldn't undo the rating.")));
+      };
       if (userRating === rating) {
         await api.deleteRating(type, imdbId, target);
         if (isCurrent(requested)) setUserRating(null);
+        onToast?.(subject ? `Removed your rating of ${subject}` : "Rating removed", "info", { action: { label: "Undo", onAction: undo } });
       } else {
         const res = await api.setRating(imdbId, type, rating, target);
         // `{ rating: null }` is "not rated yet", as a 404 is.
-      if (isCurrent(requested)) setUserRating(res.rating?.rating ?? null);
+        if (isCurrent(requested)) setUserRating(res.rating?.rating ?? null);
+        const stars = `${formatStars(rating)} out of ${STARS_MAX}`;
+        onToast?.(subject ? `Rated ${subject} ${stars}` : `Rated ${stars}`, "success", { action: { label: "Undo", onAction: undo } });
       }
     } catch (err) {
       if (isCurrent(requested)) onError?.(userMessage(err, "Failed to save rating"));

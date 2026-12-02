@@ -35,6 +35,7 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
     var selectedVideoFormat: Format? = null
     var bestVideoTrackSupport = C.FORMAT_UNSUPPORTED_TYPE
     val videoRenditions = mutableListOf<VideoQualityPolicy.Rendition>()
+    var qualityFellBackToAuto = false
     var videoIsAdaptive = false
     var selectedVideoTrackSupport = C.FORMAT_UNSUPPORTED_TYPE
 
@@ -304,6 +305,8 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
             else -> state.selectedSubtitleTrackIndex
         }
         val qualityOptions = VideoQualityPolicy.options(videoRenditions, videoIsAdaptive)
+        qualityFellBackToAuto = state.videoQualityChoice != VideoQualityPolicy.AUTO &&
+            VideoQualityPolicy.effectiveChoice(state.videoQualityChoice, qualityOptions) == VideoQualityPolicy.AUTO
         state.copy(
             audioTracks = audioTracks,
             subtitleTracks = subtitleTracks,
@@ -314,6 +317,8 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
             videoQualityChoice = VideoQualityPolicy.effectiveChoice(state.videoQualityChoice, qualityOptions)
         )
     }
+    // The picked height is gone from this stream's renditions: free the selector again (#775).
+    if (qualityFellBackToAuto) applyVideoQualityChoice(VideoQualityPolicy.AUTO)
     updateAudioControlAvailability(audioTracks, selectedAudioIndex)
     rememberEffectiveExoSubtitleSelectionForEngineSwitch(
         subtitleTracks = subtitleTracks,
@@ -502,7 +507,12 @@ internal fun PlayerRuntimeController.maybeRestorePendingAudioSelectionAfterSubti
                         trackLang.startsWith("${targetLang}_"))
     }
 
-    val exactNameIndex = if (!targetName.isNullOrBlank()) {
+    // The track itself first: since #774 two unlabelled tracks of one language share a title.
+    val trackIdIndex = pending.trackId?.takeIf { it.isNotBlank() }?.let { id ->
+        audioTracks.indexOfFirst { it.trackId == id && languageMatches(it.language) }
+    } ?: -1
+
+    val exactNameIndex = if (trackIdIndex < 0 && !targetName.isNullOrBlank()) {
         audioTracks.indexOfFirst { track ->
             normalizeTrackMatchValue(track.name) == targetName
         }
@@ -510,7 +520,7 @@ internal fun PlayerRuntimeController.maybeRestorePendingAudioSelectionAfterSubti
         -1
     }
 
-    val nameContainsIndex = if (exactNameIndex < 0 && !targetName.isNullOrBlank()) {
+    val nameContainsIndex = if (trackIdIndex < 0 && exactNameIndex < 0 && !targetName.isNullOrBlank()) {
         audioTracks.indexOfFirst { track ->
             normalizeTrackMatchValue(track.name)?.contains(targetName) == true
         }
@@ -518,13 +528,14 @@ internal fun PlayerRuntimeController.maybeRestorePendingAudioSelectionAfterSubti
         -1
     }
 
-    val languageIndex = if (exactNameIndex < 0 && nameContainsIndex < 0) {
+    val languageIndex = if (trackIdIndex < 0 && exactNameIndex < 0 && nameContainsIndex < 0) {
         audioTracks.indexOfFirst { track -> languageMatches(track.language) }
     } else {
         -1
     }
 
     val index = when {
+        trackIdIndex >= 0 -> trackIdIndex
         exactNameIndex >= 0 -> exactNameIndex
         nameContainsIndex >= 0 -> nameContainsIndex
         else -> languageIndex
@@ -607,7 +618,9 @@ private fun PlayerRuntimeController.findStrictMatchingTrackIndex(
             normalizeTrackMatchValue(track.trackId) == targetTrackId &&
                     rememberedLanguageMatches(track.language, target.language) &&
                     (targetName.isNullOrBlank() || normalizeTrackMatchValue(track.name) == targetName ||
-                            normalizeTrackMatchValue(track.name)?.contains(targetName) == true)
+                            normalizeTrackMatchValue(track.name)?.contains(targetName) == true ||
+                            // Saved before #774 with the codec suffix ("English (AAC 5.1)"), now "English".
+                            normalizeTrackMatchValue(track.name)?.let { targetName.startsWith(it) } == true)
         }
     } else {
         -1

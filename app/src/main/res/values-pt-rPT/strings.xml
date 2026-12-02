@@ -2318,6 +2318,6 @@
     <string name="player_video_quality">Qualidade de vídeo</string>
     <string name="player_video_quality_auto">Automática</string>
     <string name="playback_adaptive_video_cap">Limite de qualidade de streaming</string>
-    <string name="playback_adaptive_video_cap_sub">Tamanho máximo de imagem para TV em direto e transcodificações do servidor. Mais baixo usa menos dados.</string>
+    <string name="playback_adaptive_video_cap_sub">Tamanho máximo de imagem que Automática usa para TV em direto e transcodificações do servidor. Mais baixo usa menos dados. Uma qualidade escolhida no leitor continua a aplicar-se.</string>
     <string name="playback_adaptive_video_cap_none">Sem limite</string>
 </resources>

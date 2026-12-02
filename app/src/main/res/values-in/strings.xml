@@ -2436,6 +2436,6 @@
     <string name="player_video_quality">Kualitas video</string>
     <string name="player_video_quality_auto">Otomatis</string>
     <string name="playback_adaptive_video_cap">Batas kualitas streaming</string>
-    <string name="playback_adaptive_video_cap_sub">Ukuran gambar tertinggi untuk TV langsung dan transkode server. Lebih rendah memakai lebih sedikit data.</string>
+    <string name="playback_adaptive_video_cap_sub">Ukuran gambar tertinggi yang dipakai Otomatis untuk TV langsung dan transkode server. Lebih rendah memakai lebih sedikit data. Kualitas yang dipilih di pemutar tetap berlaku.</string>
     <string name="playback_adaptive_video_cap_none">Tanpa batas</string>
 </resources>

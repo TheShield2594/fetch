@@ -204,7 +204,7 @@ class SubtitleRepositoryImpl @Inject constructor(
                             addonLogo = addon.logo,
                             headers = dto.headers,
                             releaseName = releaseName,
-                            hearingImpaired = Subtitle.isHearingImpaired(dto.hearingImpaired ?: dto.hi, releaseName)
+                            hearingImpaired = Subtitle.isHearingImpaired(dto.hearingImpaired ?: dto.hi, dto.releaseName, dto.release, dto.label, dto.title)
                         )
                     } ?: emptyList()
                     

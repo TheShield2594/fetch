@@ -2407,6 +2407,6 @@
     <string name="player_video_quality">வீடியோ தரம்</string>
     <string name="player_video_quality_auto">தானியங்கு</string>
     <string name="playback_adaptive_video_cap">ஸ்ட்ரீமிங் தர வரம்பு</string>
-    <string name="playback_adaptive_video_cap_sub">நேரலை டிவி மற்றும் சர்வர் டிரான்ஸ்கோடுகளுக்கான அதிகபட்ச படஅளவு. குறைவானது குறைந்த தரவைப் பயன்படுத்தும்.</string>
+    <string name="playback_adaptive_video_cap_sub">நேரலை டிவி மற்றும் சர்வர் டிரான்ஸ்கோடுகளுக்கு தானியங்கு பயன்படுத்தும் அதிகபட்ச படஅளவு. குறைவானது குறைந்த தரவைப் பயன்படுத்தும். பிளேயரில் தேர்ந்தெடுத்த தரம் அப்படியே பொருந்தும்.</string>
     <string name="playback_adaptive_video_cap_none">வரம்பு இல்லை</string>
 </resources>

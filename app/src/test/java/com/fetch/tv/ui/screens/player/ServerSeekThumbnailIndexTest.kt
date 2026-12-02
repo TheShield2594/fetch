@@ -66,6 +66,23 @@ class ServerSeekThumbnailIndexTest {
         assertNull(BifIndex.parse(truncated))
     }
 
+    @Test
+    fun `a failed download is retried after a pause, up to three times`() {
+        var now = 0L
+        val gate = DownloadRetryGate(nowMs = { now }, maxFailures = 3, retryAfterMs = 15_000L)
+        assertEquals(true, gate.mayTry(4))
+        gate.failed(4)
+        assertEquals(false, gate.mayTry(4))
+        now = 15_000L
+        assertEquals(true, gate.mayTry(4))
+        gate.failed(4); now += 15_000L; gate.failed(4); now += 15_000L
+        assertEquals(false, gate.mayTry(4))
+        // Another tile, or a success, starts afresh.
+        assertEquals(true, gate.mayTry(5))
+        gate.succeeded(4)
+        assertEquals(true, gate.mayTry(4))
+    }
+
     private fun bif(images: List<ByteArray>, separationMs: Int): ByteArray {
         val tableSize = (images.size + 1) * 8
         val total = 64 + tableSize + images.sumOf { it.size }

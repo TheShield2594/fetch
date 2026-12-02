@@ -17,6 +17,8 @@ class TrackLabelsTest {
         assertEquals("5.1", TrackLabels.channelLayout(6))
         assertEquals("7.1", TrackLabels.channelLayout(8))
         assertEquals("10 ch", TrackLabels.channelLayout(10))
+        // Three channels can be 2.1 or 3.0: the count alone doesn't say which.
+        assertEquals("3 ch", TrackLabels.channelLayout(3))
         assertNull(TrackLabels.channelLayout(0))
         assertNull(TrackLabels.channelLayout(null))
     }
@@ -61,8 +63,8 @@ class TrackLabelsTest {
         assertEquals("Movie.2024.1080p.WEB-DL", Subtitle.releaseNameFrom("en", null, "Movie.2024.1080p.WEB-DL"))
         assertNull(Subtitle.releaseNameFrom("en", "en", "English"))
         assertNull(Subtitle.releaseNameFrom("en"))
-        assertTrue(Subtitle.isHearingImpaired(flag = null, releaseName = "Movie.2024.SDH"))
-        assertTrue(Subtitle.isHearingImpaired(flag = true, releaseName = null))
-        assertFalse(Subtitle.isHearingImpaired(flag = false, releaseName = "Movie.2024"))
+        assertTrue(Subtitle.isHearingImpaired(null, "Movie.2024.SDH"))
+        assertTrue(Subtitle.isHearingImpaired(true, null))
+        assertFalse(Subtitle.isHearingImpaired(false, "Movie.2024", "English"))
     }
 }

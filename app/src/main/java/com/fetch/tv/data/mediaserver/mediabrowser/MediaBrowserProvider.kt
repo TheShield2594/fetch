@@ -596,11 +596,15 @@ internal abstract class MediaBrowserProvider(
     override suspend fun seekThumbnails(session: ServerSession, playback: ServerPlaybackSession): ServerSeekThumbnails? {
         val itemId = playback.target.item.itemId
         val trickplay = item(session, itemId, "Trickplay").trickplay
-        val layouts = trickplay[playback.mediaSourceId] ?: trickplay.values.firstOrNull() ?: return null
+        val (sourceId, layouts) = trickplay[playback.mediaSourceId]?.let { playback.mediaSourceId to it }
+            ?: trickplay.entries.firstOrNull()?.toPair()
+            ?: return null
         val chosen = TrickplayChoice.pick(layouts.values.toList()) ?: return null
-        val mediaSource = java.net.URLEncoder.encode(playback.mediaSourceId, Charsets.UTF_8.name())
+        val mediaSource = java.net.URLEncoder.encode(sourceId, Charsets.UTF_8.name())
+        // The route names the media source the layout belongs to: an alternate version is its own
+        // item to Jellyfin, which reads the tiles of the route item and ignores mediaSourceId.
         return ServerSeekThumbnails.Tiles(
-            tileUrl = "${session.apiRoot}/Videos/${pathSegment(itemId)}/Trickplay/${chosen.width}/{index}.jpg?mediaSourceId=$mediaSource",
+            tileUrl = "${session.apiRoot}/Videos/${pathSegment(sourceId)}/Trickplay/${chosen.width}/{index}.jpg?mediaSourceId=$mediaSource",
             headers = authorizationHeaders(session),
             width = chosen.width,
             height = chosen.height,

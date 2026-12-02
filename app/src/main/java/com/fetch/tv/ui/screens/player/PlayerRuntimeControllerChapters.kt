@@ -267,6 +267,8 @@ private fun PlayerRuntimeController.loadServerSeekThumbnails(url: String) {
             Log.d(PlayerRuntimeController.TAG, "Server seek thumbnails unavailable: ${error.message}")
             null
         } ?: return@launch
+        // A lookup for a stream that has since been replaced must not displace the current one's.
+        if (currentStreamUrl != url) return@launch
         Log.d(PlayerRuntimeController.TAG, "Server seek thumbnails: $source")
         seekThumbnails.useServerIndex(url, ServerSeekThumbnailIndex.create(source, PlayerPlaybackNetworking.playbackHttpClient))
     }

@@ -17,7 +17,6 @@ internal object TrackLabels {
         null -> null
         1 -> "Mono"
         2 -> "Stereo"
-        3 -> "2.1"
         6 -> "5.1"
         7 -> "6.1"
         8 -> "7.1"

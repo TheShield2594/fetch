@@ -89,7 +89,7 @@ internal class SeekThumbnails(private val context: Context) {
 
     // One thread: the retriever is not thread-safe, and only one frame is fetched at a time.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
-    private val cache = LruCache<Long, ImageBitmap>(CACHE_ENTRIES)
+    private val cache = LruCache<Long, SeekThumbnailFrame>(CACHE_ENTRIES)
     private val wanted = MutableStateFlow<Request?>(null)
     private val requestSeq = java.util.concurrent.atomic.AtomicLong()
     private val _frame = MutableStateFlow<SeekThumbnailFrame?>(null)
@@ -123,6 +123,8 @@ internal class SeekThumbnails(private val context: Context) {
      */
     fun useServerIndex(url: String, index: ServerSeekThumbnailIndex) {
         serverIndex = url to index
+        // A retriever failure recorded before the index arrived doesn't apply to it.
+        if (failedUrl == url) failedUrl = null
     }
 
     /** Asks for a frame near [targetMs] of [url]; [frame] gets it when it arrives. */
@@ -139,13 +141,16 @@ internal class SeekThumbnails(private val context: Context) {
         }
         if (url == failedUrl || isLive) return
         val fromServer = serverIndex?.first == url
-        if (!fromServer) {
+        if (fromServer) {
+            // Server thumbnails cover adaptive streams too, but are still downloads: not on metered data.
+            if (isMeteredNetwork()) return
+        } else {
             if (lowRamDevice) return
             if (!SeekThumbnailPolicy.canThumbnail(url, isLive, isMeteredNetwork())) return
         }
         synchronized(lock) {
             cache.get(bucket)?.let {
-                _frame.value = SeekThumbnailFrame(bucket, it)
+                _frame.value = it
                 return
             }
         }
@@ -196,7 +201,7 @@ internal class SeekThumbnails(private val context: Context) {
         synchronized(lock) {
             if (request.url != cacheUrl || request.bucketMs != latestBucketMs) return
             cache.get(request.bucketMs)?.let {
-                _frame.value = SeekThumbnailFrame(request.bucketMs, it)
+                _frame.value = it
                 return
             }
         }
@@ -205,10 +210,15 @@ internal class SeekThumbnails(private val context: Context) {
             consecutiveFailures = 0
         }
         val server = serverIndex?.takeIf { it.first == request.url }?.second
+        // A server thumbnail keeps its own time, which can be well before the bucket asked for,
+        // so the bubble can tell when it is too far from the target to show (#659).
+        var framePositionMs = request.bucketMs
         val bitmap = if (server != null) {
             runCatching { server.frameAt(request.bucketMs) }
                 .onFailure { Log.d(TAG, "No server thumbnail at ${request.bucketMs} ms", it) }
                 .getOrNull()
+                ?.also { framePositionMs = it.positionMs }
+                ?.bitmap
         } else {
             val retriever = retrieverFor(request) ?: return
             runCatching { grab(retriever, request.bucketMs) }
@@ -220,12 +230,12 @@ internal class SeekThumbnails(private val context: Context) {
             return
         }
         consecutiveFailures = 0
-        val image = bitmap.asImageBitmap()
+        val frame = SeekThumbnailFrame(framePositionMs, bitmap.asImageBitmap())
         synchronized(lock) {
             if (request.url != cacheUrl) return
-            cache.put(request.bucketMs, image)
+            cache.put(request.bucketMs, frame)
             // Shown only while it is still the target; a later seek's frame isn't overwritten.
-            if (request.bucketMs == latestBucketMs) _frame.value = SeekThumbnailFrame(request.bucketMs, image)
+            if (request.bucketMs == latestBucketMs) _frame.value = frame
         }
     }
 

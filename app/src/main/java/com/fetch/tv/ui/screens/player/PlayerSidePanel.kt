@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.disabled
 
 /**
  * How wide a side panel is, by what it holds. Every player panel picks one of these rather than
@@ -244,11 +245,14 @@ internal fun PlayerChoiceRow(
     detail: String? = null,
     enabled: Boolean = true
 ) {
-    val contentColor = playerChoiceRowContentColor(selected = selected)
+    // An unavailable row reads as such: dimmed, and disabled for TalkBack. It still takes focus,
+    // so the list can be scrolled through it.
+    val contentColor = if (enabled) playerChoiceRowContentColor(selected = selected) else FetchTheme.colors.TextTertiary
     androidx.tv.material3.Card(
         onClick = { if (enabled) onClick() },
         modifier = modifier
             .playerChoiceSemantics(selected = selected)
+            .then(if (enabled) Modifier else Modifier.semantics { disabled() })
             .fillMaxWidth(),
         colors = playerChoiceRowColors(selected = selected),
         shape = CardDefaults.shape(shape = RoundedCornerShape(FetchTheme.radii.md)),

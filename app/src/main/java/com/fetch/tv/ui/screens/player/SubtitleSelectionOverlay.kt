@@ -373,6 +373,8 @@ private fun SubtitleSelectionOverlaySession(
         sessionInternalTracks,
         sessionSelectedInternalIndex,
         sessionSelectedAddonSubtitle,
+        selectedInternalIndex,
+        selectedAddonSubtitle,
         assAddonSubtitleUrls
     ) {
         if (!useLibass && !isUsingMpv) return@remember false
@@ -389,8 +391,10 @@ private fun SubtitleSelectionOverlaySession(
                 assUrlsByContent = assAddonSubtitleUrls
             )
             null -> PlayerSubtitleUtils.isSelectedSubtitleAss(
-                selectedTrackCodecs = listOf(sessionInternalTracks.getOrNull(sessionSelectedInternalIndex)?.codec),
-                selectedAddonUrl = sessionSelectedAddonSubtitle?.url,
+                // The live selection, not the one the panel opened with: focusing a language now
+                // changes the options rail without a pick, and the lock must follow what plays.
+                selectedTrackCodecs = listOf(sessionInternalTracks.getOrNull(selectedInternalIndex)?.codec),
+                selectedAddonUrl = selectedAddonSubtitle?.url,
                 assUrlsByContent = assAddonSubtitleUrls
             )
         }

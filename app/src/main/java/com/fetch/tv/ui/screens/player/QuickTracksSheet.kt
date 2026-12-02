@@ -164,7 +164,8 @@ internal fun QuickTracksSheet(
                             detail = joinPlayerMeta(
                                 row.track.codec,
                                 TrackLabels.channelLayout(row.track.channelCount),
-                                if (row.track.isCommentary) stringResource(R.string.player_track_commentary) else null
+                                if (row.track.isCommentary) stringResource(R.string.player_track_commentary) else null,
+                                if (!row.track.isSupported) stringResource(R.string.player_track_unsupported) else null
                             ),
                             selected = row.selected,
                             enabled = row.track.isSupported,
@@ -191,7 +192,11 @@ internal fun QuickTracksSheet(
                         )
                         is QuickTrackRow.AddonSubtitle -> QuickTrackChoice(
                             title = Subtitle.languageCodeToName(PlayerSubtitleUtils.normalizeLanguageCode(row.subtitle.lang)),
-                            detail = joinPlayerMeta(row.subtitle.addonName, row.subtitle.releaseName),
+                            detail = joinPlayerMeta(
+                                row.subtitle.addonName,
+                                row.subtitle.releaseName,
+                                if (row.subtitle.hearingImpaired) stringResource(R.string.player_track_sdh) else null
+                            ),
                             selected = true,
                             onClick = {},
                             modifier = focusModifier

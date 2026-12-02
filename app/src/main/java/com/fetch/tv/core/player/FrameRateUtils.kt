@@ -468,7 +468,8 @@ object FrameRateUtils {
                 if (!reached(mode)) return@first false
                 // Confirmed only if it still holds a moment later: a mode seen mid-switch can flip back.
                 delay(SWITCH_CONFIRM_MS)
-                val confirmed = readMode() ?: return@first true
+                // No reading to confirm with is no confirmation: keep waiting, until the timeout.
+                val confirmed = readMode() ?: return@first false
                 lastMode = confirmed
                 reached(confirmed)
             }

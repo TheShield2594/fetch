@@ -1475,6 +1475,8 @@ private suspend fun PlayerRuntimeController.prebufferNextEpisode(stream: Stream)
             headers = request.headers,
             cacheKey = vodCacheKeyFor(stream),
             bytes = NEXT_EPISODE_PREBUFFER_BYTES,
+            filename = stream.behaviorHints?.filename ?: streamFilenameFromUrl(request.url),
+            responseHeaders = stream.behaviorHints?.proxyHeaders?.response,
             isCancelled = { job?.isActive != true }
         )
     }

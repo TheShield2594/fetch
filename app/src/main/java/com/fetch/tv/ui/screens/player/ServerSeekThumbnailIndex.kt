@@ -14,14 +14,44 @@ import okhttp3.Request
  * or a BIF index from Plex or Emby. Read on the seek-thumbnail worker's thread only.
  */
 internal interface ServerSeekThumbnailIndex {
-    /** The thumbnail nearest at or before [positionMs], or null when there is none. */
-    fun frameAt(positionMs: Long): Bitmap?
+    /** The thumbnail nearest at or before [positionMs], with its own time; null when there is none. */
+    fun frameAt(positionMs: Long): ServerThumbnail?
 
     companion object {
         fun create(source: ServerSeekThumbnails, http: OkHttpClient): ServerSeekThumbnailIndex = when (source) {
             is ServerSeekThumbnails.Tiles -> TrickplayTileIndex(source, http)
             is ServerSeekThumbnails.Bif -> BifFileIndex(source, http)
         }
+    }
+}
+
+/** A server thumbnail and the time in the title it shows, which can be before the time asked for. */
+internal class ServerThumbnail(val positionMs: Long, val bitmap: Bitmap)
+
+/**
+ * Downloads that failed, retried a few times with a pause between, so a server that answered 503
+ * once still gives thumbnails once it recovers (#659). Successful downloads are cached elsewhere.
+ */
+internal class DownloadRetryGate(
+    private val nowMs: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+    private val maxFailures: Int = 3,
+    private val retryAfterMs: Long = 15_000L
+) {
+    private val failures = mutableMapOf<Int, Pair<Int, Long>>()
+
+    /** Whether [key] may be fetched now. */
+    fun mayTry(key: Int): Boolean {
+        val (count, at) = failures[key] ?: return true
+        return count < maxFailures && nowMs() - at >= retryAfterMs
+    }
+
+    fun failed(key: Int) {
+        val count = (failures[key]?.first ?: 0) + 1
+        failures[key] = count to nowMs()
+    }
+
+    fun succeeded(key: Int) {
+        failures.remove(key)
     }
 }
 
@@ -49,26 +79,27 @@ private class TrickplayTileIndex(
 ) : ServerSeekThumbnailIndex {
     // A tile holds up to 100 thumbnails: a few cover most scrubbing.
     private val tiles = LruCache<Int, Bitmap>(3)
-    private val failedTiles = mutableSetOf<Int>()
+    private val retries = DownloadRetryGate()
 
-    override fun frameAt(positionMs: Long): Bitmap? {
+    override fun frameAt(positionMs: Long): ServerThumbnail? {
         val spot = TrickplayLayout.locate(layout, positionMs) ?: return null
-        if (spot.tile in failedTiles) return null
-        val tile = tiles.get(spot.tile) ?: download(layout.urlForTile(spot.tile), layout.headers, MAX_TILE_BYTES)
-            ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-            ?.also { tiles.put(spot.tile, it) }
-        if (tile == null) {
-            failedTiles += spot.tile
-            return null
+        val tile = tiles.get(spot.tile) ?: run {
+            if (!retries.mayTry(spot.tile)) return null
+            val decoded = downloadBytes(http, layout.urlForTile(spot.tile), layout.headers, MAX_TILE_BYTES)
+                ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            if (decoded == null) {
+                retries.failed(spot.tile)
+                return null
+            }
+            retries.succeeded(spot.tile)
+            tiles.put(spot.tile, decoded)
+            decoded
         }
         val width = minOf(layout.width, tile.width - spot.x)
         val height = minOf(layout.height, tile.height - spot.y)
         if (width <= 0 || height <= 0) return null
-        return Bitmap.createBitmap(tile, spot.x, spot.y, width, height)
+        return ServerThumbnail(spot.positionMs, Bitmap.createBitmap(tile, spot.x, spot.y, width, height))
     }
-
-    private fun download(url: String, headers: Map<String, String>, limit: Long): ByteArray? =
-        downloadBytes(http, url, headers, limit)
 }
 
 /**
@@ -138,18 +169,24 @@ private class BifFileIndex(
     private val http: OkHttpClient
 ) : ServerSeekThumbnailIndex {
     private var index: BifIndex? = null
-    private var loadFailed = false
+    private val retries = DownloadRetryGate()
 
-    override fun frameAt(positionMs: Long): Bitmap? {
+    override fun frameAt(positionMs: Long): ServerThumbnail? {
         val bif = index ?: run {
-            if (loadFailed) return null
+            if (!retries.mayTry(0)) return null
             // The whole file once: an SD index for a film is a few megabytes.
-            downloadBytes(http, source.url, source.headers, MAX_BIF_BYTES)?.let(BifIndex::parse)
-                .also { if (it == null) loadFailed = true }
-                ?.also { index = it }
-        } ?: return null
-        val (_, jpeg) = bif.imageAt(positionMs) ?: return null
-        return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+            val parsed = downloadBytes(http, source.url, source.headers, MAX_BIF_BYTES)?.let(BifIndex::parse)
+            if (parsed == null) {
+                retries.failed(0)
+                return null
+            }
+            retries.succeeded(0)
+            index = parsed
+            parsed
+        }
+        val (timeMs, jpeg) = bif.imageAt(positionMs) ?: return null
+        val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: return null
+        return ServerThumbnail(timeMs, bitmap)
     }
 }
 

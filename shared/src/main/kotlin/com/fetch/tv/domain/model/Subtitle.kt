@@ -37,8 +37,8 @@ data class Subtitle(
                 }
         }
 
-        /** Whether an addon flagged a subtitle hearing-impaired, or its release name says SDH. */
-        fun isHearingImpaired(flag: Boolean?, releaseName: String?): Boolean =
-            flag == true || (releaseName != null && SDH_NAME.containsMatchIn(releaseName))
+        /** Whether an addon flagged a subtitle hearing-impaired, or any of its name fields says SDH. */
+        fun isHearingImpaired(flag: Boolean?, vararg names: String?): Boolean =
+            flag == true || names.any { it != null && SDH_NAME.containsMatchIn(it) }
     }
 }

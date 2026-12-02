@@ -1436,9 +1436,11 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
                 selectSubtitleTrack(event.index)
             }
             _uiState.update {
+                // A pick from the quick sheet stays in the quick sheet (#772).
+                val fromQuickSheet = it.activeOverlay == PlayerOverlay.QUICK_TRACKS
                 it.copy(
-                    activeOverlay = PlayerOverlay.SUBTITLES,
-                    showControls = true,
+                    activeOverlay = if (fromQuickSheet) PlayerOverlay.QUICK_TRACKS else PlayerOverlay.SUBTITLES,
+                    showControls = if (fromQuickSheet) it.showControls else true,
                     selectedAddonSubtitle = null
                 )
             }
@@ -1454,9 +1456,10 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             disableSubtitles()
             if (hasBurnedInServerSubtitle) clearServerSubtitle()
             _uiState.update {
+                val fromQuickSheet = it.activeOverlay == PlayerOverlay.QUICK_TRACKS
                 it.copy(
-                    activeOverlay = PlayerOverlay.SUBTITLES,
-                    showControls = true,
+                    activeOverlay = if (fromQuickSheet) PlayerOverlay.QUICK_TRACKS else PlayerOverlay.SUBTITLES,
+                    showControls = if (fromQuickSheet) it.showControls else true,
                     selectedAddonSubtitle = null,
                     selectedSubtitleTrackIndex = -1
                 )

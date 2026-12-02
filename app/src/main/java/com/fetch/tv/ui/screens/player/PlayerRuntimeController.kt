@@ -113,7 +113,8 @@ class PlayerRuntimeController(
     internal data class PendingAudioSelection(
         val language: String?,
         val name: String?,
-        val streamUrl: String
+        val streamUrl: String,
+        val trackId: String? = null
     )
 
     internal data class RememberedTrackSelection(

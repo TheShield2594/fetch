@@ -449,7 +449,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
 
         /** The next title's player has started: its key is trimmed like any other again. */
         fun clearVodCachePrefetchKeys() {
-            vodCachePrefetchKeys = emptySet()
+            synchronized(vodCacheLock) { vodCachePrefetchKeys = emptySet() }
         }
 
         /**
@@ -464,14 +464,24 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             headers: Map<String, String>,
             cacheKey: String?,
             bytes: Long,
+            filename: String? = null,
+            responseHeaders: Map<String, String>? = null,
             isCancelled: () -> Boolean
         ): Long {
-            val cache = synchronized(vodCacheLock) { sharedSimpleCache } ?: return 0L
             val scheme = url.toUri().scheme?.lowercase()
             if (scheme != "http" && scheme != "https") return 0L
-            if (inferAdaptiveMimeTypeFromPath(url.toUri().path) != null) return 0L
+            // The same classification playback uses (query, file name, response headers): an
+            // adaptive manifest written under a file's key would be read back as that file.
+            val mime = inferMimeType(url, filename, responseHeaders)
+            if (mime == MimeTypes.APPLICATION_M3U8 || mime == MimeTypes.APPLICATION_MPD || mime == MimeTypes.APPLICATION_SS) return 0L
             val key = cacheKey?.takeIf { it.isNotBlank() } ?: url
-            vodCachePrefetchKeys = setOf(key)
+            // Published under the lock clearVodCachePrefetchKeys takes, and only while still wanted:
+            // a cancelled prefetch can't restore the exemption after a selection cleared it.
+            val cache = synchronized(vodCacheLock) {
+                if (isCancelled()) return 0L
+                vodCachePrefetchKeys = setOf(key)
+                sharedSimpleCache
+            } ?: return 0L
             val dataSource = CacheDataSource.Factory()
                 .setCache(cache)
                 .setUpstreamDataSourceFactory(PlayerPlaybackNetworking.createDataSourceFactory(context, headers, originUrl = url))

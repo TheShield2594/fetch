@@ -180,8 +180,14 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
   const resolveConflict = useCallback(
     async (prefer: MergePrefer) => {
       if (!pending) return;
-      // Edits made while the question was up count as this person's too.
-      const { merged } = opts.current.merge(pending.base, docRef.current, pending.theirs, prefer);
+      // Edits made while the question was up count as this person's too, and
+      // can clash with the other device in ways the question didn't name: then
+      // it is asked again, naming them, rather than settled unseen.
+      const { merged, conflicts } = opts.current.merge(pending.base, docRef.current, pending.theirs, prefer);
+      if (conflicts.some((label) => !pending.labels.includes(label))) {
+        setPending({ ...pending, labels: conflicts });
+        return;
+      }
       setPending(null);
       settle(pending.theirs, pending.version, merged);
       await save();

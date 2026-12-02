@@ -1,0 +1,68 @@
+/**
+ * Keyboard shortcuts on a focused card: W adds or removes it from the
+ * Watchlist, M marks it watched, 1–5 rate it in stars.
+ *
+ * Each card's quick actions register their handlers against the card's root
+ * element; one listener on the document (`installCardShortcuts`, mounted by
+ * the app shell) acts for whichever card's hit area has focus. A card with no
+ * quick actions registers nothing and the keys do nothing there.
+ */
+
+export type CardShortcutHandlers = {
+  /** W: null where the profile has no watchlist. */
+  watchlist: (() => void) | null;
+  /** M. */
+  markWatched: () => void;
+  /** 1–5: stars, which the caller stores as 2–10. */
+  rate: (stars: number) => void;
+};
+
+/** The shortcuts, for the ⌘K palette's list of them. */
+export const CARD_SHORTCUTS: readonly { keys: string; does: string }[] = [
+  { keys: "W", does: "Add to or remove from your Watchlist" },
+  { keys: "M", does: "Mark watched" },
+  { keys: "1–5", does: "Rate in stars" },
+];
+
+const registry = new WeakMap<Element, CardShortcutHandlers>();
+
+/**
+ * The card an element belongs to: the nearest ancestor with a `.card-hit`
+ * child, which is how every poster and landscape card is built.
+ */
+export function cardRootOf(el: Element | null): Element | null {
+  for (let node = el; node; node = node.parentElement) {
+    for (const child of node.children) if (child.classList.contains("card-hit")) return node;
+  }
+  return null;
+}
+
+/** Registers a card's handlers; returns the undo. */
+export function registerCardShortcuts(card: Element, handlers: CardShortcutHandlers): () => void {
+  registry.set(card, handlers);
+  return () => {
+    if (registry.get(card) === handlers) registry.delete(card);
+  };
+}
+
+/** Acts on a key pressed while a card's hit area has focus. True if it did. */
+export function handleCardShortcut(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return false;
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target?.classList.contains("card-hit")) return false;
+  const handlers = target.parentElement ? registry.get(target.parentElement) : undefined;
+  if (!handlers) return false;
+  const key = event.key.toLowerCase();
+  if (key === "w" && handlers.watchlist) handlers.watchlist();
+  else if (key === "m") handlers.markWatched();
+  else if (/^[1-5]$/.test(key)) handlers.rate(Number(key));
+  else return false;
+  event.preventDefault();
+  return true;
+}
+
+/** The one listener, for the app shell. Returns the undo. */
+export function installCardShortcuts(): () => void {
+  document.addEventListener("keydown", handleCardShortcut);
+  return () => document.removeEventListener("keydown", handleCardShortcut);
+}

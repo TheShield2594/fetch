@@ -269,7 +269,7 @@ describe("CommandPalette", () => {
 
     await user.type(screen.getByLabelText("Search everything"), "sol");
 
-    expect(await screen.findByText(/search is unavailable right now/i)).toBeInTheDocument();
+    expect(await screen.findByText(/search isn.t working right now/i)).toBeInTheDocument();
   });
 
   /*

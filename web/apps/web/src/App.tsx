@@ -7,6 +7,7 @@ import { useCommandPalette } from "./hooks/useCommandPalette";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FetchLoader } from "./components/FetchLoader";
 import { CardFocusRing } from "./components/CardFocusRing";
+import { installCardShortcuts } from "./utils/cardShortcuts";
 import { InstallBanner } from "./components/InstallBanner";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { OfflineBanner } from "./components/OfflineBanner";
@@ -360,6 +361,9 @@ function AppShell({
   // Warm the title panel and ⌘K, which open with no hover to warn us first.
   // Runs on idle, so it queues behind the page's own render and requests.
   useEffect(() => { schedulePrefetchOnIdle(); }, []);
+
+  // W, M and 1–5 on a focused card (utils/cardShortcuts).
+  useEffect(() => installCardShortcuts(), []);
 
   // Latches on first open and never unmounts after — see the lazy import above.
   const [paletteMounted, setPaletteMounted] = useState(paletteOpen);

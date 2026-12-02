@@ -5,6 +5,8 @@ import { Bookmark, BookmarkCheck, Check, Star } from "lucide-react";
 import { api, OfflineWriteQueuedError, runtimeConfig, type MediaType } from "../api";
 import { type ListMembership, type ListRef, useListMembership } from "../hooks/useListMembership";
 import { useToast } from "../hooks/useToast";
+import { cardRootOf, registerCardShortcuts } from "../utils/cardShortcuts";
+import { STARS_MAX } from "../utils/rating";
 
 // The sheet, the stars and the watch dialog load on first use: drawn on every
 // Shelf card, they would otherwise sit in the app's first load (its bundle
@@ -194,6 +196,36 @@ export function useCardActions(config: CardActionsConfig | null): {
     return loadMovieReleaseDate(title.imdbId);
   }, [title]);
 
+  // The card's keyboard shortcuts (utils/cardShortcuts): the cluster sits in
+  // the card, so its ref finds the card it registers them on.
+  const shortcutsRef = useRef<{ watchlist: (() => void) | null; markWatched: () => void; title: CardActionsTitle | undefined }>({
+    watchlist: null,
+    markWatched,
+    title,
+  });
+  useEffect(() => {
+    shortcutsRef.current = { watchlist: config?.watchlist ? toggleWatchlist : null, markWatched, title };
+  });
+  const clusterRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      const card = cardRootOf(node);
+      if (!card) return;
+      return registerCardShortcuts(card, {
+        watchlist: () => shortcutsRef.current.watchlist?.(),
+        markWatched: () => shortcutsRef.current.markWatched(),
+        rate: (stars) => {
+          const current = shortcutsRef.current.title;
+          if (!current) return;
+          void api
+            .setRating(current.imdbId, current.type, stars * 2)
+            .then(() => showToast(`Rated ${current.name} ${stars} out of ${STARS_MAX}`, "success"))
+            .catch((err: unknown) => showToast(err instanceof Error ? err.message : "Couldn't save the rating", "error"));
+        },
+      });
+    },
+    [showToast],
+  );
+
   if (!config || !title) return { cluster: null, onLongPress: undefined, overlays: null, markWatched, marking: false };
 
   const watchlistBusy = watchlist ? membership.isPending(watchlist.list.id, title) : false;
@@ -209,7 +241,7 @@ export function useCardActions(config: CardActionsConfig | null): {
 
   const cluster = (
     // A group, so the three are announced as belonging to this title.
-    <div role="group" aria-label={`Quick actions for ${title.name}`} className="flex gap-1.5">
+    <div ref={clusterRef} role="group" aria-label={`Quick actions for ${title.name}`} className="flex gap-1.5">
       {watchlist && (
         <button
           type="button"

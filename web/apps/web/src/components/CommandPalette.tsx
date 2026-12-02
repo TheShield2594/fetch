@@ -9,6 +9,7 @@ import { useExitAnimation } from "../hooks/useExitAnimation";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { MICRO_LABEL } from "./typography";
+import { CARD_SHORTCUTS } from "../utils/cardShortcuts";
 import { useIsKidsProfile } from "../hooks/useProfile";
 
 type Action = {
@@ -313,7 +314,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
           {!searching && searchError && (
             <p className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>
-              Search is unavailable right now. Check your TMDB configuration in Settings.
+              Search isn't working right now.
             </p>
           )}
 
@@ -391,6 +392,28 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             </div>
           </div>
         </div>
+
+        {/* The card shortcuts, where someone looking for a quicker way already
+            is. Not on a touch screen, which has no keys to press. */}
+        {!query.trim() && (
+          <div
+            className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-xs [@media(pointer:fine)]:flex"
+            style={{ borderTop: "1px solid var(--border)", color: "var(--text-mute)" }}
+          >
+            <span>On a focused card:</span>
+            {CARD_SHORTCUTS.map((shortcut) => (
+              <span key={shortcut.keys} className="inline-flex items-center gap-1.5">
+                <kbd
+                  className="rounded px-1.5 py-0.5 text-2xs font-medium"
+                  style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}
+                >
+                  {shortcut.keys}
+                </kbd>
+                {shortcut.does}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

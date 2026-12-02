@@ -397,6 +397,9 @@ export function boardTiles(sections: SettingsSection[], health: Record<string, S
   };
 }
 
+/** The sections a reader who isn't the admin lands on, in order. */
+const PROFILE_LANDING = ["appearance", "notifications"];
+
 const sectionHref = (id: string) => `/settings?section=${encodeURIComponent(id)}`;
 
 function HealthMark({ health, className = "" }: { health: SectionHealth; className?: string }) {
@@ -438,9 +441,9 @@ function SourceTile({ section, health }: { section: SettingsSection; health: Sec
  * The page's lead: every source's state, readable without opening anything.
  *
  * It was one line under the title and a dot on each collapsed row, with the
- * dot's words hidden below `sm` — which made the page's best idea its
- * smallest thing. Now it is the first thing on the page on a phone, and the
- * right-hand pane on a desktop until a section is picked.
+ * dot's words hidden below `sm`. Now it is the admin's right-hand pane on a
+ * desktop until a section is picked; on a phone it is the summary line, over a
+ * section list that has every source's dot.
  */
 function StatusBoard({ sections, health, summary }: { sections: SettingsSection[]; health: Record<string, SectionHealth>; summary: string }) {
   const { live, unknown, available } = boardTiles(sections, health);
@@ -459,19 +462,24 @@ function StatusBoard({ sections, health, summary }: { sections: SettingsSection[
           <p role="status" className="meta-row mt-1" style={{ color: "var(--text-mute)" }}>{summary}</p>
         )}
       </div>
-      {setUp.length > 0 && (
-        <ul aria-label="Sources in use" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {setUp.map((section) => <SourceTile key={section.id} section={section} health={health[section.id]} />)}
-        </ul>
-      )}
-      {available.length > 0 && (
-        <div>
-          <p className="eyebrow mb-2">Available</p>
-          <ul aria-label="Available sources" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-            {available.map((section) => <SourceTile key={section.id} section={section} health={health[section.id]} />)}
+      {/* The tiles are the desktop's right-hand pane. On a phone the section
+          list under the board already has every source with its dot, so the
+          tiles would say it all twice: the summary line stands in. */}
+      <div className="hidden space-y-5 lg:block">
+        {setUp.length > 0 && (
+          <ul aria-label="Sources in use" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+            {setUp.map((section) => <SourceTile key={section.id} section={section} health={health[section.id]} />)}
           </ul>
-        </div>
-      )}
+        )}
+        {available.length > 0 && (
+          <div>
+            <p className="eyebrow mb-2">Available</p>
+            <ul aria-label="Available sources" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              {available.map((section) => <SourceTile key={section.id} section={section} health={health[section.id]} />)}
+            </ul>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -556,7 +564,7 @@ function ScopeLine({ section }: { section: SettingsSection }) {
 }
 
 /** One section, open: its heading, its state and its form. */
-function SectionPanel({ section, health, headingRef }: { section: SettingsSection; health: SectionHealth | undefined; headingRef: React.Ref<HTMLHeadingElement> }) {
+function SectionPanel({ section, health, headingRef }: { section: SettingsSection; health: SectionHealth | undefined; headingRef?: React.Ref<HTMLHeadingElement> }) {
   const headingId = `settings-section-${section.id}`;
   return (
     <section
@@ -591,8 +599,8 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
  * one.
  */
 export function SettingsPage() {
-  // `sections` is shared with the rail, which shows the same dots against its
-  // Sources rows — see the provider note in useSettingsHealth. It is re-asked
+  // `sections` is shared with the rail, whose Settings row carries the worst
+  // of them as a dot — see the provider note in useSettingsHealth. It is re-asked
   // here, because this page is the status board: a reader who navigated to it
   // deliberately is owed what is true now.
   const { sections: health, refresh: refreshHealth } = useSettingsHealth();
@@ -611,6 +619,9 @@ export function SettingsPage() {
   const sectionId = searchParams.get("section");
   const current = allowed.find((s) => s.id === sectionId) ?? null;
   const movedToTv = sectionId !== null && MOVED_TO_TV.has(sectionId);
+  // What Settings opens on with no section named: the admin's status board,
+  // or for everyone else their own profile's look and notifications.
+  const landing = isAdmin ? [] : allowed.filter((s) => PROFILE_LANDING.includes(s.id));
 
   // Focus follows a pick to the section's heading, so a keyboard or screen
   // reader user lands on what they chose rather than back at the top of the
@@ -699,12 +710,25 @@ export function SettingsPage() {
             </>
           ) : (
             <>
-              {/* The phone's index: search, then the board, then every section. */}
+              {/* The phone's index: search, then what this reader opens Settings
+                  for, then every section. */}
               <div className="space-y-4 lg:hidden">
                 {search}
                 {searchStatus}
               </div>
-              {!searching && <StatusBoard sections={allowed} health={health} summary={summary} />}
+              {!searching &&
+                (landing.length > 0 ? (
+                  // Anyone but the admin opens Settings for their own profile:
+                  // how Fetch looks and what it tells them, not the household's
+                  // keys. Those sections are right here, open.
+                  <div className="space-y-6">
+                    {landing.map((section) => (
+                      <SectionPanel key={section.id} section={section} health={health[section.id]} />
+                    ))}
+                  </div>
+                ) : (
+                  <StatusBoard sections={allowed} health={health} summary={summary} />
+                ))}
               <div className="lg:hidden">
                 <SectionNav sections={listed} health={health} current={null} searching={searching} />
               </div>

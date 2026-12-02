@@ -11,6 +11,7 @@ import { setExtrasEnabled } from "../hooks/useExtras";
 vi.mock("../components/settings/PreferencesSettings", () => ({ PreferencesSettings: () => <p>preferences body</p> }));
 vi.mock("../components/settings/ProfileSettings", () => ({ ProfileSettings: () => <p>profile body</p> }));
 vi.mock("../components/settings/PushSettings", () => ({ PushSettings: () => <p>notifications body</p> }));
+vi.mock("../components/settings/AppearanceSettings", () => ({ AppearanceSettings: () => <p>appearance body</p> }));
 vi.mock("../components/settings/JobStatusSettings", () => ({ JobStatusSettings: () => <p>sync status body</p> }));
 vi.mock("../components/settings/AccountSettings", () => ({ AccountSettings: () => <p>account body</p> }));
 vi.mock("../components/settings/InvitesSettings", () => ({ InvitesSettings: () => <p>invites body</p> }));
@@ -184,12 +185,31 @@ describe("SettingsPage", () => {
     expect(screen.queryByText("simkl body")).not.toBeInTheDocument();
   });
 
-  it("falls back to the board for a section the account can't see", () => {
+  it("falls back to where Settings opens for a section the account can't see", () => {
     signedIn.isAdmin = false;
     renderAt("/settings?section=invites");
 
     expect(screen.queryByText("invites body")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+  });
+
+  it("opens on the status board for the admin", () => {
+    renderAt();
+
     expect(screen.getByRole("heading", { name: "Status" })).toBeInTheDocument();
+    expect(screen.queryByText("appearance body")).not.toBeInTheDocument();
+  });
+
+  // A friend opens Settings to change how Fetch looks or what it tells them,
+  // not to read the household's keys.
+  it("opens on this profile's look and notifications for anyone but the admin", () => {
+    signedIn.isAdmin = false;
+    renderAt();
+
+    expect(screen.getByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Notifications" })).toBeInTheDocument();
+    expect(screen.getByText("appearance body")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Status" })).not.toBeInTheDocument();
   });
 
   it("groups the sections by what they are for", () => {

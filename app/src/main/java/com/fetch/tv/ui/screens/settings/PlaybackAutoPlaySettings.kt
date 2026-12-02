@@ -206,9 +206,10 @@ internal fun PlaybackUpNextSection(
         )
     }
 
+    // Not hidden with auto-play off: the threshold also decides when the Up Next card appears.
     SettingsActionRow(
         title = stringResource(R.string.autoplay_threshold_mode),
-        subtitle = null,
+        subtitle = stringResource(R.string.autoplay_threshold_mode_sub),
         value = when (settings.nextEpisodeThresholdMode) {
             NextEpisodeThresholdMode.PERCENTAGE -> stringResource(R.string.autoplay_threshold_pct)
             NextEpisodeThresholdMode.MINUTES_BEFORE_END -> stringResource(R.string.autoplay_threshold_min)

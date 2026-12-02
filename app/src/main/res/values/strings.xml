@@ -991,6 +991,7 @@
     <string name="autoplay_threshold_pct">Percentage</string>
     <string name="autoplay_threshold_min">Minutes before end</string>
     <string name="autoplay_threshold_mode">Next episode threshold mode</string>
+    <string name="autoplay_threshold_mode_sub">When the Up Next card appears, and when auto-play starts the next episode if it is on.</string>
     <string name="autoplay_threshold_pct_title">Threshold percentage</string>
     <string name="autoplay_threshold_pct_sub">Fallback when no outro timestamp exists.</string>
     <string name="autoplay_threshold_min_title">Threshold minutes</string>

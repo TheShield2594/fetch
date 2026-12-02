@@ -614,9 +614,29 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
     );
   };
 
+  // Each band says what it counts and how tall its tallest bar is, so the two
+  // scales are read as two small charts rather than as one where a 6-film bar
+  // seems to outweigh a 12-episode one.
+  const scaleLabel = (what: string, max: number) => (
+    <span className="block text-2xs leading-tight" style={{ color: "var(--text-mute)" }}>
+      <span className="font-semibold" style={{ color: "var(--text-dim)" }}>{what}</span>
+      <br />
+      top <span className="num">{max}</span>
+    </span>
+  );
+
   return (
     <div>
-      <div className="-mx-1 overflow-x-auto px-1 pb-1">
+      <div className="flex">
+        {/* The bands' own labels, level with each band (pt-4, then 104px;
+            then the 32px between bands, then 56px), outside the scroll so a
+            phone keeps them while the months slide. Read by sight; each
+            month's link already says both counts in words. */}
+        <div aria-hidden="true" className="w-14 flex-none pr-1 pt-4">
+          <div className="h-[104px]">{scaleLabel("Episodes", episodeMax)}</div>
+          <div className="mt-8 h-[56px]">{scaleLabel("Films", filmMax)}</div>
+        </div>
+      <div className="-mx-1 min-w-0 flex-1 overflow-x-auto px-1 pb-1">
         <ol className="flex min-w-[18rem] gap-0.5 sm:gap-1.5" aria-label="Films and episodes watched in each of the last 12 months">
           {monthly.map((m) => {
             const date = new Date(m.month + "-15");
@@ -644,6 +664,7 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
           })}
         </ol>
       </div>
+      </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "var(--text-dim)" }}>
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-chart-episode" /> Episodes
@@ -651,7 +672,7 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-chart-film" /> Films
         </span>
-        <span style={{ color: "var(--text-mute)" }}>Two charts: episodes above the line, films below it, each scaled to its own busiest month. Pick a month to see it in History.</span>
+        <span style={{ color: "var(--text-mute)" }}>Each band has its own scale. Pick a month to see it in History.</span>
       </div>
     </div>
   );

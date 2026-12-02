@@ -674,6 +674,7 @@
     <string name="experience_mode_confirm_advanced_subtitle">This reveals the full settings surface, including advanced setup, catalog, Home folder, and tuning controls.</string>
     <string name="advanced_section_performance">Performance &amp; navigation</string>
     <string name="advanced_section_diagnostics">Diagnostics</string>
+    <string name="advanced_diagnostics_to_phone">Copy diagnostics to your phone</string>
     <string name="advanced_heading_experience">Experience</string>
     <string name="advanced_heading_performance">Performance</string>
     <string name="advanced_heading_maintenance">Maintenance</string>

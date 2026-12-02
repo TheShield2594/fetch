@@ -346,6 +346,7 @@ internal val tvSettingsTitles: Map<String, Int> = mapOf(
     "appearance_startup_splash" to R.string.appearance_startup_splash,
     "advanced_confirm_exit" to R.string.advanced_confirm_exit,
     "advanced_player_stats_hud" to R.string.advanced_player_stats_hud,
+    "advanced_diagnostics_to_phone" to R.string.advanced_diagnostics_to_phone,
     "advanced_section_network_tests" to R.string.advanced_section_network_tests,
     "stream_test_btn_running" to R.string.stream_test_btn_running,
     "stream_test_card_title" to R.string.stream_test_card_title,

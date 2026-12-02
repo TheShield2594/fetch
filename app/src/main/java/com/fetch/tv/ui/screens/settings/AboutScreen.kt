@@ -190,7 +190,7 @@ private const val ABOUT_LICENCES = "licences"
 private val AboutWordmarkHeight = 40.dp
 
 /** "Google Chromecast" rather than "Google Google Chromecast" when the model already names the maker. */
-private fun deviceName(): String {
+internal fun deviceName(): String {
     val manufacturer = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase() }
     val model = Build.MODEL.orEmpty()
     return if (model.startsWith(manufacturer, ignoreCase = true)) model else "$manufacturer $model".trim()

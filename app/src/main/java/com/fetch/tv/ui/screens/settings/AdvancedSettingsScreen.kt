@@ -295,6 +295,18 @@ fun AdvancedSettingsContent(
                         )
                     }
                 )
+                var showDiagnosticsCode by remember { mutableStateOf(false) }
+                SettingsActionRow(
+                    title = stringResource(R.string.advanced_diagnostics_to_phone),
+                    subtitle = stringResource(R.string.first_run_phone_step_scan),
+                    onClick = { showDiagnosticsCode = true }
+                )
+                if (showDiagnosticsCode) {
+                    DiagnosticsToPhoneDialog(
+                        diagnostics = dvDiagnostics,
+                        onDismiss = { showDiagnosticsCode = false }
+                    )
+                }
             }
         }
 

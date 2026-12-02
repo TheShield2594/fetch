@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.fetch.tv.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,6 +26,21 @@ class UpdatePreferences @Inject constructor(
     private val ignoredTagKey = stringPreferencesKey("ignored_release_tag")
     private val updateBannerEnabledKey = booleanPreferencesKey("update_banner_enabled")
     private val updateChannelKey = stringPreferencesKey("update_channel")
+    private val installedNotesVersionKey = stringPreferencesKey("installed_notes_version")
+    private val installedNotesKey = stringPreferencesKey("installed_notes")
+
+    /** The installed version's release notes, kept once fetched; null until then or after an update. */
+    suspend fun installedNotes(versionName: String): String? =
+        dataStore.data.first().let { prefs ->
+            prefs[installedNotesKey]?.takeIf { prefs[installedNotesVersionKey] == versionName }
+        }
+
+    suspend fun setInstalledNotes(versionName: String, notes: String) {
+        dataStore.edit { prefs ->
+            prefs[installedNotesVersionKey] = versionName
+            prefs[installedNotesKey] = notes
+        }
+    }
 
     val ignoredTag: Flow<String?> = dataStore.data.map { prefs ->
         prefs[ignoredTagKey]

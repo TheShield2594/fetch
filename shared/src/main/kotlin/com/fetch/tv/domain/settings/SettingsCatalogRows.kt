@@ -507,6 +507,7 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(ADVANCED, "appearance_startup_splash"),
     tv(ADVANCED, "advanced_confirm_exit", essential = ON_TV),
     tv(ADVANCED, "advanced_player_stats_hud"),
+    tv(ADVANCED, "advanced_diagnostics_to_phone", "report a problem", "bug report", "support", "logs", "qr code"),
     tv(ADVANCED, "advanced_section_network_tests"),
     tv(ADVANCED, "stream_test_btn_running"),
     tv(ADVANCED, "stream_test_card_title"),

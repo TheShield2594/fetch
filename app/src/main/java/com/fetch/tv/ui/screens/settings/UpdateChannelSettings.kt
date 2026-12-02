@@ -3,6 +3,7 @@ package com.fetch.tv.ui.screens.settings
 import androidx.activity.ComponentActivity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import com.fetch.tv.updater.ui.MarkdownTextDialog
 import com.fetch.tv.updater.ui.UpdateReleaseNotesDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fetch.tv.BuildConfig
 import com.fetch.tv.R
 import com.fetch.tv.updater.UpdateChannel
 import com.fetch.tv.updater.UpdateViewModel
@@ -90,6 +92,34 @@ internal fun UpdateChannelSettings(
     }
     if (showReleaseNotes && availableUpdate != null) {
         UpdateReleaseNotesDialog(update = availableUpdate, onDismiss = { showReleaseNotes = false })
+    }
+
+    // What's new in the version installed now (#902), fetched once and kept. Left out of settings
+    // search for the same reason as the row above: its title names a version.
+    if (!essentialMode) {
+        var showInstalledNotes by rememberSaveable { mutableStateOf(false) }
+        val installedTitle = stringResource(R.string.about_whats_new_in, BuildConfig.VERSION_NAME)
+        SettingsActionRow(
+            title = installedTitle,
+            subtitle = stringResource(R.string.update_release_notes),
+            onClick = {
+                viewModel.loadInstalledNotes()
+                showInstalledNotes = true
+            }
+        )
+        if (showInstalledNotes) {
+            MarkdownTextDialog(
+                title = installedTitle,
+                subtitle = null,
+                markdown = when {
+                    state.installedNotes != null -> state.installedNotes.orEmpty()
+                        .ifBlank { stringResource(R.string.update_no_release_notes) }
+                    state.installedNotesFailed -> stringResource(R.string.servers_error_unreachable)
+                    else -> "…"
+                },
+                onDismiss = { showInstalledNotes = false }
+            )
+        }
     }
 
     if (showChannelDialog) {

@@ -684,22 +684,25 @@ function MilestoneBadges({
   return (
     <section className="glass-panel rounded-2xl p-5" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
       <h2 className={`mb-4 flex items-center gap-2 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
-        <Award className="h-5 w-5 text-warning" /> Milestones
+        <Award className="h-5 w-5" style={{ color: "var(--text-dim)" }} /> Milestones
       </h2>
       {earned.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {earned.map((m) => (
             <span
               key={m.label}
-              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-warning"
-              style={{ border: "1px solid rgba(245,158,11,0.3)", background: "rgba(245,158,11,0.1)" }}
+              // Earned reads brighter than what is still to come, in the
+              // page's own neutrals: the warning colour said something was
+              // wrong with a thing that went right.
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"
+              style={{ border: "1px solid var(--border-strong)", background: "var(--surface-strong)", color: "var(--text)" }}
             >
               <m.icon className="h-3.5 w-3.5" /> {m.label}
             </span>
           ))}
         </div>
       ) : (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>No badges earned yet — keep watching!</p>
+        <p className="text-sm" style={{ color: "var(--text-dim)" }}>None reached yet. The next ones are below.</p>
       )}
       {upcoming.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -707,9 +710,12 @@ function MilestoneBadges({
             <span
               key={m.label}
               className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
-              style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text-dim)" }}
+              style={{ border: "1px dashed var(--border-strong)", color: "var(--text-dim)" }}
             >
-              <m.icon className="h-3.5 w-3.5" /> {m.label} ({m.value}/{m.threshold})
+              <m.icon className="h-3.5 w-3.5" /> {m.label}{" "}
+              <span style={{ color: "var(--text-mute)" }}>
+                {m.value.toLocaleString()} of {m.threshold.toLocaleString()}
+              </span>
             </span>
           ))}
         </div>

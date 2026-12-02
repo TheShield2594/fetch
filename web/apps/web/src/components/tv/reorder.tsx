@@ -25,14 +25,23 @@ export function moveItem<T>(items: readonly T[], from: number, to: number): T[] 
 /**
  * Props for each row of a drag-reorderable list. `onMove(from, to)` runs on
  * drop; `dragOverIndex` is where the dragged row would land, for styling.
+ *
+ * `disabled` while the list is being saved: a row moved then would be lost
+ * when the save's answer replaced the list, or would land on a list the save
+ * is about to change (#1022). A drag already under way when it turns on is
+ * dropped without moving anything.
  */
-export function useDragReorder(onMove: (from: number, to: number) => void) {
+export function useDragReorder(onMove: (from: number, to: number) => void, { disabled = false }: { disabled?: boolean } = {}) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   const rowProps = (index: number) => ({
-    draggable: true,
+    draggable: !disabled,
     onDragStart: (event: DragEvent) => {
+      if (disabled) {
+        event.preventDefault();
+        return;
+      }
       setDragIndex(index);
       event.dataTransfer.effectAllowed = "move";
       // Firefox starts no drag without some data set.
@@ -45,7 +54,7 @@ export function useDragReorder(onMove: (from: number, to: number) => void) {
     },
     onDrop: (event: DragEvent) => {
       event.preventDefault();
-      if (dragIndex !== null) onMove(dragIndex, index);
+      if (dragIndex !== null && !disabled) onMove(dragIndex, index);
       setDragIndex(null);
       setDragOverIndex(null);
     },
@@ -78,7 +87,7 @@ export function ReorderControls({
 }) {
   return (
     <span className="flex flex-none items-center" style={{ color: "var(--text-mute)" }}>
-      <GripVertical size={16} aria-hidden="true" className="cursor-grab" />
+      <GripVertical size={16} aria-hidden="true" className={disabled ? "opacity-30" : "cursor-grab"} />
       <button
         type="button"
         className={iconButton}

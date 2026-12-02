@@ -4,6 +4,7 @@ import { AlertCircle, ExternalLink, Plus, Puzzle, RefreshCw, Settings2, Trash2 }
 import { api, type TvAddon } from "../../api";
 import { isOwnAddonManifestUrl, ownAddonManifestUrl } from "../../utils/ownAddon";
 import { useProfile } from "../../hooks/useProfile";
+import { ConfirmReview } from "../ConfirmReview";
 import { StatusBadge } from "../settings/StatusBadge";
 import {
   ReorderControls,
@@ -185,18 +186,43 @@ export function TvAddonsSettings() {
       `Couldn't reload ${addon.name}.`
     );
 
-  const remove = (addon: TvAddon) =>
-    run(
-      addon,
-      async () => {
-        await api.removeTvAddon(profileId!, addon.id);
-        setAddons((current) => current.filter((a) => a.id !== addon.id));
-      },
-      `Couldn't remove ${addon.name}.`
-    );
+  // Removing asks first (#1029): a manifest address often carries the
+  // addon's own configuration (a debrid key, chosen catalogs), and once it is
+  // gone it has to be set up again on the addon's site. A confirmation rather
+  // than an Undo, as signing out a TV beside it does: the removal is saved at
+  // once, and adding it back would refetch the manifest under a new id.
+  const [confirmingRemove, setConfirmingRemove] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const askToRemove = (addon: TvAddon | null) => {
+    setConfirmingRemove(addon?.id ?? null);
+    setRemoveError(null);
+  };
+
+  const remove = async (addon: TvAddon) => {
+    setBusyIds((current) => new Set(current).add(addon.id));
+    setRemoveError(null);
+    try {
+      await api.removeTvAddon(profileId!, addon.id);
+      setAddons((current) => current.filter((a) => a.id !== addon.id));
+      setConfirmingRemove(null);
+    } catch (err) {
+      setRemoveError(errorMessage(err, `Couldn't remove ${addon.name}.`));
+    } finally {
+      setBusyIds((current) => {
+        const next = new Set(current);
+        next.delete(addon.id);
+        return next;
+      });
+    }
+  };
+
+  // No moving while any addon is being saved, by drag as by the arrows: an
+  // addon's answer replaces its row, and the order save answers with the
+  // whole list, so either could land over a move made meanwhile (#1022).
+  const orderLocked = reordering || busyIds.size > 0;
 
   const move = (from: number, to: number) => {
-    if (!profileId || reordering) return;
+    if (!profileId || orderLocked) return;
     const previous = addons;
     const next = moveItem(addons, from, to);
     if (next.every((addon, index) => addon.id === previous[index]?.id)) return;
@@ -216,7 +242,7 @@ export function TvAddonsSettings() {
       .finally(() => setReordering(false));
   };
 
-  const { rowProps, dragOverIndex } = useDragReorder(move);
+  const { rowProps, dragOverIndex } = useDragReorder(move, { disabled: orderLocked });
 
   if (!profileId) {
     return (
@@ -266,7 +292,7 @@ export function TvAddonsSettings() {
                   index={index}
                   count={addons.length}
                   label={addon.name}
-                  disabled={busyIds.size > 0 || reordering}
+                  disabled={orderLocked}
                   onMove={move}
                 />
                 <AddonLogo key={addon.logo ?? ""} src={addon.logo} />
@@ -325,8 +351,8 @@ export function TvAddonsSettings() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void remove(addon)}
-                    disabled={isBusy(addon.id)}
+                    onClick={() => askToRemove(addon)}
+                    disabled={isBusy(addon.id) || confirmingRemove === addon.id}
                     className="rounded-lg p-1.5 text-danger hover:bg-[var(--surface-strong)] disabled:opacity-50"
                     title="Remove addon"
                     aria-label={`Remove ${addon.name}`}
@@ -335,6 +361,23 @@ export function TvAddonsSettings() {
                   </button>
                 </span>
               </div>
+              {confirmingRemove === addon.id && (
+                <ConfirmReview
+                  label={`Remove ${addon.name}?`}
+                  message={
+                    <>
+                      Remove <strong>{addon.name}</strong> from {profile?.name ? `${profile.name}'s` : "this profile's"} TV?
+                      Its address can hold settings you chose on the addon&apos;s own page, such as a debrid key or which
+                      catalogs to show. To get it back, you&apos;d install it again from that page.
+                    </>
+                  }
+                  confirmLabel="Remove addon"
+                  onConfirm={() => void remove(addon)}
+                  onCancel={() => askToRemove(null)}
+                  busy={isBusy(addon.id)}
+                  error={removeError}
+                />
+              )}
             </li>
           ))}
         </ul>

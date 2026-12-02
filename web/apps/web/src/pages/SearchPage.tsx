@@ -624,7 +624,7 @@ export function SearchPage() {
         >
           {noResults && (
             <EmptyState
-              title={needsTmdb ? "Search isn't on yet" : searchError ? "Search failed" : "No results found"}
+              title={needsTmdb ? "Search isn't on yet" : searchError ? "Search failed" : `Nothing found for "${filters.query.trim()}"`}
               action={
                 needsTmdb && isAdmin ? (
                   <Link to="/settings?section=tmdb" className={EMPTY_STATE_ACTION}>
@@ -636,6 +636,11 @@ export function SearchPage() {
                   <button type="button" onClick={clearFilters} className={EMPTY_STATE_ACTION}>
                     Clear all filters
                   </button>
+                ) : !searchError && !needsTmdb ? (
+                  // A way on, rather than a dead end.
+                  <Link to="/discover" className={EMPTY_STATE_ACTION}>
+                    Browse Discover &rarr;
+                  </Link>
                 ) : undefined
               }
             >
@@ -647,7 +652,7 @@ export function SearchPage() {
                   ? searchError
                   : hasActiveFilters
                     ? "Nothing matches every filter. Try loosening one."
-                    : "Try a different search term."}
+                    : "Check the spelling, or try the original title or just a word of it."}
             </EmptyState>
           )}
 

@@ -175,7 +175,7 @@ describe("SearchPage query handling", () => {
   it("says no results rather than leaving the grid empty", async () => {
     renderPage("/search?q=nothing at all");
 
-    expect(await screen.findByText(/no results found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/nothing found for/i)).toBeInTheDocument();
   });
 
   // The results swap under you as you type, and nothing moves focus when they
@@ -427,7 +427,7 @@ describe("SearchPage filters", () => {
     search.mockImplementation(async () => []);
     renderPage("/search?q=sci&genre=Western");
 
-    expect(await screen.findByText(/no results found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/nothing found for/i)).toBeInTheDocument();
     search.mockImplementation(async (type) => (type === "movie" ? HITS : []));
     await user.click(screen.getByRole("button", { name: /clear all filters/i }));
 

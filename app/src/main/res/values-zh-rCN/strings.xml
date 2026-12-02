@@ -485,8 +485,6 @@
     <string name="settings_debug">调试</string>
     <string name="settings_account_section_subtitle">账户与同步状态</string>
 
-    <string name="playback_title">播放设置</string>
-    <string name="playback_subtitle">配置视频播放和字幕选项</string>
     <string name="cd_decrease_setting">减少%1$s</string>
     <string name="cd_increase_setting">增加%1$s</string>
     <string name="cd_seek_bar">进度条</string>

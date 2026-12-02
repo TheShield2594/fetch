@@ -404,8 +404,6 @@
     <string name="settings_debug">Debug</string>
     <string name="settings_account_section_subtitle">Konto- og synkroniseringsstatus</string>
 
-    <string name="playback_title">Afspilningsindstillinger</string>
-    <string name="playback_subtitle">Konfigurer videoafspilning og undertekstindstillinger</string>
     <string name="cd_decrease_setting">Mindsk %1$s</string>
     <string name="cd_increase_setting">Øg %1$s</string>
     <string name="cd_seek_bar">Tidslinje</string>

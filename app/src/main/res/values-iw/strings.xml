@@ -515,8 +515,6 @@
     <string name="settings_debug">ניפוי שגיאות</string>
     <string name="settings_account_section_subtitle">חשבון וסטטוס סנכרון</string>
 
-    <string name="playback_title">הגדרות הפעלה</string>
-    <string name="playback_subtitle">הגדרת אפשרויות הפעלת וידאו וכתוביות</string>
     <string name="cd_decrease_setting">הפחתת %1$s</string>
     <string name="cd_increase_setting">הגדלת %1$s</string>
     <string name="cd_seek_bar">סרגל דילוג</string>

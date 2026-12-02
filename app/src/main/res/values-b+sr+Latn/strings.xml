@@ -489,8 +489,6 @@
     <string name="settings_debug">Otklanjanje grešaka (Debug)</string>
     <string name="settings_account_section_subtitle">Status naloga i sinhronizacije</string>
 
-    <string name="playback_title">Podešavanja reprodukcije</string>
-    <string name="playback_subtitle">Konfigurišite opcije video reprodukcije i titlova</string>
     <string name="cd_decrease_setting">Smanji %1$s</string>
     <string name="cd_increase_setting">Povećaj %1$s</string>
     <string name="cd_seek_bar">Traka za premotavanje</string>

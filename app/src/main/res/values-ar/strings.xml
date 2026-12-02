@@ -421,8 +421,6 @@
     <string name="settings_debug">معالجة الأخطاء</string>
     <string name="settings_account_section_subtitle">الحساب وحالة المزامنة</string>
 
-    <string name="playback_title">إعدادات التشغيل</string>
-    <string name="playback_subtitle">ضبط خيارات تشغيل الفيديو والترجمة</string>
     <string name="cd_decrease_setting">تقليل %1$s</string>
     <string name="cd_increase_setting">زيادة %1$s</string>
     <string name="cd_seek_bar">شريط التقدم</string>

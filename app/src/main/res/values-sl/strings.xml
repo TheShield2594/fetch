@@ -397,8 +397,6 @@
     <string name="settings_debug">Odpravljanje napak</string>	
     <string name="settings_account_section_subtitle">Stanje računa in sinhronizacije.</string>
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Nastavitve predvajanja</string>
-    <string name="playback_subtitle">Konfigurirajte možnosti predvajanja videa in podnapisov</string>
     <string name="cd_decrease_setting">Zmanjšaj %1$s</string>
     <string name="cd_increase_setting">Povečaj %1$s</string>
     <string name="cd_seek_bar">Drsnik predvajanja</string>

@@ -479,8 +479,6 @@
     <string name="settings_debug">Debug</string>
     <string name="settings_account_section_subtitle">Account- en synchronisatiestatus</string>
 
-    <string name="playback_title">Afspeelinstellingen</string>
-    <string name="playback_subtitle">Configureer videoweergave en ondertitelopties</string>
     <string name="cd_decrease_setting">%1$s verlagen</string>
     <string name="cd_increase_setting">%1$s verhogen</string>
     <string name="cd_seek_bar">Zoekbalk</string>

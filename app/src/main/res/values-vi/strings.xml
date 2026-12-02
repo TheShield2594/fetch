@@ -507,8 +507,6 @@
     <string name="settings_debug">Gỡ lỗi</string>
     <string name="settings_account_section_subtitle">Tài khoản và trạng thái đồng bộ</string>
 
-    <string name="playback_title">Cài đặt phát lại</string>
-    <string name="playback_subtitle">Cấu hình trình phát lại video và tuỳ chọn phụ đề</string>
     <string name="cd_decrease_setting">Giảm %1$s</string>
     <string name="cd_increase_setting">Tăng %1$s</string>
     <string name="cd_seek_bar">Thanh tua</string>

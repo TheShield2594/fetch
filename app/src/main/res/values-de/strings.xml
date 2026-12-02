@@ -429,8 +429,6 @@
     <string name="settings_account_section_subtitle">Konto und Synchronisierungsstatus</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Wiedergabeeinstellungen</string>
-    <string name="playback_subtitle">Optionen für die Videowiedergabe und Untertitel konfigurieren</string>
     <string name="cd_decrease_setting">%1$s verringern</string>
     <string name="cd_increase_setting">%1$s erhöhen</string>
     <string name="cd_seek_bar">Fortschrittsleiste</string>

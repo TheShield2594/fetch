@@ -219,8 +219,6 @@
     <string name="settings_account_section_subtitle">Kontostatus og synkroniseringsstatus</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Avspillingsinnstillinger</string>
-    <string name="playback_subtitle">Konfigurer videoavspilling og undertekst</string>
     <string name="cd_decrease_setting">Reduser %1$s</string>
     <string name="cd_increase_setting">Øk %1$s</string>
     <string name="cd_seek_bar">Spolelinje</string>

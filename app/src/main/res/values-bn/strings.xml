@@ -470,8 +470,6 @@
     <string name="confirm_exit_toast">বেরিয়ে যেতে আবার ব্যাক চাপুন</string>
     <string name="settings_debug">ডিবাগ</string>
     <string name="settings_account_section_subtitle">অ্যাকাউন্ট এবং সিঙ্ক স্থিতি</string>
-    <string name="playback_title">প্লেব্যাক সেটিংস</string>
-    <string name="playback_subtitle">ভিডিও প্লেব্যাক এবং সাবটাইটেল অপশন কনফিগার করুন</string>
     <string name="cd_decrease_setting">%1$s কমান</string>
     <string name="cd_increase_setting">%1$s বাড়ান</string>
     <string name="cd_seek_bar">সিক বার</string>

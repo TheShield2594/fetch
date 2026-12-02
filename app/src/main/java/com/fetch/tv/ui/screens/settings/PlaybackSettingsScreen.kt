@@ -32,15 +32,15 @@ import com.fetch.tv.ui.theme.FetchTheme
 import kotlinx.coroutines.delay
 
 /**
- * The playback settings. With a [page], that page as the settings rail opens it: each of its
- * sections the player engine shows, one after another under its own heading. Without one, every
- * section the same way.
+ * One advanced-mode playback [page], as the settings rail opens it: each of its sections the player
+ * engine shows, one after another under its own heading. Essential mode has its own page
+ * ([EssentialPlaybackSettingsContent]).
  */
 @Composable
 internal fun PlaybackSettingsContent(
     viewModel: PlaybackSettingsViewModel = hiltViewModel(),
     initialFocusRequester: FocusRequester? = null,
-    page: PlaybackPage? = null
+    page: PlaybackPage
 ) {
     // Null until the store has been read, so the first frame never draws default values (#888).
     val loadedPlayerSettings by viewModel.playerSettings.collectAsStateWithLifecycle(initialValue = null)
@@ -67,8 +67,8 @@ internal fun PlaybackSettingsContent(
         // list keeps its size while the card fades in and out on memory-slider presses.
         Box(modifier = Modifier.fillMaxSize()) {
             SettingsPage(
-                title = stringResource(page?.title ?: R.string.playback_title),
-                subtitle = stringResource(page?.description ?: R.string.playback_subtitle),
+                title = stringResource(page.title),
+                subtitle = stringResource(page.description),
                 initialFocusRequester = initialFocusRequester,
                 state = if (playerSettings == null) SettingsPageState.Loading else SettingsPageState.Content
             ) {
@@ -80,8 +80,8 @@ internal fun PlaybackSettingsContent(
                         onUpdate = onUpdate,
                         onOpenDialog = { openDialog = it },
                         onMemorySettingChanged = { memoryUsageTrigger++ },
-                        sections = page?.sections?.filter { it in visibleSections } ?: visibleSections,
-                        headed = page?.headsSections ?: true
+                        sections = page.sections.filter { it in visibleSections },
+                        headed = page.headsSections
                     )
                 }
             }

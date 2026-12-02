@@ -716,8 +716,6 @@
     <string name="settings_debug">Debug</string>
     <string name="settings_account_section_subtitle">Account and sync status</string>
 
-    <string name="playback_title">Playback</string>
-    <string name="playback_subtitle">Configure video playback and subtitle options</string>
     <string name="cd_decrease_setting">Decrease %1$s</string>
     <string name="cd_increase_setting">Increase %1$s</string>
     <string name="cd_seek_bar">Seek bar</string>

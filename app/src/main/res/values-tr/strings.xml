@@ -519,8 +519,6 @@
     <string name="settings_account_section_subtitle">Hesap ve senkronizasyon durumu</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Oynatma Ayarları</string>
-    <string name="playback_subtitle">Video oynatma ve altyazı seçeneklerini yapılandırın</string>
     <string name="cd_decrease_setting">%1$s değerini azalt</string>
     <string name="cd_increase_setting">%1$s değerini artır</string>
     <string name="cd_seek_bar">İlerleme çubuğu</string>

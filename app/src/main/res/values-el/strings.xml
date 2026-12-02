@@ -453,8 +453,6 @@
   <string name="settings_debug">Αποσφαλμάτωση</string>
   <string name="settings_account_section_subtitle">Κατάσταση λογαριασμού και συγχρονισμού</string>
   <!-- PlaybackSettingsScreen -->
-  <string name="playback_title">Ρυθμίσεις αναπαραγωγής</string>
-  <string name="playback_subtitle">Διαμόρφωση αναπαραγωγής βίντεο και επιλογών υπότιτλων</string>
   <string name="cd_decrease_setting">Μείωση %1$s</string>
   <string name="cd_increase_setting">Αύξηση %1$s</string>
   <string name="cd_seek_bar">Γραμμή προόδου</string>

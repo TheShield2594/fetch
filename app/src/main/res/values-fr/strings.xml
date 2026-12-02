@@ -514,8 +514,6 @@
     <string name="settings_debug">Débogage</string>
     <string name="settings_account_section_subtitle">Compte et état de la synchronisation</string>
 
-    <string name="playback_title">Paramètres de lecture</string>
-    <string name="playback_subtitle">Configurer la lecture vidéo et les options de sous-titres</string>
     <string name="cd_decrease_setting">Diminuer %1$s</string>
     <string name="cd_increase_setting">Augmenter %1$s</string>
     <string name="cd_seek_bar">Barre de progression</string>

@@ -38,7 +38,7 @@ internal fun PlaybackSettingsSections(
     onUpdate: PlaybackSettingsUpdate,
     onOpenDialog: (PlaybackDialog) -> Unit,
     onMemorySettingChanged: () -> Unit,
-    sections: List<PlaybackSection> = visiblePlaybackSections(playerSettings),
+    sections: List<PlaybackSection>,
     headed: Boolean = true
 ) {
     sections.forEach { section ->

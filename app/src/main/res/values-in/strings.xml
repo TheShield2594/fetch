@@ -425,8 +425,6 @@
     <string name="settings_account_section_subtitle">Status akun dan sinkronisasi</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Pengaturan Pemutaran</string>
-    <string name="playback_subtitle">Konfigurasikan pemutaran video dan opsi subtitle</string>
     <string name="cd_decrease_setting">Kurangi %1$s</string>
     <string name="cd_increase_setting">Tambah %1$s</string>
     <string name="cd_seek_bar">Bilah progres</string>

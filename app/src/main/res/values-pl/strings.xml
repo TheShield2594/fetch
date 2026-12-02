@@ -149,8 +149,6 @@
     <string name="settings_account_section_subtitle">Status konta i synchronizacji</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Ustawienia odtwarzania</string>
-    <string name="playback_subtitle">Konfiguruj odtwarzanie wideo i napisy</string>
     <string name="cd_decrease_setting">Zmniejsz: %1$s</string>
     <string name="cd_increase_setting">Zwiększ: %1$s</string>
     <string name="cd_seek_bar">Pasek przewijania</string>

@@ -418,8 +418,6 @@
     <string name="settings_account_section_subtitle">Účet a stav synchronizácie</string>
 
     
-    <string name="playback_title">Nastavenia prehrávania</string>
-    <string name="playback_subtitle">Konfigurácia videa a titulkov</string>
     <string name="cd_decrease_setting">Znížiť %1$s</string>
     <string name="cd_increase_setting">Zvýšiť %1$s</string>
     <string name="cd_seek_bar">Posuvník prehrávania</string>

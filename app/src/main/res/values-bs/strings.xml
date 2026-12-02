@@ -264,8 +264,6 @@
     <string name="settings_account_section_subtitle">Račun i status sinhronizacije</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Postavke Reprodukcije</string>
-    <string name="playback_subtitle">Konfigurirajte opcije za video i titlove</string>
     <string name="cd_decrease_setting">Smanji %1$s</string>
     <string name="cd_increase_setting">Povećaj %1$s</string>
     <string name="cd_seek_bar">Traka za premotavanje</string>

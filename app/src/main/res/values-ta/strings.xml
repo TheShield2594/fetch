@@ -414,8 +414,6 @@
     <string name="settings_account_section_subtitle">அக்கவுண்ட் மற்றும் ஒத்திசைவு நிலை</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">இயக்க அமைப்புகள்</string>
-    <string name="playback_subtitle">வீடியோ இயக்கம் மற்றும் வசனவரி விருப்பங்களை அமைக்கவும்</string>
     <string name="cd_decrease_setting">%1$s குறைத்தல்</string>
     <string name="cd_increase_setting">%1$s அதிகரித்தல்</string>
     <string name="cd_seek_bar">தேடு பட்டி</string>

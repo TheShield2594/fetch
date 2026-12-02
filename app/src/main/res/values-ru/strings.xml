@@ -311,8 +311,6 @@
     <string name="settings_account_section_subtitle">Аккаунт и статус синхронизации</string>
 
     <!-- PlaybackSettingsScreen -->
-    <string name="playback_title">Настройки воспроизведения</string>
-    <string name="playback_subtitle">Настройка опций видео и субтитров</string>
     <string name="cd_decrease_setting">Уменьшить: %1$s</string>
     <string name="cd_increase_setting">Увеличить: %1$s</string>
     <string name="cd_seek_bar">Полоса перемотки</string>

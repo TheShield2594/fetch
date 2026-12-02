@@ -402,8 +402,6 @@
     <string name="settings_debug">デバッグ</string>
     <string name="settings_account_section_subtitle">アカウントと同期の状態</string>
 
-    <string name="playback_title">再生設定</string>
-    <string name="playback_subtitle">動画再生と字幕オプションを設定</string>
     <string name="cd_decrease_setting">%1$sを減らす</string>
     <string name="cd_increase_setting">%1$sを増やす</string>
     <string name="cd_seek_bar">シークバー</string>

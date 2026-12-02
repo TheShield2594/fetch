@@ -930,15 +930,10 @@ private fun SettingsPageContent(
             initialFocusRequester = pageFocusRequester,
             essentialMode = isEssentialMode
         )
-        SettingsCategory.PLAYBACK -> if (isEssentialMode) {
-            EssentialPlaybackSettingsContent(
-                initialFocusRequester = pageFocusRequester
-            )
-        } else {
-            PlaybackSettingsContent(
-                initialFocusRequester = pageFocusRequester
-            )
-        }
+        // Essential mode's single playback page; advanced mode has the PlaybackPage pages above.
+        SettingsCategory.PLAYBACK -> EssentialPlaybackSettingsContent(
+            initialFocusRequester = pageFocusRequester
+        )
         SettingsCategory.ADVANCED -> if (isEssentialMode) {
             EssentialAdvancedSettingsContent(
                 experienceModeViewModel = experienceModeViewModel,

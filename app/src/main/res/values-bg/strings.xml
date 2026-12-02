@@ -402,8 +402,6 @@
     <string name="settings_debug">Дебъг</string>
     <string name="settings_account_section_subtitle">Състояние на акаунта и синхронизация</string>
 
-    <string name="playback_title">Настройки на възпроизвеждането</string>
-    <string name="playback_subtitle">Конфигурирай опциите за видео възпроизвеждане и субтитри</string>
     <string name="cd_decrease_setting">Намали %1$s</string>
     <string name="cd_increase_setting">Увеличи %1$s</string>
     <string name="cd_seek_bar">Лента за превъртане</string>

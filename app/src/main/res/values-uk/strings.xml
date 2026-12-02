@@ -407,8 +407,6 @@
     <string name="settings_debug">Налагодження</string>
     <string name="settings_account_section_subtitle">Акаунт та статус синхронізації</string>
 
-    <string name="playback_title">Налаштування відтворення</string>
-    <string name="playback_subtitle">Налаштування параметрів відео та субтитрів</string>
     <string name="cd_decrease_setting">Зменшити %1$s</string>
     <string name="cd_increase_setting">Збільшити %1$s</string>
     <string name="cd_seek_bar">Панель перемотування</string>

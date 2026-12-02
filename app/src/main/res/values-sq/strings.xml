@@ -419,8 +419,6 @@
     <string name="profile_remember_last_profile_subtitle">Mbaj mend profilin e fundit të zgjedhur gjatë nisjes</string>
     <string name="settings_debug">Debug</string>
     <string name="settings_account_section_subtitle">Llogaria dhe statusi i sinkronizimit</string>
-    <string name="playback_title">Cilësimet e riprodhimit</string>
-    <string name="playback_subtitle">Konfiguro riprodhimin e videos dhe opsionet e titrave</string>
     <string name="cd_decrease_setting">Zvogëlo %1$s</string>
     <string name="cd_increase_setting">Rrit %1$s</string>
     <string name="cd_seek_bar">Shiriti i përparimit</string>

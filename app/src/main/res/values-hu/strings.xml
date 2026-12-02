@@ -509,8 +509,6 @@
     <string name="settings_debug">Hibakeresés</string>
     <string name="settings_account_section_subtitle">Fiók és szinkronizálási állapot.</string>
 
-    <string name="playback_title">Lejátszási beállítások</string>
-    <string name="playback_subtitle">Videólejátszás és feliratok konfigurálása</string>
     <string name="cd_decrease_setting">%1$s csökkentése</string>
     <string name="cd_increase_setting">%1$s növelése</string>
     <string name="cd_seek_bar">Tekerősáv</string>

@@ -489,8 +489,6 @@
     <string name="settings_debug">Depuração</string>
     <string name="settings_account_section_subtitle">Conta e Status de Sincronização</string>
 
-    <string name="playback_title">Configurações de Reprodução</string>
-    <string name="playback_subtitle">Configurar vídeo, áudio e legendas</string>
     <string name="cd_decrease_setting">Diminuir %1$s</string>
     <string name="cd_increase_setting">Aumentar %1$s</string>
     <string name="cd_seek_bar">Barra de progresso</string>

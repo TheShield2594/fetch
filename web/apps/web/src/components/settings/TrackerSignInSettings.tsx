@@ -11,7 +11,7 @@ export const trackerSummaryText = (name: string, summary: TrackerSyncSummary): s
   const parts = [
     summary.movies > 0 ? plural(summary.movies, "film") : null,
     summary.episodes > 0 ? plural(summary.episodes, "episode") : null,
-    summary.watchlist > 0 ? `${summary.watchlist} on the watchlist` : null,
+    summary.watchlist > 0 ? `${summary.watchlist} on the Watchlist` : null,
   ].filter(Boolean);
   return parts.length > 0 ? `Brought in ${parts.join(", ")}.` : `Nothing new on ${name}.`;
 };

@@ -107,7 +107,7 @@ export function ShelfStarter({
           </h2>
           <p className="mt-1 text-callout" style={{ color: "var(--text-dim)" }}>
             {watchlist
-              ? "Trending this week. Tap + on anything you want to watch: it goes on your watchlist, and your TV sees it too."
+              ? "Trending this week. Tap + on anything you want to watch: it goes on your Watchlist, and your TV sees it too."
               : "Trending this week. Open one to add it to a list."}
           </p>
         </div>
@@ -137,10 +137,10 @@ export function ShelfStarter({
               const state = states[item.id];
               const label =
                 state === "added"
-                  ? `${item.name} is on your watchlist`
+                  ? `${item.name} is on your Watchlist`
                   : state === "failed"
                     ? `Couldn't add ${item.name}. Try again`
-                    : `Add ${item.name} to your watchlist`;
+                    : `Add ${item.name} to your Watchlist`;
               return (
                 <li key={item.id}>
                   <PosterCard

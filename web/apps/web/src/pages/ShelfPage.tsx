@@ -291,7 +291,7 @@ function WatchlistHero({ entry, actions, onOpen }: { entry: ShelfEntry; actions:
   return (
     <>
       <ShelfHero
-        kicker="From your watchlist"
+        kicker="From your Watchlist"
         kickerId="shelf-hero"
         title={entry.title}
         art={entry.item?.background ?? entry.art}

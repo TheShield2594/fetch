@@ -69,7 +69,7 @@ export function ShelfHero({
   eager = true,
   className = "",
 }: {
-  /** Why this is the lead — "Up next", "From your watchlist", "Airing next". A heading: the band's section is named by it. */
+  /** Why this is the lead — "Up next", "From your Watchlist", "Airing next". A heading: the band's section is named by it. */
   kicker: ReactNode;
   kickerId: string;
   title: string;

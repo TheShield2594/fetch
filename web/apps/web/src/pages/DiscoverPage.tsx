@@ -774,7 +774,7 @@ export function DiscoverPage() {
 
       {(watchlist.list || watchlistSection.failed) && (
         <DiscoverRail
-          title="From your watchlist"
+          title="From your Watchlist"
           reason="Saved and not started yet"
           items={watchlistRail}
           loading={watchlistSection.loading}

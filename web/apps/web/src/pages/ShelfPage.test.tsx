@@ -514,10 +514,10 @@ describe("ShelfPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Start your shelf" })).toBeInTheDocument();
     expect(screen.queryByText("Nothing on the shelf yet")).toBeNull();
-    await user.click(await screen.findByRole("button", { name: "Add Tidewater to your watchlist" }));
+    await user.click(await screen.findByRole("button", { name: "Add Tidewater to your Watchlist" }));
 
     expect(addToList).toHaveBeenCalledWith("wl", { type: "series", imdbId: "tt20", title: "Tidewater" });
-    expect(await screen.findByRole("button", { name: "Tidewater is on your watchlist" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("button", { name: "Tidewater is on your Watchlist" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Show my shelf" })).toBeInTheDocument();
   });
 
@@ -536,7 +536,7 @@ describe("ShelfPage", () => {
     );
     renderShelf();
     await screen.findByRole("heading", { name: "Start your shelf" });
-    await user.click(await screen.findByRole("button", { name: "Add Tidewater to your watchlist" }));
+    await user.click(await screen.findByRole("button", { name: "Add Tidewater to your Watchlist" }));
     await screen.findByRole("button", { name: "Show my shelf" });
 
     // Opening a title and adding it from the panel reloads the page on
@@ -849,7 +849,7 @@ describe("ShelfPage", () => {
       getWatchedTitles.mockResolvedValue({ movies: ["tt1"], series: [] });
       renderShelf();
 
-      const hero = await screen.findByRole("region", { name: "From your watchlist" });
+      const hero = await screen.findByRole("region", { name: "From your Watchlist" });
       expect(within(hero).getByText("Nightjar")).toBeInTheDocument();
       expect(within(hero).getByRole("button", { name: "Mark Nightjar watched" })).toBeInTheDocument();
       expect(within(hero).queryByText("Seen It")).toBeNull();
@@ -974,7 +974,7 @@ describe("ShelfPage", () => {
 
       await waitFor(() => expect(deletePlayback).toHaveBeenCalledWith("p1"));
       await waitFor(() => expect(screen.queryByRole("region", { name: "Up next" })).not.toBeInTheDocument());
-      expect(screen.queryByRole("region", { name: "From your watchlist" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "From your Watchlist" })).not.toBeInTheDocument();
     });
   });
 

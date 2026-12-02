@@ -116,7 +116,7 @@ export function DiscoverFeature({
             ) : (
               <Bookmark aria-hidden="true" className="h-4 w-4" />
             )}
-            {watchlist.state === "added" ? "On your watchlist" : "Add to watchlist"}
+            {watchlist.state === "added" ? "On your Watchlist" : "Add to Watchlist"}
           </button>
         )}
       </div>

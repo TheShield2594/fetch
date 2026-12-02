@@ -66,7 +66,7 @@ export function CalendarFeedSettings() {
     <div className="space-y-4 text-sm" style={{ color: "var(--text-dim)" }}>
       <p className="leading-relaxed">
         Subscribe to this profile's calendar from your phone or computer: upcoming episodes of what you're watching
-        and what's on your watchlist, and your watchlisted films' release dates.
+        and what's on your Watchlist, and your Watchlist films' release dates.
       </p>
 
       {path ? (

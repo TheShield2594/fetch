@@ -89,7 +89,7 @@ export function TagsSection({
           }}
           placeholder="Add tag…"
           aria-label="Add tag"
-          className="w-28 rounded-full bg-transparent px-3 py-1.5 text-xs field-control"
+          className="w-28 rounded-full bg-transparent px-3 py-1.5 text-xs field-control [@media(pointer:coarse)]:min-h-11"
           style={{ border: "1px solid var(--border-field)", color: "var(--text)" }}
         />
       </div>

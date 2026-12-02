@@ -77,7 +77,7 @@ export function WatchHistorySection({
               <button
                 type="button"
                 onClick={() => onDeleteEvent(event)}
-                className="shrink-0 rounded p-1 text-[var(--text-mute)] opacity-100 sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:opacity-100 hover:bg-danger/10 hover:text-danger transition-[opacity,color,background-color] duration-fast"
+                className="tap-target shrink-0 rounded p-1 text-[var(--text-mute)] opacity-100 sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:opacity-100 hover:bg-danger/10 hover:text-danger transition-[opacity,color,background-color] duration-fast"
                 aria-label={`Remove watch of ${watchEventLabel(event)}`}
               >
                 <Trash2 className="h-3.5 w-3.5" />

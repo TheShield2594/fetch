@@ -68,7 +68,8 @@ export function StarPicker({
   const starClass = size === "sm" ? "h-4 w-4" : "h-5 w-5 sm:h-7 sm:w-7";
   // The cell the glyph is centred in, and the two half-buttons split. 48px wide
   // so each half clears 24px; height is the glyph's, floored at 24px.
-  const boxClass = size === "sm" ? "h-6 w-12" : "h-8 w-12";
+  // Under a finger the panel-size picker is 44px tall, so a half is 24x44.
+  const boxClass = size === "sm" ? "h-6 w-12" : "h-8 w-12 [@media(pointer:coarse)]:h-11";
 
   const half = (index: number, side: 0 | 1) => index * 2 + side + 1;
 

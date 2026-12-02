@@ -51,7 +51,9 @@ export const MORE_NAV_ITEMS: NavItem[] = [
 const ADULT_ONLY = new Set(["/tv", "/settings"]);
 
 const isItemActive = (item: NavItem, pathname: string) =>
-  item.end ? pathname === item.to : pathname.startsWith(item.to);
+  (item.end ? pathname === item.to : pathname.startsWith(item.to)) ||
+  // Signing in a TV is part of the TV's section, though it has its own address.
+  (item.to === "/tv" && pathname === "/pair");
 
 // `px-1` on each tab is the gap between two labels: without it, a label as wide
 // as its slot sat flush against its neighbour's.

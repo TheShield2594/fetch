@@ -492,8 +492,10 @@ export function Sidebar({
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                className={({ isActive }) => `${RAIL_ROW} ${isActive ? "font-medium" : "hover:bg-[var(--surface)]"}`}
-                style={({ isActive }) => ({ color: isActive ? "var(--text)" : "var(--text-dim)" })}
+                // Signing in a TV (/pair) belongs to the TV row, though it has its own address.
+                aria-current={item.to === "/tv" && location.pathname === "/pair" ? "page" : undefined}
+                className={({ isActive }) => `${RAIL_ROW} ${isActive || (item.to === "/tv" && location.pathname === "/pair") ? "font-medium" : "hover:bg-[var(--surface)]"}`}
+                style={({ isActive }) => ({ color: isActive || (item.to === "/tv" && location.pathname === "/pair") ? "var(--text)" : "var(--text-dim)" })}
                 title={expanded ? (dot ? `${item.label}: ${worstHealthLabel(dot)}` : undefined) : item.label}
                 onPointerEnter={() => prefetchRoute(item.to)}
                 onFocus={() => prefetchRoute(item.to)}

@@ -382,7 +382,7 @@ export function StatsPage() {
                 {busiestMonth?.name && (
                   <>
                     Busiest in{" "}
-                    <Link to={monthHref(busiestMonth.key)} className="font-medium text-accent-text underline-offset-2 hover:underline">
+                    <Link to={monthHref(busiestMonth.key)} className="tap-target font-medium text-accent-text underline-offset-2 hover:underline">
                       {busiestMonth.name}
                     </Link>
                     , with {review.busiestMonthCount.toLocaleString()} watched.
@@ -446,7 +446,7 @@ export function StatsPage() {
                   <Link
                     to={genreHref(g.genre)}
                     aria-label={`${g.genre}, ${g.count} watched this year. Show ${g.genre} in your library`}
-                    className="inline-block rounded-full px-3 py-1.5 text-xs transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+                    className="inline-block rounded-full px-3 py-1.5 text-xs transition-colors hover:bg-[var(--surface)] [@media(pointer:coarse)]:py-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
                     style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text)" }}
                   >
                     {g.genre} <span style={{ color: "var(--text-mute)" }}>{g.count}</span>

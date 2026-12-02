@@ -1,4 +1,4 @@
-import { Check, Heart, Undo2, X } from "lucide-react";
+import { Check, Info, Undo2, X } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 export type ToastAction = { label: string; onAction: () => void };
@@ -168,7 +168,9 @@ function ToastRegion({
           ) : toast.type === "error" ? (
             <X aria-hidden="true" className="h-5 w-5 flex-none text-danger" />
           ) : (
-            <Heart aria-hidden="true" className="h-5 w-5 flex-none text-accent-text" />
+            // A neutral mark: info toasts carry removals and undos too, and a
+            // heart read as "favourited" on "Removed from Watchlist".
+            <Info aria-hidden="true" className="h-5 w-5 flex-none" style={{ color: "var(--text-dim)" }} />
           )}
           <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
             {toast.message}

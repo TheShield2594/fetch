@@ -855,7 +855,9 @@ internal fun <T> SettingsMultiChoiceDialog(
                     pluralStringResource(R.plurals.settings_multi_choice_limit, maxSelections, maxSelections)
                 )
             }
+            // Cancel, Clear, Save, as the text dialog has; Back is Cancel (#900).
             SettingsDialogActionRow {
+                SettingsDialogActionButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
                 SettingsDialogActionButton(
                     text = stringResource(R.string.action_clear),
                     onClick = {

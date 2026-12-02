@@ -4,20 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fetch.tv.R
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.text.input.ImeAction
 import com.fetch.tv.core.streams.ranking.AudioFormat
 import com.fetch.tv.core.streams.ranking.ReleaseSource
 import com.fetch.tv.core.streams.ranking.StreamLanguage
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
-import com.fetch.tv.ui.components.FetchDialog
-import com.fetch.tv.ui.screens.account.InputField
 import com.fetch.tv.core.streams.ranking.StreamResolution
 import com.fetch.tv.core.streams.ranking.VideoCodec
 import com.fetch.tv.data.local.PlayerSettings
@@ -510,26 +503,12 @@ private fun RankingTextListDialog(
     onSave: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var text by remember(values) { mutableStateOf(values.joinToString(", ")) }
-    val submit = { onSave(text.split('\n', ',').map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }) }
-    FetchDialog(
-        onDismiss = onDismiss,
+    SettingsTextDialog(
         title = title,
         subtitle = subtitle,
-        width = 560.dp
-    ) {
-        InputField(
-            value = text,
-            onValueChange = { text = it },
-            placeholder = title,
-            imeAction = ImeAction.Done,
-            onImeAction = submit,
-            modifier = Modifier.fillMaxWidth()
-        )
-        PhoneTypingHint()
-        SettingsDialogActionRow {
-            SettingsDialogActionButton(text = stringResource(R.string.action_clear), onClick = { text = "" })
-            SettingsDialogActionButton(text = stringResource(R.string.action_save), onClick = submit, primary = true)
-        }
-    }
+        placeholder = title,
+        initialValue = values.joinToString(", "),
+        onSave = { text -> onSave(text.split('\n', ',').map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }) },
+        onDismiss = onDismiss
+    )
 }

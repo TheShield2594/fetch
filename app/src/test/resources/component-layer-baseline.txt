@@ -17,8 +17,8 @@ filterrows|BUTTON|2
 player|BUTTON|7
 player|CARD|22
 profile|BUTTON|33
-settings|BUTTON|27
-settings|CARD|27
+settings|BUTTON|15
+settings|CARD|23
 stats|BUTTON|1
 stats|CARD|1
 stream|BUTTON|1

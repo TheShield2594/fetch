@@ -34,6 +34,10 @@ data class FetchSettingsSizes(
     val qrInline: Dp,
     /** A code that is the dialog's content. */
     val qrStandalone: Dp,
+    /** A code that carries a lot of text, such as a diagnostics report, so it needs more room to scan. */
+    val qrDense: Dp,
+    /** The settings text dialog: wide enough for a URL or a key on one line beside the phone code. */
+    val textDialogWidth: Dp,
     /** A long block of text (a licence) read in place, scrolled with Up and Down. */
     val textBlockMaxHeight: Dp,
     /** The widest a row's value runs before it is cut short. */
@@ -80,6 +84,8 @@ object FetchSizes {
             rowMinHeight = 64.dp,
             qrInline = 112.dp,
             qrStandalone = 180.dp,
+            qrDense = 300.dp,
+            textDialogWidth = 700.dp,
             textBlockMaxHeight = 320.dp,
             valueMaxWidth = 260.dp,
             shortListMaxHeight = 260.dp,

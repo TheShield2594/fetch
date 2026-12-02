@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -303,7 +304,7 @@ class EpisodeShuffleTvTest {
     }
 
     @Test
-    fun theSameButtonStopsShuffleAndThenOffersShuffleAgain() {
+    fun moreStopsShuffleAndThenOffersShuffleAgain() {
         var settings by mutableStateOf(EpisodeShuffleSettings(true, false))
         var stops = 0
         var opens = 0
@@ -315,19 +316,23 @@ class EpisodeShuffleTvTest {
                     if (settings.enabled) { settings = settings.copy(enabled = false); stops++ } else opens++
                 })
         }
-        compose.onNodeWithText("Stop shuffle").performSemanticsAction(SemanticsActions.RequestFocus) { it() }
-        capture("shuffle-detail-controls")
-        val down = SystemClock.uptimeMillis()
-        instrumentation.sendKeySync(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
-        instrumentation.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 1))
-        instrumentation.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
-        compose.onNodeWithText("Shuffle").assertIsFocused().assertIsDisplayed()
-        compose.runOnIdle { assertEquals(1, stops); assertEquals(0, opens) }
-        capture("shuffle-controls-off")
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_MENU)
-        compose.runOnIdle { assertEquals(1, stops); assertEquals(0, opens) }
+        // Shuffle lives in More, beside Play and Watchlist.
+        compose.onNodeWithContentDescription("More").performSemanticsAction(SemanticsActions.RequestFocus) { it() }
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        compose.runOnIdle { assertEquals(1, opens) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Stop shuffle").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Stop shuffle").assertIsFocused()
+        capture("shuffle-detail-controls")
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.runOnIdle { assertEquals(1, stops); assertEquals(0, opens) }
+        compose.onNodeWithText("Stop shuffle").assertDoesNotExist()
+        // Back on More, which now offers Shuffle again.
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithContentDescription("More").assertIsFocused() }.isSuccess }
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Shuffle").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Shuffle").assertIsFocused().assertIsDisplayed()
+        capture("shuffle-controls-off")
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.runOnIdle { assertEquals(1, stops); assertEquals(1, opens) }
     }
 
     @Test

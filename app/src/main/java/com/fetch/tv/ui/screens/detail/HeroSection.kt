@@ -473,7 +473,12 @@ fun HeroContentSection(
                                     } else {
                                         null
                                     },
-                                    onShuffle = { moreOpen = false; onRandomEpisodeClick() }
+                                    // Stopping leaves focus on More; starting opens Shuffle's
+                                    // own overlay, which takes focus and hands it back.
+                                    onShuffle = {
+                                        if (episodeShuffle.enabled) close() else moreOpen = false
+                                        onRandomEpisodeClick()
+                                    }
                                 )
                             }
                         }

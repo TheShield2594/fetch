@@ -435,6 +435,7 @@
     <string name="custom_theme_subtitle">Choose three colors for your theme. Select a color to edit it.</string>
     <string name="custom_theme_solid_title">Your custom color</string>
     <string name="custom_theme_solid_subtitle">Choose a color for your theme.</string>
+    <string name="custom_theme_discard_message">Your changes to the custom theme haven’t been saved.</string>
     <string name="custom_theme_mode_gradient">Gradient</string>
     <string name="custom_theme_mode_solid">Single color</string>
     <string name="custom_theme_color_number">Color %1$d</string>

@@ -473,7 +473,7 @@ export function DetailPanel({
             * fetch for themselves: two copies of the lists control would be two
             * requests and two sets of state that disagree after the first tap.
             */}
-          <div className="flex flex-col gap-6 px-5 pb-10 sm:px-8 lg:mx-auto lg:grid lg:max-w-[86rem] lg:grid-cols-[13rem_minmax(0,1fr)_minmax(0,24rem)] lg:gap-x-10 lg:gap-y-0 lg:px-12 lg:pb-16 lg:pt-[14rem]">
+          <div className={`flex flex-col gap-6 px-5 pb-10 sm:px-8 lg:mx-auto lg:grid lg:max-w-[86rem] lg:grid-cols-[13rem_minmax(0,1fr)_minmax(0,24rem)] lg:gap-x-10 lg:gap-y-0 lg:px-12 lg:pb-16 ${heroArt ? "lg:pt-[14rem]" : "lg:pt-24"}`}>
           {/*
             * The hero.
             *

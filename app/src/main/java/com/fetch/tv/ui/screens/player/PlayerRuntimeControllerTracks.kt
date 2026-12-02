@@ -619,8 +619,11 @@ private fun PlayerRuntimeController.findStrictMatchingTrackIndex(
                     rememberedLanguageMatches(track.language, target.language) &&
                     (targetName.isNullOrBlank() || normalizeTrackMatchValue(track.name) == targetName ||
                             normalizeTrackMatchValue(track.name)?.contains(targetName) == true ||
-                            // Saved before #774 with the codec suffix ("English (AAC 5.1)"), now "English".
-                            normalizeTrackMatchValue(track.name)?.let { targetName.startsWith(it) } == true)
+                            // Saved before #774 with the codec suffix ("English (AAC 5.1)" or
+                            // "und (AAC 5.1)"), now "English".
+                            normalizeTrackMatchValue(track.name)?.let {
+                                TrackLabels.legacySavedNameMatches(targetName, it, normalizeTrackMatchValue(track.language))
+                            } == true)
         }
     } else {
         -1

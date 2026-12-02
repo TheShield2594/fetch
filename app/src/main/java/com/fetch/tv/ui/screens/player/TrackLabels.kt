@@ -56,4 +56,21 @@ internal object TrackLabels {
                 else -> 0
             }
         }
+
+    private val LEGACY_SUFFIX = Regex("""\s*\([^()]*\)\s*$""")
+
+    /**
+     * Whether a track name saved before #774, when names carried the codec and layout
+     * ("English (AAC 5.1)", or "und (AAC 5.1)" for a track mpv had no language for), still names
+     * [currentName]: its base is the current name, "und", or the track's language code or name.
+     * Inputs are lowercase, as the track matcher normalises them.
+     */
+    fun legacySavedNameMatches(savedName: String, currentName: String, language: String?): Boolean {
+        if (!LEGACY_SUFFIX.containsMatchIn(savedName)) return false
+        val base = savedName.replace(LEGACY_SUFFIX, "").trim()
+        if (base.isEmpty()) return false
+        return base == currentName ||
+            base == "und" ||
+            (!language.isNullOrBlank() && (base == language.lowercase() || base == languageName(language)?.lowercase()))
+    }
 }

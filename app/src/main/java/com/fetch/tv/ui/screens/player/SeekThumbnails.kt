@@ -226,7 +226,9 @@ internal class SeekThumbnails(private val context: Context) {
                 .getOrNull()
         }
         if (bitmap == null) {
-            if (++consecutiveFailures >= SeekThumbnailPolicy.MAX_CONSECUTIVE_FAILURES) giveUp(request.url)
+            // A server index paces its own retries (DownloadRetryGate): a miss there, often just a
+            // download waiting out its cooldown, mustn't give up on the stream before the retry.
+            if (server == null && ++consecutiveFailures >= SeekThumbnailPolicy.MAX_CONSECUTIVE_FAILURES) giveUp(request.url)
             return
         }
         consecutiveFailures = 0

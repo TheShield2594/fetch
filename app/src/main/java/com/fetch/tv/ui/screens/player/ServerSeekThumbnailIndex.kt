@@ -18,9 +18,13 @@ internal interface ServerSeekThumbnailIndex {
     fun frameAt(positionMs: Long): ServerThumbnail?
 
     companion object {
-        fun create(source: ServerSeekThumbnails, http: OkHttpClient): ServerSeekThumbnailIndex = when (source) {
-            is ServerSeekThumbnails.Tiles -> TrickplayTileIndex(source, http)
-            is ServerSeekThumbnails.Bif -> BifFileIndex(source, http)
+        fun create(
+            source: ServerSeekThumbnails,
+            http: OkHttpClient,
+            retries: () -> DownloadRetryGate = { DownloadRetryGate() }
+        ): ServerSeekThumbnailIndex = when (source) {
+            is ServerSeekThumbnails.Tiles -> TrickplayTileIndex(source, http, retries())
+            is ServerSeekThumbnails.Bif -> BifFileIndex(source, http, retries())
         }
     }
 }
@@ -75,11 +79,11 @@ internal object TrickplayLayout {
 
 private class TrickplayTileIndex(
     private val layout: ServerSeekThumbnails.Tiles,
-    private val http: OkHttpClient
+    private val http: OkHttpClient,
+    private val retries: DownloadRetryGate
 ) : ServerSeekThumbnailIndex {
     // A tile holds up to 100 thumbnails: a few cover most scrubbing.
     private val tiles = LruCache<Int, Bitmap>(3)
-    private val retries = DownloadRetryGate()
 
     override fun frameAt(positionMs: Long): ServerThumbnail? {
         val spot = TrickplayLayout.locate(layout, positionMs) ?: return null
@@ -166,10 +170,10 @@ internal class BifIndex private constructor(
 
 private class BifFileIndex(
     private val source: ServerSeekThumbnails.Bif,
-    private val http: OkHttpClient
+    private val http: OkHttpClient,
+    private val retries: DownloadRetryGate
 ) : ServerSeekThumbnailIndex {
     private var index: BifIndex? = null
-    private val retries = DownloadRetryGate()
 
     override fun frameAt(positionMs: Long): ServerThumbnail? {
         val bif = index ?: run {

@@ -24,21 +24,18 @@ import { useCachedState } from "../hooks/useCachedState";
 import { allFresh, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { useListMembership } from "../hooks/useListMembership";
-import { useMarkNextEpisode } from "../hooks/useMarkNextEpisode";
 import { SectionHeader } from "../components/SectionHeader";
 import { SectionError } from "../components/SectionError";
 import { LoadErrorBanner } from "../components/LoadErrorBanner";
 import { useDiscoverSection } from "../hooks/useDiscoverSection";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
-import { UpNextCard, type UpNextItem } from "../components/UpNextCard";
 import { DiscoverFeature } from "../components/discover/DiscoverFeature";
 import { DiscoverRail } from "../components/discover/DiscoverRail";
 import type { DiscoveryCardState, DiscoveryItem } from "../components/discover/DiscoveryCard";
 import { NowPlayingList } from "../components/discover/NowPlayingList";
 import { NowWatchingHero } from "../components/discover/NowWatchingHero";
 import { UpcomingTimeline } from "../components/discover/UpcomingTimeline";
-import { shelfEntryFromSeriesProgress } from "./shelf";
 import { agendaWindow } from "../utils/calendarDate";
 
 /*
@@ -50,10 +47,9 @@ import { agendaWindow } from "../utils/calendarDate";
  * that meant something else on the Shelf, with a different progress bar and a
  * different kind of feedback for the same tap.
  *
- * "What's mine and what's next" belongs to the Shelf. Discover keeps one small
- * strip of it, drawn with the Shelf's own card, ruler and toast, and gives the
- * rest of the page to a lead title the viewer hasn't seen and rails that each
- * say why they are there.
+ * "What's mine and what's next" belongs to the Shelf, whose Up next is the one
+ * place to pick something up. Discover gives the page to a lead title the
+ * viewer hasn't seen and rails that each say why they are there.
  */
 
 /** What `GET /recommendations/ai` answers with. */
@@ -65,8 +61,6 @@ type Watchlist = { list: Pick<CatalogList, "id" | "name"> | null; items: Trendin
 /** "Because you watched X": the title the rail is seeded from, and its neighbours. */
 type BecauseYouWatched = { seed: { imdbId: string; type: MediaType; name: string } | null; metas: TrendingMeta[] };
 
-/** How many in-progress shows the pick-up strip holds. The rest are on the Shelf. */
-const PICK_UP_LIMIT = 3;
 
 const fromListItem = (item: ListItemWithMeta): TrendingMeta => ({
   id: item.imdbId,
@@ -120,7 +114,6 @@ export function DiscoverPage() {
   // come back as the lead or in a trending rail.
   const [watchedTitles, setWatchedTitles] = useCachedState<string[]>("dash:watched-titles", []);
 
-  const [loading, setLoading] = useState(!progressMeta.hadCachedValue && !historyMeta.hadCachedValue);
   const [error, setError] = useState<string | null>(null);
 
   const [trendingNeedsTmdb, setTrendingNeedsTmdb] = useState(false);
@@ -293,8 +286,6 @@ export function DiscoverPage() {
     } catch (err) {
       if (signal?.aborted) return;
       setError(loadErrorMessage(err, "Discover"));
-    } finally {
-      if (!signal?.aborted) setLoading(false);
     }
   }, [setProgress, setHistory, setWatchedTitles, setActiveCheckin, setNowPlaying]);
 
@@ -310,12 +301,6 @@ export function DiscoverPage() {
       setProgress(progressRes ?? []);
     } catch { /* keep showing the last known list */ }
   }, [setProgress]);
-
-  // The same mark, toast and Undo as the Shelf's Up next.
-  const { markNext, isMarking, markDialog } = useMarkNextEpisode(refreshProgress, {
-    canCheckIn: !activeCheckin,
-    onCheckedIn: setActiveCheckin,
-  });
 
   // The panel can mark episodes watched and change lists, which moves the rows
   // on this page.
@@ -447,7 +432,6 @@ export function DiscoverPage() {
   }, [profileId, seedId, becauseSeedId, loadBecause, loadBecauseIfStale]);
 
   useEffect(() => {
-    // Fresh means cached, so `loading` already started false.
     if (allFresh(MAIN_LOAD_KEYS)) return;
     const controller = new AbortController();
     void load(controller.signal);
@@ -465,7 +449,6 @@ export function DiscoverPage() {
 
   const retryLoad = () => {
     setError(null);
-    if (!hasContent) setLoading(true);
     void load();
   };
 
@@ -615,20 +598,6 @@ export function DiscoverPage() {
     };
   };
 
-  const pickUp: UpNextItem[] = progress.slice(0, PICK_UP_LIMIT).map((s) => {
-    const entry = shelfEntryFromSeriesProgress(s, activeCheckin);
-    return {
-      key: entry.key,
-      entry,
-      action: {
-        icon: "play",
-        label: `Mark S${s.nextSeason}:E${s.nextEpisode} of ${s.name} watched`,
-        onClick: () => markNext(s),
-        busy: isMarking(s.imdbId),
-      },
-    };
-  });
-
   const watchlistRail = watchlist.items.filter((i) => !seen.has(i.id));
   const becauseRail = because.value.seed?.imdbId === seedId ? unseen(because.value.metas) : [];
   const trendingFailed = trendingMovies.failed && trendingSeries.failed;
@@ -702,31 +671,10 @@ export function DiscoverPage() {
         />
       ) : null}
 
-      {/* ── Yours, briefly: what's playing, and where you left off ── */}
+      {/* ── Yours, briefly: what's playing now. Where you left off is the
+          Shelf's Up next, and only the Shelf's. ── */}
       {activeCheckin && <NowWatchingHero checkin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} />}
       <NowPlayingList sessions={nowPlaying} />
-      {!loading && pickUp.length > 0 && (
-        <section aria-labelledby="discover-pick-up">
-          <div className="mb-3 flex items-end justify-between gap-4">
-            <h2 id="discover-pick-up" className="text-[1.0625rem] font-bold" style={{ color: "var(--text)" }}>
-              Pick up where you left off
-            </h2>
-            {seeAll("/", "Your Shelf")}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {pickUp.map((item, index) => (
-              <UpNextCard
-                key={item.key}
-                item={item}
-                lead={false}
-                eager={index < 3}
-                className="w-full"
-                onOpen={() => item.entry.item && openTitle(item.entry.item)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* ── Rails, each with its reason ── */}
       {!trendingNeedsTmdb && (
@@ -838,7 +786,6 @@ export function DiscoverPage() {
         onSelect={(i) => openMeta({ ...i, type: "series" })}
         cardState={(i) => cardState({ ...i, type: "series" })}
       />
-      {markDialog}
     </PageFrame>
   );
 }

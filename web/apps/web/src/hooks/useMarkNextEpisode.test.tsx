@@ -1,20 +1,22 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router";
 import type { SeriesProgress } from "../api";
-import { ToastProvider } from "../hooks/useToast";
+import { ToastProvider } from "./useToast";
 import { resetDataCacheForTests } from "../utils/dataCache";
-import { DiscoverPage } from "./DiscoverPage";
+import { useMarkNextEpisode } from "./useMarkNextEpisode";
 
 /*
- * "Mark the next episode" on Discover's pick-up strip (#511).
+ * "Mark the next episode", as Up next's cards do it (#511).
  *
- * It is the Shelf's action, with the Shelf's feedback: a toast naming the
- * episode, with an Undo that takes it back off — not a button that holds
- * "Marked" for 1.2 seconds and reloads behind a timer of its own. And it still
- * must not refetch for a page that has gone, whose answer would land in the
- * cache under whichever profile is current by then.
+ * A toast naming the episode, with an Undo that takes it back off — not a
+ * button that holds "Marked" for 1.2 seconds and reloads behind a timer of its
+ * own. And it must not refetch for a page that has gone, whose answer would
+ * land in the cache under whichever profile is current by then.
+ *
+ * These ran against Discover's pick-up strip until that strip went (Up next
+ * is the Shelf's alone). The harness below is that strip's wiring: a card's
+ * button, the hook's dialog, and a refetch of the progress on a change.
  */
 
 vi.mock("../api", async (importOriginal) => {
@@ -41,19 +43,6 @@ vi.mock("../api", async (importOriginal) => {
   };
 });
 
-vi.mock("../components/MediaDetailPanel", () => ({
-  DetailPanel: () => null,
-  useDetailPanel: () => ({
-    selectedItem: null,
-    setSelectedItem: vi.fn(),
-    panelHistory: [],
-    setPanelHistory: vi.fn(),
-    panelHistoryLoading: false,
-    detail: null,
-    detailLoading: false,
-  }),
-}));
-
 const { api, runtimeConfig } = await import("../api");
 const getSeriesProgress = vi.mocked(api.getSeriesProgress);
 const markNextEpisodeWatched = vi.mocked(api.markNextEpisodeWatched);
@@ -67,13 +56,28 @@ const severance: SeriesProgress = {
   nextEpisode: 4,
 };
 
+function Harness() {
+  const refetch = () => api.getSeriesProgress();
+  const { markNext, isMarking, markDialog } = useMarkNextEpisode(refetch, { canCheckIn: true, onCheckedIn: () => {} });
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => markNext(severance)}
+        disabled={isMarking(severance.imdbId)}
+      >
+        Mark S1:E4 of Severance watched
+      </button>
+      {markDialog}
+    </>
+  );
+}
+
 const renderDiscover = () =>
   render(
-    <MemoryRouter>
-      <ToastProvider>
-        <DiscoverPage />
-      </ToastProvider>
-    </MemoryRouter>
+    <ToastProvider>
+      <Harness />
+    </ToastProvider>
   );
 
 beforeEach(() => {
@@ -97,22 +101,7 @@ const markNow = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole("button", { name: "Just now" }));
 };
 
-describe("Discover's pick-up strip", () => {
-  it("draws an in-progress show with the Shelf's ruler: a tick per episode of the season", async () => {
-    getSeriesProgress.mockResolvedValue([
-      { ...severance, seasonWatchedEpisodes: 3, seasonTotalEpisodes: 9 },
-    ]);
-    renderDiscover();
-
-    expect(await screen.findByText("Pick up where you left off")).toBeInTheDocument();
-    expect(
-      await screen.findByRole("progressbar", { name: "Season 1: 3 of 9 episodes watched" })
-    ).toBeInTheDocument();
-    // No section on Discover reuses the Shelf's in-progress names.
-    expect(screen.queryByText("Continue Watching")).toBeNull();
-    expect(screen.queryByText("Up next")).toBeNull();
-  });
-
+describe("useMarkNextEpisode", () => {
   it("asks when it was watched before marking anything", async () => {
     const user = userEvent.setup();
     renderDiscover();

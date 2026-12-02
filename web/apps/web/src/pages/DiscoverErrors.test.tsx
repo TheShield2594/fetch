@@ -70,7 +70,9 @@ beforeEach(() => {
   vi.mocked(api.getWatchHistory).mockResolvedValue([]);
   vi.mocked(api.getCheckin).mockResolvedValue({ checkin: null } as never);
   vi.mocked(api.getNowPlaying).mockResolvedValue({ sessions: [] } as never);
-  getTrending.mockResolvedValue({ metas: [] } as never);
+  // Something for the page to draw: in-progress shows are the Shelf's, so the
+  // lead is how these cases see that Discover rendered.
+  getTrending.mockImplementation(async (type) => ({ metas: type === "movie" ? [meta("Arrival")] : [] }) as never);
   vi.mocked(api.getCalendar).mockResolvedValue({ calendar: [] } as never);
   vi.mocked(api.getAiConfig).mockResolvedValue({ configured: false, lastGeneratedAt: null } as never);
   vi.mocked(api.getAiRecommendations).mockResolvedValue({ metas: [] } as never);
@@ -80,7 +82,7 @@ describe("Discover when the core load fails", () => {
   it("keeps cached sections on screen and shows a banner instead of replacing the page", async () => {
     // A first visit fills the cache.
     const first = render(discover());
-    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
     first.unmount();
 
     // Past the freshness window, so the return visit asks again (#976) —
@@ -95,7 +97,7 @@ describe("Discover when the core load fails", () => {
       await screen.findByText("Slow down — too many requests in a short time. Try again in a moment.")
     ).toBeInTheDocument();
     clock.mockRestore();
-    expect(screen.getAllByText("Severance")).not.toHaveLength(0);
+    expect(screen.getAllByText("Arrival")).not.toHaveLength(0);
     expect(screen.queryByText("Unable to connect to the API")).toBeNull();
   });
 
@@ -109,7 +111,7 @@ describe("Discover when the core load fails", () => {
 
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
     expect(screen.queryByText("Couldn't load Discover. Try again in a moment.")).toBeNull();
   });
 });
@@ -169,7 +171,7 @@ describe("Discover's trending rail", () => {
 describe("Discover on a return visit", () => {
   it("asks for nothing it read moments ago", async () => {
     const first = render(discover());
-    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
     await waitFor(() => expect(api.getAiConfig).toHaveBeenCalled());
     await waitFor(() => expect(api.getCalendar).toHaveBeenCalled());
     first.unmount();
@@ -187,7 +189,7 @@ describe("Discover on a return visit", () => {
     const before = mocks.map((fn) => fn.mock.calls.length);
 
     render(discover());
-    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
     expect(mocks.map((fn) => fn.mock.calls.length)).toEqual(before);
   });
 });

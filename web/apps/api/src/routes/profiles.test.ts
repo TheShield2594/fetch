@@ -1078,6 +1078,26 @@ describe("profiles routes", () => {
       expect(response.statusCode).toBe(200);
     });
 
+    // #1157: the website sends only what changed, so a rename is judged as a
+    // rename, and leaves the limits as they stand.
+    it("lets a kids profile rename itself with a body that leaves the limits out", async () => {
+      household(null);
+      const app = await buildApp(SESSION);
+
+      const asKid = { "x-profile-id": KIDS_ID, "x-profile-token": mintProfileToken(KIDS_ID, null) };
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/profiles/${KIDS_ID}`,
+        headers: asKid,
+        payload: { name: "Sam", avatarId: "fetch:fox" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const written = prismaMock.profile.update.mock.calls[0]?.[0] as { data: Record<string, unknown> };
+      expect(written.data).toEqual({ name: "Sam", avatarId: "fetch:fox" });
+      expect(response.json().profile.parental).toMatchObject({ isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE" });
+    });
+
     it("lets a parent's profile lift the limits", async () => {
       household(null);
       const app = await buildApp(SESSION);

@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -276,7 +277,7 @@ class FetchWebsiteSyncTest {
             }
         }
         val website = paired(fake)
-        assertTrue(website.sync.pushSharedSettings(1, RemoteSharedSettings(showPosterLabels = false)))
+        assertNotNull(website.sync.pushSharedSettings(1, RemoteSharedSettings(showPosterLabels = false)))
         val puts = fake.sent.filter { it.request.method == "PUT" }
         assertEquals(listOf("\"3\"", "\"4\""), puts.map { it.request.header("If-Match") })
         val features = json(puts.last().body)["settings"]!!.jsonObject["features"]!!.jsonObject
@@ -297,9 +298,42 @@ class FetchWebsiteSyncTest {
         val website = paired(fake)
         website.sync.profiles()
         // Locked, and a slot with no website profile: a pending change must stay pending.
-        assertFalse(website.sync.pushSharedSettings(2, RemoteSharedSettings(showPosterLabels = false)))
-        assertFalse(website.sync.pushSharedSettings(9, RemoteSharedSettings(showPosterLabels = false)))
+        assertNull(website.sync.pushSharedSettings(2, RemoteSharedSettings(showPosterLabels = false)))
+        assertNull(website.sync.pushSharedSettings(9, RemoteSharedSettings(showPosterLabels = false)))
         assertTrue(fake.sent.none { it.request.method == "PUT" })
+    }
+
+    @Test
+    fun `a settings push keeps what the website changed since the last sync`() = runBlocking {
+        val rules = com.fetch.tv.core.streams.ranking.StreamRankingRules()
+        val synced = RemoteSharedSettings(theme = "DARK", rankingRules = rules)
+        val base = com.fetch.desktop.sync.SyncSettingsBlob.sharedSlice(com.fetch.desktop.sync.SyncSettingsBlob.withSharedSettings(null, synced))
+        // Since then the website changed the ranking rules and the theme.
+        val websiteRules = rules.copy(preferHdr = false)
+        val stored = com.fetch.desktop.sync.SyncSettingsBlob.withSharedSettings(null, synced.copy(theme = "OCEAN", rankingRules = websiteRules))
+        val fake = FakeHttp { request ->
+            when (request.url.encodedPath) {
+                "/devices/me/profiles" -> 200 to profilesJson
+                "/profiles/p-main/settings/tv" -> if (request.method == "GET") 200 to """{"settings":$stored,"version":3}""" else 200 to """{"settings":{},"version":4}"""
+                else -> 404 to "{}"
+            }
+        }
+        val sync = paired(fake).sync
+        val asked = mutableListOf<String>()
+
+        // Nothing changed here: nothing is sent.
+        val unchanged = sync.pushSharedSettings(1, synced) { id -> asked += id; base }!!
+        assertEquals(listOf("p-main"), asked)
+        assertEquals("p-main", unchanged.profileId)
+        assertTrue(fake.sent.none { it.request.method == "PUT" })
+
+        // Only the poster labels changed here: they go, the website's theme and rules stay.
+        val result = sync.pushSharedSettings(1, synced.copy(showPosterLabels = false)) { base }!!
+        val sent = com.fetch.desktop.sync.SyncSettingsBlob.sharedSettings(json(fake.sent.single { it.request.method == "PUT" }.body)["settings"]!!.jsonObject)
+        assertEquals("OCEAN", sent.theme)
+        assertEquals(websiteRules, sent.rankingRules)
+        assertEquals(false, sent.showPosterLabels)
+        assertEquals(false, com.fetch.desktop.sync.SyncSettingsBlob.sharedSettings(result.base).showPosterLabels)
     }
 
     // --- API keys ---

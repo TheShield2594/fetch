@@ -86,6 +86,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -631,7 +632,7 @@ class AppState(
                     .changedFrom(com.fetch.desktop.sync.RemoteStreamBadges.from(from))
                 // A push that threw or wrote nothing (a locked profile) leaves the change pending.
                 val pushed = diff == null || runCatching {
-                    web.pushSharedSettings(profile.id, com.fetch.desktop.sync.RemoteSharedSettings(streamBadges = diff))
+                    pushWebsiteSettings(web, com.fetch.desktop.sync.RemoteSharedSettings(streamBadges = diff))
                 }.getOrDefault(false)
                 // Only what was sent is acknowledged; an edit made during the push stays pending.
                 if (pushed) badgesBeforePush = if (badges.settings == now) null else now
@@ -736,12 +737,14 @@ class AppState(
         val remote = web.settings(profile.id) ?: return
         if (remote.version == 0) {
             // Under the badge lock, with the badges read inside it: a debounced badge push can't
-            // land before this and be overwritten by an older copy.
+            // land before this and be overwritten by an older copy. Nothing there to keep: all of
+            // ours goes, whatever an earlier sync left as the base.
             badgesPushMutex.withLock {
                 val sent = badges.settings
-                val written = web.pushSharedSettings(
-                    profile.id,
-                    settings.toRemoteSharedSettings().copy(streamBadges = com.fetch.desktop.sync.RemoteStreamBadges.from(sent))
+                val written = pushWebsiteSettings(
+                    web,
+                    settings.toRemoteSharedSettings().copy(streamBadges = com.fetch.desktop.sync.RemoteStreamBadges.from(sent)),
+                    replace = true,
                 )
                 if (written && badges.settings == sent) badgesBeforePush = null
             }
@@ -759,6 +762,46 @@ class AppState(
         } finally {
             applyingFromServer = false
         }
+        // What was just taken in is what the next push compares this computer's settings with.
+        val scope = web.profileId(profile.id)?.let(::settingsBaseScope) ?: return
+        settingsBaseMutex.withLock {
+            saveSettingsBase(settingsBase, scope, com.fetch.desktop.sync.SyncSettingsBlob.sharedSlice(remote.settings))
+        }
+    }
+
+    /**
+     * What the last settings sync with the website agreed on, so a push sends only what changed
+     * here and keeps what the website or a TV changed meanwhile (#1187).
+     */
+    private val settingsBase = com.fetch.desktop.sync.SharedSettingsBaseStore(File(profileDir(profile), SETTINGS_BASE_FILE))
+    private val settingsBaseMutex = kotlinx.coroutines.sync.Mutex()
+
+    private fun settingsBaseScope(websiteProfileId: String): String? =
+        website?.session?.serverUrl?.let { com.fetch.desktop.sync.ProviderKeyBaseStore.scope(it, websiteProfileId) }
+
+    /** Best effort: without it, the next push compares with an older base, or writes as before. */
+    private fun saveSettingsBase(store: com.fetch.desktop.sync.SharedSettingsBaseStore, scope: String, base: JsonObject) {
+        try {
+            store.save(scope, base)
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Pushes [shared] to this profile's blob on the website, merged against the last sync's base,
+     * then keeps the base the push leaves. With [replace], [shared] is written whole, base or not.
+     * False when nothing was written (no website profile, or a locked one).
+     */
+    private suspend fun pushWebsiteSettings(
+        web: com.fetch.desktop.website.FetchWebsiteSync,
+        shared: com.fetch.desktop.sync.RemoteSharedSettings,
+        replace: Boolean = false,
+    ): Boolean = settingsBaseMutex.withLock {
+        val result = web.pushSharedSettings(profile.id, shared) { id ->
+            if (replace) null else settingsBaseScope(id)?.let(settingsBase::load)
+        } ?: return false
+        settingsBaseScope(result.profileId)?.let { saveSettingsBase(settingsBase, it, result.base) }
+        true
     }
 
     fun start() {
@@ -1024,7 +1067,7 @@ class AppState(
             settingsBeforePush = null
             val keysChanged = com.fetch.desktop.sync.ProviderKeySync.keysOf(settings) != com.fetch.desktop.sync.ProviderKeySync.keysOf(from)
             settings.toRemoteSharedSettings().changedFrom(from.toRemoteSharedSettings())?.let { diff ->
-                runCatching { web.pushSharedSettings(profile.id, diff) }
+                runCatching { pushWebsiteSettings(web, diff) }
             }
             // A key typed or cleared here goes to the website for the profile's other devices.
             if (keysChanged) {
@@ -1061,7 +1104,14 @@ class AppState(
         scope.launch {
             try {
                 val from = if (source.id == profile.id) settings else settingsFile(profileDir(source)).load().migrated()
-                web.pushSharedSettings(target.id, from.toRemoteSharedSettings())
+                // Written whole: the copy replaces [target]'s settings there as it did here.
+                settingsBaseMutex.withLock {
+                    val result = web.pushSharedSettings(target.id, from.toRemoteSharedSettings()) ?: return@launch
+                    val store = if (target.id == profile.id) settingsBase else {
+                        com.fetch.desktop.sync.SharedSettingsBaseStore(File(profileDir(target), SETTINGS_BASE_FILE))
+                    }
+                    settingsBaseScope(result.profileId)?.let { saveSettingsBase(store, it, result.base) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -3383,6 +3433,8 @@ class AppState(
         const val FILTER_ROW_PAGE = 40
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L
         const val UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000L
+        /** In each profile's folder, beside `synced-keys.json`. */
+        const val SETTINGS_BASE_FILE = "synced-settings.json"
     }
 }
 

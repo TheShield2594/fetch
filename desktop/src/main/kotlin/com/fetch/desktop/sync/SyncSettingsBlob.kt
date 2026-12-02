@@ -3,6 +3,7 @@ package com.fetch.desktop.sync
 import com.fetch.tv.core.parental.CertificationLevel
 import com.fetch.tv.core.streams.StreamBadgeRules
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
+import com.fetch.tv.core.util.JsonThreeWayMerge
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -13,6 +14,9 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+
+/** One blob entry to write, as (feature, key, typed value); a null value removes the key. */
+private typealias Edit = Triple<String, String, JsonObject?>
 
 /**
  * Reads and edits the TV app's profile settings blob (`ProfileSettingsSyncService` there):
@@ -141,8 +145,115 @@ object SyncSettingsBlob {
     }
 
     /** [blob] (or a new one) with every non-null field of [settings] set, and everything else kept. */
-    fun withSharedSettings(blob: JsonObject?, settings: RemoteSharedSettings): JsonObject {
-        val edits = mutableListOf<Triple<String, String, JsonObject>>()
+    fun withSharedSettings(blob: JsonObject?, settings: RemoteSharedSettings): JsonObject = withEntries(blob, edits(settings))
+
+    /**
+     * The shared settings [blob] holds, as this computer would write them: what a sync agreed on,
+     * kept as the base of the next push ([mergeSharedSettings]). Read and written back through
+     * [RemoteSharedSettings], so a value the desktop holds unchanged compares equal to it.
+     */
+    fun sharedSlice(blob: JsonObject?): JsonObject = withSharedSettings(null, sharedSettings(blob))
+
+    /** What a push writes ([blob]), the base to keep for the next one ([base]), and whether it wrote anything. */
+    data class SharedSettingsMerge(val blob: JsonObject, val base: JsonObject, val changed: Boolean)
+
+    /**
+     * [remote] with this computer's shared settings merged in against [base], what the last sync
+     * with that website profile agreed on ([sharedSlice]), as the TV's `mergeSettings` does:
+     *
+     * - A key this computer holds as [base] has it wasn't changed here, so [remote]'s value stays,
+     *   whatever a website or TV set meanwhile (#1187).
+     * - A key changed here is written, except `stream_ranking_rules` and `stream_badge_rules` when
+     *   [remote] changed them too: then the two documents are merged field by field
+     *   ([JsonThreeWayMerge]), so a ranking or badge edit made on the website isn't lost to one
+     *   made here. Badge rules left with no packs, here or by the merge, are no key at all.
+     * - With no base yet (a first push from this computer to that profile, e.g. right after an
+     *   update, before the first pull has recorded one), every non-null field is written whole,
+     *   as before: the fields given are the ones that changed here, or a whole profile meant to
+     *   replace the website's (an empty blob, or "Copy settings").
+     *
+     * The base kept afterwards holds, for each key written, the value this computer has, so the
+     * next push sees it as unchanged here and keeps what the website then holds (a merged ranking
+     * document included); keys left to [remote] keep their old base until the next pull.
+     */
+    fun mergeSharedSettings(remote: JsonObject?, settings: RemoteSharedSettings, base: JsonObject?): SharedSettingsMerge {
+        val local = edits(settings)
+        if (base == null) {
+            return SharedSettingsMerge(withEntries(remote, local), withEntries(null, local), changed = local.isNotEmpty())
+        }
+        val baseFeatures = base[FEATURES] as? JsonObject
+        val remoteFeatures = remote?.get(FEATURES) as? JsonObject
+        val writes = mutableListOf<Edit>()
+        val agreed = mutableListOf<Edit>()
+        local.forEach { edit ->
+            val (feature, key, value) = edit
+            val baseEntry = entry(baseFeatures, feature, key)
+            if (value == baseEntry) return@forEach
+            val remoteEntry = entry(remoteFeatures, feature, key)
+            val written = if (value != null && (feature to key) in JSON_DOCUMENT_KEYS && remoteEntry != null && remoteEntry != baseEntry) {
+                val merged = mergeJsonDocument(baseEntry, value, remoteEntry)
+                if (merged == null) value else normalizedDocument(feature, key, merged)
+            } else {
+                value
+            }
+            // Nothing to remove when the website has no such key either.
+            if (written == null && remoteEntry == null) {
+                agreed += edit
+                return@forEach
+            }
+            writes += Triple(feature, key, written)
+            agreed += edit
+        }
+        return SharedSettingsMerge(withEntries(remote, writes), withEntries(base, agreed), changed = writes.isNotEmpty())
+    }
+
+    /**
+     * Shared settings whose value is a whole JSON document in a string, merged field by field
+     * when both sides changed them, as the TV does.
+     */
+    private val JSON_DOCUMENT_KEYS = setOf(PLAYER to "stream_ranking_rules", STREAM_BADGES to BADGE_RULES_KEY)
+
+    /**
+     * A merged document as it is stored: badge rules the merge left with no packs mean no key at
+     * all, as on TV; anything else is kept as merged.
+     */
+    private fun normalizedDocument(feature: String, key: String, merged: JsonObject): JsonObject? {
+        if (feature != STREAM_BADGES || key != BADGE_RULES_KEY) return merged
+        val raw = (merged["value"] as? JsonPrimitive)?.contentOrNull ?: return merged
+        val rules = runCatching { badgeJson.decodeFromString(StreamBadgeRules.serializer(), raw) }.getOrNull() ?: return merged
+        return merged.takeIf { rules.normalized().hasImport }
+    }
+
+    private fun entry(features: JsonObject?, feature: String, key: String): JsonObject? =
+        (features?.get(feature) as? JsonObject)?.get(key) as? JsonObject
+
+    /**
+     * [local] and [remote] (`{"type":"string","value":"<json>"}`) merged against [base], which may
+     * be absent; null when either isn't a JSON object in a string, so the caller writes [local].
+     * The TV's `FetchWebsiteTvMappings.mergeJsonDocument`.
+     */
+    private fun mergeJsonDocument(base: JsonObject?, local: JsonObject, remote: JsonObject): JsonObject? {
+        fun document(entry: JsonObject): JsonObject? {
+            if ((entry["type"] as? JsonPrimitive)?.contentOrNull != "string") return null
+            val raw = (entry["value"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+            return runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+        }
+        val localDocument = document(local) ?: return null
+        val remoteDocument = document(remote) ?: return null
+        val baseDocument = if (base == null) null else document(base) ?: return null
+        val merged = JsonThreeWayMerge.merge(baseDocument, localDocument, remoteDocument) ?: return null
+        return buildJsonObject {
+            local.forEach { (key, value) -> if (key != "value") put(key, value) }
+            put("value", JsonPrimitive(merged.toString()))
+        }
+    }
+
+    /**
+     * The blob entries [settings] sets, as (feature, key, typed value): one per non-null field. A
+     * null value removes the key (badge rules with no packs).
+     */
+    private fun edits(settings: RemoteSharedSettings): List<Edit> {
+        val edits = mutableListOf<Edit>()
         fun set(feature: String, key: String, encoded: JsonObject?) {
             if (encoded != null) edits += Triple(feature, key, encoded)
         }
@@ -180,29 +291,27 @@ object SyncSettingsBlob {
         settings.trackingStrings?.forEach { (key, value) -> if (key in TRACKING_STRINGS) set(TRACKING, key, stringValue(value)) }
         settings.trackingInts?.forEach { (key, value) -> if (key in TRACKING_INTS) set(TRACKING, key, intValue(value)) }
         settings.trackingFlags?.forEach { (key, value) -> if (key in TRACKING_FLAGS) set(TRACKING, key, booleanValue(value)) }
-
-        val removals = mutableListOf<Pair<String, String>>()
         settings.streamBadges?.let { badges ->
-            badges.rules?.normalized()?.let { rules ->
-                // The TV keeps no key at all for "no badge packs".
-                if (rules.hasImport) set(STREAM_BADGES, BADGE_RULES_KEY, stringValue(badgeJson.encodeToString(StreamBadgeRules.serializer(), rules)))
-                else removals += STREAM_BADGES to BADGE_RULES_KEY
-            }
+            badges.rules?.let { rules -> edits += Triple(STREAM_BADGES, BADGE_RULES_KEY, badgeRulesValue(rules)) }
             set(STREAM_BADGES, "show_file_size_badges", badges.showFileSizeBadges?.let(::booleanValue))
             set(STREAM_BADGES, "show_addon_logo", badges.showAddonLogo?.let(::booleanValue))
             set(STREAM_BADGES, "stream_badge_placement", badges.placement?.let(::stringValue))
         }
+        return edits
+    }
 
+    /** The entry for [rules]; null, no key at all, for "no badge packs", as the TV keeps it. */
+    private fun badgeRulesValue(rules: StreamBadgeRules): JsonObject? =
+        rules.normalized().takeIf { it.hasImport }?.let { stringValue(badgeJson.encodeToString(StreamBadgeRules.serializer(), it)) }
+
+    /** [blob] (or a new one) with [edits] set (a null value removes the key), and everything else kept. */
+    private fun withEntries(blob: JsonObject?, edits: List<Edit>): JsonObject {
         val base = blob ?: JsonObject(emptyMap())
         val features = (base[FEATURES] as? JsonObject).orEmpty().toMutableMap()
         edits.groupBy { it.first }.forEach { (feature, entries) ->
             val current = (features[feature] as? JsonObject).orEmpty().toMutableMap()
-            entries.forEach { (_, key, encoded) -> current[key] = encoded }
-            features[feature] = JsonObject(current)
-        }
-        removals.forEach { (feature, key) ->
-            val current = features[feature] as? JsonObject ?: return@forEach
-            features[feature] = JsonObject(current - key)
+            entries.forEach { (_, key, encoded) -> if (encoded != null) current[key] = encoded else current.remove(key) }
+            if (current.isNotEmpty() || feature in features) features[feature] = JsonObject(current)
         }
         return base.with(FEATURES, JsonObject(features))
     }

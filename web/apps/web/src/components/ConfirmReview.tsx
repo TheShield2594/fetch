@@ -82,7 +82,21 @@ export function ConfirmReview({
   }, [triggerName]);
 
   return (
-    <div ref={panelRef} role="alertdialog" aria-label={label} className={className} style={{ borderColor: "var(--border)" }}>
+    <div
+      ref={panelRef}
+      role="alertdialog"
+      aria-label={label}
+      className={className}
+      style={{ borderColor: "var(--border)" }}
+      // Esc backs out, as it does from every other dialog. Scoped to the panel
+      // rather than the page's Escape stack: this is inline, and Esc pressed
+      // elsewhere belongs to whatever is around it.
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || busy) return;
+        e.stopPropagation();
+        onCancel();
+      }}
+    >
       <div className="text-sm" style={{ color: "var(--text)" }}>{message}</div>
       {children}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}

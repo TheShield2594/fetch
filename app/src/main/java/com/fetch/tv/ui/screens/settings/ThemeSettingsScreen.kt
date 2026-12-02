@@ -263,6 +263,15 @@ fun ThemeSettingsContent(
                     }
                 )
             }
+            // The theme and the switches above it; the custom theme's colours, the app icon, the
+            // font and the language are left as they are (#900).
+            if (!essentialMode) {
+                SettingsResetButton(
+                    text = stringResource(R.string.playback_reset_to_default),
+                    confirmTitle = stringResource(R.string.playback_reset_to_default),
+                    onConfirm = { viewModel.onEvent(ThemeSettingsEvent.ResetColorTheme) }
+                )
+            }
         }
 
         if (!essentialMode) SettingsGroupCard(

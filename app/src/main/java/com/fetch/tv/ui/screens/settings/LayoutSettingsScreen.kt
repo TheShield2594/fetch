@@ -23,6 +23,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fetch.tv.R
+import com.fetch.tv.data.local.LayoutResetGroup
 import com.fetch.tv.ui.screens.addon.QrCodeOverlay
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 
@@ -118,6 +119,7 @@ fun LayoutSettingsContent(
                     customPosterConfigureFocusRequester = customPosterConfigureFocusRequester,
                     viewModel = viewModel
                 )
+                LayoutSectionResetButton(section, viewModel)
             }
         }
     }
@@ -204,6 +206,36 @@ private fun LayoutSectionContent(
             configureFocusRequester = streamBadgeConfigureFocusRequester
         )
     }
+}
+
+/** What a Layout sub-page's "Reset to default" puts back (#900); null where the page has its own. */
+internal val LayoutSection.resetGroup: LayoutResetGroup?
+    get() = when (this) {
+        LayoutSection.HOME_LAYOUT -> LayoutResetGroup.HOME_LAYOUT
+        LayoutSection.HOME_CONTENT -> LayoutResetGroup.HOME_CONTENT
+        LayoutSection.SIDEBAR -> LayoutResetGroup.SIDEBAR
+        LayoutSection.CONTINUE_WATCHING -> LayoutResetGroup.CONTINUE_WATCHING
+        LayoutSection.FOCUSED_POSTER -> LayoutResetGroup.FOCUSED_POSTER
+        LayoutSection.DETAIL_PAGE -> LayoutResetGroup.DETAIL_PAGE
+        // Poster card has its own reset, Custom posters its Clear, and Streams a reset of its own
+        // store below.
+        LayoutSection.POSTER_CARD, LayoutSection.CUSTOM_POSTERS, LayoutSection.STREAMS -> null
+    }
+
+/** "Reset to default" at the foot of a Layout sub-page: asks first, then puts back the rows above it. */
+@Composable
+private fun LayoutSectionResetButton(section: LayoutSection, viewModel: LayoutSettingsViewModel) {
+    val group = section.resetGroup
+    val onConfirm: () -> Unit = when {
+        group != null -> { { viewModel.onEvent(LayoutSettingsEvent.ResetToDefaults(group)) } }
+        section == LayoutSection.STREAMS -> viewModel::resetStreamBadgeDisplay
+        else -> return
+    }
+    SettingsResetButton(
+        text = stringResource(R.string.playback_reset_to_default),
+        confirmTitle = stringResource(R.string.playback_reset_to_default),
+        onConfirm = onConfirm
+    )
 }
 
 @Composable

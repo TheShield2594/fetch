@@ -130,6 +130,16 @@ class ThemeDataStore @Inject constructor(
         }
     }
 
+    /**
+     * The colour theme card's "Reset to default" (#900): the theme and its switches go back to a
+     * new profile's. The custom theme's saved colours stay, so choosing Custom again finds them.
+     */
+    suspend fun resetColorThemeToDefaults() {
+        store(profileManager.currentProfileId()).edit { prefs ->
+            listOf(themeKey, amoledModeKey, amoledSurfacesModeKey, highContrastKey, reduceMotionKey).forEach { prefs.remove(it) }
+        }
+    }
+
     fun observeThemeForProfile(profileId: Int): Flow<AppTheme?> =
         factory.get(profileId, FEATURE).data.map { prefs ->
             AppTheme.fromStoredName(prefs[themeKey])

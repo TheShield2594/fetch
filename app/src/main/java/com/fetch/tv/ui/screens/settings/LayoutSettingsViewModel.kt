@@ -14,6 +14,7 @@ import com.fetch.tv.core.streams.StreamBadgePlacement
 import com.fetch.tv.core.streams.StreamBadgeRules
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
+import com.fetch.tv.data.local.LayoutResetGroup
 import com.fetch.tv.data.local.StreamBadgeSettingsDataStore
 import com.fetch.tv.data.local.TraktSettingsDataStore
 import com.fetch.tv.data.local.TrailerSettingsDataStore
@@ -131,6 +132,8 @@ sealed class LayoutSettingsEvent {
     data class SetAlwaysShowLandscapeClearlogo(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetTrailerCropToFill(val enabled: Boolean) : LayoutSettingsEvent()
     data object ResetPosterCardStyle : LayoutSettingsEvent()
+    /** A Layout sub-page's "Reset to default" (#900). */
+    data class ResetToDefaults(val group: LayoutResetGroup) : LayoutSettingsEvent()
     data class SetCustomPosterUrlPattern(val pattern: String) : LayoutSettingsEvent()
     data object ClearCustomPosterSettings : LayoutSettingsEvent()
     data class SetCustomPosterScreenEnabled(
@@ -457,6 +460,15 @@ class LayoutSettingsViewModel @Inject constructor(
             is LayoutSettingsEvent.SetAlwaysShowLandscapeClearlogo -> setAlwaysShowLandscapeClearlogo(event.enabled)
             is LayoutSettingsEvent.SetTrailerCropToFill -> setTrailerCropToFill(event.enabled)
             LayoutSettingsEvent.ResetPosterCardStyle -> resetPosterCardStyle()
+            is LayoutSettingsEvent.ResetToDefaults -> viewModelScope.launch {
+                layoutPreferenceDataStore.resetToDefaults(event.group)
+                // The rows on these pages kept in other stores.
+                when (event.group) {
+                    LayoutResetGroup.SIDEBAR -> liveTvSettings.setEnabled(com.fetch.tv.core.livetv.LiveTvSettingsDataStore.DEFAULT_ENABLED)
+                    LayoutResetGroup.DETAIL_PAGE -> trailerSettingsDataStore.resetToDefaults()
+                    else -> Unit
+                }
+            }
             is LayoutSettingsEvent.SetCustomPosterUrlPattern -> setCustomPosterUrlPattern(event.pattern)
             LayoutSettingsEvent.ClearCustomPosterSettings -> clearCustomPosterSettings()
             is LayoutSettingsEvent.SetCustomPosterScreenEnabled -> setCustomPosterScreenEnabled(event.screen, event.enabled)
@@ -506,6 +518,11 @@ class LayoutSettingsViewModel @Inject constructor(
                 serverUrl = null
             )
         }
+    }
+
+    /** Layout › Streams' "Reset to default" (#900); the phone-built badge rules stay. */
+    fun resetStreamBadgeDisplay() {
+        viewModelScope.launch { streamBadgeSettingsDataStore.resetDisplayToDefaults() }
     }
 
     fun setShowFileSizeBadges(enabled: Boolean) {

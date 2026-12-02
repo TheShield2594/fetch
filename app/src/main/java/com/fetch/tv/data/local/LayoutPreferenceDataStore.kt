@@ -41,6 +41,12 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * The Layout sub-pages with a "Reset to default" (#900), each putting back the rows its page
+ * shows. Poster card has its own reset; Custom posters has Clear.
+ */
+enum class LayoutResetGroup { HOME_LAYOUT, HOME_CONTENT, SIDEBAR, CONTINUE_WATCHING, FOCUSED_POSTER, DETAIL_PAGE }
+
 @Singleton
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class LayoutPreferenceDataStore @Inject constructor(
@@ -625,6 +631,33 @@ class LayoutPreferenceDataStore @Inject constructor(
         store(profileManager.currentProfileId()).edit { prefs ->
             if (name == null) prefs.remove(homeContentFilterKey) else prefs[homeContentFilterKey] = name
         }
+    }
+
+    /** Forgets [group]'s stored values, so each reads as a new profile's default again. */
+    suspend fun resetToDefaults(group: LayoutResetGroup) {
+        val keys: List<Preferences.Key<*>> = when (group) {
+            LayoutResetGroup.HOME_LAYOUT -> listOf(heroSectionEnabledKey, modernHeroFullScreenBackdropKey)
+            LayoutResetGroup.HOME_CONTENT -> listOf(
+                posterLabelsEnabledKey, browseHeroEnabledKey, catalogAddonNameEnabledKey, catalogTypeSuffixEnabledKey,
+                searchSystemKeyboardKey, hideUnreleasedContentKey, homeImdbRatingsVisibilityKey
+            )
+            LayoutResetGroup.SIDEBAR -> listOf(sidebarCollapsedKey)
+            LayoutResetGroup.CONTINUE_WATCHING -> listOf(
+                continueWatchingEnabledKey, continueWatchingCardStyleKey, useEpisodeThumbnailsInCwKey,
+                showUnairedNextUpKey, nextUpFromFurthestEpisodeKey, blurContinueWatchingNextUpKey
+            )
+            LayoutResetGroup.FOCUSED_POSTER -> listOf(
+                focusedPosterBackdropExpandEnabledKey, focusedPosterBackdropExpandDelaySecondsKey,
+                focusedPosterBackdropTrailerEnabledKey, focusedPosterBackdropTrailerMutedKey,
+                focusedPosterBackdropTrailerPlaybackTargetKey, trailerCropToFillKey
+            )
+            LayoutResetGroup.DETAIL_PAGE -> listOf(
+                blurUnwatchedEpisodesKey, detailImdbRatingsVisibilityKey, detailPageTrailerButtonEnabledKey,
+                episodeOptionsOverlayStyleKey, preferExternalMetaAddonDetailKey, randomEpisodeEnabledKey,
+                showFullReleaseDateKey
+            )
+        }
+        store(profileManager.currentProfileId()).edit { prefs -> keys.forEach { prefs.remove(it) } }
     }
 
     suspend fun setHeroSectionEnabled(enabled: Boolean) {

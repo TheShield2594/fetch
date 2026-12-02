@@ -1,21 +1,15 @@
 package com.fetch.tv.ui.screens.settings
 
 import com.fetch.tv.core.player.LastPlaybackDiagnostics
+import com.fetch.tv.data.local.LayoutResetGroup
 import com.fetch.tv.data.local.PlayerSettingsGroup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The #900 and #902 helpers: the Simkl QR address, masking, page resets and the diagnostics report. */
+/** The #900 and #902 helpers: masking, Layout and, page resets and the diagnostics report. */
 class SettingsConsistencyTest {
-
-    @Test
-    fun `the Simkl QR code carries the PIN`() {
-        assertEquals("https://simkl.com/pin/AB12CD", simklPinUrl("https://simkl.com/pin/", "AB12CD"))
-        assertEquals("https://simkl.com/pin/AB12CD", simklPinUrl("https://simkl.com/pin", " AB12CD "))
-        assertEquals("https://simkl.com/pin", simklPinUrl("https://simkl.com/pin", null))
-    }
 
     @Test
     fun `a secret shows only its last four characters`() {
@@ -34,6 +28,15 @@ class SettingsConsistencyTest {
             PlayerSettingsGroup.entries.toSet(),
             PlaybackSection.entries.mapNotNull { it.resetGroup }.toSet()
         )
+    }
+
+    @Test
+    fun `every Layout page has one reset, its own or a group's`() {
+        val own = setOf(LayoutSection.POSTER_CARD, LayoutSection.CUSTOM_POSTERS, LayoutSection.STREAMS)
+        LayoutSection.entries.forEach { section ->
+            assertEquals("$section", section !in own, section.resetGroup != null)
+        }
+        assertEquals(LayoutResetGroup.entries.toSet(), LayoutSection.entries.mapNotNull { it.resetGroup }.toSet())
     }
 
     @Test

@@ -45,6 +45,7 @@ sealed class ThemeSettingsEvent {
     data class ToggleHighContrast(val enabled: Boolean) : ThemeSettingsEvent()
     data class ToggleReduceMotion(val enabled: Boolean) : ThemeSettingsEvent()
     data object DismissAppIconFailure : ThemeSettingsEvent()
+    data object ResetColorTheme : ThemeSettingsEvent()
 }
 
 @HiltViewModel
@@ -135,6 +136,7 @@ class ThemeSettingsViewModel @Inject constructor(
             is ThemeSettingsEvent.ToggleHighContrast -> setHighContrast(event.enabled)
             is ThemeSettingsEvent.ToggleReduceMotion -> setReduceMotion(event.enabled)
             ThemeSettingsEvent.DismissAppIconFailure -> appIconManager.clearFailure()
+            ThemeSettingsEvent.ResetColorTheme -> viewModelScope.launch { themeDataStore.resetColorThemeToDefaults() }
         }
     }
 

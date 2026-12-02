@@ -377,7 +377,7 @@ describe("ShelfPage", () => {
     markNextEpisodeWatched.mockResolvedValue(undefined);
     renderShelf();
 
-    await user.click(await screen.findByRole("button", { name: /Mark S3:E4 of The Long Shore watched/i }));
+    await user.click(await screen.findByRole("button", { name: /Mark watched: S3 E4 of The Long Shore/i }));
       await user.click(await screen.findByRole("button", { name: "Just now" }));
 
     await waitFor(() => expect(markNextEpisodeWatched).toHaveBeenCalledWith("tt9", { watchedAt: expect.any(String) }));
@@ -670,7 +670,7 @@ describe("ShelfPage", () => {
 
       await upNext();
       expect(screen.getAllByText("The Long Shore")).toHaveLength(1);
-      expect(screen.getByRole("button", { name: "Mark S3:E4 of The Long Shore watched" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mark watched: S3 E4 of The Long Shore" })).toBeInTheDocument();
     });
 
     it("follows the kind filter like the library", async () => {
@@ -688,7 +688,7 @@ describe("ShelfPage", () => {
       });
       renderShelf();
 
-      await user.click(await screen.findByRole("button", { name: "Mark S2:E7 of The Long Shore watched" }));
+      await user.click(await screen.findByRole("button", { name: "Mark watched: S2 E7 of The Long Shore" }));
       await user.click(await screen.findByRole("button", { name: "Just now" }));
 
       await waitFor(() =>
@@ -701,7 +701,7 @@ describe("ShelfPage", () => {
       expect(getPlayback).toHaveBeenCalledTimes(1);
       expect(getAllListItems).toHaveBeenCalledTimes(1);
       await waitFor(() =>
-        expect(screen.queryByRole("button", { name: "Mark S2:E7 of The Long Shore watched" })).not.toBeInTheDocument()
+        expect(screen.queryByRole("button", { name: "Mark watched: S2 E7 of The Long Shore" })).not.toBeInTheDocument()
       );
     });
 
@@ -711,7 +711,7 @@ describe("ShelfPage", () => {
       logWatch.mockRejectedValue(new OfflineWriteQueuedError());
       renderShelf();
 
-      await user.click(await screen.findByRole("button", { name: "Mark Understudy watched" }));
+      await user.click(await screen.findByRole("button", { name: "Mark watched: Understudy" }));
       await user.click(await screen.findByRole("button", { name: "Just now" }));
 
       await waitFor(() => expect(screen.queryByRole("region", { name: "Up next" })).not.toBeInTheDocument());
@@ -830,7 +830,7 @@ describe("ShelfPage", () => {
       const section = await screen.findByRole("region", { name: "Up next" });
       expect(within(section).getByText("S3 E4 of 8")).toBeInTheDocument();
       expect(within(section).getByRole("progressbar")).toHaveAccessibleName("Season 3: 3 of 8 episodes watched");
-      expect(within(section).getByRole("button", { name: "Mark S3:E4 of The Long Shore watched" })).toHaveTextContent(
+      expect(within(section).getByRole("button", { name: "Mark watched: S3 E4 of The Long Shore" })).toHaveTextContent(
         "Mark watched"
       );
 
@@ -969,7 +969,7 @@ describe("ShelfPage", () => {
       getPlayback.mockResolvedValue({ playback: [paused()] });
       renderShelf();
 
-      await user.click(await screen.findByRole("button", { name: "Mark Understudy watched" }));
+      await user.click(await screen.findByRole("button", { name: "Mark watched: Understudy" }));
       await user.click(await screen.findByRole("button", { name: "Just now" }));
 
       await waitFor(() => expect(deletePlayback).toHaveBeenCalledWith("p1"));

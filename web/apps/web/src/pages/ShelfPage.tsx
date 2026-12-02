@@ -804,7 +804,7 @@ export function ShelfPage() {
         ...visibleContinue.map((entry): UpNextItem => {
           const p = entry.playback!;
           const what =
-            p.season != null && p.episode != null ? `S${p.season}:E${p.episode} of ${entry.title}` : entry.title;
+            p.season != null && p.episode != null ? `S${p.season} E${p.episode} of ${entry.title}` : entry.title;
           return {
             // By the resume point, not the entry key: one show can be paused
             // on two episodes, which share `series:<id>` (`planUpNext` keeps
@@ -814,7 +814,8 @@ export function ShelfPage() {
             touchedAt: parseTime(p.pausedAt),
             action: {
               icon: "check",
-              label: `Mark ${what} watched`,
+              // Starts with the words on the button (SC 2.5.3).
+              label: `Mark watched: ${what}`,
               onClick: () => setFinishing({ p, title: entry.title }),
               busy: playbackBusyId === p.id,
             },
@@ -831,7 +832,7 @@ export function ShelfPage() {
             action: series
               ? {
                   icon: "check",
-                  label: `Mark S${series.nextSeason}:E${series.nextEpisode} of ${entry.title} watched`,
+                  label: `Mark watched: S${series.nextSeason} E${series.nextEpisode} of ${entry.title}`,
                   onClick: () => markNext(series),
                   busy: isMarking(series.imdbId),
                 }

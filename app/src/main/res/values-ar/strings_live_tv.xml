@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">دليل XMLTV</string>
+    <string name="live_tv_xmltv_sub">دليل لقنوات %1$s، تتم مطابقته حسب tvg-id أو اسم القناة.</string>
+    <string name="live_tv_xmltv_not_set">غير محدد</string>
+    <string name="live_tv_xmltv_dialog_subtitle">لـ %1$s. الصق عنوان XMLTV الذي يقدمه مزوّد IPTV (غالبًا ينتهي بـ .xml أو .xml.gz). اتركه فارغًا لاستخدام ما توفره الإضافة فقط.</string>
+    <string name="live_tv_xmltv_invalid">أدخل عنوانًا يبدأ بـ http:// أو https://.</string>
+</resources>

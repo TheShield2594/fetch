@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">XMLTV番組表</string>
+    <string name="live_tv_xmltv_sub">%1$sのチャンネル用の番組表。tvg-idまたはチャンネル名で照合します。</string>
+    <string name="live_tv_xmltv_not_set">未設定</string>
+    <string name="live_tv_xmltv_dialog_subtitle">%1$s用。IPTVプロバイダーが提供するXMLTVのアドレスを貼り付けてください (多くは .xml または .xml.gz で終わります)。アドオンの情報だけを使う場合は空欄のままにします。</string>
+    <string name="live_tv_xmltv_invalid">http:// または https:// のアドレスを入力してください。</string>
+</resources>

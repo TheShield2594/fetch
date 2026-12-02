@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Najít titul</string>
+    <string name="phone_web_card_titles_sub">Hledejte zde nebo vložte odkaz z IMDb, Trakt nebo TMDB a pak ho otevřete na televizi nebo přidejte do watchlistu</string>
+    <string name="phone_web_titles_search_label">Film nebo seriál</string>
+    <string name="phone_web_titles_search_button">Hledat</string>
+    <string name="phone_web_titles_searching">Hledání…</string>
+    <string name="phone_web_titles_no_results">Nic nenalezeno. Zkuste jiná slova.</string>
+    <string name="phone_web_titles_search_failed">Hledání nefungovalo. Zkuste to znovu.</string>
+    <string name="phone_web_titles_no_addons">Žádný doplněk na televizi neumí hledat. Přidejte doplněk s vyhledáváním, například Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Vložit odkaz</string>
+    <string name="phone_web_titles_link_label">Odkaz z IMDb, Trakt nebo TMDB nebo IMDb ID jako tt0133093</string>
+    <string name="phone_web_titles_open">Otevřít na TV</string>
+    <string name="phone_web_titles_add">Přidat do watchlistu</string>
+    <string name="phone_web_titles_sending">Odesílání do televize…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Seriál</string>
+    <string name="phone_web_title_opened">Otevřeno na televizi.</string>
+    <string name="phone_web_title_not_recognized">Fetch to nedokáže otevřít. Vložte odkaz z IMDb, Trakt nebo TMDB nebo IMDb ID.</string>
+    <string name="phone_web_title_needs_type">Samotné číslo TMDB může patřit filmu i seriálu. Vložte raději odkaz na stránku TMDB.</string>
+    <string name="phone_web_title_not_found">Titul se nepodařilo najít.</string>
+    <string name="phone_web_title_hidden">Profil na televizi má rodičovská omezení, která tento titul nepovolují.</string>
+    <string name="phone_web_title_added">%1$s přidáno do watchlistu na televizi.</string>
+    <string name="phone_web_title_already_added">%1$s už je ve watchlistu na televizi.</string>
+    <string name="phone_web_title_add_failed">Titul se nepodařilo přidat. Zkuste to znovu.</string>
+</resources>

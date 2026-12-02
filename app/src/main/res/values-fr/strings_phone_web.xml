@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Trouver un titre</string>
+    <string name="phone_web_card_titles_sub">Cherchez ici ou collez un lien IMDb, Trakt ou TMDB, puis ouvrez-le sur la TV ou ajoutez-le à la liste de suivi</string>
+    <string name="phone_web_titles_search_label">Film ou série</string>
+    <string name="phone_web_titles_search_button">Rechercher</string>
+    <string name="phone_web_titles_searching">Recherche…</string>
+    <string name="phone_web_titles_no_results">Aucun résultat. Essayez d’autres mots.</string>
+    <string name="phone_web_titles_search_failed">La recherche n’a pas fonctionné. Réessayez.</string>
+    <string name="phone_web_titles_no_addons">Aucun addon de la TV ne permet de rechercher. Ajoutez-en un avec recherche, comme Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Coller un lien</string>
+    <string name="phone_web_titles_link_label">Un lien IMDb, Trakt ou TMDB, ou un identifiant IMDb comme tt0133093</string>
+    <string name="phone_web_titles_open">Ouvrir sur la TV</string>
+    <string name="phone_web_titles_add">Ajouter à la liste de suivi</string>
+    <string name="phone_web_titles_sending">Envoi à la TV…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Série</string>
+    <string name="phone_web_title_opened">Ouvert sur la TV.</string>
+    <string name="phone_web_title_not_recognized">Fetch ne peut pas ouvrir ça. Collez un lien IMDb, Trakt ou TMDB, ou un identifiant IMDb.</string>
+    <string name="phone_web_title_needs_type">Un numéro TMDB seul peut correspondre à un film ou à une série. Collez plutôt le lien de la page TMDB.</string>
+    <string name="phone_web_title_not_found">Titre introuvable.</string>
+    <string name="phone_web_title_hidden">Le profil de la TV a des limites parentales qui n’autorisent pas ce titre.</string>
+    <string name="phone_web_title_added">%1$s a été ajouté à la liste de suivi de la TV.</string>
+    <string name="phone_web_title_already_added">%1$s est déjà dans la liste de suivi de la TV.</string>
+    <string name="phone_web_title_add_failed">Impossible d’ajouter ce titre. Réessayez.</string>
+</resources>

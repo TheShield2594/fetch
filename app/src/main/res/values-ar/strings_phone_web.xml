@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">ابحث عن عنوان</string>
+    <string name="phone_web_card_titles_sub">ابحث هنا أو الصق رابط IMDb أو Trakt أو TMDB، ثم افتحه على التلفاز أو أضفه إلى قائمة المشاهدة</string>
+    <string name="phone_web_titles_search_label">فيلم أو مسلسل</string>
+    <string name="phone_web_titles_search_button">بحث</string>
+    <string name="phone_web_titles_searching">جارٍ البحث…</string>
+    <string name="phone_web_titles_no_results">لم يُعثر على شيء. جرّب كلمات أخرى.</string>
+    <string name="phone_web_titles_search_failed">لم ينجح البحث. حاول مرة أخرى.</string>
+    <string name="phone_web_titles_no_addons">لا توجد إضافة على التلفاز تدعم البحث. أضف إضافة تدعمه، مثل Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">الصق رابطًا</string>
+    <string name="phone_web_titles_link_label">رابط IMDb أو Trakt أو TMDB، أو معرّف IMDb مثل tt0133093</string>
+    <string name="phone_web_titles_open">افتح على التلفاز</string>
+    <string name="phone_web_titles_add">أضف إلى قائمة المشاهدة</string>
+    <string name="phone_web_titles_sending">جارٍ الإرسال إلى التلفاز…</string>
+    <string name="phone_web_titles_kind_movie">فيلم</string>
+    <string name="phone_web_titles_kind_series">مسلسل</string>
+    <string name="phone_web_title_opened">تم الفتح على التلفاز.</string>
+    <string name="phone_web_title_not_recognized">لا يستطيع Fetch فتح ذلك. الصق رابط IMDb أو Trakt أو TMDB، أو معرّف IMDb.</string>
+    <string name="phone_web_title_needs_type">رقم TMDB وحده قد يكون لفيلم أو لمسلسل. الصق رابط صفحة TMDB بدلًا منه.</string>
+    <string name="phone_web_title_not_found">تعذّر العثور على هذا العنوان.</string>
+    <string name="phone_web_title_hidden">للملف الشخصي على التلفاز قيود أبوية لا تسمح بهذا العنوان.</string>
+    <string name="phone_web_title_added">تمت إضافة %1$s إلى قائمة المشاهدة على التلفاز.</string>
+    <string name="phone_web_title_already_added">%1$s موجود بالفعل في قائمة المشاهدة على التلفاز.</string>
+    <string name="phone_web_title_add_failed">تعذّرت إضافة هذا العنوان. حاول مرة أخرى.</string>
+</resources>

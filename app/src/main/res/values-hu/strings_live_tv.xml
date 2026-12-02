@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">XMLTV műsorújság</string>
+    <string name="live_tv_xmltv_sub">Műsorújság a(z) %1$s csatornáihoz, tvg-id vagy csatornanév alapján párosítva.</string>
+    <string name="live_tv_xmltv_not_set">Nincs beállítva</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Ehhez: %1$s. Illeszd be az IPTV-szolgáltatód által adott XMLTV-címet (gyakran .xml vagy .xml.gz a vége). Hagyd üresen, ha csak a bővítmény adatait szeretnéd használni.</string>
+    <string name="live_tv_xmltv_invalid">Adj meg egy http:// vagy https:// címet.</string>
+</resources>

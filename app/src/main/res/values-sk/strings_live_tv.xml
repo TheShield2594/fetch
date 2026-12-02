@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">Program XMLTV</string>
+    <string name="live_tv_xmltv_sub">Program pre kanály doplnku %1$s, priradený podľa tvg-id alebo názvu kanála.</string>
+    <string name="live_tv_xmltv_not_set">Nenastavené</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Pre %1$s. Vložte adresu XMLTV od svojho poskytovateľa IPTV (často končí na .xml alebo .xml.gz). Nechajte prázdne, ak chcete použiť len údaje z doplnku.</string>
+    <string name="live_tv_xmltv_invalid">Zadajte adresu http:// alebo https://.</string>
+</resources>

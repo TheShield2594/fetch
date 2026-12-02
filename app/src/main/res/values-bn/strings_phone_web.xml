@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">টাইটেল খুঁজুন</string>
+    <string name="phone_web_card_titles_sub">এখানে সার্চ করুন বা IMDb, Trakt বা TMDB লিংক পেস্ট করুন, তারপর টিভিতে খুলুন বা ওয়াচলিস্টে যোগ করুন</string>
+    <string name="phone_web_titles_search_label">সিনেমা বা সিরিজ</string>
+    <string name="phone_web_titles_search_button">সার্চ</string>
+    <string name="phone_web_titles_searching">সার্চ করা হচ্ছে…</string>
+    <string name="phone_web_titles_no_results">কিছু পাওয়া যায়নি। অন্য শব্দ দিয়ে চেষ্টা করুন।</string>
+    <string name="phone_web_titles_search_failed">সার্চ কাজ করেনি। আবার চেষ্টা করুন।</string>
+    <string name="phone_web_titles_no_addons">টিভির কোনো অ্যাডন সার্চ করতে পারে না। Cinemeta-র মতো সার্চ সহ একটি অ্যাডন যোগ করুন।</string>
+    <string name="phone_web_titles_link_heading">লিংক পেস্ট করুন</string>
+    <string name="phone_web_titles_link_label">IMDb, Trakt বা TMDB লিংক, অথবা tt0133093-এর মতো IMDb আইডি</string>
+    <string name="phone_web_titles_open">টিভিতে খুলুন</string>
+    <string name="phone_web_titles_add">ওয়াচলিস্টে যোগ করুন</string>
+    <string name="phone_web_titles_sending">টিভিতে পাঠানো হচ্ছে…</string>
+    <string name="phone_web_titles_kind_movie">সিনেমা</string>
+    <string name="phone_web_titles_kind_series">সিরিজ</string>
+    <string name="phone_web_title_opened">টিভিতে খোলা হয়েছে।</string>
+    <string name="phone_web_title_not_recognized">Fetch এটি খুলতে পারে না। IMDb, Trakt বা TMDB লিংক, অথবা IMDb আইডি পেস্ট করুন।</string>
+    <string name="phone_web_title_needs_type">শুধু একটি TMDB নম্বর সিনেমা বা সিরিজ দুটোই হতে পারে। এর বদলে TMDB পেজের লিংক পেস্ট করুন।</string>
+    <string name="phone_web_title_not_found">টাইটেলটি খুঁজে পাওয়া যায়নি।</string>
+    <string name="phone_web_title_hidden">টিভির প্রোফাইলে প্যারেন্টাল সীমা আছে, যা এই টাইটেলের অনুমতি দেয় না।</string>
+    <string name="phone_web_title_added">টিভির ওয়াচলিস্টে %1$s যোগ করা হয়েছে।</string>
+    <string name="phone_web_title_already_added">%1$s আগে থেকেই টিভির ওয়াচলিস্টে আছে।</string>
+    <string name="phone_web_title_add_failed">টাইটেলটি যোগ করা যায়নি। আবার চেষ্টা করুন।</string>
+</resources>

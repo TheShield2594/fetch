@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">XMLTV yayın akışı</string>
+    <string name="live_tv_xmltv_sub">%1$s kanalları için yayın akışı; tvg-id veya kanal adıyla eşleştirilir.</string>
+    <string name="live_tv_xmltv_not_set">Ayarlanmadı</string>
+    <string name="live_tv_xmltv_dialog_subtitle">%1$s için. IPTV sağlayıcınızın verdiği XMLTV adresini yapıştırın (genellikle .xml veya .xml.gz ile biter). Yalnızca eklentinin sağladıklarını kullanmak için boş bırakın.</string>
+    <string name="live_tv_xmltv_invalid">Bir http:// veya https:// adresi girin.</string>
+</resources>

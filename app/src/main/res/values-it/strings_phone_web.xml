@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Trova un titolo</string>
+    <string name="phone_web_card_titles_sub">Cerca qui o incolla un link IMDb, Trakt o TMDB, poi aprilo sulla TV o aggiungilo alla lista da guardare</string>
+    <string name="phone_web_titles_search_label">Film o serie</string>
+    <string name="phone_web_titles_search_button">Cerca</string>
+    <string name="phone_web_titles_searching">Ricerca in corso…</string>
+    <string name="phone_web_titles_no_results">Nessun risultato. Prova con altre parole.</string>
+    <string name="phone_web_titles_search_failed">La ricerca non ha funzionato. Riprova.</string>
+    <string name="phone_web_titles_no_addons">Nessun addon della TV può cercare. Aggiungine uno con la ricerca, come Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Incolla un link</string>
+    <string name="phone_web_titles_link_label">Un link IMDb, Trakt o TMDB, o un ID IMDb come tt0133093</string>
+    <string name="phone_web_titles_open">Apri sulla TV</string>
+    <string name="phone_web_titles_add">Aggiungi alla lista da guardare</string>
+    <string name="phone_web_titles_sending">Invio alla TV…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Serie</string>
+    <string name="phone_web_title_opened">Aperto sulla TV.</string>
+    <string name="phone_web_title_not_recognized">Fetch non può aprirlo. Incolla un link IMDb, Trakt o TMDB, o un ID IMDb.</string>
+    <string name="phone_web_title_needs_type">Un numero TMDB da solo può essere un film o una serie. Incolla invece il link della pagina TMDB.</string>
+    <string name="phone_web_title_not_found">Impossibile trovare il titolo.</string>
+    <string name="phone_web_title_hidden">Il profilo sulla TV ha limiti parentali che non consentono questo titolo.</string>
+    <string name="phone_web_title_added">%1$s aggiunto alla lista da guardare sulla TV.</string>
+    <string name="phone_web_title_already_added">%1$s è già nella lista da guardare sulla TV.</string>
+    <string name="phone_web_title_add_failed">Impossibile aggiungere il titolo. Riprova.</string>
+</resources>

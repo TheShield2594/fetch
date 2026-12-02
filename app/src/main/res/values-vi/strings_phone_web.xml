@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Tìm nội dung</string>
+    <string name="phone_web_card_titles_sub">Tìm ở đây hoặc dán liên kết IMDb, Trakt hay TMDB, rồi mở trên TV hoặc thêm vào danh sách theo dõi</string>
+    <string name="phone_web_titles_search_label">Phim hoặc loạt phim</string>
+    <string name="phone_web_titles_search_button">Tìm</string>
+    <string name="phone_web_titles_searching">Đang tìm…</string>
+    <string name="phone_web_titles_no_results">Không tìm thấy gì. Hãy thử từ khác.</string>
+    <string name="phone_web_titles_search_failed">Tìm kiếm không thành công. Hãy thử lại.</string>
+    <string name="phone_web_titles_no_addons">Không tiện ích nào trên TV hỗ trợ tìm kiếm. Hãy thêm một tiện ích có tìm kiếm, như Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Dán liên kết</string>
+    <string name="phone_web_titles_link_label">Liên kết IMDb, Trakt hay TMDB, hoặc ID IMDb như tt0133093</string>
+    <string name="phone_web_titles_open">Mở trên TV</string>
+    <string name="phone_web_titles_add">Thêm vào danh sách theo dõi</string>
+    <string name="phone_web_titles_sending">Đang gửi tới TV…</string>
+    <string name="phone_web_titles_kind_movie">Phim</string>
+    <string name="phone_web_titles_kind_series">Loạt phim</string>
+    <string name="phone_web_title_opened">Đã mở trên TV.</string>
+    <string name="phone_web_title_not_recognized">Fetch không mở được nội dung đó. Hãy dán liên kết IMDb, Trakt hay TMDB, hoặc ID IMDb.</string>
+    <string name="phone_web_title_needs_type">Chỉ một số TMDB có thể là phim hoặc loạt phim. Hãy dán liên kết trang TMDB thay vào đó.</string>
+    <string name="phone_web_title_not_found">Không tìm thấy nội dung đó.</string>
+    <string name="phone_web_title_hidden">Hồ sơ trên TV có giới hạn của phụ huynh không cho phép nội dung này.</string>
+    <string name="phone_web_title_added">Đã thêm %1$s vào danh sách theo dõi trên TV.</string>
+    <string name="phone_web_title_already_added">%1$s đã có trong danh sách theo dõi trên TV.</string>
+    <string name="phone_web_title_add_failed">Không thể thêm nội dung đó. Hãy thử lại.</string>
+</resources>

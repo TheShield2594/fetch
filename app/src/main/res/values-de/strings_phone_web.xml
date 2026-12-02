@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Titel finden</string>
+    <string name="phone_web_card_titles_sub">Hier suchen oder einen IMDb-, Trakt- oder TMDB-Link einfügen, dann auf dem Fernseher öffnen oder zur Watchlist hinzufügen</string>
+    <string name="phone_web_titles_search_label">Film oder Serie</string>
+    <string name="phone_web_titles_search_button">Suchen</string>
+    <string name="phone_web_titles_searching">Suche läuft …</string>
+    <string name="phone_web_titles_no_results">Nichts gefunden. Versuche andere Wörter.</string>
+    <string name="phone_web_titles_search_failed">Die Suche hat nicht geklappt. Versuche es erneut.</string>
+    <string name="phone_web_titles_no_addons">Keines der Add-ons auf dem Fernseher kann suchen. Füge eines mit Suche hinzu, zum Beispiel Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Link einfügen</string>
+    <string name="phone_web_titles_link_label">Ein IMDb-, Trakt- oder TMDB-Link oder eine IMDb-ID wie tt0133093</string>
+    <string name="phone_web_titles_open">Auf dem Fernseher öffnen</string>
+    <string name="phone_web_titles_add">Zur Watchlist hinzufügen</string>
+    <string name="phone_web_titles_sending">Wird an den Fernseher gesendet …</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Serie</string>
+    <string name="phone_web_title_opened">Auf dem Fernseher geöffnet.</string>
+    <string name="phone_web_title_not_recognized">Das kann Fetch nicht öffnen. Füge einen IMDb-, Trakt- oder TMDB-Link oder eine IMDb-ID ein.</string>
+    <string name="phone_web_title_needs_type">Eine TMDB-Nummer allein kann ein Film oder eine Serie sein. Füge stattdessen den Link der TMDB-Seite ein.</string>
+    <string name="phone_web_title_not_found">Dieser Titel wurde nicht gefunden.</string>
+    <string name="phone_web_title_hidden">Das Profil auf dem Fernseher hat Jugendschutz-Grenzen, die diesen Titel nicht erlauben.</string>
+    <string name="phone_web_title_added">%1$s wurde zur Watchlist auf dem Fernseher hinzugefügt.</string>
+    <string name="phone_web_title_already_added">%1$s ist schon in der Watchlist auf dem Fernseher.</string>
+    <string name="phone_web_title_add_failed">Der Titel konnte nicht hinzugefügt werden. Versuche es erneut.</string>
+</resources>

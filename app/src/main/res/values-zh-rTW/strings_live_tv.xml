@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">XMLTV 節目表</string>
+    <string name="live_tv_xmltv_sub">%1$s 頻道的節目表，依 tvg-id 或頻道名稱比對。</string>
+    <string name="live_tv_xmltv_not_set">未設定</string>
+    <string name="live_tv_xmltv_dialog_subtitle">用於 %1$s。貼上 IPTV 供應商提供的 XMLTV 網址（通常以 .xml 或 .xml.gz 結尾）。留空則只使用擴充套件提供的內容。</string>
+    <string name="live_tv_xmltv_invalid">請輸入 http:// 或 https:// 網址。</string>
+</resources>

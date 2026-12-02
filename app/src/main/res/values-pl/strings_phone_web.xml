@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Znajdź tytuł</string>
+    <string name="phone_web_card_titles_sub">Szukaj tutaj lub wklej link IMDb, Trakt albo TMDB, a potem otwórz go na telewizorze lub dodaj do listy do obejrzenia</string>
+    <string name="phone_web_titles_search_label">Film lub serial</string>
+    <string name="phone_web_titles_search_button">Szukaj</string>
+    <string name="phone_web_titles_searching">Szukanie…</string>
+    <string name="phone_web_titles_no_results">Nic nie znaleziono. Spróbuj innych słów.</string>
+    <string name="phone_web_titles_search_failed">Wyszukiwanie nie zadziałało. Spróbuj ponownie.</string>
+    <string name="phone_web_titles_no_addons">Żaden dodatek na telewizorze nie obsługuje wyszukiwania. Dodaj taki, np. Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Wklej link</string>
+    <string name="phone_web_titles_link_label">Link IMDb, Trakt albo TMDB lub identyfikator IMDb, np. tt0133093</string>
+    <string name="phone_web_titles_open">Otwórz na TV</string>
+    <string name="phone_web_titles_add">Dodaj do listy do obejrzenia</string>
+    <string name="phone_web_titles_sending">Wysyłanie do telewizora…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Serial</string>
+    <string name="phone_web_title_opened">Otwarto na telewizorze.</string>
+    <string name="phone_web_title_not_recognized">Fetch nie może tego otworzyć. Wklej link IMDb, Trakt albo TMDB lub identyfikator IMDb.</string>
+    <string name="phone_web_title_needs_type">Sam numer TMDB może oznaczać film albo serial. Zamiast tego wklej link do strony TMDB.</string>
+    <string name="phone_web_title_not_found">Nie znaleziono tego tytułu.</string>
+    <string name="phone_web_title_hidden">Profil na telewizorze ma ograniczenia rodzicielskie, które nie pozwalają na ten tytuł.</string>
+    <string name="phone_web_title_added">Dodano %1$s do listy do obejrzenia na telewizorze.</string>
+    <string name="phone_web_title_already_added">%1$s jest już na liście do obejrzenia na telewizorze.</string>
+    <string name="phone_web_title_add_failed">Nie udało się dodać tytułu. Spróbuj ponownie.</string>
+</resources>

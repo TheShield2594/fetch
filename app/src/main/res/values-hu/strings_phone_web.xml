@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Cím keresése</string>
+    <string name="phone_web_card_titles_sub">Keressen itt, vagy illesszen be egy IMDb-, Trakt- vagy TMDB-linket, majd nyissa meg a tévén, vagy tegye a várólistára</string>
+    <string name="phone_web_titles_search_label">Film vagy sorozat</string>
+    <string name="phone_web_titles_search_button">Keresés</string>
+    <string name="phone_web_titles_searching">Keresés…</string>
+    <string name="phone_web_titles_no_results">Nincs találat. Próbáljon más szavakat.</string>
+    <string name="phone_web_titles_search_failed">A keresés nem sikerült. Próbálja újra.</string>
+    <string name="phone_web_titles_no_addons">A tévé egyik bővítménye sem tud keresni. Adjon hozzá egy keresést támogatót, például a Cinemetát.</string>
+    <string name="phone_web_titles_link_heading">Link beillesztése</string>
+    <string name="phone_web_titles_link_label">IMDb-, Trakt- vagy TMDB-link, vagy IMDb-azonosító, például tt0133093</string>
+    <string name="phone_web_titles_open">Megnyitás a tévén</string>
+    <string name="phone_web_titles_add">Várólistára</string>
+    <string name="phone_web_titles_sending">Küldés a tévére…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Sorozat</string>
+    <string name="phone_web_title_opened">Megnyitva a tévén.</string>
+    <string name="phone_web_title_not_recognized">A Fetch ezt nem tudja megnyitni. Illesszen be egy IMDb-, Trakt- vagy TMDB-linket, vagy egy IMDb-azonosítót.</string>
+    <string name="phone_web_title_needs_type">Egy TMDB-szám önmagában film és sorozat is lehet. Inkább a TMDB-oldal linkjét illessze be.</string>
+    <string name="phone_web_title_not_found">Nem található ez a cím.</string>
+    <string name="phone_web_title_hidden">A tévén lévő profil szülői korlátozásai nem engedélyezik ezt a címet.</string>
+    <string name="phone_web_title_added">%1$s felkerült a tévé várólistájára.</string>
+    <string name="phone_web_title_already_added">%1$s már a tévé várólistáján van.</string>
+    <string name="phone_web_title_add_failed">Nem sikerült hozzáadni a címet. Próbálja újra.</string>
+</resources>

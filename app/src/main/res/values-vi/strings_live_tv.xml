@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">Lịch phát sóng XMLTV</string>
+    <string name="live_tv_xmltv_sub">Lịch phát sóng cho các kênh của %1$s, khớp theo tvg-id hoặc tên kênh.</string>
+    <string name="live_tv_xmltv_not_set">Chưa đặt</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Cho %1$s. Dán địa chỉ XMLTV mà nhà cung cấp IPTV đưa cho bạn (thường kết thúc bằng .xml hoặc .xml.gz). Để trống để chỉ dùng dữ liệu của tiện ích.</string>
+    <string name="live_tv_xmltv_invalid">Nhập địa chỉ http:// hoặc https://.</string>
+</resources>

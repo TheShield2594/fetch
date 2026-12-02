@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">XMLTV 节目指南</string>
+    <string name="live_tv_xmltv_sub">%1$s 频道的节目指南，按 tvg-id 或频道名称匹配。</string>
+    <string name="live_tv_xmltv_not_set">未设置</string>
+    <string name="live_tv_xmltv_dialog_subtitle">用于 %1$s。粘贴 IPTV 提供商给出的 XMLTV 地址（通常以 .xml 或 .xml.gz 结尾）。留空则只使用扩展提供的内容。</string>
+    <string name="live_tv_xmltv_invalid">请输入 http:// 或 https:// 地址。</string>
+</resources>

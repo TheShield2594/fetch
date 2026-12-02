@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">尋找標題</string>
+    <string name="phone_web_card_titles_sub">在這裡搜尋，或貼上 IMDb、Trakt 或 TMDB 連結，然後在電視上開啟或加入觀看清單</string>
+    <string name="phone_web_titles_search_label">電影或影集</string>
+    <string name="phone_web_titles_search_button">搜尋</string>
+    <string name="phone_web_titles_searching">搜尋中…</string>
+    <string name="phone_web_titles_no_results">找不到結果。請換個字詞試試。</string>
+    <string name="phone_web_titles_search_failed">搜尋失敗。請再試一次。</string>
+    <string name="phone_web_titles_no_addons">電視上沒有可搜尋的擴充套件。請新增支援搜尋的擴充套件，例如 Cinemeta。</string>
+    <string name="phone_web_titles_link_heading">貼上連結</string>
+    <string name="phone_web_titles_link_label">IMDb、Trakt 或 TMDB 連結，或 IMDb ID（如 tt0133093）</string>
+    <string name="phone_web_titles_open">在電視上開啟</string>
+    <string name="phone_web_titles_add">加入觀看清單</string>
+    <string name="phone_web_titles_sending">正在傳送到電視…</string>
+    <string name="phone_web_titles_kind_movie">電影</string>
+    <string name="phone_web_titles_kind_series">影集</string>
+    <string name="phone_web_title_opened">已在電視上開啟。</string>
+    <string name="phone_web_title_not_recognized">Fetch 無法開啟此內容。請貼上 IMDb、Trakt 或 TMDB 連結，或 IMDb ID。</string>
+    <string name="phone_web_title_needs_type">只有 TMDB 編號無法分辨是電影還是影集。請改貼 TMDB 頁面的連結。</string>
+    <string name="phone_web_title_not_found">找不到該標題。</string>
+    <string name="phone_web_title_hidden">電視上的設定檔有家長限制，不允許此標題。</string>
+    <string name="phone_web_title_added">已將 %1$s 加入電視上的觀看清單。</string>
+    <string name="phone_web_title_already_added">%1$s 已在電視上的觀看清單中。</string>
+    <string name="phone_web_title_add_failed">無法加入該標題。請再試一次。</string>
+</resources>

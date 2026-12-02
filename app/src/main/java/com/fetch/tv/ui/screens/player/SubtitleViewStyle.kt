@@ -1,5 +1,8 @@
+@file:androidx.annotation.OptIn(UnstableApi::class)
+
 package com.fetch.tv.ui.screens.player
 
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.SubtitleView
 import com.fetch.tv.data.local.SubtitleStyleSettings
 

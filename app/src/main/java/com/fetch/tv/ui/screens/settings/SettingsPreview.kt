@@ -45,7 +45,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -232,9 +232,9 @@ internal fun settingsPreviewContent(
 /** Each page's row titles among [keys], in the language showing. */
 @Composable
 private fun rememberTitlesByPage(keys: Set<SettingsSearchKey>): Map<SettingsCategory, Set<String>> {
-    val context = LocalContext.current
-    return remember(keys, context) {
-        keys.groupBy({ it.category }, { context.getString(it.title) }).mapValues { it.value.toSet() }
+    val resources = LocalResources.current
+    return remember(keys, resources) {
+        keys.groupBy({ it.category }, { resources.getString(it.title) }).mapValues { it.value.toSet() }
     }
 }
 

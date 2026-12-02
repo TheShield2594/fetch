@@ -1,4 +1,5 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
 package com.fetch.tv.ui.screens.settings
 

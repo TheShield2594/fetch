@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DotNumber } from "../components/DotNumber";
 import { Link } from "react-router";
-import { Award, BarChart3, Film, Flame, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { Award, BarChart3, Film, Flame } from "lucide-react";
 import { api, type DetailedWatchStats, type SearchResult, type WatchStats, type YearInReviewStats } from "../api";
 import { useCachedState } from "../hooks/useCachedState";
 import { allFresh } from "../utils/dataCache";
@@ -16,6 +16,7 @@ import { PosterGrid } from "../components/PosterGrid";
 import { kindWord, metaRun, PosterCard } from "../components/PosterCard";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { formatMinutes } from "./history-groups";
+import { mergeGenreCounts } from "../utils/genres";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -71,6 +72,12 @@ const toSearchResult = (item: { imdbId: string; type: string; name: string | nul
 });
 
 /** The library, narrowed to a genre — where every genre on this page leads. */
+/** A film or a show with an IMDb id, not something logged alongside one. */
+const isReviewedTitle = (item: { imdbId: string; type: string; name: string | null }): boolean =>
+  item.imdbId.startsWith("tt") &&
+  (item.type === "movie" || item.type === "series") &&
+  !/\btrailer\b|\bteaser\b/i.test(item.name ?? "");
+
 const genreHref = (genre: string): string => `/?genre=${encodeURIComponent(genre)}`;
 /** History, opened at a month — where every month on this page leads. */
 const monthHref = (month: string): string => `/history?month=${month}`;
@@ -281,20 +288,28 @@ export function StatsPage() {
     );
   }
 
-  const momComparison = (() => {
-    // Two months is the minimum a month-on-month comparison has anything to
-    // say about, and having both of these is that same condition.
+  // The month in progress, said as what it is. Comparing it with the whole of
+  // last month put a red "−12 vs last month" on the first of every month, for
+  // a month that had barely begun; a comparison waits until both are over.
+  const thisMonth = (() => {
     const current = detailed?.monthly.at(-1);
-    const previous = detailed?.monthly.at(-2);
-    if (!current || !previous) return null;
-    const currentTotal = current.movies + current.episodes;
-    const previousTotal = previous.movies + previous.episodes;
-    const diff = currentTotal - previousTotal;
-    const percent = previousTotal > 0 ? Math.round((diff / previousTotal) * 100) : null;
-    return { diff, percent };
+    if (!current) return null;
+    const now = new Date();
+    const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    if (current.month !== key) return null;
+    return current.movies + current.episodes;
   })();
 
-  const maxGenreCount = detailed?.genreDistribution[0]?.count ?? 1;
+  // One taxonomy: a show's "Sci-Fi & Fantasy" counts towards "Science
+  // Fiction" and "Fantasy", as a film's would.
+  const genres = mergeGenreCounts(detailed?.genreDistribution ?? []);
+  const yearGenres = mergeGenreCounts(review?.topGenres ?? []);
+  // A real title, reviewed: a film or show with an IMDb id. A trailer logged
+  // as a watch is neither, and topped the list on its parent film's score.
+  const bestReviewed = (detailed?.topRated ?? []).filter(isReviewedTitle);
+  const yearTopRated = (review?.topRated ?? []).filter(isReviewedTitle);
+
+  const maxGenreCount = genres[0]?.count ?? 1;
   const mostWatched = review?.mostWatched ?? [];
   const yearIsEmpty = review !== null && review.totalMovies === 0 && review.totalEpisodes === 0;
   const busiestMonth =
@@ -401,11 +416,11 @@ export function StatsPage() {
           </div>
         )}
 
-        {review && review.topRated.length > 0 && (
+        {yearTopRated.length > 0 && (
           <div>
             <h3 className={`mb-3 ${KICKER}`} style={{ color: "var(--text-dim)" }}>Your top rated</h3>
             <PosterGrid density="compact">
-              {review.topRated.map((item) => (
+              {yearTopRated.map((item) => (
                 <PosterCard
                   key={`${item.type}:${item.imdbId}`}
                   poster={item.poster}
@@ -421,11 +436,11 @@ export function StatsPage() {
           </div>
         )}
 
-        {review && review.topGenres.length > 0 && (
+        {yearGenres.length > 0 && (
           <div>
             <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-dim)" }}>Genres this year</h3>
             <ul className="flex flex-wrap gap-2">
-              {review.topGenres.map((g) => (
+              {yearGenres.map((g) => (
                 <li key={g.genre}>
                   <Link
                     to={genreHref(g.genre)}
@@ -447,27 +462,9 @@ export function StatsPage() {
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-monthly">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h2 id="stats-monthly" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Last 12 months</h2>
-            {momComparison && (
-              <span
-                className={`flex items-center gap-1 text-xs font-medium ${
-                  momComparison.diff > 0
-                    ? "text-success"
-                    : momComparison.diff < 0
-                      ? "text-danger"
-                      : ""
-                }`}
-                style={momComparison.diff === 0 ? { color: "var(--text-dim)" } : undefined}
-              >
-                {momComparison.diff > 0 ? (
-                  <TrendingUp className="h-3.5 w-3.5" />
-                ) : momComparison.diff < 0 ? (
-                  <TrendingDown className="h-3.5 w-3.5" />
-                ) : (
-                  <Minus className="h-3.5 w-3.5" />
-                )}
-                {momComparison.diff > 0 ? "+" : ""}
-                {momComparison.diff}
-                {momComparison.percent !== null ? ` (${momComparison.diff > 0 ? "+" : ""}${momComparison.percent}%)` : ""} vs last month
+            {thisMonth !== null && (
+              <span className="text-xs font-medium" style={{ color: "var(--text-dim)" }}>
+                {plural(thisMonth, "watch", "watches")} so far this month
               </span>
             )}
           </div>
@@ -476,11 +473,11 @@ export function StatsPage() {
       )}
 
       {/* ── Genres, all time ── */}
-      {detailed && detailed.genreDistribution.length > 0 && (
+      {genres.length > 0 && (
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-genres">
           <h2 id="stats-genres" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>Genres</h2>
           <ul>
-            {detailed.genreDistribution.map((g) => (
+            {genres.map((g) => (
               <li key={g.genre}>
                 {/* The whole row is the link: the name, the bar and the count
                     are one thing to click, and it opens the library on it. */}
@@ -492,7 +489,7 @@ export function StatsPage() {
                   <span className="w-28 shrink-0 truncate text-sm group-hover:text-accent-text" style={{ color: "var(--text)" }}>{g.genre}</span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
                     <span
-                      className="block h-full rounded-full bg-accent-500/80 transition-[width] duration-slow"
+                      className="block h-full rounded-full bg-chart-film transition-[width] duration-slow"
                       style={{ width: `${(g.count / maxGenreCount) * 100}%` }}
                     />
                   </span>
@@ -505,7 +502,7 @@ export function StatsPage() {
       )}
 
       {/* ── Highest rated among what was watched ── */}
-      {detailed && detailed.topRated.length > 0 && (
+      {bestReviewed.length > 0 && (
         <section aria-labelledby="stats-top-rated">
           <h2 id="stats-top-rated" className={`mb-1 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
             Best reviewed
@@ -514,7 +511,7 @@ export function StatsPage() {
             Of everything you have watched, by TMDB score.
           </p>
           <PosterGrid density="compact">
-            {detailed.topRated.map((item) => (
+            {bestReviewed.map((item) => (
               <PosterCard
                 key={`${item.type}:${item.imdbId}`}
                 poster={item.poster}

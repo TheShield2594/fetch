@@ -348,3 +348,62 @@ describe("StatsPage — a refresh that fails", () => {
     await waitFor(() => expect(screen.queryByText(/couldn't refresh your stats/i)).not.toBeInTheDocument());
   });
 });
+
+describe("StatsPage tells the truth", () => {
+  const thisMonth = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  })();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue(summary);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+  });
+
+  // A month that has barely begun is not "down 12 on last month".
+  it("says the month in progress is so far, with no comparison", async () => {
+    getDetailedStats.mockResolvedValue({
+      ...detailed,
+      monthly: [
+        { month: "2000-01", movies: 10, episodes: 20 },
+        { month: thisMonth, movies: 1, episodes: 2 },
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByText("3 watches so far this month")).toBeInTheDocument();
+    expect(screen.queryByText(/vs last month/)).not.toBeInTheDocument();
+  });
+
+  it("counts a show's TV genres under the film names", async () => {
+    getDetailedStats.mockResolvedValue({
+      ...detailed,
+      genreDistribution: [
+        { genre: "Science Fiction", count: 4 },
+        { genre: "Sci-Fi & Fantasy", count: 3 },
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: /^Science Fiction, 7 watched/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Sci-Fi & Fantasy/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps trailers out of Best reviewed", async () => {
+    getDetailedStats.mockResolvedValue({
+      ...detailed,
+      topRated: [
+        { imdbId: "tt0110912", name: "Pulp Fiction", type: "movie", rating: 8.5, poster: null },
+        { imdbId: "tt0110912", name: "Pulp Fiction (Official Trailer)", type: "movie", rating: 8.5, poster: null },
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Best reviewed" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open details for Pulp Fiction" })).toBeInTheDocument();
+    expect(screen.queryByText(/Official Trailer/)).not.toBeInTheDocument();
+  });
+});

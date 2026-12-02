@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ChevronRight, Search } from "lucide-react";
+import { canonicalGenres, canonicalGenreSet } from "../utils/genres";
 import {
   api,
   ApiError,
@@ -553,8 +554,12 @@ export function ShelfPage() {
     // have been up there is counted here instead of nowhere.
     if (listParam) ofKind = ofKind.filter((entry) => entry.lists.includes(listParam));
     if (genre) {
-      const wanted = genre.toLowerCase();
-      ofKind = ofKind.filter((entry) => entry.item?.genres.some((g) => g.toLowerCase() === wanted));
+      // In the one taxonomy (utils/genres): Stats' "Science Fiction" finds a
+      // show TMDB files under "Sci-Fi & Fantasy".
+      const wanted = new Set(canonicalGenres(genre).map((g) => g.toLowerCase()));
+      ofKind = ofKind.filter((entry) =>
+        canonicalGenreSet(entry.item?.genres ?? []).some((g) => wanted.has(g.toLowerCase())),
+      );
     }
     // The hero's watchlist pick stays in the grid as well: it is a suggestion
     // drawn from the library, not something pinned out of it, and a title

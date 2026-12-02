@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -488,7 +489,11 @@ fun MediaRowView(
 ) {
     val rowInteraction = remember { MutableInteractionSource() }
     val rowHovered by rowInteraction.collectIsHoveredAsState()
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.hoverable(rowInteraction)) {
+    var rowFocused by remember { mutableStateOf(false) }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.hoverable(rowInteraction).onFocusChanged { rowFocused = it.hasFocus }
+    ) {
         Row(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -496,10 +501,12 @@ fun MediaRowView(
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge, color = FetchPalette.TextPrimary)
             if (subtitle != null) {
+                // Where the row comes from is an info layer, as on TV: there while the row is
+                // pointed at or holds focus, its space kept otherwise so nothing shifts.
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = FetchPalette.TextMuted,
+                    color = if (rowHovered || rowFocused) FetchPalette.TextMuted else Color.Transparent,
                     modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
@@ -522,8 +529,9 @@ fun MediaRowView(
         }
         when {
             loading -> SkeletonRow()
+            // The cause goes to the log, not the screen: "(HTTP 502)" told nobody what to do.
             error != null -> Text(
-                "Couldn't load this row ($error)",
+                tr("Couldn’t load this row."),
                 color = FetchPalette.TextMuted,
                 modifier = Modifier.padding(horizontal = PageGutter)
             )

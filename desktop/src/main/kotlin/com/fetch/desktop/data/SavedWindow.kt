@@ -37,12 +37,18 @@ data class SavedWindow(
         val px = x ?: return null
         val py = y ?: return null
         val (w, h) = size
-        val visible = screens.any { (sx, sy, sw, sh) ->
+        val screen = screens.firstOrNull { (sx, sy, sw, sh) ->
             val overlapW = minOf(px + w, sx + sw) - maxOf(px, sx)
             val overlapH = minOf(py + h, sy + sh) - maxOf(py, sy)
             overlapW >= VISIBLE && overlapH >= VISIBLE
-        }
-        return if (visible) px to py else null
+        } ?: return null
+        // Pulled back inside that screen where the window would run off it: a 1280×720 window
+        // saved at (48, 48) on a 1280×720 screen opened with its bottom 48px, and the first-run
+        // buttons, out of reach.
+        val (sx, sy, sw, sh) = screen
+        val fx = px.coerceAtMost(sx + sw - w).coerceAtLeast(sx)
+        val fy = py.coerceAtMost(sy + sh - h).coerceAtLeast(sy)
+        return fx to fy
     }
 
     companion object {

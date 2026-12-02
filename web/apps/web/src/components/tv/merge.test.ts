@@ -122,6 +122,59 @@ describe("mergeTvSettings", () => {
   });
 });
 
+describe("mergeTvSettings: ranking rules and badge packs, field by field", () => {
+  const rules = (value: Record<string, unknown>): TvSettingsDocument => ({
+    features: { player_settings: { stream_ranking_rules: { type: "string", value: JSON.stringify(value) } } },
+  });
+  const ranking = (doc: TvSettingsDocument) =>
+    JSON.parse((doc.features!.player_settings as Record<string, { value: string }>).stream_ranking_rules!.value) as Record<string, unknown>;
+
+  it("keeps a ranking edit from each side when they touch different fields", () => {
+    const base = rules({ maxPerSource: 2 });
+    const { merged, conflicts } = mergeTvSettings(
+      base,
+      rules({ maxPerSource: 2, excludedAudio: ["MP3"] }),
+      rules({ maxPerSource: 2, preferredReleaseGroups: ["FLUX"] })
+    );
+    expect(conflicts).toEqual([]);
+    expect(ranking(merged)).toEqual({ maxPerSource: 2, excludedAudio: ["MP3"], preferredReleaseGroups: ["FLUX"] });
+  });
+
+  it("merges list fields as sets and reports a field both changed", () => {
+    const base = rules({ excludedKeywords: ["HC"], maxResults: 5 });
+    const { merged, conflicts } = mergeTvSettings(
+      base,
+      rules({ excludedKeywords: ["HC", "KORSUB"], maxResults: 10 }),
+      rules({ excludedKeywords: [], maxResults: 20 }),
+      "mine"
+    );
+    expect(conflicts).toEqual(["Best match ranking"]);
+    expect(ranking(merged)).toEqual({ excludedKeywords: ["KORSUB"], maxResults: 10 });
+  });
+
+  it("merges badge packs by address, and drops the key when none are left", () => {
+    const packs = (...imports: Record<string, unknown>[]): TvSettingsDocument => ({
+      features: { stream_badge_settings: { stream_badge_rules: { type: "string", value: JSON.stringify({ imports }) } } },
+    });
+    const a = { sourceUrl: "https://a", filters: [{ name: "A", pattern: "a" }], isActive: true };
+    const b = { sourceUrl: "https://b", filters: [{ name: "B", pattern: "b" }], isActive: false };
+    const aOff = { ...a, filters: [{ name: "A", pattern: "a", isEnabled: false }] };
+    // I turned a badge off; the TV added a pack.
+    const { merged, conflicts } = mergeTvSettings(packs(a), packs(aOff), packs(a, b));
+    expect(conflicts).toEqual([]);
+    const stored = (merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value;
+    expect(JSON.parse(stored)).toEqual({ imports: [aOff, b] });
+
+    // I removed the only pack while the TV changed nothing in it.
+    const removed = mergeTvSettings(packs(a), { features: { stream_badge_settings: {} } }, packs(a));
+    expect((removed.merged.features?.stream_badge_settings as Record<string, unknown> | undefined)?.stream_badge_rules).toBeUndefined();
+
+    // Both sides changed the packs, and between them took every one out.
+    const emptied = mergeTvSettings(packs(a, b), packs(b), packs(a));
+    expect((emptied.merged.features?.stream_badge_settings as Record<string, unknown> | undefined)?.stream_badge_rules).toBeUndefined();
+  });
+});
+
 describe("mergeHomeLayout", () => {
   const row = (key: string, hidden = false): HomeRow => ({
     key,

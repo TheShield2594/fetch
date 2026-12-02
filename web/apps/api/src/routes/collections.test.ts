@@ -375,6 +375,43 @@ describe("collections routes", () => {
     });
   });
 
+  describe("POST /collections/badge-pack", () => {
+    it("fetches the pack server-side and hands back its text", async () => {
+      const pack = { filters: [{ name: "4K", pattern: "2160p" }] };
+      guardedFetch.mockResolvedValue(json(pack));
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/collections/badge-pack",
+        headers,
+        payload: { url: " https://example.com/badges.json#top " },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(guardedFetch.mock.calls[0]![0]).toBe("https://example.com/badges.json");
+      expect(response.json()).toEqual({ url: "https://example.com/badges.json", body: JSON.stringify(pack) });
+    });
+
+    it("refuses an address that isn't http(s), without fetching", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/collections/badge-pack", headers, payload: { url: "file:///etc/passwd" } });
+      expect(response.statusCode).toBe(400);
+      expect(guardedFetch).not.toHaveBeenCalled();
+    });
+
+    it("passes on a blocked address, and a body that isn't a pack, as refusals", async () => {
+      guardedFetch.mockResolvedValue(null);
+      const app = await buildApp();
+      const blocked = await app.inject({ method: "POST", url: "/collections/badge-pack", headers, payload: { url: "http://169.254.169.254/x" } });
+      expect(blocked.statusCode).toBe(400);
+      expect(blocked.json().code).toBe("badge_pack_invalid");
+
+      guardedFetch.mockResolvedValue(json([1, 2]));
+      const notPack = await app.inject({ method: "POST", url: "/collections/badge-pack", headers, payload: { url: "https://example.com/x.json" } });
+      expect(notPack.statusCode).toBe(400);
+      expect(notPack.json().error).not.toContain("example.com");
+    });
+  });
+
   it("searches TMDB people, studios and collections by name for the builder", async () => {
     tmdbEntities.mockResolvedValue([{ id: 525, name: "Christopher Nolan", image: null, detail: "Directing" }]);
     const app = await buildApp();

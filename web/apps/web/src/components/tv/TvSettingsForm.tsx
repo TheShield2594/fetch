@@ -3,10 +3,8 @@ import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
   EXPERIENCE_FEATURE,
-  STREAM_LANGUAGES,
-  STREAM_RESOLUTIONS,
+  STREAM_BADGE_FEATURE,
   TV_SETTING_GROUPS,
-  VIDEO_CODECS,
   argbAlpha,
   argbToHex,
   encodePalette,
@@ -18,86 +16,26 @@ import {
   readTvValue,
   withField,
   withRankingRules,
-  type RankingRules,
   type TvSettingField,
   type TvSettingSectionId,
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
+import { readBadgeRules, withBadgeRules } from "@fetch/shared/stream-badges";
 import { api } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
 import { SelectField } from "../SelectField";
 import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
+import { DraftNumberInput } from "./DraftNumberInput";
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeTvSettings } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
+import { RankingRulesEditor } from "./RankingRulesEditor";
+import { StreamBadgesEditor } from "./StreamBadgesEditor";
 
 const groupHeading = "text-xs font-semibold";
 const switchRow =
   "flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 cursor-pointer";
-
-/**
- * A number field that keeps what is being typed and only applies it on blur or
- * Enter. Applying every keystroke clamped "1" (on the way to "120") up to the
- * minimum and made a value below 1 impossible to type at all.
- */
-function DraftNumberInput({
-  id,
-  value,
-  min,
-  max,
-  step,
-  integer = false,
-  allowEmpty = false,
-  onCommit,
-}: {
-  id: string;
-  value: number | null;
-  min?: number;
-  max?: number;
-  step: number;
-  integer?: boolean;
-  /** Empty means "no value" (null) rather than "put the old one back". */
-  allowEmpty?: boolean;
-  onCommit: (value: number | null) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-
-  const commit = () => {
-    if (draft === null) return;
-    setDraft(null);
-    const trimmed = draft.trim();
-    if (trimmed === "") {
-      if (allowEmpty) onCommit(null);
-      return;
-    }
-    const parsed = Number(trimmed);
-    if (!Number.isFinite(parsed)) return;
-    let next = integer ? Math.round(parsed) : parsed;
-    if (min !== undefined) next = Math.max(min, next);
-    if (max !== undefined) next = Math.min(max, next);
-    onCommit(next);
-  };
-
-  return (
-    <input
-      id={id}
-      type="number"
-      inputMode={integer ? "numeric" : "decimal"}
-      min={min}
-      max={max}
-      step={step}
-      value={draft ?? (value === null ? "" : String(value))}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-      }}
-      className={inputClass}
-      style={inputStyle}
-    />
-  );
-}
 
 function FieldHelp({ text }: { text?: string | undefined }) {
   if (!text) return null;
@@ -306,187 +244,6 @@ function FieldControl({
   }
 }
 
-const parseKeywords = (text: string): string[] =>
-  [...new Set(text.split(",").map((word) => word.trim()).filter(Boolean))];
-
-function RankingRulesFields({ rules, onChange }: { rules: RankingRules; onChange: (rules: RankingRules) => void }) {
-  const id = useId();
-  const set = <K extends keyof RankingRules>(key: K, value: RankingRules[K]) => onChange({ ...rules, [key]: value });
-  // Order matters to the TV — the first preferred entry wins ties — so a newly
-  // ticked one goes to the end rather than into the list's display order.
-  const toggleIn = (key: "preferredCodecs" | "preferredLanguages", value: string, on: boolean) =>
-    set(key, on ? [...rules[key].filter((v) => v !== value), value] : rules[key].filter((v) => v !== value));
-
-  // Kept as typed, so a trailing comma or space isn't swallowed mid-word, and
-  // parsed into the rule on every change.
-  const [preferredText, setPreferredText] = useState(rules.preferredKeywords.join(", "));
-  const [excludedText, setExcludedText] = useState(rules.excludedKeywords.join(", "));
-
-  const toggles: { key: "preferHdr" | "excludeDolbyVision" | "excludeCamAndTelesync" | "preferCachedDebrid"; label: string }[] = [
-    { key: "preferHdr", label: "Prefer HDR" },
-    { key: "excludeDolbyVision", label: "Never Dolby Vision" },
-    { key: "excludeCamAndTelesync", label: "Never cam or telesync copies" },
-    { key: "preferCachedDebrid", label: "Prefer cached debrid streams" },
-  ];
-
-  return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label htmlFor={`${id}-preferred`} className={labelClass} style={labelStyle}>
-            Aim for
-          </label>
-          <SelectField
-            id={`${id}-preferred`}
-            value={rules.preferredResolution}
-            onChange={(e) => set("preferredResolution", e.target.value)}
-            className="w-full rounded-xl px-4 py-2.5 text-sm"
-            wrapperClassName="w-full"
-            chevronSize={16}
-          >
-            {STREAM_RESOLUTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-        <div>
-          <label htmlFor={`${id}-max`} className={labelClass} style={labelStyle}>
-            Never above
-          </label>
-          <SelectField
-            id={`${id}-max`}
-            value={rules.maxResolution}
-            onChange={(e) => set("maxResolution", e.target.value)}
-            className="w-full rounded-xl px-4 py-2.5 text-sm"
-            wrapperClassName="w-full"
-            chevronSize={16}
-          >
-            {STREAM_RESOLUTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-      </div>
-
-      <div>
-        <label htmlFor={`${id}-size`} className={labelClass} style={labelStyle}>
-          Largest file (GB, empty for no limit)
-        </label>
-        <DraftNumberInput
-          id={`${id}-size`}
-          value={rules.maxSizeGb}
-          min={0.1}
-          step={0.5}
-          allowEmpty
-          onCommit={(next) => set("maxSizeGb", next)}
-        />
-      </div>
-
-      <fieldset>
-        <legend className={labelClass} style={labelStyle}>
-          Preferred video codecs
-        </legend>
-        <div className="flex flex-wrap gap-3">
-          {VIDEO_CODECS.map((codec) => (
-            <label key={codec.value} className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
-              <input
-                type="checkbox"
-                checked={rules.preferredCodecs.includes(codec.value)}
-                onChange={(e) => toggleIn("preferredCodecs", codec.value, e.target.checked)}
-              />
-              {codec.label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend className={labelClass} style={labelStyle}>
-          Preferred audio languages, in the order you tick them
-        </legend>
-        <div className="flex flex-wrap gap-3">
-          {STREAM_LANGUAGES.map((language) => {
-            const rank = rules.preferredLanguages.indexOf(language.value);
-            return (
-              <label key={language.value} className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
-                <input
-                  type="checkbox"
-                  checked={rank !== -1}
-                  onChange={(e) => toggleIn("preferredLanguages", language.value, e.target.checked)}
-                />
-                {language.label}
-                {rank !== -1 && (
-                  <span className="font-mono text-2xs" style={{ color: "var(--text-mute)" }}>
-                    {rank + 1}
-                  </span>
-                )}
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      <div className="grid gap-2 sm:grid-cols-2">
-        {toggles.map((toggle) => (
-          <label key={toggle.key} className={switchRow}>
-            <span className="text-sm" style={{ color: "var(--text)" }}>
-              {toggle.label}
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch-control"
-              checked={rules[toggle.key]}
-              onChange={(e) => set(toggle.key, e.target.checked)}
-            />
-          </label>
-        ))}
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label htmlFor={`${id}-prefer-words`} className={labelClass} style={labelStyle}>
-            Prefer streams mentioning (comma-separated)
-          </label>
-          <input
-            id={`${id}-prefer-words`}
-            type="text"
-            value={preferredText}
-            onChange={(e) => {
-              setPreferredText(e.target.value);
-              set("preferredKeywords", parseKeywords(e.target.value));
-            }}
-            placeholder="REMUX, Atmos"
-            className={inputClass}
-            style={inputStyle}
-          />
-        </div>
-        <div>
-          <label htmlFor={`${id}-exclude-words`} className={labelClass} style={labelStyle}>
-            Skip streams mentioning (comma-separated)
-          </label>
-          <input
-            id={`${id}-exclude-words`}
-            type="text"
-            value={excludedText}
-            onChange={(e) => {
-              setExcludedText(e.target.value);
-              set("excludedKeywords", parseKeywords(e.target.value));
-            }}
-            placeholder="HC, KORSUB"
-            className={inputClass}
-            style={inputStyle}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** What each page of TV settings says it covers, under its title. */
 const SECTION_INTRO: Record<TvSettingSectionId, string> = {
   appearance: "The TV's colours, font and settings mode.",
@@ -648,14 +405,17 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
 
       {section === "streams" && (
         <section className="space-y-3" aria-labelledby="tv-settings-ranking">
-          <h4 id="tv-settings-ranking" className={groupHeading} style={{ color: "var(--text-mute)" }}>
-            Best match ranking
-          </h4>
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-            How the TV picks a stream when auto-play is set to the best match.
-          </p>
-          <RankingRulesFields
+          <div>
+            <h4 id="tv-settings-ranking" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+              Best match ranking
+            </h4>
+            <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+              How the TV orders streams, and which it picks when auto-play is set to the best match.
+            </p>
+          </div>
+          <RankingRulesEditor
             key={loadedAt}
+            profileId={profileId}
             rules={readRankingRules(document)}
             onChange={(rules) => change(withRankingRules(document, rules))}
           />
@@ -663,6 +423,27 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
       )}
 
       <UnsavedChangesGuard when={dirty} />
+      {section === "streams" && (
+        <section className="space-y-3" aria-labelledby="tv-settings-badges">
+          <div>
+            <h4 id="tv-settings-badges" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+              Stream badges
+            </h4>
+            <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+              Pictures on each stream for what its name says: 4K, HDR, Atmos and the like.
+            </p>
+          </div>
+          <StreamBadgesEditor
+            key={loadedAt}
+            rules={readBadgeRules(document)}
+            onChange={(rules) => change(withBadgeRules(document, rules))}
+            placement={String(readTvValue(document, STREAM_BADGE_FEATURE, "stream_badge_placement") ?? "BOTTOM")}
+            showFileSize={readTvValue(document, STREAM_BADGE_FEATURE, "show_file_size_badges") !== false}
+            showAddon={readTvValue(document, STREAM_BADGE_FEATURE, "show_addon_logo") !== false}
+          />
+        </section>
+      )}
+
       <div
         className={`flex flex-wrap items-center gap-2 ${dirty ? "sticky bottom-3 z-10 rounded-2xl border p-3 shadow-e1" : ""}`}
         style={dirty ? { borderColor: "var(--border-strong)", background: "var(--surface-strong)" } : undefined}

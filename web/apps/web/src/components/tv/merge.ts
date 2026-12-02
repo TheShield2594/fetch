@@ -18,12 +18,16 @@
 
 import {
   MDBLIST_FEATURE,
+  PLAYER_FEATURE,
   RANKING_RULES_KEY,
+  STREAM_BADGE_FEATURE,
   mdbListSettingLabel,
   TV_SETTING_GROUPS,
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
+import { STREAM_BADGE_RULES_KEY } from "@fetch/shared/stream-badges";
 import type { Collection, HomeRow } from "../../api";
+import { mergeJson } from "./jsonMerge";
 
 export type MergePrefer = "mine" | "theirs";
 export type MergeResult<T> = { merged: T; conflicts: string[] };
@@ -185,11 +189,42 @@ const tvSettingLabel = (flat: string): string => {
   if (flat.startsWith(TOP)) return flat.slice(TOP.length);
   const path = flat.slice(FEATURE.length);
   if (path.endsWith(`${SEP}${RANKING_RULES_KEY}`)) return "Best match ranking";
+  if (path.endsWith(`${SEP}${STREAM_BADGE_RULES_KEY}`)) return "Stream badges";
   if (path.startsWith(`${MDBLIST_FEATURE}${SEP}`)) {
     const label = mdbListSettingLabel(path.slice(MDBLIST_FEATURE.length + SEP.length));
     if (label) return label;
   }
   return TV_FIELD_LABELS.get(path) ?? path.split(SEP).join(".");
+};
+
+/**
+ * The settings whose value is a whole JSON document, merged field by field as
+ * the TV merges them (`FetchWebsiteTvMappings.kt`) rather than as one key, so
+ * a ranking change here and a badge pack switched on the TV both survive.
+ * Absent means the TV's defaults: no packs, default rules.
+ */
+const JSON_VALUED_KEYS: { flat: string; label: string; emptyMeansAbsent: (value: unknown) => boolean }[] = [
+  { flat: `${FEATURE}${PLAYER_FEATURE}${SEP}${RANKING_RULES_KEY}`, label: "Best match ranking", emptyMeansAbsent: () => false },
+  {
+    flat: `${FEATURE}${STREAM_BADGE_FEATURE}${SEP}${STREAM_BADGE_RULES_KEY}`,
+    label: "Stream badges",
+    emptyMeansAbsent: (value) =>
+      !!value && typeof value === "object" && (!Array.isArray((value as { imports?: unknown }).imports) || (value as { imports: unknown[] }).imports.length === 0),
+  },
+];
+
+/** A stored string preference's JSON object, `{}` when absent, or null when it is something else. */
+const jsonPref = (pref: unknown): Record<string, unknown> | null => {
+  if (pref === undefined) return {};
+  if (!pref || typeof pref !== "object" || (pref as { type?: unknown }).type !== "string") return null;
+  const value = (pref as { value?: unknown }).value;
+  if (typeof value !== "string") return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 };
 
 /** TV settings, merged key by key within each feature, as the TV merges them. */
@@ -199,8 +234,28 @@ export function mergeTvSettings(
   theirs: TvSettingsDocument,
   prefer: MergePrefer = "theirs"
 ): MergeResult<TvSettingsDocument> {
-  const { merged, conflicts } = mergeKeys(flattenTvSettings(base), flattenTvSettings(mine), flattenTvSettings(theirs), prefer);
-  return { merged: unflattenTvSettings(merged, theirs), conflicts: conflicts.map(tvSettingLabel) };
+  const flatBase = flattenTvSettings(base);
+  const flatMine = flattenTvSettings(mine);
+  const flatTheirs = flattenTvSettings(theirs);
+  const fieldConflicts: string[] = [];
+  for (const { flat, label, emptyMeansAbsent } of JSON_VALUED_KEYS) {
+    const b = read(flatBase, flat);
+    const m = read(flatMine, flat);
+    const t = read(flatTheirs, flat);
+    if (sameValue(m, t) || sameValue(m, b) || sameValue(t, b)) continue;
+    const [jb, jm, jt] = [jsonPref(b), jsonPref(m), jsonPref(t)];
+    if (!jb || !jm || !jt) continue; // Not JSON on some side: merged as one key below.
+    const { merged, conflicts } = mergeJson(jb, jm, jt, prefer);
+    if (conflicts.length > 0) fieldConflicts.push(label);
+    const value = emptyMeansAbsent(merged) || merged === undefined ? undefined : { type: "string", value: JSON.stringify(merged) };
+    // Both sides now agree, so the key-level merge below takes it as is.
+    for (const record of [flatMine, flatTheirs]) {
+      if (value === undefined) delete record[flat];
+      else record[flat] = value;
+    }
+  }
+  const { merged, conflicts } = mergeKeys(flatBase, flatMine, flatTheirs, prefer);
+  return { merged: unflattenTvSettings(merged, theirs), conflicts: [...conflicts.map(tvSettingLabel), ...fieldConflicts] };
 }
 
 // ─── Home layout ───

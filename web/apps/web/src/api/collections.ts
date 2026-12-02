@@ -50,6 +50,13 @@ export const collectionsApi = {
       body: JSON.stringify({ manifestUrl }),
     });
   },
+  /** A stream badge pack file's text, fetched by the server; parsed with `@fetch/shared/stream-badges`. */
+  readBadgePack(url: string) {
+    return request<{ url: string; body: string }>("/collections/badge-pack", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    });
+  },
   previewCollectionSource(source: CollectionSource) {
     return request<{ metas: CatalogMeta[] }>("/collections/preview", {
       method: "POST",

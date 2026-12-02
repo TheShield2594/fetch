@@ -475,3 +475,10 @@ export function planUpNext<T extends { entry: { key: string }; touchedAt: number
   const paused = ordered.filter((item) => item.touchedAt !== null && now - item.touchedAt > PAUSED_AFTER_MS);
   return { shown: tonight.slice(0, UP_NEXT_LIMIT), more: tonight.slice(UP_NEXT_LIMIT), paused };
 }
+
+/**
+ * A title folded for a forgiving match: case and accents dropped, so
+ * "amelie" finds "Amélie".
+ */
+export const foldForMatch = (text: string): string =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

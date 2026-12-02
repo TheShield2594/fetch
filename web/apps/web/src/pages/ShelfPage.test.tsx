@@ -456,6 +456,23 @@ describe("ShelfPage", () => {
     expect(screen.queryByText(/\btitles? ·|\bkinds?\b/)).not.toBeInTheDocument();
   });
 
+  it("filters the library by title, forgiving case and accents", async () => {
+    const user = userEvent.setup();
+    getListItems.mockResolvedValue({ items: [item("tt1", "Amélie"), item("tt2", "Nightjar")] });
+    renderShelf();
+    await screen.findByText("Nightjar");
+
+    await user.type(screen.getByRole("searchbox", { name: "Filter the library by title" }), "amel");
+
+    expect(screen.getByText("Amélie")).toBeInTheDocument();
+    expect(screen.queryByText("Nightjar")).not.toBeInTheDocument();
+
+    await user.clear(screen.getByRole("searchbox", { name: "Filter the library by title" }));
+    await user.type(screen.getByRole("searchbox", { name: "Filter the library by title" }), "zzz");
+    expect(screen.getByText(/Nothing in the library called “zzz”/)).toHaveAttribute("role", "status");
+    expect(screen.getByRole("link", { name: "Search for it" })).toHaveAttribute("href", "/search?q=zzz");
+  });
+
   // Up next is tonight's: a show nobody has touched in two months waits,
   // folded, under Paused rather than taking a place in the rail.
   it("folds a show untouched for two months under Paused", async () => {

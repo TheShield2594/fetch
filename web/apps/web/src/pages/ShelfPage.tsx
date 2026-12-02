@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import {
   api,
   ApiError,
@@ -49,6 +49,7 @@ import {
   shelfEntryFromPlayback,
   parseTime,
   planUpNext,
+  foldForMatch,
   shelfEntryFromSeriesProgress,
   sortShelf,
   SHELF_FILTERS,
@@ -539,8 +540,13 @@ export function ShelfPage() {
     () => new Set([...continueWatching, ...inProgress].map((entry) => entry.key)),
     [continueWatching, inProgress]
   );
+  // The Library's title filter: a word or two to find one poster among a few
+  // hundred. Local to the grid, so Up next stays as it is above it.
+  const [titleQuery, setTitleQuery] = useState("");
+  const titleNeedle = foldForMatch(titleQuery.trim());
   const rest = useMemo(() => {
     let ofKind = applyShelfFilter(shelf, filter);
+    if (titleNeedle) ofKind = ofKind.filter((entry) => foldForMatch(entry.title).includes(titleNeedle));
     // A genre or a list is a question about the whole library, so it is
     // answered from the whole library: the row pinned above is hidden while it
     // is on (it comes from feeds that carry neither), and a title that would
@@ -556,7 +562,7 @@ export function ShelfPage() {
     // grid and into the band under the pointer.
     const unpinned = narrowed ? ofKind : ofKind.filter((entry) => !inProgressKeys.has(entry.key));
     return sortShelf(unpinned, sort, ratings ?? undefined);
-  }, [shelf, filter, genre, listParam, narrowed, inProgressKeys, sort, ratings]);
+  }, [shelf, filter, titleNeedle, genre, listParam, narrowed, inProgressKeys, sort, ratings]);
 
   // The ruler for a part-watched title, for a narrowed library, which keeps
   // those in the grid. Unnarrowed they are pinned above and never reach it.
@@ -1112,7 +1118,30 @@ export function ShelfPage() {
               </h2>
               {/* Real controls where a label used to look like one: "31 ·
                   Recently added" read as a sort and wasn't. */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="relative block">
+                  <span className="sr-only">Filter the library by title</span>
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
+                    style={{ color: "var(--text-mute)" }}
+                  />
+                  <input
+                    type="search"
+                    value={titleQuery}
+                    onChange={(e) => setTitleQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && titleQuery) {
+                        e.stopPropagation();
+                        setTitleQuery("");
+                      }
+                    }}
+                    placeholder="Filter by title"
+                    autoComplete="off"
+                    className="field-control w-[11rem] rounded-full py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11"
+                    style={{ border: "1px solid var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
+                  />
+                </label>
                 {lists.length > 1 && (
                   <SelectField
                     aria-label="Show one list"
@@ -1173,7 +1202,17 @@ export function ShelfPage() {
             )}
 
             {rest.length === 0 ? (
-              genre ? (
+              titleNeedle ? (
+                <p role="status" className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
+                  Nothing in the library called “{titleQuery.trim()}”.{" "}
+                  <Link
+                    to={`/search?q=${encodeURIComponent(titleQuery.trim())}`}
+                    className="font-medium text-accent-text underline-offset-2 hover:underline"
+                  >
+                    Search for it
+                  </Link>
+                </p>
+              ) :               genre ? (
                 <p className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
                   Nothing on the shelf in {genre}.{" "}
                   <Link

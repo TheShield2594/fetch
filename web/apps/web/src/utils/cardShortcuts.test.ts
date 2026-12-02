@@ -60,4 +60,19 @@ describe("card shortcuts", () => {
     expect(press(hit, "m").handled).toBe(false);
     expect(markWatched).not.toHaveBeenCalled();
   });
+
+  it("moves along a row with the arrow keys, and stays put at either end", () => {
+    const row = document.createElement("div");
+    const cards = [card(), card(), card()];
+    for (const { root } of cards) row.append(root);
+    document.body.append(row);
+    const [a, b, c] = cards.map((x) => x.hit);
+
+    a!.focus();
+    expect(press(a!, "ArrowRight").handled).toBe(true);
+    expect(document.activeElement).toBe(b);
+    expect(press(c!, "ArrowRight").handled).toBe(false);
+    expect(press(b!, "ArrowLeft").handled).toBe(true);
+    expect(document.activeElement).toBe(a);
+  });
 });

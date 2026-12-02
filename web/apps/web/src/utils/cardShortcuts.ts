@@ -19,6 +19,7 @@ export type CardShortcutHandlers = {
 
 /** The shortcuts, for the ⌘K palette's list of them. */
 export const CARD_SHORTCUTS: readonly { keys: string; does: string }[] = [
+  { keys: "← →", does: "Move along a row" },
   { keys: "W", does: "Add to or remove from your Watchlist" },
   { keys: "M", does: "Mark watched" },
   { keys: "1–5", does: "Rate in stars" },
@@ -45,11 +46,33 @@ export function registerCardShortcuts(card: Element, handlers: CardShortcutHandl
   };
 }
 
+/**
+ * The card beside this one, as the TV's remote moves: the previous or next
+ * card in the same row (the nearest ancestor holding more than one card), in
+ * document order. Null at either end, where focus stays put.
+ */
+export function neighbourCard(card: HTMLElement, step: -1 | 1): HTMLElement | null {
+  for (let row = card.parentElement; row; row = row.parentElement) {
+    const cards = [...row.querySelectorAll<HTMLElement>(".card-hit")];
+    if (cards.length < 2) continue;
+    return cards[cards.indexOf(card) + step] ?? null;
+  }
+  return null;
+}
+
 /** Acts on a key pressed while a card's hit area has focus. True if it did. */
 export function handleCardShortcut(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return false;
-  const target = event.target instanceof Element ? event.target : null;
+  const target = event.target instanceof HTMLElement ? event.target : null;
   if (!target?.classList.contains("card-hit")) return false;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const next = neighbourCard(target, event.key === "ArrowLeft" ? -1 : 1);
+    if (!next) return false;
+    event.preventDefault();
+    next.focus();
+    next.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    return true;
+  }
   const handlers = target.parentElement ? registry.get(target.parentElement) : undefined;
   if (!handlers) return false;
   const key = event.key.toLowerCase();

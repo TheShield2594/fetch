@@ -1,7 +1,6 @@
 package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,7 +8,6 @@ import androidx.compose.runtime.setValue
 import com.fetch.desktop.AppState
 import com.fetch.desktop.Screen
 import com.fetch.desktop.SettingsPage
-import com.fetch.desktop.data.DesktopDefaults
 import com.fetch.desktop.data.AutoPlayMode
 import com.fetch.tv.core.streams.ranking.AudioFormat
 import com.fetch.tv.core.streams.ranking.ReleaseSource
@@ -146,10 +144,6 @@ internal fun StreamSelectionPage(state: AppState) {
         }
         SettingsChoice("Results to keep", null, rules.maxResults, LimitOptions) { update(rules.copy(maxResults = it)) }
         SettingsChoice("Results per resolution", null, rules.maxPerResolution, LimitOptions) { update(rules.copy(maxPerResolution = it)) }
-    }
-
-    Row {
-        SecondaryButton("Reset to defaults", onClick = { update(DesktopDefaults.rankingRules) }, enabled = rules != DesktopDefaults.rankingRules)
     }
 }
 

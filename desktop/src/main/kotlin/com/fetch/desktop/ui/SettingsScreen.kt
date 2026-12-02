@@ -152,7 +152,11 @@ fun SettingsScreen(state: AppState, requestedPage: SettingsPage) {
                                     .widthIn(max = 880.dp)
                                     .fillMaxWidth()
                             ) {
-                                CompositionLocalProvider(LocalSettingsPinnedBar provides pinned) { SettingsPageContent(state, page, essential) }
+                                CompositionLocalProvider(LocalSettingsPinnedBar provides pinned) {
+                                    SettingsPageContent(state, page, essential)
+                                    // At the foot of every page with tuned values (#900).
+                                    ResetPageButton(state, page)
+                                }
                             }
                         }
                         PinnedBar(pinned)

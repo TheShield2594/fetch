@@ -54,5 +54,7 @@ private fun SignInDialog(service: TrackingService, code: String, url: String, on
         code = code,
         waiting = tr("Waiting for you to enter the code…"),
         openUrl = url,
-        onCancel = onCancel
+        onCancel = onCancel,
+        // Trakt's page takes the code in its address, so its QR needs no typing; Simkl's doesn't.
+        qrUrl = if (service == TrackingService.TRAKT) DeviceCodeQr.trakt(url, code) else url
     )

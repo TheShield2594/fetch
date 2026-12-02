@@ -146,7 +146,8 @@ export function StarRating({
     const requested = `${type}:${imdbId}:${season ?? ""}:${episode ?? ""}`;
     try {
       const res = await api.getRating(type, imdbId, target);
-      if (isCurrent(requested)) setUserRating(res.rating.rating);
+      // `{ rating: null }` is "not rated yet", as a 404 is.
+      if (isCurrent(requested)) setUserRating(res.rating?.rating ?? null);
     } catch (err) {
       if (isCurrent(requested)) {
         // A title you haven't rated is the common case, not a failure.
@@ -173,7 +174,8 @@ export function StarRating({
         if (isCurrent(requested)) setUserRating(null);
       } else {
         const res = await api.setRating(imdbId, type, rating, target);
-        if (isCurrent(requested)) setUserRating(res.rating.rating);
+        // `{ rating: null }` is "not rated yet", as a 404 is.
+      if (isCurrent(requested)) setUserRating(res.rating?.rating ?? null);
       }
     } catch (err) {
       if (isCurrent(requested)) onError?.(userMessage(err, "Failed to save rating"));

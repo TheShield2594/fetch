@@ -28,7 +28,7 @@ export function PairPage() {
         </div>
       ) : (
         <>
-          <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>
             {/* Without a code in the link there is nothing on screen to check
                 yet, so the first words say what to do instead. */}
             {initialCode.trim()

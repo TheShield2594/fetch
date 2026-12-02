@@ -680,7 +680,7 @@ export function DetailPanel({
             {item.description && (
               <div>
                 <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Overview</h3>
-                <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>{item.description}</p>
+                <p className="text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>{item.description}</p>
               </div>
             )}
 

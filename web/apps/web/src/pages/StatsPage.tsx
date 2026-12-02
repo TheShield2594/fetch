@@ -649,7 +649,7 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-chart-film" /> Films
         </span>
-        <span style={{ color: "var(--text-mute)" }}>Each on its own scale. Pick a month to see it in History.</span>
+        <span style={{ color: "var(--text-mute)" }}>Two charts: episodes above the line, films below it, each scaled to its own busiest month. Pick a month to see it in History.</span>
       </div>
     </div>
   );

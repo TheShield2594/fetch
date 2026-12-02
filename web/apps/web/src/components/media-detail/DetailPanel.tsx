@@ -688,7 +688,7 @@ export function DetailPanel({
           {/* Sits on the backdrop's lower edge, level with the title, when
               there is a backdrop; with none, there is no edge to sit on and
               hanging it low left a hole above it, so it starts at the top. */}
-          <div className={`order-3 space-y-6 empty:hidden lg:col-start-3 lg:row-span-2 lg:row-start-1 ${heroArt ? "lg:self-end" : "lg:self-start"}`}>
+          <div className={`order-3 space-y-6 empty:hidden lg:col-start-3 lg:row-start-1 ${heroArt ? "lg:self-end" : "lg:self-start"}`}>
             {item.description && (
               <div>
                 <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Overview</h3>
@@ -764,8 +764,10 @@ export function DetailPanel({
             </div>
           </div>
 
-          {/* ─── Your tracking ─── the narrow column on a desktop. */}
-          <div className="contents lg:col-start-3 lg:row-start-3 lg:mt-12 lg:block lg:space-y-10">
+          {/* ─── Your tracking ─── the narrow column on a desktop, level with
+              the primary actions: filing a title belongs beside logging it,
+              not a screen below it with a hole in between. */}
+          <div className="contents lg:col-start-3 lg:row-span-2 lg:row-start-2 lg:mt-6 lg:block lg:space-y-10 lg:self-start">
             {/* Lists, your rating and tags as one block: three controls that
                 file the same title, where there used to be three sections
                 under a divider. */}

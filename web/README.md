@@ -128,6 +128,17 @@ web/
    [package listing](https://github.com/TheShield2594?tab=packages&repo_name=fetch).
    Keep all four images on one tag — the `migrate` image applies the schema the `api` image expects — which is why it's a single setting. The Postgres image and the Node base image the app images are built from are pinned by digest in the repo, so a rebuild uses the exact image the stack was tested against; Dependabot proposes those bumps weekly.
 
+   **ARM (Raspberry Pi 4/5, ARM NAS boxes).** Every image is published for `linux/amd64` and `linux/arm64`; Docker picks the right one, so the same compose file works on both. 32-bit ARM (`armv7`, older Pis on a 32-bit OS) isn't built: run a 64-bit OS.
+
+   **Checking an image.** A tag only moves to `latest` or `vX.Y.Z` after a Trivy scan finds no fixable critical vulnerability in it. Each image is signed with [cosign](https://docs.sigstore.dev/) by the GitHub Actions run that built it, and carries an SBOM and a SLSA provenance attestation:
+
+   ```sh
+   cosign verify ghcr.io/theshield2594/fetch-api:latest \
+     --certificate-identity-regexp '^https://github.com/TheShield2594/fetch/' \
+     --certificate-oidc-issuer https://token.actions.githubusercontent.com
+   docker buildx imagetools inspect ghcr.io/theshield2594/fetch-api:latest --format '{{ json .SBOM }}'
+   ```
+
 3. Run the smoke checks:
 
    ```bash

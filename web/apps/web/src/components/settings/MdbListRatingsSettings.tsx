@@ -9,6 +9,7 @@ import {
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
 import { api, type MdbListKeyStatus } from "../../api";
+import { useSettingsHealth } from "../../hooks/useSettingsHealth";
 import { useProfile } from "../../hooks/useProfile";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import {
@@ -28,6 +29,8 @@ const switchRow =
 /** The profile's MDBList API key, checked with MDBList before it is kept. */
 function ApiKeyForm() {
   const [status, setStatus] = useState<MdbListKeyStatus | null>(null);
+  // The status board and sidebar dot read the shared report; tell it.
+  const { refresh: refreshHealth } = useSettingsHealth();
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -55,6 +58,7 @@ function ApiKeyForm() {
     setError(null);
     try {
       setStatus(await api.setMdbListKey(apiKey.trim()));
+      refreshHealth();
       setApiKey("");
       setSaved(true);
     } catch (err) {
@@ -68,6 +72,7 @@ function ApiKeyForm() {
     setError(null);
     try {
       setStatus(await api.removeMdbListKey());
+      refreshHealth();
     } catch (err) {
       setError(errorMessage(err, "Couldn't remove the MDBList key"));
     }

@@ -455,6 +455,10 @@ function SourceTile({ section, health }: { section: SettingsSection; health: Sec
           {/* Words as well as a colour, on every width: the label is the
               answer, the dot is how you spot it in a grid (SC 1.4.1). */}
           {health && <HealthMark health={health} className="mt-0.5" />}
+          {/* What it is, for a name like RPDB that doesn't say. */}
+          {section.what && (
+            <span className="mt-1 line-clamp-2 block text-xs" style={{ color: "var(--text-mute)" }}>{section.what}</span>
+          )}
         </span>
         <ChevronRight size={16} className="flex-none" style={{ color: "var(--text-mute)" }} />
       </RouterLink>
@@ -707,11 +711,19 @@ export function SettingsPage() {
   );
 
   const searchStatus = searching && (
-    <p role="status" className="px-3 text-sm" style={{ color: "var(--text-dim)" }}>
-      {listed.length === 0
-        ? `No settings match "${query.trim()}".`
-        : `${listed.length} ${listed.length === 1 ? "section" : "sections"} match.`}
-    </p>
+    <div className="px-3 text-sm" style={{ color: "var(--text-dim)" }}>
+      <p role="status">
+        {listed.length === 0
+          ? `No settings match "${query.trim()}".`
+          : `${listed.length} ${listed.length === 1 ? "section" : "sections"} match.`}
+      </p>
+      {/* A way on from nothing: the whole list again. */}
+      {listed.length === 0 && (
+        <button type="button" onClick={() => setQuery("")} className="mt-1 font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:underline">
+          Show all settings
+        </button>
+      )}
+    </div>
   );
 
   if (movedToTv) {

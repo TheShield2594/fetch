@@ -2880,6 +2880,26 @@
     <string name="ranking_conflict_preferred_size">Preferred file size is above the maximum file size.</string>
     <string name="ranking_no_limit">No limit</string>
     <string name="ranking_size_gb">%1$d GB</string>
+    <string name="ranking_language_multi">Multi audio</string>
+    <!-- Release types are scene tags and audio formats trade names: written the same in every language. -->
+    <string name="ranking_source_remux" translatable="false">Remux</string>
+    <string name="ranking_source_bluray" translatable="false">BluRay</string>
+    <string name="ranking_source_web_dl" translatable="false">WEB-DL</string>
+    <string name="ranking_source_webrip" translatable="false">WEBRip</string>
+    <string name="ranking_source_hdtv" translatable="false">HDTV</string>
+    <string name="ranking_source_dvd" translatable="false">DVD</string>
+    <string name="ranking_source_telesync" translatable="false">TS</string>
+    <string name="ranking_source_cam" translatable="false">CAM</string>
+    <string name="ranking_audio_truehd" translatable="false">TrueHD</string>
+    <string name="ranking_audio_dts_hd_ma" translatable="false">DTS-HD MA</string>
+    <string name="ranking_audio_dts_x" translatable="false">DTS:X</string>
+    <string name="ranking_audio_dts" translatable="false">DTS</string>
+    <string name="ranking_audio_eac3" translatable="false">DD+</string>
+    <string name="ranking_audio_ac3" translatable="false">DD</string>
+    <string name="ranking_audio_flac" translatable="false">FLAC</string>
+    <string name="ranking_audio_opus" translatable="false">Opus</string>
+    <string name="ranking_audio_aac" translatable="false">AAC</string>
+    <string name="ranking_audio_mp3" translatable="false">MP3</string>
     <string name="ranking_min_size">Minimum file size</string>
     <string name="ranking_min_size_sub">Smaller files are never auto-played</string>
     <string name="ranking_preferred_languages">Preferred audio languages</string>

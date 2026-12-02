@@ -109,13 +109,13 @@ internal fun PlaybackStreamRankingRows(
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_languages),
         subtitle = stringResource(R.string.ranking_preferred_languages_sub),
-        value = rules.preferredLanguages.joinToString(", ") { it.label }.ifEmpty { any },
+        value = rules.preferredLanguages.map { it.localizedLabel() }.joinToString(", ").ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_LANGUAGES) }
     )
     SettingsActionRow(
         title = stringResource(R.string.ranking_preferred_audio),
         subtitle = stringResource(R.string.ranking_preferred_codec_sub),
-        value = rules.preferredAudio.joinToString(", ") { it.label }.ifEmpty { any },
+        value = rules.preferredAudio.map { it.localizedLabel() }.joinToString(", ").ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_PREFERRED_AUDIO) }
     )
     SettingsActionRow(
@@ -263,7 +263,7 @@ internal fun PlaybackStreamRankingRows(
     SettingsActionRow(
         title = stringResource(R.string.ranking_required_languages),
         subtitle = stringResource(R.string.ranking_required_languages_sub),
-        value = rules.requiredLanguages.joinToString(", ") { it.label }.ifEmpty { any },
+        value = rules.requiredLanguages.map { it.localizedLabel() }.joinToString(", ").ifEmpty { any },
         onClick = { onOpenDialog(PlaybackDialog.RANKING_REQUIRED_LANGUAGES) }
     )
     SettingsActionRow(
@@ -340,7 +340,7 @@ internal fun StreamRankingSettingsDialog(
         PlaybackDialog.RANKING_REQUIRED_LANGUAGES -> SettingsMultiChoiceDialog(
             title = stringResource(R.string.ranking_required_languages),
             subtitle = stringResource(R.string.ranking_required_languages_sub),
-            options = StreamLanguage.entries.map { SettingsPickerOption(it, it.label) },
+            options = StreamLanguage.entries.map { SettingsPickerOption(it, it.localizedLabel()) },
             selectedValues = rules.requiredLanguages.toList(),
             onValuesSelected = { save(rules.copy(requiredLanguages = it.toSet())) },
             onDismiss = onDismiss
@@ -348,7 +348,7 @@ internal fun StreamRankingSettingsDialog(
         PlaybackDialog.RANKING_PREFERRED_AUDIO -> SettingsMultiChoiceDialog(
             title = stringResource(R.string.ranking_preferred_audio),
             subtitle = stringResource(R.string.ranking_preferred_codec_sub),
-            options = AudioFormat.entries.map { SettingsPickerOption(it, it.label) },
+            options = AudioFormat.entries.map { SettingsPickerOption(it, it.localizedLabel()) },
             selectedValues = rules.preferredAudio,
             onValuesSelected = { save(rules.copy(preferredAudio = it)) },
             onDismiss = onDismiss,
@@ -381,7 +381,7 @@ internal fun StreamRankingSettingsDialog(
             SettingsMultiChoiceDialog(
                 title = stringResource(if (preferred) R.string.ranking_preferred_languages else R.string.ranking_excluded_languages),
                 subtitle = stringResource(if (preferred) R.string.ranking_preferred_languages_sub else R.string.ranking_excluded_languages_sub),
-                options = StreamLanguage.entries.map { SettingsPickerOption(it, it.label) },
+                options = StreamLanguage.entries.map { SettingsPickerOption(it, it.localizedLabel()) },
                 selectedValues = if (preferred) rules.preferredLanguages else rules.excludedLanguages.toList(),
                 onValuesSelected = { values ->
                     save(if (preferred) rules.copy(preferredLanguages = values) else rules.copy(excludedLanguages = values.toSet()))
@@ -393,7 +393,7 @@ internal fun StreamRankingSettingsDialog(
         }
         PlaybackDialog.RANKING_EXCLUDED_SOURCES -> SettingsMultiChoiceDialog(
             title = stringResource(R.string.ranking_excluded_sources),
-            options = RankingSourceChoices.map { SettingsPickerOption(it, it.label) },
+            options = RankingSourceChoices.map { SettingsPickerOption(it, it.localizedLabel()) },
             selectedValues = rules.excludedSources.toList(),
             onValuesSelected = { save(rules.copy(excludedSources = it.toSet())) },
             onDismiss = onDismiss
@@ -401,7 +401,7 @@ internal fun StreamRankingSettingsDialog(
         PlaybackDialog.RANKING_EXCLUDED_AUDIO -> SettingsMultiChoiceDialog(
             title = stringResource(R.string.ranking_excluded_audio),
             subtitle = stringResource(R.string.ranking_excluded_audio_sub),
-            options = AudioFormat.entries.map { SettingsPickerOption(it, it.label) },
+            options = AudioFormat.entries.map { SettingsPickerOption(it, it.localizedLabel()) },
             selectedValues = rules.excludedAudio.toList(),
             onValuesSelected = { save(rules.copy(excludedAudio = it.toSet())) },
             onDismiss = onDismiss

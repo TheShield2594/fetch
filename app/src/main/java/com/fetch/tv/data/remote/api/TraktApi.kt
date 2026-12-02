@@ -225,6 +225,14 @@ interface TraktApi {
         @Query("limit") limit: Int = 20
     ): Response<List<TraktShowDto>>
 
+    /** One movie by Trakt id or slug; the phone hub reads its other ids from a pasted Trakt link. */
+    @GET("movies/{id}")
+    suspend fun getMovieSummary(@Path("id") id: String): Response<TraktMovieDto>
+
+    /** One show by Trakt id or slug. */
+    @GET("shows/{id}")
+    suspend fun getShowSummary(@Path("id") id: String): Response<TraktShowDto>
+
     @GET("search/{id_type}/{id}")
     suspend fun searchById(
         @Header("Authorization") authorization: String,

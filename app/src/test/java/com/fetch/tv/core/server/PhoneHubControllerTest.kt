@@ -104,7 +104,8 @@ class PhoneHubControllerTest {
         aniListApi = aniListApi,
         aniListAuth = aniListAuth,
         malApi = mockk(relaxed = true),
-        malAuth = mockk(relaxed = true)
+        malAuth = mockk(relaxed = true),
+        titles = dagger.Lazy { mockk(relaxed = true) }
     )
 
     @After

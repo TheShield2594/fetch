@@ -899,6 +899,9 @@ open class MainActivity : ComponentActivity() {
                                 is RemoteCommand.SettingsSearch -> navController.navigate(Screen.Settings.route) {
                                     launchSingleTop = true
                                 }
+                                // A title sent from the phone opens like a link from another app.
+                                is RemoteCommand.OpenTitle ->
+                                    pendingDeepLinkUrl.value = DeepLinkParser.metaUrl(command.type, command.id)
                             }
                         }
                     }

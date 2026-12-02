@@ -11,6 +11,11 @@ object DeepLinkParser {
     fun searchUrl(query: String): String =
         "fetch://search?q=" + java.net.URLEncoder.encode(query, "UTF-8").replace("+", "%20")
 
+    /** The link [parse] reads as the Detail page of [id], a [type] ("movie" or "series") title. */
+    fun metaUrl(type: String, id: String): String =
+        "fetch://meta?type=" + java.net.URLEncoder.encode(type, "UTF-8").replace("+", "%20") +
+            "&id=" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20")
+
     fun parse(url: String): AppDeepLink? {
         val parsedUrl = runCatching { URI(url.trim()) }.getOrNull() ?: return null
         val scheme = parsedUrl.scheme?.lowercase().orEmpty()

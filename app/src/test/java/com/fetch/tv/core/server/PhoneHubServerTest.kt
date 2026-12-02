@@ -127,6 +127,35 @@ class PhoneHubServerTest {
 
         override fun websiteStreamSettingsUrl(): String? = websiteStreams
 
+        val searches = mutableListOf<String>()
+        val opened = mutableListOf<Pair<String, String?>>()
+        val added = mutableListOf<List<String?>>()
+        /** What the profile's limits say about the next title, as [PhoneTitleService] would. */
+        var titleHidden = false
+
+        override suspend fun searchTitles(query: String): Result<List<PhoneHubTitle>> {
+            searches += query
+            if (query == "fail") return Result.failure(IllegalStateException("No addon could search."))
+            return Result.success(
+                listOf(
+                    PhoneHubTitle("tt0133093", "movie", "The Matrix", "1999", "https://img/matrix.jpg"),
+                    PhoneHubTitle("kitsu:1", "series", "Cowboy Bebop", null, null)
+                )
+            )
+        }
+
+        override suspend fun openTitle(input: String, type: String?): PhoneHubResult {
+            if (titleHidden) return PhoneHubResult(false, "This title is hidden for this profile.", blocked = true)
+            opened += input to type
+            return PhoneHubResult(true, "Opened on the TV.")
+        }
+
+        override suspend fun addTitleToLibrary(input: String, type: String?, name: String?, poster: String?): PhoneHubResult {
+            if (titleHidden) return PhoneHubResult(false, "This title is hidden for this profile.", blocked = true)
+            added += listOf(input, type, name, poster)
+            return PhoneHubResult(true, "Added $name.")
+        }
+
         val websiteAddresses = mutableListOf<String>()
 
         override suspend fun connectWebsite(address: String): PhoneHubWebsiteStatus {
@@ -209,6 +238,86 @@ class PhoneHubServerTest {
         assertEquals(
             listOf(RemoteCommand.Key(RemoteKey.OK), RemoteCommand.Text("star wars"), RemoteCommand.Search("dune")),
             actions.commands
+        )
+    }
+
+    @Test
+    fun `the titles page searches and lists results with their poster, title and year`() {
+        assertTrue(body(server.serve(FakeHttpSession("/"))).contains("href=\"/titles\""))
+        val page = body(server.serve(FakeHttpSession("/titles")))
+        assertTrue(page.contains("/api/search"))
+        assertTrue(page.contains("/api/open"))
+        assertTrue(page.contains("/api/library/add"))
+
+        val response = server.serve(FakeHttpSession("/api/search", parameters = mapOf("q" to listOf(" matrix "))))
+        assertEquals(NanoHTTPD.Response.Status.OK, response.status)
+        val json = body(response)
+        assertEquals(listOf("matrix"), actions.searches)
+        assertTrue(json.contains("\"id\":\"tt0133093\""))
+        assertTrue(json.contains("\"name\":\"The Matrix\""))
+        assertTrue(json.contains("\"year\":\"1999\""))
+        assertTrue(json.contains("\"poster\":\"https://img/matrix.jpg\""))
+        assertTrue(json.contains("\"type\":\"series\""))
+
+        val failed = server.serve(FakeHttpSession("/api/search", parameters = mapOf("q" to listOf("fail"))))
+        assertEquals(NanoHTTPD.Response.Status.BAD_REQUEST, failed.status)
+        assertTrue(body(failed).contains("No addon could search."))
+    }
+
+    @Test
+    fun `a title id or link is opened on the TV`() {
+        assertEquals(NanoHTTPD.Response.Status.OK, post("/api/open", """{"id":"kitsu:1","type":"series"}""").status)
+        assertEquals(NanoHTTPD.Response.Status.OK, post("/api/open", """{"url":"https://trakt.tv/movies/the-matrix-1999"}""").status)
+        assertEquals(
+            listOf("kitsu:1" to "series", "https://trakt.tv/movies/the-matrix-1999" to null),
+            actions.opened
+        )
+    }
+
+    @Test
+    fun `a title is added to the watchlist with what the phone showed`() {
+        val response = post(
+            "/api/library/add",
+            """{"id":"tt0133093","type":"movie","name":"The Matrix","poster":"https://img/matrix.jpg"}"""
+        )
+        assertEquals(NanoHTTPD.Response.Status.OK, response.status)
+        assertTrue(body(response).contains("Added The Matrix."))
+        assertEquals(listOf(listOf("tt0133093", "movie", "The Matrix", "https://img/matrix.jpg")), actions.added)
+    }
+
+    @Test
+    fun `bad title input never reaches the TV`() {
+        assertEquals(NanoHTTPD.Response.Status.BAD_REQUEST, post("/api/open", "{}").status)
+        assertEquals(NanoHTTPD.Response.Status.BAD_REQUEST, post("/api/open", """{"id":"   "}""").status)
+        assertEquals(NanoHTTPD.Response.Status.BAD_REQUEST, post("/api/open", "not json").status)
+        assertEquals(
+            NanoHTTPD.Response.Status.BAD_REQUEST,
+            post("/api/library/add", """{"url":"https://imdb.com/${"a".repeat(PhoneHubServer.MAX_TITLE_INPUT_LENGTH)}"}""").status
+        )
+        assertTrue(actions.opened.isEmpty())
+        assertTrue(actions.added.isEmpty())
+    }
+
+    @Test
+    fun `a title the profile's limits hide is refused with the reason`() {
+        actions.titleHidden = true
+        val open = post("/api/open", """{"id":"tt0133093"}""")
+        assertEquals(NanoHTTPD.Response.Status.FORBIDDEN, open.status)
+        assertTrue(body(open).contains("hidden for this profile"))
+        assertEquals(NanoHTTPD.Response.Status.FORBIDDEN, post("/api/library/add", """{"id":"tt0133093"}""").status)
+        assertTrue(actions.opened.isEmpty())
+        assertTrue(actions.added.isEmpty())
+    }
+
+    @Test
+    fun `browsing titles is not a settings change, so the settings gate leaves it alone`() {
+        // Like the remote: the profile's own limits decide (PhoneTitleService), not the settings PIN.
+        actions.blockedMessage = "Unlock the TV first."
+        assertEquals(NanoHTTPD.Response.Status.OK, post("/api/open", """{"id":"tt0133093"}""").status)
+        assertEquals(NanoHTTPD.Response.Status.OK, post("/api/library/add", """{"id":"tt0133093"}""").status)
+        assertEquals(
+            NanoHTTPD.Response.Status.OK,
+            server.serve(FakeHttpSession("/api/search", parameters = mapOf("q" to listOf("dune")))).status
         )
     }
 

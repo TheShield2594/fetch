@@ -1,5 +1,7 @@
 import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useHorizontalScroll } from "../components/carousel-utils";
+import { ScrollArrows } from "../components/ScrollArrows";
 import { Link, useSearchParams } from "react-router";
 import { ChevronRight, Search } from "lucide-react";
 import { canonicalGenres, canonicalGenreSet } from "../utils/genres";
@@ -847,8 +849,15 @@ export function ShelfPage() {
   const [seeAll, setSeeAll] = useState(false);
   const railShown = seeAll ? [...railItems, ...plan.more] : railItems;
   // The rail is one Tab stop; ← → move along it (hooks/useRovingRow).
-  const railRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLDivElement | null>(null);
   useRovingRow(railRef, railShown.length > 0);
+  // The same previous/next pair Discover's rows have, for a mouse that has no
+  // sideways wheel. One element, two hooks: the roving focus and the arrows.
+  const railScroll = useHorizontalScroll();
+  const setRail = useCallback((el: HTMLDivElement | null) => {
+    railRef.current = el;
+    railScroll.ref(el);
+  }, [railScroll.ref]);
 
   // The hero slides in (`card-advance`) when the lead *changes*: the one
   // finished, the next moving up. The first one the page draws is already
@@ -1038,7 +1047,7 @@ export function ShelfPage() {
                   corners aren't flush on the scroller's clip edge. */}
               {railShown.length > 0 && (
                 <div
-                  ref={railRef}
+                  ref={setRail}
                   role="list"
                   aria-label="More to pick up"
                   className="scrollbar-hide -mx-5 mt-1.5 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 py-1.5 sm:-mx-1.5 sm:scroll-px-1.5 sm:px-1.5"
@@ -1050,15 +1059,27 @@ export function ShelfPage() {
                   ))}
                 </div>
               )}
-              {plan.more.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSeeAll((open) => !open)}
-                  aria-expanded={seeAll}
-                  className="mt-2 inline-flex items-center rounded-full px-1 text-sm font-medium text-accent-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11"
-                >
-                  {seeAll ? "Show fewer" : `See all ${plan.shown.length + plan.more.length}`}
-                </button>
+              {(plan.more.length > 0 || railShown.length > 0) && (
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  {plan.more.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setSeeAll((open) => !open)}
+                      aria-expanded={seeAll}
+                      className="inline-flex items-center rounded-full px-1 text-sm font-medium text-accent-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11"
+                    >
+                      {seeAll ? "Show fewer" : `See all ${plan.shown.length + plan.more.length}`}
+                    </button>
+                  ) : <span />}
+                  {railShown.length > 0 && (
+                    <ScrollArrows
+                      canScrollLeft={railScroll.canScrollLeft}
+                      canScrollRight={railScroll.canScrollRight}
+                      onScroll={railScroll.scroll}
+                      subject="Up next"
+                    />
+                  )}
+                </div>
               )}
             </section>
           )}

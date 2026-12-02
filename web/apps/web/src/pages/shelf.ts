@@ -79,7 +79,7 @@ export const metaLine = (...parts: (string | null | undefined | false)[]): strin
  */
 export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string => {
   const [first, ...rest] = entry.meta.split(" · ");
-  return Object.values(KIND_LABEL).includes(first) ? rest.join(" · ") : entry.meta;
+  return first !== undefined && Object.values(KIND_LABEL).includes(first) ? rest.join(" · ") : entry.meta;
 };
 
 /**

@@ -300,7 +300,7 @@ function WatchlistHero({ entry, actions, onOpen }: { entry: ShelfEntry; actions:
         meta={entry.meta}
         action={{
           text: "Mark watched",
-          label: film ? `Mark ${entry.title} watched` : `Mark the next episode of ${entry.title} watched`,
+          label: film ? `Mark watched: ${entry.title}` : `Mark watched: the next episode of ${entry.title}`,
           onClick: quick.markWatched,
           busy: quick.marking,
           icon: "check",

@@ -851,7 +851,7 @@ describe("ShelfPage", () => {
 
       const hero = await screen.findByRole("region", { name: "From your Watchlist" });
       expect(within(hero).getByText("Nightjar")).toBeInTheDocument();
-      expect(within(hero).getByRole("button", { name: "Mark Nightjar watched" })).toBeInTheDocument();
+      expect(within(hero).getByRole("button", { name: "Mark watched: Nightjar" })).toBeInTheDocument();
       expect(within(hero).queryByText("Seen It")).toBeNull();
       expect(screen.queryByRole("region", { name: "Up next" })).not.toBeInTheDocument();
     });

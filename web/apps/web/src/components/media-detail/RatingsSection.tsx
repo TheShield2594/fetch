@@ -5,6 +5,7 @@ import { ImdbLogo, RtLogo, McIcon, TmdbLogo } from "./RatingLogos";
 import { StarPicker } from "../StarPicker";
 import { STARS_MAX } from "../../utils/rating";
 import { KICKER } from "../typography";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 
 /**
  * The TMDB link, as the last entry of the ratings row.
@@ -187,6 +188,9 @@ export function StarRating({
     void load();
   }, [load]);
 
+  // The hint names the gesture the reader has: a phone taps.
+  const coarse = useMediaQuery("(pointer: coarse)");
+
   if (!loaded) return <div className="skeleton h-8 w-40 rounded-lg" />;
 
   return (
@@ -196,7 +200,9 @@ export function StarRating({
       </h3>
       <StarPicker value={userRating} onRate={(value) => void handleRate(value)} disabled={saving} />
       {userRating !== null && (
-        <p className="mt-1 text-2xs" style={{ color: "var(--text-mute)" }}>Click your current rating again to remove it.</p>
+        <p className="mt-1 text-2xs" style={{ color: "var(--text-mute)" }}>
+          {coarse ? "Tap" : "Click"} your current rating again to remove it.
+        </p>
       )}
       {loadError && (
         <p role="alert" className="mt-1 flex items-center gap-2 text-xs text-danger">

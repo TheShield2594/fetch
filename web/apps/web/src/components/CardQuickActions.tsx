@@ -325,7 +325,7 @@ export function useCardActions(config: CardActionsConfig | null): {
           createPortal(
             <Suspense fallback={null}>
             <WatchDateModal
-              target={{ kind: "movie", imdbId: title.imdbId, releaseDate: undefined }}
+              target={{ kind: "movie", imdbId: title.imdbId, releaseDate: undefined, name: title.name }}
               onLog={logFilm}
               loadReleaseDate={loadReleaseDate}
               onClose={() => setAskingWhen(false)}

@@ -69,7 +69,13 @@ export function buildMetaLine(item: {
  * A season logs every episode in it at once.
  */
 export type WatchLogTarget =
-  | { kind: "movie"; imdbId: string; releaseDate: string | null | undefined }
+  | {
+      kind: "movie";
+      imdbId: string;
+      releaseDate: string | null | undefined;
+      /** The film's title, so the dialog says which film it is asking about. */
+      name?: string | null | undefined;
+    }
   | {
       kind: "episode";
       seriesImdbId: string;

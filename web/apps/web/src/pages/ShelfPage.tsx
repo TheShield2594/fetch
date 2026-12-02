@@ -1305,7 +1305,7 @@ export function ShelfPage() {
                   airDate: undefined,
                   name: finishing.title,
                 }
-              : { kind: "movie", imdbId: finishing.p.imdbId, releaseDate: undefined }
+              : { kind: "movie", imdbId: finishing.p.imdbId, releaseDate: undefined, name: finishing.title }
           }
           onLog={(when) => finishPlayback(finishing.p, finishing.title, when)}
           loadReleaseDate={loadPlaybackReleaseDate}

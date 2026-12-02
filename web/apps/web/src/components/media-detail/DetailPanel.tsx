@@ -286,7 +286,7 @@ export function DetailPanel({
       : { type: "episode" as const, imdbId: item.imdbId, seriesImdbId: item.imdbId, name: item.name, poster: item.poster ?? undefined, season, episode, runtime };
     const res = await api.startCheckin(payload);
     setActiveCheckin(res.checkin);
-    onShowToast(`Checked in to ${item.name}`, "info");
+    onShowToast(`Watching ${item.name} now`, "info");
   };
 
   const handleCheckout = async (logWatch: boolean) => {
@@ -384,7 +384,7 @@ export function DetailPanel({
   const openWatchModal = () => {
     if (!progressionReady) return;
     if (item.type === "movie" || !nextUp) {
-      setWatchTarget({ kind: "movie", imdbId: item.imdbId, releaseDate: item.releaseDate });
+      setWatchTarget({ kind: "movie", imdbId: item.imdbId, releaseDate: item.releaseDate, name: item.name });
     } else {
       setWatchTarget({ kind: "episode", seriesImdbId: item.imdbId, season: nextUp.season, episode: nextUp.episode });
     }

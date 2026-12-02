@@ -130,7 +130,11 @@ export function WatchDateModal({
       ? `When did you watch ${target.name}?`
       : target.kind === "episode" && target.fixed
         ? `When did you watch S${target.season} E${target.episode}?`
-        : "When did you watch this?";
+        : target.kind === "movie" && target.name
+          // Named, so a keypress that landed on the next card after W can't
+          // log the wrong film without saying which one it is.
+          ? `When did you watch ${target.name}?`
+          : "When did you watch this?";
 
   const maxCustom = toDateTimeLocalValue(new Date(openedAt));
   const customIso = isoFromDateTimeLocal(customDate);

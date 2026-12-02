@@ -1,9 +1,9 @@
 import { useEffect, type RefObject } from "react";
 
 /**
- * One Tab stop for a whole row of cards, as a TV rail is one stop: the card
+ * One Tab stop for a whole row or grid of cards, as a TV rail is one stop: the card
  * last focused in the row keeps `tabIndex` 0, every other card and every
- * button inside the cards is -1. ← → move along the row (utils/cardShortcuts),
+ * button inside the cards is -1. The arrow keys move along it (utils/cardShortcuts),
  * and a card's own actions are its keys (M, W, 1–5) or a click. Without it a
  * rail of eleven cards was twenty-two Tab presses to get past.
  *

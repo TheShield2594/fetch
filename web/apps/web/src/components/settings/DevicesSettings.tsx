@@ -70,14 +70,17 @@ export function PairingCodeForm({
   };
 
   return (
-    <form onSubmit={submit} className="max-w-2xl space-y-2">
+    <form onSubmit={submit} className="flex max-w-2xl flex-col gap-2">
       {/* Stacked on a phone, which is where a TV's QR code sends people: in one
           wrapping row the name field shrank to a few pixels ("Na"). One row
-          from `sm` up, the name field taking the room the code leaves. */}
-      <div data-testid="pairing-controls" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
+          from `sm` up, the name field taking the room the code leaves.
+          On a phone the row dissolves (`contents`) so the hint and any error
+          can sit straight under the code field they are about, by `order`,
+          instead of under the full-width button below the name. */}
+      <div data-testid="pairing-controls" className="contents sm:order-1 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
         {/* Labels that stay once typing starts: a placeholder alone was the
             only thing saying what each field was for. */}
-        <label className="flex flex-col gap-1 sm:w-44 sm:flex-none">
+        <label className="order-1 flex flex-col gap-1 sm:w-44 sm:flex-none">
           <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>Code on the TV</span>
           <input
             type="text"
@@ -93,7 +96,7 @@ export function PairingCodeForm({
             style={INPUT_STYLE}
           />
         </label>
-        <label className="flex flex-col gap-1 sm:min-w-[12rem] sm:flex-1">
+        <label className="order-4 flex flex-col gap-1 sm:min-w-[12rem] sm:flex-1">
           <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
             Name <span className="font-normal" style={{ color: "var(--text-mute)" }}>(optional)</span>
           </span>
@@ -111,16 +114,16 @@ export function PairingCodeForm({
           type="submit"
           disabled={saving}
           // The fields' height, so the row reads as one control.
-          className={`btn-primary h-9 w-full px-4 py-0 text-sm sm:w-auto sm:flex-none ${COARSE_TARGET}`}
+          className={`btn-primary order-5 h-9 w-full px-4 py-0 text-sm sm:w-auto sm:flex-none ${COARSE_TARGET}`}
         >
           {saving ? <DotSpinner size={14} /> : <Check size={14} />} Sign in TV
         </button>
       </div>
-      <p id="pairing-code-hint" className="text-xs" style={{ color: "var(--text-mute)" }}>
+      <p id="pairing-code-hint" className="order-2 text-xs" style={{ color: "var(--text-mute)" }}>
         Eight letters and numbers, as the TV shows them. The dash fills itself in.
       </p>
       {error && (
-        <p id="pairing-code-error" role="alert" className="flex items-center gap-1.5 text-xs text-danger">
+        <p id="pairing-code-error" role="alert" className="order-3 flex items-center gap-1.5 text-xs text-danger">
           <AlertCircle size={13} /> {error}
         </p>
       )}

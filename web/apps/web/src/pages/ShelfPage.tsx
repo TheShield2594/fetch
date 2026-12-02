@@ -614,6 +614,11 @@ export function ShelfPage() {
   // cost is the DOM nodes rather than the fetch: past a few hundred titles only
   // the rows near the viewport are drawn.
   const windowed = useWindowedGrid(rest.length);
+  // One Tab stop for the whole grid, as Up next is one: the arrow keys move
+  // across and down it, and a card's actions are its keys or a click. Four
+  // stops a title (the card and three hidden quick actions) was 48 presses
+  // to get past twelve.
+  useRovingRow(windowed.gridRef, rest.length > 0);
   const visibleRest = rest.slice(windowed.start, windowed.end);
 
   /* ── Actions ── */

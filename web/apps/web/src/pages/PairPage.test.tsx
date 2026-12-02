@@ -53,8 +53,11 @@ describe("PairPage", () => {
         <PairPage />
       </MemoryRouter>
     );
+    // On a phone the row dissolves into the form's column, so the hint can
+    // sit straight under the code field; from sm it is one row.
     const controls = screen.getByTestId("pairing-controls");
-    expect(controls).toHaveClass("flex-col", "sm:flex-row");
+    expect(controls).toHaveClass("contents", "sm:flex", "sm:flex-row");
+    expect(controls.parentElement).toHaveClass("flex-col");
     // Nothing caps the code field's width on a phone, and the name field can't
     // be squeezed to nothing beside it.
     expect(screen.getByLabelText("Code on the TV").className).not.toMatch(/max-w-/);

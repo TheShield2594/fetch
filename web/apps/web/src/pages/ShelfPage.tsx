@@ -854,10 +854,11 @@ export function ShelfPage() {
   // The same previous/next pair Discover's rows have, for a mouse that has no
   // sideways wheel. One element, two hooks: the roving focus and the arrows.
   const railScroll = useHorizontalScroll();
+  const { ref: railScrollRef } = railScroll;
   const setRail = useCallback((el: HTMLDivElement | null) => {
     railRef.current = el;
-    railScroll.ref(el);
-  }, [railScroll.ref]);
+    railScrollRef(el);
+  }, [railScrollRef]);
 
   // The hero slides in (`card-advance`) when the lead *changes*: the one
   // finished, the next moving up. The first one the page draws is already

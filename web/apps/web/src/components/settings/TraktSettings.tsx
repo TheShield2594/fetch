@@ -4,6 +4,8 @@ import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { Link, Check, AlertCircle, Unplug } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
+import { ConfirmReview } from "../ConfirmReview";
+import { useSettingsHealth } from "../../hooks/useSettingsHealth";
 
 // The server's counters, in the order they read best as a summary. Anything the
 // server adds later still shows, under its raw key, rather than disappearing.
@@ -56,6 +58,12 @@ export function TraktSettings() {
   // also bumps it, so a check that read "connected" before the disconnect
   // cannot put the panel back to Connected.
   const statusRequestRef = useRef(0);
+  // Disconnecting stops every sync, so it asks first, as Clear history does.
+  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  // The page header's pill and the sidebar's dot read the shared report, so
+  // a change made here is told to it rather than left for the next visit.
+  const { refresh: refreshHealth } = useSettingsHealth();
 
   const fetchStatus = useCallback(async () => {
     const request = ++statusRequestRef.current;
@@ -98,13 +106,18 @@ export function TraktSettings() {
   };
 
   const disconnect = async () => {
+    setDisconnecting(true);
     try {
       await api.traktDisconnect();
       statusRequestRef.current += 1;
       setStatus((prev) => prev ? { ...prev, connected: false } : prev);
       setImportResult(null);
+      setConfirmingDisconnect(false);
+      refreshHealth();
     } catch (err) {
       setError(userMessage(err, "Disconnect failed"));
+    } finally {
+      setDisconnecting(false);
     }
   };
 
@@ -158,19 +171,20 @@ export function TraktSettings() {
             <Link size={16} /> Connect Trakt
           </button>
         )}
-        {status?.connected && (
+        {status?.connected && !confirmingDisconnect && (
           <>
+            {/* Secondary: a long, rare job, not what the panel is for. */}
             <button
               type="button"
               onClick={runImport}
               disabled={importing}
-              className="btn-primary"
+              className="btn-secondary"
             >
               {importing ? <><DotSpinner size={16} /> Importing…</> : "Run full import"}
             </button>
             <button
               type="button"
-              onClick={disconnect}
+              onClick={() => setConfirmingDisconnect(true)}
               className="btn-secondary hover:bg-danger/15 hover:text-danger"
             >
               <Unplug size={16} /> Disconnect
@@ -185,6 +199,25 @@ export function TraktSettings() {
           </>
         )}
       </div>
+
+      {status?.connected && confirmingDisconnect && (
+        <ConfirmReview
+          label="Disconnect Trakt"
+          message={
+            <>
+              Disconnect Trakt? Fetch stops syncing with it: new watches and ratings stay here and are not sent
+              to Trakt. Nothing already imported is removed, and you can connect again at any time.
+            </>
+          }
+          confirmLabel="Disconnect"
+          icon={<Unplug size={14} />}
+          onConfirm={() => void disconnect()}
+          onCancel={() => setConfirmingDisconnect(false)}
+          busy={disconnecting}
+          error={error}
+          className="space-y-3 rounded-xl border p-3"
+        />
+      )}
 
       {status?.connected && (
         <p className="text-xs" style={{ color: "var(--text-dim)" }}>

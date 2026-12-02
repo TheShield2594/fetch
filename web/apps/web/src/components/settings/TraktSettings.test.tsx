@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TraktSettings } from "./TraktSettings";
@@ -50,6 +50,9 @@ describe("TraktSettings", () => {
     returnToTab();
 
     await userEvent.click(screen.getByRole("button", { name: /disconnect/i }));
+    // It asks first; nothing is sent until the second press.
+    expect(traktDisconnect).not.toHaveBeenCalled();
+    await userEvent.click(within(screen.getByRole("alertdialog", { name: "Disconnect Trakt" })).getByRole("button", { name: "Disconnect" }));
     expect(await screen.findByText("Not connected")).toBeInTheDocument();
 
     await act(async () => {

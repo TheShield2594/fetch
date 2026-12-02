@@ -67,34 +67,8 @@ internal fun PlayerPage(state: AppState) {
     val p = state.settings.player
     PageHeader("Player", subtitle = "Fetch plays streams with mpv.")
     SettingsSection(null) {
-        val libmpv = remember { LibMpv.available }
         DefaultPlayerChoice(state)
-        if (p.builtInPlayer && libmpv) {
-            SettingsToggle(
-                "Draw with the graphics card",
-                if (p.builtInGpu) "OpenGL: smooth scaling and HDR tone mapping. Without a graphics card Fetch draws in software. Turn off if video shows black or glitches."
-                else "Software drawing: works everywhere, but heavy for 4K, and HDR isn't tone-mapped.",
-                p.builtInGpu
-            ) { v -> state.updatePlayerSettings { it.copy(builtInGpu = v) } }
-        }
         SettingsToggle("Start in fullscreen", "In the built-in player and in mpv's window.", p.fullscreen) { v -> state.updatePlayerSettings { it.copy(fullscreen = v) } }
-        SettingsChoice(
-            "Hardware Decoding",
-            "How mpv uses the graphics card to decode video.",
-            p.hwdec,
-            HwDec.entries.map { DropdownOption(it, it.label) }
-        ) { v -> state.updatePlayerSettings { it.copy(hwdec = v) } }
-        SettingsChoice(
-            "Picture",
-            "How the video fills the screen. The built-in player can change it while playing.",
-            p.videoFit,
-            VideoFit.entries.map { DropdownOption(it, it.label) }
-        ) { v -> state.updatePlayerSettings { it.copy(videoFit = v) } }
-        SettingsToggle(
-            "Match frame rate",
-            "Time each frame to your display's refresh, so films don't judder. Audio is resampled slightly to keep up.",
-            p.matchFrameRate
-        ) { v -> state.updatePlayerSettings { it.copy(matchFrameRate = v) } }
     }
     SettingsSection("Player interface") {
         SettingsToggle("Pause overlay", "The title, episode and synopsis after a few seconds paused (built-in player).", p.pauseOverlay) { v ->
@@ -117,6 +91,41 @@ internal fun PlayerPage(state: AppState) {
             p.extraMpvArgs
         ) { v -> state.updatePlayerSettings { it.copy(extraMpvArgs = v) } }
         StatsHudSetting(state)
+    }
+}
+
+/** Playback › Video (#899): how the picture is decoded, drawn and fitted, as the TV's Video page. */
+@Composable
+internal fun VideoPage(state: AppState) {
+    val p = state.settings.player
+    PageHeader("Video", subtitle = "Decoding, drawing and how the picture fills the screen.")
+    SettingsSection(null) {
+        val libmpv = remember { LibMpv.available }
+        if (p.builtInPlayer && libmpv) {
+            SettingsToggle(
+                "Draw with the graphics card",
+                if (p.builtInGpu) "OpenGL: smooth scaling and HDR tone mapping. Without a graphics card Fetch draws in software. Turn off if video shows black or glitches."
+                else "Software drawing: works everywhere, but heavy for 4K, and HDR isn't tone-mapped.",
+                p.builtInGpu
+            ) { v -> state.updatePlayerSettings { it.copy(builtInGpu = v) } }
+        }
+        SettingsChoice(
+            "Hardware Decoding",
+            "How mpv uses the graphics card to decode video.",
+            p.hwdec,
+            HwDec.entries.map { DropdownOption(it, it.label) }
+        ) { v -> state.updatePlayerSettings { it.copy(hwdec = v) } }
+        SettingsChoice(
+            "Picture",
+            "How the video fills the screen. The built-in player can change it while playing.",
+            p.videoFit,
+            VideoFit.entries.map { DropdownOption(it, it.label) }
+        ) { v -> state.updatePlayerSettings { it.copy(videoFit = v) } }
+        SettingsToggle(
+            "Match frame rate",
+            "Time each frame to your display's refresh, so films don't judder. Audio is resampled slightly to keep up.",
+            p.matchFrameRate
+        ) { v -> state.updatePlayerSettings { it.copy(matchFrameRate = v) } }
     }
 }
 

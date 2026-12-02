@@ -67,25 +67,36 @@ internal fun TmdbPage(state: AppState) {
     }
 }
 
-// --- Sources › Content & Discovery ---
+// --- Sources › Metadata ---
 
+/** Sources › Metadata (#899): TMDB and MDBList, each a page of its own, as on TV. */
 @Composable
-internal fun ContentDiscoveryPage(state: AppState) {
-    PageHeader("Content & Discovery", subtitle = "Add-ons, catalogs, and discovery sources")
+internal fun MetadataPage(state: AppState) {
+    PageHeader("Metadata", subtitle = "Pick a page to open")
+    SettingsSection(null) {
+        SettingsRow(
+            "TMDB",
+            "The Movie Database: richer title pages, More like this, people and studios.",
+            onClick = { state.navigate(Screen.Settings(SettingsPage.TMDB)) }
+        ) { Chevron() }
+        SettingsRow(
+            "MDBList",
+            "Ratings from IMDb, Rotten Tomatoes, Metacritic, Letterboxd and more.",
+            onClick = { state.navigate(Screen.Settings(SettingsPage.MDBLIST)) }
+        ) { Chevron() }
+    }
+}
+
+// --- Home › Home ---
+
+/** Home › Home (#899): the rows Home shows, each kind a page of its own. */
+@Composable
+internal fun HomePage(state: AppState) {
+    PageHeader("Home", subtitle = "The rows Home shows: catalogs, folders and filter rows.")
     // Essential hides Home folders and Filter rows; their rows go with them.
     val mode = state.settings.experience.mode
     fun shown(page: SettingsPage) = ExperiencePolicy.isVisible(page, mode)
     SettingsSection(null) {
-        SettingsRow(
-            "Addons",
-            tr("Install, order and remove addons. %1\$d installed.", state.addons.size),
-            onClick = { state.navigate(Screen.Settings(SettingsPage.ADDONS)) }
-        ) { Chevron() }
-        SettingsRow(
-            "Media servers",
-            tr("Jellyfin, Emby and Plex: your own files as sources, and your libraries on Home. %1\$d connected.", state.servers.accounts.size),
-            onClick = { state.navigate(Screen.Settings(SettingsPage.MEDIA_SERVERS)) }
-        ) { Chevron() }
         SettingsRow(
             "Home catalogs",
             "Reorder home catalogs: pin rows to the top or hide them.",

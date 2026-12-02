@@ -95,42 +95,65 @@ import com.fetch.desktop.parental.Parental
 import com.fetch.desktop.parental.ScreenTimeBlock
 import com.fetch.desktop.parental.ScreenTimeDay
 import com.fetch.desktop.parental.screenTimeFile
+import com.fetch.tv.domain.settings.SettingsPageId
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
 
-/** The Settings pages, in rail order under their group headings (the TV app's groups). */
-enum class SettingsPage(val label: String, val group: String, val parent: SettingsPage? = null) {
-    PROFILES("Profiles", "People"),
-    PLAYER("Player", "Playback"),
-    STREAM_SELECTION("Stream Selection", "Playback"),
-    UP_NEXT("Up Next", "Playback"),
-    AUDIO("Audio", "Playback"),
-    SUBTITLES("Subtitles", "Playback"),
-    SKIP_SEGMENTS("Skip Segments", "Playback"),
+/**
+ * The desktop's Settings pages: one per page of the shared catalogue the desktop has, in its rail
+ * order (#899). Names, groups and which page opens which come from the catalogue ([id]), so they
+ * match the TV app's; `tr` shows them in the UI language.
+ */
+enum class SettingsPage(val id: SettingsPageId) {
+    PROFILES(SettingsPageId.PROFILES),
     /** Essential mode's single Playback page (see [com.fetch.desktop.data.ExperiencePolicy]). */
-    PLAYBACK_BASICS("Playback basics", "Playback"),
-    CONTENT_DISCOVERY("Content & Discovery", "Sources"),
-    TMDB("TMDB", "Sources"),
-    MDBLIST("MDBList", "Sources"),
-    ADDONS("Addons", "Sources", parent = CONTENT_DISCOVERY),
-    HOME_CATALOGS("Home catalogs", "Sources", parent = CONTENT_DISCOVERY),
-    FILTER_ROWS("Filter rows", "Sources", parent = CONTENT_DISCOVERY),
-    COLLECTIONS("Home folders", "Sources", parent = CONTENT_DISCOVERY),
-    APPEARANCE("Appearance", "Home"),
-    LAYOUT("Layout", "Home"),
-    MEDIA_SERVERS("Media servers", "Sources", parent = CONTENT_DISCOVERY),
-    STREAM_BADGES("Stream badges", "Playback", parent = STREAM_SELECTION),
-    ACCOUNT("Account", "Accounts"),
-    TRACKING("Tracking", "Accounts"),
-    YOUTUBE("YouTube", "Accounts"),
+    PLAYBACK_BASICS(SettingsPageId.PLAYBACK_BASICS),
+    PLAYER(SettingsPageId.PLAYER),
+    STREAM_SELECTION(SettingsPageId.STREAMS),
+    STREAM_BADGES(SettingsPageId.STREAM_BADGES),
+    UP_NEXT(SettingsPageId.UP_NEXT),
+    AUDIO(SettingsPageId.AUDIO),
+    SUBTITLES(SettingsPageId.SUBTITLES),
+    VIDEO(SettingsPageId.VIDEO),
+    SKIP_SEGMENTS(SettingsPageId.SKIP_SEGMENTS),
+    ADDONS(SettingsPageId.ADDONS),
+    MEDIA_SERVERS(SettingsPageId.MEDIA_SERVERS),
+    /** Sources › Metadata: TMDB and MDBList, each a page of its own. */
+    METADATA(SettingsPageId.METADATA),
+    TMDB(SettingsPageId.TMDB),
+    MDBLIST(SettingsPageId.MDBLIST),
+    /** Home › Home: Home catalogs, Filter rows and Home folders, each a page of its own. */
+    HOME(SettingsPageId.HOME),
+    HOME_CATALOGS(SettingsPageId.HOME_CATALOGS),
+    FILTER_ROWS(SettingsPageId.FILTER_ROWS),
+    COLLECTIONS(SettingsPageId.HOME_FOLDERS),
+    LAYOUT(SettingsPageId.LAYOUT),
+    APPEARANCE(SettingsPageId.APPEARANCE),
+    ACCOUNT(SettingsPageId.ACCOUNT),
+    TRACKING(SettingsPageId.TRACKING),
+    YOUTUBE(SettingsPageId.YOUTUBE),
     /** System › Advanced: the Essential / Advanced switch, as on TV. */
-    ADVANCED("Advanced", "System"),
-    ABOUT("About", "System");
+    ADVANCED(SettingsPageId.ADVANCED),
+    ABOUT(SettingsPageId.ABOUT);
+
+    /** The page's name, in English, as both apps call it. */
+    val label: String get() = id.englishName
+
+    /** The rail heading it is under, in English. */
+    val group: String get() = id.group.englishName
+
+    /** The page a row (or a hub's list) opens this one from, or null for a rail page. */
+    val parent: SettingsPage? get() = id.parent?.let(::of)
 
     /** The rail entry this page belongs under. */
     val railPage: SettingsPage get() = parent ?: this
+
+    companion object {
+        /** The desktop's page for a catalogue page; the catalogue's pages for desktop all have one. */
+        fun of(id: SettingsPageId): SettingsPage = entries.first { it.id == id }
+    }
 }
 
 sealed interface Screen {
@@ -887,8 +910,9 @@ class AppState(
         val current = screen
         // An open Home folders editor steps out one level, asking first when it has changes (#892).
         if (current.editsCollections() && collectionDrafts.back()) return
-        if (backStack.isEmpty() && current is Screen.Settings && current.page.parent != null) {
-            show(Screen.Settings(current.page.parent))
+        val settingsParent = (current as? Screen.Settings)?.page?.parent
+        if (backStack.isEmpty() && settingsParent != null) {
+            show(Screen.Settings(settingsParent))
             return
         }
         backStack.removeLastOrNull()?.let(::show)

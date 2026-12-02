@@ -57,11 +57,18 @@ import com.fetch.desktop.SettingsPage
 import kotlinx.coroutines.delay
 
 /**
- * Settings search's state: what's typed, the row a result opened (lit up on its page for a few
- * seconds), and Ctrl+F's requests to focus the field. One window, so one of each.
+ * Settings search's state: what's typed, whether only changed settings are listed, the row a
+ * result opened (lit up and focused on its page), and Ctrl+F's requests to focus the field. One
+ * window, so one of each.
  */
 object SettingsSearchState {
     var query by mutableStateOf("")
+
+    /** "Changed only" (#899, as on TV): list only rows that differ from their default. */
+    var changedOnly by mutableStateOf(false)
+
+    /** Whether results show in place of the page: something is typed, or Changed only is on. */
+    val showingResults: Boolean get() = query.isNotBlank() || changedOnly
     var highlight by mutableStateOf<Pair<SettingsPage, String>?>(null)
     var focusRequests by mutableIntStateOf(0)
         private set
@@ -83,6 +90,7 @@ object SettingsSearchState {
 
     fun open(state: AppState, entry: SettingsSearchEntry) {
         query = ""
+        changedOnly = false
         highlight = entry.page to entry.title
         state.navigate(Screen.Settings(entry.page))
     }
@@ -104,18 +112,26 @@ internal fun settingsRowHighlighted(title: String): Boolean {
     return wanted.equals(title, ignoreCase = true) || tr(wanted).equals(title, ignoreCase = true)
 }
 
-/** Scrolls a highlighted row into view and tints it with the accent, fading after a moment. */
+/**
+ * Scrolls a highlighted row into view, gives it keyboard focus (#899: the row itself, or a
+ * section's first row, as on TV) and tints it with the accent, fading after a moment. Must come
+ * before the row's own focus target in the modifier chain, which it does in every row helper.
+ */
 internal fun Modifier.settingsHighlight(on: Boolean): Modifier = if (!on) this else composed {
     val requester = remember { BringIntoViewRequester() }
+    val focus = remember { FocusRequester() }
     var lit by remember { mutableStateOf(true) }
     val alpha by animateFloatAsState(if (lit) 0.22f else 0f, tween(600))
     LaunchedEffect(Unit) {
         delay(120)
         runCatching { requester.bringIntoView() }
+        // A header or a row without a control of its own has nothing to take focus: the request
+        // goes to the first thing inside it that can, or nowhere.
+        runCatching { focus.requestFocus() }
         delay(2_200)
         lit = false
     }
-    bringIntoViewRequester(requester).background(FetchPalette.Accent.copy(alpha = alpha))
+    bringIntoViewRequester(requester).focusRequester(focus).background(FetchPalette.Accent.copy(alpha = alpha))
 }
 
 /** The search field at the top of the Settings rail. Escape clears it. */
@@ -169,10 +185,42 @@ internal fun SettingsSearchField(modifier: Modifier = Modifier) {
     }
 }
 
-/** Search results in place of the page: each opens its page with the row lit up. */
+/** "Changed only", under the search field: lists the settings that differ from their default. */
+@Composable
+internal fun SettingsChangedOnlyToggle(modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val on = SettingsSearchState.changedOnly
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .fetchFocusRing(interaction, RoundedCornerShape(10.dp))
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null) { SettingsSearchState.changedOnly = !on }
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(tr("Changed only"), color = if (on) FetchPalette.TextPrimary else FetchPalette.TextSecondary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Box(
+            Modifier.size(16.dp).clip(RoundedCornerShape(4.dp))
+                .background(if (on) FetchPalette.Accent else Color.Transparent)
+                .border(1.dp, if (on) FetchPalette.Accent else FetchPalette.Outline, RoundedCornerShape(4.dp))
+        )
+    }
+}
+
+/** Search results in place of the page: each opens its page with the row lit up and focused. */
 @Composable
 internal fun SettingsSearchResults(state: AppState, results: List<SettingsSearchEntry>) {
-    PageHeader("Search", subtitle = if (results.isEmpty()) "No settings match “${SettingsSearchState.query.trim()}”." else null)
+    val query = SettingsSearchState.query.trim()
+    val empty = when {
+        results.isNotEmpty() -> null
+        query.isEmpty() -> "No setting differs from its default."
+        else -> "No settings match “$query”."
+    }
+    PageHeader(if (SettingsSearchState.changedOnly) "Changed settings" else "Search", subtitle = empty)
     androidx.compose.runtime.DisposableEffect(results.firstOrNull()) {
         SettingsSearchState.openFirst = results.firstOrNull()?.let { first -> { SettingsSearchState.open(state, first) } }
         onDispose { SettingsSearchState.openFirst = null }

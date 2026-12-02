@@ -43,7 +43,7 @@ fun MediaServersPage(state: AppState, header: Boolean = true) {
         )
     }
     if (header) {
-        SubPageHeader(tr("Media servers"), onBack = state::back, fillTitle = true, actions = add)
+        SubPageHeader(tr("Media servers"), onBack = null, fillTitle = true, actions = add)
         Text(tr("Your Jellyfin, Emby and Plex files as sources, ranked first, and your libraries on Home."), color = FetchPalette.TextSecondary)
     } else {
         Row { add() }

@@ -3,6 +3,8 @@ package com.fetch.desktop.data
 import com.fetch.desktop.SettingsPage
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.ExperienceMode
+import com.fetch.tv.domain.settings.SettingsGroup
+import com.fetch.tv.domain.settings.SettingsPlatform
 import kotlinx.serialization.Serializable
 
 /**
@@ -34,16 +36,16 @@ data class ExperienceSettings(
  */
 object ExperiencePolicy {
     /** Playback's separate pages, which Essential folds into one Playback basics page. */
-    val playbackPages = setOf(
-        SettingsPage.PLAYER, SettingsPage.STREAM_SELECTION, SettingsPage.UP_NEXT,
-        SettingsPage.AUDIO, SettingsPage.SUBTITLES, SettingsPage.SKIP_SEGMENTS
-    )
+    val playbackPages: Set<SettingsPage> = SettingsPage.entries.filterTo(LinkedHashSet()) { page ->
+        page.id.group == SettingsGroup.PLAYBACK && page.parent == null && !page.id.essentialOnly
+    }
 
     /**
-     * Pages Essential shows with only their basic rows (Layout, Appearance, TMDB, MDBList, About);
-     * the others it shows show everything.
+     * Pages Essential shows with only their basic rows (Layout, Appearance, TMDB, MDBList, About),
+     * as the shared catalogue marks them; the others it shows show everything.
      */
-    val reducedPages = setOf(SettingsPage.LAYOUT, SettingsPage.APPEARANCE, SettingsPage.TMDB, SettingsPage.MDBLIST, SettingsPage.ABOUT)
+    val reducedPages: Set<SettingsPage> =
+        SettingsPage.entries.filterTo(LinkedHashSet()) { it.id.isReducedInEssential(SettingsPlatform.DESKTOP) }
 
     /** Settings pages left out of the rail (and of search) in [mode]. */
     fun hiddenPages(mode: ExperienceMode?): Set<SettingsPage> =

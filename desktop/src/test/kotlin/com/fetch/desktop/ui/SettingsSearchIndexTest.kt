@@ -7,6 +7,8 @@ import com.fetch.desktop.skip.SegmentType
 import com.fetch.desktop.youtube.label
 import com.fetch.tv.data.youtube.SponsorBlockCategory
 import com.fetch.tv.domain.model.ExperienceMode
+import com.fetch.tv.domain.settings.SettingsCatalog
+import com.fetch.tv.domain.settings.SettingsPlatform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,7 +24,8 @@ class SettingsSearchIndexTest {
     @Test
     fun `every settings page is indexed`() {
         val indexed = settingsSearchIndex.map { it.page }.toSet()
-        val missing = SettingsPage.entries.filter { it !in indexed }
+        // A hub (Metadata) lists its pages and has no rows of its own.
+        val missing = SettingsPage.entries.filter { it !in indexed && !it.id.isHub }
         assertTrue("pages with nothing in the search index: $missing", missing.isEmpty())
     }
 
@@ -44,7 +47,7 @@ class SettingsSearchIndexTest {
     fun `every page Essential or Advanced shows can be found by search`() {
         for (mode in ExperienceMode.entries) {
             val found = SettingsSearch.visibleEntries(mode).map { it.page }.toSet()
-            val visible = SettingsPage.entries.filter { ExperiencePolicy.isVisible(it, mode) }
+            val visible = SettingsPage.entries.filter { ExperiencePolicy.isVisible(it, mode) && !it.id.isHub }
             assertEquals("$mode pages search can't find", emptyList<SettingsPage>(), visible.filter { it !in found })
         }
     }
@@ -148,8 +151,72 @@ class SettingsSearchIndexTest {
     fun `essential search leaves out hub rows for hidden pages`() {
         val essential = SettingsSearch.visibleEntries(ExperienceMode.ESSENTIAL)
         assertTrue(essential.none { it.title == "Home folders" || it.title == "Filter rows" })
-        assertTrue(essential.any { it.title == "Addons" && it.page == SettingsPage.CONTENT_DISCOVERY })
+        assertTrue(essential.any { it.title == "Home catalogs" && it.page == SettingsPage.HOME })
         val advanced = SettingsSearch.visibleEntries(ExperienceMode.ADVANCED)
-        assertTrue(advanced.any { it.title == "Home folders" && it.page == SettingsPage.CONTENT_DISCOVERY })
+        assertTrue(advanced.any { it.title == "Home folders" && it.page == SettingsPage.HOME })
+    }
+
+    // --- The shared catalogue (#899) ---
+
+    @Test
+    fun `the desktop's pages are the catalogue's desktop pages, in its order`() {
+        assertEquals(SettingsCatalog.pages(SettingsPlatform.DESKTOP), SettingsPage.entries.map { it.id })
+        assertEquals(
+            SettingsCatalog.railPages(SettingsPlatform.DESKTOP),
+            SettingsPage.entries.filter { it.parent == null }.map { it.id }
+        )
+    }
+
+    @Test
+    fun `every desktop row of the catalogue has a title, and nothing else does`() {
+        val rows = SettingsCatalog.rows(SettingsPlatform.DESKTOP)
+        assertEquals(rows.map { it.key }.toSet(), desktopSettingsTitles.keys)
+        // A section key shows on desktop only where a desktop section has it.
+        val sections = rows.mapNotNull { it.section }.filter { it in desktopSettingsSectionTitles }.toSet()
+        assertEquals(sections, desktopSettingsSectionTitles.keys)
+        assertEquals(rows.size, settingsSearchIndex.size)
+    }
+
+    @Test
+    fun `changed only knows only rows the catalogue has`() {
+        val keys = SettingsCatalog.rows(SettingsPlatform.DESKTOP).map { it.key }.toSet()
+        assertEquals(emptySet<String>(), desktopSettingsChanges.keys - keys)
+    }
+
+    @Test
+    fun `every row a settings page shows is in the catalogue`() {
+        // Rows, toggles and choices with a literal title, on the files that draw Settings pages.
+        val pageSources = File("src/main/kotlin/com/fetch/desktop/ui").listFiles().orEmpty()
+            .filter { it.name in settingsPageFiles }
+            .joinToString("\n") { it.readText() }
+        val shown = titlesIn(pageSources, listOf("SettingsRow", "SettingsToggle", "SettingsChoice"))
+        val indexed = settingsSearchIndex.map { it.title }.toSet()
+        assertEquals("rows Settings shows that search can't find", emptySet<String>(), shown - indexed - notSearchable)
+    }
+
+    /** The files that draw only Settings pages. */
+    private val settingsPageFiles = setOf(
+        "SettingsPlaybackPages.kt", "SettingsStreamSelectionPage.kt", "SettingsSourcesPages.kt", "SettingsHomePages.kt",
+        "SettingsAboutPage.kt", "YouTubeSettingsPage.kt", "AutoPlaySettingsUi.kt", "LayoutExtrasSettings.kt",
+        "PlayerExtrasSettings.kt", "TrackingOptionsUi.kt", "ThemeSettingsUi.kt", "ExperienceSettingsUi.kt"
+    )
+
+    /**
+     * Rows that open a page search finds by its own name (Metadata's), and rows that report a state or
+     * offer an action rather than hold a setting (About's version, player and update rows, YouTube's
+     * sign-in states).
+     */
+    private val notSearchable = setOf(
+        "TMDB", "MDBList", "Version %1\$s", "Player", "Install Fetch %1\$s with apt", "Download Fetch %1\$s",
+        "Install Fetch \${update.version} with apt", "Download Fetch \${update.version}", "yt-dlp isn't installed",
+        "Not on this profile", "Couldn't load your channels"
+    )
+
+    private fun titlesIn(source: String, names: List<String>): Set<String> {
+        val fn = names.joinToString("|")
+        val lit = "(?:tr\\()?\"((?:[^\"\\\\]|\\\\.)*)\""
+        return Regex("\\b(?:$fn)\\(\\s*(?:title\\s*=\\s*)?$lit").findAll(source)
+            .map { it.groupValues[1].replace("\\\"", "\"").replace("\\$", "$") }
+            .toSet()
     }
 }

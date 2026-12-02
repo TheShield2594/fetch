@@ -6,6 +6,7 @@ import { api, inviteCodeFromPath, type Profile, runtimeConfig } from "./api";
 import { useCommandPalette } from "./hooks/useCommandPalette";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FetchLoader } from "./components/FetchLoader";
+import { CardFocusRing } from "./components/CardFocusRing";
 import { InstallBanner } from "./components/InstallBanner";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { OfflineBanner } from "./components/OfflineBanner";
@@ -462,6 +463,8 @@ function AppShell({
       >
         Skip to main content
       </a>
+      {/* One focus ring for every card, travelling between them. */}
+      <CardFocusRing />
       {/*
        * Keyed on the profile, exactly as <Routes> below is, and for the same
        * reason — which only became a reason when the rail started holding data.

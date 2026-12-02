@@ -2170,6 +2170,40 @@ html.vt-title-open .overlay-sheet {
  * here". The resting tint is --text, not a grey, so it belongs to whichever
  * of the six themes is live.
  */
+/* CardFocusRing (components/CardFocusRing.tsx): one ring that travels from
+   card to card. While it runs, a card's hit area draws no ring of its own. */
+.card-focus-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+  opacity: 0;
+  transition:
+    transform var(--duration-base) var(--ease-emphasized),
+    width var(--duration-base) var(--ease-emphasized),
+    height var(--duration-base) var(--ease-emphasized),
+    border-radius var(--duration-base) var(--ease-emphasized),
+    opacity var(--duration-fast) ease-out;
+}
+.card-focus-ring[data-shown="true"] {
+  opacity: 1;
+}
+.card-focus-ring[data-instant="true"] {
+  transition: opacity var(--duration-fast) ease-out;
+}
+:root[data-card-ring="travel"] .card-hit:focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-focus-ring {
+    transition: opacity var(--duration-fast) ease-out;
+  }
+}
+
 /* DotSpinner: one lit dot walking a ring of eight (components/DotSpinner.tsx).
    A step is a tenth of the base duration, so the ring takes 8 × 96ms. */
 .dot-spinner circle {

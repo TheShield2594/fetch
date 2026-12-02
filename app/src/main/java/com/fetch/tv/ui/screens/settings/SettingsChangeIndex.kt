@@ -170,11 +170,11 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     add(rule(video, R.string.playback_resolution_matching) { it.resolutionMatchingEnabled })
     add(rule(video, R.string.playback_adaptive_video_cap) { it.adaptiveVideoMaxHeight })
     add(rule(video, R.string.dv7_handling_title) { it.dv7HandlingMode })
-    add(rule(video, R.string.audio_dv7_preserve_mapping_title) { it.dv7ToDv81PreserveMappingEnabled })
-    add(rule(video, R.string.audio_dv5_to_dv81_title) { it.dv5ToDv81Enabled })
-    add(rule(video, R.string.audio_strip_hdr10plus_title) { it.stripHdr10PlusSei })
-    add(rule(video, R.string.audio_mpv_hwdec_title) { it.mpvHardwareDecodeMode })
-    add(rule(video, R.string.audio_mpv_hi10p_gnext_sw_title) { it.mpvHi10pGnextSoftwareFallbackEnabled })
+    add(rule(video, R.string.video_dv7_preserve_mapping_title) { it.dv7ToDv81PreserveMappingEnabled })
+    add(rule(video, R.string.video_dv5_to_dv81_title) { it.dv5ToDv81Enabled })
+    add(rule(video, R.string.video_strip_hdr10plus_title) { it.stripHdr10PlusSei })
+    add(rule(video, R.string.video_mpv_hwdec_title) { it.mpvHardwareDecodeMode })
+    add(rule(video, R.string.video_mpv_hi10p_gnext_sw_title) { it.mpvHi10pGnextSoftwareFallbackEnabled })
 
     val buffer = SettingsCategory.PLAYBACK_PLAYER
     add(rule(buffer, R.string.playback_net_fetch_performance_mode) { it.fetchPerformanceModeEnabled })

@@ -647,12 +647,12 @@
     <string name="dv7_mode_off_desc">Transmet le DV7 sans modification. Peut provoquer des artefacts sur le matériel qui ne prend pas en charge le profil Dolby Vision 7.</string>
     <string name="dv7_mode_strip_dv">Toujours supprimer la DV</string>
     <string name="dv7_mode_strip_dv_desc">Supprime la couche RPU Dolby Vision de tous les flux.</string>
-    <string name="audio_dv5_to_dv81_title">Convertir DV5 en DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">Signale les flux de profil 5 comme profil 8.1 pour une sortie compatible HDR10. Utile sur les appareils dépourvus de décodeur DV5 natif.</string>
-    <string name="audio_strip_hdr10plus_title">Supprimer les métadonnées HDR10+</string>
-    <string name="audio_strip_hdr10plus_sub">Supprime les métadonnées dynamiques HDR10+ des flux. Si «&#160;Convertir en DV8.1&#160;» est aussi activé, la suppression a lieu après la conversion.</string>
-    <string name="audio_dv7_preserve_mapping_title">Préserver le mappage DV (DV7 vers DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Conserve le tone mapping voulu par les créateurs, au prix d’un traitement légèrement plus lourd par image.</string>
+    <string name="video_dv5_to_dv81_title">Convertir DV5 en DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">Signale les flux de profil 5 comme profil 8.1 pour une sortie compatible HDR10. Utile sur les appareils dépourvus de décodeur DV5 natif.</string>
+    <string name="video_strip_hdr10plus_title">Supprimer les métadonnées HDR10+</string>
+    <string name="video_strip_hdr10plus_sub">Supprime les métadonnées dynamiques HDR10+ des flux. Si «&#160;Convertir en DV8.1&#160;» est aussi activé, la suppression a lieu après la conversion.</string>
+    <string name="video_dv7_preserve_mapping_title">Préserver le mappage DV (DV7 vers DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Conserve le tone mapping voulu par les créateurs, au prix d’un traitement légèrement plus lourd par image.</string>
     <!-- <string name="dv7_libdovi_mode_caption" translatable="false">Conversion mode (auto-selected, do not change unless instructed). Pick one to force it; None uses auto. Active only when DV7 Handling is Convert to DV8.1.</string> -->
     <!-- <string name="dv7_libdovi_mode_row_title" translatable="false">Conversion mode</string> -->
     <!-- <string name="dv7_libdovi_mode_none_title" translatable="false">None</string> -->
@@ -667,20 +667,20 @@
     <!-- <string name="dv7_libdovi_mode_3_sub" translatable="false">Convert Profile 5 (DV5) streams to Profile 8.1. Same conversion the Convert DV5 to DV8.1 toggle uses.</string> -->
     <!-- <string name="dv7_libdovi_mode_4_title" translatable="false">Mode 4 — 8.4 (static)</string> -->
     <!-- <string name="dv7_libdovi_mode_4_sub" translatable="false">Convert to static profile 8.4.</string> -->
-    <string name="audio_mpv_hi10p_gnext_sw_title">Repli logiciel G-NEXT pour Hi10P (MPV uniquement)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Utilise le décodage logiciel G-NEXT lorsque les détails du flux identifient du H.264 Hi10P. Désactivé par défaut&#160;; à activer uniquement si la lecture Hi10P se fige ou échoue.</string>
-    <string name="audio_mpv_hwdec_title">Décodage matériel (MPV uniquement)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Choisissez comment libmpv doit utiliser les décodeurs matériels.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Ancien mode (direct -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Comportement par défaut précédent&#160;: essaie d’abord le décodage matériel direct, puis le copy-back.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Mode automatique plus sûr, avec repli lorsque certains décodeurs matériels échouent.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Matériel (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Utilise le décodage matériel avec recopie vers la mémoire logicielle.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Matériel (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Utilise le décodage matériel direct. Le chemin le plus rapide sur les appareils compatibles.</string>
-    <string name="audio_mpv_hwdec_disabled">Désactivé (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Désactive le décodage matériel et utilise uniquement le décodage logiciel.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Repli logiciel G-NEXT pour Hi10P (MPV uniquement)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Utilise le décodage logiciel G-NEXT lorsque les détails du flux identifient du H.264 Hi10P. Désactivé par défaut&#160;; à activer uniquement si la lecture Hi10P se fige ou échoue.</string>
+    <string name="video_mpv_hwdec_title">Décodage matériel (MPV uniquement)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Choisissez comment libmpv doit utiliser les décodeurs matériels.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Ancien mode (direct -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Comportement par défaut précédent&#160;: essaie d’abord le décodage matériel direct, puis le copy-back.</string>
+    <string name="video_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Mode automatique plus sûr, avec repli lorsque certains décodeurs matériels échouent.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Matériel (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Utilise le décodage matériel avec recopie vers la mémoire logicielle.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Matériel (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Utilise le décodage matériel direct. Le chemin le plus rapide sur les appareils compatibles.</string>
+    <string name="video_mpv_hwdec_disabled">Désactivé (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Désactive le décodage matériel et utilise uniquement le décodage logiciel.</string>
     <string name="audio_decoder_device_only_desc">Utiliser uniquement les décodeurs matériels intégrés. Le plus compatible, mais certains formats peuvent ne pas être pris en charge.</string>
     <string name="audio_decoder_prefer_device_desc">Utiliser les décodeurs matériels lorsqu’ils sont disponibles, sinon FFmpeg. Recommandé pour la plupart des appareils.</string>
     <string name="audio_decoder_prefer_app_desc">Utiliser les décodeurs FFmpeg lorsqu’ils sont disponibles. Meilleure prise en charge des formats, mais utilisation plus élevée du processeur.</string>

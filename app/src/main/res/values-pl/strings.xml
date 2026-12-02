@@ -237,18 +237,18 @@
     <string name="audio_decoder_priority">Priorytet dekodera</string>
     <string name="audio_tunneled">Tunelowane odtwarzanie</string>
     <string name="audio_tunneled_sub">Synchronizacja audio/wideo na poziomie sprzętu. Może poprawić odtwarzanie na niektórych urządzeniach Android TV</string>
-    <string name="audio_mpv_hwdec_title">Dekodowanie sprzętowe (tylko MPV)</string>
-    <string name="audio_mpv_hwdec_dialog_subtitle">Wybierz jak libmpv powinien używać dekoderów sprzętowych.</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy">Starszy (direct -&gt; copy)</string>
-    <string name="audio_mpv_hwdec_legacy_direct_copy_desc">Poprzednie domyślne zachowanie: najpierw bezpośredni sprzęt, potem kopiowanie.</string>
-    <string name="audio_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
-    <string name="audio_mpv_hwdec_auto_safe_desc">Bezpieczniejszy tryb automatyczny z awaryjnym przełączaniem gdy dekodery zawiodą.</string>
-    <string name="audio_mpv_hwdec_hardware_copy">Sprzętowy (copy) (mediacodec-copy)</string>
-    <string name="audio_mpv_hwdec_hardware_copy_desc">Dekodowanie sprzętowe z kopiowaniem do pamięci programowej.</string>
-    <string name="audio_mpv_hwdec_hardware_direct">Sprzętowy (direct) (mediacodec)</string>
-    <string name="audio_mpv_hwdec_hardware_direct_desc">Bezpośrednie dekodowanie sprzętowe. Najszybsza ścieżka na kompatybilnych urządzeniach.</string>
-    <string name="audio_mpv_hwdec_disabled">Wyłączone (no)</string>
-    <string name="audio_mpv_hwdec_disabled_desc">Wyłącza dekodowanie sprzętowe i używa tylko dekodowania programowego.</string>
+    <string name="video_mpv_hwdec_title">Dekodowanie sprzętowe (tylko MPV)</string>
+    <string name="video_mpv_hwdec_dialog_subtitle">Wybierz jak libmpv powinien używać dekoderów sprzętowych.</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy">Starszy (direct -&gt; copy)</string>
+    <string name="video_mpv_hwdec_legacy_direct_copy_desc">Poprzednie domyślne zachowanie: najpierw bezpośredni sprzęt, potem kopiowanie.</string>
+    <string name="video_mpv_hwdec_auto_safe">Auto (auto-safe)</string>
+    <string name="video_mpv_hwdec_auto_safe_desc">Bezpieczniejszy tryb automatyczny z awaryjnym przełączaniem gdy dekodery zawiodą.</string>
+    <string name="video_mpv_hwdec_hardware_copy">Sprzętowy (copy) (mediacodec-copy)</string>
+    <string name="video_mpv_hwdec_hardware_copy_desc">Dekodowanie sprzętowe z kopiowaniem do pamięci programowej.</string>
+    <string name="video_mpv_hwdec_hardware_direct">Sprzętowy (direct) (mediacodec)</string>
+    <string name="video_mpv_hwdec_hardware_direct_desc">Bezpośrednie dekodowanie sprzętowe. Najszybsza ścieżka na kompatybilnych urządzeniach.</string>
+    <string name="video_mpv_hwdec_disabled">Wyłączone (no)</string>
+    <string name="video_mpv_hwdec_disabled_desc">Wyłącza dekodowanie sprzętowe i używa tylko dekodowania programowego.</string>
     <string name="audio_decoder_device_only_desc">Używaj tylko wbudowanych dekoderów sprzętowych. Najbardziej kompatybilne, ale może nie obsługiwać wszystkich formatów.</string>
     <string name="audio_decoder_prefer_device_desc">Używaj dekoderów sprzętowych gdy dostępne, w przeciwnym razie FFmpeg. Zalecane dla większości urządzeń.</string>
     <string name="audio_decoder_prefer_app_desc">Używaj dekoderów FFmpeg gdy dostępne. Lepsza obsługa formatów, ale wyższe użycie CPU.</string>
@@ -1931,10 +1931,10 @@
 
     <string name="addons_badge_disabled">Wyłączony</string>
 
-    <string name="audio_dv5_to_dv81_title">Konwertuj DV5 na DV8.1</string>
-    <string name="audio_dv5_to_dv81_sub">Sygnalizuj strumienie Profile 5 jako Profile 8.1 dla wyjścia kompatybilnego z HDR10. Pomaga na urządzeniach bez natywnego dekodera DV5.</string>
-    <string name="audio_dv7_preserve_mapping_title">Zachowaj mapowanie DV (DV7 na DV8.1)</string>
-    <string name="audio_dv7_preserve_mapping_sub">Zachowuje oryginalne mapowanie tonalne zamierzone przez twórcę kosztem nieco większego przetwarzania na klatkę.</string>
+    <string name="video_dv5_to_dv81_title">Konwertuj DV5 na DV8.1</string>
+    <string name="video_dv5_to_dv81_sub">Sygnalizuj strumienie Profile 5 jako Profile 8.1 dla wyjścia kompatybilnego z HDR10. Pomaga na urządzeniach bez natywnego dekodera DV5.</string>
+    <string name="video_dv7_preserve_mapping_title">Zachowaj mapowanie DV (DV7 na DV8.1)</string>
+    <string name="video_dv7_preserve_mapping_sub">Zachowuje oryginalne mapowanie tonalne zamierzone przez twórcę kosztem nieco większego przetwarzania na klatkę.</string>
     <string name="video_section">Wideo</string>
 
 
@@ -2165,8 +2165,8 @@
     <!-- Audio advanced -->
     <string name="audio_force_optical_passthrough">Wymuś transkodowanie AC-3 (Optyczne/SPDIF)</string>
     <string name="audio_force_optical_passthrough_sub">Transkoduje formaty wielokanałowe (TrueHD, DTS, AAC itp.) do Dolby Digital 5.1 w czasie rzeczywistym dla połączeń optycznych/SPDIF.</string>
-    <string name="audio_strip_hdr10plus_title">Usuń metadane HDR10+</string>
-    <string name="audio_strip_hdr10plus_sub">Usuwa dynamiczne metadane HDR10+ ze strumieni. Gdy włączono również Konwertuj do DV8.1, usuwanie następuje po konwersji.</string>
+    <string name="video_strip_hdr10plus_title">Usuń metadane HDR10+</string>
+    <string name="video_strip_hdr10plus_sub">Usuwa dynamiczne metadane HDR10+ ze strumieni. Gdy włączono również Konwertuj do DV8.1, usuwanie następuje po konwersji.</string>
 
     <!-- Advanced settings -->
     <string name="advanced_player_stats_hud">Nakładka statystyk odtwarzania</string>
@@ -2376,8 +2376,8 @@
     <string name="advanced_rgb565_subtitle">Użyj oszczędnego 16-bitowego koloru dla kwalifikujących się nieprzezroczystych obrazów. Zmiana wymaga restartu aplikacji.</string>
 
     <!-- Audio / MPV -->
-    <string name="audio_mpv_hi10p_gnext_sw_title">Awaryjne dekodowanie Hi10P G-NEXT SW (tylko MPV)</string>
-    <string name="audio_mpv_hi10p_gnext_sw_subtitle">Użyj programowego dekodowania G-NEXT, gdy szczegóły strumienia wskazują H.264 Hi10P. Domyślnie wyłączone; włącz tylko jeśli odtwarzanie Hi10P się zawiesza lub nie działa.</string>
+    <string name="video_mpv_hi10p_gnext_sw_title">Awaryjne dekodowanie Hi10P G-NEXT SW (tylko MPV)</string>
+    <string name="video_mpv_hi10p_gnext_sw_subtitle">Użyj programowego dekodowania G-NEXT, gdy szczegóły strumienia wskazują H.264 Hi10P. Domyślnie wyłączone; włącz tylko jeśli odtwarzanie Hi10P się zawiesza lub nie działa.</string>
 
     <!-- Profile copy settings -->
     <string name="profile_create_error">Nie udało się utworzyć profilu. Spróbuj ponownie.</string>

@@ -119,22 +119,22 @@ internal fun PlaybackVideoSection(
             onClick = { onOpenDialog(PlaybackDialog.DV7_HANDLING_MODE) }
         )
         SettingsToggleRow(
-            title = stringResource(R.string.audio_dv7_preserve_mapping_title),
-            subtitle = stringResource(R.string.audio_dv7_preserve_mapping_sub),
+            title = stringResource(R.string.video_dv7_preserve_mapping_title),
+            subtitle = stringResource(R.string.video_dv7_preserve_mapping_sub),
             checked = settings.dv7ToDv81PreserveMappingEnabled && dv81Conversion,
             onToggle = { onUpdate { setDv7ToDv81PreserveMappingEnabled(!settings.dv7ToDv81PreserveMappingEnabled) } },
             enabled = enabled && dv81Conversion
         )
         SettingsToggleRow(
-            title = stringResource(R.string.audio_dv5_to_dv81_title),
-            subtitle = stringResource(R.string.audio_dv5_to_dv81_sub),
+            title = stringResource(R.string.video_dv5_to_dv81_title),
+            subtitle = stringResource(R.string.video_dv5_to_dv81_sub),
             checked = settings.dv5ToDv81Enabled && dv81Conversion,
             onToggle = { onUpdate { setDv5ToDv81Enabled(!settings.dv5ToDv81Enabled) } },
             enabled = enabled && dv81Conversion
         )
         SettingsToggleRow(
-            title = stringResource(R.string.audio_strip_hdr10plus_title),
-            subtitle = stringResource(R.string.audio_strip_hdr10plus_sub),
+            title = stringResource(R.string.video_strip_hdr10plus_title),
+            subtitle = stringResource(R.string.video_strip_hdr10plus_sub),
             checked = settings.stripHdr10PlusSei,
             onToggle = { onUpdate { setStripHdr10PlusSei(!settings.stripHdr10PlusSei) } },
             enabled = enabled
@@ -158,15 +158,15 @@ internal fun PlaybackVideoSection(
     if (settings.usesMpvEngine) {
         SettingsSectionLabel(text = stringResource(R.string.playback_mpv_decoding_label))
         SettingsActionRow(
-            title = stringResource(R.string.audio_mpv_hwdec_title),
+            title = stringResource(R.string.video_mpv_hwdec_title),
             subtitle = null,
             value = mpvHardwareDecodeModeLabel(settings.mpvHardwareDecodeMode),
             enabled = enabled,
             onClick = { onOpenDialog(PlaybackDialog.MPV_HARDWARE_DECODE_MODE) }
         )
         SettingsToggleRow(
-            title = stringResource(R.string.audio_mpv_hi10p_gnext_sw_title),
-            subtitle = stringResource(R.string.audio_mpv_hi10p_gnext_sw_subtitle),
+            title = stringResource(R.string.video_mpv_hi10p_gnext_sw_title),
+            subtitle = stringResource(R.string.video_mpv_hi10p_gnext_sw_subtitle),
             checked = settings.mpvHi10pGnextSoftwareFallbackEnabled,
             onToggle = {
                 onUpdate { setMpvHi10pGnextSoftwareFallbackEnabled(!settings.mpvHi10pGnextSoftwareFallbackEnabled) }
@@ -221,11 +221,11 @@ private fun dv7HandlingModeLabel(mode: Dv7HandlingMode): String = when (mode) {
 
 @Composable
 private fun mpvHardwareDecodeModeLabel(mode: MpvHardwareDecodeMode): String = when (mode) {
-    MpvHardwareDecodeMode.LEGACY_DIRECT_COPY -> stringResource(R.string.audio_mpv_hwdec_legacy_direct_copy)
-    MpvHardwareDecodeMode.AUTO_SAFE -> stringResource(R.string.audio_mpv_hwdec_auto_safe)
-    MpvHardwareDecodeMode.HARDWARE_COPY -> stringResource(R.string.audio_mpv_hwdec_hardware_copy)
-    MpvHardwareDecodeMode.HARDWARE_DIRECT -> stringResource(R.string.audio_mpv_hwdec_hardware_direct)
-    MpvHardwareDecodeMode.DISABLED -> stringResource(R.string.audio_mpv_hwdec_disabled)
+    MpvHardwareDecodeMode.LEGACY_DIRECT_COPY -> stringResource(R.string.video_mpv_hwdec_legacy_direct_copy)
+    MpvHardwareDecodeMode.AUTO_SAFE -> stringResource(R.string.video_mpv_hwdec_auto_safe)
+    MpvHardwareDecodeMode.HARDWARE_COPY -> stringResource(R.string.video_mpv_hwdec_hardware_copy)
+    MpvHardwareDecodeMode.HARDWARE_DIRECT -> stringResource(R.string.video_mpv_hwdec_hardware_direct)
+    MpvHardwareDecodeMode.DISABLED -> stringResource(R.string.video_mpv_hwdec_disabled)
 }
 
 @Composable
@@ -453,34 +453,34 @@ private fun MpvHardwareDecodeModeDialog(
     val options = listOf(
         SettingsPickerOption(
             MpvHardwareDecodeMode.AUTO_SAFE,
-            stringResource(R.string.audio_mpv_hwdec_auto_safe),
-            stringResource(R.string.audio_mpv_hwdec_auto_safe_desc)
+            stringResource(R.string.video_mpv_hwdec_auto_safe),
+            stringResource(R.string.video_mpv_hwdec_auto_safe_desc)
         ),
         SettingsPickerOption(
             MpvHardwareDecodeMode.HARDWARE_COPY,
-            stringResource(R.string.audio_mpv_hwdec_hardware_copy),
-            stringResource(R.string.audio_mpv_hwdec_hardware_copy_desc)
+            stringResource(R.string.video_mpv_hwdec_hardware_copy),
+            stringResource(R.string.video_mpv_hwdec_hardware_copy_desc)
         ),
         SettingsPickerOption(
             MpvHardwareDecodeMode.HARDWARE_DIRECT,
-            stringResource(R.string.audio_mpv_hwdec_hardware_direct),
-            stringResource(R.string.audio_mpv_hwdec_hardware_direct_desc)
+            stringResource(R.string.video_mpv_hwdec_hardware_direct),
+            stringResource(R.string.video_mpv_hwdec_hardware_direct_desc)
         ),
         SettingsPickerOption(
             MpvHardwareDecodeMode.DISABLED,
-            stringResource(R.string.audio_mpv_hwdec_disabled),
-            stringResource(R.string.audio_mpv_hwdec_disabled_desc)
+            stringResource(R.string.video_mpv_hwdec_disabled),
+            stringResource(R.string.video_mpv_hwdec_disabled_desc)
         ),
         SettingsPickerOption(
             MpvHardwareDecodeMode.LEGACY_DIRECT_COPY,
-            stringResource(R.string.audio_mpv_hwdec_legacy_direct_copy),
-            stringResource(R.string.audio_mpv_hwdec_legacy_direct_copy_desc)
+            stringResource(R.string.video_mpv_hwdec_legacy_direct_copy),
+            stringResource(R.string.video_mpv_hwdec_legacy_direct_copy_desc)
         )
     )
 
     SettingsSingleChoiceDialog(
-        title = stringResource(R.string.audio_mpv_hwdec_title),
-        subtitle = stringResource(R.string.audio_mpv_hwdec_dialog_subtitle),
+        title = stringResource(R.string.video_mpv_hwdec_title),
+        subtitle = stringResource(R.string.video_mpv_hwdec_dialog_subtitle),
         options = options,
         selectedValue = selectedMode,
         onOptionSelected = onModeSelected,

@@ -395,8 +395,9 @@ internal fun SimklAccountDialog(
                 instruction = stringResource(R.string.simkl_awaiting_instruction),
                 userCode = state.userCode,
                 displayUrl = state.verificationUri,
-                // simkl.com/pin/<code> opens the PIN page with the code filled in (#900).
-                qrUrl = state.verificationUri?.let { uri -> simklPinUrl(uri, state.userCode) },
+                // Nothing documents a Simkl page address that carries the code, so the QR code
+                // opens the PIN page and the code is typed there from beside it.
+                qrUrl = state.verificationUri,
                 expiresAtEpochMs = state.expiresAtEpochMs,
                 isLoading = state.isLoading,
                 isPolling = state.isPolling,
@@ -1121,9 +1122,6 @@ private const val SIMKL_SYNC_GUIDE_URL = "https://api.simkl.org/guides/sync"
 private val TrackingBrandButtonContent = FetchContentColors.trackingBrandButtonContent
 private val TrackingBrandError = FetchContentColors.trackingBrandError
 
-/** Simkl's PIN page with [userCode] in its path, so the QR code needs no typing; the bare page without one. */
-internal fun simklPinUrl(verificationUri: String, userCode: String?): String =
-    if (userCode.isNullOrBlank()) verificationUri else "${verificationUri.trimEnd('/')}/${userCode.trim()}"
 
 /** A last-sync time as the device's short date and time. */
 internal fun formatLastSynced(atMillis: Long): String =

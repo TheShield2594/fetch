@@ -1086,6 +1086,14 @@ body {
     box-shadow: var(--tw-shadow);
   }
 
+  /* Not yet "go": grey, not a dimmed red, which read as an error state (the
+     TV sign-in's button, waiting for a full code). */
+  .btn-primary:disabled {
+    background: var(--surface-strong);
+    color: var(--text-mute);
+    opacity: 1;
+  }
+
   .btn-secondary {
     border: 1px solid var(--border-strong);
     background: var(--surface);

@@ -268,20 +268,19 @@ internal suspend fun HomeViewModel.loadAllCatalogsPipeline(
         // Build display title helper (respects custom titles)
         val titlesSnapshot = customCatalogTitles
         val showTypeSuffix = _uiState.value.catalogTypeSuffixEnabled
-        val strTypeMovie = appContext.getString(R.string.type_movie)
-        val strTypeSeries = appContext.getString(R.string.type_series)
         fun displayTitle(addon: Addon, catalog: CatalogDescriptor): String {
             val key = catalogKey(addonId = addon.id, type = catalog.apiType, catalogId = catalog.id)
             val custom = titlesSnapshot[key]
             val baseName = if (!custom.isNullOrBlank()) custom else catalog.name
             val catalogName = baseName.replaceFirstChar { it.uppercase() }
             if (!showTypeSuffix) return catalogName
-            val typeLabel = when (catalog.apiType.lowercase()) {
-                "movie" -> strTypeMovie.ifBlank { catalog.apiType.replaceFirstChar { it.uppercase() } }
-                "series" -> strTypeSeries.ifBlank { catalog.apiType.replaceFirstChar { it.uppercase() } }
-                else -> catalog.apiType.replaceFirstChar { it.uppercase() }
+            // "Popular films", as people say it, not "Popular - Movies": the source is the row's
+            // info layer (see CatalogRowSection), never part of its name.
+            return when (catalog.apiType.lowercase()) {
+                "movie" -> appContext.getString(R.string.catalog_row_films, catalogName)
+                "series" -> appContext.getString(R.string.catalog_row_shows, catalogName)
+                else -> catalogName
             }
-            return "$catalogName - $typeLabel"
         }
 
         // Load the first catalogs eagerly; the rest show placeholder rows until they scroll near.

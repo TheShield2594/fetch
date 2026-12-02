@@ -3,6 +3,8 @@ package com.fetch.tv.ui.screens.detail
 import androidx.tv.material3.LocalContentColor
 import com.fetch.tv.core.streams.SpecLine
 import com.fetch.tv.ui.components.SpecStrip
+import com.fetch.tv.ui.components.FetchDialog
+import com.fetch.tv.ui.components.FetchButton
 import com.fetch.tv.ui.components.focusLabelEntrance
 import com.fetch.tv.ui.components.PlayLaunchOrigin
 import androidx.compose.ui.geometry.Rect
@@ -81,8 +83,7 @@ import com.fetch.tv.ui.components.SynopsisDescription
 import com.fetch.tv.ui.theme.FetchTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.fetch.tv.core.streams.ranking.label
@@ -381,15 +382,6 @@ fun HeroContentSection(
                             upFocusRequester = actionsUp
                         )
 
-                        if (onSourcesClick != null && isPlayEnabled) {
-                            SourcesButton(
-                                bestMatch = bestMatch,
-                                onClick = onSourcesClick,
-                                onFocused = onHeroActionFocused,
-                                upFocusRequester = actionsUp
-                            )
-                        }
-
                         if (onOpenAddonSettings != null && !isPlayEnabled) {
                             LaunchedEffect(restorePlayFocusToken) {
                                 if (restorePlayFocusToken > 0) {
@@ -438,46 +430,52 @@ fun HeroContentSection(
                             label = if (isInLibrary) stringResource(R.string.hero_in_library) else stringResource(R.string.hero_add_to_library)
                         )
 
-                        if (meta.apiType == "movie") {
+                        // One overflow for everything past Play and the Watchlist: the row was up
+                        // to seven peers, each a stop for the remote and none of them the point.
+                        val canShowSources = onSourcesClick != null && isPlayEnabled
+                        val hasMore = canShowSources || meta.apiType == "movie" || trailerAvailable || showRandomEpisodeButton
+                        if (hasMore) {
+                            var moreOpen by remember { mutableStateOf(false) }
+                            // Shuffle's overlay hands focus back here when it closes.
+                            val ownMoreFocusRequester = remember { FocusRequester() }
+                            val moreFocusRequester = randomEpisodeFocusRequester ?: ownMoreFocusRequester
                             ActionIconButton(
-                                icon = if (isMovieWatched) {
-                                    Icons.Default.Visibility
-                                } else {
-                                    Icons.Default.VisibilityOff
-                                },
-                                contentDescription = if (isMovieWatched) {
-                                    stringResource(R.string.hero_mark_unwatched)
-                                } else {
-                                    stringResource(R.string.hero_mark_watched)
-                                },
-                                onClick = onToggleMovieWatched,
-                                onLongPress = if (isMovieWatched) null else onMovieWatchedLongPress,
-                                enabled = !isMovieWatchedPending,
-                                selected = isMovieWatched,
+                                icon = Icons.Default.MoreHoriz,
+                                contentDescription = stringResource(R.string.hero_more),
+                                onClick = { moreOpen = true },
                                 onFocused = onHeroActionFocused,
-                                upFocusRequester = actionsUp
+                                focusRequester = moreFocusRequester,
+                                upFocusRequester = actionsUp,
+                                label = stringResource(R.string.hero_more)
                             )
-                        }
-
-                        if (trailerAvailable) {
-                            ActionIconButtonPainter(
-                                painter = trailerPainter,
-                                contentDescription = stringResource(R.string.hero_play_trailer),
-                                onClick = onTrailerClick,
-                                onFocused = onHeroActionFocused,
-                                upFocusRequester = actionsUp
-                            )
-                        }
-
-                        if (showRandomEpisodeButton) {
-                            ShuffleButton(
-                                active = episodeShuffle.enabled,
-                                pending = shuffleActionPending,
-                                onClick = onRandomEpisodeClick,
-                                focusRequester = randomEpisodeFocusRequester,
-                                onFocused = onHeroActionFocused,
-                                upFocusRequester = actionsUp
-                            )
+                            val moreScope = rememberCoroutineScope()
+                            if (moreOpen) {
+                                // Back to More once the dialog has gone, a frame or two later.
+                                val close: () -> Unit = {
+                                    moreOpen = false
+                                    moreScope.launch { moreFocusRequester.requestFocusAfterFrames() }
+                                }
+                                HeroMoreMenu(
+                                    title = meta.name,
+                                    onDismiss = close,
+                                    sourcesLabel = if (canShowSources) sourcesLabel(bestMatch) else null,
+                                    onSources = { moreOpen = false; onSourcesClick?.invoke() },
+                                    watchedLabel = if (meta.apiType == "movie" && !isMovieWatchedPending) {
+                                        stringResource(if (isMovieWatched) R.string.hero_mark_unwatched else R.string.hero_mark_watched)
+                                    } else {
+                                        null
+                                    },
+                                    onWatched = { close(); onToggleMovieWatched() },
+                                    trailerLabel = if (trailerAvailable) stringResource(R.string.hero_play_trailer) else null,
+                                    onTrailer = { moreOpen = false; onTrailerClick() },
+                                    shuffleLabel = if (showRandomEpisodeButton && !shuffleActionPending) {
+                                        stringResource(if (episodeShuffle.enabled) R.string.shuffle_stop else R.string.random_episode_title)
+                                    } else {
+                                        null
+                                    },
+                                    onShuffle = { moreOpen = false; onRandomEpisodeClick() }
+                                )
+                            }
                         }
                     }
 
@@ -519,42 +517,57 @@ private val SERIES_HERO_HEIGHT = 280.dp
  * Opens every source for what Play starts. Names how many there are once the Best match search
  * has finished, so the list is a known size before it opens; it never searches by itself.
  */
+/**
+ * What the sources entry says: how many there are once the Best match search has finished, so the
+ * list is a known size before it opens. It never searches by itself.
+ */
+@Composable
+private fun sourcesLabel(bestMatch: com.fetch.tv.core.streams.BestMatchPreview?): String {
+    val finished = bestMatch?.takeIf { it.isFinal }
+    return when {
+        finished == null -> stringResource(R.string.sources_title)
+        // The search finished and found nothing to play: say so rather than offer a count.
+        !finished.hasPick && finished.sourceCount == 0 -> stringResource(R.string.detail_sources_none)
+        !finished.hasPick -> pluralStringResource(R.plurals.detail_sources_ruled_out, finished.sourceCount, finished.sourceCount)
+        finished.sourceCount > 0 -> pluralStringResource(R.plurals.detail_sources_count, finished.sourceCount, finished.sourceCount)
+        else -> stringResource(R.string.sources_title)
+    }
+}
+
+/** The detail page's overflow: each entry is there only when it applies to this title. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun SourcesButton(
-    bestMatch: com.fetch.tv.core.streams.BestMatchPreview?,
-    onClick: () -> Unit,
-    onFocused: () -> Unit,
-    upFocusRequester: FocusRequester
+private fun HeroMoreMenu(
+    title: String,
+    onDismiss: () -> Unit,
+    sourcesLabel: String?,
+    onSources: () -> Unit,
+    watchedLabel: String?,
+    onWatched: () -> Unit,
+    trailerLabel: String?,
+    onTrailer: () -> Unit,
+    shuffleLabel: String?,
+    onShuffle: () -> Unit
 ) {
-    val finished = bestMatch?.takeIf { it.isFinal }
-    DetailButton(
-        onClick = onClick,
-        modifier = Modifier
-            .onFocusChanged { if (it.isFocused) onFocused() }
-            .focusProperties { up = upFocusRequester },
-        contentPadding = PaddingValues(horizontal = FetchTheme.spacing.lg, vertical = 14.dp)
-    ) {
-        Text(
-            text = when {
-                finished == null -> stringResource(R.string.sources_title)
-                // The search finished and found nothing to play: say so rather than offer a count.
-                !finished.hasPick && finished.sourceCount == 0 -> stringResource(R.string.detail_sources_none)
-                !finished.hasPick -> pluralStringResource(
-                    R.plurals.detail_sources_ruled_out,
-                    finished.sourceCount,
-                    finished.sourceCount
-                )
-                finished.sourceCount > 0 -> pluralStringResource(
-                    R.plurals.detail_sources_count,
-                    finished.sourceCount,
-                    finished.sourceCount
-                )
-                else -> stringResource(R.string.sources_title)
-            },
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            maxLines = 1
-        )
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.requestFocusAfterFrames() }
+    val entries = listOfNotNull(
+        sourcesLabel?.let { it to onSources },
+        watchedLabel?.let { it to onWatched },
+        trailerLabel?.let { it to onTrailer },
+        shuffleLabel?.let { it to onShuffle }
+    )
+    FetchDialog(onDismiss = onDismiss, title = title, scrollable = true) {
+        entries.forEachIndexed { index, (label, action) ->
+            FetchButton(
+                onClick = action,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (index == 0) Modifier.focusRequester(first) else Modifier)
+            ) {
+                Text(label)
+            }
+        }
     }
 }
 

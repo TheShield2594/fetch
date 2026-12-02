@@ -466,8 +466,10 @@ fun ProfileSelectionScreen(
     }
     val screenHint = if (isManagementMode) {
         stringResource(R.string.profile_manage_hint)
-    } else {
+    } else if (viewModel.showHoldHint) {
         stringResource(R.string.profile_selection_hint)
+    } else {
+        null
     }
 
     if (onBackPress != null) {
@@ -1438,7 +1440,7 @@ private fun Modifier.profileArtworkScrim(imageScrim: Color): Modifier = drawWith
 private fun ProfileSelectionMainContent(
     screenTitle: String,
     screenSubtitle: String,
-    screenHint: String,
+    screenHint: String?,
     isManagementMode: Boolean,
     onToggleManagement: (() -> Unit)?,
     profiles: List<UserProfile>,
@@ -1519,11 +1521,13 @@ private fun ProfileSelectionMainContent(
                 Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
             }
 
-            Text(
-                text = screenHint,
-                color = FetchTheme.colors.TextTertiary.copy(alpha = 0.9f),
-                style = MaterialTheme.typography.titleSmall
-            )
+            if (screenHint != null) {
+                Text(
+                    text = screenHint,
+                    color = FetchTheme.colors.TextTertiary.copy(alpha = 0.9f),
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
         }
     }
 }
@@ -1838,10 +1842,16 @@ private fun ProfileCard(
                     style = FetchTheme.textStyles.badge
                 )
             } else if (isKids) {
+                // 14sp, not the 12sp chip size: it is read from the sofa to tell two profiles
+                // apart. Neutral rather than Info blue, a colour nothing else on this screen uses
+                // and one that read as a link or a notice.
                 Text(
                     text = stringResource(R.string.profile_selection_kids_badge).uppercase(badgeLocale),
-                    color = FetchTheme.colors.Info,
-                    style = FetchTheme.textStyles.badge
+                    color = FetchTheme.colors.TextPrimary,
+                    style = FetchTheme.textStyles.metadata.copy(
+                        fontWeight = FetchTheme.textStyles.badge.fontWeight,
+                        letterSpacing = FetchTheme.textStyles.badge.letterSpacing
+                    )
                 )
             }
         }

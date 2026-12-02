@@ -191,6 +191,9 @@
     <string name="home_poster_dialog_subtitle">Title actions</string>
 
     <string name="catalog_from_addon">from %1$s</string>
+    <!-- A catalog row named with its kind, as people say it: "Popular films", "Trending shows". -->
+    <string name="catalog_row_films">%1$s films</string>
+    <string name="catalog_row_shows">%1$s shows</string>
     <string name="action_see_all">See All</string>
     <string name="action_load_more">Load More</string>
 
@@ -201,6 +204,8 @@
     <string name="hero_mark_watched">Mark as watched</string>
     <string name="hero_mark_unwatched">Mark as unwatched</string>
     <string name="hero_play_trailer">Play trailer</string>
+    <!-- The detail page's one overflow: sources, mark watched, trailer and shuffle live behind it. -->
+    <string name="hero_more">More</string>
     <string name="hero_press_back_trailer">Press Back to exit trailer</string>
     <string name="hero_synopsis_read_more">Read more</string>
     <string name="hero_synopsis_dismiss_hint">Press Back to close</string>

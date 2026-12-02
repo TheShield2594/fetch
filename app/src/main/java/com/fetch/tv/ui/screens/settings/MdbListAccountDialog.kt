@@ -30,7 +30,8 @@ internal fun MdbListAccountDialog(
                 errorMessage = state.errorMessage,
                 isLoading = state.isLoading || state.isSyncing,
                 onDisconnect = onDisconnect,
-                onSync = onSync
+                onSync = onSync,
+                lastSyncedAtMillis = state.lastSyncedAtMillis
             )
         }
     } else {

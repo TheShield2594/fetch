@@ -451,6 +451,9 @@ class TraktProgressService @Inject constructor(
         }
     }
 
+    /** When [getCachedStats] last fetched the numbers from Trakt; null before it has. */
+    fun cachedStatsUpdatedAtMs(): Long? = cachedUserStats?.updatedAtMs
+
     suspend fun getCachedStats(forceRefresh: Boolean = false): TraktCachedStats? {
         val now = System.currentTimeMillis()
         cacheMutex.withLock {

@@ -34,6 +34,8 @@ data class SimklSettingsUiState(
     val userCode: String? = null,
     val verificationUri: String? = null,
     val expiresAtEpochMs: Long? = null,
+    /** When the library last synced with Simkl (#900). */
+    val lastSyncedAtMillis: Long? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -53,6 +55,11 @@ class SimklSettingsViewModel @Inject constructor(
     private var pollJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            syncRepository.state.collect { sync ->
+                _uiState.update { it.copy(lastSyncedAtMillis = sync.snapshot.lastSyncedAtEpochMs) }
+            }
+        }
         viewModelScope.launch {
             authRepository.state.collectLatest { state ->
                 _uiState.update { current ->

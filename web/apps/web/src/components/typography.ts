@@ -32,7 +32,7 @@
  * If a screen wants two, the second is a `PAGE_TITLE`.
  */
 export const DISPLAY_TITLE =
-  "text-[clamp(2.75rem,1.9rem+3.6vw,4rem)] font-extrabold leading-[1.02] tracking-[-0.025em] [text-wrap:balance]";
+  "text-display font-extrabold leading-[1.02] tracking-[-0.025em] [text-wrap:balance]";
 
 /**
  * The loudest thing on a screen: page `h1`s, and the title of whatever a panel
@@ -48,7 +48,7 @@ export const DISPLAY_TITLE =
  * them is a `SECTION_TITLE`.
  */
 export const PAGE_TITLE =
-  "text-[1.75rem] font-bold leading-[1.15] tracking-[-0.01em] sm:text-[2.125rem] sm:leading-[1.2] sm:tracking-[0.01em]";
+  "text-title1 font-bold leading-[1.15] tracking-[-0.01em] sm:text-large-title sm:leading-[1.2] sm:tracking-[0.01em]";
 
 /**
  * The header of a card, a panel, a modal or a run of content under a page title.
@@ -58,7 +58,7 @@ export const PAGE_TITLE =
  * compete, and clearly not body copy: at 17px a bold line reads as an emphatic
  * sentence rather than as the name of what is under it.
  */
-export const SECTION_TITLE = "text-[1.375rem] font-bold leading-tight tracking-[-0.01em]";
+export const SECTION_TITLE = "text-title2 font-bold leading-tight tracking-[-0.01em]";
 
 /**
  * The label that names a block inside a panel — "Overview", "Cast", "Now
@@ -67,25 +67,28 @@ export const SECTION_TITLE = "text-[1.375rem] font-bold leading-tight tracking-[
  * Sentence case, at 15px semibold: a small section head rather than a tag.
  * These used to be 13px uppercase with opened-out tracking, and with a dozen of
  * them across a panel ("SERIES · IN PROGRESS", "YOUR TRACKING") the app read as
- * generic UI labelling. Uppercase is kept for what really is a tag — a
- * `MICRO_LABEL` on a control or a filled badge on a poster.
+ * generic UI labelling. Uppercase is kept for what really is a tag: a filled
+ * badge on a poster.
  *
  * Still smaller than `SECTION_TITLE`, because these appear several to a panel
  * and would out-shout the title they sit under at heading size.
  */
-export const KICKER = "text-[0.9375rem] font-semibold leading-snug tracking-[-0.005em]";
+export const KICKER = "text-callout font-semibold leading-snug tracking-[-0.005em]";
 
 /**
  * The same idea one notch quieter: form-field labels, table and grid column
  * headings, the caption on a stat tile, the group headers in the command
  * palette.
  *
+ * Sentence case like every other label: uppercase is left to the filled
+ * badges below.
+ *
  * The distinction from `KICKER` is what it labels, not how loud it is — a
  * kicker names a section of content, a micro label names a single control or
  * value. Reach for this when the label sits *inside* a component rather than
  * above one.
  */
-export const MICRO_LABEL = "text-2xs font-semibold uppercase tracking-[0.04em]";
+export const MICRO_LABEL = "text-2xs font-semibold tracking-[0.01em]";
 
 /*
  * Two kinds of uppercase text deliberately sit outside this file.

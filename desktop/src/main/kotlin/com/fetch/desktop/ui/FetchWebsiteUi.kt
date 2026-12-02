@@ -259,7 +259,7 @@ fun WebsiteProfileUnlock(slot: Int, onUnlocked: () -> Unit) {
                 error = when (result) {
                     PinGate.Result.Ok -> null
                     is PinGate.Result.Wrong -> result.message
-                    is PinGate.Result.Locked -> tr("Too many wrong PINs. Try again in %1\$s seconds.", result.seconds)
+                    is PinGate.Result.Locked -> tr("That’s a few too many tries. Take a break and try again in %1\$s.", com.fetch.tv.core.profile.PinWait.inWords(result.seconds))
                     null -> tr("Couldn't reach the Fetch website.")
                 }
                 if (result == PinGate.Result.Ok) onUnlocked()

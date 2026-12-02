@@ -1,3 +1,4 @@
+import { DotSpinner } from "../components/DotSpinner";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
@@ -242,8 +243,8 @@ function AddItemModal({
       titleId="add-item-modal-title"
       query={query}
       onQueryChange={setQuery}
-      placeholder="Search movies & series…"
-      inputLabel="Search movies and series"
+      placeholder="Search films & shows…"
+      inputLabel="Search films and shows"
       onClose={onClose}
       filters={
         <SegmentedControl
@@ -255,7 +256,7 @@ function AddItemModal({
         />
       }
     >
-      {error && <p role="alert" className="mb-2 rounded-lg bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{error}</p>}
       {searching && <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>Searching…</p>}
       {!searching && query.trim() && results.length === 0 && (
         <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>No results found.</p>
@@ -282,11 +283,9 @@ function AddItemModal({
               subtitle={<>{r.year ?? "Unknown"} &middot; {r.type}</>}
               trailing={
                 pending ? (
-                  <span
-                    role="status"
-                    aria-label={`Adding ${r.name}`}
-                    className="h-4 w-4 flex-none animate-spin rounded-full border-2 border-accent-500 border-t-transparent"
-                  />
+                  <span role="status" aria-label={`Adding ${r.name}`} className="flex flex-none" style={{ color: "var(--text-mute)" }}>
+                    <DotSpinner size={16} />
+                  </span>
                 ) : already ? (
                   <span className="flex flex-none items-center gap-1 text-2xs font-semibold" style={{ color: "var(--text-mute)" }}>
                     <Check className="h-4 w-4 text-success" />
@@ -377,7 +376,7 @@ function ListsIndex({
               <div className="transition-transform duration-base group-hover:scale-[1.03]">
                 <ListCover covers={list.covers ?? []} />
               </div>
-              <p className="mt-2 truncate text-[0.8125rem] font-semibold" style={{ color: "var(--text)" }}>{list.name}</p>
+              <p className="mt-2 truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>{list.name}</p>
               <p className="meta truncate" style={{ color: "var(--text-mute)" }}>
                 {plural(list.itemCount, "title")}
                 {list.link && ` · ${list.link.provider === "trakt" ? "Trakt" : "MDBList"}`}
@@ -847,7 +846,7 @@ function ListView({
       </div>
 
       {confirmDelete && (
-        <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3">
+        <div className="mb-4 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3">
           <div className="mb-2 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 flex-none text-danger" />
             <p role="alert" className="text-xs font-semibold text-danger">Delete "{list.name}"?</p>
@@ -868,7 +867,7 @@ function ListView({
       )}
 
       {error && (
-        <p role="alert" className="mb-4 rounded-xl border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-sm text-danger">{error}</p>
+        <p role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger">{error}</p>
       )}
 
       {/* Search and sort on one row, then the mode switches beside them. */}
@@ -1244,7 +1243,7 @@ export function ListsPage() {
   return (
     <PageFrame>
       {error && (
-        <p role="alert" className="mb-4 rounded-xl border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-sm text-danger">{error}</p>
+        <p role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger">{error}</p>
       )}
 
       {selectedListId === null ? (

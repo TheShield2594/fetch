@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { type DragEvent, useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { ApiError } from "../../api";
@@ -106,8 +107,8 @@ export function ReorderControls({
 export const isVersionConflict = (error: unknown): boolean =>
   error instanceof ApiError && (error.status === 412 || error.code === "version_conflict");
 
-export const errorMessage = (error: unknown, fallback: string): string =>
-  error instanceof Error && error.message ? error.message : fallback;
+/** As `userMessage`: a programming error gets the fallback, never its raw text. */
+export const errorMessage = (error: unknown, fallback: string): string => userMessage(error, fallback);
 
 export const inputClass =
   "w-full rounded-xl border px-4 py-2.5 text-sm field-control";

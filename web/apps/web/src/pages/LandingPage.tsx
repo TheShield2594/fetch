@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -297,7 +298,7 @@ function SignInRow({
         setLockedUntil(until);
         return;
       }
-      setError(err instanceof Error ? err.message : "Couldn't reach Fetch. Try again in a moment.");
+      setError(userMessage(err, "Couldn't reach Fetch. Try again in a moment."));
       passwordRef.current?.focus();
     } finally {
       setSubmitting(false);
@@ -704,7 +705,7 @@ export function LandingPage({
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
               <div key={p.name} className="landing-tile landing-profile" data-tile tabIndex={0}>
                 {"kids" in p && <DotLock className="landing-lock" />}
-                <img src={`/avatars/${p.avatar}.webp`} alt="" width={84} height={84} loading="lazy" decoding="async" />
+                <img src={`/avatars/128/${p.avatar}.webp`} alt="" width={84} height={84} loading="lazy" decoding="async" />
                 <span>
                   {p.name}
                   {"kids" in p && <span className="landing-sr">, a kids' profile locked with a PIN</span>}

@@ -349,7 +349,7 @@ describe("CalendarPage agenda", () => {
     renderPage();
 
     expect(await screen.findByText("Nothing coming up")).toBeInTheDocument();
-    expect(screen.getByText(/films and shows on your watchlist/i)).toBeInTheDocument();
+    expect(screen.getByText(/films and shows on your Watchlist/i)).toBeInTheDocument();
   });
 });
 

@@ -1240,7 +1240,6 @@
 
     
     <string name="profile_pin_save_error">Nepodarilo sa uložiť PIN. Skúste to znova.</string>
-    <string name="profile_pin_locked">Profil je uzamknutý. Skúste to znova o %1$ds.</string>
     <string name="profile_pin_verify_error">Nepodarilo sa overiť PIN. Skúste to znova.</string>
     <string name="profile_pin_incorrect">Nesprávny PIN. Skúste to znova.</string>
     <string name="profile_pin_current_required">Tento profil už má PIN. Zadajte aktuálny PIN pre jeho zmenu.</string>

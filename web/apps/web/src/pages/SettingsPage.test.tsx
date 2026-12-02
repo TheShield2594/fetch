@@ -11,6 +11,7 @@ import { setExtrasEnabled } from "../hooks/useExtras";
 vi.mock("../components/settings/PreferencesSettings", () => ({ PreferencesSettings: () => <p>preferences body</p> }));
 vi.mock("../components/settings/ProfileSettings", () => ({ ProfileSettings: () => <p>profile body</p> }));
 vi.mock("../components/settings/PushSettings", () => ({ PushSettings: () => <p>notifications body</p> }));
+vi.mock("../components/settings/AppearanceSettings", () => ({ AppearanceSettings: () => <p>appearance body</p> }));
 vi.mock("../components/settings/JobStatusSettings", () => ({ JobStatusSettings: () => <p>sync status body</p> }));
 vi.mock("../components/settings/AccountSettings", () => ({ AccountSettings: () => <p>account body</p> }));
 vi.mock("../components/settings/InvitesSettings", () => ({ InvitesSettings: () => <p>invites body</p> }));
@@ -184,18 +185,37 @@ describe("SettingsPage", () => {
     expect(screen.queryByText("simkl body")).not.toBeInTheDocument();
   });
 
-  it("falls back to the board for a section the account can't see", () => {
+  it("falls back to where Settings opens for a section the account can't see", () => {
     signedIn.isAdmin = false;
     renderAt("/settings?section=invites");
 
     expect(screen.queryByText("invites body")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+  });
+
+  it("opens on the status board for the admin", () => {
+    renderAt();
+
     expect(screen.getByRole("heading", { name: "Status" })).toBeInTheDocument();
+    expect(screen.queryByText("appearance body")).not.toBeInTheDocument();
+  });
+
+  // A friend opens Settings to change how Fetch looks or what it tells them,
+  // not to read the household's keys.
+  it("opens on this profile's look and notifications for anyone but the admin", () => {
+    signedIn.isAdmin = false;
+    renderAt();
+
+    expect(screen.getByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Notifications" })).toBeInTheDocument();
+    expect(screen.getByText("appearance body")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Status" })).not.toBeInTheDocument();
   });
 
   it("groups the sections by what they are for", () => {
     renderAt();
 
-    for (const group of ["Sources", "Metadata", "This profile", "Your account", "This server (admin)", "About"]) {
+    for (const group of ["Connected apps", "Metadata", "This profile", "Your account", "This server (admin)", "About"]) {
       expect(within(nav()).getAllByText(group).length).toBeGreaterThan(0);
     }
   });
@@ -244,13 +264,13 @@ describe("SettingsPage", () => {
     };
     renderAt();
 
-    expect(await screen.findByText("1 of 2 sources healthy · 1 not set up")).toBeInTheDocument();
+    expect(await screen.findByText("1 needs a look · 1 not set up")).toBeInTheDocument();
   });
 
   it("says nothing at all until the statuses land, rather than reporting a health it cannot read", () => {
     renderAt();
 
-    expect(screen.queryByText(/sources healthy/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/needs a look|All working/)).not.toBeInTheDocument();
   });
 
   it("filters the list to matching sections, across every group", async () => {
@@ -314,12 +334,33 @@ describe("SettingsPage for an account that isn't the admin", () => {
     signedIn.isAdmin = false;
     renderAt();
 
-    for (const title of ["Account", "Language & region", "Profiles", "Notifications", "About", "Data", "Trakt", "Webhooks", "Media servers", "Simkl", "MDBList", "MDBList ratings", "Stremio addon"]) {
+    for (const title of ["Account", "Language & region", "Profiles", "Notifications", "About", "Data", "Trakt", "Media servers", "Simkl", "MDBList"]) {
       expect(within(nav()).getByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).toBeInTheDocument();
+    }
+    // Plumbing a friend rarely needs is out of the list, though search finds it.
+    for (const title of ["Webhooks", "MDBList ratings", "Stremio addon", "Access tokens"]) {
+      expect(within(nav()).queryByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).not.toBeInTheDocument();
     }
     for (const title of ["Sync status", "TMDB", "Invites & accounts"]) {
       expect(within(nav()).queryByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).not.toBeInTheDocument();
     }
+  });
+
+  it("lists a friend's own groups first, the apps they can connect after", () => {
+    signedIn.isAdmin = false;
+    renderAt();
+
+    const labels = [...nav().querySelectorAll("p.eyebrow")].map((p) => p.textContent);
+    expect(labels.slice(0, 3)).toEqual(["This profile", "Your account", "Connected apps"]);
+  });
+
+  it("still finds the plumbing left out of the list by searching for it", async () => {
+    signedIn.isAdmin = false;
+    renderAt();
+
+    await userEvent.type(searchBox(), "stremio");
+
+    expect(within(nav()).getByRole("link", { name: /Stremio addon/ })).toBeInTheDocument();
   });
 
   it("can't find a hidden section by searching for it", async () => {

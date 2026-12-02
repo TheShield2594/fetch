@@ -301,13 +301,17 @@ fun CatalogRowSection(
                     overflow = TextOverflow.Clip
                 )
                 if (showAddonName) {
+                    // Where the row comes from is an info layer: it shows while the row has
+                    // focus, the moment someone is looking at it, and keeps its space otherwise so
+                    // the rows don't jump. Every header saying "from Cinemeta" at once read as
+                    // plumbing rather than as a shelf.
                     val addonText = if (catalogTitle.isBlank()) " " else stringResource(R.string.catalog_from_addon, catalogRow.addonName)
                     Text(
                         text = addonText,
                         style = MaterialTheme.typography.labelMedium.copy(
                             textDirection = addonText.contentTextDirection()
                         ),
-                        color = if (catalogTitle.isBlank()) Color.Transparent else FetchTheme.colors.TextTertiary
+                        color = if (catalogTitle.isBlank() || !rowHasFocusRef.value) Color.Transparent else FetchTheme.colors.TextTertiary
                     )
                 }
             }

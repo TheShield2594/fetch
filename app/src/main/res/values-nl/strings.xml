@@ -1472,7 +1472,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Kon de pincode niet opslaan. Probeer het opnieuw.</string>
-    <string name="profile_pin_locked">Het profiel is vergrendeld. Probeer het over %1$d s opnieuw.</string>
     <string name="profile_pin_verify_error">Kon de pincode niet verifiëren. Probeer het opnieuw.</string>
     <string name="profile_pin_incorrect">Onjuiste pincode. Probeer het opnieuw.</string>
     <string name="profile_pin_current_required">Dit profiel heeft al een pincode. Voer de huidige pincode in om deze te wijzigen.</string>

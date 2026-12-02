@@ -24,7 +24,6 @@ com/fetch/tv/ui/components/FetchCardDefaults.kt|WHITE_BLACK|2
 com/fetch/tv/ui/components/FetchDialog.kt|DP|1
 com/fetch/tv/ui/components/FetchFocusSpec.kt|DP|1
 com/fetch/tv/ui/components/FetchFocusSpec.kt|SPACING_AS_STROKE|1
-com/fetch/tv/ui/components/FetchWordmark.kt|DP|1
 com/fetch/tv/ui/components/FloatingSidebarButton.kt|DP|1
 com/fetch/tv/ui/components/FocusMarqueeText.kt|DP|1
 com/fetch/tv/ui/components/FocusScrollingText.kt|DP|3
@@ -152,7 +151,7 @@ com/fetch/tv/ui/screens/detail/EpisodesSection.kt|DP|49
 com/fetch/tv/ui/screens/detail/EpisodesSection.kt|FOCUS_SCALE|1
 com/fetch/tv/ui/screens/detail/EpisodesSection.kt|WHITE_BLACK|11
 com/fetch/tv/ui/screens/detail/HeroSection.kt|ALPHA|2
-com/fetch/tv/ui/screens/detail/HeroSection.kt|DP|14
+com/fetch/tv/ui/screens/detail/HeroSection.kt|DP|13
 com/fetch/tv/ui/screens/detail/HeroSection.kt|SPACING_AS_STROKE|2
 com/fetch/tv/ui/screens/detail/MetaDetailsScreen.kt|ALPHA|26
 com/fetch/tv/ui/screens/detail/MetaDetailsScreen.kt|DP|5
@@ -320,7 +319,7 @@ com/fetch/tv/ui/screens/settings/TrackingProviderDialogs.kt|WHITE_BLACK|25
 com/fetch/tv/ui/screens/settings/TrackingSettingsScreen.kt|DP|13
 com/fetch/tv/ui/screens/settings/UpdateChannelSettings.kt|DP|2
 com/fetch/tv/ui/screens/settings/YouTubeSettingsScreen.kt|DP|7
-com/fetch/tv/ui/screens/setup/FirstRunSteps.kt|DP|6
+com/fetch/tv/ui/screens/setup/FirstRunSteps.kt|DP|5
 com/fetch/tv/ui/screens/setup/FirstRunSteps.kt|FOCUS_SCALE|1
 com/fetch/tv/ui/screens/setup/FirstRunSteps.kt|SPACING_AS_STROKE|2
 com/fetch/tv/ui/screens/stats/InsightsComponents.kt|ALPHA|2

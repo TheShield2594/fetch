@@ -8,10 +8,13 @@ package com.fetch.tv.ui.brand
  * Colours are ARGB.
  */
 object FocusSpec {
-    /** The ring's width in dp. */
-    const val RING_WIDTH_DP = 2f
+    /**
+     * The ring's width in dp. 3dp rather than 2: at ten feet a 2dp ring on a white-filled Play
+     * button was the only sign of focus, and too thin to find at a glance.
+     */
+    const val RING_WIDTH_DP = 3f
 
-    /** "Increase contrast" draws the ring half as thick again: 3 dp. */
+    /** "Increase contrast" draws the ring half as thick again: 4.5 dp. */
     const val HIGH_CONTRAST_RING_SCALE = 1.5f
 
     /** The ring: a soft white in every theme, so it never competes with the accent. */
@@ -20,8 +23,8 @@ object FocusSpec {
     /** The ring with "Increase contrast": pure white. */
     const val HIGH_CONTRAST_RING_ARGB = 0xFFFFFFFFL
 
-    /** How much a focused control grows. */
-    const val CONTROL_SCALE = 1.02f
+    /** How much a focused control grows: enough to see across a room, short of a card's lift. */
+    const val CONTROL_SCALE = 1.05f
 
     /** How much a focused media card grows. */
     const val CARD_SCALE = 1.08f

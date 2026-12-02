@@ -11,36 +11,25 @@ import { PAGE_TITLE } from "./typography";
  * then centred it, so the one thing that should be fixed between routes — where
  * you look to see where you are — was the thing that changed most.
  *
- * Two widths, one left edge:
- *
- *   wide     grids and rails of artwork — the Shelf, Discover, Search, Lists,
- *            Calendar, and Settings with its two panes. The full content column.
- *   reading  lists of rows and forms — History, Stats, Profiles. Capped
- *            for line length, but left-aligned to the same edge as `wide`
- *            rather than centred, so the title does not move.
+ * One width, one left edge: the full content column, on every page. A page
+ * of rows or forms (History, Stats, TV, Profile) used to cap itself at 896px
+ * for line length, which at 1440 left a third of the screen empty beside it;
+ * those pages lay their sections out in columns instead, and a paragraph that
+ * needs a measure caps itself (`max-w-prose`), not the page.
  *
  * And one header: the title, an optional line under it that says what is on
  * the page, and optional actions on the trailing side.
  */
 
-export type PageWidth = "wide" | "reading";
-
-const WIDTHS: Record<PageWidth, string> = {
-  wide: "",
-  reading: "max-w-4xl",
-};
-
 export function PageFrame({
-  width = "wide",
   className = "",
   children,
 }: {
-  width?: PageWidth | undefined;
   /** Vertical rhythm and the like, which belong to the page. */
   className?: string | undefined;
   children: ReactNode;
 }) {
-  return <div className={`w-full min-w-0 ${WIDTHS[width]} ${className}`.trim()}>{children}</div>;
+  return <div className={`w-full min-w-0 ${className}`.trim()}>{children}</div>;
 }
 
 export function PageHeader({
@@ -69,7 +58,7 @@ export function PageHeader({
             subtitle, and the only line on the screen that describes the whole
             of what is under it. */}
         {summary && (
-          <div className="mt-0.5 text-[0.9375rem]" style={{ color: "var(--text-dim)" }}>
+          <div className="mt-0.5 text-callout" style={{ color: "var(--text-dim)" }}>
             {summary}
           </div>
         )}

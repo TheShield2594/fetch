@@ -12,6 +12,8 @@ import com.fetch.desktop.data.AppearanceSettings
 import com.fetch.tv.domain.model.AppFont
 import com.fetch.tv.domain.model.AppTheme
 import com.fetch.tv.domain.model.CustomThemeColors
+import com.fetch.tv.ui.brand.BrandPalette
+import com.fetch.tv.ui.brand.BrandPalette.CustomGround
 
 /**
  * The window's surfaces and text, worked out from the theme and Appearance's settings as the TV
@@ -30,38 +32,46 @@ data class SurfaceColors(
     val textMuted: Color
 ) {
     companion object {
-        val Default = SurfaceColors(
-            background = Color(0xFF0B0B0C),
-            surface = Color(0xFF16161A),
-            surfaceRaised = Color(0xFF1E1E23),
-            surfaceHigh = Color(0xFF2A2A30),
-            outline = Color(0xFF3A3A42),
-            textPrimary = Color(0xFFF5F5F5),
-            textSecondary = Color(0xFFB3B3B8),
-            textMuted = Color(0xFF85858C)
+        /** A built-in theme's ground and text, from :shared, as the TV draws them. */
+        fun of(theme: BrandPalette.Theme) = SurfaceColors(
+            background = Color(theme.background),
+            surface = Color(theme.surface),
+            surfaceRaised = Color(theme.surfaceVariant),
+            surfaceHigh = Color(theme.focusBackground),
+            outline = Color(BrandPalette.BORDER),
+            textPrimary = Color(BrandPalette.TEXT_PRIMARY),
+            textSecondary = Color(BrandPalette.TEXT_SECONDARY),
+            textMuted = Color(BrandPalette.TEXT_TERTIARY)
         )
+
+        val Default = of(BrandPalette.Fetch)
     }
 }
 
 fun surfaceColors(theme: AppTheme, appearance: AppearanceSettings): SurfaceColors {
-    var c = SurfaceColors.Default
+    // Each theme's own tinted ground, as on TV: Ocean is blue-black, Amber brown-black.
+    var c = SurfaceColors.of(BrandPalette.theme(theme))
     if (theme == AppTheme.CUSTOM) {
         // The TV's custom palette: surfaces take a faint tint of the middle colour.
         val tint = Color(appearance.customColors.second or 0xFF000000.toInt())
         fun surface(base: Long, amount: Float) = lerp(Color(base), tint, amount)
         c = c.copy(
-            background = surface(0xFF0C0D0F, 0.025f),
-            surface = surface(0xFF17191D, 0.045f),
-            surfaceRaised = surface(0xFF20242A, 0.06f),
-            surfaceHigh = surface(0xFF292E35, 0.06f)
+            background = surface(CustomGround.BACKGROUND, 0.025f),
+            surface = surface(CustomGround.SURFACE, 0.05f),
+            // The card the accent is lifted against (see customCard), so the 3:1 holds.
+            surfaceRaised = surface(CustomGround.CARD, 0.06f),
+            surfaceHigh = surface(CustomGround.FOCUS, 0.18f)
         )
     }
     if (appearance.highContrast) {
-        // The TV's neutral200, neutral400 and neutral600.
-        c = c.copy(textSecondary = Color(0xFFE0E0E0), textMuted = Color(0xFFB3B3B3), outline = Color(0xFF808080))
+        c = c.copy(
+            textSecondary = Color(BrandPalette.TEXT_SECONDARY_HIGH_CONTRAST),
+            textMuted = Color(BrandPalette.TEXT_TERTIARY_HIGH_CONTRAST),
+            outline = Color(BrandPalette.BORDER_HIGH_CONTRAST)
+        )
     }
-    if (appearance.amoledMode) c = c.copy(background = Color.Black)
-    if (appearance.pureBlackSurfaces) c = c.copy(surface = Color.Black, surfaceRaised = Color.Black)
+    if (appearance.amoledMode) c = c.copy(background = Color(BrandPalette.BLACK))
+    if (appearance.pureBlackSurfaces) c = c.copy(surface = Color(BrandPalette.BLACK), surfaceRaised = Color(BrandPalette.BLACK))
     return c
 }
 
@@ -74,7 +84,7 @@ fun customAccent(colors: CustomThemeColors): Color =
     Color(colors.second or 0xFF000000.toInt()).liftedForContrast(customCard(colors), MIN_CONTROL_CONTRAST)
 
 private fun customCard(colors: CustomThemeColors): Color =
-    lerp(Color(0xFF20242A), Color(colors.second or 0xFF000000.toInt()), 0.06f)
+    lerp(Color(CustomGround.CARD), Color(colors.second or 0xFF000000.toInt()), 0.06f)
 
 /**
  * The Custom editor's contrast check, as on TV (the TV draws a saved gradient, so all three

@@ -1270,7 +1270,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Не вдалося зберегти PIN. Спробуйте знову.</string>
-    <string name="profile_pin_locked">Профіль заблоковано. Спробуйте через %1$d с.</string>
     <string name="profile_pin_verify_error">Не вдалося перевірити PIN. Спробуйте знову.</string>
     <string name="profile_pin_incorrect">Неправильний PIN. Спробуйте знову.</string>
     <string name="profile_pin_current_required">Цей профіль вже має PIN. Введіть поточний PIN для зміни.</string>

@@ -1,8 +1,10 @@
+import { userMessage } from "../../utils/userMessage";
 import { useCallback, useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api, ApiError, runtimeConfig } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import type { AddonCatalogOption } from "../../api";
-import { Loader2, Check, AlertCircle, Copy, ExternalLink, Sparkles, RefreshCw, KeyRound } from "lucide-react";
+import { Check, AlertCircle, Copy, ExternalLink, Sparkles, RefreshCw, KeyRound } from "lucide-react";
 import { ConfirmReview } from "../ConfirmReview";
 import { KICKER } from "../typography";
 import { ownAddonManifestUrl } from "../../utils/ownAddon";
@@ -42,7 +44,7 @@ function RotateAddonUrl({ profileId, profileName, onRotated }: { profileId: stri
         setNeedsPin(true);
         setError("Enter this profile's PIN to change its addon URL.");
       } else {
-        setError(err instanceof Error ? err.message : "Couldn't change the addon URL");
+        setError(userMessage(err, "Couldn't change the addon URL"));
         setPin("");
       }
     } finally {
@@ -156,9 +158,9 @@ function AddonManifestUrl({
           // and it eases with the rest.
           className={`flex-none inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-2 text-xs font-semibold transition-[color,background-color,border-color,box-shadow,opacity] duration-base ${
             copied
-              ? "bg-emerald-500/15 text-success ring-1 ring-emerald-500/20"
+              ? "bg-success/15 text-success ring-1 ring-success/20"
               : copyError
-                ? "bg-rose-500/15 text-danger ring-1 ring-rose-500/20"
+                ? "bg-danger/15 text-danger ring-1 ring-danger/20"
                 : "hover:bg-[var(--surface-strong)]"
           }`}
           style={!copied && !copyError ? { color: "var(--text-dim)", borderColor: "var(--border)", background: "var(--bg-0)" } : undefined}
@@ -239,7 +241,7 @@ export function AddonSettings() {
       setProfileKey(res.stremioProfileKey ?? null);
       applyProfiles(profilesRes);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Failed to load config");
+      setLoadError(userMessage(err, "Couldn't load your Stremio addon settings. Check your connection, then retry."));
     } finally {
       setLoading(false);
     }
@@ -273,14 +275,14 @@ export function AddonSettings() {
       await api.updateAddonConfig(enabled);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save config");
+      setError(userMessage(err, "Failed to save config"));
     } finally {
       setSaving(false);
     }
   };
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}><Loader2 size={16} className="animate-spin" /> Loading configuration…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}><DotSpinner size={16} /> Loading configuration…</div>;
   }
 
   if (loadError) {
@@ -316,7 +318,7 @@ export function AddonSettings() {
             Couldn't load profile details, so this can't say which profile the URL belongs to. Each profile has its own URL.
           </span>
           <button type="button" onClick={() => void retryProfiles()} disabled={retryingProfiles} className="btn-secondary btn-sm">
-            {retryingProfiles ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Retry
+            {retryingProfiles ? <DotSpinner size={14} /> : <RefreshCw size={14} />} Retry
           </button>
         </div>
       )}
@@ -333,12 +335,8 @@ export function AddonSettings() {
           return (
             <label
               key={catalog.id}
-              className={`flex items-center gap-3 rounded-xl border px-4 py-3 cursor-pointer transition-colors ${
-                isAiCatalog
-                  ? "border-plum-500/30 bg-plum-500/5 hover:bg-plum-500/10"
-                  : "hover:bg-[var(--surface-strong)] border-[var(--border)]"
-              } ${isAiCatalog && !aiConfigured ? "opacity-50" : ""}`}
-              style={isAiCatalog ? undefined : { background: "var(--surface)" }}
+              className={`flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--surface-strong)] ${isAiCatalog && !aiConfigured ? "opacity-50" : ""}`}
+              style={{ background: "var(--surface)" }}
             >
               <input
                 type="checkbox"
@@ -349,7 +347,7 @@ export function AddonSettings() {
               />
               <span className="flex-1 text-sm font-medium" style={{ color: "var(--text)" }}>{catalog.label}</span>
               {isAiCatalog && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-plum-500/80 px-1.5 py-0.5 text-2xs font-semibold text-white">
+                <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>
                   <Sparkles className="h-2.5 w-2.5" /> AI
                 </span>
               )}
@@ -364,8 +362,8 @@ export function AddonSettings() {
       {/* User lists */}
       {availableLists.length > 0 && (
         <div className="space-y-2">
-          <p className={`pt-1 ${KICKER}`} style={{ color: "var(--text-mute)" }}>My Lists</p>
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>Each list adds separate Movies and Series catalogs to Stremio.</p>
+          <p className={`pt-1 ${KICKER}`} style={{ color: "var(--text-mute)" }}>My lists</p>
+          <p className="text-xs" style={{ color: "var(--text-mute)" }}>Each list adds separate film and show catalogs to Stremio.</p>
           {availableLists.map((list) => {
             const catalogId = `list:${list.id}`;
             return (
@@ -393,7 +391,7 @@ export function AddonSettings() {
         disabled={saving}
         className={`btn-primary ${saved ? "btn-saved" : ""}`}
       >
-        {saved ? <><Check size={16} /> Saved</> : saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : "Save configuration"}
+        {saved ? <><Check size={16} /> Saved</> : saving ? <><DotSpinner size={16} /> Saving…</> : "Save configuration"}
       </button>
       {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
     </div>

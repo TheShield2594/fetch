@@ -221,25 +221,17 @@ function onIdle(run: () => void): void {
   else setTimeout(run, 1200);
 }
 
-// Touch devices have no hover to prefetch on, and a tab-bar tap gives no warning
-// at all — so the routes reachable in one tap get warmed on idle instead, once
-// Discover has finished its own work. Settings is deliberately absent: it
-// is the largest chunk by a wide margin and the least-visited page, so it earns
-// its download on hover/touch rather than on every session.
+// Route chunks are fetched only when a visit is announced: a hover, a focus or
+// the touchstart that comes ~100ms before a tap's click. Nothing downloads a
+// page the visitor hasn't gone near. The idle pass warms only the two overlays
+// that open with no warning at all and from every page:
 export const IDLE_PREFETCH: readonly Loader[] = [
-  // First, because a title tap is the most common first action on a cold load
-  // and nothing warns before it — without this the first tap waits on a ~15 kB
-  // (gzip) chunk and looks like it did nothing.
+  // A title tap is the most common first action on a cold load and nothing
+  // warns before it. Without this the first tap waits on a ~13 kB (gzip)
+  // chunk and looks like it did nothing.
   loadDetailPanel,
   // ⌘K expects to be instant, and there is no hover to warm it on.
   loadCommandPalette,
-  loadSearchPage,
-  // Discover is one tab away from the Shelf and is the largest of the routes
-  // reachable in a tap, so it is the one whose chunk most wants a head start.
-  loadDiscoverPage,
-  loadListsPage,
-  loadCalendarPage,
-  loadHistoryPage
 ];
 
 let idleScheduled = false;

@@ -1,5 +1,7 @@
+import { userMessage } from "../../utils/userMessage";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlertCircle, Eye, FolderPlus, Loader2, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Eye, FolderPlus, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
 import {
   api,
   type CatalogList,
@@ -133,7 +135,7 @@ function SourcePreview({ source, compact = false }: { source: CollectionSource; 
     const request = source.provider === "addon" ? { ...source, addonUrl: knownAddonUrl! } : source;
     api.previewCollectionSource(request).then(
       (result) => { if (!cancelled) setMetas(result.metas); },
-      (err: unknown) => { if (!cancelled) setError(err instanceof Error ? err.message : "Could not load a preview."); }
+      (err: unknown) => { if (!cancelled) setError(userMessage(err, "Could not load a preview.")); }
     );
     return () => { cancelled = true; };
     // `sourceKey` stands for `source`, which a parent rebuilds every render.
@@ -228,7 +230,7 @@ function EntityPicker({
         ({ results: found }) => { setResults(found); setError(null); setSearching(false); },
         (err: unknown) => {
           if (controller.signal.aborted) return;
-          setError(err instanceof Error ? err.message : "Search failed.");
+          setError(userMessage(err, "Search failed."));
           setSearching(false);
         }
       );
@@ -404,7 +406,7 @@ function SourceBuilder({
       setCatalogKey(`${loaded.catalogs[0]!.type}/${loaded.catalogs[0]!.id}`);
     } catch (err) {
       setManifest(null);
-      setManifestError(err instanceof Error ? err.message : "Could not read that addon.");
+      setManifestError(userMessage(err, "Could not read that addon."));
     } finally {
       setLoadingManifest(false);
     }
@@ -566,7 +568,7 @@ function SourceBuilder({
               style={inputStyle}
             />
             <button type="button" onClick={() => void loadManifest()} disabled={!manifestUrl.trim() || loadingManifest} className="btn-secondary btn-sm flex-none">
-              {loadingManifest ? <Loader2 size={14} className="animate-spin" /> : null} Load
+              {loadingManifest ? <DotSpinner size={14} /> : null} Load
             </button>
           </div>
           {manifestError && <p role="alert" className="text-xs text-danger">{manifestError}</p>}
@@ -1014,7 +1016,7 @@ export function HomeFoldersSettings() {
           <RotateCcw size={14} /> Discard
         </button>
         <button type="button" onClick={() => void save()} disabled={!dirty || saving} className="btn-primary btn-sm">
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save
+          {saving ? <DotSpinner size={14} /> : <Save size={14} />} Save
         </button>
       </div>
     </div>

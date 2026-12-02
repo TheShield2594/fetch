@@ -1,7 +1,10 @@
+import { RemoveKeyButton } from "./RemoveKeyButton";
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api, type TmdbStatus } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Eye, EyeOff, Loader2, Check, AlertCircle, Unplug } from "lucide-react";
+import { Eye, EyeOff, Check, AlertCircle } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 const STATUS_LABEL: Record<"db" | "env", string> = {
@@ -29,7 +32,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
       try {
         setStatus(await api.getTmdbStatus());
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load TMDB status");
+        setError(userMessage(err, "Failed to load TMDB status"));
       } finally {
         setLoading(false);
       }
@@ -45,7 +48,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
       setApiKey("");
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save TMDB key");
+      setError(userMessage(err, "Failed to save TMDB key"));
     } finally {
       setSaving(false);
     }
@@ -53,15 +56,11 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
 
   const remove = async () => {
     setError(null);
-    try {
-      setStatus(await api.removeTmdbKey());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove TMDB key");
-    }
+    setStatus(await api.removeTmdbKey());
   };
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Checking TMDB status…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking TMDB status…</div>;
   }
 
   return (
@@ -111,7 +110,7 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
           <button
             type="button"
             onClick={() => setShowKey((p) => !p)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface-strong)] hover:text-[var(--text-dim)]"
+            className="tap-target absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface-strong)] hover:text-[var(--text-dim)]"
             style={{ color: "var(--text-mute)" }}
             aria-label={showKey ? "Hide key" : "Show key"}
           >
@@ -124,16 +123,14 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
             disabled={saving || !apiKey.trim()}
             className={`btn-primary ${saved ? "btn-saved" : ""}`}
           >
-            {saved ? <><Check size={16} /> Saved</> : saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : status.configured ? "Replace TMDB key" : "Save TMDB key"}
+            {saved ? <><Check size={16} /> Saved</> : saving ? <><DotSpinner size={16} /> Saving…</> : status.configured ? "Replace TMDB key" : "Save TMDB key"}
           </button>
           {status.source === "db" && (
-            <button
-              type="button"
-              onClick={remove}
-              className="btn-secondary hover:bg-rose-600 hover:text-white"
-            >
-              <Unplug size={16} /> Remove Key
-            </button>
+            <RemoveKeyButton
+              service="TMDB"
+              consequence="Search, posters and metadata refreshes stop working for every account on this server."
+              onRemove={remove}
+            />
           )}
         </div>
       </form>

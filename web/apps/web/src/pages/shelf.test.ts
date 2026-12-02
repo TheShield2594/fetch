@@ -14,8 +14,9 @@ import {
   shelfEntryFromListItem,
   shelfEntryFromPlayback,
   shelfEntryFromSeriesProgress,
-  shelfSummary,
   sortShelf,
+  planUpNext,
+  UP_NEXT_LIMIT,
 } from "./shelf";
 import { first } from "../test/present";
 
@@ -47,6 +48,7 @@ describe("metaLine", () => {
 describe("metaWithoutKind", () => {
   it("drops the kind that leads every run, for the hero", () => {
     expect(metaWithoutKind({ meta: "Show · S3 E4 · 42 min left" })).toBe("S3 E4 · 42 min left");
+    expect(metaWithoutKind({ meta: "S3 E4 · 42 min left" })).toBe("S3 E4 · 42 min left");
     expect(metaWithoutKind({ meta: "Film · 72 min left" })).toBe("72 min left");
   });
 });
@@ -113,7 +115,7 @@ describe("shelfEntryFromSeriesProgress", () => {
     );
 
     expect(entry.ruler).toMatchObject({ value: 3, total: 8, discrete: true });
-    expect(entry.meta).toBe("Show · S3 E4 of 8");
+    expect(entry.meta).toBe("S3 E4 of 8");
   });
 
   it("falls back to the series total, and says so, when the season's length is unknown", () => {
@@ -121,7 +123,7 @@ describe("shelfEntryFromSeriesProgress", () => {
 
     expect(entry.ruler).toMatchObject({ value: 19, total: 24 });
     expect(entry.ruler?.label).toBe("19 of 24 episodes watched");
-    expect(entry.meta).toBe("Show · S3 E4");
+    expect(entry.meta).toBe("S3 E4");
   });
 
   /*
@@ -145,7 +147,7 @@ describe("shelfEntryFromSeriesProgress", () => {
       null
     );
 
-    expect(entry.meta).toBe("Show · S4 E1");
+    expect(entry.meta).toBe("S4 E1");
     // The series-wide numbers take over, because they are the ones that still
     // describe where the viewer is.
     expect(entry.ruler).toMatchObject({ value: 19, total: 24 });
@@ -157,7 +159,7 @@ describe("shelfEntryFromSeriesProgress", () => {
       null
     );
 
-    expect(entry.meta).toBe("Show · S3 E4 of 8");
+    expect(entry.meta).toBe("S3 E4 of 8");
   });
 
   it("draws no ruler at all when TMDB knows neither total", () => {
@@ -180,7 +182,7 @@ describe("shelfEntryFromSeriesProgress", () => {
     );
 
     expect(entry.ruler?.partial).toBeCloseTo(0.3, 5);
-    expect(entry.meta).toBe("Show · S3 E4 of 8 · 42 min left");
+    expect(entry.meta).toBe("S3 E4 of 8 · 42 min left");
   });
 
   it("leaves every other show's tick unfilled — one check-in is about one title", () => {
@@ -199,7 +201,7 @@ describe("shelfEntryFromSeriesProgress", () => {
     );
 
     expect(entry.ruler?.partial).toBe(0);
-    expect(entry.meta).toBe("Show · S3 E4 of 8");
+    expect(entry.meta).toBe("S3 E4 of 8");
   });
 });
 
@@ -256,20 +258,6 @@ describe("countByKind and applyShelfFilter", () => {
   });
 });
 
-describe("shelfSummary", () => {
-  it("counts the kinds on this shelf, not the kinds the app supports", () => {
-    const shelf = buildShelf([listItem()]);
-
-    expect(shelfSummary(shelf, null)).toBe("1 title · 1 kind");
-  });
-
-  it("appends how recently anything moved, when there is anything to say", () => {
-    const shelf = buildShelf([listItem({ imdbId: "tt1" }), listItem({ imdbId: "tt2", type: "series" })]);
-
-    expect(shelfSummary(shelf, "Last watched 2h ago")).toBe("2 titles · 2 kinds · Last watched 2h ago");
-  });
-});
-
 describe("Continue Watching rows", () => {
   const point = (over: Partial<PlaybackProgress> = {}): PlaybackProgress => ({
     id: "p1",
@@ -317,7 +305,7 @@ describe("Continue Watching rows", () => {
       point({ type: "episode", imdbId: "tt9", season: 2, episode: 7, name: "The Long Shore" })
     );
 
-    expect(entry).toMatchObject({ key: "series:tt9", kind: "show", meta: "Show · S2 E7 · 72 min left" });
+    expect(entry).toMatchObject({ key: "series:tt9", kind: "show", meta: "S2 E7 · 72 min left" });
     expect(entry.item).toMatchObject({ imdbId: "tt9", type: "series" });
   });
 
@@ -362,5 +350,41 @@ describe("sortShelf", () => {
       ["movie:tt3", 9],
     ]);
     expect(titles(sortShelf(shelf, "rating", ratings))).toEqual(["Charlie", "Bravo", "Alpha"]);
+  });
+});
+
+describe("planUpNext", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = Date.UTC(2026, 11, 2);
+  const card = (key: string, daysAgo: number | null, id = key) => ({
+    key: id,
+    entry: { key },
+    touchedAt: daysAgo === null ? null : now - daysAgo * DAY,
+  });
+
+  it("keeps one card per title, the one touched last", () => {
+    const { shown } = planUpNext([card("series:a", 5, "old"), card("series:a", 1, "new"), card("movie:b", 2)], now);
+    expect(shown.map((c) => c.key)).toEqual(["new", "movie:b"]);
+  });
+
+  it("puts what nobody has touched in two months under Paused, newest first", () => {
+    const { shown, paused } = planUpNext([card("a", 61), card("b", 1), card("c", 90), card("d", 60)], now);
+    expect(shown.map((c) => c.key)).toEqual(["b", "d"]);
+    expect(paused.map((c) => c.key)).toEqual(["a", "c"]);
+  });
+
+  // An API from before `lastWatchedAt` says nothing about when; the card stays
+  // where it always was rather than being filed as paused.
+  it("keeps a card with no time in tonight's", () => {
+    const { shown, paused } = planUpNext([card("a", null), card("b", 3)], now);
+    expect(shown.map((c) => c.key)).toEqual(["b", "a"]);
+    expect(paused).toEqual([]);
+  });
+
+  it("shows a dozen and leaves the rest to See all", () => {
+    const many = Array.from({ length: 15 }, (_, i) => card(`k${i}`, i));
+    const { shown, more } = planUpNext(many, now);
+    expect(shown).toHaveLength(UP_NEXT_LIMIT);
+    expect(more.map((c) => c.key)).toEqual(["k12", "k13", "k14"]);
   });
 });

@@ -56,7 +56,8 @@ export function ScrollArrows({
     // Stays mounted when the row fits on screen so a resize fades the cluster
     // out instead of blinking it away; disabled buttons keep it untabbable.
     <div
-      className={`flex items-center gap-1.5 ${coarseGap} transition-opacity duration-slow ${scrollable ? "" : "pointer-events-none opacity-0"}`}
+      // A finger swipes the row; the arrows are for a pointer.
+      className={`flex items-center gap-1.5 ${coarseGap} [@media(pointer:coarse)]:hidden transition-opacity duration-slow ${scrollable ? "" : "pointer-events-none opacity-0"}`}
       aria-hidden={!scrollable}
     >
       {(["left", "right"] as const).map((direction) => (

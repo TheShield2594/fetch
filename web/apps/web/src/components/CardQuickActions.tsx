@@ -1,9 +1,12 @@
+import { userMessage } from "../utils/userMessage";
+import { DotSpinner } from "./DotSpinner";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Bookmark, BookmarkCheck, Check, RotateCw, Star } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, Star } from "lucide-react";
 import { api, OfflineWriteQueuedError, runtimeConfig, type MediaType } from "../api";
 import { type ListMembership, type ListRef, useListMembership } from "../hooks/useListMembership";
 import { useToast } from "../hooks/useToast";
+import { cardRootOf, rateFromCard, registerCardShortcuts } from "../utils/cardShortcuts";
 
 // The sheet, the stars and the watch dialog load on first use: drawn on every
 // Shelf card, they would otherwise sit in the app's first load (its bundle
@@ -135,7 +138,7 @@ export function useCardActions(config: CardActionsConfig | null): {
         showToast(`Marked the next episode of ${title.name}`, "success");
         return;
       }
-      const episode = `S${marked.season}:E${marked.episode}`;
+      const episode = `S${marked.season} E${marked.episode}`;
       showToast(`Marked ${episode} of ${title.name}`, "success", {
         action: {
           label: "Undo",
@@ -147,7 +150,7 @@ export function useCardActions(config: CardActionsConfig | null): {
             void api
               .unmarkEpisodeWatched(title.imdbId, marked.season, marked.episode)
               .then(() => onUnwatchedRef.current?.())
-              .catch((err: unknown) => showToast(err instanceof Error ? err.message : `Couldn't unmark ${episode}`, "error"));
+              .catch((err: unknown) => showToast(userMessage(err, `Couldn't unmark ${episode}`), "error"));
           },
         },
       });
@@ -158,7 +161,7 @@ export function useCardActions(config: CardActionsConfig | null): {
         onWatchedRef.current?.();
         return;
       }
-      showToast(err instanceof Error ? err.message : "Couldn't mark that episode", "error");
+      showToast(userMessage(err, "Couldn't mark that episode"), "error");
     } finally {
       if (mounted.current) setMarkingNext(false);
     }
@@ -193,6 +196,32 @@ export function useCardActions(config: CardActionsConfig | null): {
     return loadMovieReleaseDate(title.imdbId);
   }, [title]);
 
+  // The card's keyboard shortcuts (utils/cardShortcuts): the cluster sits in
+  // the card, so its ref finds the card it registers them on.
+  const shortcutsRef = useRef<{ watchlist: (() => void) | null; markWatched: () => void; title: CardActionsTitle | undefined }>({
+    watchlist: null,
+    markWatched,
+    title,
+  });
+  useEffect(() => {
+    shortcutsRef.current = { watchlist: config?.watchlist ? toggleWatchlist : null, markWatched, title };
+  });
+  const clusterRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      const card = cardRootOf(node);
+      if (!card) return;
+      return registerCardShortcuts(card, {
+        watchlist: () => shortcutsRef.current.watchlist?.(),
+        markWatched: () => shortcutsRef.current.markWatched(),
+        rate: (stars) => {
+          const current = shortcutsRef.current.title;
+          if (current) void rateFromCard(current, stars, showToast);
+        },
+      });
+    },
+    [showToast],
+  );
+
   if (!config || !title) return { cluster: null, onLongPress: undefined, overlays: null, markWatched, marking: false };
 
   const watchlistBusy = watchlist ? membership.isPending(watchlist.list.id, title) : false;
@@ -208,19 +237,21 @@ export function useCardActions(config: CardActionsConfig | null): {
 
   const cluster = (
     // A group, so the three are announced as belonging to this title.
-    <div role="group" aria-label={`Quick actions for ${title.name}`} className="flex gap-1.5">
+    <div ref={clusterRef} role="group" aria-label={`Quick actions for ${title.name}`} className="flex gap-1.5">
       {watchlist && (
         <button
           type="button"
           onClick={toggleWatchlist}
           disabled={watchlistBusy}
           aria-label={watchlistLabel}
-          title={watchlistLabel}
+          // The key in the tooltip, where a mouse user learns it.
+          title={`${watchlistLabel} (W)`}
+          aria-keyshortcuts="W"
           className={DISC}
           style={DISC_STYLE}
         >
           {watchlistBusy ? (
-            <RotateCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+            <DotSpinner size={14} />
           ) : watchlist.member ? (
             <BookmarkCheck aria-hidden="true" className="h-3.5 w-3.5" />
           ) : (
@@ -233,12 +264,13 @@ export function useCardActions(config: CardActionsConfig | null): {
         onClick={markWatched}
         disabled={markingNext}
         aria-label={watchedLabel}
-        title={watchedLabel}
+        title={`${watchedLabel} (M)`}
+        aria-keyshortcuts="M"
         className={DISC}
         style={DISC_STYLE}
       >
         {markingNext ? (
-          <RotateCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+          <DotSpinner size={14} />
         ) : (
           <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.75} />
         )}
@@ -248,7 +280,7 @@ export function useCardActions(config: CardActionsConfig | null): {
         onClick={() => setSheet("rate")}
         aria-label={`Rate ${title.name}`}
         aria-haspopup="dialog"
-        title={`Rate ${title.name}`}
+        title={`Rate ${title.name} (1–5)`}
         className={DISC}
         style={DISC_STYLE}
       >
@@ -296,7 +328,7 @@ export function useCardActions(config: CardActionsConfig | null): {
           createPortal(
             <Suspense fallback={null}>
             <WatchDateModal
-              target={{ kind: "movie", imdbId: title.imdbId, releaseDate: undefined }}
+              target={{ kind: "movie", imdbId: title.imdbId, releaseDate: undefined, name: title.name }}
               onLog={logFilm}
               loadReleaseDate={loadReleaseDate}
               onClose={() => setAskingWhen(false)}

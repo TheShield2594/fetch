@@ -230,7 +230,7 @@ fun ParentalGateHost(
                     ParentalGateViewModel.GateError.Incorrect -> resources.getString(R.string.profile_pin_incorrect)
                     ParentalGateViewModel.GateError.VerifyFailed -> resources.getString(R.string.profile_pin_verify_error)
                     is ParentalGateViewModel.GateError.Locked ->
-                        resources.getString(R.string.profile_pin_locked, gateError.retryAfterSeconds)
+                        pinLockedMessage(resources, gateError.retryAfterSeconds)
                 },
                 // The gate asks for the main profile's PIN, which has no reset.
                 forgotPin = ForgotPinOption(resources.getString(R.string.profile_pin_forgot_main)),

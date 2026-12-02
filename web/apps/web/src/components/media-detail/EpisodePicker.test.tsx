@@ -96,7 +96,7 @@ describe("the check-in dialog's episode pickers", () => {
     rerender(<CheckInModal {...props} seasons={SEASONS} />);
     expect((screen.getByLabelText("Episode") as HTMLSelectElement).value).toBe("9");
 
-    await user.click(screen.getByRole("button", { name: "Check In" }));
+    await user.click(screen.getByRole("button", { name: "Watching now" }));
     expect(onCheckIn).toHaveBeenCalledWith(1, 9);
   });
 });

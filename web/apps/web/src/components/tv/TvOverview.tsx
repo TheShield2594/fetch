@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { Link } from "react-router";
-import { AlertCircle, AlertTriangle, Loader2, Tv } from "lucide-react";
+import { AlertCircle, AlertTriangle, Tv } from "lucide-react";
 import { api, type SyncOverview, type SyncOverviewDevice } from "../../api";
 import { StatusBadge } from "../settings/StatusBadge";
 import { timeAgo } from "../../utils/timeAgo";
@@ -95,7 +96,7 @@ export function TvOverview() {
   if (!overview) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading overview…
+        <DotSpinner size={16} /> Loading overview…
       </div>
     );
   }
@@ -138,7 +139,7 @@ export function TvOverview() {
 
       {overview.devices && (
         <section aria-labelledby="tv-overview-devices" className="space-y-2">
-          <h4 id="tv-overview-devices" className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-mute)" }}>
+          <h4 id="tv-overview-devices" className="text-xs font-semibold" style={{ color: "var(--text-mute)" }}>
             Paired TVs
           </h4>
           {overview.devices.length === 0 ? (

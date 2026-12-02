@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { AlertCircle, Check, Eye, EyeOff, Loader2, RotateCcw, Unplug } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Eye, EyeOff, RotateCcw } from "lucide-react";
 import {
   MDBLIST_RATING_LABELS,
   readMdbListRatingSettings,
@@ -8,6 +9,8 @@ import {
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
 import { api, type MdbListKeyStatus } from "../../api";
+import { useSettingsHealth } from "../../hooks/useSettingsHealth";
+import { RemoveKeyButton } from "./RemoveKeyButton";
 import { useProfile } from "../../hooks/useProfile";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import {
@@ -27,6 +30,8 @@ const switchRow =
 /** The profile's MDBList API key, checked with MDBList before it is kept. */
 function ApiKeyForm() {
   const [status, setStatus] = useState<MdbListKeyStatus | null>(null);
+  // The status board and sidebar dot read the shared report; tell it.
+  const { refresh: refreshHealth } = useSettingsHealth();
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -54,6 +59,7 @@ function ApiKeyForm() {
     setError(null);
     try {
       setStatus(await api.setMdbListKey(apiKey.trim()));
+      refreshHealth();
       setApiKey("");
       setSaved(true);
     } catch (err) {
@@ -65,17 +71,14 @@ function ApiKeyForm() {
 
   const remove = async () => {
     setError(null);
-    try {
-      setStatus(await api.removeMdbListKey());
-    } catch (err) {
-      setError(errorMessage(err, "Couldn't remove the MDBList key"));
-    }
+    // RemoveKeyButton asks first, reports a failure and refreshes the status.
+    setStatus(await api.removeMdbListKey());
   };
 
   if (!status && !error) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Checking the MDBList key…
+        <DotSpinner size={16} /> Checking the MDBList key…
       </div>
     );
   }
@@ -108,9 +111,7 @@ function ApiKeyForm() {
           </p>
         )
       ) : status?.hasKey ? (
-        <button type="button" onClick={() => void remove()} className="btn-secondary hover:bg-rose-600 hover:text-white">
-          <Unplug size={16} /> Remove key
-        </button>
+        <RemoveKeyButton service="MDBList" consequence="The extra review scores stop showing on titles." onRemove={remove} />
       ) : (
         <form onSubmit={(e) => void save(e)} className="space-y-3">
           <div className="relative">
@@ -131,7 +132,7 @@ function ApiKeyForm() {
             <button
               type="button"
               onClick={() => setShowKey((shown) => !shown)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface)] hover:text-[var(--text-dim)]"
+              className="tap-target absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface)] hover:text-[var(--text-dim)]"
               style={{ color: "var(--text-mute)" }}
               aria-label={showKey ? "Hide key" : "Show key"}
             >
@@ -145,7 +146,7 @@ function ApiKeyForm() {
               </>
             ) : saving ? (
               <>
-                <Loader2 size={16} className="animate-spin" /> Checking…
+                <DotSpinner size={16} /> Checking…
               </>
             ) : (
               "Save API key"
@@ -186,6 +187,8 @@ function DisplayForm({ profileId }: { profileId: string }) {
       try {
         const result = await api.getTvSettings(profileId);
         if (cancelled) return;
+        // No document is a failed load with a Retry, not a crash further in.
+        if (!result?.settings || typeof result.settings !== "object") throw new TypeError("Unexpected answer");
         setDocument(result.settings);
         setVersion(result.version);
         setDirty(false);
@@ -240,7 +243,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading rating settings…
+        <DotSpinner size={16} /> Loading rating settings…
       </div>
     );
   }
@@ -309,7 +312,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
-          {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Save rating settings
+          {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save rating settings
         </button>
         {dirty && (
           <button type="button" onClick={reload} disabled={saving} className="btn-secondary disabled:opacity-50">

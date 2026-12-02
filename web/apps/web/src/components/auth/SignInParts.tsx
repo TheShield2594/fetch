@@ -1,5 +1,7 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
-import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, ArrowRight } from "lucide-react";
 import { type Account, api, ApiError } from "../../api";
 import { SECTION_TITLE } from "../typography";
 import { FIELD_LABEL_CLASS as LABEL_CLASS, FieldError, PASSWORD_INPUT_CLASS as INPUT_CLASS } from "../PasswordField";
@@ -96,7 +98,7 @@ export function SecondFactorStep({
         setValue("");
         return;
       }
-      setError(err instanceof Error ? err.message : "Could not reach the Fetch server.");
+      setError(userMessage(err, "Could not reach the Fetch server."));
       setValue("");
       inputRef.current?.focus();
     } finally {
@@ -137,7 +139,7 @@ export function SecondFactorStep({
       </div>
       {lockedUntil !== null && <SignInLockout key={lockedUntil} until={lockedUntil} onExpired={clearLockout} />}
       <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
-        {submitting ? <><Loader2 size={16} className="animate-spin" /> Checking…</> : <>Sign in <ArrowRight size={16} /></>}
+        {submitting ? <><DotSpinner size={16} /> Checking…</> : <>Sign in <ArrowRight size={16} /></>}
       </button>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <button

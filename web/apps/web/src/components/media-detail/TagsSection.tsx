@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { Tag as TagIcon, X } from "lucide-react";
 import { api } from "../../api";
@@ -41,7 +42,7 @@ export function TagsSection({
       setTags(res.tags);
       setInput("");
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : "Failed to add tag");
+      onError?.(userMessage(err, "Failed to add tag"));
     } finally {
       setSaving(false);
     }
@@ -52,7 +53,7 @@ export function TagsSection({
       await api.removeTag(tagId, type, imdbId);
       setTags((prev) => prev.filter((t) => t.id !== tagId));
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : "Failed to remove tag");
+      onError?.(userMessage(err, "Failed to remove tag"));
     }
   };
 
@@ -88,7 +89,7 @@ export function TagsSection({
           }}
           placeholder="Add tag…"
           aria-label="Add tag"
-          className="w-28 rounded-full bg-transparent px-3 py-1.5 text-xs field-control"
+          className="w-28 rounded-full bg-transparent px-3 py-1.5 text-xs field-control [@media(pointer:coarse)]:min-h-11"
           style={{ border: "1px solid var(--border-field)", color: "var(--text)" }}
         />
       </div>

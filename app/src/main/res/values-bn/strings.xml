@@ -1491,7 +1491,6 @@
     <string name="update_error_download_failed">ডাউনলোড ব্যর্থ</string>
     <string name="update_error_apk_missing">ডাউনলোড করা ফাইলটি পাওয়া যাচ্ছে না</string>
     <string name="profile_pin_save_error">পিন সেভ করা যায়নি। আবার চেষ্টা করুন।</string>
-    <string name="profile_pin_locked">প্রোফাইল লক করা আছে। %1$d সেকেন্ড পর আবার চেষ্টা করুন।</string>
     <string name="profile_pin_verify_error">পিন যাচাই করা যায়নি। আবার চেষ্টা করুন।</string>
     <string name="profile_pin_incorrect">ভুল পিন। আবার চেষ্টা করুন।</string>
     <string name="profile_pin_current_required">এই প্রোফাইলে ইতিমধ্যেই একটি পিন রয়েছে। এটি পরিবর্তন করতে বর্তমান পিনটি লিখুন।</string>

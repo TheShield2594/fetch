@@ -1,5 +1,7 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle } from "lucide-react";
 import { type AccountEvent, api } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { describeUserAgent } from "../../utils/userAgent";
@@ -57,11 +59,17 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
     api.getActivity().then(
       (result) => {
         if (cancelled) return;
+        // An answer without the list is a failure, not a load that never ends.
+        if (!Array.isArray(result?.events)) {
+          setError("Couldn't load recent activity.");
+          setEvents([]);
+          return;
+        }
         setEvents(result.events);
         setError(null);
       },
       (err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load recent activity.");
+        if (!cancelled) setError(userMessage(err, "Could not load recent activity."));
       }
     );
     return () => {
@@ -75,7 +83,7 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
   if (!events) {
     return (
       <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </p>
     );
   }

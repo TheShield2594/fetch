@@ -1,5 +1,7 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useId, useState } from "react";
-import { AlertCircle, Check, Copy, KeyRound, Loader2, Trash2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { api, type AccessToken } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
@@ -69,8 +71,12 @@ export function AccessTokensSettings() {
   const readOnlyId = useId();
 
   useEffect(() => {
-    api.getAccessTokens().then((res) => setTokens(res.tokens)).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Couldn't load your access tokens.");
+    api.getAccessTokens().then((res) => {
+      // An answer without the list is a failure, not a load that never ends.
+      if (!Array.isArray(res?.tokens)) throw new TypeError("Unexpected answer");
+      setTokens(res.tokens);
+    }).catch((err: unknown) => {
+      setError(userMessage(err, "Couldn't load your access tokens."));
       setTokens([]);
     });
   }, []);
@@ -91,7 +97,7 @@ export function AccessTokensSettings() {
       setTokens((current) => [...(current ?? []), made.accessToken]);
       setName("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't make an access token.");
+      setError(userMessage(err, "Couldn't make an access token."));
     } finally {
       setBusy(false);
     }
@@ -107,7 +113,7 @@ export function AccessTokensSettings() {
       // hide the newer one's secret, which is shown only this once.
       setCreated((current) => (current?.id === token.id ? null : current));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't revoke the access token.");
+      setError(userMessage(err, "Couldn't revoke the access token."));
     } finally {
       setBusy(false);
     }
@@ -116,7 +122,7 @@ export function AccessTokensSettings() {
   if (!tokens) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -198,7 +204,7 @@ export function AccessTokensSettings() {
           Read-only: it can look but not change anything
         </label>
         <button type="submit" disabled={busy || !name.trim()} className="btn-secondary">
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} Make a token
+          {busy ? <DotSpinner size={16} /> : <KeyRound size={16} />} Make a token
         </button>
       </form>
     </div>

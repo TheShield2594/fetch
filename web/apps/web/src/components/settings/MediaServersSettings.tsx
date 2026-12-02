@@ -1,9 +1,11 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useId, useState } from "react";
-import { AlertCircle, ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
 import { api, type MediaServer, type MediaServerLibrary, type MediaServerSyncSummary, type PlexLink } from "../../api";
 
 const PROVIDER_NAMES: Record<MediaServer["provider"], string> = { plex: "Plex", jellyfin: "Jellyfin", emby: "Emby" };
-const LIBRARY_KINDS: Record<MediaServerLibrary["kind"], string> = { movies: "Films", shows: "Series", mixed: "Mixed" };
+const LIBRARY_KINDS: Record<MediaServerLibrary["kind"], string> = { movies: "Films", shows: "Shows", mixed: "Mixed" };
 
 const INPUT_CLASS =
   "w-full rounded-xl border border-[var(--border-field)] bg-[var(--bg-0)] px-4 py-3 text-sm text-[var(--text)] field-control";
@@ -35,7 +37,7 @@ function PasswordSignIn({ provider, onSignedIn }: { provider: "jellyfin" | "emby
       setPassword("");
       onSignedIn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Couldn't sign in to ${name}.`);
+      setError(userMessage(err, `Couldn't sign in to ${name}.`));
     } finally {
       setBusy(false);
     }
@@ -78,7 +80,7 @@ function PasswordSignIn({ provider, onSignedIn }: { provider: "jellyfin" | "emby
         </p>
       )}
       <button type="submit" className="btn-secondary" disabled={busy || !address.trim() || !username.trim()}>
-        {busy ? <Loader2 size={16} className="animate-spin" /> : null} Sign in to {name}
+        {busy ? <DotSpinner size={16} /> : null} Sign in to {name}
       </button>
     </form>
   );
@@ -98,7 +100,7 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
     try {
       await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "That didn't work.");
+      setError(userMessage(err, "That didn't work."));
     } finally {
       setBusy(null);
     }
@@ -127,7 +129,7 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
               })
             }
           >
-            {busy === "sync" ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+            {busy === "sync" ? <DotSpinner size={16} /> : <RefreshCw size={16} />}
           </button>
           <button
             type="button"
@@ -231,7 +233,7 @@ export function MediaServersSettings() {
       setServers(loaded.servers);
       setPlexLink(loaded.plexLink);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load your media servers.");
+      setError(userMessage(err, "Couldn't load your media servers."));
     }
   };
 
@@ -245,7 +247,7 @@ export function MediaServersSettings() {
         setPlexLink(loaded.plexLink);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Couldn't load your media servers.");
+        if (!cancelled) setError(userMessage(err, "Couldn't load your media servers."));
       });
     return () => {
       cancelled = true;
@@ -268,7 +270,7 @@ export function MediaServersSettings() {
           if (answer.result === "expired") setError("The Plex code expired before it was entered. Start again.");
         } catch (err) {
           setPlexLink(null);
-          setError(err instanceof Error ? err.message : "Couldn't finish the Plex sign-in.");
+          setError(userMessage(err, "Couldn't finish the Plex sign-in."));
         }
       })();
     }, plexLink.interval * 1000);
@@ -281,7 +283,7 @@ export function MediaServersSettings() {
     try {
       setPlexLink(await api.startPlexLink());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't start the Plex sign-in.");
+      setError(userMessage(err, "Couldn't start the Plex sign-in."));
     } finally {
       setStarting(false);
     }
@@ -290,7 +292,7 @@ export function MediaServersSettings() {
   if (!servers && !error) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -332,12 +334,12 @@ export function MediaServersSettings() {
               {plexLink.code}
             </p>
             <p className="flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
-              <Loader2 size={12} className="animate-spin" /> Waiting for you to enter it…
+              <DotSpinner size={12} /> Waiting for you to enter it…
             </p>
           </div>
         ) : (
           <button type="button" className="btn-secondary" disabled={starting} onClick={() => void startPlex()}>
-            {starting ? <Loader2 size={16} className="animate-spin" /> : null} Sign in to Plex
+            {starting ? <DotSpinner size={16} /> : null} Sign in to Plex
           </button>
         )}
       </div>

@@ -64,6 +64,14 @@ describe("route prefetch coverage", () => {
     expect(IDLE_PREFETCH).toContain(loadDetailPanel);
   });
 
+  // Pages download when a visit is announced (hover, focus, touchstart), never
+  // because the session went idle.
+  it("warms no page on idle", () => {
+    for (const loader of Object.values(ROUTE_LOADERS)) {
+      expect(IDLE_PREFETCH).not.toContain(loader);
+    }
+  });
+
   it("has a loader for every mobile tab destination, including the ones behind More", () => {
     for (const item of [...PRIMARY_NAV_ITEMS, ...MORE_NAV_ITEMS]) {
       expect(isCovered(item.to), `no prefetch loader for ${item.to}`).toBe(true);

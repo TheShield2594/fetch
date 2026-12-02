@@ -63,8 +63,10 @@ import com.fetch.desktop.data.DesktopProfile
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 
+/** A profile's stored colour, in its current shade (see `profileAvatarColor`); neutral if unreadable. */
 fun parseHexColor(hex: String): Color =
-    runCatching { Color(0xFF000000 or hex.removePrefix("#").toLong(16)) }.getOrDefault(Color(0xFF555555))
+    runCatching { Color(com.fetch.tv.domain.model.profileAvatarColor(hex).removePrefix("#").toLong(16).toInt()).copy(alpha = 1f) }
+        .getOrDefault(Color(com.fetch.tv.ui.brand.BrandPalette.PROFILE_NEUTRAL))
 
 /**
  * "Who's watching?": pick a profile, or add one. A profile with a PIN asks for it first, and so
@@ -385,7 +387,7 @@ fun PinFlow(profiles: ProfilesState, step: PinStep, onStep: (PinStep?) -> Unit) 
                     }
                     is PinGate.Result.Wrong -> error = result.message.takeIf { it.startsWith("Connect") }?.let { tr(it) }
                         ?: tr("Incorrect PIN for %1\$s. Try again.", step.profile.name)
-                    is PinGate.Result.Locked -> error = tr("Profile is locked. Try again in %1\$ds.", result.seconds)
+                    is PinGate.Result.Locked -> error = tr("That’s a few too many tries. Take a break and try again in %1\$s.", com.fetch.tv.core.profile.PinWait.inWords(result.seconds))
                 }
             }
         }

@@ -1,5 +1,7 @@
 package com.fetch.desktop.ui
 
+import com.fetch.tv.ui.brand.BrandPalette
+
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -95,14 +97,14 @@ import kotlinx.coroutines.delay
 
 /** SponsorBlock's colours for each category, the TV's (and SponsorBlock's own). */
 internal fun sponsorBlockColor(category: SponsorBlockCategory?): Color = when (category) {
-    SponsorBlockCategory.SPONSOR, null -> Color(0xFF00D400)
-    SponsorBlockCategory.SELF_PROMO -> Color(0xFFFFFF00)
-    SponsorBlockCategory.INTERACTION -> Color(0xFFCC00FF)
-    SponsorBlockCategory.INTRO -> Color(0xFF00FFFF)
-    SponsorBlockCategory.OUTRO -> Color(0xFF0202ED)
-    SponsorBlockCategory.PREVIEW -> Color(0xFF008FD6)
-    SponsorBlockCategory.MUSIC_OFFTOPIC -> Color(0xFFFF9900)
-    SponsorBlockCategory.FILLER -> Color(0xFF7300FF)
+    SponsorBlockCategory.SPONSOR, null -> Color(BrandPalette.Marks.SB_SPONSOR)
+    SponsorBlockCategory.SELF_PROMO -> Color(BrandPalette.Marks.SB_SELF_PROMO)
+    SponsorBlockCategory.INTERACTION -> Color(BrandPalette.Marks.SB_INTERACTION)
+    SponsorBlockCategory.INTRO -> Color(BrandPalette.Marks.SB_INTRO)
+    SponsorBlockCategory.OUTRO -> Color(BrandPalette.Marks.SB_OUTRO)
+    SponsorBlockCategory.PREVIEW -> Color(BrandPalette.Marks.SB_PREVIEW)
+    SponsorBlockCategory.MUSIC_OFFTOPIC -> Color(BrandPalette.Marks.SB_MUSIC_OFFTOPIC)
+    SponsorBlockCategory.FILLER -> Color(BrandPalette.Marks.SB_FILLER)
 }
 
 /**

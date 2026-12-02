@@ -1,5 +1,7 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { AlertCircle, Check, Loader2, LogOut, Pencil, Tv, X } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, LogOut, Pencil, Tv, X } from "lucide-react";
 import { api, ApiError, type Device } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
 import { useToast } from "../../hooks/useToast";
@@ -17,7 +19,7 @@ export function formatPairingCodeInput(raw: string): string {
 const isCompleteCode = (code: string) => code.replace("-", "").length === 8;
 
 const INPUT =
-  "w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-sm field-control";
+  "h-9 w-full min-w-0 rounded-lg border px-2.5 text-sm field-control";
 /** A 44px floor under a finger (WCAG 2.5.8 and Apple's minimum); a mouse keeps the compact size. */
 const COARSE_TARGET = "[@media(pointer:coarse)]:min-h-11";
 const INPUT_STYLE = { borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" };
@@ -41,21 +43,26 @@ export function PairingCodeForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!isCompleteCode(code)) return;
+    if (!isCompleteCode(code)) {
+      // Said, rather than a button that silently does nothing.
+      const typed = code.replace("-", "").length;
+      setError(typed === 0 ? "Type the code the TV shows." : `The code has 8 characters; this has ${typed}.`);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
       const { deviceName } = await api.confirmPairing(code, name.trim() || undefined);
       setCode("");
       setName("");
-      onPaired(deviceName);
+      // An answer with no name still signed a TV in: say so rather than
+      // clearing the form in silence.
+      onPaired(deviceName?.trim() || name.trim() || "Your TV");
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 404
           ? "That code is wrong or has expired. Check the TV for the current one."
-          : err instanceof Error
-            ? err.message
-            : "Could not confirm the code."
+          : userMessage(err, "Couldn't confirm the code. Try again in a moment.")
       );
     } finally {
       setSaving(false);
@@ -63,43 +70,60 @@ export function PairingCodeForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={submit} className="flex max-w-2xl flex-col gap-2">
       {/* Stacked on a phone, which is where a TV's QR code sends people: in one
           wrapping row the name field shrank to a few pixels ("Na"). One row
-          from `sm` up, the name field taking the room the code leaves. */}
-      <div data-testid="pairing-controls" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <input
-          type="text"
-          value={code}
-          onChange={(e) => setCode(formatPairingCodeInput(e.target.value))}
-          placeholder="ABCD-EFGH"
-          aria-label="Code shown on the TV"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          className={`${INPUT} ${COARSE_TARGET} font-mono tracking-[0.12em] sm:w-44 sm:flex-none`}
-          style={INPUT_STYLE}
-        />
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Name (optional, e.g. Living room)"
-          aria-label="Name for this TV"
-          maxLength={80}
-          className={`${INPUT} ${COARSE_TARGET} sm:min-w-[12rem] sm:flex-1`}
-          style={INPUT_STYLE}
-        />
+          from `sm` up, the name field taking the room the code leaves.
+          On a phone the row dissolves (`contents`) so the hint and any error
+          can sit straight under the code field they are about, by `order`,
+          instead of under the full-width button below the name. */}
+      <div data-testid="pairing-controls" className="contents sm:order-1 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
+        {/* Labels that stay once typing starts: a placeholder alone was the
+            only thing saying what each field was for. */}
+        <label className="order-1 flex flex-col gap-1 sm:w-44 sm:flex-none">
+          <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>Code on the TV</span>
+          <input
+            type="text"
+            value={code}
+            onChange={(e) => setCode(formatPairingCodeInput(e.target.value))}
+            placeholder="ABCD-EFGH"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            aria-describedby={error ? "pairing-code-hint pairing-code-error" : "pairing-code-hint"}
+            aria-invalid={error ? true : undefined}
+            className={`${INPUT} ${COARSE_TARGET} num w-full tracking-[0.12em]`}
+            style={INPUT_STYLE}
+          />
+        </label>
+        <label className="order-4 flex flex-col gap-1 sm:min-w-[12rem] sm:flex-1">
+          <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+            Name <span className="font-normal" style={{ color: "var(--text-mute)" }}>(optional)</span>
+          </span>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Living room"
+            maxLength={80}
+            className={`${INPUT} ${COARSE_TARGET} w-full`}
+            style={INPUT_STYLE}
+          />
+        </label>
         <button
           type="submit"
-          disabled={saving || !isCompleteCode(code)}
-          className={`btn-primary btn-sm w-full sm:w-auto sm:flex-none ${COARSE_TARGET}`}
+          disabled={saving}
+          // The fields' height, so the row reads as one control.
+          className={`btn-primary order-5 h-9 w-full px-4 py-0 text-sm sm:w-auto sm:flex-none ${COARSE_TARGET}`}
         >
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Sign in TV
+          {saving ? <DotSpinner size={14} /> : <Check size={14} />} Sign in TV
         </button>
       </div>
+      <p id="pairing-code-hint" className="order-2 text-xs" style={{ color: "var(--text-mute)" }}>
+        Eight letters and numbers, as the TV shows them. The dash fills itself in.
+      </p>
       {error && (
-        <p role="alert" className="flex items-center gap-1.5 text-xs text-danger">
+        <p id="pairing-code-error" role="alert" className="order-3 flex items-center gap-1.5 text-xs text-danger">
           <AlertCircle size={13} /> {error}
         </p>
       )}
@@ -172,7 +196,7 @@ function DeviceRow({
       await api.revokeDevice(device.id);
       onRevoked(device.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not revoke this device.");
+      setError(userMessage(err, "Could not revoke this device."));
       setRevoking(false);
     }
   };
@@ -199,7 +223,7 @@ function DeviceRow({
       onRenamed(updated);
       setEditing(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not rename this device.");
+      setError(userMessage(err, "Could not rename this device."));
     } finally {
       setRenaming(false);
     }
@@ -228,7 +252,7 @@ function DeviceRow({
               style={INPUT_STYLE}
             />
             <button type="submit" disabled={renaming || !draftName.trim()} aria-label="Save name" className="btn-secondary btn-sm flex-none">
-              {renaming ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              {renaming ? <DotSpinner size={14} /> : <Check size={14} />}
             </button>
             <button
               type="button"
@@ -330,7 +354,7 @@ export function DevicesSettings() {
       setConfirmingAll(false);
       showToast(count === 1 ? "1 TV was signed out" : `${count} TVs were signed out`);
     } catch (err) {
-      setAllError(err instanceof Error ? err.message : "Could not sign out the TVs.");
+      setAllError(userMessage(err, "Could not sign out the TVs."));
     } finally {
       setSigningOutAll(false);
     }
@@ -342,7 +366,7 @@ export function DevicesSettings() {
       setDevices(fetched);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load devices");
+      setError(userMessage(err, "Failed to load devices"));
     } finally {
       setLoading(false);
     }
@@ -363,7 +387,7 @@ export function DevicesSettings() {
     <div className="space-y-4">
       {loading ? (
         <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-          <Loader2 size={16} className="animate-spin" /> Loading devices…
+          <DotSpinner size={16} /> Loading devices…
         </div>
       ) : error ? (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>

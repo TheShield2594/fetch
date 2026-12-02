@@ -51,7 +51,9 @@ export const MORE_NAV_ITEMS: NavItem[] = [
 const ADULT_ONLY = new Set(["/tv", "/settings"]);
 
 const isItemActive = (item: NavItem, pathname: string) =>
-  item.end ? pathname === item.to : pathname.startsWith(item.to);
+  (item.end ? pathname === item.to : pathname.startsWith(item.to)) ||
+  // Signing in a TV is part of the TV's section, though it has its own address.
+  (item.to === "/tv" && pathname === "/pair");
 
 // `px-1` on each tab is the gap between two labels: without it, a label as wide
 // as its slot sat flush against its neighbour's.
@@ -247,13 +249,15 @@ function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => voi
                   onTouchStart={() => prefetchRoute(item.to)}
                   onPointerEnter={() => prefetchRoute(item.to)}
                   aria-current={isActive ? "page" : undefined}
-                  className="flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3 text-[1.0625rem] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  className="flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3 text-headline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   style={{ color: isActive ? "var(--accent-text)" : "var(--text)" }}
                 >
                   <Icon
                     className="h-[1.375rem] w-[1.375rem] flex-none"
                     strokeWidth={1.9}
-                    style={{ color: "rgb(var(--accent-rgb))" }}
+                    // Neutral glyphs, like the rows' words: red is "you are
+                    // here", so only the current page's icon takes it.
+                    style={{ color: isActive ? "var(--accent-text)" : "var(--text-dim)" }}
                   />
                   {item.label}
                 </Link>

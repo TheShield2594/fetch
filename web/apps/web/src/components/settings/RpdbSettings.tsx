@@ -1,7 +1,10 @@
+import { RemoveKeyButton } from "./RemoveKeyButton";
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Eye, EyeOff, Loader2, Check, AlertCircle, Unplug } from "lucide-react";
+import { Eye, EyeOff, Check, AlertCircle } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 export function RpdbSettings() {
@@ -19,7 +22,7 @@ export function RpdbSettings() {
         const status = await api.getRpdbStatus();
         setConfigured(status.configured);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load RPDB status");
+        setError(userMessage(err, "Failed to load RPDB status"));
       } finally {
         setLoading(false);
       }
@@ -36,24 +39,20 @@ export function RpdbSettings() {
       setConfigured(result.configured);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save RPDB key");
+      setError(userMessage(err, "Failed to save RPDB key"));
     } finally {
       setSaving(false);
     }
   };
 
   const disconnect = async () => {
-    try {
-      await api.removeRpdbKey();
-      setConfigured(false);
-      setApiKey("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove RPDB key");
-    }
+    await api.removeRpdbKey();
+    setConfigured(false);
+    setApiKey("");
   };
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Checking RPDB status…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking RPDB status…</div>;
   }
 
   return (
@@ -73,13 +72,7 @@ export function RpdbSettings() {
 
       {configured ? (
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={disconnect}
-            className="btn-secondary hover:bg-rose-600 hover:text-white"
-          >
-            <Unplug size={16} /> Remove Key
-          </button>
+          <RemoveKeyButton service="RPDB" consequence="Posters lose their score badges, here and in Stremio." onRemove={disconnect} />
         </div>
       ) : (
         <form onSubmit={save} className="space-y-3">
@@ -101,7 +94,7 @@ export function RpdbSettings() {
             <button
               type="button"
               onClick={() => setShowKey((p) => !p)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface)] hover:text-[var(--text-dim)]"
+              className="tap-target absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface)] hover:text-[var(--text-dim)]"
               style={{ color: "var(--text-mute)" }}
               aria-label={showKey ? "Hide key" : "Show key"}
             >
@@ -113,7 +106,7 @@ export function RpdbSettings() {
             disabled={saving || !apiKey.trim()}
             className={`btn-primary ${saved ? "btn-saved" : ""}`}
           >
-            {saved ? <><Check size={16} /> Saved</> : saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : "Save RPDB key"}
+            {saved ? <><Check size={16} /> Saved</> : saving ? <><DotSpinner size={16} /> Saving…</> : "Save RPDB key"}
           </button>
         </form>
       )}

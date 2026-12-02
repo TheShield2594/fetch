@@ -1,7 +1,7 @@
 import { Settings } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
-import { healthDotClass, type HealthTone } from "./settings/health";
+import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
 import { prefetchRoute } from "../utils/routePrefetch";
 import { useIsKidsProfile } from "../hooks/useProfile";
 
@@ -14,27 +14,27 @@ import { useIsKidsProfile } from "../hooks/useProfile";
  * board would show as a dot, so a broken source is visible from every page
  * without opening anything. The rail is the same control from `sm` up.
  *
- * The chunk is warmed on touch rather than on idle: it is the largest route
- * and most sessions never open it (see `IDLE_PREFETCH`).
+ * The chunk is warmed on touch, like every route (see `IDLE_PREFETCH`).
  */
 export function PhoneSettingsButton() {
   const { sections } = useSettingsHealth();
-  const tones = Object.values(sections).map((h) => h.tone);
-  const worst: HealthTone | null = tones.includes("bad") ? "bad" : tones.includes("warn") ? "warn" : null;
+  const worst = worstHealthTone(sections);
   const warm = () => prefetchRoute("/settings");
   // A kids profile is kept out of Settings (see KidsGate): no button to it.
   const isKids = useIsKidsProfile();
-  if (isKids) return null;
+  // On Settings itself it would be a button to where you already are.
+  const { pathname } = useLocation();
+  if (isKids || pathname.startsWith("/settings")) return null;
 
   return (
     <Link
       to="/settings"
       onPointerDown={warm}
       onFocus={warm}
-      aria-label={worst ? `Settings, ${worst === "bad" ? "a source has a problem" : "a source needs attention"}` : "Settings"}
+      aria-label={worst ? `Settings, ${worstHealthLabel(worst)}` : "Settings"}
       // The theme toggle's shape beside it, so the header's round buttons read
       // as one set.
-      className="relative flex h-10 w-10 flex-none items-center justify-center rounded-full transition-[background-color,transform] duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
+      className="relative flex h-11 w-11 flex-none items-center justify-center rounded-full transition-[background-color,transform] duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
       style={{ border: "1px solid var(--border-strong)", background: "var(--surface)", color: "var(--text)" }}
     >
       <Settings className="h-4 w-4" />

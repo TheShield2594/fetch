@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { ChevronDown, Film, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
@@ -327,7 +328,7 @@ export function HistoryPage() {
           setError(null);
         }
       } catch (err) {
-        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load watch history");
+        if (!controller.signal.aborted) setError(userMessage(err, "Failed to load watch history"));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -353,7 +354,7 @@ export function HistoryPage() {
       setHasMore(!isLastPage(page));
     } catch (err) {
       if (generation.current !== token) return;
-      setLoadMoreError(err instanceof Error ? err.message : "Couldn't load more history.");
+      setLoadMoreError(userMessage(err, "Couldn't load more history."));
     } finally {
       // Cleared either way: this is the flag for *this* call, and the scroll
       // sentinel is re-observed when it flips, which is what asks for the page
@@ -412,7 +413,7 @@ export function HistoryPage() {
     try {
       restoreEvent(await relogWatchEvent(event), removedFrom);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not restore watch event", "error");
+      showToast(userMessage(err, "Could not restore watch event"), "error");
     }
   };
 
@@ -440,7 +441,7 @@ export function HistoryPage() {
       });
     } catch (err) {
       restoreEvent(event, removedFrom);
-      showToast(err instanceof Error ? err.message : "Failed to delete watch event", "error");
+      showToast(userMessage(err, "Failed to delete watch event"), "error");
     } finally {
       setDeletingId(null);
       pendingDeletesRef.current -= 1;
@@ -480,7 +481,7 @@ export function HistoryPage() {
     } catch (err) {
       // The editor stays open with the draft intact, so a failed save is a
       // retry rather than retyping.
-      showToast(err instanceof Error ? err.message : "Failed to save note", "error");
+      showToast(userMessage(err, "Failed to save note"), "error");
     } finally {
       setSavingNote(false);
     }
@@ -560,7 +561,7 @@ export function HistoryPage() {
         type="button"
         onClick={() => void handleDelete(event)}
         disabled={deletingId === event.id}
-        className={`${ROW_ACTION} hover:bg-rose-500/10 disabled:opacity-50 focus-visible:ring-danger`}
+        className={`${ROW_ACTION} hover:bg-danger/10 disabled:opacity-50 focus-visible:ring-danger`}
         aria-label={`Delete watch of ${watchEventLabel(event)}`}
         title="Remove from history"
       >
@@ -598,7 +599,7 @@ export function HistoryPage() {
     <button
       type="button"
       onClick={() => openTitle(toSearchResult(event))}
-      aria-label={`View details for ${label}`}
+      aria-label={`Open details for ${label}`}
       className="absolute inset-0 z-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
     />
   );
@@ -732,7 +733,7 @@ export function HistoryPage() {
   };
 
   return (
-    <PageFrame width="reading" className="space-y-6">
+    <PageFrame className="space-y-6">
       <div className="space-y-3">
         <PageHeader
           title="History"
@@ -761,7 +762,7 @@ export function HistoryPage() {
               aria-label="Filter history by title"
               placeholder="Filter by title"
               maxLength={100}
-              className="field-control h-10 w-full rounded-xl pl-9 pr-9 text-sm [&::-webkit-search-cancel-button]:hidden"
+              className="field-control h-10 w-full rounded-xl pl-9 pr-9 text-sm [@media(pointer:coarse)]:h-11 [&::-webkit-search-cancel-button]:hidden"
               style={{ border: "1px solid var(--border)", background: "var(--bg-1)", color: "var(--text)" }}
             />
             {queryDraft && (
@@ -876,9 +877,12 @@ export function HistoryPage() {
           </EmptyState>
         )
       ) : (
-        <div className="content-in space-y-6">
+        // Two days across from `xl`, read left to right then down like a
+        // calendar's week: a day is a short card of rows, and one column of
+        // them at full width was a list of mostly empty lines.
+        <div className="content-in grid gap-6 xl:grid-cols-2 xl:items-start">
           {days.map((day) => (
-            <section key={day.key} aria-label={dayLabel(day.date, now)}>
+            <section key={day.key} aria-label={dayLabel(day.date, now)} className="min-w-0">
               {/* The day, and what it added up to. */}
               <h2 className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
                 <span className={KICKER} style={{ color: "var(--text-dim)" }}>{dayLabel(day.date, now)}</span>

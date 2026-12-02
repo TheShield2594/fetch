@@ -177,10 +177,15 @@ data class CatalogRow(
     /** The genre a filter row asks the catalog for. */
     val extra: Map<String, String> get() = filter?.filters?.genre?.let { mapOf("genre" to it) }.orEmpty()
 
-    /** The row's heading, as the TV app writes it: "Popular - Movies", or just "Popular". */
+    /** The row's heading, as the TV app writes it: "Popular films", "Popular shows", or just "Popular". */
     fun title(showType: Boolean): String {
         val name = (filter?.title ?: catalog.name).replaceFirstChar { it.uppercase() }
-        return if (showType) "$name - ${typeLabel(catalog.apiType)}" else name
+        if (!showType) return name
+        return when (catalog.apiType.lowercase()) {
+            "movie" -> tr("%1\$s films", name)
+            "series" -> tr("%1\$s shows", name)
+            else -> "$name ${typeLabel(catalog.apiType).lowercase()}"
+        }
     }
 
     val title: String get() = title(showType = true)

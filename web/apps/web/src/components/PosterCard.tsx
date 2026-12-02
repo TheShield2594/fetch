@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { BookmarkCheck, Check } from "lucide-react";
+import { BookmarkCheck, Check, Ellipsis } from "lucide-react";
 import { Poster } from "./Poster";
 import { MyRating } from "./MyRating";
 import { formatRating, ratingLabel } from "../utils/rating";
@@ -66,7 +66,7 @@ export function CardRatingMark({ rating }: { rating: CardRating }) {
 }
 
 /** The caption's two text styles, exported for the landscape card and the skeletons. */
-export const CARD_TITLE = "mt-2 truncate text-[0.8125rem] font-semibold";
+export const CARD_TITLE = "mt-2 truncate text-footnote font-semibold";
 export const CARD_META = "meta truncate";
 
 export function PosterCard({
@@ -99,7 +99,7 @@ export function PosterCard({
   name: string;
   /** Omit for a card that is not itself a button. */
   onOpen?: (() => void) | undefined;
-  /** Defaults to "View details for <name>". */
+  /** Defaults to "Open details for <name>". */
   openLabel?: string | undefined;
   eager?: boolean | undefined;
   /** Omit inside a `PosterGrid` or a rail that provides `PosterSizesContext`. */
@@ -170,7 +170,7 @@ export function PosterCard({
             openWithTransition(frameRef.current, onOpen);
           }}
           {...(onLongPress ? longPress.handlers : {})}
-          aria-label={openLabel ?? `View details for ${name}`}
+          aria-label={openLabel ?? `Open details for ${name}`}
           className={`card-hit absolute inset-0 z-10 cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset${onLongPress ? " select-none" : ""}`}
           // No image callout or text selection under a held finger: the hold
           // is the card's own gesture.
@@ -185,7 +185,9 @@ export function PosterCard({
         {marker && <div className="absolute left-2 top-2">{marker}</div>}
         {marked && (
           // Decorative: what they say is in the caption's sr-only text.
-          <div aria-hidden="true" className="absolute right-2 top-2 flex gap-1">
+          // Stands aside while the quick actions show: one of them is the
+          // same bookmark, as a button, and two of it read as a mistake.
+          <div aria-hidden="true" className={`absolute right-2 top-2 flex gap-1 transition-opacity duration-fast${quickAction || actions ? " [@media(hover:hover)]:group-hover:opacity-0 group-focus-within:opacity-0" : ""}`}>
             {watched && (
               <span
                 title="Watched"
@@ -209,6 +211,24 @@ export function PosterCard({
         )}
         {progress && <div className="absolute inset-x-2 bottom-2">{progress}</div>}
       </div>
+      {/* The quick actions under a finger. Holding the card opens the same
+          sheet, but nothing says so; this says so, where a phone has no hover
+          to reveal the actions the way a mouse does. */}
+      {onLongPress && !selection && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 hidden aspect-poster [@media(pointer:coarse)]:block">
+          <button
+            type="button"
+            onClick={onLongPress}
+            aria-label={`More for ${name}`}
+            aria-haspopup="dialog"
+            className={`pointer-events-auto absolute right-0.5 flex h-11 w-11 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${progress ? "bottom-5" : "bottom-0.5"}`}
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: "rgba(0,0,0,0.55)" }}>
+              <Ellipsis aria-hidden="true" className="h-4 w-4" />
+            </span>
+          </button>
+        </div>
+      )}
       {selection && <div className="absolute inset-0 z-10">{selection}</div>}
       {(quickAction || cornerAction || actions) && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 aspect-poster">

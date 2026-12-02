@@ -6,6 +6,9 @@ import type { CatalogList, SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { SearchPage } from "./SearchPage";
 
+const account = vi.hoisted(() => ({ isAdmin: false }));
+vi.mock("../hooks/useAccount", () => ({ useAccount: () => account }));
+
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
@@ -172,7 +175,7 @@ describe("SearchPage query handling", () => {
   it("says no results rather than leaving the grid empty", async () => {
     renderPage("/search?q=nothing at all");
 
-    expect(await screen.findByText(/no results found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/nothing found for/i)).toBeInTheDocument();
   });
 
   // The results swap under you as you type, and nothing moves focus when they
@@ -196,15 +199,26 @@ describe("SearchPage query handling", () => {
     );
   });
 
-  it("names the missing TMDB key instead of blaming the search term", async () => {
+  it("names the missing TMDB key instead of blaming the search term, to the admin", async () => {
+    account.isAdmin = true;
     search.mockRejectedValue(new Error("TMDB API key is not configured"));
     renderPage("/search?q=alien");
 
-    expect(await screen.findByText(/search needs a tmdb api key/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /set up tmdb in settings/i })).toHaveAttribute(
+    expect(await screen.findByText("Search isn't on yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /add a tmdb key in settings/i })).toHaveAttribute(
       "href",
       "/settings?section=tmdb"
     );
+  });
+
+  // A friend can't set the key, and can't open the Settings section for it.
+  it("tells anyone else who can turn search on, with no Settings link", async () => {
+    account.isAdmin = false;
+    search.mockRejectedValue(new Error("TMDB API key is not configured"));
+    renderPage("/search?q=alien");
+
+    expect(await screen.findByText("Whoever runs your Fetch can turn it on.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /tmdb/i })).not.toBeInTheDocument();
   });
 
   it("reports any other failure as a failure, not as an empty result set", async () => {
@@ -390,8 +404,8 @@ describe("SearchPage filters", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: /sort/i }), "title");
 
     await waitFor(() => {
-      const titles = screen.getAllByRole("button", { name: /^View details for/ }).map((el) =>
-        el.getAttribute("aria-label")?.replace("View details for ", "")
+      const titles = screen.getAllByRole("button", { name: /^Open details for/ }).map((el) =>
+        el.getAttribute("aria-label")?.replace("Open details for ", "")
       );
       expect(titles).toEqual(["Alien", "Solaris", "Sunshine"]);
     });
@@ -413,7 +427,7 @@ describe("SearchPage filters", () => {
     search.mockImplementation(async () => []);
     renderPage("/search?q=sci&genre=Western");
 
-    expect(await screen.findByText(/no results found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/nothing found for/i)).toBeInTheDocument();
     search.mockImplementation(async (type) => (type === "movie" ? HITS : []));
     await user.click(screen.getByRole("button", { name: /clear all filters/i }));
 
@@ -466,7 +480,7 @@ describe("SearchPage browse state", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "Trending this week" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "View details for Dune" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open details for Dune" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Dune to a list" })).toBeInTheDocument();
   });
 

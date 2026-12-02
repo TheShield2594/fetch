@@ -1236,7 +1236,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">PIN konnte nicht gespeichert werden. Bitte erneut versuchen.</string>
-    <string name="profile_pin_locked">Profil ist gesperrt. Bitte in %1$ds neu versuchen.</string>
     <string name="profile_pin_verify_error">PIN konnte nicht bestätigt werden. Bitte erneut versuchen.</string>
     <string name="profile_pin_incorrect">Falsche PIN. Bitte erneut versuchen.</string>
     <string name="profile_pin_current_required">Dieses Profil hat bereits eine PIN. Bitte die aktuelle PIN eingeben um sie anzupassen.</string>
@@ -2362,4 +2361,16 @@
     <string name="youtube_sign_out_confirm_message">Deine Abos und Empfehlungen werden nicht mehr angezeigt. Du kannst dich jederzeit wieder anmelden.</string>
     <string name="advanced_clear_cw_cache_confirm_title">Cache für „Weiterschauen“ leeren?</string>
     <string name="advanced_clear_cw_cache_confirm_message">Bilder und Details werden beim nächsten Laden der Startseite neu geholt. Dein Fortschritt bleibt erhalten.</string>
+    <string name="hero_more">Mehr</string>
+    <string name="catalog_row_films">%1$s: Filme</string>
+    <string name="catalog_row_shows">%1$s: Serien</string>
+    <string name="profile_pin_locked_wait">Das waren ein paar Versuche zu viel. Mach eine kurze Pause und versuch es in %1$s noch einmal.</string>
+    <plurals name="profile_pin_locked_seconds">
+        <item quantity="one">%d Sekunde</item>
+        <item quantity="other">%d Sekunden</item>
+    </plurals>
+    <plurals name="profile_pin_locked_minutes">
+        <item quantity="one">einer Minute</item>
+        <item quantity="other">%d Minuten</item>
+    </plurals>
 </resources>

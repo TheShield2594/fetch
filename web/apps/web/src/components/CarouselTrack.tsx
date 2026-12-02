@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useCallback, useRef, type ReactNode } from "react";
+import { useRovingRow } from "../hooks/useRovingRow";
 
 /**
  * A horizontally scrollable row whose edges fade toward whichever direction it
@@ -58,10 +59,20 @@ export function CarouselTrack({
   label?: string | undefined;
   children: ReactNode;
 }) {
+  // One Tab stop for a row of cards, as on the Shelf: ← → move along it and a
+  // card's actions are its keys (W, M, 1–5). Each card was four stops — about
+  // fifty to get past one Discover rail.
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const setTrack = useCallback((el: HTMLDivElement | null) => {
+    trackRef.current = el;
+    scrollRef(el);
+  }, [scrollRef]);
+  useRovingRow(trackRef, !label);
+
   return (
     <div className="relative -m-2">
       <div
-        ref={scrollRef}
+        ref={setTrack}
         {...(label ? { role: "region", "aria-label": label, tabIndex: 0 } : {})}
         className={`flex overflow-x-auto ${label ? "rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus" : ""} scroll-smooth scroll-px-8 snap-x snap-proximity [&>*]:snap-start scrollbar-hide p-2 ${className}`}
       >

@@ -179,7 +179,7 @@ export function TvPage() {
   if (current) {
     const headingId = `tv-section-${current.id}`;
     return (
-      <PageFrame width="reading" className="space-y-4">
+      <PageFrame className="space-y-4">
         <Link
           to="/tv"
           className="inline-flex items-center gap-1 rounded-lg py-1 text-sm font-medium text-accent-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
@@ -214,7 +214,7 @@ export function TvPage() {
   }
 
   return (
-    <PageFrame width="reading" className="space-y-8">
+    <PageFrame className="space-y-8">
       <PageHeader
         title="TV"
         titleId={HUB_TITLE_ID}
@@ -236,14 +236,14 @@ export function TvPage() {
             Each profile has its own Home screen, addons, look and playback settings.
           </p>
         </div>
-        <ul className="grid gap-2.5 sm:grid-cols-2">
+        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {profileSections.map((section) => <SectionTile key={section.id} section={section} />)}
         </ul>
       </section>
 
       <section aria-labelledby="tv-account" className="space-y-3">
         <h2 id="tv-account" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Every profile</h2>
-        <ul className="grid gap-2.5 sm:grid-cols-2">
+        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {accountSections.map((section) => <SectionTile key={section.id} section={section} />)}
         </ul>
       </section>

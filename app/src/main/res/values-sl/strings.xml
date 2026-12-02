@@ -1146,7 +1146,6 @@
     <string name="update_install">Namesti</string>
          	<!-- Profile PIN errors -->																			   
 	<string name="profile_pin_save_error">Kode PIN ni bilo mogoče shraniti. Poskusite znova.</string>
-    <string name="profile_pin_locked">Profil je zaklenjen. Poskusite znova čez %1$ds.</string>
     <string name="profile_pin_verify_error">Kode PIN ni bilo mogoče preveriti. Poskusite znova.</string>
 	<string name="profile_pin_incorrect">Napačna koda PIN. Poskusite znova.</string>										  
     <string name="profile_pin_current_required">Ta profil že ima kodo PIN. Za spremembo vnesite trenutno kodo PIN.</string>

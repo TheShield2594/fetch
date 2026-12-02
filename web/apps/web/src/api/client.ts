@@ -115,7 +115,7 @@ const authHeaders = (hasBody: boolean) => {
 
 declare global {
   interface Window {
-    /** Set by the inline preload script in index.html — in-flight responses started during HTML parse. */
+    /** Set by the inline preload script in index.html: in-flight responses started during HTML parse, keyed by full URL. */
     __FETCH_PRELOAD__?: Record<string, Promise<Response | null>> | undefined;
   }
 }
@@ -129,9 +129,11 @@ declare global {
 function claimPreloadedResponse(path: string): Promise<Response | null> | null {
   const preloaded = window.__FETCH_PRELOAD__;
   if (!preloaded) return null;
-  const pending = preloaded[path];
+  // Keyed by full URL: a preload sent to another base is not this request.
+  const url = `${runtimeConfig.getApiBase()}${path}`;
+  const pending = preloaded[url];
   if (!pending) return null;
-  delete preloaded[path];
+  delete preloaded[url];
   return pending;
 }
 
@@ -247,12 +249,12 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
   let response: Response;
   try {
     // A GET the preload script already started: adopt it rather than issue a
-    // second one. Only for plain GETs — anything with a body, custom headers or
-    // a caller-supplied signal is not the request that was preloaded.
+    // second one. Only for plain GETs: anything with a body or custom headers
+    // is not the request that was preloaded. A caller's signal is fine (the
+    // Shelf always passes one): it aborts `controller`, which the race below
+    // honours.
     const claimed =
-      method === "GET" && !init?.body && !init?.headers && !init?.signal
-        ? claimPreloadedResponse(path)
-        : null;
+      method === "GET" && !init?.body && !init?.headers ? claimPreloadedResponse(path) : null;
 
     // An adopted preload is a promise nothing else governs: the timeout above
     // and any caller abort apply to `fetch`, not to a request the page head
@@ -344,6 +346,7 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
     let serverMessage: string | undefined;
     let errorCode: string | undefined;
     let retryAfterSec: number | undefined;
+    let frameworkError = false;
     if (body) {
       try {
         const parsed = JSON.parse(body) as {
@@ -351,7 +354,11 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
           message?: unknown | undefined;
           code?: unknown | undefined;
           retryAfterSec?: unknown | undefined;
+          statusCode?: unknown | undefined;
         };
+        // Fastify's own error reply ({ statusCode, error, message }): for a
+        // 5xx its `message` is the exception's text, not a sentence for anyone.
+        if (response.status >= 500 && typeof parsed.statusCode === "number") frameworkError = true;
         if (typeof parsed.error === "string" && parsed.error.trim() && !isReasonPhrase(parsed.error, response)) {
           serverMessage = parsed.error;
         } else if (typeof parsed.message === "string" && parsed.message.trim() && !isReasonPhrase(parsed.message, response)) {
@@ -374,10 +381,14 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
       const header = Number(response.headers.get("retry-after"));
       if (Number.isFinite(header) && header > 0) retryAfterSec = Math.ceil(header);
     }
+    // An unhandled failure's reply carries the exception's own text, so the
+    // status speaks instead. Every 5xx the API sends on purpose ("Could not
+    // reach MDBList…") was written for a person and is shown.
+    const shownServerMessage = frameworkError ? undefined : serverMessage;
     const message =
       errorCode === "parental_authority_required"
         ? PARENTAL_AUTHORITY_MESSAGE
-        : statusMessage(response.status, serverMessage, retryAfterSec);
+        : statusMessage(response.status, shownServerMessage, retryAfterSec);
     // A PIN-protected profile's access token is missing or expired. Drop the
     // stale profile selection and prompt the user to re-verify, rather than
     // leaving every page stuck on a 401.

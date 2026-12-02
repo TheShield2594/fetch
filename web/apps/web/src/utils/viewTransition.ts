@@ -16,9 +16,48 @@ const WAIT_MS = 400;
 /** The panel marks the art it wants the morph to land on with this attribute. */
 export const TITLE_ART_ATTR = "data-title-art";
 
+type ViewTransition = { finished: Promise<void>; ready?: Promise<void>; updateCallbackDone?: Promise<void> };
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => Promise<void> | void) => { finished: Promise<void> };
+  startViewTransition?: (update: () => Promise<void> | void) => ViewTransition;
 };
+
+/**
+ * Settles a transition's promises. A skipped or timed-out transition rejects
+ * `ready` and `updateCallbackDone` as well as `finished`; the page is in its
+ * new state either way, so none of them is an error worth surfacing.
+ */
+function settle(transition: ViewTransition, done: () => void): void {
+  transition.finished.then(done, done);
+  transition.ready?.catch(() => {});
+  transition.updateCallbackDone?.catch(() => {});
+}
+
+/**
+ * Resolves once `ready()` holds, or after `WAIT_MS`.
+ *
+ * Watches the DOM rather than polling on animation frames: while a view
+ * transition's update callback is pending the browser stops rendering, so
+ * frame callbacks barely run. Polled that way the wait never saw the panel
+ * arrive, the page held still for the browser's four-second limit, and the
+ * morph was dropped.
+ */
+function waitFor(ready: () => boolean, { afterChange = false } = {}): Promise<void> {
+  return new Promise((resolve) => {
+    // `afterChange`: the old state can already pass (one wordmark on screen
+    // before the hand-off as after it), so only a change to the page counts.
+    if (!afterChange && ready()) return resolve();
+    const finish = () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const observer = new MutationObserver(() => {
+      if (ready()) finish();
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    const timer = window.setTimeout(finish, WAIT_MS);
+  });
+}
 
 let running = false;
 
@@ -27,16 +66,7 @@ function reducedMotion(): boolean {
 }
 
 /** Resolves once an element carrying the panel's art marker is in the document, or after `WAIT_MS`. */
-function waitForTarget(): Promise<void> {
-  return new Promise((resolve) => {
-    const start = performance.now();
-    const tick = () => {
-      if (document.querySelector(`[${TITLE_ART_ATTR}]`) || performance.now() - start > WAIT_MS) resolve();
-      else requestAnimationFrame(tick);
-    };
-    tick();
-  });
-}
+const waitForTarget = () => waitFor(() => document.querySelector(`[${TITLE_ART_ATTR}]`) !== null);
 
 /**
  * Runs `open` — something that opens the title panel — as a view transition
@@ -72,7 +102,7 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
     };
     // `finished` rejects when the browser skips the transition; either way the
     // page is in its new state and only the bookkeeping is left.
-    transition.finished.then(done, done);
+    settle(transition, done);
   } catch {
     source.style.removeProperty("view-transition-name");
     root.classList.remove("vt-title-open");
@@ -110,16 +140,9 @@ export function handOffWithTransition(update: () => void): void {
       update();
       // The next screen may be a lazy chunk: give it a moment to put its
       // wordmark down, then crossfade whatever is there.
-      await new Promise<void>((resolve) => {
-        const start = performance.now();
-        const tick = () => {
-          if (document.querySelectorAll(".vt-wordmark").length === 1 || performance.now() - start > WAIT_MS) resolve();
-          else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      });
+      await waitFor(() => document.querySelectorAll(".vt-wordmark").length === 1, { afterChange: true });
     });
-    transition.finished.then(done, done);
+    settle(transition, done);
   } catch {
     done();
     update();

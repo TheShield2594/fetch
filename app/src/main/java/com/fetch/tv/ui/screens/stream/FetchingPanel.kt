@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +55,7 @@ import com.fetch.tv.ui.components.SourceChipItem
 import com.fetch.tv.ui.components.SourceChipStatus
 import com.fetch.tv.ui.components.sourceChipLabel
 import com.fetch.tv.ui.theme.FetchTheme
+import com.fetch.tv.ui.components.FetchingDots
 import com.fetch.tv.ui.theme.FetchMotion
 import kotlinx.coroutines.delay
 
@@ -116,6 +118,16 @@ internal fun FetchingPanel(
             .padding(FetchTheme.spacing.xl),
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
     ) {
+        // The signature: FETCH in dots, a band of light crossing it while addons answer, coming
+        // apart as the best stream's own words arrive below.
+        // The space closes as the dots come apart, so the panel doesn't keep a hole at its top.
+        AnimatedVisibility(
+            visible = !hasBest,
+            enter = fadeIn(FetchMotion.enterTween()),
+            exit = fadeOut(FetchMotion.exitTween()) + shrinkVertically(FetchMotion.exitTween())
+        ) {
+            FetchingDots(resolved = hasBest, height = FetchTheme.spacing.xl)
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

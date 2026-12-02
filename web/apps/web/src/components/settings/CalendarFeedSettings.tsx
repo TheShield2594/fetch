@@ -1,5 +1,7 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
-import { AlertCircle, CalendarPlus, Loader2, RefreshCw, X } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, CalendarPlus, RefreshCw, X } from "lucide-react";
 import { api } from "../../api";
 import { apiUrl } from "../../utils/shareLinks";
 import { CopyLinkField } from "../CopyLinkField";
@@ -24,6 +26,8 @@ export function CalendarFeedSettings() {
   useEffect(() => {
     let cancelled = false;
     api.getCalendarFeed().then((feed) => {
+      // `path` is a string or null; anything else would read as still loading.
+      if (typeof feed?.path !== "string" && feed?.path !== null) throw new TypeError("Unexpected answer");
       if (!cancelled) setPath(feed.path);
     }).catch((err: unknown) => {
       if (!cancelled) setLoadError(loadErrorMessage(err, "the calendar feed"));
@@ -37,7 +41,7 @@ export function CalendarFeedSettings() {
     try {
       setPath(await action());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't change the calendar feed.");
+      setError(userMessage(err, "Couldn't change the calendar feed."));
     } finally {
       setBusy(false);
     }
@@ -55,7 +59,7 @@ export function CalendarFeedSettings() {
   if (path === undefined) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -64,7 +68,7 @@ export function CalendarFeedSettings() {
     <div className="space-y-4 text-sm" style={{ color: "var(--text-dim)" }}>
       <p className="leading-relaxed">
         Subscribe to this profile's calendar from your phone or computer: upcoming episodes of what you're watching
-        and what's on your watchlist, and your watchlisted films' release dates.
+        and what's on your Watchlist, and your Watchlist films' release dates.
       </p>
 
       {path ? (
@@ -76,7 +80,7 @@ export function CalendarFeedSettings() {
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void enable()} disabled={busy} className="btn-secondary">
-              {busy ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Replace address
+              {busy ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Replace address
             </button>
             <button type="button" onClick={() => void disable()} disabled={busy} className="btn-secondary">
               <X size={16} /> Turn off
@@ -85,7 +89,7 @@ export function CalendarFeedSettings() {
         </>
       ) : (
         <button type="button" onClick={() => void enable()} disabled={busy} className="btn-secondary">
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <CalendarPlus size={16} />} Turn on the calendar feed
+          {busy ? <DotSpinner size={16} /> : <CalendarPlus size={16} />} Turn on the calendar feed
         </button>
       )}
 

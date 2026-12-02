@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TmdbSettings } from "./TmdbSettings";
@@ -74,6 +74,11 @@ describe("TmdbSettings", () => {
     await renderLoaded();
 
     await userEvent.click(screen.getByRole("button", { name: /remove key/i }));
+    // It asks first, naming what stops.
+    expect(removeTmdbKey).not.toHaveBeenCalled();
+    const confirm = screen.getByRole("alertdialog", { name: "Remove the TMDB key" });
+    expect(confirm).toHaveTextContent("Search, posters and metadata refreshes stop working");
+    await userEvent.click(within(confirm).getByRole("button", { name: "Remove key" }));
 
     expect(await screen.findByText(/active \(environment\)/i)).toBeInTheDocument();
   });

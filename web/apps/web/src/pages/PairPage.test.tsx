@@ -21,12 +21,12 @@ describe("PairPage", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByLabelText("Code shown on the TV")).toHaveValue("WXYZ-2345");
+    expect(screen.getByLabelText("Code on the TV")).toHaveValue("WXYZ-2345");
     await user.click(screen.getByRole("button", { name: "Sign in TV" }));
 
     await waitFor(() => expect(api.confirmPairing).toHaveBeenCalledWith("WXYZ-2345", undefined));
     expect(await screen.findByText("TV is signed in.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Manage your TVs" })).toHaveAttribute("href", "/tv");
+    expect(screen.getByRole("link", { name: "Go to TV" })).toHaveAttribute("href", "/tv");
   });
 
   it("asks for the code when the link brought none, and says to check it when it did", () => {
@@ -53,12 +53,16 @@ describe("PairPage", () => {
         <PairPage />
       </MemoryRouter>
     );
+    // On a phone the row dissolves into the form's column, so the hint can
+    // sit straight under the code field; from sm it is one row.
     const controls = screen.getByTestId("pairing-controls");
-    expect(controls).toHaveClass("flex-col", "sm:flex-row");
+    expect(controls).toHaveClass("contents", "sm:flex", "sm:flex-row");
+    expect(controls.parentElement).toHaveClass("flex-col");
     // Nothing caps the code field's width on a phone, and the name field can't
     // be squeezed to nothing beside it.
-    expect(screen.getByLabelText("Code shown on the TV").className).not.toMatch(/max-w-/);
-    expect(screen.getByLabelText("Name for this TV")).toHaveClass("w-full", "sm:min-w-[12rem]");
+    expect(screen.getByLabelText("Code on the TV").className).not.toMatch(/max-w-/);
+    expect(screen.getByLabelText(/^Name/i)).toHaveClass("w-full");
+    expect(screen.getByLabelText(/^Name/i).closest("label")).toHaveClass("sm:min-w-[12rem]");
     expect(screen.getByRole("button", { name: "Sign in TV" })).toHaveClass("w-full", "sm:w-auto");
   });
 });

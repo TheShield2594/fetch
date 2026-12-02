@@ -71,13 +71,16 @@ export const metaLine = (...parts: (string | null | undefined | false)[]): strin
   parts.filter((part): part is string => typeof part === "string" && part.length > 0).join(" · ");
 
 /**
- * An entry's run without the kind that leads it — "S3 E4 · 42 min left" for
- * "Show · S3 E4 · 42 min left". The Shelf's hero has the room to show the
- * picture, which says the kind well enough, and the run is the line under the
- * title there. Every builder below puts the kind first, so that is what goes.
+ * An entry's run without the kind that leads it — "2019" for "Film · 2019".
+ * The Shelf's hero has the room to show the picture, which says the kind well
+ * enough, and the run is the line under the title there. Rows that are part
+ * way through a show carry no kind (the episode code says it), so only a
+ * leading kind label goes, never the episode.
  */
-export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string =>
-  entry.meta.split(" · ").slice(1).join(" · ");
+export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string => {
+  const [first, ...rest] = entry.meta.split(" · ");
+  return first !== undefined && Object.values(KIND_LABEL).includes(first) ? rest.join(" · ") : entry.meta;
+};
 
 /**
  * An ISO timestamp as epoch ms, or null when it is missing or unparseable.
@@ -86,7 +89,7 @@ export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string =>
  * would sort a broken row to wherever the comparator happened to leave it —
  * `buildShelf` files a null deliberately, at the end.
  */
-const parseTime = (value: string | null | undefined): number | null => {
+export const parseTime = (value: string | null | undefined): number | null => {
   if (!value) return null;
   const ms = new Date(value).getTime();
   return Number.isNaN(ms) ? null : ms;
@@ -250,7 +253,7 @@ export function shelfEntryFromSeriesProgress(s: SeriesProgress, checkin: CheckIn
     // The time left joins the run only while an episode is checked in: the
     // ticks already say how many are watched, and saying it again in words
     // under them was a second caption nobody read.
-    meta: metaLine(KIND_LABEL.show, episodeOfSeason, minutesLeft !== null ? `${minutesLeft} min left` : null),
+    meta: metaLine(episodeOfSeason, minutesLeft !== null ? `${minutesLeft} min left` : null),
     ruler,
     year: null,
     lists: [],
@@ -315,7 +318,8 @@ export function shelfEntryFromPlayback(p: PlaybackProgress): ShelfEntry {
     title,
     art: p.poster,
     addedAt: parseTime(p.pausedAt),
-    meta: metaLine(KIND_LABEL[kind], episode, left),
+    // The episode code already says it is a show; only a film needs naming.
+    meta: metaLine(isEpisode ? null : KIND_LABEL.film, episode, left),
     ruler: {
       value: p.progress,
       total: 100,
@@ -402,23 +406,6 @@ export function countByKind(entries: ShelfEntry[]): Record<ShelfFilter, number> 
 export const applyShelfFilter = (entries: ShelfEntry[], filter: ShelfFilter): ShelfEntry[] =>
   filter === "all" ? entries : entries.filter((entry) => entry.kind === filter);
 
-/**
- * The line under the page title: what is on the shelf, and how recently any of
- * it moved.
- *
- * "2 kinds" counts the kinds actually present, not the two the app supports —
- * a library with no films says "1 kind", because the second is a claim about
- * this shelf rather than about the schema.
- */
-export function shelfSummary(entries: ShelfEntry[], lastActivity: string | null): string {
-  const kinds = new Set(entries.map((entry) => entry.kind)).size;
-  return metaLine(
-    `${entries.length} ${entries.length === 1 ? "title" : "titles"}`,
-    kinds > 0 ? `${kinds} ${kinds === 1 ? "kind" : "kinds"}` : null,
-    lastActivity
-  );
-}
-
 /* ─── The Library's sort ─────────────────────────────────── */
 
 export type ShelfSort = "added" | "title" | "year" | "rating";
@@ -455,3 +442,47 @@ export function sortShelf(entries: ShelfEntry[], sort: ShelfSort, ratings: Reado
     return vb - va;
   });
 }
+
+/* ─── Up next: tonight, and what is paused ──────────────── */
+
+/** How many cards the Up next rail shows (the lead and the rail) before "See all". */
+export const UP_NEXT_LIMIT = 12;
+
+/** A show or film untouched this long is paused, not tonight's. */
+export const PAUSED_AFTER_MS = 60 * 24 * 60 * 60 * 1000;
+
+/**
+ * Up next as tonight's rail.
+ *
+ * - One card per title: a show paused on one episode and moved on to the next
+ *   is one show, so the most recently touched card for a key wins.
+ * - Newest first, across resume points and series progress alike, so the lead
+ *   is what was watched last whichever feed it came from.
+ * - Anything untouched for `PAUSED_AFTER_MS` goes to `paused`: still there to
+ *   pick up, but not crowding tonight. A card with no time at all (an API from
+ *   before the field) stays in tonight's, where it always was.
+ *
+ * `shown` is tonight's first `UP_NEXT_LIMIT`, `more` the rest of tonight's.
+ */
+export function planUpNext<T extends { entry: { key: string }; touchedAt: number | null }>(
+  items: readonly T[],
+  now = Date.now(),
+): { shown: T[]; more: T[]; paused: T[] } {
+  const byKey = new Map<string, T>();
+  for (const item of items) {
+    const kept = byKey.get(item.entry.key);
+    if (!kept || (item.touchedAt ?? -Infinity) > (kept.touchedAt ?? -Infinity)) byKey.set(item.entry.key, item);
+  }
+  // Stable for equal times, so the feeds' own order breaks ties.
+  const ordered = [...byKey.values()].sort((a, b) => (b.touchedAt ?? -Infinity) - (a.touchedAt ?? -Infinity));
+  const tonight = ordered.filter((item) => item.touchedAt === null || now - item.touchedAt <= PAUSED_AFTER_MS);
+  const paused = ordered.filter((item) => item.touchedAt !== null && now - item.touchedAt > PAUSED_AFTER_MS);
+  return { shown: tonight.slice(0, UP_NEXT_LIMIT), more: tonight.slice(UP_NEXT_LIMIT), paused };
+}
+
+/**
+ * A title folded for a forgiving match: case and accents dropped, so
+ * "amelie" finds "Amélie".
+ */
+export const foldForMatch = (text: string): string =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

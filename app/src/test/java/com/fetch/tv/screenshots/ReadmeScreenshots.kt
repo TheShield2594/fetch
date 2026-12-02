@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.tv.material3.Icon
 import com.fetch.tv.R
 import com.fetch.tv.ui.components.FloatingSidebarButton
@@ -143,16 +146,16 @@ class ReadmeScreenshots {
                     Icon(Icons.Default.Home, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 SidebarSampleItem("Search") { tint ->
-                    Icon(rememberRawSvgPainter(R.raw.sidebar_search), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 SidebarSampleItem("Discover") { tint ->
                     Icon(Icons.Default.Explore, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 SidebarSampleItem("Library") { tint ->
-                    Icon(rememberRawSvgPainter(R.raw.sidebar_library), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Icon(androidx.compose.material.icons.Icons.Default.VideoLibrary, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 SidebarSampleItem("Settings") { tint ->
-                    Icon(rememberRawSvgPainter(R.raw.sidebar_settings), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Icon(androidx.compose.material.icons.Icons.Default.Settings, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.height(FetchComponents.tokens.sidebar.floatingGap))
                 SidebarSampleItem("Alex") { _ ->
@@ -180,8 +183,12 @@ class ReadmeScreenshots {
     @Test
     fun fetchingPanel() = render("fetching") { SampleFetching() }
 
+    /** The moment before: no best stream yet, the FETCH dots carrying their band of light. */
+    @Test
+    fun fetchingSearching() = render("fetching-searching") { SampleFetching(found = false) }
+
     @Composable
-    private fun SampleFetching() {
+    private fun SampleFetching(found: Boolean = true) {
         val meta = Samples.detailMeta
         Box(
             modifier = Modifier
@@ -211,7 +218,7 @@ class ReadmeScreenshots {
                     SourceChipItem("MediaFusion", SourceChipStatus.LOADING),
                     SourceChipItem("Peerflix", SourceChipStatus.LOADING)
                 ),
-                bestSoFar = BestMatchPreview(
+                bestSoFar = if (!found) null else BestMatchPreview(
                     videoId = "tt0000001:2:6",
                     // The three cuts BestMatchPreviewer makes of one file.
                     labels = listOf("4K", "DV P8", "TrueHD Atmos", "18.2 GB"),

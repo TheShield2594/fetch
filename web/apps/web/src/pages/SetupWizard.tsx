@@ -1,5 +1,7 @@
+import { userMessage } from "../utils/userMessage";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
-import { Check, CheckCircle2, ChevronDown, Loader2, AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, Link as LinkIcon, ListChecks, Server, Tv } from "lucide-react";
+import { DotSpinner } from "../components/DotSpinner";
+import { Check, CheckCircle2, ChevronDown, AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, Link as LinkIcon, ListChecks, Server, Tv } from "lucide-react";
 import {
   type Account,
   api,
@@ -279,7 +281,7 @@ function AccountStep({
       if (mode === "bootstrap" && err instanceof ApiError && err.status === 401) {
         setError("That API token was rejected by the server. Double-check it and try again.");
       } else {
-        setError(err instanceof Error ? err.message : "Could not reach the Fetch server.");
+        setError(userMessage(err, "Could not reach the Fetch server."));
       }
     } finally {
       setSubmitting(false);
@@ -305,7 +307,7 @@ function AccountStep({
         {/* Not "Welcome to Fetch": the lockup above already says the name,
             and a step's heading is better spent saying what the step wants. */}
         <h1 className={SECTION_TITLE}>{copy.title}</h1>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-mute)" }}>
           {copy.body}
         </p>
       </div>
@@ -360,7 +362,7 @@ function AccountStep({
       )}
       {lockedUntil !== null && <SignInLockout key={lockedUntil} until={lockedUntil} onExpired={clearLockout} />}
       <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
-        {submitting ? <><Loader2 size={16} className="animate-spin" /> Working…</> : <>{copy.submit} <ArrowRight size={16} /></>}
+        {submitting ? <><DotSpinner size={16} /> Working…</> : <>{copy.submit} <ArrowRight size={16} /></>}
       </button>
       {/* Behind a disclosure: the admin's recovery guide is for one person,
           and every friend signing in would otherwise read it. */}
@@ -423,7 +425,7 @@ function NewPasswordStep({
       await api.changePassword(currentPassword, password);
       onDone({ ...account, mustChangePassword: false });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not change the password.");
+      setError(userMessage(err, "Could not change the password."));
     } finally {
       setSaving(false);
     }
@@ -469,7 +471,7 @@ function NewPasswordStep({
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}
       <button type="submit" disabled={saving} className="btn-primary btn-lg w-full">
-        {saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : <>Save and continue <ArrowRight size={16} /></>}
+        {saving ? <><DotSpinner size={16} /> Saving…</> : <>Save and continue <ArrowRight size={16} /></>}
       </button>
     </form>
   );
@@ -544,7 +546,7 @@ function ProfileStep({
         }
       },
       (err: unknown) => {
-        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Could not load the profile.");
+        if (!cancelled) setLoadError(userMessage(err, "Could not load the profile."));
       }
     );
     return () => {
@@ -576,7 +578,7 @@ function ProfileStep({
       runtimeConfig.setProfileId(verified.id);
       onContinue();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the profile.");
+      setError(userMessage(err, "Could not save the profile."));
     } finally {
       setSaving(false);
     }
@@ -600,7 +602,7 @@ function ProfileStep({
   if (!profiles) {
     return (
       <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </p>
     );
   }
@@ -660,7 +662,7 @@ function ProfileStep({
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}
       <button type="submit" disabled={saving} className="btn-primary btn-lg w-full">
-        {saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : <>Continue <ArrowRight size={16} /></>}
+        {saving ? <><DotSpinner size={16} /> Saving…</> : <>Continue <ArrowRight size={16} /></>}
       </button>
       <BackButton onBack={onBack} />
     </form>
@@ -812,7 +814,7 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
 
       {available === null ? (
         <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-          <Loader2 size={16} className="animate-spin" /> Checking what this server offers…
+          <DotSpinner size={16} /> Checking what this server offers…
         </p>
       ) : sources.length === 0 && !checkFailed ? (
         <p className="text-sm" style={{ color: "var(--text-dim)" }}>
@@ -906,7 +908,7 @@ function TvStep({ onContinue, onBack }: { onContinue: () => void; onBack: () => 
 function DoneStep({ tmdbConfigured, onFinish, onBack }: { tmdbConfigured: boolean; onFinish: () => void; onBack: () => void }) {
   return (
     <div className="space-y-4 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15 ring-1 ring-emerald-500/20">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/15 ring-1 ring-success/20">
         <Check className="h-7 w-7 text-success" />
       </div>
       <div>
@@ -1051,7 +1053,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
         if (!cancelled) setMode(status.setupRequired ? "bootstrap" : "login");
       })
       .catch((err: unknown) => {
-        if (!cancelled) setStatusError(err instanceof Error ? err.message : "Could not reach the Fetch server.");
+        if (!cancelled) setStatusError(userMessage(err, "Could not reach the Fetch server."));
       });
     return () => {
       cancelled = true;
@@ -1099,7 +1101,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
     return (
       <WizardShell step={step} showProgress={false}>
         <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-          <Loader2 size={16} className="animate-spin" /> Connecting…
+          <DotSpinner size={16} /> Connecting…
         </p>
       </WizardShell>
     );
@@ -1138,7 +1140,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
             </>
           ) : (
             <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-              <Loader2 size={16} className="animate-spin" /> Connecting…
+              <DotSpinner size={16} /> Connecting…
             </p>
           )}
         </div>

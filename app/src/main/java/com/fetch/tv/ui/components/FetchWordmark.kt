@@ -1,6 +1,13 @@
 package com.fetch.tv.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import com.fetch.tv.ui.brand.DotMatrix
+import com.fetch.tv.ui.brand.Wordmark
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -12,42 +19,35 @@ import androidx.compose.ui.res.painterResource
 import androidx.tv.material3.Icon
 import com.fetch.tv.R
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Text
-import com.fetch.tv.ui.theme.DotoFamily
 import com.fetch.tv.ui.theme.FetchTheme
 
 /**
- * Fetch's dot-matrix wordmark, drawn rather than a bitmap so it stays crisp at the rail's small
- * size. The logo only; content titles never use the dot-matrix face.
+ * Fetch's dot-matrix wordmark, drawn from [DotMatrix] in `:shared`: the same dots the desktop and
+ * the website draw, at the sizes [Wordmark] sets, so the three are one mark. It was set in the
+ * Doto font here, close to the shared letterforms but not the same. The logo only; content titles
+ * never use the dot-matrix face.
  *
- * Sized in dp, not sp, so a larger system font scale can't push it past the collapsed rail:
- * Doto is monospaced at 0.6em, so "FETCH" is about 3.6 × [size] wide with its letter spacing
- * (50dp at the default, inside the rail's 72dp). It never wraps.
+ * Sized in dp, not sp, so a larger system font scale can't push it past the rail. It never wraps.
  */
 @Composable
-fun FetchWordmark(modifier: Modifier = Modifier, size: Dp = 14.dp) {
-    val fontSize = with(LocalDensity.current) { size.toSp() }
-    Text(
-        text = "FETCH",
-        style = TextStyle(
-            fontFamily = DotoFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = fontSize,
-            lineHeight = fontSize,
-            letterSpacing = fontSize * 0.12f
-        ),
-        color = FetchTheme.colors.TextPrimary,
-        maxLines = 1,
-        softWrap = false,
-        modifier = modifier.clearAndSetSemantics { contentDescription = "Fetch" }
-    )
+fun FetchWordmark(modifier: Modifier = Modifier, height: Dp = Wordmark.RAIL_HEIGHT_DP.dp) {
+    val color = FetchTheme.colors.TextPrimary
+    val (dots, columns) = remember { DotMatrix.layout(Wordmark.TEXT) }
+    Canvas(
+        modifier
+            .height(height)
+            .width(height * columns / DotMatrix.ROWS)
+            .clearAndSetSemantics { contentDescription = "Fetch" }
+    ) {
+        val unit = size.height / DotMatrix.ROWS
+        dots.forEach { dot ->
+            drawCircle(color, radius = DotMatrix.DOT_RADIUS * unit, center = Offset(dot.x * unit, dot.y * unit))
+        }
+    }
 }
 
 /**
@@ -63,7 +63,7 @@ fun FetchMark(size: Dp, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(percent = MARK_CORNER_PERCENT))
+            .clip(RoundedCornerShape(percent = Wordmark.MARK_CORNER_PERCENT))
             .background(FetchTheme.colors.Secondary),
         contentAlignment = Alignment.Center
     ) {
@@ -75,6 +75,3 @@ fun FetchMark(size: Dp, modifier: Modifier = Modifier) {
         )
     }
 }
-
-/** The tile's corner, as a share of its side: the launcher icon's and the website's 23 of 100. */
-private const val MARK_CORNER_PERCENT = 23

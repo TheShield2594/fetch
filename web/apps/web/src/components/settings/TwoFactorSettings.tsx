@@ -1,5 +1,7 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from "react";
-import { AlertCircle, Check, Copy, Download, KeyRound, Loader2, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Copy, Download, KeyRound, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
 import { api, ApiError, type SecondFactor, type TotpStatus } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { encodeQr, qrSvgPath } from "../../utils/qrCode";
@@ -12,7 +14,7 @@ const reauthError = (err: unknown, fallback: string) => {
   if (err instanceof ApiError && err.status === 401) {
     return err.code === "password_incorrect" ? "That password is incorrect." : "That code isn't right.";
   }
-  return err instanceof Error ? err.message : fallback;
+  return userMessage(err, fallback);
 };
 
 /** The secret as an app's "enter a key" screen wants it: groups of four. */
@@ -162,7 +164,7 @@ function Enrol({ username, onEnabled, onCancel }: { username: string | null; onE
         {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
         <div className="flex gap-2">
           <button type="submit" disabled={busy || !password} className="btn-primary">
-            {busy ? <Loader2 size={16} className="animate-spin" /> : null} Continue
+            {busy ? <DotSpinner size={16} /> : null} Continue
           </button>
           <button type="button" onClick={onCancel} disabled={busy} className="btn-secondary">Cancel</button>
         </div>
@@ -190,7 +192,7 @@ function Enrol({ username, onEnabled, onCancel }: { username: string | null; onE
       {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={busy || code.replace(/\s/g, "").length !== 6} className="btn-primary">
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />} Turn on
+          {busy ? <DotSpinner size={16} /> : <ShieldCheck size={16} />} Turn on
         </button>
         <button type="button" onClick={onCancel} className="btn-secondary">Cancel</button>
       </div>
@@ -286,7 +288,7 @@ export function TwoFactorSettings({ username, onChanged }: { username: string | 
       setStatus(await api.getTotpStatus());
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load two-factor sign-in.");
+      setLoadError(userMessage(err, "Could not load two-factor sign-in."));
     }
   }, []);
 
@@ -319,7 +321,7 @@ export function TwoFactorSettings({ username, onChanged }: { username: string | 
   }
 
   if (!status) {
-    return <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}><Loader2 size={16} className="animate-spin" /> Loading…</p>;
+    return <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}><DotSpinner size={16} /> Loading…</p>;
   }
 
   if (!status.enabled) {

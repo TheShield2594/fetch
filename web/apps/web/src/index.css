@@ -93,6 +93,19 @@
   --tint-cyan: #64d2ff;
   --tint-teal: #40cbe0;
 
+  /* On artwork, whatever the theme: a still is dark or light by itself, so the
+     controls laid on it (the white Play disc, the hero's primary pill) and the
+     frame drawn before it loads don't follow the page. */
+  --on-art: rgba(255, 255, 255, 0.94);
+  --on-art-ink: #000;
+  --on-art-text: #fff;
+  --art-placeholder: #111;
+
+  /* Stats' two series. Neutral: red is for go, focus and here, never for
+     telling films from episodes. */
+  --chart-film: color-mix(in srgb, var(--text) 78%, transparent);
+  --chart-episode: color-mix(in srgb, var(--text) 38%, transparent);
+
   /* The segmented control: a recessed track with one raised thumb in it. */
   --segment-track: color-mix(in srgb, var(--text) 12%, transparent);
   --segment-thumb: var(--bg-1);
@@ -134,7 +147,7 @@
      file holds itself to. Held at the alpha that clears it instead; see the
      contrast note at the top. */
   --text-dim: rgba(60,60,67,0.85);
-  --text-mute: rgba(60,60,67,0.75);
+  --text-mute: rgba(60,60,67,0.8);
   /* Fetch red, as on the dark themes: Light is Fetch's palette on a light
      ground rather than a platform palette of its own. White on the fill is
      4.7:1; red text needs the deeper --accent-text, 6.2:1 on --bg-0. */
@@ -754,6 +767,14 @@ body {
 }
 
 @layer base {
+  /* Every field's placeholder in the muted text token, which is measured at
+     4.5:1 on every surface in every theme. Left to the browser it was its own
+     grey, as low as 1.1:1 on the dark themes, in all but a handful of fields. */
+  ::placeholder {
+    color: var(--text-mute);
+    opacity: 1;
+  }
+
   /*
    * Colours only. `transition-all` here animated layout properties too —
    * width, height, padding, top/left — so anything that resized on a state
@@ -1063,6 +1084,14 @@ body {
     @apply bg-accent-500 text-accent-on hover:bg-accent-600;
     --tw-shadow: 0 0 #0000;
     box-shadow: var(--tw-shadow);
+  }
+
+  /* Not yet "go": grey, not a dimmed red, which read as an error state (the
+     TV sign-in's button, waiting for a full code). */
+  .btn-primary:disabled {
+    background: var(--surface-strong);
+    color: var(--text-mute);
+    opacity: 1;
   }
 
   .btn-secondary {
@@ -1441,6 +1470,16 @@ body {
    * .tap-target where they need it.
    */
   .btn-sm {
+    min-height: 2.75rem;
+  }
+
+  /* The regular buttons are 40px and the selects 37px: a size under the
+     floor too, and both sit in toolbars with room to grow. Not .btn-xs, which
+     sets the height of the rows it sits in (see above). */
+  .btn-primary:not(.btn-xs),
+  .btn-secondary:not(.btn-xs),
+  .select-control,
+  .segmented-option {
     min-height: 2.75rem;
   }
 }
@@ -2149,6 +2188,64 @@ html.vt-title-open .overlay-sheet {
  * here". The resting tint is --text, not a grey, so it belongs to whichever
  * of the six themes is live.
  */
+/* CardFocusRing (components/CardFocusRing.tsx): one ring that travels from
+   card to card. While it runs, a card's hit area draws no ring of its own. */
+.card-focus-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+  opacity: 0;
+  transition:
+    transform var(--duration-base) var(--ease-emphasized),
+    width var(--duration-base) var(--ease-emphasized),
+    height var(--duration-base) var(--ease-emphasized),
+    border-radius var(--duration-base) var(--ease-emphasized),
+    opacity var(--duration-fast) ease-out;
+}
+.card-focus-ring[data-shown="true"] {
+  opacity: 1;
+}
+.card-focus-ring[data-instant="true"] {
+  transition: opacity var(--duration-fast) ease-out;
+}
+:root[data-card-ring="travel"] .card-hit:focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-focus-ring {
+    transition: opacity var(--duration-fast) ease-out;
+  }
+}
+
+/* DotSpinner: one lit dot walking a ring of eight (components/DotSpinner.tsx).
+   A step is a tenth of the base duration, so the ring takes 8 × 96ms. */
+.dot-spinner circle {
+  fill: currentColor;
+  opacity: 0.2;
+  animation: dot-spinner-step calc(var(--duration-base) * 3.2) steps(1, end) infinite;
+  animation-delay: calc(var(--dot-step, 0) * var(--duration-base) * 0.4 - var(--duration-base) * 3.2);
+}
+.dot-spinner .dot-spinner-hub {
+  animation: none;
+  opacity: 0.2;
+}
+@keyframes dot-spinner-step {
+  0% { opacity: 1; }
+  12.5% { opacity: 0.55; }
+  25% { opacity: 0.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot-spinner circle {
+    animation: none;
+    opacity: 0.55;
+  }
+}
+
 .fetch-loader circle {
   fill: var(--text);
   opacity: 0.16;
@@ -2182,5 +2279,18 @@ html.vt-title-open .overlay-sheet {
     animation: none;
     fill: var(--text-dim);
     opacity: 1;
+  }
+}
+
+/*
+ * On a phone, a bottom sheet fills the place toasts appear, and an Undo
+ * landing on it covered the sheet's middle rows. While a modal is open the
+ * stack moves to the top of the screen instead; toasts stay above everything
+ * either way, since an Undo raised from inside a dialog has to be reachable.
+ */
+@media (max-width: 639.98px) {
+  body:has([aria-modal="true"]) .toast-stack {
+    top: calc(env(safe-area-inset-top) + 0.75rem);
+    bottom: auto;
   }
 }

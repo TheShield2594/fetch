@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { JobRun } from "../../api";
 import {
   healthDotClass,
+  worstHealthTone,
   healthSummary,
   jobsHealth,
   lastRunLabel,
@@ -90,42 +91,28 @@ describe("tmdbHealth", () => {
   it("treats a missing TMDB key as a fault, because the app is visibly broken without one", () => {
     expect(tmdbHealth({ configured: false, source: null })).toEqual({
       tone: "warn",
-      label: "No key — artwork is off",
-      short: "No key",
+      label: "Not set up — no artwork",
     });
   });
 
   it("says where a configured key came from, since one of the two can't be edited here", () => {
     expect(tmdbHealth({ configured: true, source: "env" })).toEqual({
       tone: "ok",
-      label: "Key set (env)",
-      short: "Key set",
+      label: "Ready (set by the server)",
       // Nothing to enter in Settings, so the section is left out there.
       setByServer: true,
     });
     expect(tmdbHealth({ configured: true, source: "db" })).toEqual({
       tone: "ok",
-      label: "Key set",
-      short: "Key set",
+      label: "Ready",
     });
-  });
-
-  /*
-   * TMDB is the only mapper that needs a `short`, and it is why the field
-   * exists: the rail is 220px wide, and "No key — artwork is off" truncates
-   * there mid-word. Every other label is already short enough to print whole,
-   * which is what the fallback in `railSources` relies on.
-   */
-  it("is the one status whose full sentence is too long for a 220px rail", () => {
-    const long = tmdbHealth({ configured: false, source: null });
-    expect(long.short!.length).toBeLessThan(long.label.length);
   });
 });
 
 describe("optionalKeyHealth", () => {
   it("is never a fault — these buy extra ratings and prettier posters, nothing more", () => {
-    expect(optionalKeyHealth(false)).toEqual({ tone: "idle", label: "Not set" });
-    expect(optionalKeyHealth(true)).toEqual({ tone: "ok", label: "Key set" });
+    expect(optionalKeyHealth(false)).toEqual({ tone: "idle", label: "Not set up" });
+    expect(optionalKeyHealth(true)).toEqual({ tone: "ok", label: "Ready" });
   });
 });
 
@@ -173,24 +160,24 @@ describe("healthSummary", () => {
       healthSummary({
         trakt: { tone: "ok", label: "Synced 4m ago" },
         tmdb: { tone: "warn", label: "No key" },
-        omdb: { tone: "idle", label: "Not set" },
-        rpdb: { tone: "idle", label: "Not set" },
+        omdb: { tone: "idle", label: "Not set up" },
+        rpdb: { tone: "idle", label: "Not set up" },
       })
-    ).toBe("1 of 2 sources healthy · 2 not set up");
+    ).toBe("1 needs a look · 2 not set up");
   });
 
   it("leaves the unconfigured clause off when there is nothing to say", () => {
     expect(healthSummary({ trakt: { tone: "ok", label: "x" }, tmdb: { tone: "ok", label: "y" } })).toBe(
-      "2 of 2 sources healthy"
+      "All working"
     );
   });
 
   it("stays singular for one source", () => {
-    expect(healthSummary({ trakt: { tone: "bad", label: "x" } })).toBe("0 of 1 source healthy");
+    expect(healthSummary({ trakt: { tone: "bad", label: "x" } })).toBe("1 needs a look");
   });
 
   it("says so plainly when nothing is connected at all", () => {
-    expect(healthSummary({ omdb: { tone: "idle", label: "Not set" } })).toBe("Nothing connected yet");
+    expect(healthSummary({ omdb: { tone: "idle", label: "Not set up" } })).toBe("Nothing connected yet");
   });
 
   it("says nothing at all before the statuses land", () => {
@@ -216,12 +203,12 @@ describe("mediaServersHealth", () => {
   const ago = (iso: string) => `at ${iso}`;
 
   it("is idle with no servers linked", () => {
-    expect(mediaServersHealth([], ago)).toEqual({ tone: "idle", label: "None linked" });
+    expect(mediaServersHealth([], ago)).toEqual({ tone: "idle", label: "Not set up" });
   });
 
   it("counts the servers and reports the most recent sync", () => {
     const health = mediaServersHealth([{ lastSyncedAt: "2026-01-01" }, { lastSyncedAt: "2026-03-01" }, { lastSyncedAt: null }], ago);
-    expect(health).toEqual({ tone: "ok", label: "3 servers · synced at 2026-03-01", short: "Synced at 2026-03-01" });
+    expect(health).toEqual({ tone: "ok", label: "3 servers · synced at 2026-03-01" });
   });
 });
 
@@ -249,5 +236,14 @@ describe("webhookHealth", () => {
       tone: "warn",
       label: "Nothing received yet",
     });
+  });
+});
+
+describe("worstHealthTone", () => {
+  it("is the worst state someone should act on, or nothing", () => {
+    expect(worstHealthTone({})).toBeNull();
+    expect(worstHealthTone({ a: { tone: "ok", label: "" }, b: { tone: "idle", label: "" } })).toBeNull();
+    expect(worstHealthTone({ a: { tone: "ok", label: "" }, b: { tone: "warn", label: "" } })).toBe("warn");
+    expect(worstHealthTone({ a: { tone: "bad", label: "" }, b: { tone: "warn", label: "" } })).toBe("bad");
   });
 });

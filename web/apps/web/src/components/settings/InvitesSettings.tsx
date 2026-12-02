@@ -1,11 +1,14 @@
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { AlertCircle, Check, Copy, KeyRound, Loader2, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Copy, KeyRound, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
 import { type AccountSummary, api, ApiError, type Invite } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { ConfirmReview } from "../ConfirmReview";
 import { newPasswordProblem, PasswordField } from "../PasswordField";
 import { SelectField } from "../SelectField";
+import { SectionError } from "../SectionError";
 import { copyText } from "../../utils/copyText";
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
@@ -130,7 +133,7 @@ function TemporaryPasswordForm({
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={saving || !password || !adminPassword} className="btn-primary btn-sm">
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />} Set temporary password
+          {saving ? <DotSpinner size={14} /> : <KeyRound size={14} />} Set temporary password
         </button>
         <button type="button" onClick={onCancel} disabled={saving} className="btn-secondary btn-sm">Cancel</button>
       </div>
@@ -345,7 +348,7 @@ function InviteRow({ invite, onRevoked }: { invite: ListedInvite; onRevoked: () 
     try {
       await api.revokeInvite(invite.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not revoke the invite.");
+      setError(userMessage(err, "Could not revoke the invite."));
       setBusy(false);
       return;
     }
@@ -397,15 +400,18 @@ export function InvitesSettings() {
   const [expiryDays, setExpiryDays] = useState<number>(DEFAULT_EXPIRY_DAYS);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from an action's error, so it can carry its own Retry.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoadError(null);
     try {
       const [inviteList, accountList] = await Promise.all([api.getInvites(), api.getAccounts()]);
       const now = Date.now();
       setInvites(inviteList.invites.map((invite) => describeInvite(invite, now)));
       setAccounts(accountList.accounts);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load invites.");
+      setLoadError(userMessage(err, "Couldn't load invites and accounts."));
     }
   }, []);
 
@@ -423,7 +429,7 @@ export function InvitesSettings() {
       setNewUrl(url ?? `${window.location.origin}/invite/${invite.code}`);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create an invite.");
+      setError(userMessage(err, "Could not create an invite."));
     } finally {
       setCreating(false);
     }
@@ -459,10 +465,11 @@ export function InvitesSettings() {
           ))}
         </SelectField>
         <button type="button" onClick={() => void createInvite()} disabled={creating} className="btn-primary">
-          {creating ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />} Create invite link
+          {creating ? <DotSpinner size={16} /> : <UserPlus size={16} />} Create invite link
         </button>
       </div>
       {newUrl && <NewInvite url={newUrl} />}
+      {loadError && <SectionError message={loadError} onRetry={() => void load()} />}
       {error && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}

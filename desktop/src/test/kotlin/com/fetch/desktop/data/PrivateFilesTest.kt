@@ -68,4 +68,11 @@ class PrivateFilesTest {
         assertNull("monitor gone", SavedWindow(x = 2500f, y = 50f).positionOn(screen, size))
         assertNull("never placed", SavedWindow().positionOn(screen, size))
     }
+
+    @Test
+    fun `a saved place that would run off the screen is pulled back on`() {
+        val screen = listOf(floatArrayOf(0f, 0f, 1280f, 720f))
+        assertEquals(0f to 0f, SavedWindow(x = 48f, y = 48f).positionOn(screen, 1280f to 720f))
+        assertEquals(280f to 0f, SavedWindow(x = 600f, y = 10f).positionOn(screen, 1000f to 720f))
+    }
 }

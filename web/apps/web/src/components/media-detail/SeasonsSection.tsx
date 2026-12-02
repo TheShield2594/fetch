@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Tv } from "lucide-react";
 import {
@@ -86,15 +87,13 @@ function playCountsOf(episodes: WatchedEpisode[]): Record<string, number> {
 const totalPlays = (removed: RemovedEpisodePlay[]) => removed.reduce((sum, e) => sum + e.plays, 0);
 
 export function SeasonsSection({
-  imdbId, seasons, loading, onError, onToast, onWatchNow, onWatched,
+  imdbId, seasons, loading, onError, onToast, onWatched,
 }: {
   imdbId: string;
   seasons: SeasonInfo[];
   loading: boolean;
   onError?: (message: string) => void;
   onToast?: (message: string, type: "success" | "info", options?: ShowToastOptions) => void;
-  /** Checks in to an episode — the watch dialog's "Now watching". Left out when one is already running. */
-  onWatchNow?: ((season: number, episode: number) => Promise<void>) | undefined;
   /** Something was logged here, for a caller showing the history to refresh it. */
   onWatched?: (() => void) | undefined;
 }) {
@@ -410,7 +409,7 @@ export function SeasonsSection({
         );
       }
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : "Failed to update episode");
+      onError?.(userMessage(err, "Failed to update episode"));
     } finally {
       setPendingEpisode((p) => ({ ...p, [k]: false }));
     }
@@ -529,7 +528,7 @@ export function SeasonsSection({
         if (imdbIdRef.current === requestImdbId) apply(value);
       }
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : "Failed to save rating");
+      onError?.(userMessage(err, "Failed to save rating"));
     } finally {
       setPendingRating((p) => ({ ...p, [key]: false }));
     }
@@ -705,13 +704,13 @@ export function SeasonsSection({
                     ) : (
                       <ChevronRight className="h-3.5 w-3.5 flex-none self-center" style={{ color: "var(--text-mute)" }} />
                     )}
-                    <span className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold" style={{ color: "var(--text)" }}>
+                    <span className="min-w-0 flex-1 truncate text-headline font-semibold" style={{ color: "var(--text)" }}>
                       {s.name}
                     </span>
                     {/* The count climbs as episodes are ticked off under it.
                         Tabular figures on the count alone keep the row still
                         while it does; the rest is prose. */}
-                    <span className="flex-none text-[0.8125rem]" style={{ color: "var(--text-dim)" }}>
+                    <span className="flex-none text-footnote" style={{ color: "var(--text-dim)" }}>
                       <span className="num">{watchedCount}</span> of {s.episodeCount}
                       {s.airYear ? ` · ${s.airYear}` : ""}
                     </span>
@@ -823,7 +822,7 @@ export function SeasonsSection({
                         >
                           <div className="flex items-center gap-3">
                             <span
-                              className={`num w-5 flex-none text-[0.9375rem] ${isCurrent ? "font-semibold" : ""}`}
+                              className={`num w-5 flex-none text-callout ${isCurrent ? "font-semibold" : ""}`}
                               style={{
                                 color: isCurrent
                                   ? "var(--accent-text)"
@@ -844,13 +843,13 @@ export function SeasonsSection({
 
                             <div className="min-w-0 flex-1">
                               <p
-                                className={`truncate text-[0.9375rem] ${isCurrent ? "font-semibold" : ""}`}
+                                className={`truncate text-callout ${isCurrent ? "font-semibold" : ""}`}
                                 style={{ color: isWatched ? "var(--text-mute)" : "var(--text)" }}
                               >
                                 {ep.name}
                               </p>
                               {(ep.runtime || ep.airDate) && (
-                                <p className="mt-0.5 truncate text-[0.8125rem]" style={{ color: "var(--text-mute)" }}>
+                                <p className="mt-0.5 truncate text-footnote" style={{ color: "var(--text-mute)" }}>
                                   {[
                                     ep.runtime ? `${ep.runtime} min` : null,
                                     // `2025-02-14` parses as UTC midnight, which
@@ -926,7 +925,7 @@ export function SeasonsSection({
                                   // Named only while the text is withheld; once
                                   // it is drawn, the text is the name.
                                   aria-label={isWatched || synopsisOpen ? undefined : `Show synopsis of ${ep.name}`}
-                                  className="block w-full rounded-md text-left text-[0.8125rem] leading-snug focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                                  className="block w-full rounded-md text-left text-footnote leading-snug focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                                   style={{ color: "var(--text-dim)" }}
                                 >
                                   {isWatched || synopsisOpen ? (
@@ -973,11 +972,6 @@ export function SeasonsSection({
               if (season) await logSeason(season, when);
             }
           }}
-          onWatchNow={
-            logTarget.kind === "episode" && onWatchNow
-              ? () => onWatchNow(logTarget.season, logTarget.episode)
-              : undefined
-          }
           onClose={() => setLogTarget(null)}
         />
       )}

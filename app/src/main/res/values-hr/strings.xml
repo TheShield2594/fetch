@@ -1586,7 +1586,6 @@
 
     <!-- Pogreške PIN-a profila -->
     <string name="profile_pin_save_error">Nije moguće spremiti PIN. Pokušaj ponovno.</string>
-    <string name="profile_pin_locked">Profil je zaključan. Pokušaj ponovno za %1$ds.</string>
     <string name="profile_pin_verify_error">Nije moguće provjeriti PIN. Pokušaj ponovno.</string>
     <string name="profile_pin_incorrect">Netočan PIN. Pokušaj ponovno.</string>
     <string name="profile_pin_current_required">Ovaj profil već ima PIN. Za promjenu unesi trenutni PIN.</string>

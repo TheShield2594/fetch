@@ -1113,7 +1113,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Kunde inte spara PIN. Försök igen.</string>
-    <string name="profile_pin_locked">Profilen är låst. Försök igen om %1$ds.</string>
     <string name="profile_pin_verify_error">Kunde inte verifiera PIN. Försök igen.</string>
     <string name="profile_pin_incorrect">Fel PIN. Försök igen.</string>
     <string name="profile_pin_current_required">Denna profil har redan en PIN. Ange den nuvarande PIN-koden för att ändra den.</string>

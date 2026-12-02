@@ -33,7 +33,7 @@ describe("PhoneSettingsButton", () => {
     health.value = { tmdb: { tone: "warn", label: "No key" }, trakt: { tone: "bad", label: "Token expired" } };
     renderButton();
 
-    const link = screen.getByRole("link", { name: "Settings, a source has a problem" });
+    const link = screen.getByRole("link", { name: "Settings, something isn't working" });
     expect(link.querySelector(".status-dot--bad")).not.toBeNull();
   });
 });

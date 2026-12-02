@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, Loader2, Pencil, RotateCcw } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Pencil, RotateCcw } from "lucide-react";
 import { api, type HomeRow } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
 import { StatusBadge } from "../settings/StatusBadge";
@@ -8,7 +9,7 @@ import { ConflictNotice } from "./ConflictNotice";
 import { mergeHomeLayout } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 
-const TYPE_LABELS: Record<string, string> = { movie: "Movies", series: "Series", anime: "Anime", tv: "TV", channel: "Channels" };
+const TYPE_LABELS: Record<string, string> = { movie: "Films", series: "Shows", anime: "Anime", tv: "TV", channel: "Channels" };
 
 /** The line under a row's title: where it comes from. */
 function describeRow(row: HomeRow): string {
@@ -122,7 +123,7 @@ export function HomeLayoutSettings() {
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading Home rows…
+        <DotSpinner size={16} /> Loading Home rows…
       </div>
     );
   }
@@ -240,7 +241,7 @@ export function HomeLayoutSettings() {
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
-          {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Save layout
+          {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save layout
         </button>
         {dirty && (
           <button type="button" onClick={reload} disabled={saving} className="btn-secondary disabled:opacity-50">

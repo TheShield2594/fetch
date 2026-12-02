@@ -1468,7 +1468,6 @@
 
     <!-- Profile PIN errors -->
 <string name="profile_pin_save_error">Impossibile salvare il PIN. Riprova.</string>
-<string name="profile_pin_locked">Il profilo è bloccato. Riprova tra %1$ds.</string>
 <string name="profile_pin_verify_error">Impossibile verificare il PIN. Riprova.</string>
 <string name="profile_pin_incorrect">PIN errato. Riprova.</string>
 <string name="profile_pin_current_required">Questo profilo ha già un PIN. Inserisci il PIN attuale per modificarlo.</string>

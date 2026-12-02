@@ -316,7 +316,6 @@ describe("ShelfPage", () => {
 
     await screen.findByText("The Long Shore");
     expect(screen.getByRole("button", { name: "Shows, 1 title" })).toBeEnabled();
-    expect(screen.getByText("2 titles · 2 kinds")).toBeInTheDocument();
   });
 
   it("narrows the grid to one kind, and says so in the URL so the view can be linked", async () => {
@@ -378,7 +377,7 @@ describe("ShelfPage", () => {
     markNextEpisodeWatched.mockResolvedValue(undefined);
     renderShelf();
 
-    await user.click(await screen.findByRole("button", { name: /Mark S3:E4 of The Long Shore watched/i }));
+    await user.click(await screen.findByRole("button", { name: /Mark watched: S3 E4 of The Long Shore/i }));
       await user.click(await screen.findByRole("button", { name: "Just now" }));
 
     await waitFor(() => expect(markNextEpisodeWatched).toHaveBeenCalledWith("tt9", { watchedAt: expect.any(String) }));
@@ -447,11 +446,48 @@ describe("ShelfPage", () => {
     );
   });
 
-  it("summarises the shelf in its own terms, counting only the kinds that are on it", async () => {
+  // "2 titles · 1 kind" summed the Library and what is in progress, so it never
+  // matched the Library's count, and "kind" is the schema's word.
+  it("leaves the totals to the Library's own header", async () => {
     getListItems.mockResolvedValue({ items: [item("tt1", "Understudy"), item("tt2", "Nightjar")] });
     renderShelf();
 
-    expect(await screen.findByText("2 titles · 1 kind")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Library/ })).toHaveTextContent("Library 2");
+    expect(screen.queryByText(/\btitles? ·|\bkinds?\b/)).not.toBeInTheDocument();
+  });
+
+  it("filters the library by title, forgiving case and accents", async () => {
+    const user = userEvent.setup();
+    getListItems.mockResolvedValue({ items: [item("tt1", "Amélie"), item("tt2", "Nightjar")] });
+    renderShelf();
+    await screen.findByText("Nightjar");
+
+    await user.type(screen.getByRole("searchbox", { name: "Filter the library by title" }), "amel");
+
+    expect(screen.getByText("Amélie")).toBeInTheDocument();
+    expect(screen.queryByText("Nightjar")).not.toBeInTheDocument();
+
+    await user.clear(screen.getByRole("searchbox", { name: "Filter the library by title" }));
+    await user.type(screen.getByRole("searchbox", { name: "Filter the library by title" }), "zzz");
+    expect(screen.getByText(/Nothing in the library called “zzz”/)).toHaveAttribute("role", "status");
+    expect(screen.getByRole("link", { name: "Search for it" })).toHaveAttribute("href", "/search?q=zzz");
+  });
+
+  // Up next is tonight's: a show nobody has touched in two months waits,
+  // folded, under Paused rather than taking a place in the rail.
+  it("folds a show untouched for two months under Paused", async () => {
+    const longAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    getSeriesProgress.mockResolvedValue([
+      series({ imdbId: "tt1", name: "Tonight's Show", lastWatchedAt: new Date().toISOString() }),
+      series({ imdbId: "tt2", name: "Old Flame", lastWatchedAt: longAgo }),
+    ]);
+    renderShelf();
+
+    expect(await screen.findByText("Tonight's Show")).toBeInTheDocument();
+    const paused = screen.getByText("Paused").closest("details");
+    expect(paused).not.toBeNull();
+    expect(paused).not.toHaveAttribute("open");
+    expect(within(paused!).getByText("Old Flame")).toBeInTheDocument();
   });
 
   it("offers somewhere to go rather than an empty grid when nothing is tracked yet", async () => {
@@ -478,10 +514,10 @@ describe("ShelfPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Start your shelf" })).toBeInTheDocument();
     expect(screen.queryByText("Nothing on the shelf yet")).toBeNull();
-    await user.click(await screen.findByRole("button", { name: "Add Tidewater to your watchlist" }));
+    await user.click(await screen.findByRole("button", { name: "Add Tidewater to your Watchlist" }));
 
     expect(addToList).toHaveBeenCalledWith("wl", { type: "series", imdbId: "tt20", title: "Tidewater" });
-    expect(await screen.findByRole("button", { name: "Tidewater is on your watchlist" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("button", { name: "Tidewater is on your Watchlist" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Show my shelf" })).toBeInTheDocument();
   });
 
@@ -500,13 +536,13 @@ describe("ShelfPage", () => {
     );
     renderShelf();
     await screen.findByRole("heading", { name: "Start your shelf" });
-    await user.click(await screen.findByRole("button", { name: "Add Tidewater to your watchlist" }));
+    await user.click(await screen.findByRole("button", { name: "Add Tidewater to your Watchlist" }));
     await screen.findByRole("button", { name: "Show my shelf" });
 
     // Opening a title and adding it from the panel reloads the page on
     // close; the shelf now answers with a title, and the starter stays up.
     getListItems.mockResolvedValue({ items: [item("tt10", "Lanterns")] });
-    await user.click(screen.getByRole("button", { name: "View details for Lanterns" }));
+    await user.click(screen.getByRole("button", { name: "Open details for Lanterns" }));
     await screen.findByText("Detail panel: Lanterns");
     writes.count += 1;
     const listCalls = getAllListItems.mock.calls.length;
@@ -634,7 +670,7 @@ describe("ShelfPage", () => {
 
       await upNext();
       expect(screen.getAllByText("The Long Shore")).toHaveLength(1);
-      expect(screen.getByRole("button", { name: "Mark S3:E4 of The Long Shore watched" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mark watched: S3 E4 of The Long Shore" })).toBeInTheDocument();
     });
 
     it("follows the kind filter like the library", async () => {
@@ -652,7 +688,7 @@ describe("ShelfPage", () => {
       });
       renderShelf();
 
-      await user.click(await screen.findByRole("button", { name: "Mark S2:E7 of The Long Shore watched" }));
+      await user.click(await screen.findByRole("button", { name: "Mark watched: S2 E7 of The Long Shore" }));
       await user.click(await screen.findByRole("button", { name: "Just now" }));
 
       await waitFor(() =>
@@ -665,7 +701,7 @@ describe("ShelfPage", () => {
       expect(getPlayback).toHaveBeenCalledTimes(1);
       expect(getAllListItems).toHaveBeenCalledTimes(1);
       await waitFor(() =>
-        expect(screen.queryByRole("button", { name: "Mark S2:E7 of The Long Shore watched" })).not.toBeInTheDocument()
+        expect(screen.queryByRole("button", { name: "Mark watched: S2 E7 of The Long Shore" })).not.toBeInTheDocument()
       );
     });
 
@@ -675,7 +711,7 @@ describe("ShelfPage", () => {
       logWatch.mockRejectedValue(new OfflineWriteQueuedError());
       renderShelf();
 
-      await user.click(await screen.findByRole("button", { name: "Mark Understudy watched" }));
+      await user.click(await screen.findByRole("button", { name: "Mark watched: Understudy" }));
       await user.click(await screen.findByRole("button", { name: "Just now" }));
 
       await waitFor(() => expect(screen.queryByRole("region", { name: "Up next" })).not.toBeInTheDocument());
@@ -794,7 +830,7 @@ describe("ShelfPage", () => {
       const section = await screen.findByRole("region", { name: "Up next" });
       expect(within(section).getByText("S3 E4 of 8")).toBeInTheDocument();
       expect(within(section).getByRole("progressbar")).toHaveAccessibleName("Season 3: 3 of 8 episodes watched");
-      expect(within(section).getByRole("button", { name: "Mark S3:E4 of The Long Shore watched" })).toHaveTextContent(
+      expect(within(section).getByRole("button", { name: "Mark watched: S3 E4 of The Long Shore" })).toHaveTextContent(
         "Mark watched"
       );
 
@@ -813,9 +849,9 @@ describe("ShelfPage", () => {
       getWatchedTitles.mockResolvedValue({ movies: ["tt1"], series: [] });
       renderShelf();
 
-      const hero = await screen.findByRole("region", { name: "From your watchlist" });
+      const hero = await screen.findByRole("region", { name: "From your Watchlist" });
       expect(within(hero).getByText("Nightjar")).toBeInTheDocument();
-      expect(within(hero).getByRole("button", { name: "Mark Nightjar watched" })).toBeInTheDocument();
+      expect(within(hero).getByRole("button", { name: "Mark watched: Nightjar" })).toBeInTheDocument();
       expect(within(hero).queryByText("Seen It")).toBeNull();
       expect(screen.queryByRole("region", { name: "Up next" })).not.toBeInTheDocument();
     });
@@ -933,12 +969,12 @@ describe("ShelfPage", () => {
       getPlayback.mockResolvedValue({ playback: [paused()] });
       renderShelf();
 
-      await user.click(await screen.findByRole("button", { name: "Mark Understudy watched" }));
+      await user.click(await screen.findByRole("button", { name: "Mark watched: Understudy" }));
       await user.click(await screen.findByRole("button", { name: "Just now" }));
 
       await waitFor(() => expect(deletePlayback).toHaveBeenCalledWith("p1"));
       await waitFor(() => expect(screen.queryByRole("region", { name: "Up next" })).not.toBeInTheDocument());
-      expect(screen.queryByRole("region", { name: "From your watchlist" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "From your Watchlist" })).not.toBeInTheDocument();
     });
   });
 

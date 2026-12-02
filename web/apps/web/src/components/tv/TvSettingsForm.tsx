@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import { AlertCircle, Check, Loader2, RotateCcw } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
   EXPERIENCE_FEATURE,
   STREAM_LANGUAGES,
@@ -30,7 +31,7 @@ import { ConflictNotice } from "./ConflictNotice";
 import { mergeTvSettings } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 
-const groupHeading = "text-xs font-semibold uppercase tracking-wide";
+const groupHeading = "text-xs font-semibold";
 const switchRow =
   "flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 cursor-pointer";
 
@@ -573,7 +574,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading TV settings…
+        <DotSpinner size={16} /> Loading TV settings…
       </div>
     );
   }
@@ -665,7 +666,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
         style={dirty ? { borderColor: "var(--border-strong)", background: "var(--surface-strong)" } : undefined}
       >
         <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
-          {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Save settings
+          {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save settings
         </button>
         {dirty && (
           <button type="button" onClick={reload} disabled={saving} className="btn-secondary disabled:opacity-50">

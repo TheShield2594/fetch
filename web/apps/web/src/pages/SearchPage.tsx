@@ -1,3 +1,5 @@
+import { userMessage } from "../utils/userMessage";
+import { DotSpinner } from "../components/DotSpinner";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronUp, Clock, Search, SlidersHorizontal, X } from "lucide-react";
@@ -7,6 +9,7 @@ import { type ShowToast, useToast } from "../hooks/useToast";
 import { useAddToList } from "../components/AddToListControl";
 import { useCardActions } from "../components/CardQuickActions";
 import { type ListMembership, useListMembership } from "../hooks/useListMembership";
+import { useAccount } from "../hooks/useAccount";
 import { useCachedState } from "../hooks/useCachedState";
 import { mergeByRelevance } from "../utils/mergeSearchResults";
 import { clearRecentSearches, forgetSearch, loadRecentSearches, rememberSearch } from "../utils/recentSearches";
@@ -108,6 +111,7 @@ const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
 /* ─── Main Component ─── */
 
 export function SearchPage() {
+  const { isAdmin } = useAccount();
   const { filters, setFilters, clearFilters, hasActiveFilters, activeFilterCount } = useSearchFilters();
   const query = filters.query.trim();
   const active = query !== "" || hasActiveFilters;
@@ -154,7 +158,7 @@ export function SearchPage() {
         setLists(loaded);
       } catch (err) {
         console.error(err);
-        showToast(err instanceof Error ? err.message : "Failed to load lists", "error");
+        showToast(userMessage(err, "Failed to load lists"), "error");
       }
     })();
   }, [showToast]);
@@ -285,7 +289,7 @@ export function SearchPage() {
       } catch (err) {
         if (requestIdRef.current !== requestId) return;
         if (err instanceof DOMException && err.name === "AbortError") return;
-        const message = err instanceof Error ? err.message : "Search failed";
+        const message = userMessage(err, "Search failed");
         if (more) {
           showToast(message, "error");
           return;
@@ -447,14 +451,21 @@ export function SearchPage() {
             aria-label="Search films and shows"
             className="w-full rounded-full py-3.5 pl-14 pr-12 text-base placeholder:text-[var(--text-mute)] field-control transition-[border-color,box-shadow] duration-base"
             style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
-            autoFocus={typeof window !== "undefined" && !window.matchMedia("(pointer: coarse)").matches}
+            // Arriving at Search is asking to type, on a phone too (the Search
+            // tab put you on <main>, with nothing to type into). Not under a
+            // finger when a query is already showing results: a shared link
+            // shouldn't open the keyboard over what it came to show.
+            autoFocus={
+              typeof window !== "undefined" &&
+              (!filters.query || !window.matchMedia("(pointer: coarse)").matches)
+            }
           />
           {filters.query && (
             <button
               type="button"
               onClick={() => setFilters({ query: "" })}
               aria-label="Clear search"
-              className="absolute right-4 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold hover:bg-[var(--border-strong)] transition-colors"
+              className="tap-target absolute right-4 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold hover:bg-[var(--border-strong)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               style={{ backgroundColor: "var(--border)", color: "var(--text)" }}
             >
               <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -481,7 +492,7 @@ export function SearchPage() {
             aria-expanded={filtersOpen}
             aria-controls={advancedFiltersId}
             aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : "Filters"}
-            className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[color,background-color,border-color] duration-base ${
+            className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium [@media(pointer:coarse)]:min-h-11 transition-[color,background-color,border-color] duration-base ${
               hasActiveFilters
                 ? "border-accent-500/50 bg-accent-500/10 text-accent-text"
                 : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-mute)] hover:text-[var(--text)]"
@@ -510,7 +521,7 @@ export function SearchPage() {
 
           {isSearching && (
             <span className="ml-auto flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-              <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-accent-500 border-t-transparent" />
+              <DotSpinner size={16} />
               Searching…
             </span>
           )}
@@ -613,11 +624,11 @@ export function SearchPage() {
         >
           {noResults && (
             <EmptyState
-              title={needsTmdb ? "Search needs a TMDB API key" : searchError ? "Search failed" : "No results found"}
+              title={needsTmdb ? "Search isn't on yet" : searchError ? "Search failed" : `Nothing found for "${filters.query.trim()}"`}
               action={
-                needsTmdb ? (
+                needsTmdb && isAdmin ? (
                   <Link to="/settings?section=tmdb" className={EMPTY_STATE_ACTION}>
-                    Set up TMDB in Settings &rarr;
+                    Add a TMDB key in Settings &rarr;
                   </Link>
                 ) : hasActiveFilters && !searchError ? (
                   // Not offered when the search itself failed: there is nothing a
@@ -625,16 +636,23 @@ export function SearchPage() {
                   <button type="button" onClick={clearFilters} className={EMPTY_STATE_ACTION}>
                     Clear all filters
                   </button>
+                ) : !searchError && !needsTmdb ? (
+                  // A way on, rather than a dead end.
+                  <Link to="/discover" className={EMPTY_STATE_ACTION}>
+                    Browse Discover &rarr;
+                  </Link>
                 ) : undefined
               }
             >
               {needsTmdb
-                ? "Film and show search is powered by TMDB — set up a free API key to start searching."
+                ? isAdmin
+                  ? "Finding films and shows comes from TMDB, which needs a free key."
+                  : "Whoever runs your Fetch can turn it on."
                 : searchError
                   ? searchError
                   : hasActiveFilters
                     ? "Nothing matches every filter. Try loosening one."
-                    : "Try a different search term."}
+                    : "Check the spelling, or try the original title or just a word of it."}
             </EmptyState>
           )}
 
@@ -715,7 +733,7 @@ function SearchBrowse({
   renderCard: (result: SearchResult, index: number) => React.ReactNode;
 }) {
   const chip =
-    "rounded-full px-3 py-1.5 text-sm transition-colors duration-base hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+    "rounded-full px-3 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11 transition-colors duration-base hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
   const chipStyle = { border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text-dim)" } as const;
 
   return (
@@ -726,7 +744,7 @@ function SearchBrowse({
             <h2 id="search-recent" className={KICKER} style={{ color: "var(--text-mute)" }}>
               Recent searches
             </h2>
-            <button type="button" onClick={onClearRecent} className="text-xs hover:underline" style={{ color: "var(--text-mute)" }}>
+            <button type="button" onClick={onClearRecent} className="tap-target rounded text-xs hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus" style={{ color: "var(--text-mute)" }}>
               Clear
             </button>
           </div>

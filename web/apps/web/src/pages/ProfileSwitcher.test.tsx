@@ -334,7 +334,7 @@ describe("ProfileSwitcher", () => {
       await userEvent.click(screen.getByRole("button", { name: /^create/i }));
 
       await waitFor(() =>
-        expect(createProfile).toHaveBeenCalledWith({ name: "Sam", pin: undefined, avatarId: "fetch:fox", avatarColorHex: "#1E88E5" })
+        expect(createProfile).toHaveBeenCalledWith({ name: "Sam", pin: undefined, avatarId: "fetch:fox", avatarColorHex: "#35577F" })
       );
     });
 

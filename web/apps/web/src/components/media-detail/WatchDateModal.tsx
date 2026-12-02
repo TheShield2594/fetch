@@ -1,3 +1,4 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { WatchLogTarget, WatchWhen } from "./detailPanelUtils";
@@ -41,7 +42,6 @@ export function WatchDateModal({
   target,
   seasons = NO_SEASONS,
   onLog,
-  onWatchNow,
   loadReleaseDate,
   onClose,
 }: {
@@ -49,12 +49,6 @@ export function WatchDateModal({
   /** The show's seasons, for an episode target. Without them the pickers fall back to typed numbers. */
   seasons?: readonly PickerSeason[];
   onLog: (when: WatchWhen, episode?: { season: number; episode: number }) => Promise<void>;
-  /**
-   * "Now watching": checks in rather than logging, and the watch is logged on
-   * check-out. Left out where checking in is not on offer (one is already
-   * running, or the target is a whole season).
-   */
-  onWatchNow?: ((episode?: { season: number; episode: number }) => Promise<void>) | undefined;
   /**
    * Looks up the release date when the target doesn't carry one: the air date
    * of the episode in the pickers (or of a fixed episode handed over without
@@ -125,7 +119,7 @@ export function WatchDateModal({
       await action();
       requestClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : failure);
+      setError(userMessage(err, failure));
       setSaving(false);
     }
   };
@@ -136,7 +130,11 @@ export function WatchDateModal({
       ? `When did you watch ${target.name}?`
       : target.kind === "episode" && target.fixed
         ? `When did you watch S${target.season} E${target.episode}?`
-        : "When did you watch this?";
+        : target.kind === "movie" && target.name
+          // Named, so a keypress that landed on the next card after W can't
+          // log the wrong film without saying which one it is.
+          ? `When did you watch ${target.name}?`
+          : "When did you watch this?";
 
   const maxCustom = toDateTimeLocalValue(new Date(openedAt));
   const customIso = isoFromDateTimeLocal(customDate);
@@ -198,23 +196,14 @@ export function WatchDateModal({
 
         {mode === "quick" ? (
           <div className="grid grid-cols-2 gap-2">
-            {onWatchNow && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void run(() => onWatchNow(episodeInfo), "Could not check in")}
-                title="Checks in now; the watch is logged when you check out"
-                className="btn-secondary col-span-2 flex-col items-start justify-center gap-0.5 py-3 text-left"
-              >
-                <span className="text-sm font-semibold">Now watching</span>
-                <span className="text-2xs" style={{ color: "var(--text-mute)" }}>Check in, and log it when you finish</span>
-              </button>
-            )}
             <button
               type="button"
               disabled={saving}
               onClick={() => void submit({ watchedAt: new Date().toISOString() })}
               className="btn-primary py-3"
+              // The common answer, so Enter on opening logs it rather than
+              // closing the dialog.
+              data-autofocus
             >
               Just now
             </button>
@@ -294,7 +283,7 @@ export function WatchDateModal({
                 onClick={() => { if (customIso) void submit({ watchedAt: customIso }); }}
                 className="btn-primary flex-1"
               >
-                {saving ? "Saving…" : "Log Watch"}
+                {saving ? "Saving…" : "Log watch"}
               </button>
             </div>
           </div>

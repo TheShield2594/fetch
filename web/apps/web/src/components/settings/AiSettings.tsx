@@ -1,7 +1,9 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Loader2, Check, AlertCircle, Clock, ChevronDown } from "lucide-react";
+import { Check, AlertCircle, Clock, ChevronDown } from "lucide-react";
 import { timeAgo } from "../../utils/timeAgo";
 import { StatusBadge } from "./StatusBadge";
 import { SelectField } from "../SelectField";
@@ -199,7 +201,7 @@ export function AiSettings() {
         }
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "Failed to load AI config",
+          userMessage(err, "Failed to load AI config"),
         );
       } finally {
         setLoading(false);
@@ -275,7 +277,7 @@ export function AiSettings() {
       );
     } catch (err) {
       setTestStatus("error");
-      setTestMessage(err instanceof Error ? err.message : "Test failed");
+      setTestMessage(userMessage(err, "Test failed"));
     } finally {
       setTesting(false);
     }
@@ -300,7 +302,7 @@ export function AiSettings() {
         setSavedKey(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save config");
+      setError(userMessage(err, "Failed to save config"));
     } finally {
       setSaving(false);
     }
@@ -322,7 +324,7 @@ export function AiSettings() {
       setTestStatus(null);
       setTestMessage(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove config");
+      setError(userMessage(err, "Failed to remove config"));
     } finally {
       setRemoving(false);
     }
@@ -334,7 +336,7 @@ export function AiSettings() {
         className="flex items-center gap-2 text-sm"
         style={{ color: "var(--text-dim)" }}
       >
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -397,7 +399,7 @@ export function AiSettings() {
                 href={activePreset.helpUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-block text-xs text-violet-600 underline"
+                className="mt-1 inline-block text-xs text-accent-text underline"
               >
                 Where do I find my {activePreset.label} API key?
               </a>
@@ -648,7 +650,7 @@ export function AiSettings() {
         >
           {testing ? (
             <>
-              <Loader2 size={14} className="animate-spin" /> Testing…
+              <DotSpinner size={14} /> Testing…
             </>
           ) : (
             "Test Connection"
@@ -658,11 +660,11 @@ export function AiSettings() {
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-[color,background-color,box-shadow,opacity] duration-base ${
+          className={
             saved
-              ? "bg-emerald-500/15 text-success ring-1 ring-emerald-500/20"
-              : "bg-plum-500 text-white hover:bg-plum-600 disabled:opacity-40 disabled:cursor-not-allowed"
-          }`}
+              ? "inline-flex items-center gap-2 rounded-xl bg-success/15 px-4 py-2 text-sm font-semibold text-success ring-1 ring-success/20 transition-[color,background-color,box-shadow,opacity] duration-base"
+              : "btn-primary"
+          }
         >
           {saved ? (
             <>
@@ -670,7 +672,7 @@ export function AiSettings() {
             </>
           ) : saving ? (
             <>
-              <Loader2 size={14} className="animate-spin" /> Saving…
+              <DotSpinner size={14} /> Saving…
             </>
           ) : (
             "Save Config"
@@ -681,15 +683,15 @@ export function AiSettings() {
             type="button"
             onClick={handleRemove}
             disabled={removing}
-            // Tints of rose-500 rather than the rose-50/100/200 steps this
-            // carried: those are near-white fixed values, so on the four dark
+            // Tints of the danger token rather than the rose-50/100/200 steps
+            // this carried: those are near-white fixed values, so on the four dark
             // themes the button was a white slab and its own label sat at
             // 2.18:1 on it. A tint tracks whatever it is laid over.
-            className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-danger transition-[color,background-color,box-shadow,opacity] duration-base hover:bg-rose-500/15 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 rounded-xl border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger transition-[color,background-color,box-shadow,opacity] duration-base hover:bg-danger/15 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {removing ? (
               <>
-                <Loader2 size={14} className="animate-spin" /> Removing…
+                <DotSpinner size={14} /> Removing…
               </>
             ) : (
               "Remove"

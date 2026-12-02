@@ -1,7 +1,10 @@
+import { RemoveKeyButton } from "./RemoveKeyButton";
+import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Eye, EyeOff, Loader2, Check, AlertCircle, Unplug } from "lucide-react";
+import { Eye, EyeOff, Check, AlertCircle } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 export function OmdbSettings() {
@@ -19,7 +22,7 @@ export function OmdbSettings() {
         const status = await api.getOmdbStatus();
         setConfigured(status.configured);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load OMDB status");
+        setError(userMessage(err, "Failed to load OMDB status"));
       } finally {
         setLoading(false);
       }
@@ -35,24 +38,20 @@ export function OmdbSettings() {
       setConfigured(result.configured);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save OMDB key");
+      setError(userMessage(err, "Failed to save OMDB key"));
     } finally {
       setSaving(false);
     }
   };
 
   const disconnect = async () => {
-    try {
-      await api.removeOmdbKey();
-      setConfigured(false);
-      setApiKey("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove OMDB key");
-    }
+    await api.removeOmdbKey();
+    setConfigured(false);
+    setApiKey("");
   };
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Checking OMDB status…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking OMDB status…</div>;
   }
 
   return (
@@ -71,13 +70,7 @@ export function OmdbSettings() {
 
       {configured ? (
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={disconnect}
-            className="btn-secondary hover:bg-rose-600 hover:text-white"
-          >
-            <Unplug size={16} /> Remove Key
-          </button>
+          <RemoveKeyButton service="OMDb" consequence="IMDb, Rotten Tomatoes and Metacritic scores stop showing on titles." onRemove={disconnect} />
         </div>
       ) : (
         <form onSubmit={save} className="space-y-3">
@@ -99,7 +92,7 @@ export function OmdbSettings() {
             <button
               type="button"
               onClick={() => setShowKey((p) => !p)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface-strong)] hover:text-[var(--text-dim)]"
+              className="tap-target absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition-colors hover:bg-[var(--surface-strong)] hover:text-[var(--text-dim)]"
               style={{ color: "var(--text-mute)" }}
               aria-label={showKey ? "Hide key" : "Show key"}
             >
@@ -111,7 +104,7 @@ export function OmdbSettings() {
             disabled={saving || !apiKey.trim()}
             className={`btn-primary ${saved ? "btn-saved" : ""}`}
           >
-            {saved ? <><Check size={16} /> Saved</> : saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : "Save OMDB key"}
+            {saved ? <><Check size={16} /> Saved</> : saving ? <><DotSpinner size={16} /> Saving…</> : "Save OMDB key"}
           </button>
         </form>
       )}

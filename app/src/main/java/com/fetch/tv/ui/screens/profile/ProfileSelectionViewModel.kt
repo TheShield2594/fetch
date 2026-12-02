@@ -135,6 +135,18 @@ class ProfileSelectionViewModel @Inject constructor(
     private val _profileThemes = MutableStateFlow<Map<Int, com.fetch.tv.domain.model.AppTheme>>(emptyMap())
     val profileThemes: StateFlow<Map<Int, com.fetch.tv.domain.model.AppTheme>> = _profileThemes.asStateFlow()
 
+    /**
+     * "Hold to manage profile" shows on the first three visits to the picker, then goes: by then
+     * the gesture has been learned, and the line is clutter under the avatars. Counted per device,
+     * since the picker comes before any profile is chosen.
+     */
+    val showHoldHint: Boolean = run {
+        val prefs = context.getSharedPreferences(HINT_PREFS, android.content.Context.MODE_PRIVATE)
+        val shown = prefs.getInt(HOLD_HINT_SHOWN, 0)
+        if (shown < HOLD_HINT_TIMES) prefs.edit().putInt(HOLD_HINT_SHOWN, shown + 1).apply()
+        shown < HOLD_HINT_TIMES
+    }
+
     init {
         refreshProfilePinStates()
         loadAvatarCatalog()
@@ -416,3 +428,7 @@ class ProfileSelectionViewModel @Inject constructor(
         }
     }
 }
+
+private const val HINT_PREFS = "profile_picker_hints"
+private const val HOLD_HINT_SHOWN = "hold_to_manage_shown"
+private const val HOLD_HINT_TIMES = 3

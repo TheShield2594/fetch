@@ -143,7 +143,7 @@ describe("the profile gate", () => {
     renderAt("/pair?code=ABCD-EFGH");
 
     expect(await screen.findByRole("heading", { name: "Sign in a TV" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Code shown on the TV")).toHaveValue("ABCD-EFGH");
+    expect(screen.getByLabelText("Code on the TV")).toHaveValue("ABCD-EFGH");
     expect(screen.queryByText(/who's watching/i)).not.toBeInTheDocument();
   });
 
@@ -209,12 +209,13 @@ describe("the profile in the shell", () => {
     const trigger = await headerTrigger();
     // ProfileAvatar paints the profile's colour behind its initials.
     const avatar = first(trigger.querySelectorAll("span"), "avatar");
-    expect(avatar).toHaveStyle({ backgroundColor: "#1e88e5" });
+    // Stored in the old bright palette; drawn in its muted shade.
+    expect(avatar).toHaveStyle({ backgroundColor: "#35577f" });
     expect(avatar).toHaveTextContent("A");
     const rail = within(first(document.querySelectorAll("aside"), "rail")).getByRole("button", {
       name: "Profile menu, Alice",
     });
-    expect(first(rail.querySelectorAll("span"), "rail avatar")).toHaveStyle({ backgroundColor: "#1e88e5" });
+    expect(first(rail.querySelectorAll("span"), "rail avatar")).toHaveStyle({ backgroundColor: "#35577f" });
   });
 
   it("applies the profile's saved theme when the profile arrives", async () => {
@@ -226,7 +227,7 @@ describe("the profile in the shell", () => {
     const user = userEvent.setup();
     renderAt("/");
     await user.click(await headerTrigger());
-    const menu = screen.getByRole("dialog", { name: "Profile" });
+    const menu = await screen.findByRole("dialog", { name: "Profile" });
 
     await user.click(within(menu).getByRole("radio", { name: "Glass" }));
 
@@ -237,6 +238,13 @@ describe("the profile in the shell", () => {
   it("sends the old profiles address to Settings → Profile", async () => {
     renderAt("/profiles");
     expect(await screen.findByRole("heading", { name: "Profiles" })).toBeInTheDocument();
+  });
+
+  // /collections opened the TV's Home folders while sounding like the
+  // "Collection" list. Home folders have their own address now.
+  it("no longer answers /collections", async () => {
+    renderAt("/collections");
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
   });
 });
 

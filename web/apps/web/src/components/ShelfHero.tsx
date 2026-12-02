@@ -1,5 +1,6 @@
+import { DotSpinner } from "./DotSpinner";
 import type { ReactNode } from "react";
-import { Check, Info, Play, RotateCw, X } from "lucide-react";
+import { Check, Info, Play, X } from "lucide-react";
 import { Poster } from "./Poster";
 import { DotNumber } from "./DotNumber";
 import { ProgressRuler } from "./ProgressRuler";
@@ -35,10 +36,10 @@ const SHELF_HERO_SCRIM =
   "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.6) 38%, rgba(0,0,0,0.1) 75%), linear-gradient(to right, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 60%)";
 
 /** White fills: the one fill legible over a still of any colour. */
-const PRIMARY_STYLE = { background: "rgba(255,255,255,0.94)", color: "#000" } as const;
+const PRIMARY_STYLE = { background: "var(--on-art)", color: "var(--on-art-ink)" } as const;
 const SECONDARY_STYLE = {
   background: "rgba(255,255,255,0.14)",
-  color: "#fff",
+  color: "var(--on-art-text)",
   border: "1px solid rgba(255,255,255,0.32)",
 } as const;
 const BUTTON =
@@ -68,7 +69,7 @@ export function ShelfHero({
   eager = true,
   className = "",
 }: {
-  /** Why this is the lead — "Up next", "From your watchlist", "Airing next". A heading: the band's section is named by it. */
+  /** Why this is the lead — "Up next", "From your Watchlist", "Airing next". A heading: the band's section is named by it. */
   kicker: ReactNode;
   kickerId: string;
   title: string;
@@ -87,7 +88,7 @@ export function ShelfHero({
   return (
     <div
       className={`relative isolate flex min-h-[17rem] flex-col justify-end overflow-hidden rounded-3xl shadow-e1 sm:min-h-[19rem] lg:min-h-[21rem] ${className}`.trimEnd()}
-      style={{ background: "#111" }}
+      style={{ background: "var(--art-placeholder)" }}
     >
       <Poster
         src={art ?? undefined}
@@ -143,7 +144,7 @@ export function ShelfHero({
               style={PRIMARY_STYLE}
             >
               {busy ? (
-                <RotateCw aria-hidden="true" className="h-4 w-4 animate-spin" />
+                <DotSpinner size={16} />
               ) : action.icon === "check" ? (
                 <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.5} />
               ) : (
@@ -160,7 +161,7 @@ export function ShelfHero({
             style={SECONDARY_STYLE}
           >
             <Info aria-hidden="true" className="h-4 w-4" />
-            Details
+            Open details
           </button>
         </div>
       </div>

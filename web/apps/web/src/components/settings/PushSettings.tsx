@@ -1,6 +1,8 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
-import { Loader2, AlertCircle, Unplug, Bell, BellOff } from "lucide-react";
+import { AlertCircle, Unplug, Bell, BellOff } from "lucide-react";
 import {
   getNotificationPermission,
   getPushAvailability,
@@ -53,7 +55,7 @@ export function PushSettings() {
       await subscribeToPush();
       setSubscribed(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to enable notifications");
+      setError(userMessage(err, "Failed to enable notifications"));
     } finally {
       // The prompt this may have just shown is how permission goes from
       // "default" to "granted" or "denied" — re-read it either way, so a Block
@@ -71,7 +73,7 @@ export function PushSettings() {
       await unsubscribeFromPush();
       setSubscribed(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to disable notifications");
+      setError(userMessage(err, "Failed to disable notifications"));
     } finally {
       setBusy(false);
     }
@@ -114,7 +116,7 @@ export function PushSettings() {
   }
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Checking notification status…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking notification status…</div>;
   }
 
   // Blocked at the browser level. Enabling cannot work and pressing the button
@@ -151,10 +153,10 @@ export function PushSettings() {
           disabled={busy}
           // Utilities outrank the .btn-secondary hover, so the destructive hover
           // lands without needing !important.
-          className={subscribed ? "btn-secondary hover:bg-rose-600 hover:text-white" : "btn-primary"}
+          className={subscribed ? "btn-secondary hover:bg-danger/15 hover:text-danger" : "btn-primary"}
         >
           {busy ? (
-            <><Loader2 size={16} className="animate-spin" /> {subscribed ? "Disabling…" : "Enabling…"}</>
+            <><DotSpinner size={16} /> {subscribed ? "Disabling…" : "Enabling…"}</>
           ) : subscribed ? (
             <><Unplug size={16} /> Disable Notifications</>
           ) : (

@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import coil3.compose.AsyncImage
@@ -34,7 +36,7 @@ fun StartupSplashScreen(
     profileBackgroundUrl: String?,
     modifier: Modifier = Modifier,
     backgroundCacheKey: String? = null,
-    brandWordmarkRes: Int? = null,
+    @Suppress("UNUSED_PARAMETER") brandWordmarkRes: Int? = null,
 ) {
     val avatarColor = remember(profileColorHex) {
         profileColorHex?.let {
@@ -96,13 +98,15 @@ fun StartupSplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            BrandWordmark(
-                modifier = Modifier.height(48.dp),
-                contentDescription = stringResource(R.string.cd_fetch_logo),
-                drawableOverride = brandWordmarkRes
+            // Switching profile is Fetch's own moment, not a generic spinner: the FETCH dots with a
+            // band of light crossing them over the profile's colour, the same signature as the
+            // Fetching state. Still, with reduced motion.
+            val logoDescription = stringResource(R.string.cd_fetch_logo)
+            FetchingDots(
+                resolved = false,
+                height = 48.dp,
+                modifier = Modifier.semantics { contentDescription = logoDescription }
             )
-            Spacer(modifier = Modifier.height(FetchTheme.spacing.xxl))
-            LoadingIndicator(modifier = Modifier.size(FetchTheme.spacing.xxxl))
         }
     }
 }

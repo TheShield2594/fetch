@@ -1,5 +1,7 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, Copy, KeyRound, Loader2, Trash2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { api, runtimeConfig } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
@@ -89,7 +91,7 @@ export function WebhookSettings() {
       setNewKey(made.key);
       setStatus({ configured: true, createdAt: made.createdAt, lastUsedAt: null });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't make a webhook link.");
+      setError(userMessage(err, "Couldn't make a webhook link."));
     } finally {
       setBusy(false);
     }
@@ -103,7 +105,7 @@ export function WebhookSettings() {
       setNewKey(null);
       setStatus({ configured: false, createdAt: null });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't remove the webhook link.");
+      setError(userMessage(err, "Couldn't remove the webhook link."));
     } finally {
       setBusy(false);
     }
@@ -116,7 +118,7 @@ export function WebhookSettings() {
   if (!status) {
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+        <DotSpinner size={16} /> Loading…
       </div>
     );
   }
@@ -152,7 +154,7 @@ export function WebhookSettings() {
 
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void create()} disabled={busy} className="btn-secondary">
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
+          {busy ? <DotSpinner size={16} /> : <KeyRound size={16} />}
           {status.configured ? " Make a new link" : " Make a webhook link"}
         </button>
         {status.configured && (

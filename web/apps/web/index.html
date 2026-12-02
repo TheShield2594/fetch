@@ -107,6 +107,17 @@
           var ls = window.localStorage;
           if (ls.getItem("fetch_session_id") || ls.getItem("fetch_token")) return;
           document.documentElement.classList.add("boot-landing");
+          // The hero's picture is lazy below, so a signed-in visitor, for
+          // whom #boot-landing never shows, doesn't download it. Here it is
+          // wanted at once, so ask for it now at high priority.
+          var hero = document.createElement("link");
+          hero.rel = "preload";
+          hero.as = "image";
+          hero.type = "image/avif";
+          hero.setAttribute("imagesrcset", "/landing/room-evening.avif 1600w, /landing/room-evening-2x.avif 3200w");
+          hero.setAttribute("imagesizes", "100vw");
+          hero.setAttribute("fetchpriority", "high");
+          document.head.appendChild(hero);
           // If the app never takes over (its bundle failed), show the loader
           // and the app's own error rather than a sign-in that does nothing.
           setTimeout(function () {
@@ -137,8 +148,10 @@
           // and these responses would be fetched for nothing.
           if (window.location.pathname !== "/") return;
 
-          var base = (window.__FETCH_API_BASE__ || "").replace(/\/+$/, "");
-          if (!base) return;
+          // As api/runtime.ts: the configured address, else /api on this
+          // origin. Entries are keyed by full URL, so if the app settles on a
+          // different base (a build-time VITE_API_BASE) nothing is claimed.
+          var base = (window.__FETCH_API_BASE__ || window.location.origin + "/api").replace(/\/+$/, "");
 
           // The session and a PIN profile's access are HttpOnly cookies, sent
           // by `credentials: "include"` below; the session id beside them is
@@ -163,17 +176,24 @@
           // is how it recognises them. A mismatch is not a breakage — the response
           // goes unclaimed and the app fetches again — but it is a wasted request.
           //
-          // The Shelf's two: the lists it is built from (which also gates the
-          // per-list fan-out that follows, so it is the more valuable head start
-          // of the two) and what is part-way watched. The check-in and the
-          // one-row history are cheap and only decorate a string, so they wait
-          // their turn.
-          var paths = ["/lists", "/series/progress"];
+          // Every request the Shelf opens with: it draws once all of them have
+          // answered (ShelfPage's `load`), so one left out sets the pace. The
+          // lists, the whole library, what is part-way watched (Up next), the
+          // check-in, the last watch, playback positions and the watched marks.
+          var paths = [
+            "/lists?fields=summary",
+            "/lists/items",
+            "/series/progress",
+            "/checkin",
+            "/watch/history?limit=1&offset=0",
+            "/playback",
+            "/watch/titles",
+          ];
 
           var preloaded = {};
           for (var i = 0; i < paths.length; i++) {
             (function (path) {
-              preloaded[path] = fetch(base + path, { headers: headers, credentials: "include" }).catch(function () {
+              preloaded[base + path] = fetch(base + path, { headers: headers, credentials: "include" }).catch(function () {
                 // Claimed and discarded by api.ts, which then fetches normally.
                 return null;
               });
@@ -241,7 +261,7 @@
         <section class="landing-hero">
           <picture class="landing-atmosphere">
             <source srcset="/landing/room-evening.avif 1600w, /landing/room-evening-2x.avif 3200w" sizes="100vw" type="image/avif" />
-            <img src="/landing/room-evening.webp" srcset="/landing/room-evening.webp 1600w, /landing/room-evening-2x.webp 3200w" sizes="100vw" alt="" width="1600" height="900" fetchpriority="high" decoding="async" />
+            <img src="/landing/room-evening.webp" srcset="/landing/room-evening.webp 1600w, /landing/room-evening-2x.webp 3200w" sizes="100vw" alt="" width="1600" height="900" loading="lazy" fetchpriority="high" decoding="async" />
           </picture>
           <div class="landing-headline">
             <svg viewBox="0 0 33 7" class="landing-headline-dots" fill="currentColor" focusable="false"><g class="landing-dots-off"><circle cx="1.5" cy="1.5" r="0.42"/><circle cx="2.5" cy="1.5" r="0.42"/><circle cx="3.5" cy="1.5" r="0.42"/><circle cx="4.5" cy="1.5" r="0.42"/><circle cx="1.5" cy="2.5" r="0.42"/><circle cx="2.5" cy="2.5" r="0.42"/><circle cx="3.5" cy="2.5" r="0.42"/><circle cx="4.5" cy="2.5" r="0.42"/><circle cx="4.5" cy="3.5" r="0.42"/><circle cx="1.5" cy="4.5" r="0.42"/><circle cx="2.5" cy="4.5" r="0.42"/><circle cx="3.5" cy="4.5" r="0.42"/><circle cx="4.5" cy="4.5" r="0.42"/><circle cx="1.5" cy="5.5" r="0.42"/><circle cx="2.5" cy="5.5" r="0.42"/><circle cx="3.5" cy="5.5" r="0.42"/><circle cx="4.5" cy="5.5" r="0.42"/><circle cx="1.5" cy="6.5" r="0.42"/><circle cx="2.5" cy="6.5" r="0.42"/><circle cx="3.5" cy="6.5" r="0.42"/><circle cx="4.5" cy="6.5" r="0.42"/><circle cx="8.5" cy="1.5" r="0.42"/><circle cx="9.5" cy="1.5" r="0.42"/><circle cx="10.5" cy="1.5" r="0.42"/><circle cx="11.5" cy="1.5" r="0.42"/><circle cx="8.5" cy="2.5" r="0.42"/><circle cx="9.5" cy="2.5" r="0.42"/><circle cx="10.5" cy="2.5" r="0.42"/><circle cx="11.5" cy="2.5" r="0.42"/><circle cx="11.5" cy="3.5" r="0.42"/><circle cx="8.5" cy="4.5" r="0.42"/><circle cx="9.5" cy="4.5" r="0.42"/><circle cx="10.5" cy="4.5" r="0.42"/><circle cx="11.5" cy="4.5" r="0.42"/><circle cx="8.5" cy="5.5" r="0.42"/><circle cx="9.5" cy="5.5" r="0.42"/><circle cx="10.5" cy="5.5" r="0.42"/><circle cx="11.5" cy="5.5" r="0.42"/><circle cx="14.5" cy="1.5" r="0.42"/><circle cx="15.5" cy="1.5" r="0.42"/><circle cx="17.5" cy="1.5" r="0.42"/><circle cx="18.5" cy="1.5" r="0.42"/><circle cx="14.5" cy="2.5" r="0.42"/><circle cx="15.5" cy="2.5" r="0.42"/><circle cx="17.5" cy="2.5" r="0.42"/><circle cx="18.5" cy="2.5" r="0.42"/><circle cx="14.5" cy="3.5" r="0.42"/><circle cx="15.5" cy="3.5" r="0.42"/><circle cx="17.5" cy="3.5" r="0.42"/><circle cx="18.5" cy="3.5" r="0.42"/><circle cx="14.5" cy="4.5" r="0.42"/><circle cx="15.5" cy="4.5" r="0.42"/><circle cx="17.5" cy="4.5" r="0.42"/><circle cx="18.5" cy="4.5" r="0.42"/><circle cx="14.5" cy="5.5" r="0.42"/><circle cx="15.5" cy="5.5" r="0.42"/><circle cx="17.5" cy="5.5" r="0.42"/><circle cx="18.5" cy="5.5" r="0.42"/><circle cx="14.5" cy="6.5" r="0.42"/><circle cx="15.5" cy="6.5" r="0.42"/><circle cx="17.5" cy="6.5" r="0.42"/><circle cx="18.5" cy="6.5" r="0.42"/><circle cx="21.5" cy="0.5" r="0.42"/><circle cx="25.5" cy="0.5" r="0.42"/><circle cx="22.5" cy="1.5" r="0.42"/><circle cx="23.5" cy="1.5" r="0.42"/><circle cx="24.5" cy="1.5" r="0.42"/><circle cx="22.5" cy="2.5" r="0.42"/><circle cx="23.5" cy="2.5" r="0.42"/><circle cx="24.5" cy="2.5" r="0.42"/><circle cx="25.5" cy="2.5" r="0.42"/><circle cx="22.5" cy="3.5" r="0.42"/><circle cx="23.5" cy="3.5" r="0.42"/><circle cx="24.5" cy="3.5" r="0.42"/><circle cx="25.5" cy="3.5" r="0.42"/><circle cx="22.5" cy="4.5" r="0.42"/><circle cx="23.5" cy="4.5" r="0.42"/><circle cx="24.5" cy="4.5" r="0.42"/><circle cx="25.5" cy="4.5" r="0.42"/><circle cx="22.5" cy="5.5" r="0.42"/><circle cx="23.5" cy="5.5" r="0.42"/><circle cx="24.5" cy="5.5" r="0.42"/><circle cx="21.5" cy="6.5" r="0.42"/><circle cx="25.5" cy="6.5" r="0.42"/><circle cx="29.5" cy="0.5" r="0.42"/><circle cx="30.5" cy="0.5" r="0.42"/><circle cx="31.5" cy="0.5" r="0.42"/><circle cx="29.5" cy="1.5" r="0.42"/><circle cx="30.5" cy="1.5" r="0.42"/><circle cx="31.5" cy="1.5" r="0.42"/><circle cx="29.5" cy="2.5" r="0.42"/><circle cx="30.5" cy="2.5" r="0.42"/><circle cx="31.5" cy="2.5" r="0.42"/><circle cx="29.5" cy="4.5" r="0.42"/><circle cx="30.5" cy="4.5" r="0.42"/><circle cx="31.5" cy="4.5" r="0.42"/><circle cx="29.5" cy="5.5" r="0.42"/><circle cx="30.5" cy="5.5" r="0.42"/><circle cx="31.5" cy="5.5" r="0.42"/><circle cx="29.5" cy="6.5" r="0.42"/><circle cx="30.5" cy="6.5" r="0.42"/><circle cx="31.5" cy="6.5" r="0.42"/></g><circle cx="0.5" cy="0.5" r="0.42"/><circle cx="1.5" cy="0.5" r="0.42"/><circle cx="2.5" cy="0.5" r="0.42"/><circle cx="3.5" cy="0.5" r="0.42"/><circle cx="4.5" cy="0.5" r="0.42"/><circle cx="0.5" cy="1.5" r="0.42"/><circle cx="0.5" cy="2.5" r="0.42"/><circle cx="0.5" cy="3.5" r="0.42"/><circle cx="1.5" cy="3.5" r="0.42"/><circle cx="2.5" cy="3.5" r="0.42"/><circle cx="3.5" cy="3.5" r="0.42"/><circle cx="0.5" cy="4.5" r="0.42"/><circle cx="0.5" cy="5.5" r="0.42"/><circle cx="0.5" cy="6.5" r="0.42"/><circle cx="7.5" cy="0.5" r="0.42"/><circle cx="8.5" cy="0.5" r="0.42"/><circle cx="9.5" cy="0.5" r="0.42"/><circle cx="10.5" cy="0.5" r="0.42"/><circle cx="11.5" cy="0.5" r="0.42"/><circle cx="7.5" cy="1.5" r="0.42"/><circle cx="7.5" cy="2.5" r="0.42"/><circle cx="7.5" cy="3.5" r="0.42"/><circle cx="8.5" cy="3.5" r="0.42"/><circle cx="9.5" cy="3.5" r="0.42"/><circle cx="10.5" cy="3.5" r="0.42"/><circle cx="7.5" cy="4.5" r="0.42"/><circle cx="7.5" cy="5.5" r="0.42"/><circle cx="7.5" cy="6.5" r="0.42"/><circle cx="8.5" cy="6.5" r="0.42"/><circle cx="9.5" cy="6.5" r="0.42"/><circle cx="10.5" cy="6.5" r="0.42"/><circle cx="11.5" cy="6.5" r="0.42"/><circle cx="14.5" cy="0.5" r="0.42"/><circle cx="15.5" cy="0.5" r="0.42"/><circle cx="16.5" cy="0.5" r="0.42"/><circle cx="17.5" cy="0.5" r="0.42"/><circle cx="18.5" cy="0.5" r="0.42"/><circle cx="16.5" cy="1.5" r="0.42"/><circle cx="16.5" cy="2.5" r="0.42"/><circle cx="16.5" cy="3.5" r="0.42"/><circle cx="16.5" cy="4.5" r="0.42"/><circle cx="16.5" cy="5.5" r="0.42"/><circle cx="16.5" cy="6.5" r="0.42"/><circle cx="22.5" cy="0.5" r="0.42"/><circle cx="23.5" cy="0.5" r="0.42"/><circle cx="24.5" cy="0.5" r="0.42"/><circle cx="21.5" cy="1.5" r="0.42"/><circle cx="25.5" cy="1.5" r="0.42"/><circle cx="21.5" cy="2.5" r="0.42"/><circle cx="21.5" cy="3.5" r="0.42"/><circle cx="21.5" cy="4.5" r="0.42"/><circle cx="21.5" cy="5.5" r="0.42"/><circle cx="25.5" cy="5.5" r="0.42"/><circle cx="22.5" cy="6.5" r="0.42"/><circle cx="23.5" cy="6.5" r="0.42"/><circle cx="24.5" cy="6.5" r="0.42"/><circle cx="28.5" cy="0.5" r="0.42"/><circle cx="32.5" cy="0.5" r="0.42"/><circle cx="28.5" cy="1.5" r="0.42"/><circle cx="32.5" cy="1.5" r="0.42"/><circle cx="28.5" cy="2.5" r="0.42"/><circle cx="32.5" cy="2.5" r="0.42"/><circle cx="28.5" cy="3.5" r="0.42"/><circle cx="29.5" cy="3.5" r="0.42"/><circle cx="30.5" cy="3.5" r="0.42"/><circle cx="31.5" cy="3.5" r="0.42"/><circle cx="32.5" cy="3.5" r="0.42"/><circle cx="28.5" cy="4.5" r="0.42"/><circle cx="32.5" cy="4.5" r="0.42"/><circle cx="28.5" cy="5.5" r="0.42"/><circle cx="32.5" cy="5.5" r="0.42"/><circle cx="28.5" cy="6.5" r="0.42"/><circle cx="32.5" cy="6.5" r="0.42"/></svg>

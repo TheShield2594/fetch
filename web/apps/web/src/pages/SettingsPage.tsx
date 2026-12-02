@@ -3,6 +3,7 @@ import { Link as RouterLink, Navigate, useSearchParams } from "react-router";
 import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, Webhook, ListChecks, Server, Palette, KeyRound, CalendarPlus } from "lucide-react";
 import { healthDotClass, healthSummary, type SectionHealth } from "../components/settings/health";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { AccountSettings } from "../components/settings/AccountSettings";
 import { InvitesSettings } from "../components/settings/InvitesSettings";
 import { WebhookSettings } from "../components/settings/WebhookSettings";
@@ -43,7 +44,7 @@ const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "
 export type SettingsGroup = "sources" | "metadata" | "profile" | "account" | "server" | "about";
 
 export const SETTINGS_GROUPS: { id: SettingsGroup; label: string }[] = [
-  { id: "sources", label: "Sources" },
+  { id: "sources", label: "Connected apps" },
   { id: "metadata", label: "Metadata" },
   // The last three are named by whose they are: the reader's profile, the
   // account its profiles share, and the server every account shares.
@@ -59,6 +60,9 @@ export const SETTINGS_GROUPS: { id: SettingsGroup; label: string }[] = [
  * the server's, and AI recommendations' switch this browser's.
  */
 export type SettingsScope = "profile" | "account" | "server" | "browser";
+
+/** The groups in the order a friend meets them: theirs first. */
+const FRIEND_GROUP_ORDER: SettingsGroup[] = ["profile", "account", "sources", "metadata", "server", "about"];
 
 /** The scope in words, as the section's header says it. */
 export function scopeLabel(scope: SettingsScope, profileName?: string | undefined): string {
@@ -80,6 +84,16 @@ export type SettingsSection = {
   group: SettingsGroup;
   /** The service's name and nothing else, where the section is a service. */
   title: string;
+  /**
+   * What the service is, in a line, for a name that doesn't say it: "OMDb"
+   * means nothing until you are told it is where the review scores come from.
+   */
+  what?: string;
+  /**
+   * The section draws its own connected/not-connected line, so its header
+   * doesn't repeat it (Trakt said "Connected" twice).
+   */
+  ownsStatus?: true;
   icon: ReactNode;
   /** Extra terms the section should be findable by; the title is always searched. */
   keywords: string;
@@ -100,6 +114,12 @@ export type SettingsSection = {
   adminOnly?: true;
   /** Shown only with AI recommendations turned on (see hooks/useExtras.ts). */
   extra?: true;
+  /**
+   * Plumbing a friend rarely needs (webhooks, tokens, the Stremio addon):
+   * left out of the section list for anyone but the admin, while still
+   * found by searching Settings and still opened by a link to it.
+   */
+  advanced?: true;
 };
 
 /**
@@ -127,6 +147,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   // the ones that can quietly stop working.
   {
     id: "trakt",
+    ownsStatus: true,
+    what: "Keeps your watch history, ratings and lists in step with your Trakt account.",
     group: "sources",
     scope: "profile",
     source: true,
@@ -137,6 +159,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "simkl",
+    what: "Keeps your watch history and watchlist in step with your Simkl account.",
     group: "sources",
     scope: "profile",
     source: true,
@@ -147,6 +170,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "mdblist",
+    what: "Keeps your watch history and watchlist in step with your MDBList account.",
     group: "sources",
     scope: "profile",
     source: true,
@@ -157,6 +181,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "media-servers",
+    what: "Logs what you watch on Plex, Jellyfin or Emby here.",
     group: "sources",
     scope: "profile",
     source: true,
@@ -167,6 +192,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "media-server-webhooks",
+    what: "Lets a media server tell Fetch the moment something is watched.",
+    advanced: true,
     group: "sources",
     scope: "account",
     source: true,
@@ -188,6 +215,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "tmdb",
+    what: "The Movie Database: where posters, descriptions and cast come from.",
     adminOnly: true,
     group: "metadata",
     scope: "server",
@@ -199,6 +227,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "omdb",
+    what: "Adds IMDb, Rotten Tomatoes and Metacritic scores to titles.",
     adminOnly: true,
     group: "metadata",
     scope: "server",
@@ -210,6 +239,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "mdblist-ratings",
+    what: "Shows more review scores on a title, in the order you pick.",
+    advanced: true,
     group: "metadata",
     scope: "profile",
     source: true,
@@ -220,6 +251,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "rpdb",
+    what: "Rating Poster Database: puts score badges on poster artwork, here and in Stremio.",
     adminOnly: true,
     group: "metadata",
     scope: "server",
@@ -278,6 +310,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   // under the admin-only server group, so invited members couldn't reach it.
   {
     id: "addon",
+    advanced: true,
     group: "profile",
     scope: "profile",
     title: "Stremio addon",
@@ -306,6 +339,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "access-tokens",
+    advanced: true,
     group: "account",
     scope: "account",
     title: "Access tokens",
@@ -397,6 +431,9 @@ export function boardTiles(sections: SettingsSection[], health: Record<string, S
   };
 }
 
+/** The sections a reader who isn't the admin lands on, in order. */
+const PROFILE_LANDING = ["appearance", "notifications"];
+
 const sectionHref = (id: string) => `/settings?section=${encodeURIComponent(id)}`;
 
 function HealthMark({ health, className = "" }: { health: SectionHealth; className?: string }) {
@@ -424,8 +461,10 @@ function SourceTile({ section, health }: { section: SettingsSection; health: Sec
           <span className="block truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{section.title}</span>
           {/* Words as well as a colour, on every width: the label is the
               answer, the dot is how you spot it in a grid (SC 1.4.1). */}
-          {health ? <HealthMark health={health} className="mt-0.5" /> : (
-            <span className="meta-row mt-0.5 block truncate" style={{ color: "var(--text-mute)" }}>Open</span>
+          {health && <HealthMark health={health} className="mt-0.5" />}
+          {/* What it is, for a name like RPDB that doesn't say. */}
+          {section.what && (
+            <span className="mt-1 line-clamp-2 block text-xs" style={{ color: "var(--text-mute)" }}>{section.what}</span>
           )}
         </span>
         <ChevronRight size={16} className="flex-none" style={{ color: "var(--text-mute)" }} />
@@ -438,9 +477,9 @@ function SourceTile({ section, health }: { section: SettingsSection; health: Sec
  * The page's lead: every source's state, readable without opening anything.
  *
  * It was one line under the title and a dot on each collapsed row, with the
- * dot's words hidden below `sm` — which made the page's best idea its
- * smallest thing. Now it is the first thing on the page on a phone, and the
- * right-hand pane on a desktop until a section is picked.
+ * dot's words hidden below `sm`. Now it is the admin's right-hand pane on a
+ * desktop until a section is picked; on a phone it is the summary line, over a
+ * section list that has every source's dot.
  */
 function StatusBoard({ sections, health, summary }: { sections: SettingsSection[]; health: Record<string, SectionHealth>; summary: string }) {
   const { live, unknown, available } = boardTiles(sections, health);
@@ -459,19 +498,24 @@ function StatusBoard({ sections, health, summary }: { sections: SettingsSection[
           <p role="status" className="meta-row mt-1" style={{ color: "var(--text-mute)" }}>{summary}</p>
         )}
       </div>
-      {setUp.length > 0 && (
-        <ul aria-label="Sources in use" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {setUp.map((section) => <SourceTile key={section.id} section={section} health={health[section.id]} />)}
-        </ul>
-      )}
-      {available.length > 0 && (
-        <div>
-          <p className="eyebrow mb-2">Available</p>
-          <ul aria-label="Available sources" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-            {available.map((section) => <SourceTile key={section.id} section={section} health={health[section.id]} />)}
+      {/* The tiles are the desktop's right-hand pane. On a phone the section
+          list under the board already has every source with its dot, so the
+          tiles would say it all twice: the summary line stands in. */}
+      <div className="hidden space-y-5 lg:block">
+        {setUp.length > 0 && (
+          <ul aria-label="Sources in use" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+            {setUp.map((section) => <SourceTile key={section.id} section={section} health={health[section.id]} />)}
           </ul>
-        </div>
-      )}
+        )}
+        {available.length > 0 && (
+          <div>
+            <p className="eyebrow mb-2">Available</p>
+            <ul aria-label="Available sources" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              {available.map((section) => <SourceTile key={section.id} section={section} health={health[section.id]} />)}
+            </ul>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -488,11 +532,15 @@ function SectionNav({
   current: string | null;
   searching: boolean;
 }) {
+  // Anyone but the admin is here for their own profile and account first;
+  // the apps they can connect come after, and the server's groups not at all.
+  const { isAdmin } = useAccount();
+  const order = isAdmin ? SETTINGS_GROUPS : FRIEND_GROUP_ORDER.map((id) => SETTINGS_GROUPS.find((g) => g.id === id)!);
   // While searching the results span every group, so a run of one-row
   // headings would be noise rather than structure.
   const groups = searching
     ? [{ id: "results", label: "", items: sections }]
-    : SETTINGS_GROUPS.map((g) => ({ ...g, items: sections.filter((s) => s.group === g.id) })).filter((g) => g.items.length > 0);
+    : order.map((g) => ({ ...g, items: sections.filter((s) => s.group === g.id) })).filter((g) => g.items.length > 0);
   return (
     <nav aria-label="Settings sections" className="space-y-4">
       {groups.map((group) => (
@@ -507,7 +555,7 @@ function SectionNav({
                   <RouterLink
                     to={sectionHref(section.id)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
                       active ? "bg-accent-500/10 font-medium text-accent-text" : "hover:bg-[var(--surface)]"
                     }`}
                     style={active ? undefined : { color: "var(--text-dim)" }}
@@ -542,6 +590,7 @@ function ScopeLine({ section }: { section: SettingsSection }) {
   // Read without `useProfile`, which throws outside a provider: the scope
   // still has words to say without a name.
   const profileName = useContext(ProfileContext)?.profile?.name;
+  const { isAdmin } = useAccount();
   if (!section.scope) return null;
   return (
     <div className="w-full basis-full text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
@@ -550,13 +599,14 @@ function ScopeLine({ section }: { section: SettingsSection }) {
         {scopeLabel(section.scope, profileName)}
         {section.adminOnly ? ". Only the admin can change it." : ""}
       </p>
-      {section.scopeNote && <p className="mt-0.5">{section.scopeNote}</p>}
+      {/* The notes are about what the admin can do: only theirs to read. */}
+      {section.scopeNote && isAdmin && <p className="mt-0.5">{section.scopeNote}</p>}
     </div>
   );
 }
 
 /** One section, open: its heading, its state and its form. */
-function SectionPanel({ section, health, headingRef }: { section: SettingsSection; health: SectionHealth | undefined; headingRef: React.Ref<HTMLHeadingElement> }) {
+function SectionPanel({ section, health, headingRef }: { section: SettingsSection; health: SectionHealth | undefined; headingRef?: React.Ref<HTMLHeadingElement> }) {
   const headingId = `settings-section-${section.id}`;
   return (
     <section
@@ -571,10 +621,17 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
           {section.title}
         </h2>
-        {health && <HealthMark health={health} />}
+        {health && !section.ownsStatus && <HealthMark health={health} />}
         {section.scope && <ScopeLine section={section} />}
+        {section.what && (
+          <p className="w-full text-sm [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>{section.what}</p>
+        )}
       </header>
-      {section.content}
+      {/* One section failing leaves the rest of Settings, and its menu,
+          working: the error is a line in this pane. */}
+      <ErrorBoundary key={section.id} variant="section" name={`${section.title} settings`}>
+        {section.content}
+      </ErrorBoundary>
     </section>
   );
 }
@@ -591,8 +648,8 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
  * one.
  */
 export function SettingsPage() {
-  // `sections` is shared with the rail, which shows the same dots against its
-  // Sources rows — see the provider note in useSettingsHealth. It is re-asked
+  // `sections` is shared with the rail, whose Settings row carries the worst
+  // of them as a dot — see the provider note in useSettingsHealth. It is re-asked
   // here, because this page is the status board: a reader who navigated to it
   // deliberately is owed what is true now.
   const { sections: health, refresh: refreshHealth } = useSettingsHealth();
@@ -604,13 +661,18 @@ export function SettingsPage() {
   const { isAdmin } = useAccount();
   const showExtras = useExtrasEnabled();
   const allowed = useMemo(() => visibleSections(health, { isAdmin, showExtras }), [health, isAdmin, showExtras]);
-  const listed = searching ? allowed.filter((s) => matchesSearch(s, query)) : allowed;
+  const listed = searching
+    ? allowed.filter((s) => matchesSearch(s, query))
+    : allowed.filter((s) => isAdmin || !s.advanced);
 
   // A section the account can't see (an admin-only link, a key the server's
   // environment holds) falls back to the board rather than to an empty pane.
   const sectionId = searchParams.get("section");
   const current = allowed.find((s) => s.id === sectionId) ?? null;
   const movedToTv = sectionId !== null && MOVED_TO_TV.has(sectionId);
+  // What Settings opens on with no section named: the admin's status board,
+  // or for everyone else their own profile's look and notifications.
+  const landing = isAdmin ? [] : allowed.filter((s) => PROFILE_LANDING.includes(s.id));
 
   // Focus follows a pick to the section's heading, so a keyboard or screen
   // reader user lands on what they chose rather than back at the top of the
@@ -660,11 +722,19 @@ export function SettingsPage() {
   );
 
   const searchStatus = searching && (
-    <p role="status" className="px-3 text-sm" style={{ color: "var(--text-dim)" }}>
-      {listed.length === 0
-        ? `No settings match "${query.trim()}".`
-        : `${listed.length} ${listed.length === 1 ? "section" : "sections"} match.`}
-    </p>
+    <div className="px-3 text-sm" style={{ color: "var(--text-dim)" }}>
+      <p role="status">
+        {listed.length === 0
+          ? `No settings match "${query.trim()}".`
+          : `${listed.length} ${listed.length === 1 ? "section" : "sections"} match.`}
+      </p>
+      {/* A way on from nothing: the whole list again. */}
+      {listed.length === 0 && (
+        <button type="button" onClick={() => setQuery("")} className="mt-1 font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:underline">
+          Show all settings
+        </button>
+      )}
+    </div>
   );
 
   if (movedToTv) {
@@ -675,12 +745,16 @@ export function SettingsPage() {
     // The wide frame, not the reading one: from `lg` this is two panes, and the
     // section pane is what the reading width is for. Left-aligned like every
     // other page, so the title doesn't move between routes.
-    <PageFrame className="max-w-6xl">
+    <PageFrame>
       <h1 className={`${PAGE_TITLE} ${current ? "sr-only lg:not-sr-only" : ""}`} style={{ color: "var(--text)" }}>Settings</h1>
       <div className="mt-4 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         {/* The list. From `lg` always beside the content; below it, only on
             the index — a phone shows one thing at a time. */}
-        <aside className={`space-y-4 lg:sticky lg:top-[84px] lg:max-h-[calc(100dvh-104px)] lg:overflow-y-auto lg:pb-4 hidden lg:block`}>
+        {/* Flows with the page. It was sticky with a scroll of its own, which
+            hid the last six sections (Account, Invites, About…) below a fold
+            with nothing to say there was more: the page beside it was too
+            short to scroll, so the list just seemed to end at Profiles. */}
+        <aside className="hidden space-y-4 lg:block lg:pb-4">
           {search}
           {searchStatus}
           <SectionNav sections={listed} health={health} current={current?.id ?? null} searching={searching} />
@@ -699,12 +773,25 @@ export function SettingsPage() {
             </>
           ) : (
             <>
-              {/* The phone's index: search, then the board, then every section. */}
+              {/* The phone's index: search, then what this reader opens Settings
+                  for, then every section. */}
               <div className="space-y-4 lg:hidden">
                 {search}
                 {searchStatus}
               </div>
-              {!searching && <StatusBoard sections={allowed} health={health} summary={summary} />}
+              {!searching &&
+                (landing.length > 0 ? (
+                  // Anyone but the admin opens Settings for their own profile:
+                  // how Fetch looks and what it tells them, not the household's
+                  // keys. Those sections are right here, open.
+                  <div className="space-y-6">
+                    {landing.map((section) => (
+                      <SectionPanel key={section.id} section={section} health={health[section.id]} />
+                    ))}
+                  </div>
+                ) : (
+                  <StatusBoard sections={allowed} health={health} summary={summary} />
+                ))}
               <div className="lg:hidden">
                 <SectionNav sections={listed} health={health} current={null} searching={searching} />
               </div>

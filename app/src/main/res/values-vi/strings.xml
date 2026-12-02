@@ -1616,7 +1616,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Không thể lưu mã PIN. Vui lòng thử lại.</string>
-    <string name="profile_pin_locked">Hồ sơ đã bị khóa. Vui lòng thử lại sau %1$ds.</string>
     <string name="profile_pin_verify_error">Không thể xác thực mã PIN. Vui lòng thử lại.</string>
     <string name="profile_pin_incorrect">Mã PIN không đúng. Vui lòng thử lại.</string>
     <string name="profile_pin_current_required">Hồ sơ này đã có mã PIN. Nhập mã PIN hiện tại để thay đổi.</string>

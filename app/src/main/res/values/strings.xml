@@ -191,6 +191,9 @@
     <string name="home_poster_dialog_subtitle">Title actions</string>
 
     <string name="catalog_from_addon">from %1$s</string>
+    <!-- A catalog row named with its kind, as people say it: "Popular films", "Trending shows". -->
+    <string name="catalog_row_films">%1$s films</string>
+    <string name="catalog_row_shows">%1$s shows</string>
     <string name="action_see_all">See All</string>
     <string name="action_load_more">Load More</string>
 
@@ -201,6 +204,8 @@
     <string name="hero_mark_watched">Mark as watched</string>
     <string name="hero_mark_unwatched">Mark as unwatched</string>
     <string name="hero_play_trailer">Play trailer</string>
+    <!-- The detail page's one overflow: sources, mark watched, trailer and shuffle live behind it. -->
+    <string name="hero_more">More</string>
     <string name="hero_press_back_trailer">Press Back to exit trailer</string>
     <string name="hero_synopsis_read_more">Read more</string>
     <string name="hero_synopsis_dismiss_hint">Press Back to close</string>
@@ -2212,7 +2217,16 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Could not save PIN. Try again.</string>
-    <string name="profile_pin_locked">Profile is locked. Try again in %1$ds.</string>
+    <!-- Too many wrong PINs. %1$s is the wait in words: "30 seconds", "2 minutes". -->
+    <string name="profile_pin_locked_wait">That’s a few too many tries. Take a break and try again in %1$s.</string>
+    <plurals name="profile_pin_locked_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="profile_pin_locked_minutes">
+        <item quantity="one">a minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
     <string name="profile_pin_verify_error">Could not verify PIN. Try again.</string>
     <string name="profile_pin_incorrect">Incorrect PIN. Try again.</string>
     <string name="profile_pin_current_required">This profile already has a PIN. Enter the current PIN to change it.</string>

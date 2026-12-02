@@ -1138,7 +1138,6 @@
 
     <string name="profile_edit_header">Edytuj profil</string>
     <string name="profile_pin_save_error">Nie można zapisać PIN-u. Spróbuj ponownie.</string>
-    <string name="profile_pin_locked">Profil jest zablokowany. Spróbuj ponownie za %1$ds.</string>
     <string name="profile_pin_verify_error">Nie można zweryfikować PIN-u. Spróbuj ponownie.</string>
     <string name="profile_pin_incorrect">Nieprawidłowy PIN. Spróbuj ponownie.</string>
 

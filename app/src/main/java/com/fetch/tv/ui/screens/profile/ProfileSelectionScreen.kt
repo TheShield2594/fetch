@@ -362,7 +362,7 @@ fun ProfileSelectionScreen(
     val parentProfile = profiles.firstOrNull { it.isPrimary }
     val parentHasPin = parentProfile != null && profilePinEnabled[parentProfile.id] == true
     fun pinRejectedMessage(verify: PinVerifyResult): String = if (verify.retryAfterSeconds > 0) {
-        resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+        pinLockedMessage(resources, verify.retryAfterSeconds)
     } else {
         resources.getString(R.string.profile_pin_incorrect)
     }
@@ -466,8 +466,10 @@ fun ProfileSelectionScreen(
     }
     val screenHint = if (isManagementMode) {
         stringResource(R.string.profile_manage_hint)
-    } else {
+    } else if (viewModel.showHoldHint) {
         stringResource(R.string.profile_selection_hint)
+    } else {
+        null
     }
 
     if (onBackPress != null) {
@@ -664,7 +666,7 @@ fun ProfileSelectionScreen(
                                             selectProfile(activePinOverlay.profile.id)
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -686,7 +688,7 @@ fun ProfileSelectionScreen(
                                             )
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -711,7 +713,7 @@ fun ProfileSelectionScreen(
                                             )
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -733,7 +735,7 @@ fun ProfileSelectionScreen(
                                             activePinOverlay.openProfile?.let { selectProfile(it.id) }
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -756,7 +758,7 @@ fun ProfileSelectionScreen(
                                             profileToDelete = activePinOverlay.profile
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect)
                                             }
@@ -1325,7 +1327,7 @@ fun ProfileSelectionScreen(
                                             check.onVerified()
                                         } else {
                                             pinCheckError = if (verify.retryAfterSeconds > 0) {
-                                                resources.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                                pinLockedMessage(resources, verify.retryAfterSeconds)
                                             } else {
                                                 resources.getString(R.string.profile_pin_incorrect_for_profile, check.profile.name)
                                             }
@@ -1438,7 +1440,7 @@ private fun Modifier.profileArtworkScrim(imageScrim: Color): Modifier = drawWith
 private fun ProfileSelectionMainContent(
     screenTitle: String,
     screenSubtitle: String,
-    screenHint: String,
+    screenHint: String?,
     isManagementMode: Boolean,
     onToggleManagement: (() -> Unit)?,
     profiles: List<UserProfile>,
@@ -1519,11 +1521,13 @@ private fun ProfileSelectionMainContent(
                 Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
             }
 
-            Text(
-                text = screenHint,
-                color = FetchTheme.colors.TextTertiary.copy(alpha = 0.9f),
-                style = MaterialTheme.typography.titleSmall
-            )
+            if (screenHint != null) {
+                Text(
+                    text = screenHint,
+                    color = FetchTheme.colors.TextTertiary.copy(alpha = 0.9f),
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
         }
     }
 }
@@ -1838,10 +1842,16 @@ private fun ProfileCard(
                     style = FetchTheme.textStyles.badge
                 )
             } else if (isKids) {
+                // 14sp, not the 12sp chip size: it is read from the sofa to tell two profiles
+                // apart. Neutral rather than Info blue, a colour nothing else on this screen uses
+                // and one that read as a link or a notice.
                 Text(
                     text = stringResource(R.string.profile_selection_kids_badge).uppercase(badgeLocale),
-                    color = FetchTheme.colors.Info,
-                    style = FetchTheme.textStyles.badge
+                    color = FetchTheme.colors.TextPrimary,
+                    style = FetchTheme.textStyles.metadata.copy(
+                        fontWeight = FetchTheme.textStyles.badge.fontWeight,
+                        letterSpacing = FetchTheme.textStyles.badge.letterSpacing
+                    )
                 )
             }
         }
@@ -3427,18 +3437,21 @@ internal fun nextProfileColor(profiles: List<UserProfile>): String {
 
 @Composable
 private fun profileColorName(colorHex: String): String? {
-    val res = when (colorHex.uppercase()) {
-        "#E53935" -> R.string.cd_profile_color_crimson
-        "#1E88E5" -> R.string.cd_profile_color_ocean
-        "#8E24AA" -> R.string.cd_profile_color_violet
-        "#43A047" -> R.string.cd_profile_color_emerald
-        "#FFB300" -> R.string.cd_profile_color_amber
-        "#D81B60" -> R.string.cd_profile_color_rose
-        "#00ACC1" -> R.string.cd_profile_color_cyan
-        "#6D4C41" -> R.string.cd_profile_color_brown
-        else -> return null
+    // By position in the shared palette, so the name follows the colour, old shade or new.
+    val names = listOf(
+        R.string.cd_profile_color_crimson,
+        R.string.cd_profile_color_ocean,
+        R.string.cd_profile_color_violet,
+        R.string.cd_profile_color_emerald,
+        R.string.cd_profile_color_amber,
+        R.string.cd_profile_color_rose,
+        R.string.cd_profile_color_cyan,
+        R.string.cd_profile_color_brown
+    )
+    val index = PROFILE_AVATAR_COLORS.indexOfFirst {
+        it.equals(com.fetch.tv.domain.model.profileAvatarColor(colorHex), ignoreCase = true)
     }
-    return stringResource(res)
+    return stringResource(names.getOrNull(index) ?: return null)
 }
 
 // One row so it fits the editor's left column on a 960x540dp screen.

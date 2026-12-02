@@ -714,7 +714,7 @@ private val MaxVolume = com.fetch.desktop.player.embedded.EmbeddedMpv.MAX_VOLUME
 @Composable
 private fun LiveBadge(modifier: Modifier = Modifier) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
-        Box(Modifier.size(8.dp).background(Color(0xFFE53935), androidx.compose.foundation.shape.CircleShape))
+        Box(Modifier.size(8.dp).background(FetchPalette.Live, androidx.compose.foundation.shape.CircleShape))
         Text(tr("Live").uppercase(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }

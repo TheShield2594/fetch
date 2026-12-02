@@ -953,7 +953,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Nije bilo moguće spasiti PIN. Pokušaj ponovo.</string>
-    <string name="profile_pin_locked">Profil je zaključan. Pokušaj ponovo za %1$ds.</string>
     <string name="profile_pin_verify_error">Nije bilo moguće provjeriti PIN. Pokušaj ponovo.</string>
     <string name="profile_pin_incorrect">Netačan PIN. Pokušaj ponovo.</string>
 

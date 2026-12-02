@@ -70,7 +70,9 @@ beforeEach(() => {
   vi.mocked(api.getWatchHistory).mockResolvedValue([]);
   vi.mocked(api.getCheckin).mockResolvedValue({ checkin: null } as never);
   vi.mocked(api.getNowPlaying).mockResolvedValue({ sessions: [] } as never);
-  getTrending.mockResolvedValue({ metas: [] } as never);
+  // Something for the page to draw: in-progress shows are the Shelf's, so the
+  // lead is how these cases see that Discover rendered.
+  getTrending.mockImplementation(async (type) => ({ metas: type === "movie" ? [meta("Arrival")] : [] }) as never);
   vi.mocked(api.getCalendar).mockResolvedValue({ calendar: [] } as never);
   vi.mocked(api.getAiConfig).mockResolvedValue({ configured: false, lastGeneratedAt: null } as never);
   vi.mocked(api.getAiRecommendations).mockResolvedValue({ metas: [] } as never);
@@ -80,7 +82,7 @@ describe("Discover when the core load fails", () => {
   it("keeps cached sections on screen and shows a banner instead of replacing the page", async () => {
     // A first visit fills the cache.
     const first = render(discover());
-    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
     first.unmount();
 
     // Past the freshness window, so the return visit asks again (#976) —
@@ -95,7 +97,7 @@ describe("Discover when the core load fails", () => {
       await screen.findByText("Slow down — too many requests in a short time. Try again in a moment.")
     ).toBeInTheDocument();
     clock.mockRestore();
-    expect(screen.getAllByText("Severance")).not.toHaveLength(0);
+    expect(screen.getAllByText("Arrival")).not.toHaveLength(0);
     expect(screen.queryByText("Unable to connect to the API")).toBeNull();
   });
 
@@ -109,8 +111,18 @@ describe("Discover when the core load fails", () => {
 
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
     expect(screen.queryByText("Couldn't load Discover. Try again in a moment.")).toBeNull();
+  });
+});
+
+describe("Discover's trending rows", () => {
+  // The only trending film is the lead above the rows; "Nothing trending this
+  // week" under it would be untrue, so the row steps aside.
+  it("drops a row emptied by the lead rather than calling the week empty", async () => {
+    render(discover());
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
+    expect(screen.queryByText("Nothing trending this week")).toBeNull();
   });
 });
 
@@ -129,6 +141,7 @@ describe("Discover's lead", () => {
 
 describe("Discover's trending rail", () => {
   it("says an empty week is empty, not that it failed", async () => {
+    getTrending.mockResolvedValue({ metas: [] } as never);
     render(discover());
 
     expect(await screen.findByText("Nothing trending this week")).toBeInTheDocument();
@@ -146,14 +159,14 @@ describe("Discover's trending rail", () => {
 
     // The first comes back as the lead, the rest as the rail.
     expect(await screen.findByRole("button", { name: "Open details for Arrival" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "View details for Solaris" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Open details for Solaris" })).toBeInTheDocument();
   });
 
   it("drops the needs-a-key note once a load succeeds", async () => {
     getTrending.mockRejectedValueOnce(new ApiError("TMDB is not configured", 503, "tmdb_not_configured"));
     const { rerender } = render(discover());
 
-    expect(await screen.findByText("Trending needs a TMDB API key to fetch content.")).toBeInTheDocument();
+    expect(await screen.findByText("Whoever runs your Fetch can turn it on.")).toBeInTheDocument();
 
     // A key added in Settings; the next load of the rail succeeds.
     getTrending.mockResolvedValue({ metas: [meta("Arrival")] } as never);
@@ -161,7 +174,7 @@ describe("Discover's trending rail", () => {
     rerender(discover());
 
     expect(await screen.findByRole("button", { name: "Open details for Arrival" })).toBeInTheDocument();
-    expect(screen.queryByText("Trending needs a TMDB API key to fetch content.")).toBeNull();
+    expect(screen.queryByText("Whoever runs your Fetch can turn it on.")).toBeNull();
   });
 });
 
@@ -169,7 +182,7 @@ describe("Discover's trending rail", () => {
 describe("Discover on a return visit", () => {
   it("asks for nothing it read moments ago", async () => {
     const first = render(discover());
-    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
     await waitFor(() => expect(api.getAiConfig).toHaveBeenCalled());
     await waitFor(() => expect(api.getCalendar).toHaveBeenCalled());
     first.unmount();
@@ -187,7 +200,7 @@ describe("Discover on a return visit", () => {
     const before = mocks.map((fn) => fn.mock.calls.length);
 
     render(discover());
-    expect(await screen.findAllByText("Severance")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Arrival")).not.toHaveLength(0);
     expect(mocks.map((fn) => fn.mock.calls.length)).toEqual(before);
   });
 });

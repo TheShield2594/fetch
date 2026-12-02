@@ -1225,7 +1225,6 @@
     <string name="update_error_apk_missing">O ficheiro transferido está em falta</string>
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Não foi possível guardar o PIN. Tenta novamente.</string>
-    <string name="profile_pin_locked">O perfil está bloqueado. Tenta novamente em %1$ds.</string>
     <string name="profile_pin_verify_error">Não foi possível verificar o PIN. Tenta novamente.</string>
     <string name="profile_pin_incorrect">PIN incorreto. Tenta novamente.</string>
     <string name="profile_pin_current_required">Este perfil já possui um PIN. Introduz o PIN atual para o alterar.</string>

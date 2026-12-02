@@ -82,8 +82,12 @@ export function useFocusTrap<T extends HTMLElement>(active = true) {
       );
 
     if (!container.contains(document.activeElement)) {
+      // A dialog can name the control that should take focus first — its
+      // default action — with `data-autofocus`; otherwise the first in order,
+      // which in a dialog is usually Close, so Enter would dismiss it.
+      const preferred = container.querySelector<HTMLElement>("[data-autofocus]:not(:disabled)");
       const focusable = getFocusable();
-      (focusable[0] ?? container).focus();
+      (preferred ?? focusable[0] ?? container).focus();
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {

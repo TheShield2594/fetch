@@ -1,5 +1,7 @@
+import { userMessage } from "../../utils/userMessage";
 import { useState } from "react";
-import { AlertCircle, Check, Copy, Loader2, Merge } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, Check, Copy, Merge } from "lucide-react";
 import { api, type DuplicateWatchGroup } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
 
@@ -52,7 +54,7 @@ export function DuplicateWatchesSection({ profileName }: { profileName: string }
       setTruncated(res.truncated);
       setSelected(new Set(res.groups.map(groupKey)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not look for duplicates.");
+      setError(userMessage(err, "Could not look for duplicates."));
     } finally {
       setScanning(false);
     }
@@ -73,7 +75,7 @@ export function DuplicateWatchesSection({ profileName }: { profileName: string }
       setGroups(left);
       setSelected(new Set());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not merge the duplicates.");
+      setError(userMessage(err, "Could not merge the duplicates."));
     } finally {
       setMerging(false);
     }
@@ -103,7 +105,7 @@ export function DuplicateWatchesSection({ profileName }: { profileName: string }
       <button type="button" onClick={() => void scan()} disabled={scanning || merging} className="btn-secondary">
         {scanning ? (
           <>
-            <Loader2 size={16} className="animate-spin" /> Looking…
+            <DotSpinner size={16} /> Looking…
           </>
         ) : (
           <>

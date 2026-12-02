@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import {
-  Check, Film, Play, X,
-} from "lucide-react";
+import { Check, Film, Radio, X } from "lucide-react";
 import { Poster } from "../Poster";
 import { parseSizedTmdbImage, tmdbImageAtWidth } from "../../poster-widths";
 import { api, type CheckIn, markWatchStateStale, OfflineWriteQueuedError, type SearchResult, type TrendingMeta, type WatchEvent, type WatchProviders } from "../../api";
-import { WatchDateModal } from "./WatchDateModal";
+import { WatchDateModal } from "./LazyWatchDateModal";
 import { CheckInModal } from "./CheckInModal";
 import { ExternalRatings, StarRating } from "./RatingsSection";
 import { MdbListRatings, useMdbListRatings } from "./MdbListRatings";
@@ -288,7 +286,7 @@ export function DetailPanel({
       : { type: "episode" as const, imdbId: item.imdbId, seriesImdbId: item.imdbId, name: item.name, poster: item.poster ?? undefined, season, episode, runtime };
     const res = await api.startCheckin(payload);
     setActiveCheckin(res.checkin);
-    onShowToast(`Checked in to ${item.name}`, "info");
+    onShowToast(`Watching ${item.name} now`, "info");
   };
 
   const handleCheckout = async (logWatch: boolean) => {
@@ -386,7 +384,7 @@ export function DetailPanel({
   const openWatchModal = () => {
     if (!progressionReady) return;
     if (item.type === "movie" || !nextUp) {
-      setWatchTarget({ kind: "movie", imdbId: item.imdbId, releaseDate: item.releaseDate });
+      setWatchTarget({ kind: "movie", imdbId: item.imdbId, releaseDate: item.releaseDate, name: item.name });
     } else {
       setWatchTarget({ kind: "episode", seriesImdbId: item.imdbId, season: nextUp.season, episode: nextUp.episode });
     }
@@ -475,7 +473,7 @@ export function DetailPanel({
             * fetch for themselves: two copies of the lists control would be two
             * requests and two sets of state that disagree after the first tap.
             */}
-          <div className="flex flex-col gap-6 px-5 pb-10 sm:px-8 lg:mx-auto lg:grid lg:max-w-[86rem] lg:grid-cols-[13rem_minmax(0,1fr)_minmax(0,24rem)] lg:gap-x-10 lg:gap-y-0 lg:px-12 lg:pb-16 lg:pt-[14rem]">
+          <div className={`flex flex-col gap-6 px-5 pb-10 sm:px-8 lg:mx-auto lg:grid lg:max-w-[86rem] lg:grid-cols-[13rem_minmax(0,1fr)_minmax(0,24rem)] lg:gap-x-10 lg:gap-y-0 lg:px-12 lg:pb-16 ${heroArt ? "lg:pt-[14rem]" : "lg:pt-24"}`}>
           {/*
             * The hero.
             *
@@ -552,24 +550,26 @@ export function DetailPanel({
               {/* One line of facts, and the certification as a badge at the end
                   of it — see `buildMetaLine` for why that one leaves the run. */}
               {(factLine.length > 0 || item.certification || hasRating || item.status) && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] lg:mt-2.5 lg:text-[0.9375rem]" style={{ color: "var(--text-dim)" }}>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote lg:mt-2.5 lg:text-callout" style={{ color: "var(--text-dim)" }}>
                   {factLine.map((part, index) => (
                     <span key={part} className="flex items-center gap-2">
                       {index > 0 && <span aria-hidden="true" style={{ color: "var(--text-mute)" }}>·</span>}
                       {part}
                     </span>
                   ))}
-                  {/* The score keeps its colour — it is the one value in the
-                      row that is a judgement rather than a fact, and it is
-                      half of what the panel gets opened to check. It is named
-                      for where it comes from, as on the cards, not starred:
-                      stars are the profile's own rating. */}
+                  {/* The score stands out by weight, not colour: the panel
+                      keeps its colours to red for the one action and gold for
+                      the profile's own stars, and the warning colour here
+                      read as a problem with the film. It is named for where it
+                      comes from, as on the cards, not starred: stars are the
+                      profile's own rating. */}
                   {hasRating && (
                     <span
-                      className="inline-flex items-center gap-1 font-semibold text-warning"
+                      className="inline-flex items-center gap-1 font-semibold"
+                      style={{ color: "var(--text)" }}
                       title={ratingLabel(item.rating!)}
                     >
-                      <span className="text-[0.6875rem] font-bold tracking-[0.02em]">TMDB</span>
+                      <span className="text-2xs font-bold tracking-[0.02em]">TMDB</span>
                       <span>{formatRating(item.rating!)}</span>
                       <span className="font-normal" style={{ color: "var(--text-mute)" }}>
                         /{RATING_MAX}
@@ -599,7 +599,7 @@ export function DetailPanel({
                   person is not the same kind of fact as a year or a genre, and
                   it is the one line here that names someone. */}
               {director && (
-                <p className="mt-1 truncate text-[0.8125rem] lg:text-[0.9375rem]" style={{ color: "var(--text-mute)" }}>
+                <p className="mt-1 truncate text-footnote lg:text-callout" style={{ color: "var(--text-mute)" }}>
                   {item.type === "movie" ? "Directed by " : "Created by "}
                   <span style={{ color: "var(--text-dim)" }}>{director}</span>
                 </p>
@@ -628,17 +628,18 @@ export function DetailPanel({
                 type="button"
                 onClick={openWatchModal}
                 disabled={!progressionReady}
-                className="btn-primary h-[3.125rem] min-w-0 flex-1 rounded-2xl text-[1.0625rem]"
+                className="btn-primary h-[3.125rem] min-w-0 flex-1 rounded-2xl text-headline"
               >
-                <Play className="h-4 w-4 translate-x-[1px] fill-current" />
-                {/* Named only once the episode is known — see `progressionReady`.
-                    "Continue" alone is true while we are still finding out; a
-                    number would not be. */}
+                <Check className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.5} />
+                {/* One verb for one act, as on every card: the website marks
+                    things watched, it never plays them, so no play triangle.
+                    Named with the episode only once it is known (see
+                    `progressionReady`). */}
                 {item.type === "movie"
-                  ? "Log a watch"
+                  ? "Mark watched"
                   : nextUp
-                    ? `Continue · S${nextUp.season} E${nextUp.episode}`
-                    : "Continue"}
+                    ? `Mark S${nextUp.season} E${nextUp.episode} watched`
+                    : "Mark watched"}
               </button>
               <button
                 type="button"
@@ -647,13 +648,17 @@ export function DetailPanel({
                 // action does: the dialog this opens defaults to the next
                 // episode, which is not known until both have arrived.
                 disabled={checkinLoading || !!activeCheckin || !progressionReady}
-                // Named for what it does rather than for its glyph, and titled as
-                // well — it is a 50px square with no label under it.
-                aria-label={activeCheckin ? "Already checked in" : `Check in to ${item.name}`}
-                title={activeCheckin ? "Already checked in" : "Check in"}
-                className="btn-secondary h-[3.125rem] w-[3.125rem] flex-none rounded-2xl px-0"
+                // Said in words: a check here meant "check in" while every
+                // other check in the app means "mark watched".
+                aria-label={activeCheckin ? "Already watching something" : `Watching ${item.name} now`}
+                aria-describedby="watching-now-hint"
+                // What it does, for a pointer that hovers; the line under the
+                // row says the same for everyone else.
+                title="Pins it to the top of Discover until you stop. Mark watched when you finish."
+                className="btn-secondary h-[3.125rem] flex-none rounded-2xl px-4 text-callout"
               >
-                <Check className="h-[1.125rem] w-[1.125rem]" />
+                <Radio aria-hidden="true" className="h-4 w-4" />
+                Watching now
               </button>
               {/* Series only, and only once the dropped state is known — which
                   covers both "still loading" and "the bundle failed". Offering
@@ -664,6 +669,11 @@ export function DetailPanel({
             </div>
             {/* What is playing, when it is this title. Under the button that
                 started it rather than in a section of its own further down. */}
+            {!activeCheckin && (
+              <p id="watching-now-hint" className="mt-2 text-footnote lg:max-w-md" style={{ color: "var(--text-mute)" }}>
+                Watching now pins it to the top of Discover until you stop.
+              </p>
+            )}
             {activeCheckin && (
               <div className="mt-3 lg:max-w-md">
                 <CheckInBlock activeCheckin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} />
@@ -675,11 +685,14 @@ export function DetailPanel({
               The overview and the scores. Under the episode list on a phone
               (a show you are part-way through is opened for its next episode,
               not its premise); beside the title on a desktop. */}
-          <div className="order-3 space-y-6 empty:hidden lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-end">
+          {/* Sits on the backdrop's lower edge, level with the title, when
+              there is a backdrop; with none, there is no edge to sit on and
+              hanging it low left a hole above it, so it starts at the top. */}
+          <div className={`order-3 space-y-6 empty:hidden lg:col-start-3 lg:row-start-1 ${heroArt ? "lg:self-end" : "lg:self-start"}`}>
             {item.description && (
               <div>
                 <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Overview</h3>
-                <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>{item.description}</p>
+                <p className="text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>{item.description}</p>
               </div>
             )}
 
@@ -727,7 +740,6 @@ export function DetailPanel({
                   loading={sectionsLoading}
                   onError={(msg) => onShowToast(msg, "error")}
                   onToast={onShowToast}
-                  onWatchNow={activeCheckin || checkinLoading ? undefined : (season, episode) => handleCheckin(season, episode)}
                   onWatched={() => {
                     void api.getWatchHistory(50, 0, { imdbId: item.imdbId }).then(onHistoryChange).catch(() => undefined);
                   }}
@@ -752,8 +764,10 @@ export function DetailPanel({
             </div>
           </div>
 
-          {/* ─── Your tracking ─── the narrow column on a desktop. */}
-          <div className="contents lg:col-start-3 lg:row-start-3 lg:mt-12 lg:block lg:space-y-10">
+          {/* ─── Your tracking ─── the narrow column on a desktop, level with
+              the primary actions: filing a title belongs beside logging it,
+              not a screen below it with a hole in between. */}
+          <div className="contents lg:col-start-3 lg:row-span-2 lg:row-start-2 lg:mt-6 lg:block lg:space-y-10 lg:self-start">
             {/* Lists, your rating and tags as one block: three controls that
                 file the same title, where there used to be three sections
                 under a divider. */}
@@ -772,7 +786,7 @@ export function DetailPanel({
                 initialListIds={item.lists}
                 showToast={onShowToast}
               />
-              <StarRating imdbId={item.imdbId} type={item.type} onError={(msg) => onShowToast(msg, "error")} />
+              <StarRating imdbId={item.imdbId} type={item.type} subject={item.name} onToast={onShowToast} onError={(msg) => onShowToast(msg, "error")} />
               <TagsSection imdbId={item.imdbId} type={item.type} onError={(msg) => onShowToast(msg, "error")} />
             </section>
 
@@ -797,11 +811,6 @@ export function DetailPanel({
           target={watchTarget}
           seasons={seasons}
           onLog={handleLog}
-          onWatchNow={
-            activeCheckin || checkinLoading
-              ? undefined
-              : (episode) => handleCheckin(episode?.season, episode?.episode)
-          }
           loadReleaseDate={item.type === "series" ? loadReleaseDate : undefined}
           onClose={() => setWatchTarget(null)}
         />

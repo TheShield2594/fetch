@@ -1,5 +1,5 @@
 import { useEffect, useId } from "react";
-import { Bookmark, BookmarkCheck, Check, Info, X } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, CircleMinus, Info, X } from "lucide-react";
 import { useToast } from "../hooks/useToast";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useScrollLock } from "../hooks/useScrollLock";
@@ -28,6 +28,7 @@ export function CardActionSheet({
   watchedBusy,
   onMarkWatched,
   onOpen,
+  remove,
   onClose,
 }: {
   title: CardActionsTitle;
@@ -35,8 +36,15 @@ export function CardActionSheet({
   watchlist: { member: boolean; busy: boolean; label: string; onToggle: () => void } | null;
   watched: boolean;
   watchedBusy: boolean;
-  onMarkWatched: () => void;
+  /** Absent where there is nothing to mark (a show with no next episode known). */
+  onMarkWatched: (() => void) | undefined;
   onOpen: (() => void) | undefined;
+  /**
+   * Taking the title off a row without logging anything, such as Up next's
+   * Remove. On a phone it lives here rather than as a × on the card, a
+   * thumb's width from the card's ✓.
+   */
+  remove?: { label: string; onRemove: () => void } | undefined;
   onClose: () => void;
 }) {
   const { showToast } = useToast();
@@ -55,9 +63,10 @@ export function CardActionSheet({
   }, [sheetRef]);
 
   const row =
-    "flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 text-left text-[1.0625rem] transition-colors duration-fast hover:bg-[var(--surface)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+    "flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 text-left text-headline transition-colors duration-fast hover:bg-[var(--surface)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
   const icon = "h-[1.375rem] w-[1.375rem] flex-none";
-  const iconStyle = { color: "rgb(var(--accent-rgb))" } as const;
+  // Neutral, like the More sheet's: red is kept for go, focus and here.
+  const iconStyle = { color: "var(--text-dim)" } as const;
 
   return (
     // The scrim is the dialog's parent, as the watch dialog's is, rather than a
@@ -99,7 +108,7 @@ export function CardActionSheet({
             <p className="meta" style={{ color: "var(--text-mute)" }}>
               {kindWord(title.type)}
               {watched && " · Watched"}
-              {watchlist?.member && ` · On ${watchlist.label}`}
+              {watchlist?.member && ` · In ${watchlist.label}`}
             </p>
           </div>
           {/* On a phone too: a screen reader has no scrim to tap. */}
@@ -107,7 +116,7 @@ export function CardActionSheet({
             type="button"
             onClick={requestClose}
             aria-label="Close"
-            className="flex h-8 w-8 flex-none items-center justify-center rounded-full hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="tap-target flex h-8 w-8 flex-none items-center justify-center rounded-full hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             style={{ color: "var(--text-mute)" }}
           >
             <X aria-hidden="true" className="h-4 w-4" />
@@ -134,24 +143,39 @@ export function CardActionSheet({
                 </button>
               </li>
             )}
-            <li className="list-row" style={{ "--list-inset": "3.25rem" } as React.CSSProperties}>
-              <button
-                type="button"
-                onClick={onMarkWatched}
-                disabled={watchedBusy}
-                data-first-action=""
-                className={row}
-                style={{ color: "var(--text)" }}
-              >
-                <Check aria-hidden="true" className={icon} style={iconStyle} strokeWidth={2.5} />
-                {title.type === "movie" ? (watched ? "Mark watched again" : "Mark watched") : "Mark next episode watched"}
-              </button>
-            </li>
+            {onMarkWatched && (
+              <li className="list-row" style={{ "--list-inset": "3.25rem" } as React.CSSProperties}>
+                <button
+                  type="button"
+                  onClick={onMarkWatched}
+                  disabled={watchedBusy}
+                  data-first-action=""
+                  className={row}
+                  style={{ color: "var(--text)" }}
+                >
+                  <Check aria-hidden="true" className={icon} style={iconStyle} strokeWidth={2.5} />
+                  {title.type === "movie" ? (watched ? "Mark watched again" : "Mark watched") : "Mark next episode watched"}
+                </button>
+              </li>
+            )}
             {onOpen && (
               <li className="list-row" style={{ "--list-inset": "3.25rem" } as React.CSSProperties}>
                 <button type="button" onClick={onOpen} className={row} style={{ color: "var(--text)" }}>
                   <Info aria-hidden="true" className={icon} style={iconStyle} />
                   Open details
+                </button>
+              </li>
+            )}
+            {remove && (
+              <li className="list-row" style={{ "--list-inset": "3.25rem" } as React.CSSProperties}>
+                <button
+                  type="button"
+                  onClick={remove.onRemove}
+                  className={row}
+                  style={{ color: "var(--text)" }}
+                >
+                  <CircleMinus aria-hidden="true" className={icon} style={{ color: "var(--text-mute)" }} />
+                  {remove.label}
                 </button>
               </li>
             )}

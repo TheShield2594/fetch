@@ -1,12 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clearBootLanding } from "./utils/bootLanding";
-import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Search } from "lucide-react";
 import { api, inviteCodeFromPath, type Profile, runtimeConfig } from "./api";
 import { useCommandPalette } from "./hooks/useCommandPalette";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FetchLoader } from "./components/FetchLoader";
-import { InstallBanner } from "./components/InstallBanner";
+import { BrandMark } from "./components/BrandMark";
+import { CardFocusRing } from "./components/CardFocusRing";
+import { installCardShortcuts } from "./utils/cardShortcuts";
+import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { OfflineBanner } from "./components/OfflineBanner";
 import { PhoneSettingsButton } from "./components/PhoneSettingsButton";
@@ -54,6 +57,8 @@ const SHORTCUT_HINT = paletteShortcutHint();
 //
 // The loaders come from routePrefetch so a nav link can warm the very same chunk
 // on hover, before the click that renders it.
+// Shows only until the app is installed or the offer dismissed: off the cold start.
+const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
 const ProfileSwitcher = lazy(() => loadProfileSwitcher().then((m) => ({ default: m.ProfileSwitcher })));
 const SetupWizard = lazy(() => loadSetupWizard().then((m) => ({ default: m.SetupWizard })));
 // The signed-out front page: only strangers and signed-out friends load it.
@@ -356,9 +361,12 @@ function AppShell({
   // break the limit someone chose.
   useIdleLock(profile ? Boolean(profile.hasPin) : true, lockActiveProfile);
 
-  // Warm the chunks a tap can reach with no hover to warn us first. Runs on
-  // idle, so it queues behind Discover's own render and requests.
+  // Warm the title panel and ⌘K, which open with no hover to warn us first.
+  // Runs on idle, so it queues behind the page's own render and requests.
   useEffect(() => { schedulePrefetchOnIdle(); }, []);
+
+  // W, M and 1–5 on a focused card (utils/cardShortcuts).
+  useEffect(() => installCardShortcuts(), []);
 
   // Latches on first open and never unmounts after — see the lazy import above.
   const [paletteMounted, setPaletteMounted] = useState(paletteOpen);
@@ -379,9 +387,8 @@ function AppShell({
   // this effect took the focus straight back off the field; suspended, the
   // fallback committed first, this effect focused `<main>`, and the field then
   // mounted and won. Navigating to Search therefore sometimes landed you typing
-  // and sometimes didn't, with no rule a user could learn — and since
-  // `schedulePrefetchOnIdle` warms that chunk, the losing case was the common
-  // one. Yielding here makes the field win both ways, and needs no second
+  // and sometimes didn't, with no rule a user could learn — and a hover
+  // warms that chunk, so the losing case was the common one. Yielding here makes the field win both ways, and needs no second
   // per-route list to stay in sync with: any page that focuses its own content
   // gets the same deference.
   //
@@ -463,6 +470,8 @@ function AppShell({
       >
         Skip to main content
       </a>
+      {/* One focus ring for every card, travelling between them. */}
+      <CardFocusRing />
       {/*
        * Keyed on the profile, exactly as <Routes> below is, and for the same
        * reason — which only became a reason when the rail started holding data.
@@ -483,6 +492,8 @@ function AppShell({
         onPinnedChange={setSidebarPinned}
         profileMenu={(expanded) => <ProfileMenu variant="rail" expanded={expanded} />}
       />
+      {/* "?": the keyboard shortcuts. */}
+      <ShortcutsSheet />
       {paletteMounted && (
         <Suspense fallback={null}>
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
@@ -532,6 +543,15 @@ function AppShell({
               field at the top of the content, with a spacer in its place so the
               controls on the right sit still between routes. ⌘K still reaches
               the palette from anywhere. */}
+          {/* On a phone the rail and its wordmark are gone, so the mark sits
+              here: Fetch on every screen, and the way back to the Shelf. */}
+          <Link
+            to="/"
+            aria-label="Fetch, back to the Shelf"
+            className="tap-target -ml-0.5 flex flex-none rounded-[0.6rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
+          >
+            <BrandMark className="h-8 w-8" />
+          </Link>
           <div className="flex-1" aria-hidden={onSearchRoute ? "true" : undefined}>
             {!onSearchRoute && (
               <button
@@ -541,7 +561,7 @@ function AppShell({
                 // a screen reader doesn't read the glyph out as "command K".
                 aria-label="Search"
                 aria-keyshortcuts="Meta+K Control+K"
-                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-[0.8125rem] transition-colors hover:bg-[var(--surface-strong)] sm:flex"
+                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] sm:flex"
                 style={{ border: "0.5px solid var(--border)", color: "var(--text-mute)", background: "var(--surface)" }}
               >
                 <Search className="h-3.5 w-3.5 flex-none" />
@@ -586,7 +606,9 @@ function AppShell({
       >
         <div className="safe-pr mx-auto max-w-[1400px] [--gutter-r:1.25rem] sm:pl-6 sm:[--gutter-r:1.5rem]">
           <OfflineBanner />
-          <InstallBanner />
+          <Suspense fallback={null}>
+            <InstallBanner />
+          </Suspense>
           {/* Keyed on the pathname so the entrance replays once per navigation.
               The key also remounts the outgoing page, which `<Routes>` does on a
               route change anyway — this only extends it to a same-element route
@@ -620,9 +642,11 @@ function AppShell({
                       profile has on them. Pairing and the account's TVs are kept
                       from a kids profile as Settings is. */}
                   <Route path="/tv" element={<KidsGate title="TV" reason="Managing the TV is"><TvPage /></KidsGate>} />
-                  {/* Collections became Home folders, on the TV page beside Home
-                      rows. Old links and bookmarks land there. */}
-                  <Route path="/collections" element={<Navigate to="/tv?section=home-folders" replace />} />
+                  {/* Home folders live on the TV page beside Home rows. This is
+                      their short address. The old /collections one is retired:
+                      it opened TV folders while sounding like the "Collection"
+                      list, and now finds nothing rather than the wrong thing. */}
+                  <Route path="/home-folders" element={<Navigate to="/tv?section=home-folders" replace />} />
                   {/* One place to manage profiles: Settings → Profile. */}
                   <Route path="/profiles" element={<Navigate to="/settings?section=profile" replace />} />
                   {/* Signed in already: the sign-in card has nothing to do. */}

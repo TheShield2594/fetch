@@ -48,6 +48,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
@@ -1042,7 +1044,7 @@ open class MainActivity : ComponentActivity() {
                                 DrawerItem(
                                     route = Screen.Search.route,
                                     label = strNavSearch,
-                                    iconRes = R.raw.sidebar_search
+                                    icon = Icons.Default.Search
                                 )
                             )
                             add(
@@ -1056,7 +1058,7 @@ open class MainActivity : ComponentActivity() {
                                 DrawerItem(
                                     route = Screen.Library.route,
                                     label = strNavLibrary,
-                                    iconRes = R.raw.sidebar_library
+                                    icon = Icons.Default.VideoLibrary
                                 )
                             )
                             if (youTubeInSidebar) {
@@ -1081,7 +1083,7 @@ open class MainActivity : ComponentActivity() {
                                 DrawerItem(
                                     route = Screen.Settings.route,
                                     label = strNavSettings,
-                                    iconRes = R.raw.sidebar_settings
+                                    icon = Icons.Default.Settings
                                 )
                             )
                         }
@@ -1156,7 +1158,7 @@ open class MainActivity : ComponentActivity() {
                                 sidebarCollapsed = sidebarCollapsed,
                                 hideBuiltInHeaders = false,
                                 activeProfileName = activeProfile?.name ?: "",
-                                activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
+                                activeProfileColorHex = activeProfile?.avatarColorHex ?: com.fetch.tv.domain.model.PROFILE_AVATAR_COLORS[1],
                                 activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
                                 showProfileSelector = profiles.size > 1,
                                 kidsProfile = parentalRestrictions.isKidsProfile,

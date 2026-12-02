@@ -309,12 +309,13 @@ describe("DetailPanel actions", () => {
     vi.mocked(api.getSeasonEpisodes).mockResolvedValue({ episodes: [] });
   });
 
-  it("offers logging a watch and checking in once each", async () => {
+  it("offers marking watched and watching now once each, each in words", async () => {
     renderPanel({ detail: FULL_DETAIL });
 
     await screen.findByText("Donatas Banionis");
-    expect(screen.getAllByRole("button", { name: /log a watch/i })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: /check in/i })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^mark watched$/i })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /now$/i })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /now$/i })).toHaveTextContent("Watching now");
   });
 
   it("puts the episode list ahead of the overview on a series", async () => {
@@ -337,9 +338,9 @@ describe("DetailPanel actions", () => {
     renderPanel({ item: SERIES, history: [EPISODE_WATCH], detail: SEASONS_DETAIL });
 
     // Season 1 is finished, so the next one up is the start of season 2.
-    await user.click(await screen.findByRole("button", { name: "Continue · S2 E1" }));
+    await user.click(await screen.findByRole("button", { name: "Mark S2 E1 watched" }));
 
-    const season = screen.getByLabelText("Season") as HTMLSelectElement;
+    const season = (await screen.findByLabelText("Season")) as HTMLSelectElement;
     const episode = screen.getByLabelText("Episode") as HTMLSelectElement;
     expect(season.value).toBe("2");
     expect(within(season).getAllByRole("option").map((o) => o.textContent)).toEqual(["Season 1", "Season 2"]);
@@ -366,7 +367,7 @@ describe("DetailPanel actions", () => {
     const getWatchedEpisodes = vi.mocked(api.getWatchedEpisodes);
     renderPanel({ item: SERIES, history: [EPISODE_WATCH], detail: SEASONS_DETAIL });
 
-    await user.click(await screen.findByRole("button", { name: "Continue · S2 E1" }));
+    await user.click(await screen.findByRole("button", { name: "Mark S2 E1 watched" }));
     await waitFor(() => expect(getWatchedEpisodes).toHaveBeenCalled());
     const reads = getWatchedEpisodes.mock.calls.length;
     getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 2, episode: 1 }] } as never);
@@ -429,7 +430,7 @@ describe("DetailPanel list membership", () => {
     expect(add.className).not.toMatch(/accent|btn-primary/);
     expect(add.querySelector("svg.lucide-bookmark")).not.toBeNull();
     // Red is the panel's one primary action, and only that.
-    expect(screen.getByRole("button", { name: /Log a watch/ })).toHaveClass("btn-primary");
+    expect(screen.getByRole("button", { name: /^Mark watched$/ })).toHaveClass("btn-primary");
   });
 
   it("shows the Watchlist as a check-and-× chip, like any list, when the title is on it", async () => {

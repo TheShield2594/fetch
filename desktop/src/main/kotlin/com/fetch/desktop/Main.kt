@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
@@ -130,7 +131,9 @@ private fun initialWindowState(saved: SavedWindow): WindowState {
     val position = saved.positionOn(screens, size)
     return WindowState(
         placement = if (saved.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
-        position = position?.let { (x, y) -> WindowPosition(x.dp, y.dp) } ?: WindowPosition.PlatformDefault,
+        // Centred when there's no saved place: the platform's default offset pushed a window sized
+        // to a 1280×720 screen 48px off its bottom edge, taking the first-run buttons with it.
+        position = position?.let { (x, y) -> WindowPosition(x.dp, y.dp) } ?: WindowPosition(Alignment.Center),
         size = DpSize(size.first.dp, size.second.dp)
     )
 }

@@ -1,6 +1,8 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useId, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { Link } from "react-router";
-import { AlertCircle, Loader2, Pencil, Plus, Users } from "lucide-react";
+import { AlertCircle, Pencil, Plus, Users } from "lucide-react";
 import { api, notifyServiceWorkerToInvalidateApiCache, runtimeConfig, type Profile } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
 import { useToast } from "../../hooks/useToast";
@@ -88,7 +90,7 @@ export function ProfileSettings() {
         const { profiles: fetched } = await api.getProfiles();
         setProfiles(fetched);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load profiles");
+        setError(userMessage(err, "Failed to load profiles"));
       } finally {
         setLoading(false);
       }
@@ -168,7 +170,7 @@ export function ProfileSettings() {
 
       {loading ? (
         <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-          <Loader2 size={16} className="animate-spin" /> Loading profiles…
+          <DotSpinner size={16} /> Loading profiles…
         </div>
       ) : error ? (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>

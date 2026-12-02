@@ -276,12 +276,16 @@ private fun Hint(text: String) = Text(text, color = FetchPalette.TextMuted, font
 @Composable
 private fun InviteStep(onAnswer: (FirstRunPath) -> Unit) {
     val yesFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { yesFocus.requestFocus() } }
+    // Asked again when the window itself gains focus: a window that opens behind another (or
+    // before the system hands it the keyboard) otherwise starts with nothing focused, and the
+    // first key press does nothing.
+    val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) { if (windowFocused) runCatching { yesFocus.requestFocus() } }
     Row(horizontalArrangement = Arrangement.spacedBy(64.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 FetchMark(size = 64.dp)
-                FetchWordmark(height = 32.dp)
+                FetchWordmark(height = com.fetch.tv.ui.brand.Wordmark.TITLE_HEIGHT_DP.dp)
             }
             Spacer(Modifier.height(12.dp))
             StepIntro(

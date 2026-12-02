@@ -1,7 +1,8 @@
+import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DotNumber } from "../components/DotNumber";
 import { Link } from "react-router";
-import { Award, BarChart3, Film, Flame, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { Award, BarChart3, Film, Flame } from "lucide-react";
 import { api, type DetailedWatchStats, type SearchResult, type WatchStats, type YearInReviewStats } from "../api";
 import { useCachedState } from "../hooks/useCachedState";
 import { allFresh } from "../utils/dataCache";
@@ -16,6 +17,7 @@ import { PosterGrid } from "../components/PosterGrid";
 import { kindWord, metaRun, PosterCard } from "../components/PosterCard";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { formatMinutes } from "./history-groups";
+import { mergeGenreCounts } from "../utils/genres";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -25,25 +27,25 @@ const MONTH_NAMES = [
 type Milestone = { label: string; threshold: number; icon: typeof Film };
 
 const MOVIE_MILESTONES: Milestone[] = [
-  { label: "10 Movies", threshold: 10, icon: Film },
-  { label: "50 Movies", threshold: 50, icon: Film },
-  { label: "100 Movies", threshold: 100, icon: Film },
-  { label: "250 Movies", threshold: 250, icon: Film },
-  { label: "500 Movies", threshold: 500, icon: Film },
+  { label: "10 films", threshold: 10, icon: Film },
+  { label: "50 films", threshold: 50, icon: Film },
+  { label: "100 films", threshold: 100, icon: Film },
+  { label: "250 films", threshold: 250, icon: Film },
+  { label: "500 films", threshold: 500, icon: Film },
 ];
 
 const EPISODE_MILESTONES: Milestone[] = [
-  { label: "100 Episodes", threshold: 100, icon: BarChart3 },
-  { label: "500 Episodes", threshold: 500, icon: BarChart3 },
-  { label: "1,000 Episodes", threshold: 1000, icon: BarChart3 },
-  { label: "2,500 Episodes", threshold: 2500, icon: BarChart3 },
+  { label: "100 episodes", threshold: 100, icon: BarChart3 },
+  { label: "500 episodes", threshold: 500, icon: BarChart3 },
+  { label: "1,000 episodes", threshold: 1000, icon: BarChart3 },
+  { label: "2,500 episodes", threshold: 2500, icon: BarChart3 },
 ];
 
 const STREAK_MILESTONES: Milestone[] = [
-  { label: "3-Day Streak", threshold: 3, icon: Flame },
-  { label: "7-Day Streak", threshold: 7, icon: Flame },
-  { label: "30-Day Streak", threshold: 30, icon: Flame },
-  { label: "100-Day Streak", threshold: 100, icon: Flame },
+  { label: "3-day streak", threshold: 3, icon: Flame },
+  { label: "7-day streak", threshold: 7, icon: Flame },
+  { label: "30-day streak", threshold: 30, icon: Flame },
+  { label: "100-day streak", threshold: 100, icon: Flame },
 ];
 
 function nextMilestone(milestones: Milestone[], value: number) {
@@ -71,6 +73,12 @@ const toSearchResult = (item: { imdbId: string; type: string; name: string | nul
 });
 
 /** The library, narrowed to a genre — where every genre on this page leads. */
+/** A film or a show with an IMDb id, not something logged alongside one. */
+const isReviewedTitle = (item: { imdbId: string; type: string; name: string | null }): boolean =>
+  item.imdbId.startsWith("tt") &&
+  (item.type === "movie" || item.type === "series") &&
+  !/\btrailer\b|\bteaser\b/i.test(item.name ?? "");
+
 const genreHref = (genre: string): string => `/?genre=${encodeURIComponent(genre)}`;
 /** History, opened at a month — where every month on this page leads. */
 const monthHref = (month: string): string => `/history?month=${month}`;
@@ -124,7 +132,7 @@ export function StatsPage() {
       setRefreshError(null);
     } catch (err) {
       if (signal?.aborted) return;
-      const message = err instanceof Error ? err.message : "Failed to load stats";
+      const message = userMessage(err, "Failed to load stats");
       // A refresh that fails over figures already on screen (from the cache, or
       // an earlier load) says so above them rather than replacing the page:
       // the last answer is still good (#1133).
@@ -168,7 +176,7 @@ export function StatsPage() {
     api.getYearInReview(year)
       .then((data) => { if (!cancelled) { setYearReview(data); setYearError(null); } })
       .catch((err) => {
-        if (!cancelled) setYearError({ year, message: err instanceof Error ? err.message : "Failed to load year in review" });
+        if (!cancelled) setYearError({ year, message: userMessage(err, `Couldn't load your ${year} summary.`) });
       });
     return () => { cancelled = true; };
   }, [year, yearReload]);
@@ -222,7 +230,7 @@ export function StatsPage() {
 
   if (error) {
     return (
-      <PageFrame width="reading" className="space-y-6">
+      <PageFrame className="space-y-6">
         {header}
         <SectionError
           variant="page"
@@ -239,7 +247,7 @@ export function StatsPage() {
 
   if (loading) {
     return (
-      <PageFrame width="reading" className="space-y-6">
+      <PageFrame className="space-y-6">
         {header}
         <div className="skeleton h-10 w-2/3 rounded-xl" />
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
@@ -266,7 +274,7 @@ export function StatsPage() {
    */
   if (stats && stats.totalMovies === 0 && stats.totalEpisodes === 0) {
     return (
-      <PageFrame width="reading" className="space-y-6">
+      <PageFrame className="space-y-6">
         {header}
         {refreshBanner}
         <EmptyState
@@ -281,20 +289,28 @@ export function StatsPage() {
     );
   }
 
-  const momComparison = (() => {
-    // Two months is the minimum a month-on-month comparison has anything to
-    // say about, and having both of these is that same condition.
+  // The month in progress, said as what it is. Comparing it with the whole of
+  // last month put a red "−12 vs last month" on the first of every month, for
+  // a month that had barely begun; a comparison waits until both are over.
+  const thisMonth = (() => {
     const current = detailed?.monthly.at(-1);
-    const previous = detailed?.monthly.at(-2);
-    if (!current || !previous) return null;
-    const currentTotal = current.movies + current.episodes;
-    const previousTotal = previous.movies + previous.episodes;
-    const diff = currentTotal - previousTotal;
-    const percent = previousTotal > 0 ? Math.round((diff / previousTotal) * 100) : null;
-    return { diff, percent };
+    if (!current) return null;
+    const now = new Date();
+    const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    if (current.month !== key) return null;
+    return current.movies + current.episodes;
   })();
 
-  const maxGenreCount = detailed?.genreDistribution[0]?.count ?? 1;
+  // One taxonomy: a show's "Sci-Fi & Fantasy" counts towards "Science
+  // Fiction" and "Fantasy", as a film's would.
+  const genres = mergeGenreCounts(detailed?.genreDistribution ?? []);
+  const yearGenres = mergeGenreCounts(review?.topGenres ?? []);
+  // A real title, reviewed: a film or show with an IMDb id. A trailer logged
+  // as a watch is neither, and topped the list on its parent film's score.
+  const bestReviewed = (detailed?.topRated ?? []).filter(isReviewedTitle);
+  const yearTopRated = (review?.topRated ?? []).filter(isReviewedTitle);
+
+  const maxGenreCount = genres[0]?.count ?? 1;
   const mostWatched = review?.mostWatched ?? [];
   const yearIsEmpty = review !== null && review.totalMovies === 0 && review.totalEpisodes === 0;
   const busiestMonth =
@@ -303,7 +319,7 @@ export function StatsPage() {
       : null;
 
   return (
-    <PageFrame width="reading" className="space-y-10">
+    <PageFrame className="space-y-10">
       {/* ── The year, first ─────────────────────────────────────────────
           The page is a record of a year of watching, so it opens on the year
           and on the picker that changes it. That picker used to sit beside the
@@ -318,7 +334,7 @@ export function StatsPage() {
             aria-label="Year in review: year"
             value={year}
             onChange={(e) => setYear(Number(e.target.value))}
-            className="rounded-lg px-3 py-1.5 text-sm"
+            className="rounded-lg py-1.5 pl-3 pr-8 text-sm"
           >
             {yearOptions.map((y) => (
               <option key={y} value={y}>{y}</option>
@@ -343,7 +359,9 @@ export function StatsPage() {
         <div>
           <h2 id="stats-year" className={KICKER} style={{ color: "var(--text-mute)" }}>{year} in review</h2>
           {reviewError ? (
-            <p role="alert" className="mt-2 text-sm text-danger">{reviewError}</p>
+            <div className="mt-2">
+              <SectionError message={reviewError} onRetry={() => setYearReload((n) => n + 1)} />
+            </div>
           ) : !review ? (
             <div className="skeleton mt-3 h-10 w-2/3 rounded-xl" />
           ) : yearIsEmpty ? (
@@ -354,19 +372,19 @@ export function StatsPage() {
             <>
               {/* Said as a sentence, in the page's largest type, rather than
                   boxed into four tiles: these are one fact about one year. */}
-              <p className="mt-2 text-balance text-[1.75rem] font-bold leading-tight tracking-[-0.02em] sm:text-[2.25rem]" style={{ color: "var(--text)" }}>
+              <p className="mt-2 text-balance text-title1 font-bold leading-tight tracking-[-0.02em] sm:text-large-title" style={{ color: "var(--text)" }}>
                 {[
                   review.totalMovies > 0 ? plural(review.totalMovies, "film", "films") : null,
                   review.totalEpisodes > 0 ? plural(review.totalEpisodes, "episode", "episodes") : null,
                 ].filter(Boolean).join(" and ")}
                 .
               </p>
-              <p className="mt-1.5 text-[0.9375rem]" style={{ color: "var(--text-dim)" }}>
+              <p className="mt-1.5 text-callout" style={{ color: "var(--text-dim)" }}>
                 {review.totalRuntimeMinutes > 0 && <>About {formatMinutes(review.totalRuntimeMinutes)} of watching. </>}
                 {busiestMonth?.name && (
                   <>
                     Busiest in{" "}
-                    <Link to={monthHref(busiestMonth.key)} className="font-medium text-accent-text underline-offset-2 hover:underline">
+                    <Link to={monthHref(busiestMonth.key)} className="tap-target font-medium text-accent-text underline-offset-2 hover:underline">
                       {busiestMonth.name}
                     </Link>
                     , with {review.busiestMonthCount.toLocaleString()} watched.
@@ -401,11 +419,11 @@ export function StatsPage() {
           </div>
         )}
 
-        {review && review.topRated.length > 0 && (
+        {yearTopRated.length > 0 && (
           <div>
             <h3 className={`mb-3 ${KICKER}`} style={{ color: "var(--text-dim)" }}>Your top rated</h3>
             <PosterGrid density="compact">
-              {review.topRated.map((item) => (
+              {yearTopRated.map((item) => (
                 <PosterCard
                   key={`${item.type}:${item.imdbId}`}
                   poster={item.poster}
@@ -421,16 +439,16 @@ export function StatsPage() {
           </div>
         )}
 
-        {review && review.topGenres.length > 0 && (
+        {yearGenres.length > 0 && (
           <div>
             <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-dim)" }}>Genres this year</h3>
             <ul className="flex flex-wrap gap-2">
-              {review.topGenres.map((g) => (
+              {yearGenres.map((g) => (
                 <li key={g.genre}>
                   <Link
                     to={genreHref(g.genre)}
                     aria-label={`${g.genre}, ${g.count} watched this year. Show ${g.genre} in your library`}
-                    className="inline-block rounded-full px-3 py-1.5 text-xs transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+                    className="inline-block rounded-full px-3 py-1.5 text-xs transition-colors hover:bg-[var(--surface)] [@media(pointer:coarse)]:py-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
                     style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text)" }}
                   >
                     {g.genre} <span style={{ color: "var(--text-mute)" }}>{g.count}</span>
@@ -447,27 +465,9 @@ export function StatsPage() {
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-monthly">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h2 id="stats-monthly" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Last 12 months</h2>
-            {momComparison && (
-              <span
-                className={`flex items-center gap-1 text-xs font-medium ${
-                  momComparison.diff > 0
-                    ? "text-success"
-                    : momComparison.diff < 0
-                      ? "text-danger"
-                      : ""
-                }`}
-                style={momComparison.diff === 0 ? { color: "var(--text-dim)" } : undefined}
-              >
-                {momComparison.diff > 0 ? (
-                  <TrendingUp className="h-3.5 w-3.5" />
-                ) : momComparison.diff < 0 ? (
-                  <TrendingDown className="h-3.5 w-3.5" />
-                ) : (
-                  <Minus className="h-3.5 w-3.5" />
-                )}
-                {momComparison.diff > 0 ? "+" : ""}
-                {momComparison.diff}
-                {momComparison.percent !== null ? ` (${momComparison.diff > 0 ? "+" : ""}${momComparison.percent}%)` : ""} vs last month
+            {thisMonth !== null && (
+              <span className="text-xs font-medium" style={{ color: "var(--text-dim)" }}>
+                {plural(thisMonth, "watch", "watches")} so far this month
               </span>
             )}
           </div>
@@ -476,23 +476,23 @@ export function StatsPage() {
       )}
 
       {/* ── Genres, all time ── */}
-      {detailed && detailed.genreDistribution.length > 0 && (
+      {genres.length > 0 && (
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-genres">
-          <h2 id="stats-genres" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>Genres</h2>
+          <h2 id="stats-genres" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>Genres, all time</h2>
           <ul>
-            {detailed.genreDistribution.map((g) => (
+            {genres.map((g) => (
               <li key={g.genre}>
                 {/* The whole row is the link: the name, the bar and the count
                     are one thing to click, and it opens the library on it. */}
                 <Link
                   to={genreHref(g.genre)}
                   aria-label={`${g.genre}, ${g.count} watched. Show ${g.genre} in your library`}
-                  className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 [@media(pointer:coarse)]:min-h-11 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <span className="w-28 shrink-0 truncate text-sm group-hover:text-accent-text" style={{ color: "var(--text)" }}>{g.genre}</span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
                     <span
-                      className="block h-full rounded-full bg-accent-500/80 transition-[width] duration-slow"
+                      className="block h-full rounded-full bg-chart-film transition-[width] duration-slow"
                       style={{ width: `${(g.count / maxGenreCount) * 100}%` }}
                     />
                   </span>
@@ -505,7 +505,7 @@ export function StatsPage() {
       )}
 
       {/* ── Highest rated among what was watched ── */}
-      {detailed && detailed.topRated.length > 0 && (
+      {bestReviewed.length > 0 && (
         <section aria-labelledby="stats-top-rated">
           <h2 id="stats-top-rated" className={`mb-1 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
             Best reviewed
@@ -514,7 +514,7 @@ export function StatsPage() {
             Of everything you have watched, by TMDB score.
           </p>
           <PosterGrid density="compact">
-            {detailed.topRated.map((item) => (
+            {bestReviewed.map((item) => (
               <PosterCard
                 key={`${item.type}:${item.imdbId}`}
                 poster={item.poster}
@@ -550,9 +550,9 @@ export function StatsPage() {
                 {/* The number in the wordmark's dots, the unit in type: the
                     figure is what the screen is for, and "days" is a word. */}
                 <dd className="flex min-w-0 items-end gap-2 leading-none" style={{ color: "var(--text)" }}>
-                  <DotNumber value={figure.value.toLocaleString()} className="text-[1.75rem]" />
+                  <DotNumber value={figure.value.toLocaleString()} className="text-title1" />
                   {figure.unit && (
-                    <span className="text-[0.9375rem] font-semibold" style={{ color: "var(--text-dim)" }}>
+                    <span className="text-callout font-semibold" style={{ color: "var(--text-dim)" }}>
                       {figure.value === 1 ? figure.unit[0] : figure.unit[1]}
                     </span>
                   )}
@@ -614,10 +614,30 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
     );
   };
 
+  // Each band says what it counts and how tall its tallest bar is, so the two
+  // scales are read as two small charts rather than as one where a 6-film bar
+  // seems to outweigh a 12-episode one.
+  const scaleLabel = (what: string, max: number) => (
+    <span className="block text-2xs leading-tight" style={{ color: "var(--text-mute)" }}>
+      <span className="font-semibold" style={{ color: "var(--text-dim)" }}>{what}</span>
+      <br />
+      top <span className="num">{max}</span>
+    </span>
+  );
+
   return (
     <div>
-      <div className="-mx-1 overflow-x-auto px-1 pb-1">
-        <ol className="flex min-w-[21rem] gap-1 sm:gap-1.5" aria-label="Films and episodes watched in each of the last 12 months">
+      <div className="flex">
+        {/* The bands' own labels, level with each band (pt-4, then 104px;
+            then the 32px between bands, then 56px), outside the scroll so a
+            phone keeps them while the months slide. Read by sight; each
+            month's link already says both counts in words. */}
+        <div aria-hidden="true" className="w-14 flex-none pr-1 pt-4">
+          <div className="h-[104px]">{scaleLabel("Episodes", episodeMax)}</div>
+          <div className="mt-8 h-[56px]">{scaleLabel("Films", filmMax)}</div>
+        </div>
+      <div className="-mx-1 min-w-0 flex-1 overflow-x-auto px-1 pb-1">
+        <ol className="flex min-w-[18rem] gap-0.5 sm:gap-1.5" aria-label="Films and episodes watched in each of the last 12 months">
           {monthly.map((m) => {
             const date = new Date(m.month + "-15");
             const full = date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -629,11 +649,11 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
                   title={`${full} — open in History`}
                   className="group flex flex-col items-center gap-1 rounded-lg px-0.5 pb-1 pt-4 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
-                  {band(m.episodes, episodeMax, "bg-plum-500/70 group-hover:bg-plum-500", "h-[104px]")}
+                  {band(m.episodes, episodeMax, "bg-chart-episode", "h-[104px]")}
                   {/* The films' band, under a hairline: a second axis, not a
                       continuation of the first. */}
                   <span className="mt-4 block w-full border-t pt-4" style={{ borderColor: "var(--border)" }}>
-                    {band(m.movies, filmMax, "bg-accent-500/70 group-hover:bg-accent-500", "h-[56px]")}
+                    {band(m.movies, filmMax, "bg-chart-film", "h-[56px]")}
                   </span>
                   <span className="meta-row" style={{ color: "var(--text-mute)" }}>
                     {date.toLocaleDateString(undefined, { month: "short" })}
@@ -644,14 +664,15 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
           })}
         </ol>
       </div>
+      </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "var(--text-dim)" }}>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-plum-500/70" /> Episodes
+          <span className="h-2.5 w-2.5 rounded-sm bg-chart-episode" /> Episodes
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-accent-500/70" /> Films
+          <span className="h-2.5 w-2.5 rounded-sm bg-chart-film" /> Films
         </span>
-        <span style={{ color: "var(--text-mute)" }}>Each on its own scale. Pick a month to see it in History.</span>
+        <span style={{ color: "var(--text-mute)" }}>Each band has its own scale. Pick a month to see it in History.</span>
       </div>
     </div>
   );
@@ -672,9 +693,12 @@ function MilestoneBadges({
     { value: longestStreak, milestones: STREAK_MILESTONES },
   ];
 
-  const earned = groups.flatMap(({ value, milestones }) =>
-    milestones.filter((m) => value >= m.threshold)
-  );
+  // The highest reached in each kind, not every step on the way: "100 films"
+  // says "10" and "50" already, and eleven chips read as a badge dump.
+  const earned = groups.flatMap(({ value, milestones }) => {
+    const reached = milestones.filter((m) => value >= m.threshold);
+    return reached.length > 0 ? [reached[reached.length - 1]!] : [];
+  });
   const upcoming = groups
     .map(({ value, milestones }) => {
       const next = nextMilestone(milestones, value);
@@ -687,22 +711,25 @@ function MilestoneBadges({
   return (
     <section className="glass-panel rounded-2xl p-5" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
       <h2 className={`mb-4 flex items-center gap-2 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
-        <Award className="h-5 w-5 text-warning" /> Milestones
+        <Award className="h-5 w-5" style={{ color: "var(--text-dim)" }} /> Milestones
       </h2>
       {earned.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {earned.map((m) => (
             <span
               key={m.label}
-              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-warning"
-              style={{ border: "1px solid rgba(245,158,11,0.3)", background: "rgba(245,158,11,0.1)" }}
+              // Earned reads brighter than what is still to come, in the
+              // page's own neutrals: the warning colour said something was
+              // wrong with a thing that went right.
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"
+              style={{ border: "1px solid var(--border-strong)", background: "var(--surface-strong)", color: "var(--text)" }}
             >
               <m.icon className="h-3.5 w-3.5" /> {m.label}
             </span>
           ))}
         </div>
       ) : (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>No badges earned yet — keep watching!</p>
+        <p className="text-sm" style={{ color: "var(--text-dim)" }}>None reached yet. The next ones are below.</p>
       )}
       {upcoming.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -710,9 +737,12 @@ function MilestoneBadges({
             <span
               key={m.label}
               className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
-              style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text-dim)" }}
+              style={{ border: "1px dashed var(--border-strong)", color: "var(--text-dim)" }}
             >
-              <m.icon className="h-3.5 w-3.5" /> {m.label} ({m.value}/{m.threshold})
+              <m.icon className="h-3.5 w-3.5" /> {m.label}{" "}
+              <span style={{ color: "var(--text-mute)" }}>
+                {m.value.toLocaleString()} of {m.threshold.toLocaleString()}
+              </span>
             </span>
           ))}
         </div>

@@ -1,4 +1,4 @@
-import { Check, Heart, Undo2, X } from "lucide-react";
+import { Check, Info, Undo2, X } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 export type ToastAction = { label: string; onAction: () => void };
@@ -97,7 +97,7 @@ function ToastContainer({
       // 34px of inset on a notched phone, so a flat 5rem put the toast, and the
       // Undo button in it, underneath the nav where it could not be tapped.
       // Same expression as UpdatePrompt, which sits in the same band.
-      className="fixed bottom-6 right-6 z-[100] flex flex-col gap-3 sm:bottom-6 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-sm:right-4"
+      className="toast-stack fixed bottom-6 right-6 z-[100] flex flex-col gap-3 sm:bottom-6 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-sm:right-4"
       // Holding the pointer over the stack — or tabbing into it — stops the
       // clock on every toast in it. Reaching for Undo or the close button was
       // otherwise a race against a timer that could pull the button out from
@@ -156,9 +156,9 @@ function ToastRegion({
           // take a second Undo click during the animation.
           className={`glass-surface ${toast.exiting ? "toast-exit pointer-events-none" : "toast-enter"} flex items-center gap-3 rounded-xl border px-5 py-3.5 shadow-e2 ${
             toast.type === "success"
-              ? "border-emerald-500/30"
+              ? "border-success/30"
               : toast.type === "error"
-                ? "border-rose-500/30"
+                ? "border-danger/30"
                 : "border-accent-500/30"
           }`}
           style={{ borderLeftWidth: "4px", background: "var(--bg-1)" }}
@@ -168,7 +168,9 @@ function ToastRegion({
           ) : toast.type === "error" ? (
             <X aria-hidden="true" className="h-5 w-5 flex-none text-danger" />
           ) : (
-            <Heart aria-hidden="true" className="h-5 w-5 flex-none text-accent-text" />
+            // A neutral mark: info toasts carry removals and undos too, and a
+            // heart read as "favourited" on "Removed from Watchlist".
+            <Info aria-hidden="true" className="h-5 w-5 flex-none" style={{ color: "var(--text-dim)" }} />
           )}
           <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
             {toast.message}
@@ -389,6 +391,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       />
     </ToastContext.Provider>
   );
+}
+
+/** The toast, or null outside a provider: for a component that only toasts as a bonus. */
+export function useOptionalToast() {
+  return useContext(ToastContext);
 }
 
 export function useToast() {

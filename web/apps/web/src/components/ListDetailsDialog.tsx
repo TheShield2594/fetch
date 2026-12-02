@@ -1,3 +1,4 @@
+import { userMessage } from "../utils/userMessage";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -66,7 +67,7 @@ export function ListDetailsDialog({
       await onSubmit({ name: trimmed, description: description.trim() });
       requestClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save the list");
+      setError(userMessage(err, "Couldn't save the list"));
       setSaving(false);
     }
   };
@@ -135,7 +136,7 @@ export function ListDetailsDialog({
             </p>
           </div>
           {error && (
-            <p role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-danger">{error}</p>
+            <p role="alert" className="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>
           )}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={requestClose} className="btn-secondary">Cancel</button>

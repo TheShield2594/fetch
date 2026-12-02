@@ -1,7 +1,9 @@
+import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Loader2, Check, AlertCircle, Shield } from "lucide-react";
+import { Check, AlertCircle, Shield } from "lucide-react";
 import { SelectField } from "../SelectField";
 import { useAccount } from "../../hooks/useAccount";
 import { LoadErrorBanner } from "../LoadErrorBanner";
@@ -93,7 +95,7 @@ export function PreferencesSettings() {
       setSpoilerProtection(updated.spoilerProtection);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save preferences");
+      setError(userMessage(err, "Failed to save preferences"));
       // Nothing local to roll back to — the inputs already show the attempted
       // value, and the loader below re-reads the server's on the next mount.
     } finally {
@@ -106,7 +108,7 @@ export function PreferencesSettings() {
   }
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Loader2 size={16} className="animate-spin" /> Loading preferences…</div>;
+    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Loading preferences…</div>;
   }
 
   return (
@@ -118,7 +120,7 @@ export function PreferencesSettings() {
 
       {/* Language */}
       <div>
-        <label htmlFor="pref-language" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Metadata Language</label>
+        <label htmlFor="pref-language" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Metadata language</label>
         <SelectField
           id="pref-language"
           value={language}
@@ -143,7 +145,7 @@ export function PreferencesSettings() {
 
       {/* Region */}
       <div>
-        <label htmlFor="pref-region" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Streaming Region</label>
+        <label htmlFor="pref-region" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Streaming region</label>
         <SelectField
           id="pref-region"
           value={region}
@@ -179,7 +181,7 @@ export function PreferencesSettings() {
         />
         <div>
           <span className="text-sm font-medium flex items-center gap-2" style={{ color: "var(--text)" }}>
-            <Shield size={14} className="text-plum-500" />
+            <Shield size={14} className="text-[var(--text-mute)]" />
             Spoiler Protection
           </span>
           <p className="mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
@@ -195,7 +197,7 @@ export function PreferencesSettings() {
         {error ? (
           <span className="flex items-center gap-2 text-danger"><AlertCircle size={14} /> {error}</span>
         ) : saving ? (
-          <><Loader2 size={14} className="animate-spin" /> Saving…</>
+          <><DotSpinner size={14} /> Saving…</>
         ) : saved ? (
           <span className="flex items-center gap-2" style={{ color: "var(--status-ok)" }}><Check size={14} /> Saved</span>
         ) : (

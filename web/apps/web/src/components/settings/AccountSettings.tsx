@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
-import { AlertCircle, AlertTriangle, Check, Loader2, LogOut, Pencil, Trash2 } from "lucide-react";
+import { DotSpinner } from "../DotSpinner";
+import { AlertCircle, AlertTriangle, Check, LogOut, Pencil, Trash2 } from "lucide-react";
 import { api, ApiError } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { ConfirmReview } from "../ConfirmReview";
@@ -72,7 +73,7 @@ function UsernameForm({ current, onDone, onCancel }: { current: string; onDone: 
       {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={saving || !password || normalized === current} className="btn-primary btn-sm">
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save username
+          {saving ? <DotSpinner size={14} /> : <Check size={14} />} Save username
         </button>
         <button type="button" onClick={onCancel} disabled={saving} className="btn-secondary btn-sm">Cancel</button>
       </div>
@@ -138,12 +139,13 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
         autoComplete="new-password"
         error={errors.confirm}
       />
-      <label className="flex items-start gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      {/* The whole label is the target, and under a finger at least 44px. */}
+      <label className="flex cursor-pointer items-start gap-2 text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-1" style={{ color: "var(--text-dim)" }}>
         <input
           type="checkbox"
           checked={signOutTvs}
           onChange={(e) => setSignOutTvs(e.target.checked)}
-          className="mt-0.5"
+          className="mt-0.5 h-4 w-4 flex-none"
         />
         <span>
           Also sign out every TV. Your other browsers are always signed out; a TV keeps its own sign-in unless you choose
@@ -157,7 +159,7 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
         <p role="status" className="flex items-center gap-2 text-sm text-success"><Check size={16} /> {done}</p>
       )}
       <button type="submit" disabled={saving || !current || !next || !confirm} className="btn-secondary">
-        {saving ? <Loader2 size={16} className="animate-spin" /> : null} Change password
+        {saving ? <DotSpinner size={16} /> : null} Change password
       </button>
     </form>
   );

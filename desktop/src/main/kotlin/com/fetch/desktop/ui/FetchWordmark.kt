@@ -28,7 +28,7 @@ import org.jetbrains.skia.Image as SkiaImage
  */
 @Composable
 fun FetchWordmark(height: Dp, modifier: Modifier = Modifier, color: Color = FetchPalette.TextPrimary) {
-    val (dots, width) = remember { DotMatrix.layout("FETCH") }
+    val (dots, width) = remember { DotMatrix.layout(com.fetch.tv.ui.brand.Wordmark.TEXT) }
     Canvas(
         modifier
             .height(height)
@@ -50,5 +50,5 @@ fun FetchMark(size: Dp, modifier: Modifier = Modifier) {
             BitmapPainter(SkiaImage.makeFromEncoded(stream.readBytes()).toComposeImageBitmap())
         }
     } ?: return
-    Image(painter, contentDescription = null, modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.23f)))
+    Image(painter, contentDescription = null, modifier = modifier.size(size).clip(RoundedCornerShape(percent = com.fetch.tv.ui.brand.Wordmark.MARK_CORNER_PERCENT)))
 }

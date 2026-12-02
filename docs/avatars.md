@@ -1,7 +1,7 @@
 # Bundled profile avatars
 
-The 40 avatars in `app/src/main/assets/avatars/` (copied to
-`web/apps/web/public/avatars/` for the web panel) are original artwork made for
+The 40 avatars in `app/src/main/assets/avatars/` (resized to 64 and 128px
+in `web/apps/web/public/avatars/` for the web panel) are original artwork made for
 Fetch with [Higgsfield](https://higgsfield.ai). Their ids, names, categories and
 background colours are listed in `BundledAvatars.kt` and `builtinAvatars.ts`.
 
@@ -28,12 +28,12 @@ subject sits inside that circle with some room around it.
    avatar's background colour from `BundledAvatars.kt`.
 2. **Cut out** the background with Higgsfield's background remover, and save the
    PNG as `<id>.png` (the part after `fetch:`).
-3. **Size and export** to the app's assets, then copy to the web panel. The
+3. **Size and export** to the app's assets, then write the web panel's sizes. The
    script needs NumPy and Pillow (`python3 -m pip install numpy pillow`).
 
    ```bash
    python3 scripts/avatars/prepare_avatars.py <folder of cut-outs> app/src/main/assets/avatars
-   cp app/src/main/assets/avatars/*.webp web/apps/web/public/avatars/
+   python3 scripts/avatars/web_sizes.py app/src/main/assets/avatars web/apps/web/public/avatars
    ```
 
 A new avatar also needs an entry in `BundledAvatars.kt`, `builtinAvatars.ts` and

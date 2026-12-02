@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { userMessage } from "../utils/userMessage";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useHorizontalScroll } from "../components/carousel-utils";
+import { ScrollArrows } from "../components/ScrollArrows";
 import { Link, useSearchParams } from "react-router";
+import { ChevronRight, Search } from "lucide-react";
+import { canonicalGenres, canonicalGenreSet } from "../utils/genres";
+import { useRovingRow } from "../hooks/useRovingRow";
 import {
   api,
   ApiError,
@@ -26,14 +32,13 @@ import { SegmentedControl, type SegmentedOption } from "../components/SegmentedC
 import { SelectField } from "../components/SelectField";
 import { SECTION_TITLE } from "../components/typography";
 import { EmptyState } from "../components/EmptyState";
-import { ShelfStarter } from "../components/ShelfStarter";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { FinishSetupCard } from "../components/setup/FinishSetupCard";
 import { useCachedState } from "../hooks/useCachedState";
 import { allFresh, invalidate } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { useMarkNextEpisode } from "../hooks/useMarkNextEpisode";
-import { WatchDateModal } from "../components/media-detail/WatchDateModal";
+import { WatchDateModal } from "../components/media-detail/LazyWatchDateModal";
 import type { WatchWhen } from "../components/media-detail/detailPanelUtils";
 import { loadEpisodeAirDate, loadMovieReleaseDate } from "../utils/releaseDates";
 import { loadErrorMessage } from "../utils/loadError";
@@ -46,8 +51,10 @@ import {
   metaWithoutKind,
   ratingKey,
   shelfEntryFromPlayback,
+  parseTime,
+  planUpNext,
+  foldForMatch,
   shelfEntryFromSeriesProgress,
-  shelfSummary,
   sortShelf,
   SHELF_FILTERS,
   SHELF_SORTS,
@@ -59,6 +66,9 @@ import {
 import { PosterGrid } from "../components/PosterGrid";
 import { useWindowedGrid } from "../hooks/useWindowedGrid";
 import { PosterCard, PosterCardSkeleton } from "../components/PosterCard";
+
+// Only an empty shelf draws it, so it stays off the cold start.
+const ShelfStarter = lazy(() => import("../components/ShelfStarter").then((m) => ({ default: m.ShelfStarter })));
 
 /*
  * The Shelf.
@@ -286,7 +296,7 @@ function WatchlistHero({ entry, actions, onOpen }: { entry: ShelfEntry; actions:
   return (
     <>
       <ShelfHero
-        kicker="From your watchlist"
+        kicker="From your Watchlist"
         kickerId="shelf-hero"
         title={entry.title}
         art={entry.item?.background ?? entry.art}
@@ -294,7 +304,7 @@ function WatchlistHero({ entry, actions, onOpen }: { entry: ShelfEntry; actions:
         meta={entry.meta}
         action={{
           text: "Mark watched",
-          label: film ? `Mark ${entry.title} watched` : `Mark the next episode of ${entry.title} watched`,
+          label: film ? `Mark watched: ${entry.title}` : `Mark watched: the next episode of ${entry.title}`,
           onClick: quick.markWatched,
           busy: quick.marking,
           icon: "check",
@@ -337,9 +347,8 @@ export function ShelfPage() {
 
   const [loading, setLoading] = useState(!itemsMeta.hadCachedValue);
   const [error, setError] = useState<string | null>(null);
-  // Whether there is a real answer on screen — from this load or the cache. The
-  // summary line counts what is on the shelf, and before a load has succeeded
-  // "0 titles" is not a count, it is a guess.
+  // Whether there is a real answer on screen — from this load or the cache.
+  // Before a load has succeeded, an empty shelf is not an answer, it is a guess.
   const [loaded, setLoaded] = useState(itemsMeta.hadCachedValue);
   const [playbackBusyId, setPlaybackBusyId] = useState<string | null>(null);
   const loadAbortRef = useRef<AbortController | null>(null);
@@ -437,10 +446,7 @@ export function ShelfPage() {
 
   // The same mark, toast and Undo as Discover's pick-up strip: the mark and
   // one progress read, two requests in all.
-  const { markNext, isMarking, markDialog } = useMarkNextEpisode(refreshProgress, {
-    canCheckIn: !checkin,
-    onCheckedIn: setCheckin,
-  });
+  const { markNext, isMarking, markDialog } = useMarkNextEpisode(refreshProgress);
 
   useEffect(() => {
     if (sort !== "rating" || ratings !== null) return;
@@ -538,16 +544,25 @@ export function ShelfPage() {
     () => new Set([...continueWatching, ...inProgress].map((entry) => entry.key)),
     [continueWatching, inProgress]
   );
+  // The Library's title filter: a word or two to find one poster among a few
+  // hundred. Local to the grid, so Up next stays as it is above it.
+  const [titleQuery, setTitleQuery] = useState("");
+  const titleNeedle = foldForMatch(titleQuery.trim());
   const rest = useMemo(() => {
     let ofKind = applyShelfFilter(shelf, filter);
+    if (titleNeedle) ofKind = ofKind.filter((entry) => foldForMatch(entry.title).includes(titleNeedle));
     // A genre or a list is a question about the whole library, so it is
     // answered from the whole library: the row pinned above is hidden while it
     // is on (it comes from feeds that carry neither), and a title that would
     // have been up there is counted here instead of nowhere.
     if (listParam) ofKind = ofKind.filter((entry) => entry.lists.includes(listParam));
     if (genre) {
-      const wanted = genre.toLowerCase();
-      ofKind = ofKind.filter((entry) => entry.item?.genres.some((g) => g.toLowerCase() === wanted));
+      // In the one taxonomy (utils/genres): Stats' "Science Fiction" finds a
+      // show TMDB files under "Sci-Fi & Fantasy".
+      const wanted = new Set(canonicalGenres(genre).map((g) => g.toLowerCase()));
+      ofKind = ofKind.filter((entry) =>
+        canonicalGenreSet(entry.item?.genres ?? []).some((g) => wanted.has(g.toLowerCase())),
+      );
     }
     // The hero's watchlist pick stays in the grid as well: it is a suggestion
     // drawn from the library, not something pinned out of it, and a title
@@ -555,7 +570,7 @@ export function ShelfPage() {
     // grid and into the band under the pointer.
     const unpinned = narrowed ? ofKind : ofKind.filter((entry) => !inProgressKeys.has(entry.key));
     return sortShelf(unpinned, sort, ratings ?? undefined);
-  }, [shelf, filter, genre, listParam, narrowed, inProgressKeys, sort, ratings]);
+  }, [shelf, filter, titleNeedle, genre, listParam, narrowed, inProgressKeys, sort, ratings]);
 
   // The ruler for a part-watched title, for a narrowed library, which keeps
   // those in the grid. Unnarrowed they are pinned above and never reach it.
@@ -601,6 +616,11 @@ export function ShelfPage() {
   // cost is the DOM nodes rather than the fetch: past a few hundred titles only
   // the rows near the viewport are drawn.
   const windowed = useWindowedGrid(rest.length);
+  // One Tab stop for the whole grid, as Up next is one: the arrow keys move
+  // across and down it, and a card's actions are its keys or a click. Four
+  // stops a title (the card and three hidden quick actions) was 48 presses
+  // to get past twelve.
+  useRovingRow(windowed.gridRef, rest.length > 0);
   const visibleRest = rest.slice(windowed.start, windowed.end);
 
   /* ── Actions ── */
@@ -691,7 +711,7 @@ export function ShelfPage() {
    */
   const finishPlayback = async (p: PlaybackProgress, title: string, when: WatchWhen) => {
     setPlaybackBusyId(p.id);
-    const label = p.season != null && p.episode != null ? `S${p.season}:E${p.episode} of ${title}` : title;
+    const label = p.season != null && p.episode != null ? `S${p.season} E${p.episode} of ${title}` : title;
     try {
       try {
         await api.logWatch({
@@ -725,7 +745,7 @@ export function ShelfPage() {
         p.type === "episode" ? refreshProgress() : undefined,
       ]);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to mark as watched", "error");
+      showToast(userMessage(err, "Failed to mark as watched"), "error");
     } finally {
       setPlaybackBusyId(null);
     }
@@ -772,33 +792,36 @@ export function ShelfPage() {
               // list joins in come from the row that was just removed.
               .then((res) => setPlayback((prev) => [{ ...res.playback, name: p.name, poster: p.poster }, ...prev]))
               .catch((err: unknown) =>
-                showToast(err instanceof Error ? err.message : "Couldn't put it back", "error")
+                showToast(userMessage(err, "Couldn't put it back"), "error")
               );
           },
         },
       });
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to remove it", "error");
+      showToast(userMessage(err, "Failed to remove it"), "error");
     } finally {
       setPlaybackBusyId(null);
     }
   };
 
-  const upNext: UpNextItem[] = narrowed
+  const candidates: UpNextItem[] = narrowed
     ? []
     : [
         ...visibleContinue.map((entry): UpNextItem => {
           const p = entry.playback!;
           const what =
-            p.season != null && p.episode != null ? `S${p.season}:E${p.episode} of ${entry.title}` : entry.title;
+            p.season != null && p.episode != null ? `S${p.season} E${p.episode} of ${entry.title}` : entry.title;
           return {
             // By the resume point, not the entry key: one show can be paused
-            // on two episodes, which share `series:<id>`.
+            // on two episodes, which share `series:<id>` (`planUpNext` keeps
+            // the newer of the two).
             key: p.id,
             entry,
+            touchedAt: parseTime(p.pausedAt),
             action: {
               icon: "check",
-              label: `Mark ${what} watched`,
+              // Starts with the words on the button (SC 2.5.3).
+              label: `Mark watched: ${what}`,
               onClick: () => setFinishing({ p, title: entry.title }),
               busy: playbackBusyId === p.id,
             },
@@ -811,10 +834,11 @@ export function ShelfPage() {
           return {
             key: entry.key,
             entry,
+            touchedAt: parseTime(series?.lastWatchedAt),
             action: series
               ? {
-                  icon: "play",
-                  label: `Mark S${series.nextSeason}:E${series.nextEpisode} of ${entry.title} watched`,
+                  icon: "check",
+                  label: `Mark watched: S${series.nextSeason} E${series.nextEpisode} of ${entry.title}`,
                   onClick: () => markNext(series),
                   busy: isMarking(series.imdbId),
                 }
@@ -822,7 +846,34 @@ export function ShelfPage() {
           };
         }),
       ];
-  const [leadItem, ...railItems] = upNext;
+  // Tonight's: one card per title, newest first, the first dozen on show.
+  // What has sat untouched for two months is under "Paused" instead.
+  const plan = planUpNext(candidates);
+  const [leadItem, ...railItems] = plan.shown;
+  const [seeAll, setSeeAll] = useState(false);
+  const railShown = seeAll ? [...railItems, ...plan.more] : railItems;
+  // The rail is one Tab stop; ← → move along it (hooks/useRovingRow).
+  const railRef = useRef<HTMLDivElement | null>(null);
+  useRovingRow(railRef, railShown.length > 0);
+  // The same previous/next pair Discover's rows have, for a mouse that has no
+  // sideways wheel. One element, two hooks: the roving focus and the arrows.
+  const railScroll = useHorizontalScroll();
+  const { ref: railScrollRef } = railScroll;
+  const setRail = useCallback((el: HTMLDivElement | null) => {
+    railRef.current = el;
+    railScrollRef(el);
+  }, [railScrollRef]);
+
+  // The hero slides in (`card-advance`) when the lead *changes*: the one
+  // finished, the next moving up. The first one the page draws is already
+  // fading in with the content, and sliding it too only held back the
+  // largest thing on screen.
+  const heroKey = leadItem?.key ?? watchlistPick?.key ?? null;
+  const [firstHeroKey, setFirstHeroKey] = useState<string | null>(heroKey);
+  useEffect(() => {
+    if (firstHeroKey === null && heroKey !== null) setFirstHeroKey(heroKey);
+  }, [firstHeroKey, heroKey]);
+  const heroAdvance = (key: string) => (firstHeroKey !== null && key !== firstHeroKey ? "card-advance" : "");
 
   const setParam = (name: string, value: string | null) =>
     setSearchParams(
@@ -835,10 +886,11 @@ export function ShelfPage() {
       { replace: true }
     );
 
-  const summary = shelfSummary(
-    everything,
-    lastEvent ? `Last watched ${timeAgo(lastEvent.watchedAt)}` : null
-  );
+  // Only when anything last moved. It used to lead with "426 titles · 2
+  // kinds": a total of the Library and what is in progress together, which
+  // never matched the Library's own count below it, and "kinds" is the
+  // schema's word. The Library header says how many it holds.
+  const summary = lastEvent ? `Last watched ${timeAgo(lastEvent.watchedAt)}` : null;
 
   /*
    * A failed load with nothing to show is a failure, not an empty shelf.
@@ -874,7 +926,7 @@ export function ShelfPage() {
     <PageFrame>
       <PageHeader
         title="Shelf"
-        summary={loaded && !failedEmpty ? <p className="truncate">{summary}</p> : undefined}
+        summary={loaded && !failedEmpty && summary ? <p className="truncate">{summary}</p> : undefined}
       />
 
       {error && !failedEmpty && <LoadErrorBanner message={error} onRetry={() => void load()} />}
@@ -912,6 +964,7 @@ export function ShelfPage() {
         // Artwork first: this week's trending titles, each one tap from the
         // watchlist. Without a TMDB key there is none to show, and the plain
         // empty state says what to do instead.
+        <Suspense fallback={<ShelfSkeleton />}>
         <ShelfStarter
           onDone={() => {
             setStarterHeld(false);
@@ -949,6 +1002,7 @@ export function ShelfPage() {
             </p>
           }
         />
+        </Suspense>
       ) : loading && shelf.length === 0 && inProgress.length === 0 && continueWatching.length === 0 ? (
         <ShelfSkeleton />
       ) : (
@@ -970,7 +1024,7 @@ export function ShelfPage() {
                * thing moves up, it slides into the place rather than the band
                * being redrawn under you.
                */}
-              <div key={leadItem.key} className="card-advance">
+              <div key={leadItem.key} className={heroAdvance(leadItem.key)}>
                 <ShelfHero
                   kicker="Up next"
                   kickerId="shelf-up-next"
@@ -995,26 +1049,70 @@ export function ShelfPage() {
                 />
               </div>
               {/* The rail bleeds to the screen edge on a phone (the negative
-                  margin) so its last card doesn't stop a gutter short. */}
-              {railItems.length > 0 && (
+                  margin) so its last card doesn't stop a gutter short. From
+                  `sm` it keeps a few pixels of room each side, so a card's
+                  corners aren't flush on the scroller's clip edge. */}
+              {railShown.length > 0 && (
                 <div
+                  ref={setRail}
                   role="list"
                   aria-label="More to pick up"
-                  className="scrollbar-hide -mx-5 mt-3 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0"
+                  className="scrollbar-hide -mx-5 mt-1.5 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 py-1.5 sm:-mx-2 sm:scroll-px-2 sm:px-2"
                 >
-                  {railItems.map((item, index) => (
+                  {railShown.map((item, index) => (
                     <div role="listitem" key={item.key} className="flex-none">
                       <UpNextCard item={item} lead={false} eager={index < 3} onOpen={() => openEntry(item.entry)} />
                     </div>
                   ))}
                 </div>
               )}
+              {(plan.more.length > 0 || railShown.length > 0) && (
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  {plan.more.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setSeeAll((open) => !open)}
+                      aria-expanded={seeAll}
+                      className="inline-flex items-center rounded-full px-1 text-sm font-medium text-accent-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11"
+                    >
+                      {seeAll ? "Show fewer" : `See all ${plan.shown.length + plan.more.length}`}
+                    </button>
+                  ) : <span />}
+                  {railShown.length > 0 && (
+                    <ScrollArrows
+                      canScrollLeft={railScroll.canScrollLeft}
+                      canScrollRight={railScroll.canScrollRight}
+                      onScroll={railScroll.scroll}
+                      subject="Up next"
+                    />
+                  )}
+                </div>
+              )}
             </section>
+          )}
+
+          {/* Shows and films nobody has touched in two months: still one tap
+              from picking up, but not tonight's, so they wait folded away. */}
+          {plan.paused.length > 0 && (
+            <details className="group">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden" style={{ color: "var(--text-dim)" }}>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 transition-transform duration-fast group-open:rotate-90" />
+                Paused <span className="num" style={{ color: "var(--text-mute)" }}>{plan.paused.length}</span>
+              </summary>
+              <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>Nothing watched in two months.</p>
+              <div role="list" aria-label="Paused" className="mt-3 flex flex-wrap gap-3">
+                {plan.paused.map((item) => (
+                  <div role="listitem" key={item.key} className="flex-none">
+                    <UpNextCard item={item} lead={false} eager={false} onOpen={() => openEntry(item.entry)} />
+                  </div>
+                ))}
+              </div>
+            </details>
           )}
 
           {/* Nothing in progress: the hero leads with the next best thing. */}
           {!leadItem && watchlistPick && (
-            <section aria-labelledby="shelf-hero" key={watchlistPick.key} className="card-advance">
+            <section aria-labelledby="shelf-hero" key={watchlistPick.key} className={heroAdvance(watchlistPick.key)}>
               <WatchlistHero
                 entry={watchlistPick}
                 actions={cardActions(watchlistPick)!}
@@ -1062,7 +1160,30 @@ export function ShelfPage() {
               </h2>
               {/* Real controls where a label used to look like one: "31 ·
                   Recently added" read as a sort and wasn't. */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="relative block">
+                  <span className="sr-only">Filter the library by title</span>
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
+                    style={{ color: "var(--text-mute)" }}
+                  />
+                  <input
+                    type="search"
+                    value={titleQuery}
+                    onChange={(e) => setTitleQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && titleQuery) {
+                        e.stopPropagation();
+                        setTitleQuery("");
+                      }
+                    }}
+                    placeholder="Filter by title"
+                    autoComplete="off"
+                    className="field-control w-[11rem] rounded-full py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11"
+                    style={{ border: "1px solid var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
+                  />
+                </label>
                 {lists.length > 1 && (
                   <SelectField
                     aria-label="Show one list"
@@ -1123,7 +1244,17 @@ export function ShelfPage() {
             )}
 
             {rest.length === 0 ? (
-              genre ? (
+              titleNeedle ? (
+                <p role="status" className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
+                  Nothing in the library called “{titleQuery.trim()}”.{" "}
+                  <Link
+                    to={`/search?q=${encodeURIComponent(titleQuery.trim())}`}
+                    className="font-medium text-accent-text underline-offset-2 hover:underline"
+                  >
+                    Search for it
+                  </Link>
+                </p>
+              ) :               genre ? (
                 <p className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
                   Nothing on the shelf in {genre}.{" "}
                   <Link
@@ -1183,7 +1314,7 @@ export function ShelfPage() {
                   airDate: undefined,
                   name: finishing.title,
                 }
-              : { kind: "movie", imdbId: finishing.p.imdbId, releaseDate: undefined }
+              : { kind: "movie", imdbId: finishing.p.imdbId, releaseDate: undefined, name: finishing.title }
           }
           onLog={(when) => finishPlayback(finishing.p, finishing.title, when)}
           loadReleaseDate={loadPlaybackReleaseDate}

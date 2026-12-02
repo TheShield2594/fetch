@@ -91,7 +91,7 @@ describe("CardQuickActions", () => {
     await user.click(screen.getByRole("button", { name: "Mark the next episode of The Long Shore watched" }));
 
     await waitFor(() => expect(api.markNextEpisodeWatched).toHaveBeenCalledWith("tt9"));
-    expect(await screen.findByText("Marked S1:E1 of The Long Shore")).toBeInTheDocument();
+    expect(await screen.findByText("Marked S1 E1 of The Long Shore")).toBeInTheDocument();
     expect(onWatched).toHaveBeenCalled();
   });
 
@@ -149,7 +149,7 @@ describe("CardQuickActions", () => {
   it("opens the sheet on a long touch, and the tap that ends it does not also open the title", async () => {
     vi.useFakeTimers();
     const onOpen = renderCard(config());
-    const card = screen.getByRole("button", { name: "View details for The Long Shore" });
+    const card = screen.getByRole("button", { name: "Open details for The Long Shore" });
 
     fireEvent.pointerDown(card, { pointerType: "touch", clientX: 10, clientY: 10 });
     act(() => {
@@ -169,7 +169,7 @@ describe("CardQuickActions", () => {
   it("treats a touch that moves as a scroll, not a press", () => {
     vi.useFakeTimers();
     renderCard(config());
-    const card = screen.getByRole("button", { name: "View details for The Long Shore" });
+    const card = screen.getByRole("button", { name: "Open details for The Long Shore" });
 
     fireEvent.pointerDown(card, { pointerType: "touch", clientX: 10, clientY: 10 });
     fireEvent.pointerMove(card, { pointerType: "touch", clientX: 10, clientY: 60 });
@@ -183,7 +183,7 @@ describe("CardQuickActions", () => {
   it("leaves a mouse's press alone: it has hover and a right-click of its own", () => {
     vi.useFakeTimers();
     const onOpen = renderCard(config());
-    const card = screen.getByRole("button", { name: "View details for The Long Shore" });
+    const card = screen.getByRole("button", { name: "Open details for The Long Shore" });
 
     fireEvent.pointerDown(card, { pointerType: "mouse" });
     act(() => {

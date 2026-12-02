@@ -77,9 +77,9 @@ fun Sidebar(
             .hoverable(interaction)
             .background(
                 if (expanded) {
-                    Brush.horizontalGradient(listOf(Color(0xF20B0B0C), Color(0xE60B0B0C)))
+                    Brush.horizontalGradient(listOf(FetchPalette.Background.copy(alpha = 0.95f), FetchPalette.Background.copy(alpha = 0.9f)))
                 } else {
-                    Brush.horizontalGradient(listOf(Color(0xCC0B0B0C), Color(0x660B0B0C)))
+                    Brush.horizontalGradient(listOf(FetchPalette.Background.copy(alpha = 0.8f), FetchPalette.Background.copy(alpha = 0.4f)))
                 }
             )
     ) {
@@ -92,7 +92,7 @@ fun Sidebar(
                 modifier = Modifier.height(36.dp).padding(start = 8.dp)
             ) {
                 FetchMark(size = 36.dp)
-                if (expanded) FetchWordmark(height = 14.dp)
+                if (expanded) FetchWordmark(height = com.fetch.tv.ui.brand.Wordmark.RAIL_HEIGHT_DP.dp)
             }
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),

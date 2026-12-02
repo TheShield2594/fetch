@@ -1,9 +1,9 @@
 import { Check } from "lucide-react";
-import { BUILTIN_AVATARS, avatarImageUrl, PROFILE_COLORS } from "../../utils/builtinAvatars";
+import { BUILTIN_AVATARS, avatarImageSources, PROFILE_COLORS } from "../../utils/builtinAvatars";
 
 export type AvatarChoice = { avatarColorHex: string | null; avatarId: string | null };
 
-const LEGEND = "text-xs font-semibold uppercase tracking-[0.04em]";
+const LEGEND = "text-xs font-semibold";
 
 /**
  * A profile's picture and colour: the 40 illustrated avatars the TV ships, or
@@ -50,7 +50,7 @@ export function AvatarPicker({
                   boxShadow: selected ? "0 0 0 2px var(--bg-1), 0 0 0 4px var(--text)" : undefined,
                 }}
               >
-                <img src={avatarImageUrl(avatar.id)} alt="" className="h-[78%] w-[78%] object-contain" loading="lazy" />
+                <img {...avatarImageSources(avatar.id)} alt="" className="h-[78%] w-[78%] object-contain" loading="lazy" />
               </button>
             );
           })}

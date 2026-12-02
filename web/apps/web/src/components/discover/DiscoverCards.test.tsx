@@ -12,7 +12,7 @@ describe("DiscoveryCard", () => {
 
     expect(container.querySelector('[role="button"]')).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: "View details for Arrival" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open details for Arrival" }));
     expect(onSelect).toHaveBeenCalledWith({ id: "tt1", name: "Arrival" });
   });
 

@@ -65,7 +65,7 @@ internal fun InviteStep(yesFocus: FocusRequester, onAnswer: (FirstRunPath) -> Un
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FetchMark(size = StepColumnGap)
-                FetchWordmark(size = 32.dp)
+                FetchWordmark(height = com.fetch.tv.ui.brand.Wordmark.TITLE_HEIGHT_DP.dp)
             }
             Spacer(Modifier.height(FetchTheme.spacing.md))
             StepIntro(

@@ -1,3 +1,4 @@
+import { DotSpinner } from "./DotSpinner";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, ListPlus, Plus } from "lucide-react";
 import type { CatalogList } from "../api";
@@ -159,7 +160,7 @@ export function useAddToList({
           if (open) close();
           else setOpen(true);
         }}
-        className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-accent-500 text-accent-on shadow-e2 transition-[transform,background-color] duration-base hover:bg-accent-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+        className="tap-target pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-accent-500 text-accent-on shadow-e2 transition-[transform,background-color] duration-base hover:bg-accent-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
@@ -224,10 +225,7 @@ export function useAddToList({
             )}
             <span className="min-w-0 flex-1 truncate" style={{ color: "var(--text-dim)" }}>{list.name}</span>
             {pending && (
-              <span
-                aria-hidden="true"
-                className="inline-block h-3 w-3 flex-none animate-spin rounded-full border border-accent-500 border-t-transparent"
-              />
+              <DotSpinner size={12} style={{ color: "var(--text-mute)" }} />
             )}
           </button>
         );

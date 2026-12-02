@@ -1552,7 +1552,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">No se pudo guardar el PIN. Inténtalo de nuevo.</string>
-    <string name="profile_pin_locked">El perfil está bloqueado. Inténtalo de nuevo en %1$ds.</string>
     <string name="profile_pin_verify_error">No se pudo verificar el PIN. Inténtalo de nuevo.</string>
     <string name="profile_pin_incorrect">PIN incorrecto. Inténtalo de nuevo.</string>
     <string name="profile_pin_current_required">Este perfil ya tiene un PIN. Introduce el PIN actual para cambiarlo.</string>

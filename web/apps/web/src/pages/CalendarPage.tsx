@@ -1,3 +1,5 @@
+import { userMessage } from "../utils/userMessage";
+import { DotNumber } from "../components/DotNumber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -187,15 +189,41 @@ function entrySpokenLabel(entry: CalendarEntry): string {
   return badge && !caption.toLowerCase().includes(badge.toLowerCase()) ? `${badge}, ${caption}` : caption;
 }
 
+/**
+ * The caption on a card, with the clock drawn in the wordmark's dots: a time
+ * is a working number, like a set-top box's. Only the figures and the colon
+ * are dots ("9:00"); "PM" and the rest stay type. The whole caption is there
+ * as hidden text too, so it reads the same aloud as the plain one.
+ */
+function EntryCaption({ entry }: { entry: CalendarEntry }) {
+  const time = calendarEntryTime(entry);
+  const clock = time?.match(/^([\d:.]+)\s*(.*)$/);
+  if (!time || !clock) return <>{entryCaption(entry)}</>;
+  const rest = [entry.watched ? "Watched" : null, entryLabel(entry)].filter(Boolean).join(" · ");
+  return (
+    <>
+      {/* Said whole, as the plain caption reads; drawn in parts. */}
+      <span className="sr-only">{entryCaption(entry)}</span>
+      <span aria-hidden="true" className="inline-flex max-w-full items-center gap-1">
+        {/* A size up from the caption: seven dots in 12px were too faint to read. */}
+        <span className="flex flex-none" style={{ fontSize: "1.35em" }}>
+          <DotNumber value={clock[1] ?? ""} spoken={false} />
+        </span>
+        {clock[2] && <span className="flex-none">{clock[2]}</span>}
+        {rest && <span className="min-w-0 truncate">· {rest}</span>}
+      </span>
+    </>
+  );
+}
+
 function EntryCard({ entry, onSelect, eager }: { entry: CalendarEntry; onSelect: (entry: CalendarEntry) => void; eager: boolean }) {
   const { art, isBackdrop } = entryArt(entry);
-  const label = entryCaption(entry);
   return (
     <LandscapeCard
       art={art}
       artIsBackdrop={isBackdrop}
       title={entry.seriesName}
-      eyebrow={label}
+      eyebrow={<EntryCaption entry={entry} />}
       badge={calendarEntryBadge(entry)}
       onOpen={() => onSelect(entry)}
       openLabel={`${entry.seriesName}, ${entrySpokenLabel(entry)}`}
@@ -231,7 +259,7 @@ function EntryRow({ entry, onSelect }: { entry: CalendarEntry; onSelect: (entry:
         <p className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{entry.seriesName}</span>
           {badge && (
-            <span className="flex-none rounded-full bg-accent-500 px-2 py-0.5 text-[0.6875rem] font-semibold text-accent-on">
+            <span className="flex-none rounded-full bg-accent-500 px-2 py-0.5 text-2xs font-semibold text-accent-on">
               {badge}
             </span>
           )}
@@ -429,7 +457,7 @@ export function CalendarPage() {
       }
     } catch (err) {
       if (isCurrent() && (!quiet || answeredWindow.current !== windowKey)) {
-        setError(err instanceof Error ? err.message : "Failed to load calendar");
+        setError(userMessage(err, "Failed to load calendar"));
       }
     } finally {
       if (isCurrent()) setLoading(false);
@@ -597,18 +625,30 @@ export function CalendarPage() {
                         </span>
                       )}
                     </h2>
-                    {bucket.days.map((day) => (
-                      <div key={dateKey(day.date)} className="space-y-2">
-                        {!singleDay && (
-                          <h3 className={KICKER} style={{ color: "var(--text-mute)" }}>{day.label}</h3>
-                        )}
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                          {day.entries.map((entry) => (
-                            <EntryCard key={entryKey(entry)} entry={entry} onSelect={handleSelect} eager={cardIndex++ < 4} />
-                          ))}
+                    {/* A week and later as two columns of days from `lg`: a day
+                        usually holds one or two things, and one column of them
+                        left most of a wide screen empty. Today and Tomorrow are
+                        one day each, so their cards take the whole row. */}
+                    <div className={singleDay ? "" : "grid gap-x-8 gap-y-5 lg:grid-cols-2"}>
+                      {bucket.days.map((day) => (
+                        <div key={dateKey(day.date)} className="min-w-0 space-y-2">
+                          {!singleDay && (
+                            <h3 className={KICKER} style={{ color: "var(--text-mute)" }}>{day.label}</h3>
+                          )}
+                          <div
+                            className={
+                              singleDay
+                                ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                                : "grid grid-cols-1 gap-3 sm:grid-cols-2"
+                            }
+                          >
+                            {day.entries.map((entry) => (
+                              <EntryCard key={entryKey(entry)} entry={entry} onSelect={handleSelect} eager={cardIndex++ < 4} />
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </section>
                 );
               })}

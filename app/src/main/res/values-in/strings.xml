@@ -1258,7 +1258,6 @@
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Tidak dapat menyimpan PIN. Coba lagi.</string>
-    <string name="profile_pin_locked">Profil terkunci. Coba lagi dalam %1$d dtk.</string>
     <string name="profile_pin_verify_error">Tidak dapat memverifikasi PIN. Coba lagi.</string>
     <string name="profile_pin_incorrect">PIN salah. Coba lagi.</string>
     <string name="profile_pin_current_required">Profil ini sudah memiliki PIN. Masukkan PIN saat ini untuk mengubahnya.</string>
@@ -2419,4 +2418,16 @@
     <string name="youtube_sign_out_confirm_message">Langganan dan rekomendasi Anda tidak lagi ditampilkan. Anda dapat masuk lagi kapan saja.</string>
     <string name="advanced_clear_cw_cache_confirm_title">Hapus cache Lanjutkan Menonton?</string>
     <string name="advanced_clear_cw_cache_confirm_message">Gambar dan detail diambil ulang saat Beranda dimuat berikutnya. Progres Anda tetap disimpan.</string>
+    <string name="hero_more">Lainnya</string>
+    <string name="catalog_row_films">%1$s: Film</string>
+    <string name="catalog_row_shows">%1$s: Serial</string>
+    <string name="profile_pin_locked_wait">Terlalu banyak percobaan. Istirahat sebentar, lalu coba lagi dalam %1$s.</string>
+    <plurals name="profile_pin_locked_seconds">
+        <item quantity="one">%d detik</item>
+        <item quantity="other">%d detik</item>
+    </plurals>
+    <plurals name="profile_pin_locked_minutes">
+        <item quantity="one">satu menit</item>
+        <item quantity="other">%d menit</item>
+    </plurals>
 </resources>

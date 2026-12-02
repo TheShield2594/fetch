@@ -107,7 +107,7 @@ beforeEach(() => {
 });
 
 const anyCardFor = (name: string) => [
-  ...screen.queryAllByRole("button", { name: `View details for ${name}` }),
+  ...screen.queryAllByRole("button", { name: `Open details for ${name}` }),
   ...screen.queryAllByRole("button", { name: `Open details for ${name}` }),
 ];
 
@@ -122,7 +122,7 @@ describe("Discover's seen filter", () => {
   it("keeps long-watched films and finished shows out of the trending rails", async () => {
     renderDiscover();
 
-    expect(await screen.findByRole("button", { name: `View details for ${NEW_SHOW.name}` })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: `Open details for ${NEW_SHOW.name}` })).toBeInTheDocument();
     await waitFor(() => expect(api.getWatchedTitles).toHaveBeenCalled());
     expect(anyCardFor(OLD_FILM.name)).toHaveLength(0);
     expect(anyCardFor(OLD_SHOW.name)).toHaveLength(0);
@@ -146,7 +146,7 @@ describe("Discover's seen filter", () => {
     renderDiscover();
 
     // In the trending rail, and in the watchlist's own.
-    const [showCard] = await screen.findAllByRole("button", { name: `View details for ${NEW_SHOW.name}` });
+    const [showCard] = await screen.findAllByRole("button", { name: `Open details for ${NEW_SHOW.name}` });
     const showCell = showCard!.parentElement!;
     expect(await within(showCell).findByText("In Watchlist")).toBeInTheDocument();
 

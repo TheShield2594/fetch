@@ -187,6 +187,15 @@ export default defineConfig({
             // in that chunk, so the cold start doesn't pay for icons that only
             // Settings draws. Tree-shaking still runs per icon.
             { name: "icons", test: /[\\/]node_modules[\\/]lucide-react[\\/]/, minShareCount: 2 },
+            // React, React DOM and the router change only on a dependency bump,
+            // so they get a chunk of their own: an app release no longer makes
+            // every visitor download them again, and the browser fetches them
+            // in parallel with the app's own code on a cold start.
+            {
+              name: "vendor",
+              test: /[\\/]node_modules[\\/](react|react-dom|react-router|scheduler|cookie|set-cookie-parser)[\\/]/,
+              priority: 10,
+            },
           ],
         },
       },

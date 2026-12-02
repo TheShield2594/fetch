@@ -1,8 +1,10 @@
+import { userMessage } from "../../utils/userMessage";
 import { useRef, useState } from "react";
+import { DotSpinner } from "../DotSpinner";
 import { api, type ExportPayload, type ExternalImportFormat } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { useProfile } from "../../hooks/useProfile";
-import { Loader2, Check, AlertCircle, Download, Eraser, Upload } from "lucide-react";
+import { Check, AlertCircle, Download, Eraser, RefreshCw, Upload } from "lucide-react";
 import { SelectField } from "../SelectField";
 import { ConfirmReview } from "../ConfirmReview";
 import { downloadProfileExport } from "../../utils/exportDownload";
@@ -182,6 +184,7 @@ export function DataSettings() {
   const csvFileInputRef = useRef<HTMLInputElement>(null);
   const externalFileInputRef = useRef<HTMLInputElement>(null);
 
+  const [confirmingSync, setConfirmingSync] = useState(false);
   const refreshAll = async () => {
     setSyncing(true);
     setResult(null);
@@ -194,7 +197,7 @@ export function DataSettings() {
           : `Refreshed ${res.refreshed} of the ${res.processed} stalest items (${res.total} in library)`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Metadata sync failed");
+      setError(userMessage(err, "Metadata sync failed"));
     } finally {
       setSyncing(false);
     }
@@ -206,7 +209,7 @@ export function DataSettings() {
     try {
       await downloadProfileExport(profile?.name);
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : "Export failed");
+      setImportError(userMessage(err, "Export failed"));
     } finally {
       setExporting(false);
     }
@@ -287,7 +290,7 @@ export function DataSettings() {
       }
       setPreview(null);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Import failed";
+      const message = userMessage(err, "Import failed");
       if (preview.kind === "external") setExternalError(message);
       else setImportError(message);
       setPreview(null);
@@ -309,7 +312,7 @@ export function DataSettings() {
       );
       setClearing(null);
     } catch (err) {
-      setClearError(err instanceof Error ? err.message : "Could not clear the data.");
+      setClearError(userMessage(err, "Could not clear the data."));
     } finally {
       setClearBusy(false);
     }
@@ -367,14 +370,29 @@ export function DataSettings() {
       {isAdmin && (
       <div className="space-y-4">
         <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>Re-fetch metadata (posters, descriptions, etc.) for all tracked items from TMDB.</p>
-        <button
-          type="button"
-          onClick={refreshAll}
-          disabled={syncing}
-          className="btn-primary"
-        >
-          {syncing ? <><Loader2 size={16} className="animate-spin" /> Syncing…</> : "Sync all metadata"}
-        </button>
+        {/* Secondary and asked first: a long job against the TMDB quota, not
+            something to start by brushing a button. */}
+        {confirmingSync ? (
+          <ConfirmReview
+            label="Sync all metadata"
+            message={<>Re-fetch posters and details for the stalest titles in the library? It can take a few minutes and uses TMDB requests. Nothing you have logged changes.</>}
+            confirmLabel="Sync now"
+            tone="primary"
+            icon={<RefreshCw size={14} />}
+            onConfirm={() => { setConfirmingSync(false); void refreshAll(); }}
+            onCancel={() => setConfirmingSync(false)}
+            className="space-y-3 rounded-xl border p-3"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmingSync(true)}
+            disabled={syncing}
+            className="btn-secondary"
+          >
+            {syncing ? <><DotSpinner size={16} /> Syncing…</> : "Sync all metadata"}
+          </button>
+        )}
         {result && <p className="flex items-center gap-2 text-sm text-success"><Check size={16} /> {result}</p>}
         {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
       </div>
@@ -397,7 +415,7 @@ export function DataSettings() {
           disabled={exporting}
           className="btn-secondary"
         >
-          {exporting ? <><Loader2 size={16} className="animate-spin" /> Exporting…</> : <><Download size={16} /> Download export</>}
+          {exporting ? <><DotSpinner size={16} /> Exporting…</> : <><Download size={16} /> Download export</>}
         </button>
       </div>
 

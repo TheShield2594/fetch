@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { api, ApiContractError, ApiError, invalidatedCachePrefixes, migrateLegacySession, OfflineWriteQueuedError, runtimeConfig } from "./api";
 import { readCache, resetDataCacheForTests, writeCache } from "./utils/dataCache";
 import { first } from "./test/present";
@@ -178,6 +180,28 @@ describe("request error reporting", () => {
     fetchMock.mockResolvedValue(new Response("<html>502 Bad Gateway</html>", { status: 502 }));
 
     await expect(api.getLists()).rejects.toThrow("The server isn't available right now. Try again in a moment.");
+  });
+
+  it("keeps an unhandled exception's own text off the screen", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ statusCode: 500, error: "Internal Server Error", message: "Cannot read properties of undefined (reading 'id')" }), {
+        status: 500,
+        headers: { "content-type": "application/json" },
+      })
+    );
+
+    await expect(api.getLists()).rejects.toThrow("Something went wrong on the server. Try again in a moment.");
+  });
+
+  it("shows a 5xx sentence the API wrote on purpose", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ error: "Could not reach MDBList. Try again in a moment." }), {
+        status: 502,
+        headers: { "content-type": "application/json" },
+      })
+    );
+
+    await expect(api.getLists()).rejects.toThrow("Could not reach MDBList. Try again in a moment.");
   });
 
   it("says what a status means when the body is empty", async () => {
@@ -818,5 +842,62 @@ describe("rateLimitedMessage", () => {
     expect(rateLimitedMessage(60)).toMatch(/Try again in about a minute\.$/);
     expect(rateLimitedMessage(12)).toMatch(/Try again in 12 seconds\.$/);
     expect(rateLimitedMessage(undefined)).toMatch(/Try again in a moment\.$/);
+  });
+});
+
+/*
+ * index.html starts the Shelf's opening requests during HTML parse. The paths
+ * there have to stay what api.ts asks for, or the head start is a wasted
+ * request: this runs the real inline script and checks the app claims each.
+ */
+describe("the index.html preload", () => {
+  const preloadScript = () => {
+    const html = readFileSync(resolve(__dirname, "../index.html"), "utf8");
+    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+      .map((m) => m[1] ?? "")
+      .find((body) => body.includes("__FETCH_PRELOAD__"));
+    if (!script) throw new Error("no preload script in index.html");
+    return script;
+  };
+
+  afterEach(() => {
+    delete window.__FETCH_PRELOAD__;
+  });
+
+  it("is what the Shelf claims, even with the Shelf's abort signal", async () => {
+    window.localStorage.setItem("fetch_session_id", "session-1");
+    window.localStorage.setItem("fetch_profile_id", "p1");
+    const bodies: [string, unknown][] = [
+      ["/lists?fields=summary", { lists: [] }],
+      ["/lists/items", { items: [] }],
+      ["/series/progress", { progress: [] }],
+      ["/checkin", { checkin: null }],
+      ["/watch/history?limit=1&offset=0", { history: [], hasMore: false }],
+      ["/playback", { playback: [] }],
+      ["/watch/titles", { movies: [], series: [] }],
+    ];
+    fetchMock.mockImplementation(async (url: string) =>
+      json(bodies.find(([path]) => url.endsWith(path))?.[1] ?? {}),
+    );
+
+    new Function(preloadScript())();
+    expect(fetchMock).toHaveBeenCalledTimes(bodies.length);
+
+    // What ShelfPage's `load` asks for.
+    const signal = new AbortController().signal;
+    await Promise.all([
+      api.getLists(signal),
+      api.getAllListItems(signal),
+      api.getSeriesProgress(signal),
+      api.getCheckin(signal),
+      api.getWatchHistory(1, 0, { signal }),
+      api.getPlayback(signal),
+      api.getWatchedTitles(signal),
+    ]);
+
+    // All answered by the preload: no second request for any.
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(
+      bodies.map(([path]) => `${runtimeConfig.getApiBase()}${path}`),
+    );
   });
 });

@@ -1,6 +1,9 @@
+import { userMessage } from "../utils/userMessage";
+import { plural } from "../utils/plural";
+import { DotSpinner } from "../components/DotSpinner";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { BarChart3, Bell, ChevronRight, Download, List as ListIcon, Loader2, Pencil, Users } from "lucide-react";
+import { BarChart3, Bell, ChevronRight, Download, List as ListIcon, Pencil, Users } from "lucide-react";
 import {
   api,
   type CatalogList,
@@ -114,10 +117,10 @@ export function ProfilePage() {
 
   if (!profile) {
     return (
-      <PageFrame width="reading">
+      <PageFrame>
         <h1 className="sr-only">Profile</h1>
         <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
-          <Loader2 size={16} className="animate-spin" /> Loading profile…
+          <DotSpinner size={16} /> Loading profile…
         </p>
       </PageFrame>
     );
@@ -125,7 +128,9 @@ export function ProfilePage() {
 
   const index = household.findIndex((p) => p.id === profile.id);
   const isPrimary = index === 0;
-  const hoursThisYear = year ? Math.round(year.totalRuntimeMinutes / 60) : null;
+  // Nothing rather than "NaN" if an answer comes back without the total.
+  const hoursThisYear =
+    year && Number.isFinite(year.totalRuntimeMinutes) ? Math.round(year.totalRuntimeMinutes / 60) : null;
 
   const exportNow = async () => {
     setExporting(true);
@@ -133,14 +138,14 @@ export function ProfilePage() {
     try {
       await downloadProfileExport(profile.name);
     } catch (err) {
-      setExportError(err instanceof Error ? err.message : "Export failed");
+      setExportError(userMessage(err, "Export failed"));
     } finally {
       setExporting(false);
     }
   };
 
   return (
-    <PageFrame width="reading" className="space-y-8">
+    <PageFrame className="space-y-8">
       <header className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
         <ProfileAvatar profile={profile} size="xl" />
         <div className="min-w-0 flex-1">
@@ -159,10 +164,13 @@ export function ProfilePage() {
         </div>
       </header>
 
-      <section aria-labelledby="profile-totals" className="space-y-3">
+      {/* Two columns of sections from `xl`, so the page uses a wide screen
+          rather than running one 900px column down the left of it. */}
+      <div className="grid gap-8 xl:grid-cols-2 xl:items-start">
+      <section aria-labelledby="profile-totals" className="min-w-0 space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="profile-totals" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Watched</h2>
-          <Link to="/stats" className="inline-flex items-center gap-1 text-sm font-medium text-accent-text">
+          <Link to="/stats" className="tap-target inline-flex items-center gap-1 text-sm font-medium text-accent-text">
             <BarChart3 size={14} aria-hidden="true" /> All stats
           </Link>
         </div>
@@ -174,7 +182,8 @@ export function ProfilePage() {
         </dl>
         {detailed && detailed.currentStreak > 0 && (
           <p className="text-sm" style={{ color: "var(--text-dim)" }}>
-            On a {detailed.currentStreak.toLocaleString()}-day streak. The longest was {detailed.longestStreak.toLocaleString()} days.
+            On a {detailed.currentStreak.toLocaleString()}-day streak. The longest was{" "}
+            {plural(Math.max(detailed.longestStreak, detailed.currentStreak), "day", "days")}.
           </p>
         )}
       </section>
@@ -200,7 +209,7 @@ export function ProfilePage() {
       <section aria-labelledby="profile-lists" className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="profile-lists" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Lists</h2>
-          <Link to="/lists" className="text-sm font-medium text-accent-text">Open Lists</Link>
+          <Link to="/lists" className="tap-target text-sm font-medium text-accent-text">Open lists</Link>
         </div>
         {lists === null ? (
           <p className="text-sm" style={{ color: "var(--text-mute)" }}>{loading ? "Loading…" : "Lists couldn't be loaded."}</p>
@@ -244,7 +253,7 @@ export function ProfilePage() {
                         <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>{source.title}</span>
                         <span className="mt-0.5 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
                           {state && <span aria-hidden="true" className={healthDotClass(state.tone)} />}
-                          {state?.label ?? "Open"}
+                          {state?.label}
                         </span>
                       </span>
                       <ChevronRight size={16} aria-hidden="true" style={{ color: "var(--text-mute)" }} />
@@ -262,7 +271,7 @@ export function ProfilePage() {
                 <Bell size={14} /> Notifications for {profile.name}
               </Link>
               <button type="button" onClick={() => void exportNow()} disabled={exporting} className="btn-secondary btn-sm">
-                {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Export {profile.name}&apos;s data
+                {exporting ? <DotSpinner size={14} /> : <Download size={14} />} Export {profile.name}&apos;s data
               </button>
             </div>
             <p className="text-xs" style={{ color: "var(--text-mute)" }}>
@@ -272,6 +281,8 @@ export function ProfilePage() {
           </section>
         </>
       )}
+
+      </div>
 
       {editing && index >= 0 && (
         <ProfileSheet

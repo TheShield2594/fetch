@@ -511,11 +511,14 @@ fun TitleArt(name: String, logo: String?, maxLogoHeight: Dp = 120.dp, fontSize: 
             modifier = Modifier.heightIn(max = maxLogoHeight).widthIn(max = 480.dp)
         )
     } else {
+        // The TV's title-card voice (TypeScale.displayLarge): set as written, Medium, tracked in
+        // a little, rather than shouted in uppercase ExtraBold.
         Text(
-            name.uppercase(),
+            name,
             fontSize = fontSize.sp,
-            lineHeight = (fontSize * 1.05).sp,
-            fontWeight = FontWeight.ExtraBold,
+            lineHeight = (fontSize * 1.08).sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = (-1).sp,
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis

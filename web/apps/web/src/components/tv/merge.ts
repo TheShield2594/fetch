@@ -25,7 +25,7 @@ import {
   TV_SETTING_GROUPS,
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
-import { STREAM_BADGE_RULES_KEY } from "@fetch/shared/stream-badges";
+import { STREAM_BADGE_RULES_KEY, encodeBadgeRules, readBadgeRules } from "@fetch/shared/stream-badges";
 import type { Collection, HomeRow } from "../../api";
 import { mergeJson } from "./jsonMerge";
 
@@ -203,13 +203,40 @@ const tvSettingLabel = (flat: string): string => {
  * a ranking change here and a badge pack switched on the TV both survive.
  * Absent means the TV's defaults: no packs, default rules.
  */
-const JSON_VALUED_KEYS: { flat: string; label: string; emptyMeansAbsent: (value: unknown) => boolean }[] = [
-  { flat: `${FEATURE}${PLAYER_FEATURE}${SEP}${RANKING_RULES_KEY}`, label: "Best match ranking", emptyMeansAbsent: () => false },
+type JsonValuedKey = {
+  flat: string;
+  label: string;
+  /**
+   * The merged document as it should be stored: undefined for "no key", and
+   * whether something had to be left out to keep it within the TV's rules.
+   */
+  finish: (merged: unknown) => { value: string | undefined; dropped: boolean };
+};
+
+const JSON_VALUED_KEYS: JsonValuedKey[] = [
+  {
+    flat: `${FEATURE}${PLAYER_FEATURE}${SEP}${RANKING_RULES_KEY}`,
+    label: "Best match ranking",
+    finish: (merged) => ({ value: merged === undefined ? undefined : JSON.stringify(merged), dropped: false }),
+  },
   {
     flat: `${FEATURE}${STREAM_BADGE_FEATURE}${SEP}${STREAM_BADGE_RULES_KEY}`,
     label: "Stream badges",
-    emptyMeansAbsent: (value) =>
-      !!value && typeof value === "object" && (!Array.isArray((value as { imports?: unknown }).imports) || (value as { imports: unknown[] }).imports.length === 0),
+    // Packs added on two devices can merge into more than the TV keeps, or two
+    // in use: normalized as the TV and `readBadgeRules` do, and said so when a
+    // pack had to go, so it can be added again.
+    finish: (merged) => {
+      const before = Array.isArray((merged as { imports?: unknown } | undefined)?.imports)
+        ? (merged as { imports: unknown[] }).imports.length
+        : 0;
+      const rules = readBadgeRules({
+        features: { [STREAM_BADGE_FEATURE]: { [STREAM_BADGE_RULES_KEY]: { type: "string", value: JSON.stringify(merged ?? {}) } } },
+      });
+      return {
+        value: rules.imports.length === 0 ? undefined : encodeBadgeRules(rules),
+        dropped: rules.imports.length < before,
+      };
+    },
   },
 ];
 
@@ -238,7 +265,7 @@ export function mergeTvSettings(
   const flatMine = flattenTvSettings(mine);
   const flatTheirs = flattenTvSettings(theirs);
   const fieldConflicts: string[] = [];
-  for (const { flat, label, emptyMeansAbsent } of JSON_VALUED_KEYS) {
+  for (const { flat, label, finish } of JSON_VALUED_KEYS) {
     const b = read(flatBase, flat);
     const m = read(flatMine, flat);
     const t = read(flatTheirs, flat);
@@ -246,8 +273,9 @@ export function mergeTvSettings(
     const [jb, jm, jt] = [jsonPref(b), jsonPref(m), jsonPref(t)];
     if (!jb || !jm || !jt) continue; // Not JSON on some side: merged as one key below.
     const { merged, conflicts } = mergeJson(jb, jm, jt, prefer);
-    if (conflicts.length > 0) fieldConflicts.push(label);
-    const value = emptyMeansAbsent(merged) || merged === undefined ? undefined : { type: "string", value: JSON.stringify(merged) };
+    const finished = finish(merged);
+    if (conflicts.length > 0 || finished.dropped) fieldConflicts.push(label);
+    const value = finished.value === undefined ? undefined : { type: "string", value: finished.value };
     // Both sides now agree, so the key-level merge below takes it as is.
     for (const record of [flatMine, flatTheirs]) {
       if (value === undefined) delete record[flat];

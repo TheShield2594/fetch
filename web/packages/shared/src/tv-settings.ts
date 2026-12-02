@@ -1342,7 +1342,8 @@ export const RANKING_RULE_FIELDS = Object.keys(DEFAULT_RANKING_RULES) as (keyof 
  */
 const sanitizeRankingField = (key: string, value: unknown, knownOnly: boolean): unknown => {
   const spec = RANKING_FIELD_KINDS[key as keyof typeof RANKING_FIELD_KINDS];
-  if (!spec) return value;
+  // A field this build doesn't know: kept on the stored document (a newer TV's), left out of an import.
+  if (!spec) return knownOnly ? undefined : value;
   const known = (entry: unknown) => !knownOnly || spec.values === undefined || spec.values.includes(entry as string);
   switch (spec.kind) {
     case "enum":
@@ -1440,16 +1441,15 @@ export const importRankingRules = (text: string): RankingRulesImport => {
     }
   }
   if (!isRecord(parsed)) return { ok: false, error: "That isn't a set of ranking rules (expected a JSON object)." };
+  // `ignored`: fields dropped or cleaned up. `usable`: known fields with something left to keep.
   const ignored: string[] = [];
+  let usable = 0;
   for (const [key, value] of Object.entries(parsed)) {
-    if (!(key in RANKING_FIELD_KINDS)) {
-      ignored.push(key);
-      continue;
-    }
     const clean = sanitizeRankingField(key, value, true);
+    if (clean !== undefined) usable++;
     if (clean === undefined || !sameJson(clean, value)) ignored.push(key);
   }
-  if (Object.keys(parsed).length > 0 && ignored.length === Object.keys(parsed).length) {
+  if (Object.keys(parsed).length > 0 && usable === 0) {
     return { ok: false, error: "None of those fields are ranking rules this TV knows." };
   }
   return { ok: true, rules: rulesFrom(parsed, true), ignored };

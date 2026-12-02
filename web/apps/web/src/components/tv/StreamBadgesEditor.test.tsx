@@ -26,7 +26,7 @@ let latest: StreamBadgeRules = { imports: [] };
 function Harness({ placement = "BOTTOM" }: { placement?: string }) {
   const [rules, setRules] = useState<StreamBadgeRules>({ imports: [] });
   latest = rules;
-  return <StreamBadgesEditor rules={rules} onChange={setRules} placement={placement} showFileSize showAddon />;
+  return <StreamBadgesEditor rules={rules} onChange={(update) => setRules(update)} placement={placement} showFileSize showAddon />;
 }
 
 const preview = () => screen.getByRole("figure", { name: "Preview of a source on the TV" });
@@ -48,6 +48,26 @@ describe("StreamBadgesEditor", () => {
     expect(screen.getByText(/3 of 3 badges on/)).toBeInTheDocument();
     // The sample release name has 2160p, REMUX and Atmos.
     expect(within(preview()).getByText("Badges: 4K, Atmos, Remux", { exact: false })).toBeInTheDocument();
+  });
+
+  it("applies a fetched pack to the packs as they are when it arrives", async () => {
+    let answer: (value: { url: string; body: string }) => void = () => {};
+    readBadgePack.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    render(<Harness />);
+    // A pasted pack with its first badge turned off, while the address import waits.
+    await userEvent.type(screen.getByLabelText("Badge pack address"), "https://example.com/badges.json");
+    await userEvent.click(screen.getByRole("button", { name: /Add pack/ }));
+    await userEvent.click(screen.getByLabelText("Pasted JSON"));
+    await userEvent.click(screen.getByLabelText("Badge pack JSON"));
+    await userEvent.paste(PACK);
+    await userEvent.click(screen.getByRole("button", { name: "Add pasted pack" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Pasted pack 1/ }));
+    await userEvent.click(screen.getByRole("switch", { name: "Show the 4K badge" }));
+
+    answer({ url: "https://example.com/badges.json", body: PACK });
+    await screen.findByText(/^example\.com/);
+    expect(latest.imports.map((pack) => pack.sourceUrl)).toEqual(["pasted:pack-1", "https://example.com/badges.json"]);
+    expect(latest.imports[0]!.filters[0]!.isEnabled).toBe(false);
   });
 
   it("shows the server's reason when a pack can't be fetched", async () => {

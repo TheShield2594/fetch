@@ -65,7 +65,8 @@ function KeyRow({
     setError(null);
     try {
       await onChange(change);
-      setValue("");
+      // Only what was sent: a key typed while it saved stays to be saved.
+      if (change.set) setValue((current) => (current.trim() === change.set![entry.name] ? "" : current));
       if (change.set) setSaved(true);
     } catch (err) {
       setError(errorMessage(err, `Couldn't save the ${entry.label}.`));
@@ -155,8 +156,19 @@ function KeyRow({
 export function ProviderKeysSettings() {
   const { profile } = useProfile();
   const profileId = profile?.id ?? null;
-  const [names, setNames] = useState<ProviderKeyNames | null>(null);
+  const [names, setNamesState] = useState<ProviderKeyNames | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // True while a read is out: the first on mount, and each "Check again".
+  const [checking, setChecking] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
+  // Answers can arrive out of order (the first read, and saves from several
+  // rows): only a newer version replaces what is shown. An unreadable answer
+  // replaces it whatever its version, since nothing else can be trusted then.
+  const setNames = (next: ProviderKeyNames) =>
+    setNamesState((current) =>
+      current === null || !next.readable || !current.readable || next.version >= current.version ? next : current
+    );
 
   useEffect(() => {
     if (!profileId) return;
@@ -164,17 +176,21 @@ export function ProviderKeysSettings() {
     api.getProviderKeyNames(profileId).then(
       (result) => {
         if (cancelled) return;
-        setNames(result);
+        // A fresh read after the keys became readable again always wins.
+        setNamesState((current) => (current === null || !current.readable || result.version >= current.version ? result : current));
         setLoadError(null);
+        setChecking(false);
       },
       (err: unknown) => {
-        if (!cancelled) setLoadError(errorMessage(err, "Couldn't check which keys are set."));
+        if (cancelled) return;
+        setLoadError(errorMessage(err, "Couldn't check which keys are set."));
+        setChecking(false);
       }
     );
     return () => {
       cancelled = true;
     };
-  }, [profileId]);
+  }, [profileId, loadAttempt]);
 
   if (!profileId) {
     return (
@@ -188,7 +204,9 @@ export function ProviderKeysSettings() {
     try {
       setNames(await api.updateProviderKeys(profileId, body));
     } catch (err) {
-      if (err instanceof ApiError && err.code === "provider_keys_unreadable") setNames((n) => (n ? { ...n, readable: false } : n));
+      if (err instanceof ApiError && err.code === "provider_keys_unreadable") {
+        setNamesState((n) => (n ? { ...n, readable: false } : n));
+      }
       throw err;
     }
   };
@@ -206,8 +224,21 @@ export function ProviderKeysSettings() {
         <p role="status" className="flex items-start gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
           <AlertCircle size={16} className="mt-0.5 flex-none text-danger" />
           The keys saved for this profile can&apos;t be read since the server&apos;s encryption key changed. Open Fetch
-          on one of its TVs or computers so it saves them again, then add keys here.
+          on one of its TVs or computers so it saves them again, then check again here.
         </p>
+      )}
+      {((names && !names.readable) || loadError) && (
+        <button
+          type="button"
+          className="btn-secondary btn-sm"
+          disabled={checking}
+          onClick={() => {
+            setChecking(true);
+            setLoadAttempt((n) => n + 1);
+          }}
+        >
+          {checking ? <DotSpinner size={14} /> : null} Check again
+        </button>
       )}
       <ul className="space-y-2" aria-label="Device API keys">
         {DEVICE_KEYS.map((entry) => (

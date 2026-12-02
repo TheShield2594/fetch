@@ -115,10 +115,15 @@ export function DiscoverPage() {
   // Every title ever watched, for `seen`. `history` is only the newest page, the
   // seed for "Because you watched": a film watched before it would otherwise
   // come back as the lead or in a trending rail.
-  const [watchedTitles, setWatchedTitles] = useCachedState<string[]>("dash:watched-titles", []);
+  const [watchedTitles, setWatchedTitles, watchedTitlesMeta] = useCachedState<string[]>("dash:watched-titles", []);
   // Whether `seen` stands on an answer — cached or from this mount's load,
-  // successful or not — so the lead can choose its titles (#1083).
-  const [seenSettled, setSeenSettled] = useState(() => progressMeta.hadCachedValue || historyMeta.hadCachedValue);
+  // successful or not — so the lead can choose its titles (#1083). The cached
+  // fast path needs every list `seen` is built from: progress and history
+  // alone would let the lead freeze before the watched titles could take a
+  // watched film out of it.
+  const [seenSettled, setSeenSettled] = useState(
+    () => progressMeta.hadCachedValue && historyMeta.hadCachedValue && watchedTitlesMeta.hadCachedValue
+  );
 
   const [error, setError] = useState<string | null>(null);
 

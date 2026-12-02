@@ -150,6 +150,21 @@ describe("matching for the preview", () => {
     expect(compileBadge(filter("x", "(a+)+$")).issue).toBe("not-previewed");
     expect(compileBadge(filter("x", "(a|aa)*b")).issue).toBe("not-previewed");
     expect(compileBadge(filter("x", "(DV|DoVi)")).issue).toBeNull();
+    // A repeated group hiding its inner quantifier inside another group.
+    expect(compileBadge(filter("x", "^(a+(b)?)+$")).issue).toBe("not-previewed");
+    expect(compileBadge(filter("x", "(?:x(?:a|b))*")).issue).toBe("not-previewed");
+    expect(compileBadge(filter("x", ".*a.*b.*c.*d")).issue).toBe("not-previewed");
+    // Ordinary badge patterns still run.
+    expect(compileBadge(filter("x", "\\b(?:DV|DoVi|Dolby.?Vision)\\b")).issue).toBeNull();
+    expect(compileBadge(filter("x", "(?i)\\b(?:2160p|4k|uhd)\\b")).issue).toBeNull();
+    expect(compileBadge(filter("x", "[(+*]+(ab){2}")).issue).toBeNull();
+  });
+
+  it("never stalls on a pattern built to backtrack", () => {
+    const rules = upsertBadgePack({ imports: [] }, pack("u", [filter("Bad", "^(a+(b)?)+$"), filter("A", "a")]));
+    const started = Date.now();
+    expect(matchBadges(rules, `${"a".repeat(60)}!`).map((b) => b.name)).toEqual(["A"]);
+    expect(Date.now() - started).toBeLessThan(500);
   });
 
   it("reads colours the way the TV does", () => {

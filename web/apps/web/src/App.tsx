@@ -118,6 +118,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/settings": "Settings",
   "/profile": "Profile",
   "/tv": "TV",
+  "/tv/setup": "Set up your TV or computer",
   "/pair": "Sign in a TV",
   "/link": "Sign in a TV",
 };

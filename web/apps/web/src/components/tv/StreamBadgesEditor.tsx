@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Link2, Trash2 } from "lucide-react";
 import {
   STREAM_BADGE_IMPORT_LIMIT,
@@ -272,7 +272,11 @@ export function StreamBadgesEditor({
   showAddon,
 }: {
   rules: StreamBadgeRules;
-  onChange: (rules: StreamBadgeRules) => void;
+  /**
+   * Applied to the latest packs, not the ones this render saw: an import that
+   * waits on the network must not undo a badge switched off meanwhile.
+   */
+  onChange: (update: (latest: StreamBadgeRules) => StreamBadgeRules) => void;
   placement: string;
   showFileSize: boolean;
   showAddon: boolean;
@@ -286,9 +290,14 @@ export function StreamBadgesEditor({
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const active = activeBadgePack(rules);
+  // The packs as last rendered, for a check made after an import's request returns.
+  const latestRules = useRef(rules);
+  useEffect(() => {
+    latestRules.current = rules;
+  }, [rules]);
 
   const add = (sourceUrl: string, payload: string) => {
-    if (isBadgePackLimitReached(rules, sourceUrl)) {
+    if (isBadgePackLimitReached(latestRules.current, sourceUrl)) {
       setMessage({ tone: "error", text: `The TV keeps ${STREAM_BADGE_IMPORT_LIMIT} packs. Delete one first.` });
       return false;
     }
@@ -297,7 +306,7 @@ export function StreamBadgesEditor({
       setMessage({ tone: "error", text: result.error });
       return false;
     }
-    onChange(upsertBadgePack(rules, result.pack));
+    onChange((latest) => upsertBadgePack(latest, result.pack));
     setMessage({
       tone: "ok",
       text: `Added ${result.pack.filters.length} ${result.pack.filters.length === 1 ? "badge" : "badges"} and put the pack in use. Save to send it to the TV.`,
@@ -325,7 +334,7 @@ export function StreamBadgesEditor({
   };
 
   const importPasted = () => {
-    if (add(pastedBadgePackUrl(rules), pasted)) setPasted("");
+    if (add(pastedBadgePackUrl(latestRules.current), pasted)) setPasted("");
   };
 
   return (
@@ -380,7 +389,7 @@ export function StreamBadgesEditor({
                         <Check size={14} aria-hidden="true" /> In use
                       </span>
                     ) : (
-                      <button type="button" className="btn-secondary" onClick={() => onChange(setActiveBadgePack(rules, pack.sourceUrl))}>
+                      <button type="button" className="btn-secondary" onClick={() => onChange((latest) => setActiveBadgePack(latest, pack.sourceUrl))}>
                         Use this pack
                       </button>
                     )}
@@ -389,7 +398,7 @@ export function StreamBadgesEditor({
                       className="btn-secondary"
                       aria-label={`Delete ${label}`}
                       onClick={() => {
-                        onChange(removeBadgePack(rules, pack.sourceUrl));
+                        onChange((latest) => removeBadgePack(latest, pack.sourceUrl));
                         setMessage({ tone: "ok", text: `Deleted ${label}. Save to send it to the TV.` });
                       }}
                     >
@@ -399,8 +408,8 @@ export function StreamBadgesEditor({
                   {expanded && (
                     <PackBadges
                       pack={pack}
-                      onToggle={(index, on) => onChange(setBadgeEnabled(rules, pack.sourceUrl, index, on))}
-                      onToggleAll={(on, groupId) => onChange(setBadgesEnabled(rules, pack.sourceUrl, on, groupId))}
+                      onToggle={(index, on) => onChange((latest) => setBadgeEnabled(latest, pack.sourceUrl, index, on))}
+                      onToggleAll={(on, groupId) => onChange((latest) => setBadgesEnabled(latest, pack.sourceUrl, on, groupId))}
                     />
                   )}
                 </li>

@@ -1,4 +1,4 @@
-import { guardedFetch, type GuardedRequest, type OutboundScope, readBodyText } from "./ssrf.js";
+import { guardedFetch, type GuardedRequest, type OutboundScope, readBodyText, ResponseTooLargeError } from "./ssrf.js";
 
 /**
  * Fetching a stream badge pack someone gave the website by address (#1036).
@@ -74,8 +74,12 @@ export const fetchBadgePack = async (
   let body: string;
   try {
     body = await readBodyText(response, MAX_BADGE_PACK_BYTES);
-  } catch {
-    return { ok: false, reason: "That badge pack is too large (the most is 2 MB).", detail: "body too large or cut off" };
+  } catch (error) {
+    // Too large is the pack's fault; a stream cut off or timed out is the network's, and worth a retry.
+    if (error instanceof ResponseTooLargeError) {
+      return { ok: false, reason: "That badge pack is too large (the most is 2 MB).", detail: "body too large" };
+    }
+    return { ok: false, reason: BADGE_PACK_UNREACHABLE_REASON, detail: error instanceof Error ? error.message : "body cut off" };
   }
   try {
     const parsed: unknown = JSON.parse(body);

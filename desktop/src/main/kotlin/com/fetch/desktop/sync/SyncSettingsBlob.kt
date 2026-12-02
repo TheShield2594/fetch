@@ -190,8 +190,11 @@ object SyncSettingsBlob {
             val baseEntry = entry(baseFeatures, feature, key)
             if (value == baseEntry) return@forEach
             val remoteEntry = entry(remoteFeatures, feature, key)
-            val written = if (value != null && (feature to key) in JSON_DOCUMENT_KEYS && remoteEntry != null && remoteEntry != baseEntry) {
-                val merged = mergeJsonDocument(baseEntry, value, remoteEntry)
+            // No badge packs here is "no key" when stored, but merges as an empty document, so a
+            // pack the website added meanwhile isn't removed with the ones removed here.
+            val mergeable = value ?: EMPTY_BADGE_RULES_ENTRY.takeIf { feature == STREAM_BADGES && key == BADGE_RULES_KEY }
+            val written = if (mergeable != null && (feature to key) in JSON_DOCUMENT_KEYS && remoteEntry != null && remoteEntry != baseEntry) {
+                val merged = mergeJsonDocument(baseEntry, mergeable, remoteEntry)
                 if (merged == null) value else normalizedDocument(feature, key, merged)
             } else {
                 value
@@ -222,6 +225,19 @@ object SyncSettingsBlob {
         val raw = (merged["value"] as? JsonPrimitive)?.contentOrNull ?: return merged
         val rules = runCatching { badgeJson.decodeFromString(StreamBadgeRules.serializer(), raw) }.getOrNull() ?: return merged
         return merged.takeIf { rules.normalized().hasImport }
+    }
+
+    private val EMPTY_BADGE_RULES_ENTRY: JsonObject = stringValue("""{"imports":[]}""")
+
+    /**
+     * [slice] (a new base) with its badge rules put back as [previous] had them, or taken out
+     * when [previous] had none: while a badge change here is still on its way, the base must keep
+     * the badge rules that change was made against, or the website's packs read in by a pull
+     * would look removed here when the change is pushed.
+     */
+    fun withBadgeRulesOf(slice: JsonObject, previous: JsonObject?): JsonObject {
+        val kept = entry(previous?.get(FEATURES) as? JsonObject, STREAM_BADGES, BADGE_RULES_KEY)
+        return withEntries(slice, listOf(Triple(STREAM_BADGES, BADGE_RULES_KEY, kept)))
     }
 
     private fun entry(features: JsonObject?, feature: String, key: String): JsonObject? =

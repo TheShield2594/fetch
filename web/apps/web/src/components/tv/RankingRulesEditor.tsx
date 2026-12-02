@@ -627,8 +627,9 @@ function RankingRulesTransfer({
       setProfiles(others);
       setCopyFrom(others[0]?.id ?? "");
     } catch (error) {
-      setProfiles([]);
-      setMessage({ tone: "error", text: errorMessage(error, "Couldn't load your profiles.") });
+      // Not cached: opening Copy again asks again.
+      setPanel("none");
+      setMessage({ tone: "error", text: errorMessage(error, "Couldn't load your profiles. Try again.") });
     }
   };
 

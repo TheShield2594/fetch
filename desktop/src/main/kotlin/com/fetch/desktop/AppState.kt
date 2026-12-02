@@ -765,7 +765,16 @@ class AppState(
         // What was just taken in is what the next push compares this computer's settings with.
         val scope = web.profileId(profile.id)?.let(::settingsBaseScope) ?: return
         settingsBaseMutex.withLock {
-            saveSettingsBase(settingsBase, scope, com.fetch.desktop.sync.SyncSettingsBlob.sharedSlice(remote.settings))
+            val slice = com.fetch.desktop.sync.SyncSettingsBlob.sharedSlice(remote.settings)
+            // A badge change still on its way was made against the old badge rules: the base keeps
+            // them until that push lands, so the website's packs read in here merge with it rather
+            // than look removed on this computer.
+            val next = if (badgesBeforePush != null) {
+                com.fetch.desktop.sync.SyncSettingsBlob.withBadgeRulesOf(slice, settingsBase.load(scope))
+            } else {
+                slice
+            }
+            saveSettingsBase(settingsBase, scope, next)
         }
     }
 
@@ -1064,11 +1073,20 @@ class AppState(
         settingsPushJob = scope.launch {
             delay(2_000)
             val from = settingsBeforePush ?: return@launch
-            settingsBeforePush = null
-            val keysChanged = com.fetch.desktop.sync.ProviderKeySync.keysOf(settings) != com.fetch.desktop.sync.ProviderKeySync.keysOf(from)
-            settings.toRemoteSharedSettings().changedFrom(from.toRemoteSharedSettings())?.let { diff ->
-                runCatching { pushWebsiteSettings(web, diff) }
+            val pushing = settings
+            val keysChanged = com.fetch.desktop.sync.ProviderKeySync.keysOf(pushing) != com.fetch.desktop.sync.ProviderKeySync.keysOf(from)
+            val diff = pushing.toRemoteSharedSettings().changedFrom(from.toRemoteSharedSettings())
+            val pushed = diff == null || try {
+                pushWebsiteSettings(web, diff)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
             }
+            // Only what this push carried is settled. Until then the changes stay pending, so a
+            // newer change that cancels this job (even while it waits for a badge push to finish)
+            // is sent together with them; one made while it was out stays pending on its own.
+            if (pushed && settingsBeforePush === from) settingsBeforePush = if (settings == pushing) null else pushing
             // A key typed or cleared here goes to the website for the profile's other devices.
             if (keysChanged) {
                 try {

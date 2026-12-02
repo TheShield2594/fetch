@@ -37,6 +37,8 @@ export type FeatureWatchlist = {
 
 /** How long each title holds before the next fades in. */
 export const FEATURE_ROTATE_MS = 7000;
+/** The crossfade, as `duration-700` on the slide. */
+const FEATURE_FADE_MS = 700;
 
 /** How far a finger has to travel sideways before it counts as a swipe. */
 const SWIPE_MIN_PX = 40;
@@ -104,6 +106,15 @@ export function DiscoverFeature({
     },
     [count, index]
   );
+
+  // Once the fade is over, the outgoing slide goes back to hidden, so showing
+  // it again fades it in rather than cutting to it (its opacity would
+  // otherwise already be 1, and a transition only runs on a change).
+  useEffect(() => {
+    if (previous === null) return;
+    const id = window.setTimeout(() => setPrevious(null), FEATURE_FADE_MS);
+    return () => window.clearTimeout(id);
+  }, [previous, index]);
 
   // A fresh timer per slide, so a dot or a swipe gives the title it lands on
   // the full interval rather than whatever was left of the last one's.

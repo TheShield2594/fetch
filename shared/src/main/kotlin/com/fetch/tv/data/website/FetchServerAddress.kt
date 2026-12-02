@@ -153,12 +153,14 @@ object FetchServerAddress {
      */
     fun conventionalWebUrl(apiUrl: String): String? {
         val url = apiUrl.trim().toHttpUrlOrNull() ?: return null
-        val segments = url.pathSegments.filter { it.isNotEmpty() }
+        // Encoded, so a prefix such as `team%2Fblue` keeps its escaped slash; only a trailing
+        // empty segment (from a trailing slash) is set aside.
+        val segments = url.encodedPathSegments.let { if (it.lastOrNull() == "") it.dropLast(1) else it }
         if (segments.lastOrNull().equals("api", ignoreCase = true)) {
             val path = segments.dropLast(1).joinToString("/")
             return url.newBuilder().encodedPath("/$path").query(null).fragment(null).build().toString().trimEnd('/')
         }
-        if (url.port == DEFAULT_API_PORT && segments.isEmpty()) {
+        if (url.port == DEFAULT_API_PORT && segments.all { it.isEmpty() }) {
             return url.newBuilder().port(DEFAULT_WEB_PORT).encodedPath("/").query(null).fragment(null).build().toString().trimEnd('/')
         }
         return null

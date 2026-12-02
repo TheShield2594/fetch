@@ -165,6 +165,22 @@ describe("mergeTvSettings: ranking rules and badge packs, field by field", () =>
     const stored = (merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value;
     expect(JSON.parse(stored)).toEqual({ imports: [aOff, b] });
 
+    // Packs added on both sides past the TV's three: one in use, the extra one left out and said so.
+    const c = { sourceUrl: "https://c", filters: [{ name: "C", pattern: "c" }], isActive: true };
+    const d = { sourceUrl: "https://d", filters: [{ name: "D", pattern: "d" }], isActive: true };
+    const capped = mergeTvSettings(packs(a, b), packs(a, b, c), packs(a, b, d));
+    const kept = JSON.parse((capped.merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value) as {
+      imports: { sourceUrl: string; isActive: boolean }[];
+    };
+    expect(kept.imports).toHaveLength(3);
+    expect(kept.imports.filter((pack) => pack.isActive)).toHaveLength(1);
+    expect(capped.conflicts).toContain("Stream badges");
+
+    // One side edited a pack the other removed: the edit stands.
+    const edited = mergeTvSettings(packs(a, b), packs(aOff, b), packs(b));
+    const editedStored = (edited.merged.features!.stream_badge_settings as Record<string, { value: string }>).stream_badge_rules!.value;
+    expect((JSON.parse(editedStored) as { imports: { sourceUrl: string }[] }).imports.map((pack) => pack.sourceUrl)).toContain("https://a");
+
     // I removed the only pack while the TV changed nothing in it.
     const removed = mergeTvSettings(packs(a), { features: { stream_badge_settings: {} } }, packs(a));
     expect((removed.merged.features?.stream_badge_settings as Record<string, unknown> | undefined)?.stream_badge_rules).toBeUndefined();

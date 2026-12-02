@@ -315,12 +315,96 @@ export type CompiledBadge = { filter: StreamBadgeFilter; regex: RegExp | null; i
 const RE2_UNSUPPORTED = /\(\?<?[=!]|\\[1-9]|\\k<|[*+?}]\+/;
 
 /**
- * A pattern this browser could take exponential time on: a quantified group
- * that itself holds a quantifier or an alternation, like `(a+)+` or
- * `(a|aa)*`. The TV matches in linear time (RE2) so they are harmless there;
- * here they are left out of the preview rather than risk a stall.
+ * Whether a pattern could take this browser more than a moment to match: the
+ * TV matches in linear time (RE2), but the browser backtracks, so the preview
+ * leaves out
+ *
+ *  - any repeated group (`*`, `+`, `{n,}`, `{n,m}` past one) that holds,
+ *    at any depth, another quantifier or an alternation — `(a+)+`,
+ *    `(a|aa)*`, `^(a+(b)?)+$` — which can take exponential time; and
+ *  - patterns with more than [MAX_UNBOUNDED_QUANTIFIERS] unbounded
+ *    quantifiers, which can take polynomial time of that degree.
+ *
+ * It reads the pattern's structure (escapes and character classes skipped), so
+ * nesting can't hide a repeated group the way it could from a single regex.
  */
-const NESTED_QUANTIFIER = /\((?:[^()\\]|\\.)*(?:[*+}|])(?:[^()\\]|\\.)*\)(?:[*+?]|\{\d)/;
+export const isRiskyPattern = (source: string): boolean => {
+  type Group = { risky: boolean };
+  const stack: Group[] = [{ risky: false }];
+  let unbounded = 0;
+  // What the next quantifier applies to: a plain atom, or a just-closed group.
+  let lastGroup: Group | null = null;
+  let i = 0;
+  const top = () => stack[stack.length - 1]!;
+  const markOpen = () => {
+    for (const group of stack) group.risky = true;
+  };
+  /** The quantifier at `at`, as [length, repeats more than once, unbounded], or null. */
+  const quantifierAt = (at: number): [number, boolean, boolean] | null => {
+    const c = source[at];
+    if (c === "*") return [1, true, true];
+    if (c === "+") return [1, true, true];
+    if (c === "?") return [1, false, false];
+    if (c === "{") {
+      const m = /^\{(\d*)(,?)(\d*)\}/.exec(source.slice(at));
+      if (!m) return null;
+      const max = m[2] === "" ? Number(m[1] || 0) : m[3] === "" ? Infinity : Number(m[3]);
+      return [m[0].length, max > 1, max === Infinity];
+    }
+    return null;
+  };
+  while (i < source.length) {
+    const c = source[i]!;
+    if (c === "\\") {
+      i += 2;
+      lastGroup = null;
+    } else if (c === "[") {
+      // A character class is one atom; `]` right after `[` or `[^` is literal.
+      let j = i + 1;
+      if (source[j] === "^") j++;
+      if (source[j] === "]") j++;
+      while (j < source.length && source[j] !== "]") j += source[j] === "\\" ? 2 : 1;
+      i = j + 1;
+      lastGroup = null;
+    } else if (c === "(") {
+      stack.push({ risky: false });
+      i++;
+      // `(?:`, `(?i)` and the like: the `?` opens a group, it doesn't repeat anything.
+      if (source[i] === "?") {
+        i++;
+        while (i < source.length && /[a-zA-Z:=!<>]/.test(source[i]!)) i++;
+      }
+      lastGroup = null;
+    } else if (c === ")") {
+      const closed = stack.length > 1 ? stack.pop()! : { risky: false };
+      if (closed.risky) top().risky = true;
+      lastGroup = closed;
+      i++;
+    } else if (c === "|") {
+      top().risky = true;
+      lastGroup = null;
+      i++;
+    } else {
+      const quantifier = quantifierAt(i);
+      if (quantifier) {
+        const [length, repeats, isUnbounded] = quantifier;
+        if (isUnbounded) unbounded++;
+        if (repeats && lastGroup?.risky) return true;
+        markOpen();
+        i += length;
+        if (source[i] === "?" || source[i] === "+") i++; // lazy or possessive
+        lastGroup = null;
+      } else {
+        lastGroup = null;
+        i++;
+      }
+    }
+  }
+  return unbounded > MAX_UNBOUNDED_QUANTIFIERS;
+};
+
+/** More unbounded quantifiers than this, and a pattern isn't tried in the browser. */
+export const MAX_UNBOUNDED_QUANTIFIERS = 3;
 
 /**
  * The badge's pattern as a browser regex, as close to the TV's as one can be:
@@ -341,7 +425,7 @@ export const compileBadge = (filter: StreamBadgeFilter): CompiledBadge => {
     if (inline[1]!.includes("i")) flags += "i";
     if (inline[1]!.includes("s")) flags += "s";
   }
-  if (NESTED_QUANTIFIER.test(source)) return { filter, regex: null, issue: "not-previewed" };
+  if (isRiskyPattern(source)) return { filter, regex: null, issue: "not-previewed" };
   try {
     return { filter, regex: new RegExp(source, flags), issue: null };
   } catch {
@@ -357,8 +441,8 @@ export const compileBadge = (filter: StreamBadgeFilter): CompiledBadge => {
 /** A badge as a stream card shows it. */
 export type MatchedBadge = Pick<StreamBadgeFilter, "name" | "imageURL" | "tagColor" | "tagStyle" | "textColor" | "borderColor">;
 
-/** Preview text is cut to this, so even an unlucky pattern has little to chew on. */
-const MAX_PREVIEW_TEXT = 300;
+/** Preview text is cut to this, which with [isRiskyPattern] bounds how long a match can take. */
+const MAX_PREVIEW_TEXT = 200;
 
 /**
  * The badges the active pack's enabled filters put on a stream named `text`,

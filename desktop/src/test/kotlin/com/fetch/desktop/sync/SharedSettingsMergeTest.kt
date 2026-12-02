@@ -136,6 +136,41 @@ class SharedSettingsMergeTest {
     }
 
     @Test
+    fun `removing every pack here keeps one the website added meanwhile`() {
+        val a = pack("https://a.test/badges.json", "4k")
+        val b = pack("https://b.test/badges.json", "hdr")
+        val base = SyncSettingsBlob.sharedSlice(blob(badges(a)))
+        val merged = SyncSettingsBlob.mergeSharedSettings(blob(badges(a, b)), badges(), base)
+        assertEquals(listOf("https://b.test/badges.json" to listOf("hdr")), packsOf(merged.blob))
+    }
+
+    @Test
+    fun `while a badge change is pending, a pull keeps the badge rules it was made against`() {
+        val a = pack("https://a.test/badges.json", "4k")
+        val b = pack("https://b.test/badges.json", "hdr")
+        val before = SyncSettingsBlob.sharedSlice(blob(badges(a).copy(theme = "DARK")))
+        // The pull reads the website's new pack and theme.
+        val pulled = SyncSettingsBlob.sharedSlice(blob(badges(a, b).copy(theme = "LIGHT")))
+        val base = SyncSettingsBlob.withBadgeRulesOf(pulled, before)
+        assertEquals("LIGHT", theme(base))
+        assertEquals(listOf("https://a.test/badges.json" to listOf("4k")), packsOf(base))
+
+        // The pending change (a filter added to the first pack) then keeps the website's pack.
+        val pushed = SyncSettingsBlob.mergeSharedSettings(
+            blob(badges(a, b).copy(theme = "LIGHT")),
+            badges(pack("https://a.test/badges.json", "4k", "dv")),
+            base
+        )
+        assertEquals(
+            listOf("https://a.test/badges.json" to listOf("4k", "dv"), "https://b.test/badges.json" to listOf("hdr")),
+            packsOf(pushed.blob)
+        )
+
+        // No badge rules in the old base: none in the new one either.
+        assertFalse(hasBadgeKey(SyncSettingsBlob.withBadgeRulesOf(pulled, SyncSettingsBlob.sharedSlice(blob(RemoteSharedSettings(theme = "DARK"))))))
+    }
+
+    @Test
     fun `a setting changed only on the website survives a push`() {
         val synced = RemoteSharedSettings(theme = "DARK", showPosterLabels = true, audioLanguage = "en")
         val base = SyncSettingsBlob.sharedSlice(blob(synced))

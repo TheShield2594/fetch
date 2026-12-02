@@ -498,7 +498,8 @@ class LayoutSettingsViewModel @Inject constructor(
             return
         }
         // Cleared first, so a second failed press is a fresh error, not the same one left over.
-        _streamBadgeUiState.update { it.copy(serverError = null, opensWebsite = false) }
+        // The website's code, if showing, stays until this TV's page is ready to take its place.
+        _streamBadgeUiState.update { it.copy(serverError = null) }
         val ip = DeviceIpAddress.get(context)
         if (ip == null) {
             _streamBadgeUiState.update { it.copy(serverError = context.getString(R.string.error_network_required)) }
@@ -525,7 +526,8 @@ class LayoutSettingsViewModel @Inject constructor(
                 isQrModeActive = true,
                 qrCodeBitmap = QrCodeGenerator.generate(url, 512),
                 serverUrl = url,
-                serverError = null
+                serverError = null,
+                opensWebsite = false
             )
         }
     }

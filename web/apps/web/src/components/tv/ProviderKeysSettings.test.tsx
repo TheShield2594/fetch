@@ -66,6 +66,45 @@ describe("ProviderKeysSettings", () => {
 
     expect(await screen.findByText(/can't be read since the server's encryption key changed/)).toBeInTheDocument();
     expect(screen.getByLabelText("TMDB API key")).toBeDisabled();
+
+    // A device saved them again: checking again turns the rows back on.
+    getNames.mockResolvedValue({ ...names(["tmdb_api_key"]), version: 2 });
+    await userEvent.click(screen.getByRole("button", { name: /Check again/ }));
+    expect(await within(row("TMDB API key")).findByText("Set")).toBeInTheDocument();
+    expect(screen.getByLabelText("TMDB API key")).toBeEnabled();
+  });
+
+  it("keeps a newer answer over an older one that arrives late", async () => {
+    const user = userEvent.setup();
+    let answerFirstRead: (value: ReturnType<typeof names>) => void = () => {};
+    getNames.mockImplementation(() => new Promise((resolve) => (answerFirstRead = resolve)));
+    update.mockResolvedValue({ ...names(["introdb_api_key"]), version: 3 });
+    render(<ProviderKeysSettings />);
+
+    await user.type(screen.getByLabelText("IntroDB API key"), "k");
+    await user.click(within(row("IntroDB API key")).getByRole("button", { name: /Save/ }));
+    expect(await within(row("IntroDB API key")).findByText("Set")).toBeInTheDocument();
+
+    answerFirstRead({ ...names([]), version: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(within(row("IntroDB API key")).getByText("Set")).toBeInTheDocument();
+  });
+
+  it("keeps a key typed while an earlier one was saving", async () => {
+    const user = userEvent.setup();
+    let finish: (value: ReturnType<typeof names>) => void = () => {};
+    update.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    render(<ProviderKeysSettings />);
+    await within(row("TMDB API key")).findByText("Set");
+
+    const field = screen.getByLabelText("MDBList API key");
+    await user.type(field, "first");
+    await user.click(within(row("MDBList API key")).getByRole("button", { name: /Save/ }));
+    await user.clear(field);
+    await user.type(field, "second");
+    finish(names(["mdblist_api_key", "tmdb_api_key"]));
+    expect(await within(row("MDBList API key")).findByText("Set")).toBeInTheDocument();
+    expect(field).toHaveValue("second");
   });
 
   it("shows why a save failed", async () => {

@@ -164,6 +164,11 @@ function mergeArrays(
   });
 
   return order
-    .map((key) => merge(baseByKey.get(key), mineByKey.get(key), theirsByKey.get(key), prefer, `${path}[${key}]`, conflicts))
+    .map((key) => {
+      // Kept although one side removed it: the other side changed it, so its copy stands.
+      if (!mineByKey.has(key)) return theirsByKey.get(key);
+      if (!theirsByKey.has(key)) return mineByKey.get(key);
+      return merge(baseByKey.get(key), mineByKey.get(key), theirsByKey.get(key), prefer, `${path}[${key}]`, conflicts);
+    })
     .filter((value) => value !== undefined);
 }

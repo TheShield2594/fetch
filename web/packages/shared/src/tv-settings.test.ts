@@ -140,6 +140,12 @@ describe("ranking rules", () => {
     expect(result.rules.maxResults).toBe(0);
     expect(result.rules.preferHdr).toBe(false);
     expect(result.ignored.sort()).toEqual(["maxResults", "notARule", "preferredCodecs"]);
+    expect("notARule" in result.rules).toBe(false);
+    // A field cleaned up still counts as usable.
+    expect(importRankingRules(JSON.stringify({ preferredCodecs: ["HEVC", "BOGUS"] }))).toMatchObject({
+      ok: true,
+      ignored: ["preferredCodecs"],
+    });
   });
 
   it("imports the stored string form, and refuses what isn't rules", () => {

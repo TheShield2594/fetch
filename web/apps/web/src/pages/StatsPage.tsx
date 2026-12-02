@@ -476,7 +476,7 @@ export function StatsPage() {
       {/* ── Genres, all time ── */}
       {genres.length > 0 && (
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-genres">
-          <h2 id="stats-genres" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>Genres</h2>
+          <h2 id="stats-genres" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>Genres, all time</h2>
           <ul>
             {genres.map((g) => (
               <li key={g.genre}>
@@ -670,9 +670,12 @@ function MilestoneBadges({
     { value: longestStreak, milestones: STREAK_MILESTONES },
   ];
 
-  const earned = groups.flatMap(({ value, milestones }) =>
-    milestones.filter((m) => value >= m.threshold)
-  );
+  // The highest reached in each kind, not every step on the way: "100 films"
+  // says "10" and "50" already, and eleven chips read as a badge dump.
+  const earned = groups.flatMap(({ value, milestones }) => {
+    const reached = milestones.filter((m) => value >= m.threshold);
+    return reached.length > 0 ? [reached[reached.length - 1]!] : [];
+  });
   const upcoming = groups
     .map(({ value, milestones }) => {
       const next = nextMilestone(milestones, value);

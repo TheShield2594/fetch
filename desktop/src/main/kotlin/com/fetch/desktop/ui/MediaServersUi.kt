@@ -31,6 +31,7 @@ import com.fetch.desktop.servers.ServerKind
 fun MediaServersPage(state: AppState, header: Boolean = true) {
     val servers = state.servers
     var adding by remember { mutableStateOf<ServerKind?>(null) }
+    val confirm = rememberConfirm()
     // One Add button, in the header as on every Settings sub-page (#895), picking the kind.
     val add: @Composable () -> Unit = {
         AddMenuButton(
@@ -68,7 +69,13 @@ fun MediaServersPage(state: AppState, header: Boolean = true) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 20.dp, bottom = 16.dp, top = 4.dp)) {
                 SecondaryButton("Refresh libraries", onClick = { servers.refreshLibraries(account) })
-                SecondaryButton("Remove", icon = FetchIcons.Delete, onClick = { servers.remove(account) })
+                SecondaryButton("Remove", icon = FetchIcons.Delete, onClick = {
+                    confirm.ask(
+                        tr("Remove %1\$s?", account.name),
+                        tr("Its files stop being sources and its libraries leave Home. You can add the server again at any time."),
+                        "Remove"
+                    ) { servers.remove(account) }
+                })
             }
         }
     }

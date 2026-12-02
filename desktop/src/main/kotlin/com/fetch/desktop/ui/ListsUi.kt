@@ -135,19 +135,13 @@ fun ListsManagerDialog(state: AppState, provider: ListProvider, onDismiss: () ->
         }
         deleting != null -> {
             val list = deleting!!
-            AlertDialog(
-                onDismissRequest = { deleting = null },
-                containerColor = FetchPalette.SurfaceRaised,
-                title = { Text(tr("Delete %1\$s?", list.title), color = FetchPalette.TextPrimary) },
-                text = {
-                    Text(
-                        if (provider == ListProvider.TRAKT || provider == ListProvider.MDBLIST || provider == ListProvider.FETCH_WEBSITE) "The list is deleted on ${provider.label} too. Titles stay in your library."
-                        else tr("Titles on it stay in your library."),
-                        color = FetchPalette.TextSecondary
-                    )
-                },
-                confirmButton = { PrimaryButton("Delete", icon = null, onClick = { state.lists.delete(list); deleting = null }) },
-                dismissButton = { SecondaryButton("Keep", onClick = { deleting = null }) }
+            ConfirmDialog(
+                tr("Delete %1\$s?", list.title),
+                if (provider == ListProvider.TRAKT || provider == ListProvider.MDBLIST || provider == ListProvider.FETCH_WEBSITE) tr("The list is deleted on %1\$s too. Titles stay in your library.", provider.label)
+                else tr("Titles on it stay in your library."),
+                "Delete",
+                onConfirm = { state.lists.delete(list) },
+                onDismiss = { deleting = null }
             )
             return
         }

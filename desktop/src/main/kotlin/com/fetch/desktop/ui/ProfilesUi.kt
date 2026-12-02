@@ -230,6 +230,7 @@ fun ProfilesSettingsPage(state: AppState) {
     var editing by remember { mutableStateOf<DesktopProfile?>(null) }
     var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<DesktopProfile?>(null) }
+    val confirm = rememberConfirm()
     var limiting by remember { mutableStateOf<DesktopProfile?>(null) }
     var pin by remember { mutableStateOf<PinStep?>(null) }
     var activity by remember { mutableStateOf<DesktopProfile?>(null) }
@@ -273,10 +274,16 @@ fun ProfilesSettingsPage(state: AppState) {
                                 }
                             })
                             SecondaryButton("Remove PIN", onClick = {
-                                if (needsOwnPin) {
-                                    pin = PinStep.Unlock(profile, tr("Enter current PIN to remove lock for %1\$s.", profile.name), null) { profiles.setPin(profile, null) }
-                                } else {
-                                    profiles.setPin(profile, null)
+                                confirm.ask(
+                                    tr("Remove %1\$s’s PIN?", profile.name),
+                                    tr("Anyone can then open %1\$s and change its settings.", profile.name),
+                                    "Remove PIN"
+                                ) {
+                                    if (needsOwnPin) {
+                                        pin = PinStep.Unlock(profile, tr("Enter current PIN to remove lock for %1\$s.", profile.name), null) { profiles.setPin(profile, null) }
+                                    } else {
+                                        profiles.setPin(profile, null)
+                                    }
                                 }
                             })
                         }
@@ -346,18 +353,12 @@ fun ProfilesSettingsPage(state: AppState) {
     activity?.let { ViewingActivityDialog(it, state, onDismiss = { activity = null }) }
     copyingTo?.let { CopySettingsDialog(profiles, it, state, onDismiss = { copyingTo = null }, onDone = { m -> state.message = m }) }
     deleting?.let { profile ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Delete %1\$s?", profile.name), color = FetchPalette.TextPrimary) },
-            text = { Text(tr("Its Library, Continue Watching and settings are deleted too."), color = FetchPalette.TextSecondary) },
-            confirmButton = {
-                PrimaryButton("Delete", icon = FetchIcons.Delete, onClick = {
-                    deleting = null
-                    profiles.delete(profile)
-                })
-            },
-            dismissButton = { SecondaryButton("Cancel", onClick = { deleting = null }) }
+        ConfirmDialog(
+            tr("Delete %1\$s?", profile.name),
+            tr("Its Library, Continue Watching and settings are deleted too."),
+            "Delete",
+            onConfirm = { profiles.delete(profile) },
+            onDismiss = { deleting = null }
         )
     }
 }

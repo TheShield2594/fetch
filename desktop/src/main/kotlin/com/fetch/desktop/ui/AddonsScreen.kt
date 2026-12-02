@@ -57,6 +57,7 @@ fun AddonsScreen(state: AppState) {
         }
     }
     val listState = rememberLazyListState()
+    val confirm = rememberConfirm()
     // As on TV: a profile using the main profile's addons only lists them, and Essential mode
     // leaves out the order buttons.
     val readOnly = com.fetch.desktop.data.AddonManagementAccess.isReadOnly(state.profile)
@@ -105,7 +106,11 @@ fun AddonsScreen(state: AppState) {
                 canMoveUp = index > 0,
                 canMoveDown = index < state.addons.lastIndex,
                 onMove = if (reorder) { delta -> state.moveAddon(addon, delta) } else null,
-                onRemove = if (readOnly) null else ({ state.removeAddon(addon) }),
+                onRemove = if (readOnly) null else ({
+                    confirm.ask(tr("Remove %1\$s?", addon.displayName), tr("Its catalogs and sources leave Fetch. You can install it again from its URL."), "Remove") {
+                        state.removeAddon(addon)
+                    }
+                }),
                 onEnabledChange = if (readOnly) null else ({ enabled -> state.setAddonEnabled(addon, enabled) }),
                 onConfigure = if (addon.isConfigurable) ({ state.configureAddon(addon) }) else null
             )
@@ -124,7 +129,9 @@ fun AddonsScreen(state: AppState) {
                             color = MaterialTheme.colorScheme.error
                         )
                     }
-                    CircleIconButton(FetchIcons.Delete, "Remove", onClick = { state.forgetUnreachable(addonUrl) }, size = 40.dp)
+                    CircleIconButton(FetchIcons.Delete, "Remove", onClick = {
+                        confirm.ask(tr("Remove this addon?"), addonUrl, "Remove") { state.forgetUnreachable(addonUrl) }
+                    }, size = 40.dp)
                 }
             }
         }

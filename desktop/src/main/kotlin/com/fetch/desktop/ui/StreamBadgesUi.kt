@@ -210,11 +210,16 @@ fun StreamBadgesSettingsPage(state: StreamBadgesState, onBack: () -> Unit) {
                     )
                 }
             }
+            val confirm = rememberConfirm()
             state.sources.forEach { source ->
                 BadgeSourceRow(
                     source,
                     onActivate = { state.setActive(source.url) },
-                    onRemove = { state.remove(source.url) }
+                    onRemove = {
+                        confirm.ask(tr("Delete %1\$s?", source.name), tr("Its badges leave every source. You can import the URL again."), "Delete") {
+                            state.remove(source.url)
+                        }
+                    }
                 )
             }
             AddBadgeUrl(state)

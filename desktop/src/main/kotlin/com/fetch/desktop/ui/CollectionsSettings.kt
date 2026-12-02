@@ -163,13 +163,13 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
     var exporting by remember { mutableStateOf(false) }
 
     drafts.confirmDiscard?.let { discard ->
-        AlertDialog(
-            onDismissRequest = { drafts.confirmDiscard = null },
-            containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Discard changes?"), color = FetchPalette.TextPrimary) },
-            text = { Text(tr("Your changes here haven't been saved."), color = FetchPalette.TextSecondary) },
-            confirmButton = { PrimaryButton("Discard", icon = null, onClick = { drafts.confirmDiscard = null; discard() }) },
-            dismissButton = { SecondaryButton("Keep editing", onClick = { drafts.confirmDiscard = null }) }
+        ConfirmDialog(
+            tr("Discard changes?"),
+            tr("Your changes here haven't been saved."),
+            "Discard",
+            onConfirm = discard,
+            onDismiss = { drafts.confirmDiscard = null },
+            dismissLabel = "Keep editing"
         )
     }
     if (drafts.isOpen) {
@@ -219,13 +219,12 @@ fun CollectionsSettingsPage(state: AppState, onBack: () -> Unit) {
     }
 
     deleting?.let { c ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Delete %1\$s?", c.title.ifBlank { tr("this folder row") }), color = FetchPalette.TextPrimary) },
-            text = { Text(tr("Its folders go too, here and on your other devices."), color = FetchPalette.TextSecondary) },
-            confirmButton = { PrimaryButton("Delete", icon = null, onClick = { collections.delete(c.id); deleting = null }) },
-            dismissButton = { SecondaryButton("Keep", onClick = { deleting = null }) }
+        ConfirmDialog(
+            tr("Delete %1\$s?", c.title.ifBlank { tr("this folder row") }),
+            tr("Its folders go too, here and on your other devices."),
+            "Delete",
+            onConfirm = { collections.delete(c.id) },
+            onDismiss = { deleting = null }
         )
     }
     if (importing) ImportDialog(state, onDismiss = { importing = false })
@@ -247,6 +246,7 @@ private fun ImportDialog(state: AppState, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var replace by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val confirm = rememberConfirm()
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
@@ -255,14 +255,25 @@ private fun ImportDialog(state: AppState, onDismiss: () -> Unit) {
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("Paste Home folders JSON, as the TV's Export or the website gives it."), color = FetchPalette.TextSecondary)
                 CollectionField(text, tr("[ { \"id\": …, \"title\": …, \"folders\": [ … ] } ]"), onChange = { text = it; error = null }, singleLine = false, minHeight = 180)
-                FilterDropdown("Mode", replace, listOf(DropdownOption(false, "Add to mine"), DropdownOption(true, "Replace all of mine")), onSelect = { replace = it })
+                SegmentedChoices(replace, listOf(DropdownOption(false, "Add to mine"), DropdownOption(true, "Replace all of mine")), onSelect = { replace = it })
                 error?.let { Text(it, color = FetchPalette.Error) }
             }
         },
         confirmButton = {
             PrimaryButton("Import", icon = null, enabled = text.isNotBlank(), onClick = {
-                error = state.collections.import(text, replace)
-                if (error == null) onDismiss()
+                val import = {
+                    error = state.collections.import(text, replace)
+                    if (error == null) onDismiss()
+                }
+                // Replacing deletes every folder row there is, here and on your other devices.
+                if (replace) {
+                    confirm.ask(
+                        tr("Replace all of your Home folders?"),
+                        tr("Every folder row you have now is deleted, here and on your other devices, and the imported ones take their place."),
+                        "Replace all",
+                        import
+                    )
+                } else import()
             })
         },
         dismissButton = { SecondaryButton("Cancel", onClick = onDismiss) }
@@ -342,13 +353,12 @@ private fun CollectionEditor(state: AppState, drafts: CollectionEditorDrafts, on
         }) { Icon(FetchIcons.Add, contentDescription = null, tint = FetchPalette.TextSecondary) }
     }
     deletingFolder?.let { f ->
-        AlertDialog(
-            onDismissRequest = { deletingFolder = null },
-            containerColor = FetchPalette.SurfaceRaised,
-            title = { Text(tr("Remove %1\$s?", f.title.ifBlank { "this folder" }), color = FetchPalette.TextPrimary) },
-            text = { Text(tr("It goes when you save the folder row."), color = FetchPalette.TextSecondary) },
-            confirmButton = { PrimaryButton("Remove", icon = null, onClick = { draft = draft.copy(folders = draft.folders.filterNot { it.id == f.id }); deletingFolder = null }) },
-            dismissButton = { SecondaryButton("Keep", onClick = { deletingFolder = null }) }
+        ConfirmDialog(
+            tr("Remove %1\$s?", f.title.ifBlank { tr("this folder") }),
+            tr("It goes when you save the folder row."),
+            "Remove",
+            onConfirm = { draft = draft.copy(folders = draft.folders.filterNot { it.id == f.id }) },
+            onDismiss = { deletingFolder = null }
         )
     }
 }

@@ -83,6 +83,11 @@ export type SettingsSection = {
   group: SettingsGroup;
   /** The service's name and nothing else, where the section is a service. */
   title: string;
+  /**
+   * What the service is, in a line, for a name that doesn't say it: "OMDb"
+   * means nothing until you are told it is where the review scores come from.
+   */
+  what?: string;
   icon: ReactNode;
   /** Extra terms the section should be findable by; the title is always searched. */
   keywords: string;
@@ -136,6 +141,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   // the ones that can quietly stop working.
   {
     id: "trakt",
+    what: "Keeps your watch history, ratings and lists in step with your Trakt account.",
     group: "sources",
     scope: "profile",
     source: true,
@@ -146,6 +152,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "simkl",
+    what: "Keeps your watch history and watchlist in step with your Simkl account.",
     group: "sources",
     scope: "profile",
     source: true,
@@ -156,6 +163,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "mdblist",
+    what: "Keeps your watch history and watchlist in step with your MDBList account.",
     group: "sources",
     scope: "profile",
     source: true,
@@ -166,6 +174,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "media-servers",
+    what: "Logs what you watch on Plex, Jellyfin or Emby here.",
     group: "sources",
     scope: "profile",
     source: true,
@@ -176,6 +185,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "media-server-webhooks",
+    what: "Lets a media server tell Fetch the moment something is watched.",
     advanced: true,
     group: "sources",
     scope: "account",
@@ -198,6 +208,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "tmdb",
+    what: "The Movie Database: where posters, descriptions and cast come from.",
     adminOnly: true,
     group: "metadata",
     scope: "server",
@@ -209,6 +220,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "omdb",
+    what: "Adds IMDb, Rotten Tomatoes and Metacritic scores to titles.",
     adminOnly: true,
     group: "metadata",
     scope: "server",
@@ -220,6 +232,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "mdblist-ratings",
+    what: "Shows more review scores on a title, in the order you pick.",
     advanced: true,
     group: "metadata",
     scope: "profile",
@@ -231,6 +244,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "rpdb",
+    what: "Rating Poster Database: puts score badges on poster artwork, here and in Stremio.",
     adminOnly: true,
     group: "metadata",
     scope: "server",
@@ -598,6 +612,9 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
         </h2>
         {health && <HealthMark health={health} />}
         {section.scope && <ScopeLine section={section} />}
+        {section.what && (
+          <p className="w-full text-sm [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>{section.what}</p>
+        )}
       </header>
       {section.content}
     </section>

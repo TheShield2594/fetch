@@ -86,7 +86,7 @@ export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string =>
  * would sort a broken row to wherever the comparator happened to leave it —
  * `buildShelf` files a null deliberately, at the end.
  */
-const parseTime = (value: string | null | undefined): number | null => {
+export const parseTime = (value: string | null | undefined): number | null => {
   if (!value) return null;
   const ms = new Date(value).getTime();
   return Number.isNaN(ms) ? null : ms;
@@ -437,4 +437,41 @@ export function sortShelf(entries: ShelfEntry[], sort: ShelfSort, ratings: Reado
     if (vb === null) return -1;
     return vb - va;
   });
+}
+
+/* ─── Up next: tonight, and what is paused ──────────────── */
+
+/** How many cards the Up next rail shows (the lead and the rail) before "See all". */
+export const UP_NEXT_LIMIT = 12;
+
+/** A show or film untouched this long is paused, not tonight's. */
+export const PAUSED_AFTER_MS = 60 * 24 * 60 * 60 * 1000;
+
+/**
+ * Up next as tonight's rail.
+ *
+ * - One card per title: a show paused on one episode and moved on to the next
+ *   is one show, so the most recently touched card for a key wins.
+ * - Newest first, across resume points and series progress alike, so the lead
+ *   is what was watched last whichever feed it came from.
+ * - Anything untouched for `PAUSED_AFTER_MS` goes to `paused`: still there to
+ *   pick up, but not crowding tonight. A card with no time at all (an API from
+ *   before the field) stays in tonight's, where it always was.
+ *
+ * `shown` is tonight's first `UP_NEXT_LIMIT`, `more` the rest of tonight's.
+ */
+export function planUpNext<T extends { entry: { key: string }; touchedAt: number | null }>(
+  items: readonly T[],
+  now = Date.now(),
+): { shown: T[]; more: T[]; paused: T[] } {
+  const byKey = new Map<string, T>();
+  for (const item of items) {
+    const kept = byKey.get(item.entry.key);
+    if (!kept || (item.touchedAt ?? -Infinity) > (kept.touchedAt ?? -Infinity)) byKey.set(item.entry.key, item);
+  }
+  // Stable for equal times, so the feeds' own order breaks ties.
+  const ordered = [...byKey.values()].sort((a, b) => (b.touchedAt ?? -Infinity) - (a.touchedAt ?? -Infinity));
+  const tonight = ordered.filter((item) => item.touchedAt === null || now - item.touchedAt <= PAUSED_AFTER_MS);
+  const paused = ordered.filter((item) => item.touchedAt !== null && now - item.touchedAt > PAUSED_AFTER_MS);
+  return { shown: tonight.slice(0, UP_NEXT_LIMIT), more: tonight.slice(UP_NEXT_LIMIT), paused };
 }

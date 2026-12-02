@@ -456,6 +456,23 @@ describe("ShelfPage", () => {
     expect(screen.queryByText(/\btitles? ·|\bkinds?\b/)).not.toBeInTheDocument();
   });
 
+  // Up next is tonight's: a show nobody has touched in two months waits,
+  // folded, under Paused rather than taking a place in the rail.
+  it("folds a show untouched for two months under Paused", async () => {
+    const longAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    getSeriesProgress.mockResolvedValue([
+      series({ imdbId: "tt1", name: "Tonight's Show", lastWatchedAt: new Date().toISOString() }),
+      series({ imdbId: "tt2", name: "Old Flame", lastWatchedAt: longAgo }),
+    ]);
+    renderShelf();
+
+    expect(await screen.findByText("Tonight's Show")).toBeInTheDocument();
+    const paused = screen.getByText("Paused").closest("details");
+    expect(paused).not.toBeNull();
+    expect(paused).not.toHaveAttribute("open");
+    expect(within(paused!).getByText("Old Flame")).toBeInTheDocument();
+  });
+
   it("offers somewhere to go rather than an empty grid when nothing is tracked yet", async () => {
     renderShelf();
 

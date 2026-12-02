@@ -15,6 +15,8 @@ import {
   shelfEntryFromPlayback,
   shelfEntryFromSeriesProgress,
   sortShelf,
+  planUpNext,
+  UP_NEXT_LIMIT,
 } from "./shelf";
 import { first } from "../test/present";
 
@@ -347,5 +349,41 @@ describe("sortShelf", () => {
       ["movie:tt3", 9],
     ]);
     expect(titles(sortShelf(shelf, "rating", ratings))).toEqual(["Charlie", "Bravo", "Alpha"]);
+  });
+});
+
+describe("planUpNext", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = Date.UTC(2026, 11, 2);
+  const card = (key: string, daysAgo: number | null, id = key) => ({
+    key: id,
+    entry: { key },
+    touchedAt: daysAgo === null ? null : now - daysAgo * DAY,
+  });
+
+  it("keeps one card per title, the one touched last", () => {
+    const { shown } = planUpNext([card("series:a", 5, "old"), card("series:a", 1, "new"), card("movie:b", 2)], now);
+    expect(shown.map((c) => c.key)).toEqual(["new", "movie:b"]);
+  });
+
+  it("puts what nobody has touched in two months under Paused, newest first", () => {
+    const { shown, paused } = planUpNext([card("a", 61), card("b", 1), card("c", 90), card("d", 60)], now);
+    expect(shown.map((c) => c.key)).toEqual(["b", "d"]);
+    expect(paused.map((c) => c.key)).toEqual(["a", "c"]);
+  });
+
+  // An API from before `lastWatchedAt` says nothing about when; the card stays
+  // where it always was rather than being filed as paused.
+  it("keeps a card with no time in tonight's", () => {
+    const { shown, paused } = planUpNext([card("a", null), card("b", 3)], now);
+    expect(shown.map((c) => c.key)).toEqual(["b", "a"]);
+    expect(paused).toEqual([]);
+  });
+
+  it("shows a dozen and leaves the rest to See all", () => {
+    const many = Array.from({ length: 15 }, (_, i) => card(`k${i}`, i));
+    const { shown, more } = planUpNext(many, now);
+    expect(shown).toHaveLength(UP_NEXT_LIMIT);
+    expect(more.map((c) => c.key)).toEqual(["k12", "k13", "k14"]);
   });
 });

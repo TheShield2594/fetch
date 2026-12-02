@@ -607,6 +607,8 @@ export type SeriesProgress = {
   seasonTotalEpisodes?: number | null | undefined;
   /** Episodes watched within `lastSeason`. */
   seasonWatchedEpisodes?: number | null | undefined;
+  /** ISO 8601: the show's latest watch. Absent from an API older than the field. */
+  lastWatchedAt?: string | null | undefined;
 };
 
 export type SeriesProgressListResponse = { progress: SeriesProgress[] };
@@ -630,6 +632,7 @@ export const parseSeriesProgressListResponse = (value: unknown): SeriesProgressL
       watchedEpisodes: nullableNumber(row.watchedEpisodes, `${at}.watchedEpisodes`),
       seasonTotalEpisodes: nullableNumber(row.seasonTotalEpisodes, `${at}.seasonTotalEpisodes`),
       seasonWatchedEpisodes: nullableNumber(row.seasonWatchedEpisodes, `${at}.seasonWatchedEpisodes`),
+      lastWatchedAt: nullableString(row.lastWatchedAt, `${at}.lastWatchedAt`),
     };
   });
   return { progress };

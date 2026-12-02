@@ -24,6 +24,8 @@ export type UpNextItem = {
   entry: ShelfEntry;
   action?: LandscapeAction | undefined;
   dismiss?: { label: string; onClick: () => void } | undefined;
+  /** When it was last watched or paused, in epoch ms; null where the feed doesn't say. */
+  touchedAt: number | null;
 };
 
 export function UpNextCard({

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ChevronRight } from "lucide-react";
 import {
   api,
   ApiError,
@@ -46,6 +47,8 @@ import {
   metaWithoutKind,
   ratingKey,
   shelfEntryFromPlayback,
+  parseTime,
+  planUpNext,
   shelfEntryFromSeriesProgress,
   sortShelf,
   SHELF_FILTERS,
@@ -782,7 +785,7 @@ export function ShelfPage() {
     }
   };
 
-  const upNext: UpNextItem[] = narrowed
+  const candidates: UpNextItem[] = narrowed
     ? []
     : [
         ...visibleContinue.map((entry): UpNextItem => {
@@ -791,9 +794,11 @@ export function ShelfPage() {
             p.season != null && p.episode != null ? `S${p.season}:E${p.episode} of ${entry.title}` : entry.title;
           return {
             // By the resume point, not the entry key: one show can be paused
-            // on two episodes, which share `series:<id>`.
+            // on two episodes, which share `series:<id>` (`planUpNext` keeps
+            // the newer of the two).
             key: p.id,
             entry,
+            touchedAt: parseTime(p.pausedAt),
             action: {
               icon: "check",
               label: `Mark ${what} watched`,
@@ -809,6 +814,7 @@ export function ShelfPage() {
           return {
             key: entry.key,
             entry,
+            touchedAt: parseTime(series?.lastWatchedAt),
             action: series
               ? {
                   icon: "play",
@@ -820,7 +826,12 @@ export function ShelfPage() {
           };
         }),
       ];
-  const [leadItem, ...railItems] = upNext;
+  // Tonight's: one card per title, newest first, the first dozen on show.
+  // What has sat untouched for two months is under "Paused" instead.
+  const plan = planUpNext(candidates);
+  const [leadItem, ...railItems] = plan.shown;
+  const [seeAll, setSeeAll] = useState(false);
+  const railShown = seeAll ? [...railItems, ...plan.more] : railItems;
 
   // The hero slides in (`card-advance`) when the lead *changes*: the one
   // finished, the next moving up. The first one the page draws is already
@@ -1006,20 +1017,49 @@ export function ShelfPage() {
               </div>
               {/* The rail bleeds to the screen edge on a phone (the negative
                   margin) so its last card doesn't stop a gutter short. */}
-              {railItems.length > 0 && (
+              {railShown.length > 0 && (
                 <div
                   role="list"
                   aria-label="More to pick up"
                   className="scrollbar-hide -mx-5 mt-3 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0"
                 >
-                  {railItems.map((item, index) => (
+                  {railShown.map((item, index) => (
                     <div role="listitem" key={item.key} className="flex-none">
                       <UpNextCard item={item} lead={false} eager={index < 3} onOpen={() => openEntry(item.entry)} />
                     </div>
                   ))}
                 </div>
               )}
+              {plan.more.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSeeAll((open) => !open)}
+                  aria-expanded={seeAll}
+                  className="mt-2 inline-flex items-center rounded-full px-1 text-sm font-medium text-accent-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11"
+                >
+                  {seeAll ? "Show fewer" : `See all ${plan.shown.length + plan.more.length}`}
+                </button>
+              )}
             </section>
+          )}
+
+          {/* Shows and films nobody has touched in two months: still one tap
+              from picking up, but not tonight's, so they wait folded away. */}
+          {plan.paused.length > 0 && (
+            <details className="group">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden" style={{ color: "var(--text-dim)" }}>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 transition-transform duration-fast group-open:rotate-90" />
+                Paused <span className="num" style={{ color: "var(--text-mute)" }}>{plan.paused.length}</span>
+              </summary>
+              <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>Nothing watched in two months.</p>
+              <div role="list" aria-label="Paused" className="mt-3 flex flex-wrap gap-3">
+                {plan.paused.map((item) => (
+                  <div role="listitem" key={item.key} className="flex-none">
+                    <UpNextCard item={item} lead={false} eager={false} onOpen={() => openEntry(item.entry)} />
+                  </div>
+                ))}
+              </div>
+            </details>
           )}
 
           {/* Nothing in progress: the hero leads with the next best thing. */}

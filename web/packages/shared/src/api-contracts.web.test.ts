@@ -184,6 +184,7 @@ const progress = () => ({
   watchedEpisodes: 61,
   seasonTotalEpisodes: 16,
   seasonWatchedEpisodes: 13,
+  lastWatchedAt: "2026-11-30T21:04:00.000Z",
 });
 
 describe("parseSeriesProgressListResponse", () => {
@@ -233,6 +234,8 @@ describe("parseSeriesProgressListResponse", () => {
       watchedEpisodes: null,
       seasonTotalEpisodes: null,
       seasonWatchedEpisodes: null,
+      // An API from before the field: no time, which Up next keeps in tonight's.
+      lastWatchedAt: null,
     });
   });
 

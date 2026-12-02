@@ -71,7 +71,6 @@ import com.fetch.tv.data.simkl.SimklConnectionMode
 import com.fetch.tv.ui.components.LoadingIndicator
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.theme.FetchMotion
-import com.fetch.tv.ui.theme.FetchPrimitives
 import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.ui.util.formatDuration
 import com.fetch.tv.ui.util.rememberRawSvgPainter

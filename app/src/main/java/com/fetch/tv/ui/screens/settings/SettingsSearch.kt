@@ -1,13 +1,7 @@
 package com.fetch.tv.ui.screens.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,11 +10,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.ui.screens.account.InputField
-import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.domain.settings.SettingsCatalogRow
 import com.fetch.tv.domain.settings.SettingsGroup
 import com.fetch.tv.domain.settings.SettingsSearchCandidate

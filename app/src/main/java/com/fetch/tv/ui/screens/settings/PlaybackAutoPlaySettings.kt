@@ -45,7 +45,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.TextStyle
 import com.fetch.tv.R
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import androidx.tv.material3.Border
@@ -63,7 +62,6 @@ import com.fetch.tv.data.local.StreamAutoPlayMode
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.core.player.AutoPlayPattern
 import kotlin.math.roundToInt
-import java.util.Locale
 
 @Composable
 internal fun PlaybackStreamSelectionSection(

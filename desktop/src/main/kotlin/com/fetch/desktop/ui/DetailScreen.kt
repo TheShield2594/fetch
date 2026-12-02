@@ -20,6 +20,8 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -118,6 +120,11 @@ fun DetailScreen(state: AppState, preview: MetaPreview) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         TrailerAutoplay(state, meta?.trailerYtIds?.firstOrNull() ?: preview.trailerYtIds.firstOrNull(), meta?.name ?: preview.name)
         val heroMinHeight = maxHeight * 0.5f
+        // Opened from More; the dialog lives here so it outlasts the menu that opened it.
+        var shuffleOpen by remember(preview.id) { mutableStateOf(false) }
+        if (shuffleOpen && meta != null) {
+            EpisodeShuffleDialog(state, preview, meta, onDismiss = { shuffleOpen = false })
+        }
         Backdrop(meta?.background ?: preview.backdropUrl, height = maxHeight * 0.85f)
         ScrollbarBox(listState, Modifier.fillMaxSize()) {
             LazyColumn(
@@ -168,10 +175,10 @@ fun DetailScreen(state: AppState, preview: MetaPreview) {
                             }
                         },
                         minHeight = heroMinHeight,
-                        extraActions = {
-                            QueueDetailButton(state, preview)
-                            ShuffleDetailButton(state, preview, meta)
-                        }
+                        extraMore = listOfNotNull(
+                            queueMenuItem(state, preview, state.sources?.takeIf { it.preview.id == preview.id }?.video),
+                            shuffleMenuItem(state, meta) { shuffleOpen = true }
+                        )
                     )
                 }
                 item(key = "sources") {
@@ -361,7 +368,8 @@ private fun Hero(
     /** MDBList's ratings (Settings › MDBList), in [mdbListOrder]; they replace the addon's IMDb badge, as on TV. */
     mdbListRatings: com.fetch.tv.domain.model.MDBListRatings? = null,
     mdbListOrder: List<String> = emptyList(),
-    extraActions: @Composable () -> Unit = {}
+    /** More entries from outside the hero (queue, shuffle), listed after its own in More. */
+    extraMore: List<androidx.compose.foundation.ContextMenuItem> = emptyList()
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
@@ -439,33 +447,40 @@ private fun Hero(
                 onClick = onPlay,
                 enabled = sources != null && (sources.loading || sources.idle || sources.ranked.isNotEmpty())
             )
-            if (resume != null && sources != null) {
-                SecondaryButton("Start over", onClick = onStartOver, icon = FetchIcons.Replay10)
-            }
-            if (sources != null && sources.ranked.isNotEmpty()) {
-                SecondaryButton("All sources", onClick = onAllSources, icon = FetchIcons.List)
-            }
             SecondaryButton(
                 if (inLibrary) "In library" else "Add to library",
                 onClick = onToggleLibrary,
                 icon = if (inLibrary) FetchIcons.Check else FetchIcons.Add
             )
-            SecondaryButton("Lists", onClick = onManageLists, icon = FetchIcons.List)
-            if (!isSeries || meta?.videos?.any { (it.season ?: 0) > 0 } == true) {
-                SecondaryButton(
-                    if (watched) "Watched" else if (isSeries) "Mark all watched" else "Mark watched",
-                    onClick = { onToggleWatched(!watched) },
-                    icon = if (watched) FetchIcons.Check else null
-                )
-            }
-            if (!watched && onWatchedOn != null) {
-                SecondaryButton("Watched on…", onClick = onWatchedOn)
-            }
+            // Everything past Play and the library in one More, as on TV: the row was up to eight
+            // peers, and the two that matter were lost among them.
             val trailer = meta?.trailerYtIds?.firstOrNull() ?: preview.trailerYtIds.firstOrNull()
-            if (trailer != null && layout.detailTrailerButton) {
-                CircleIconButton(FetchIcons.Trailer, "Play trailer", onClick = { onTrailer(trailer) }, size = 52.dp)
+            val more = buildList {
+                if (resume != null && sources != null) add(androidx.compose.foundation.ContextMenuItem(tr("Start over"), onStartOver))
+                if (sources != null && sources.ranked.isNotEmpty()) add(androidx.compose.foundation.ContextMenuItem(tr("All sources"), onAllSources))
+                add(androidx.compose.foundation.ContextMenuItem(tr("Lists"), onManageLists))
+                if (!isSeries || meta?.videos?.any { (it.season ?: 0) > 0 } == true) {
+                    val label = if (watched) "Mark unwatched" else if (isSeries) "Mark all watched" else "Mark watched"
+                    add(androidx.compose.foundation.ContextMenuItem(tr(label)) { onToggleWatched(!watched) })
+                }
+                if (!watched && onWatchedOn != null) add(androidx.compose.foundation.ContextMenuItem(tr("Watched on…"), onWatchedOn))
+                if (trailer != null && layout.detailTrailerButton) add(androidx.compose.foundation.ContextMenuItem(tr("Play trailer")) { onTrailer(trailer) })
+                addAll(extraMore)
             }
-            extraActions()
+            if (more.isNotEmpty()) {
+                var moreOpen by remember { mutableStateOf(false) }
+                Box {
+                    SecondaryButton("More", onClick = { moreOpen = true }, icon = FetchIcons.More)
+                    DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }, containerColor = FetchPalette.SurfaceRaised) {
+                        more.forEach { item ->
+                            DropdownMenuItem(text = { Text(item.label, color = FetchPalette.TextPrimary) }, onClick = {
+                                moreOpen = false
+                                item.onClick()
+                            })
+                        }
+                    }
+                }
+            }
         }
     }
 }

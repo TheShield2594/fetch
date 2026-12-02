@@ -288,6 +288,14 @@ private fun CommentCard(c: TraktCommentReview, hidden: Boolean, onClick: () -> U
 // --- Shuffle ---
 
 /** The title page's Shuffle button (Layout › Shuffle), for shows with episodes. */
+/** The detail page's "Shuffle" entry in More, when the show can shuffle; [onOpen] shows the dialog. */
+fun shuffleMenuItem(state: AppState, meta: Meta?, onOpen: () -> Unit): androidx.compose.foundation.ContextMenuItem? {
+    if (!state.settings.layout.randomEpisodeEnabled || meta == null) return null
+    if (meta.videos.none { (it.season ?: 0) > 0 }) return null
+    val on = state.homeExtras.shuffleFor(meta.id).enabled
+    return androidx.compose.foundation.ContextMenuItem(com.fetch.desktop.i18n.tr(if (on) "Shuffle on" else "Shuffle"), onOpen)
+}
+
 @Composable
 fun ShuffleDetailButton(state: AppState, preview: MetaPreview, meta: Meta?) {
     if (!state.settings.layout.randomEpisodeEnabled || meta == null) return

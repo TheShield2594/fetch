@@ -53,7 +53,11 @@ internal val layoutSectionSearchTitles: Map<LayoutSection, List<Int>> = mapOf(
         R.string.layout_hide_unreleased,
         R.string.layout_overall_ratings
     ),
-    LayoutSection.SIDEBAR to listOf(R.string.layout_collapse_sidebar, R.string.layout_live_tv),
+    LayoutSection.SIDEBAR to listOf(
+        R.string.layout_collapse_sidebar,
+        R.string.layout_live_tv,
+        R.string.live_tv_xmltv_title
+    ),
     LayoutSection.CONTINUE_WATCHING to listOf(
         R.string.layout_cw_enabled,
         R.string.layout_cw_card_style,

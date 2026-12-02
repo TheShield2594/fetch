@@ -25,6 +25,14 @@ import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,15 +68,20 @@ import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.ui.theme.LiveTvGuideTokens
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 private val CHANNEL_COLUMN_WIDTH = LiveTvGuideTokens.channelColumnWidth
 private val ROW_HEIGHT = LiveTvGuideTokens.rowHeight
+private const val VISIBLE_ROWS_DEBOUNCE_MS = 250L
 
 /**
  * Live TV (#660): the channels of the profile's live-TV addons and media servers, with a guide.
  * The top row picks the source; each row is a channel, and to its right what's on over the next
- * three hours when the source has a guide. Selecting a channel, or anything on its row, tunes in.
+ * three hours when the source has a guide; Left and Right at a row's ends move those hours (#684).
+ * Selecting a channel, or anything on its row, tunes in.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -143,6 +156,8 @@ fun LiveTvScreen(
                     onRetry = { state.selectedKey?.let(viewModel::select) },
                     onRetryGuide = viewModel::retryGuide,
                     onPlayRecording = onPlayRecording,
+                    onGuideEdge = { left, first, last -> viewModel.onGuideEdge(left, first, last) },
+                    onVisibleChannels = viewModel::onVisibleChannels,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -150,6 +165,7 @@ fun LiveTvScreen(
     }
 }
 
+@OptIn(FlowPreview::class)
 @Composable
 private fun LiveTvGuide(
     state: LiveTvUiState,
@@ -158,6 +174,8 @@ private fun LiveTvGuide(
     onRetry: () -> Unit,
     onRetryGuide: () -> Unit,
     onPlayRecording: (LiveTvRecording) -> Unit,
+    onGuideEdge: (left: Boolean, firstBlock: Boolean, lastBlock: Boolean) -> Boolean,
+    onVisibleChannels: (Set<String>) -> Unit,
     modifier: Modifier = Modifier
 ) {
     when {
@@ -177,7 +195,19 @@ private fun LiveTvGuide(
         else -> BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
             val gridWidth = maxWidth - CHANNEL_COLUMN_WIDTH - FetchTheme.spacing.sm
             val dpPerMs = gridWidth.value / LiveTvGuideWindow.WIDTH_MS
+            val listState = rememberLazyListState()
+            val channelKeys = remember(state.channels) { state.channels.mapTo(HashSet()) { it.key } }
+            // An addon's guide is fetched for the rows on screen only (#684), so report them as they change.
+            LaunchedEffect(listState, channelKeys) {
+                snapshotFlow {
+                    listState.layoutInfo.visibleItemsInfo.mapNotNullTo(HashSet()) { item -> (item.key as? String)?.takeIf { it in channelKeys } }
+                }
+                    .distinctUntilChanged()
+                    .debounce(VISIBLE_ROWS_DEBOUNCE_MS)
+                    .collect { onVisibleChannels(it) }
+            }
             LazyColumn(
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs),
                 contentPadding = PaddingValues(bottom = FetchTheme.spacing.xl)
             ) {
@@ -211,7 +241,8 @@ private fun LiveTvGuide(
                         nowMs = nowMs,
                         gridWidth = gridWidth,
                         dpPerMs = dpPerMs,
-                        onPlay = { onPlayChannel(channel) }
+                        onPlay = { onPlayChannel(channel) },
+                        onEdge = onGuideEdge
                     )
                 }
                 if (state.recordings.isNotEmpty()) {
@@ -263,7 +294,8 @@ private fun ChannelRow(
     nowMs: Long,
     gridWidth: Dp,
     dpPerMs: Float,
-    onPlay: () -> Unit
+    onPlay: () -> Unit,
+    onEdge: (left: Boolean, firstBlock: Boolean, lastBlock: Boolean) -> Boolean
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().height(ROW_HEIGHT),
@@ -299,8 +331,11 @@ private fun ChannelRow(
         }
         Box(Modifier.width(gridWidth).fillMaxHeight()) {
             if (programs.isEmpty()) {
-                // No guide for this channel (addons have none): one block, live now.
-                GuideCell(onClick = onPlay, modifier = Modifier.fillMaxSize()) {
+                // No guide for this channel: one block, live now, which is both ends of the row.
+                GuideCell(
+                    onClick = onPlay,
+                    modifier = Modifier.fillMaxSize().guideEdgeKeys(firstBlock = true, lastBlock = true, onEdge = onEdge)
+                ) {
                     ProgramText(
                         title = stringResource(R.string.live_tv_on_now),
                         subtitle = channel.description,
@@ -310,32 +345,57 @@ private fun ChannelRow(
             } else {
                 val windowEnd = windowStartMs + LiveTvGuideWindow.WIDTH_MS
                 val format = rememberGuideTimeFormat()
-                programs.forEach { program ->
+                val shown = programs.filter { program ->
+                    val start = program.startMs.coerceAtLeast(windowStartMs)
+                    val end = program.endMs.coerceAtMost(windowEnd)
+                    ((end - start) * dpPerMs).dp - LiveTvGuideTokens.programGap > Dp.Hairline
+                }
+                shown.forEachIndexed { index, program ->
                     val start = program.startMs.coerceAtLeast(windowStartMs)
                     val end = program.endMs.coerceAtMost(windowEnd)
                     val width = ((end - start) * dpPerMs).dp - LiveTvGuideTokens.programGap
-                    if (width <= Dp.Hairline) return@forEach
                     val live = nowMs in program.startMs until program.endMs
-                    GuideCell(
-                        onClick = onPlay,
-                        modifier = Modifier
-                            .offset(x = ((start - windowStartMs) * dpPerMs).dp)
-                            .width(width)
-                            .fillMaxHeight()
-                            .semantics {
-                                contentDescription = "${channel.name}, ${program.title}, " +
-                                    "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}"
-                            }
-                    ) {
-                        ProgramText(
-                            title = program.title,
-                            subtitle = "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}",
-                            live = live
-                        )
+                    // Keyed by programme, so the focused block keeps focus while the window moves under it.
+                    key(program.startMs) {
+                        GuideCell(
+                            onClick = onPlay,
+                            modifier = Modifier
+                                .guideEdgeKeys(firstBlock = index == 0, lastBlock = index == shown.lastIndex, onEdge = onEdge)
+                                .offset(x = ((start - windowStartMs) * dpPerMs).dp)
+                                .width(width)
+                                .fillMaxHeight()
+                                .semantics {
+                                    contentDescription = "${channel.name}, ${program.title}, " +
+                                        "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}"
+                                }
+                        ) {
+                            ProgramText(
+                                title = program.title,
+                                subtitle = "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}",
+                                live = live
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Left on a row's first block and Right on its last move the guide's window by half an hour
+ * (#684); [onEdge] says whether it moved. When it didn't, the key moves focus as usual.
+ */
+private fun Modifier.guideEdgeKeys(
+    firstBlock: Boolean,
+    lastBlock: Boolean,
+    onEdge: (left: Boolean, firstBlock: Boolean, lastBlock: Boolean) -> Boolean
+): Modifier = onPreviewKeyEvent { event ->
+    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+    when (event.key) {
+        Key.DirectionLeft -> firstBlock && onEdge(true, firstBlock, lastBlock)
+        Key.DirectionRight -> lastBlock && onEdge(false, firstBlock, lastBlock)
+        else -> false
     }
 }
 

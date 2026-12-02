@@ -368,6 +368,8 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     both(LAYOUT, "layout_overall_ratings", "ratings", "imdb", "tmdb", section = "hero"),
     tv(LAYOUT, "layout_collapse_sidebar"),
     tv(LAYOUT, "layout_live_tv"),
+    // A Live TV addon's XMLTV guide (#684); one row per addon, found as one.
+    tv(LAYOUT, "live_tv_xmltv_title", "xmltv", "epg", "guide", "iptv", "live tv"),
     tv(LAYOUT, "layout_section_home"),
     tv(LAYOUT, "layout_section_content"),
     tv(LAYOUT, "layout_section_sidebar"),

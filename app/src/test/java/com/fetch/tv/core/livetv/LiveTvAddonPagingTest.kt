@@ -92,7 +92,8 @@ class LiveTvAddonPagingTest {
     private fun repository(catalog: CatalogRepository) = LiveTvRepository(
         addonRepository = mockk<AddonRepository>(relaxed = true),
         catalogRepository = catalog,
-        serverRepository = mockk<ServerRepository>(relaxed = true)
+        serverRepository = mockk<ServerRepository>(relaxed = true),
+        addonGuide = mockk(relaxed = true)
     )
 
     @Test

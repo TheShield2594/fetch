@@ -51,6 +51,20 @@ describe("ProfileMenu", () => {
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
+  it("opens from the keyboard into the menu, and moves with the arrow keys", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    screen.getByRole("button", { name: "Profile menu, Sam" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("link", { name: /Sam/ })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).not.toBe(screen.getByRole("link", { name: /Sam/ }));
+    await user.keyboard("{End}");
+    expect(screen.getByRole("button", { name: "Sign out" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("link", { name: /Sam/ })).toHaveFocus();
+  });
+
   it("locks a PIN profile without signing out, and offers nothing to lock without a PIN", async () => {
     const user = userEvent.setup();
     const locked = vi.fn();

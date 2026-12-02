@@ -121,9 +121,30 @@ function ProfileMenuPanel({
     return () => window.removeEventListener("resize", place);
   }, [triggerRef, variant]);
 
+  // Into the menu once it is placed and visible: before that it is
+  // `visibility: hidden`, which can't take focus, so a focus on mount went
+  // nowhere and left keyboard users on the trigger with the menu open at the
+  // end of <body>, 25 tabs away.
+  const placed = position.visibility !== "hidden";
   useEffect(() => {
-    panelRef.current?.querySelector<HTMLElement>("button, a, input")?.focus();
-  }, []);
+    if (placed) panelRef.current?.querySelector<HTMLElement>("button, a, input")?.focus();
+  }, [placed]);
+
+  // Up and down through the items, Home and End to either end, as a menu
+  // moves; Tab still leaves, which closes it (below).
+  const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]") ?? []);
+    if (items.length === 0) return;
+    e.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next =
+      e.key === "Home" ? 0
+      : e.key === "End" ? items.length - 1
+      : e.key === "ArrowDown" ? (at + 1) % items.length
+      : (at - 1 + items.length) % items.length;
+    items[next]?.focus();
+  };
 
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
@@ -165,6 +186,7 @@ function ProfileMenuPanel({
       ref={panelRef}
       role="dialog"
       aria-label="Profile"
+      onKeyDown={onMenuKeyDown}
       className="overlay-dialog fixed z-[60] w-[17rem] max-w-[calc(100vw-1rem)] rounded-2xl p-1.5 shadow-e2"
       style={{
         ...position,

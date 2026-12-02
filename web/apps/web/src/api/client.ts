@@ -346,6 +346,7 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
     let serverMessage: string | undefined;
     let errorCode: string | undefined;
     let retryAfterSec: number | undefined;
+    let frameworkError = false;
     if (body) {
       try {
         const parsed = JSON.parse(body) as {
@@ -353,7 +354,11 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
           message?: unknown | undefined;
           code?: unknown | undefined;
           retryAfterSec?: unknown | undefined;
+          statusCode?: unknown | undefined;
         };
+        // Fastify's own error reply ({ statusCode, error, message }): for a
+        // 5xx its `message` is the exception's text, not a sentence for anyone.
+        if (response.status >= 500 && typeof parsed.statusCode === "number") frameworkError = true;
         if (typeof parsed.error === "string" && parsed.error.trim() && !isReasonPhrase(parsed.error, response)) {
           serverMessage = parsed.error;
         } else if (typeof parsed.message === "string" && parsed.message.trim() && !isReasonPhrase(parsed.message, response)) {
@@ -376,10 +381,14 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
       const header = Number(response.headers.get("retry-after"));
       if (Number.isFinite(header) && header > 0) retryAfterSec = Math.ceil(header);
     }
+    // An unhandled failure's reply carries the exception's own text, so the
+    // status speaks instead. Every 5xx the API sends on purpose ("Could not
+    // reach MDBList…") was written for a person and is shown.
+    const shownServerMessage = frameworkError ? undefined : serverMessage;
     const message =
       errorCode === "parental_authority_required"
         ? PARENTAL_AUTHORITY_MESSAGE
-        : statusMessage(response.status, serverMessage, retryAfterSec);
+        : statusMessage(response.status, shownServerMessage, retryAfterSec);
     // A PIN-protected profile's access token is missing or expired. Drop the
     // stale profile selection and prompt the user to re-verify, rather than
     // leaving every page stuck on a 401.

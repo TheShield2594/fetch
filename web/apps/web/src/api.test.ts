@@ -182,6 +182,28 @@ describe("request error reporting", () => {
     await expect(api.getLists()).rejects.toThrow("The server isn't available right now. Try again in a moment.");
   });
 
+  it("keeps an unhandled exception's own text off the screen", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ statusCode: 500, error: "Internal Server Error", message: "Cannot read properties of undefined (reading 'id')" }), {
+        status: 500,
+        headers: { "content-type": "application/json" },
+      })
+    );
+
+    await expect(api.getLists()).rejects.toThrow("Something went wrong on the server. Try again in a moment.");
+  });
+
+  it("shows a 5xx sentence the API wrote on purpose", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ error: "Could not reach MDBList. Try again in a moment." }), {
+        status: 502,
+        headers: { "content-type": "application/json" },
+      })
+    );
+
+    await expect(api.getLists()).rejects.toThrow("Could not reach MDBList. Try again in a moment.");
+  });
+
   it("says what a status means when the body is empty", async () => {
     fetchMock.mockResolvedValue(new Response("", { status: 500 }));
 

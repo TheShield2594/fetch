@@ -38,6 +38,8 @@
     <string name="phone_web_card_profiles_sub">Save a profile to a file, or add one from another TV</string>
     <string name="phone_web_card_badges">Stream badges</string>
     <string name="phone_web_card_badges_sub">Import and choose badge sets</string>
+    <string name="phone_web_card_on_website_sub">On your Fetch website, for the profile you open there</string>
+    <string name="phone_web_on_this_tv_instead">Website out of reach? Use this TV\'s own pages:</string>
     <string name="phone_web_card_posters">Custom posters</string>
     <string name="phone_web_card_posters_sub">Poster URL pattern</string>
     <string name="phone_web_on_tv_heading">On the TV</string>

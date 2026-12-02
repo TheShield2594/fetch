@@ -123,6 +123,10 @@ class PhoneHubServerTest {
 
         override fun settingsChangeBlocked(): String? = blockedMessage
 
+        var websiteStreams: String? = null
+
+        override fun websiteStreamSettingsUrl(): String? = websiteStreams
+
         val websiteAddresses = mutableListOf<String>()
 
         override suspend fun connectWebsite(address: String): PhoneHubWebsiteStatus {
@@ -160,6 +164,25 @@ class PhoneHubServerTest {
         assertTrue(page.contains("href=\"/profiles\""))
         assertTrue(page.contains("href=\"/posters/\""))
         assertFalse(page.contains("href=\"/badges/\""))
+    }
+
+    @Test
+    fun `paired with a website, ranking and badges open its Streams page and keep this TV's pages as a fallback`() {
+        val paired = PhoneHubServer(
+            actions = actions,
+            resources = { RuntimeEnvironment.getApplication().resources },
+            sections = mapOf(
+                PhoneHubServer.SECTION_BADGES to CustomPosterConfigServer(currentPatternProvider = { "" }, onPatternChanged = {})
+            )
+        )
+        actions.websiteStreams = "https://fetch.example.com/tv?section=tv-streams&x=<y>"
+        val page = body(paired.serve(FakeHttpSession("/")))
+
+        val website = "href=\"https://fetch.example.com/tv?section=tv-streams&amp;x=&lt;y&gt;\" target=\"_blank\" rel=\"noopener\""
+        assertEquals(2, Regex(Regex.escape(website)).findAll(page).count())
+        assertTrue(page.contains("href=\"/ranking\""))
+        assertTrue(page.contains("href=\"/badges/\""))
+        assertFalse(page.contains("<y>"))
     }
 
     @Test

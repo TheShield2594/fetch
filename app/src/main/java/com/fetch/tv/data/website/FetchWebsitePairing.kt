@@ -191,7 +191,7 @@ class FetchWebsitePairing @Inject constructor(
                         return
                     }
                     is WebsitePairingPoll.Approved -> {
-                        approve(serverUrl, poll)
+                        approve(serverUrl, poll, webUrl = server.webUrl)
                         return
                     }
                 }
@@ -282,14 +282,15 @@ class FetchWebsitePairing @Inject constructor(
         publish(WebsitePairingState.Failed(lastError?.message, handoffFrom = serverUrl))
     }
 
-    private suspend fun approve(serverUrl: String, poll: WebsitePairingPoll.Approved) {
+    /** [webUrl]: the website's address when pairing found it (typed, or discovered), else null. */
+    private suspend fun approve(serverUrl: String, poll: WebsitePairingPoll.Approved, webUrl: String? = null) {
         val name = poll.deviceName.ifBlank { deviceName() }
         val me = currentCoroutineContext()[Job]
         // Checked and saved under the lock that replacing or resetting the pairing takes, so a
         // pairing replaced or cancelled meanwhile can't sign this TV in.
         val signedIn = synchronized(this) {
             if (me == null || me !== job) return@synchronized false
-            store.save(FetchWebsiteSession(serverUrl, poll.token, name))
+            store.save(FetchWebsiteSession(serverUrl, poll.token, name, webUrl))
             // Pairing (here, from a phone, or in the first-run Server step) is choosing the website.
             backends.choose(SyncBackendKind.FETCH_WEBSITE)
             _state.value = WebsitePairingState.Paired(name)

@@ -152,7 +152,8 @@ class LayoutSettingsViewModel @Inject constructor(
     private val metaRepository: com.fetch.tv.domain.repository.MetaRepository,
     private val profileManager: com.fetch.tv.core.profile.ProfileManager,
     private val liveTvSettings: com.fetch.tv.core.livetv.LiveTvSettingsDataStore,
-    private val liveTvRepository: com.fetch.tv.core.livetv.LiveTvRepository
+    private val liveTvRepository: com.fetch.tv.core.livetv.LiveTvRepository,
+    private val websiteStore: com.fetch.tv.data.website.FetchWebsiteStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LayoutSettingsUiState())
@@ -475,9 +476,29 @@ class LayoutSettingsViewModel @Inject constructor(
         }
     }
 
-    fun startStreamBadgeQrMode() {
+    /**
+     * Badge packs are managed on the website when this TV is paired with one (#1036): the code
+     * then opens its Streams page, which applies here on the next sync. Unpaired, or with
+     * [useThisTv], the code opens this TV's own page on the local network, as before.
+     */
+    fun startStreamBadgeQrMode(useThisTv: Boolean = false) {
+        val websitePage = websiteStore.session.value?.websiteUrl
+            ?.let(com.fetch.tv.data.website.FetchServerAddress::streamSettingsUrl)
+        if (websitePage != null && !useThisTv) {
+            stopStreamBadgeServer()
+            _streamBadgeUiState.update {
+                it.copy(
+                    isQrModeActive = true,
+                    qrCodeBitmap = QrCodeGenerator.generate(websitePage, 512),
+                    serverUrl = websitePage,
+                    serverError = null,
+                    opensWebsite = true
+                )
+            }
+            return
+        }
         // Cleared first, so a second failed press is a fresh error, not the same one left over.
-        _streamBadgeUiState.update { it.copy(serverError = null) }
+        _streamBadgeUiState.update { it.copy(serverError = null, opensWebsite = false) }
         val ip = DeviceIpAddress.get(context)
         if (ip == null) {
             _streamBadgeUiState.update { it.copy(serverError = context.getString(R.string.error_network_required)) }
@@ -515,7 +536,8 @@ class LayoutSettingsViewModel @Inject constructor(
             it.copy(
                 isQrModeActive = false,
                 qrCodeBitmap = null,
-                serverUrl = null
+                serverUrl = null,
+                opensWebsite = false
             )
         }
     }
@@ -917,7 +939,9 @@ data class StreamBadgeSettingsUiState(
     val isQrModeActive: Boolean = false,
     val qrCodeBitmap: Bitmap? = null,
     val serverUrl: String? = null,
-    val serverError: String? = null
+    val serverError: String? = null,
+    /** The code opens the paired website's Streams page rather than this TV's own page. */
+    val opensWebsite: Boolean = false
 ) {
     val rules: StreamBadgeRules
         get() = settings.rules

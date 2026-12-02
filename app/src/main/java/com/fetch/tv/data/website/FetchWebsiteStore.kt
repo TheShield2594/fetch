@@ -13,8 +13,17 @@ import javax.inject.Singleton
 data class FetchWebsiteSession(
     val serverUrl: String,
     val deviceToken: String,
-    val deviceName: String
-)
+    val deviceName: String,
+    /** The address the website opens at in a browser, when pairing found it; see [websiteUrl]. */
+    val webUrl: String? = null
+) {
+    /**
+     * Where to send someone to edit this TV's settings on the website: the address pairing found,
+     * or else the website beside the API in the standard layouts. Null when neither is known.
+     */
+    val websiteUrl: String?
+        get() = webUrl?.takeIf { it.isNotBlank() } ?: FetchServerAddress.conventionalWebUrl(serverUrl)
+}
 
 /**
  * The website sign-in, kept on this device only. The token is this TV's own (issued by
@@ -91,6 +100,7 @@ class FetchWebsiteStore internal constructor(
             putString(KEY_SERVER_URL, session.serverUrl)
             putString(KEY_TOKEN, session.deviceToken)
             putString(KEY_DEVICE_NAME, session.deviceName)
+            if (session.webUrl.isNullOrBlank()) remove(KEY_WEB_URL) else putString(KEY_WEB_URL, session.webUrl)
             putBoolean(KEY_SIGNED_OUT, false)
             putBoolean(KEY_INITIAL_PROFILE_PUSH, true)
         }
@@ -217,7 +227,12 @@ class FetchWebsiteStore internal constructor(
     private fun readSession(): FetchWebsiteSession? {
         val url = prefs.getString(KEY_SERVER_URL, null)?.takeIf { it.isNotBlank() } ?: return null
         val token = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() } ?: return null
-        return FetchWebsiteSession(url, token, prefs.getString(KEY_DEVICE_NAME, null).orEmpty())
+        return FetchWebsiteSession(
+            url,
+            token,
+            prefs.getString(KEY_DEVICE_NAME, null).orEmpty(),
+            prefs.getString(KEY_WEB_URL, null)?.takeIf { it.isNotBlank() }
+        )
     }
 
     private companion object {
@@ -225,6 +240,7 @@ class FetchWebsiteStore internal constructor(
         const val KEY_SERVER_URL = "server_url"
         const val KEY_TOKEN = "device_token"
         const val KEY_DEVICE_NAME = "device_name"
+        const val KEY_WEB_URL = "web_url"
         const val KEY_SIGNED_OUT = "signed_out_by_website"
         const val KEY_INITIAL_PROFILE_PUSH = "initial_profile_push"
         const val KEY_SETTINGS_BASE_PREFIX = "settings_base_"

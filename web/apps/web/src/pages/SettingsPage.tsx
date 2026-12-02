@@ -43,7 +43,7 @@ const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "
 export type SettingsGroup = "sources" | "metadata" | "profile" | "account" | "server" | "about";
 
 export const SETTINGS_GROUPS: { id: SettingsGroup; label: string }[] = [
-  { id: "sources", label: "Sources" },
+  { id: "sources", label: "Connected apps" },
   { id: "metadata", label: "Metadata" },
   // The last three are named by whose they are: the reader's profile, the
   // account its profiles share, and the server every account shares.
@@ -100,6 +100,12 @@ export type SettingsSection = {
   adminOnly?: true;
   /** Shown only with AI recommendations turned on (see hooks/useExtras.ts). */
   extra?: true;
+  /**
+   * Plumbing a friend rarely needs (webhooks, tokens, the Stremio addon):
+   * left out of the section list for anyone but the admin, while still
+   * found by searching Settings and still opened by a link to it.
+   */
+  advanced?: true;
 };
 
 /**
@@ -167,6 +173,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "media-server-webhooks",
+    advanced: true,
     group: "sources",
     scope: "account",
     source: true,
@@ -210,6 +217,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "mdblist-ratings",
+    advanced: true,
     group: "metadata",
     scope: "profile",
     source: true,
@@ -278,6 +286,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   // under the admin-only server group, so invited members couldn't reach it.
   {
     id: "addon",
+    advanced: true,
     group: "profile",
     scope: "profile",
     title: "Stremio addon",
@@ -306,6 +315,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "access-tokens",
+    advanced: true,
     group: "account",
     scope: "account",
     title: "Access tokens",
@@ -612,7 +622,9 @@ export function SettingsPage() {
   const { isAdmin } = useAccount();
   const showExtras = useExtrasEnabled();
   const allowed = useMemo(() => visibleSections(health, { isAdmin, showExtras }), [health, isAdmin, showExtras]);
-  const listed = searching ? allowed.filter((s) => matchesSearch(s, query)) : allowed;
+  const listed = searching
+    ? allowed.filter((s) => matchesSearch(s, query))
+    : allowed.filter((s) => isAdmin || !s.advanced);
 
   // A section the account can't see (an admin-only link, a key the server's
   // environment holds) falls back to the board rather than to an empty pane.

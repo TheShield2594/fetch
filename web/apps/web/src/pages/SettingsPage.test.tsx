@@ -215,7 +215,7 @@ describe("SettingsPage", () => {
   it("groups the sections by what they are for", () => {
     renderAt();
 
-    for (const group of ["Sources", "Metadata", "This profile", "Your account", "This server (admin)", "About"]) {
+    for (const group of ["Connected apps", "Metadata", "This profile", "Your account", "This server (admin)", "About"]) {
       expect(within(nav()).getAllByText(group).length).toBeGreaterThan(0);
     }
   });
@@ -334,12 +334,25 @@ describe("SettingsPage for an account that isn't the admin", () => {
     signedIn.isAdmin = false;
     renderAt();
 
-    for (const title of ["Account", "Language & region", "Profiles", "Notifications", "About", "Data", "Trakt", "Webhooks", "Media servers", "Simkl", "MDBList", "MDBList ratings", "Stremio addon"]) {
+    for (const title of ["Account", "Language & region", "Profiles", "Notifications", "About", "Data", "Trakt", "Media servers", "Simkl", "MDBList"]) {
       expect(within(nav()).getByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).toBeInTheDocument();
+    }
+    // Plumbing a friend rarely needs is out of the list, though search finds it.
+    for (const title of ["Webhooks", "MDBList ratings", "Stremio addon", "Access tokens"]) {
+      expect(within(nav()).queryByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).not.toBeInTheDocument();
     }
     for (const title of ["Sync status", "TMDB", "Invites & accounts"]) {
       expect(within(nav()).queryByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).not.toBeInTheDocument();
     }
+  });
+
+  it("still finds the plumbing left out of the list by searching for it", async () => {
+    signedIn.isAdmin = false;
+    renderAt();
+
+    await userEvent.type(searchBox(), "stremio");
+
+    expect(within(nav()).getByRole("link", { name: /Stremio addon/ })).toBeInTheDocument();
   });
 
   it("can't find a hidden section by searching for it", async () => {

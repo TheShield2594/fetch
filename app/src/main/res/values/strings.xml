@@ -2684,6 +2684,13 @@
     <string name="player_track_unsupported">Not supported</string>
     <!-- Last row of the quick audio and subtitles sheet: opens the full subtitle panel (#772). -->
     <string name="player_quick_tracks_more_subtitles">More subtitles</string>
+    <!-- Player: the picture size of an adaptive (HLS/DASH) stream (#775). -->
+    <string name="player_video_quality">Video quality</string>
+    <string name="player_video_quality_auto">Auto</string>
+    <!-- Settings › Video: a data-saver limit on adaptive streams (#775). -->
+    <string name="playback_adaptive_video_cap">Streaming quality limit</string>
+    <string name="playback_adaptive_video_cap_sub">Highest picture size for live TV and server transcodes. Lower uses less data.</string>
+    <string name="playback_adaptive_video_cap_none">No limit</string>
     <string name="player_track_subtitle_fallback">Subtitle %1$d</string>
 
     <!-- Player runtime: error recovery -->

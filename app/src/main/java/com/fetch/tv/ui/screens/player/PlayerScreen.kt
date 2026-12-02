@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flag
@@ -2088,6 +2089,12 @@ fun PlayerScreen(
                 onSelected = { viewModel.onEvent(PlayerEvent.OnSelectAspectMode(it)) },
                 onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissChoiceDialog) }
             )
+            PlayerChoiceDialog.VIDEO_QUALITY -> VideoQualityChoiceDialog(
+                options = uiState.videoQualityOptions,
+                current = uiState.videoQualityChoice,
+                onSelected = { viewModel.onEvent(PlayerEvent.OnSelectVideoQuality(it)) },
+                onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissChoiceDialog) }
+            )
             null -> Unit
         }
     }
@@ -2936,6 +2943,16 @@ internal fun PlayerControlsOverlay(
                             onDownKey = backToMore,
                             onFocused = onResetHideTimer
                         )
+                        if (uiState.videoQualityOptions.isNotEmpty()) {
+                            ControlButton(
+                                icon = Icons.Default.HighQuality,
+                                contentDescription = stringResource(R.string.player_video_quality),
+                                onClick = { viewModel.onEvent(PlayerEvent.OnShowVideoQualityDialog) },
+                                upFocusRequester = progressUpTarget,
+                                onDownKey = backToMore,
+                                onFocused = onResetHideTimer
+                            )
+                        }
                         onOpenInExternalPlayer?.let { openInExternalPlayer ->
                             ControlButton(
                                 icon = Icons.AutoMirrored.Filled.OpenInNew,
@@ -4787,6 +4804,27 @@ private fun AspectChoiceDialog(
         selectedIndex = selected,
         initialFocusIndex = selected,
         onSelected = { index -> onSelected(modes[index]) },
+        onDismiss = onDismiss
+    )
+}
+
+/** Auto, then the stream's heights, highest first (#775). Focus starts on the choice in use. */
+@Composable
+private fun VideoQualityChoiceDialog(
+    options: List<Int>,
+    current: Int,
+    onSelected: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val choices = listOf(VideoQualityPolicy.AUTO) + options
+    val autoLabel = stringResource(R.string.player_video_quality_auto)
+    val selected = choices.indexOf(current).coerceAtLeast(0)
+    PlayerChoiceListDialog(
+        title = stringResource(R.string.player_video_quality),
+        labels = choices.map { if (it == VideoQualityPolicy.AUTO) autoLabel else VideoQualityPolicy.heightLabel(it) },
+        selectedIndex = selected,
+        initialFocusIndex = selected,
+        onSelected = { index -> onSelected(choices[index]) },
         onDismiss = onDismiss
     )
 }

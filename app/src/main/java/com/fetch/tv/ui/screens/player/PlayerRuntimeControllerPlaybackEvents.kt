@@ -1934,6 +1934,15 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
             if (event.mode != _uiState.value.aspectMode) applyAspectMode(event.mode)
             scheduleHideControls()
         }
+        PlayerEvent.OnShowVideoQualityDialog -> {
+            hideControlsJob?.cancel()
+            _uiState.update { it.copy(choiceDialog = PlayerChoiceDialog.VIDEO_QUALITY, showControls = true) }
+        }
+        is PlayerEvent.OnSelectVideoQuality -> {
+            _uiState.update { if (it.choiceDialog == PlayerChoiceDialog.VIDEO_QUALITY) it.copy(choiceDialog = null) else it }
+            applyVideoQualityChoice(event.height)
+            scheduleHideControls()
+        }
         PlayerEvent.OnDismissChoiceDialog -> {
             _uiState.update { it.copy(choiceDialog = null) }
             scheduleHideControls()

@@ -168,6 +168,7 @@ internal val playerSettingsChangeRules: List<SettingsChangeRule<PlayerSettings>>
     val video = SettingsCategory.PLAYBACK_VIDEO
     add(rule(video, R.string.playback_afr_mode) { it.frameRateMatchingMode })
     add(rule(video, R.string.playback_resolution_matching) { it.resolutionMatchingEnabled })
+    add(rule(video, R.string.playback_adaptive_video_cap) { it.adaptiveVideoMaxHeight })
     add(rule(video, R.string.dv7_handling_title) { it.dv7HandlingMode })
     add(rule(video, R.string.audio_dv7_preserve_mapping_title) { it.dv7ToDv81PreserveMappingEnabled })
     add(rule(video, R.string.audio_dv5_to_dv81_title) { it.dv5ToDv81Enabled })

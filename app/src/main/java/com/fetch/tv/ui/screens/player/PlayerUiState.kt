@@ -150,6 +150,10 @@ data class PlayerUiState(
     val subtitleAutoSyncLoadedTrackKey: String? = null,
     /** A short list opened from the More row (sleep timer or aspect), or null. */
     val choiceDialog: PlayerChoiceDialog? = null,
+    /** Picture heights an adaptive stream offers, highest first; empty when there's no choice (#775). */
+    val videoQualityOptions: List<Int> = emptyList(),
+    /** The height picked from [videoQualityOptions], or [VideoQualityPolicy.AUTO]. */
+    val videoQualityChoice: Int = VideoQualityPolicy.AUTO,
     // Subtitle style settings
     val subtitleStyle: SubtitleStyleSettings = SubtitleStyleSettings(),
     // Current video is HDR10/HDR10+/HLG/Dolby Vision; selects the HDR subtitle style when enabled
@@ -489,6 +493,9 @@ sealed class PlayerEvent {
     data class OnSelectSleepTimer(val choice: com.fetch.tv.core.player.SleepTimerChoice?) : PlayerEvent()
     data object OnShowAspectDialog : PlayerEvent()
     data class OnSelectAspectMode(val mode: AspectMode) : PlayerEvent()
+    data object OnShowVideoQualityDialog : PlayerEvent()
+    /** A height from [PlayerUiState.videoQualityOptions], or [VideoQualityPolicy.AUTO] (#775). */
+    data class OnSelectVideoQuality(val height: Int) : PlayerEvent()
     data object OnDismissChoiceDialog : PlayerEvent()
     data object OnSleepTimerKeepWatching : PlayerEvent()
     data object OnSleepTimerExtend : PlayerEvent()
@@ -496,7 +503,7 @@ sealed class PlayerEvent {
 }
 
 /** The short lists the More row opens in place of buttons that cycled on each press. */
-enum class PlayerChoiceDialog { SLEEP_TIMER, ASPECT }
+enum class PlayerChoiceDialog { SLEEP_TIMER, ASPECT, VIDEO_QUALITY }
 
 /** What the sleep timer button says: minutes left (rounded up), or that it stops at the end. */
 sealed interface SleepTimerLabel {

@@ -770,6 +770,8 @@ class PlayerRuntimeController(
 
     internal val gainAudioProcessor = GainAudioProcessor()
     internal var trackSelector: DefaultTrackSelector? = null
+    /** The data-saver limit for adaptive streams, from settings; 0 is none (#775). */
+    internal var adaptiveVideoMaxHeightSetting: Int = 0
     internal var currentMediaSession: MediaSession? = null
     internal var ffmpegAudioRenderer: FfmpegAudioRenderer? = null
     internal var mpvView: FetchMpvSurfaceView? = null

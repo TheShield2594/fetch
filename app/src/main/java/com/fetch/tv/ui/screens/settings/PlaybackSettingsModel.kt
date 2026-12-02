@@ -84,6 +84,7 @@ internal val PlayerSettings.usesMpvEngine: Boolean
         internalPlayerEngine == InternalPlayerEngine.AUTO
 
 internal enum class PlaybackDialog {
+    ADAPTIVE_VIDEO_CAP,
     PLAYER_PREFERENCE,
     INTERNAL_ENGINE,
     STREAM_AUTO_PLAY_MODE,

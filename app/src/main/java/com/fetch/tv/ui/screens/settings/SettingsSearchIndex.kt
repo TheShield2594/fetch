@@ -141,6 +141,7 @@ private val playbackSectionSearchTitles: Map<PlaybackSection, List<Int>> = mapOf
         R.string.audio_dv5_to_dv81_title,
         R.string.audio_strip_hdr10plus_title,
         R.string.playback_true_black_letterbox,
+        R.string.playback_adaptive_video_cap,
         R.string.audio_mpv_hwdec_title,
         R.string.audio_mpv_hi10p_gnext_sw_title
     ),

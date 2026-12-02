@@ -823,6 +823,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                 }
             }.apply {
                 setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true))
+                // The data-saver limit for adaptive streams (#775). A single progressive file
+                // above it still plays: ExoPlayer exceeds video constraints when it must.
+                adaptiveVideoMaxHeightSetting = playerSettings.adaptiveVideoMaxHeight
+                if (playerSettings.adaptiveVideoMaxHeight > 0) {
+                    setParameters(buildUponParameters().setMaxVideoSize(Int.MAX_VALUE, playerSettings.adaptiveVideoMaxHeight))
+                }
                 if (playerSettings.effectiveTunnelingEnabled && !safeAudioModeEnabled) {
                     setParameters(buildUponParameters().setTunnelingEnabled(true))
                 } else if (safeAudioModeEnabled) {
@@ -2201,6 +2207,8 @@ internal fun PlayerRuntimeController.resetLoadingOverlayForNewStream() {
     hasRenderedFirstFrame = false
     endDetectionArmed = false
     mpvEofSeenClear = false
+    // A new stream starts on Auto quality, with its own renditions (#775).
+    _uiState.update { it.copy(videoQualityOptions = emptyList(), videoQualityChoice = VideoQualityPolicy.AUTO) }
     // The completion flags and retry budgets are not reset here (#777): they live on
     // playbackItem, which starts clear for a new episode and gives a new stream fresh budgets, but
     // keeps both across a re-init or automatic retry of the same one. Resetting them here let each

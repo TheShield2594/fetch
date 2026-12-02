@@ -139,6 +139,13 @@ internal fun PlaybackVideoSection(
             onToggle = { onUpdate { setStripHdr10PlusSei(!settings.stripHdr10PlusSei) } },
             enabled = enabled
         )
+        SettingsActionRow(
+            title = stringResource(R.string.playback_adaptive_video_cap),
+            subtitle = stringResource(R.string.playback_adaptive_video_cap_sub),
+            value = adaptiveVideoCapLabel(settings.adaptiveVideoMaxHeight),
+            enabled = enabled,
+            onClick = { onOpenDialog(PlaybackDialog.ADAPTIVE_VIDEO_CAP) }
+        )
         SettingsToggleRow(
             title = stringResource(R.string.playback_true_black_letterbox),
             subtitle = stringResource(R.string.playback_true_black_letterbox_sub),
@@ -190,6 +197,11 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
+
+@Composable
+internal fun adaptiveVideoCapLabel(height: Int): String =
+    if (height <= 0) stringResource(R.string.playback_adaptive_video_cap_none)
+    else com.fetch.tv.ui.screens.player.VideoQualityPolicy.heightLabel(height)
 
 @Composable
 internal fun frameRateMatchingLabel(mode: FrameRateMatchingMode): String = when (mode) {
@@ -320,6 +332,20 @@ internal fun VideoSettingsDialogs(
                 onDismiss()
             },
             onDismiss = onDismiss
+        )
+        PlaybackDialog.ADAPTIVE_VIDEO_CAP -> SettingsSingleChoiceDialog(
+            title = stringResource(R.string.playback_adaptive_video_cap),
+            options = com.fetch.tv.ui.screens.player.VideoQualityPolicy.CAP_CHOICES.map { height ->
+                SettingsPickerOption(height, adaptiveVideoCapLabel(height), null)
+            },
+            selectedValue = settings.adaptiveVideoMaxHeight,
+            onOptionSelected = { height ->
+                onUpdate { setAdaptiveVideoMaxHeight(height) }
+                onDismiss()
+            },
+            onDismiss = onDismiss,
+            width = 460.dp,
+            maxHeight = 360.dp
         )
         PlaybackDialog.MPV_HARDWARE_DECODE_MODE -> MpvHardwareDecodeModeDialog(
             selectedMode = settings.mpvHardwareDecodeMode,

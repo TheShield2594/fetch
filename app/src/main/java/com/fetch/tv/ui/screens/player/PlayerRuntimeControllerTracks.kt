@@ -34,6 +34,8 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
     var firstVideoFormat: Format? = null
     var selectedVideoFormat: Format? = null
     var bestVideoTrackSupport = C.FORMAT_UNSUPPORTED_TYPE
+    val videoRenditions = mutableListOf<VideoQualityPolicy.Rendition>()
+    var videoIsAdaptive = false
     var selectedVideoTrackSupport = C.FORMAT_UNSUPPORTED_TYPE
 
     tracks.groups.forEachIndexed { groupIndex, trackGroup ->
@@ -48,6 +50,14 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
                     }
                 }
 
+                // Renditions of an adaptive stream, for the quality picker (#775).
+                if (trackGroup.length > 1 && trackGroup.isAdaptiveSupported) videoIsAdaptive = true
+                for (i in 0 until trackGroup.length) {
+                    videoRenditions += VideoQualityPolicy.Rendition(
+                        height = trackGroup.getTrackFormat(i).height,
+                        supported = trackGroup.isTrackSupported(i)
+                    )
+                }
                 for (i in 0 until trackGroup.length) {
                     val support = trackGroup.getTrackSupport(i)
                     if (formatSupportRank(support) > formatSupportRank(bestVideoTrackSupport)) {
@@ -293,12 +303,15 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
             selectedSubtitleIndex >= 0 -> selectedSubtitleIndex
             else -> state.selectedSubtitleTrackIndex
         }
+        val qualityOptions = VideoQualityPolicy.options(videoRenditions, videoIsAdaptive)
         state.copy(
             audioTracks = audioTracks,
             subtitleTracks = subtitleTracks,
             selectedAudioTrackIndex = selectedAudioIndex,
             selectedSubtitleTrackIndex = finalSubtitleIndex,
-            isHdrVideo = isHdrVideo
+            isHdrVideo = isHdrVideo,
+            videoQualityOptions = qualityOptions,
+            videoQualityChoice = VideoQualityPolicy.effectiveChoice(state.videoQualityChoice, qualityOptions)
         )
     }
     updateAudioControlAvailability(audioTracks, selectedAudioIndex)
@@ -1729,4 +1742,22 @@ internal fun PlayerRuntimeController.showForcedNarrativeSubtitleWhileOff() {
             _uiState.update { it.copy(selectedSubtitleTrackIndex = -1) }
         }
     }
+}
+
+/**
+ * Holds an adaptive stream to the picked height, or lets it adapt again under the data-saver
+ * limit for [VideoQualityPolicy.AUTO] (#775). ExoPlayer only: mpv's HLS demuxer picks its
+ * variant when the stream opens.
+ */
+internal fun PlayerRuntimeController.applyVideoQualityChoice(height: Int) {
+    val choice = VideoQualityPolicy.effectiveChoice(height, _uiState.value.videoQualityOptions)
+    _uiState.update { it.copy(videoQualityChoice = choice) }
+    val selector = trackSelector ?: return
+    val (minHeight, maxHeight) = VideoQualityPolicy.heightBounds(choice, adaptiveVideoMaxHeightSetting)
+    selector.setParameters(
+        selector.buildUponParameters()
+            .setMinVideoSize(0, minHeight)
+            .setMaxVideoSize(Int.MAX_VALUE, maxHeight)
+    )
+    Log.i(PlayerRuntimeController.TAG, "VIDEO_QUALITY: choice=${if (choice > 0) "${choice}p" else "auto"} cap=$adaptiveVideoMaxHeightSetting")
 }

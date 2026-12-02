@@ -372,6 +372,8 @@ data class PlayerSettings(
     // Display settings
     val frameRateMatchingMode: FrameRateMatchingMode = FrameRateMatchingMode.OFF,
     val resolutionMatchingEnabled: Boolean = false,
+    /** Highest picture height adaptive (HLS/DASH) streams may step up to; 0 is no limit (#775). */
+    val adaptiveVideoMaxHeight: Int = 0,
     // Stream selection settings
     val streamAutoPlayMode: StreamAutoPlayMode = StreamAutoPlayMode.BEST_MATCH,
     val streamRankingRules: StreamRankingRules = StreamRankingRules(),
@@ -730,6 +732,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val frameRateMatchingKey = booleanPreferencesKey("frame_rate_matching")
     private val frameRateMatchingModeKey = stringPreferencesKey("frame_rate_matching_mode")
     private val resolutionMatchingEnabledKey = booleanPreferencesKey("resolution_matching_enabled")
+    private val adaptiveVideoMaxHeightKey = intPreferencesKey("adaptive_video_max_height")
     private val streamAutoPlayModeKey = stringPreferencesKey("stream_auto_play_mode")
     private val streamRankingRulesKey = stringPreferencesKey("stream_ranking_rules")
     private val rankingRulesJson = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -1222,6 +1225,7 @@ class PlayerSettingsDataStore @Inject constructor(
                     deviceDefault = { deviceFrameRateMatchingDefault },
                 ),
                 resolutionMatchingEnabled = prefs[resolutionMatchingEnabledKey] ?: false,
+                adaptiveVideoMaxHeight = (prefs[adaptiveVideoMaxHeightKey] ?: 0).coerceAtLeast(0),
                 streamAutoPlayMode = prefs[streamAutoPlayModeKey]?.let {
                     runCatching { StreamAutoPlayMode.valueOf(it) }.getOrDefault(StreamAutoPlayMode.BEST_MATCH)
                 } ?: StreamAutoPlayMode.BEST_MATCH,
@@ -1631,6 +1635,12 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setResolutionMatchingEnabled(enabled: Boolean) {
         store(profileManager.currentProfileId()).edit { prefs ->
             prefs[resolutionMatchingEnabledKey] = enabled
+        }
+    }
+
+    suspend fun setAdaptiveVideoMaxHeight(height: Int) {
+        store(profileManager.currentProfileId()).edit { prefs ->
+            prefs[adaptiveVideoMaxHeightKey] = height.coerceAtLeast(0)
         }
     }
 

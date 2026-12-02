@@ -19,7 +19,7 @@ export function formatPairingCodeInput(raw: string): string {
 const isCompleteCode = (code: string) => code.replace("-", "").length === 8;
 
 const INPUT =
-  "w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-sm field-control";
+  "h-9 w-full min-w-0 rounded-lg border px-2.5 text-sm field-control";
 /** A 44px floor under a finger (WCAG 2.5.8 and Apple's minimum); a mouse keeps the compact size. */
 const COARSE_TARGET = "[@media(pointer:coarse)]:min-h-11";
 const INPUT_STYLE = { borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" };
@@ -82,6 +82,7 @@ export function PairingCodeForm({
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
+            aria-describedby="pairing-code-hint"
             className={`${INPUT} ${COARSE_TARGET} num w-full tracking-[0.12em]`}
             style={INPUT_STYLE}
           />
@@ -103,11 +104,15 @@ export function PairingCodeForm({
         <button
           type="submit"
           disabled={saving || !isCompleteCode(code)}
-          className={`btn-primary btn-sm w-full sm:w-auto sm:flex-none ${COARSE_TARGET}`}
+          // The fields' height, so the row reads as one control.
+          className={`btn-primary h-9 w-full px-4 py-0 text-sm sm:w-auto sm:flex-none ${COARSE_TARGET}`}
         >
           {saving ? <DotSpinner size={14} /> : <Check size={14} />} Sign in TV
         </button>
       </div>
+      <p id="pairing-code-hint" className="text-xs" style={{ color: "var(--text-mute)" }}>
+        Eight letters and numbers, as the TV shows them. The dash fills itself in.
+      </p>
       {error && (
         <p role="alert" className="flex items-center gap-1.5 text-xs text-danger">
           <AlertCircle size={13} /> {error}

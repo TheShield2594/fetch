@@ -32,6 +32,7 @@ import { useDiscoverSection } from "../hooks/useDiscoverSection";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
 import { DiscoverFeature } from "../components/discover/DiscoverFeature";
+import { pickFeatureCandidates, useFrozenCandidates } from "../components/discover/featureCandidates";
 import { DiscoverRail } from "../components/discover/DiscoverRail";
 import type { DiscoveryCardState, DiscoveryItem } from "../components/discover/DiscoveryCard";
 import { NowPlayingList } from "../components/discover/NowPlayingList";
@@ -115,6 +116,9 @@ export function DiscoverPage() {
   // seed for "Because you watched": a film watched before it would otherwise
   // come back as the lead or in a trending rail.
   const [watchedTitles, setWatchedTitles] = useCachedState<string[]>("dash:watched-titles", []);
+  // Whether `seen` stands on an answer — cached or from this mount's load,
+  // successful or not — so the lead can choose its titles (#1083).
+  const [seenSettled, setSeenSettled] = useState(() => progressMeta.hadCachedValue || historyMeta.hadCachedValue);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -288,6 +292,8 @@ export function DiscoverPage() {
     } catch (err) {
       if (signal?.aborted) return;
       setError(loadErrorMessage(err, "Discover"));
+    } finally {
+      if (!signal?.aborted) setSeenSettled(true);
     }
   }, [setProgress, setHistory, setWatchedTitles, setActiveCheckin, setNowPlaying]);
 
@@ -488,16 +494,34 @@ export function DiscoverPage() {
     () => interleave(trendingMovies.value, trendingSeries.value),
     [trendingMovies.value, trendingSeries.value]
   );
-  // The lead: the first trending title the viewer has neither watched nor
-  // saved, preferring one with a backdrop to draw it on.
-  const feature = useMemo(() => {
-    const fresh = trending.filter((m) => !seen.has(m.id) && !watchlist.items.some((i) => i.id === m.id));
-    return fresh.find((m) => m.background) ?? fresh[0] ?? null;
-  }, [trending, seen, watchlist.items]);
+  // The lead: a few trending titles the viewer has neither watched nor saved,
+  // those with a backdrop to draw on first.
+  const liveFeatures = useMemo(
+    () => pickFeatureCandidates(trending, seen, new Set(watchlist.items.map((i) => i.id))),
+    [trending, seen, watchlist.items]
+  );
+  // Chosen once (#1083). Each source counts as answered once it has stopped
+  // loading — whether it succeeded or failed — or has a cached answer to stand
+  // on meanwhile: the watched titles, the watchlist and both trending rails,
+  // since any of them can still add a title to the lead or take one out.
+  const featureSourcesSettled =
+    seenSettled &&
+    (!watchlistSection.loading || watchlist.list !== null || watchlist.items.length > 0) &&
+    (!trendingMovies.loading || trendingMovies.value.length > 0) &&
+    (!trendingSeries.loading || trendingSeries.value.length > 0);
+  const features = useFrozenCandidates(liveFeatures, {
+    settled: featureSourcesSettled,
+    resetKey: profileId ?? "",
+  });
+  // Waiting while any source could still supply a title: one rail failing
+  // fast no longer leaves the slot empty while the other is still loading.
+  const featurePending =
+    features === null && (trendingMovies.loading || trendingSeries.loading || liveFeatures.length > 0);
+  const lead = features?.[0] ?? null;
 
   const unseen = useCallback(
-    (items: TrendingMeta[]) => items.filter((m) => !seen.has(m.id) && m.id !== feature?.id),
-    [seen, feature]
+    (items: TrendingMeta[]) => items.filter((m) => !seen.has(m.id) && m.id !== lead?.id),
+    [seen, lead]
   );
 
   if (error && !hasContent) {
@@ -609,7 +633,6 @@ export function DiscoverPage() {
   const watchlistRail = watchlist.items.filter((i) => !seen.has(i.id));
   const becauseRail = because.value.seed?.imdbId === seedId ? unseen(because.value.metas) : [];
   const trendingFailed = trendingMovies.failed && trendingSeries.failed;
-  const trendingLoading = trendingMovies.loading && trendingSeries.loading && trending.length === 0;
   const hasUpcoming = calendar.loading || calendar.value.length > 0 || calendar.failed;
 
   const aiMarker = (
@@ -665,25 +688,27 @@ export function DiscoverPage() {
             ? "What's trending comes from TMDB, which needs a free key."
             : "Whoever runs your Fetch can turn it on."}
         </EmptyState>
-      ) : trendingLoading ? (
+      ) : featurePending ? (
         <div className="skeleton min-h-[26rem] rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)]" aria-hidden="true" />
-      ) : feature ? (
+      ) : features && features.length > 0 ? (
         <DiscoverFeature
-          item={feature}
-          reason={`Trending this week · ${feature.type === "series" ? "Show" : "Film"}`}
-          onOpen={() => openMeta(feature)}
-          watchlist={
-            watchlist.list
-              ? {
-                  state: onWatchlist.has(feature.id)
-                    ? "added"
-                    : isPending(watchlist.list.id, { type: feature.type, imdbId: feature.id })
-                      ? "busy"
-                      : "idle",
-                  onAdd: () => addFeatureToWatchlist(feature),
-                }
-              : null
-          }
+          // A new list (another profile) starts again from its first title.
+          key={features.map((f) => f.id).join(" ")}
+          items={features}
+          reasonFor={(item) => `Trending this week · ${item.type === "series" ? "Show" : "Film"}`}
+          onOpen={openMeta}
+          watchlistFor={(item) => {
+            const list = watchlist.list;
+            if (!list) return null;
+            return {
+              state: onWatchlist.has(item.id)
+                ? "added"
+                : isPending(list.id, { type: item.type, imdbId: item.id })
+                  ? "busy"
+                  : "idle",
+              onAdd: () => addFeatureToWatchlist(item),
+            };
+          }}
         />
       ) : null}
 

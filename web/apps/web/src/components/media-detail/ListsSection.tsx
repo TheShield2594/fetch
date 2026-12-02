@@ -137,7 +137,7 @@ export function ListsSection({
         onListCreated={(list) => setLists((prev) => (prev.some((l) => l.id === list.id) ? prev : [...prev, list]))}
         notify={notify}
         membership={membership}
-        panelClassName="absolute left-0 top-full z-30 mt-1 w-56"
+        panelClassName="absolute right-0 top-full z-30 mt-1 w-56 max-w-[calc(100vw-2rem)]"
       />
     </div>
   );

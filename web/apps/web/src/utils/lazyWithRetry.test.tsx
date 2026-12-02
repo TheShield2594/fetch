@@ -115,7 +115,7 @@ describe("lazyWithRetry (#1060)", () => {
 
   it("tags a failed import as a chunk error, keeping the original as its cause", async () => {
     const cause = new TypeError("Failed to fetch dynamically imported module");
-    const Lazy = lazyWithRetry(() => Promise.reject(cause));
+    const Lazy = lazyWithRetry<typeof Page>(() => Promise.reject(cause));
     const caught: unknown[] = [];
     vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => caught.push(...args));
     renderPage(Lazy);

@@ -194,6 +194,12 @@ describe("mergeTvSettings: ranking rules and badge packs, field by field", () =>
     const dropLabels = twoDropped.conflicts.filter((label) => label.includes("left out"));
     expect(new Set(dropLabels).size).toBe(dropLabels.length);
     expect(dropLabels.join(" ")).not.toContain("token");
+    // Each dropped pack is told apart by its whole address, whatever its label reads (#1229).
+    const dropIds = (twoDropped.conflictIds ?? []).filter((id) => id.includes("dropped"));
+    expect(dropIds).toHaveLength(dropLabels.length);
+    expect(new Set(dropIds).size).toBe(dropIds.length);
+    expect(dropIds.every((id) => id.includes("token="))).toBe(true);
+    expect(twoDropped.conflictIds).toHaveLength(twoDropped.conflicts.length);
     // Two queries a four-digit hash would have named alike.
     expect(packName("https://example.com/badges.json?pack=95")).not.toBe(packName("https://example.com/badges.json?pack=530"));
 

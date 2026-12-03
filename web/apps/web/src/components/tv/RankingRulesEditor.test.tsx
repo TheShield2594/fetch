@@ -42,6 +42,16 @@ describe("RankingRulesEditor", () => {
     expect(screen.getByLabelText("Per source")).toBeInTheDocument();
   });
 
+  it("shows a resolution it doesn't know as it is, not as the first option (#1033)", () => {
+    render(<Harness initial={{ ...DEFAULT_RANKING_RULES, preferredResolution: "SD_240", minResolution: "SD_240" }} />);
+    const aim = screen.getByLabelText<HTMLSelectElement>("Aim for");
+    expect(aim).toHaveValue("SD_240");
+    expect(aim.selectedOptions[0]?.textContent).toBe("SD_240");
+    expect(screen.getByLabelText("Never below")).toHaveValue("SD_240");
+    // Known values add no extra option.
+    expect(within(screen.getByLabelText("Never above")).queryByText("SD_240")).toBeNull();
+  });
+
   it("adds release groups as chips, and takes one off", async () => {
     render(<Harness />);
     const input = screen.getByLabelText("Release groups to prefer");

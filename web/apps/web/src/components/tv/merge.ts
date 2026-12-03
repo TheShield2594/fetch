@@ -13,7 +13,8 @@
  *
  * Every merge here is pure: `prefer` picks the side a conflicting key takes,
  * "theirs" (what is stored now) or "mine" (this person's edit), and the
- * conflicts come back as short labels to show them.
+ * conflicts come back as short labels to show them, each with a stable
+ * identity (`conflictIds`) to tell whether a conflict is one already shown.
  */
 
 import {
@@ -30,7 +31,21 @@ import type { Collection, HomeRow } from "../../api";
 import { mergeJson } from "./jsonMerge";
 
 export type MergePrefer = "mine" | "theirs";
-export type MergeResult<T> = { merged: T; conflicts: string[] };
+export type MergeResult<T> = {
+  merged: T;
+  /** What to show for each conflict. */
+  conflicts: string[];
+  /**
+   * The same conflicts, one stable identity each (same order), for telling a
+   * new conflict from one already shown. A label can't do that: two different
+   * conflicts may read alike, as two badge packs whose addresses differ only
+   * in a hidden query can (#1229). Absent: the labels are the identities.
+   */
+  conflictIds?: string[];
+};
+
+/** The identities of `result`'s conflicts: see `MergeResult.conflictIds`. */
+export const conflictIdsOf = (result: MergeResult<unknown>): string[] => result.conflictIds ?? result.conflicts;
 
 /** JSON with object keys sorted, so two equal values compare equal whatever order their keys were written in. */
 const canonical = (value: unknown): string | undefined =>
@@ -58,7 +73,7 @@ export function mergeKeys(
   mine: Record<string, unknown>,
   theirs: Record<string, unknown>,
   prefer: MergePrefer = "theirs"
-): MergeResult<Record<string, unknown>> {
+): { merged: Record<string, unknown>; conflicts: string[] } {
   const merged: Record<string, unknown> = { ...theirs };
   const conflicts: string[] = [];
   const put = (key: string, value: unknown) => {
@@ -291,7 +306,7 @@ export function mergeTvSettings(
   const flatBase = flattenTvSettings(base);
   const flatMine = flattenTvSettings(mine);
   const flatTheirs = flattenTvSettings(theirs);
-  const fieldConflicts: string[] = [];
+  const fieldConflicts: { id: string; label: string }[] = [];
   for (const { flat, label, finish } of JSON_VALUED_KEYS) {
     const b = read(flatBase, flat);
     const m = read(flatMine, flat);
@@ -301,10 +316,17 @@ export function mergeTvSettings(
     if (!jb || !jm || !jt) continue; // Not JSON on some side: merged as one key below.
     const { merged, conflicts } = mergeJson(jb, jm, jt, prefer);
     const finished = finish(merged);
-    if (conflicts.length > 0) fieldConflicts.push(label);
+    if (conflicts.length > 0) fieldConflicts.push({ id: flat, label });
     // Named, so it can be added again: the TV keeps three packs, and the two
-    // sides' additions together went past that whichever side is kept.
-    for (const url of finished.dropped) fieldConflicts.push(`${label}: “${packName(url)}” left out (the TV keeps ${STREAM_BADGE_IMPORT_LIMIT} packs)`);
+    // sides' additions together went past that whichever side is kept. The
+    // label may hide the address's query; the identity is the whole address,
+    // so a different pack left out under the same name is still a new conflict.
+    for (const url of finished.dropped) {
+      fieldConflicts.push({
+        id: `${flat}${SEP}dropped${SEP}${url.toLowerCase()}`,
+        label: `${label}: “${packName(url)}” left out (the TV keeps ${STREAM_BADGE_IMPORT_LIMIT} packs)`,
+      });
+    }
     const value = finished.value === undefined ? undefined : { type: "string", value: finished.value };
     // Both sides now agree, so the key-level merge below takes it as is.
     for (const record of [flatMine, flatTheirs]) {
@@ -313,7 +335,11 @@ export function mergeTvSettings(
     }
   }
   const { merged, conflicts } = mergeKeys(flatBase, flatMine, flatTheirs, prefer);
-  return { merged: unflattenTvSettings(merged, theirs), conflicts: [...conflicts.map(tvSettingLabel), ...fieldConflicts] };
+  return {
+    merged: unflattenTvSettings(merged, theirs),
+    conflicts: [...conflicts.map(tvSettingLabel), ...fieldConflicts.map((conflict) => conflict.label)],
+    conflictIds: [...conflicts, ...fieldConflicts.map((conflict) => conflict.id)],
+  };
 }
 
 // ─── Home layout ───

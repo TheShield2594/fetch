@@ -472,7 +472,7 @@ export function CalendarPage() {
   //
   // A window answered moments ago — by this page, or by the nav link's warm-up
   // (utils/routePrefetch) — is not asked again (#976).
-  const { isFresh: entriesFresh } = entriesMeta;
+  const { isFresh: entriesFresh, hadCachedValue: entriesCached } = entriesMeta;
   useEffect(() => {
     if (entriesFresh()) {
       // Supersede anything still in flight for a window just left.
@@ -482,8 +482,16 @@ export function CalendarPage() {
       setError(null);
       return;
     }
+    // A window the cache still holds stays on screen while it is asked again:
+    // a revisit, a month paged back to, the month across midnight. The
+    // skeleton is for a window with nothing to show yet (#1088).
+    if (entriesCached) {
+      setLoading(false);
+      void load(queryDays, queryStart, true);
+      return;
+    }
     void load(queryDays, queryStart);
-  }, [queryDays, queryStart, today, load, entriesFresh]);
+  }, [queryDays, queryStart, today, load, entriesFresh, entriesCached]);
 
   // An episode logged or unticked in the title panel changes its entry's
   // watched tick, which the window on screen was answered without (#993).

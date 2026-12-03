@@ -1,7 +1,9 @@
 import { render, screen, waitFor, waitForElementToBeRemoved, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { MemoryRouter } from "react-router";
+import { useEffect, useRef } from "react";
+import { MemoryRouter, useLocation } from "react-router";
+import { focusWhenUncovered } from "../hooks/useFocusTrap";
 import { MORE_NAV_ITEMS, MobileTabBar, PRIMARY_NAV_ITEMS } from "./MobileTabBar";
 import { first, present } from "../test/present";
 
@@ -136,6 +138,37 @@ describe("MobileTabBar", () => {
     await userEvent.click(screen.getByRole("button", { name: "Close menu" }));
 
     await dismissSheet();
+  });
+
+  // The shell's move of focus into the new page on a route change, as App does it.
+  function Shell() {
+    const { pathname } = useLocation();
+    const mainRef = useRef<HTMLElement>(null);
+    const previous = useRef(pathname);
+    useEffect(() => {
+      if (previous.current === pathname) return;
+      previous.current = pathname;
+      if (mainRef.current) focusWhenUncovered(mainRef.current);
+    }, [pathname]);
+    return (
+      <>
+        <main ref={mainRef} tabIndex={-1} aria-label="Main content" />
+        <MobileTabBar pathname={pathname} />
+      </>
+    );
+  }
+
+  it("puts focus on the new page, not back on More, after following a row (#1061)", async () => {
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Shell />
+      </MemoryRouter>
+    );
+    await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+    await userEvent.click(screen.getByRole("link", { name: "Settings" }));
+    await dismissSheet();
+
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
   });
 
   it("closes when a destination behind More is chosen", async () => {

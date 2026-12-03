@@ -270,6 +270,7 @@ function ResolutionSelect({
   withAny?: boolean;
 }) {
   const id = useId();
+  const known = (withAny && value === ANY_RESOLUTION) || STREAM_RESOLUTIONS.some((option) => option.value === value);
   return (
     <div>
       <label htmlFor={id} className={labelClass} style={labelStyle}>
@@ -283,6 +284,8 @@ function ResolutionSelect({
         wrapperClassName="w-full"
         chevronSize={16}
       >
+        {/* A value this build doesn't offer (set on a newer TV) is shown as it is, rather than as the first option (#1033). */}
+        {!known && <option value={value}>{value === ANY_RESOLUTION ? "Any" : value}</option>}
         {withAny && <option value={ANY_RESOLUTION}>Any</option>}
         {STREAM_RESOLUTIONS.map((option) => (
           <option key={option.value} value={option.value}>

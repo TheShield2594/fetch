@@ -466,6 +466,17 @@ describe("ShelfPage", () => {
     );
   });
 
+  it("browses a show's genre under Search's name for it, and offers none Search lacks (#1101)", async () => {
+    getListItems.mockResolvedValue({ items: [item("tt1", "Understudy")] });
+    const { unmount } = renderShelf("/?genre=Sci-Fi%20%26%20Fantasy");
+    expect(await screen.findByRole("link", { name: "Browse Sci-Fi in Search" })).toHaveAttribute("href", "/search?genre=Sci-Fi");
+    unmount();
+
+    renderShelf("/?genre=Soap");
+    expect(await screen.findByText(/Nothing on the shelf in Soap/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /in Search/ })).toBeNull();
+  });
+
   // "2 titles · 1 kind" summed the Library and what is in progress, so it never
   // matched the Library's count, and "kind" is the schema's word.
   it("leaves the totals to the Library's own header", async () => {

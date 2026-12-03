@@ -61,7 +61,9 @@ function parseParams(params: URLSearchParams): SearchFilters {
   return {
     query: params.get("q") ?? DEFAULTS.query,
     filter: VALID_FILTERS.includes(f) ? f : DEFAULTS.filter,
-    genre: params.get("genre") ?? DEFAULTS.genre,
+    // A genre Search can't browse (a link from an older page, a show's
+    // "Soap") is dropped rather than sent, where it would only fail (#1101).
+    genre: GENRE_OPTIONS.includes(params.get("genre") ?? "") ? params.get("genre")! : DEFAULTS.genre,
     yearMin: numericParam(params.get("yearMin"), DEFAULTS.yearMin),
     yearMax: numericParam(params.get("yearMax"), DEFAULTS.yearMax),
     ratingMin: numericParam(params.get("ratingMin"), DEFAULTS.ratingMin),

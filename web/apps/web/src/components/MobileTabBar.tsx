@@ -17,7 +17,7 @@ import { prefetchRoute } from "../utils/routePrefetch";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { useExitAnimation } from "../hooks/useExitAnimation";
 import { useEscapeKey } from "../hooks/useEscapeKey";
-import { useFocusTrap } from "../hooks/useFocusTrap";
+import { hasPendingFocus, useFocusTrap } from "../hooks/useFocusTrap";
 import { useScrollLock } from "../hooks/useScrollLock";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean };
@@ -93,8 +93,9 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
   const closeMore = () => {
     setMoreOpen(false);
     // Send focus back to the tab that opened the sheet rather than dropping it
-    // at the top of the document.
-    moreButtonRef.current?.focus();
+    // at the top of the document — unless a row was followed: then the new
+    // page takes it once the sheet is gone (#1061).
+    if (!hasPendingFocus()) moreButtonRef.current?.focus();
   };
 
   // --accent-text, not --accent: the label is text on the bar, and on the light

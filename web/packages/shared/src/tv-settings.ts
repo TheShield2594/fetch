@@ -826,11 +826,14 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
       },
       { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_show_only_preferred_languages", label: "List only these languages", defaultValue: false, advanced: true },
       { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_strip_sdh", label: "Strip SDH", help: "Drops sound descriptions like [door slams].", defaultValue: false, advanced: true },
+      // The TV dropped this setting (#780) and leaves it out of what it reads;
+      // only the desktop app still groups its list by it (#1026).
       {
         kind: "select",
         feature: PLAYER_FEATURE,
         key: "subtitle_organization_mode",
-        label: "Group the subtitle list",
+        label: "Group the subtitle list (desktop only)",
+        help: "How the Fetch desktop app groups its subtitle list. The TV doesn't group it.",
         options: [
           { value: "NONE", label: "Don't group" },
           { value: "BY_LANGUAGE", label: "By language" },
@@ -877,7 +880,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
       },
       { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_outline_enabled", label: "Outline", defaultValue: true },
       { kind: "color", feature: PLAYER_FEATURE, key: "subtitle_outline_color", label: "Outline colour", defaultValue: ARGB_BLACK, visibleWhen: { key: "subtitle_outline_enabled", oneOf: [true] } },
-      { kind: "number", feature: PLAYER_FEATURE, key: "subtitle_outline_width", label: "Outline width", min: 1, max: 5, step: 1, defaultValue: 2, visibleWhen: { key: "subtitle_outline_enabled", oneOf: [true] } },
+      // No "Outline width": the TV removed it (#780) and nothing else reads it (#1026).
     ],
   },
   {

@@ -72,14 +72,25 @@ const toSearchResult = (item: { imdbId: string; type: string; name: string | nul
   lists: [],
 });
 
-/** The library, narrowed to a genre — where every genre on this page leads. */
 /** A film or a show with an IMDb id, not something logged alongside one. */
 const isReviewedTitle = (item: { imdbId: string; type: string; name: string | null }): boolean =>
   item.imdbId.startsWith("tt") &&
   (item.type === "movie" || item.type === "series") &&
   !/\btrailer\b|\bteaser\b/i.test(item.name ?? "");
 
-const genreHref = (genre: string): string => `/?genre=${encodeURIComponent(genre)}`;
+/**
+ * History, narrowed to a genre — where every genre on this page leads.
+ *
+ * Not the Shelf: its `?genre=` narrows list items, and these counts are of
+ * watches, so a genre watched forty times could open on "Nothing on the shelf"
+ * (#1102). A year's genre opens at the end of that year, going back; the
+ * current year's needs no month, since the list already starts there.
+ */
+const genreHref = (genre: string, year?: number): string => {
+  const params = new URLSearchParams({ genre });
+  if (year !== undefined && year < new Date().getFullYear()) params.set("month", `${year}-12`);
+  return `/history?${params}`;
+};
 /** History, opened at a month — where every month on this page leads. */
 const monthHref = (month: string): string => `/history?month=${month}`;
 
@@ -87,8 +98,8 @@ const monthHref = (month: string): string => `/history?month=${month}`;
  * The stats page: a personal record of what was watched.
  *
  * It leads with the year — in the reader's own artwork, not in tiles — and
- * everything on it goes somewhere: a poster opens the title, a genre opens the
- * library filtered to it, a month opens History at that month. It used to be a
+ * everything on it goes somewhere: a poster opens the title, a genre opens
+ * History filtered to it, a month opens History at that month. It used to be a
  * wall of numbers with no way out: four stat tiles, a chart and two grids of posters
  * that were pictures rather than links.
  */
@@ -128,6 +139,11 @@ export function StatsPage() {
       if (signal?.aborted) return;
       setStats(s);
       setDetailed(d);
+      // Set here as well as by the effect above: the effect runs after the
+      // commit, and a refresh that fails in between — the figures already
+      // painted — would otherwise read "nothing on screen" and swap them for
+      // the full-page error.
+      hasDataRef.current = true;
       setError(null);
       setRefreshError(null);
     } catch (err) {
@@ -446,8 +462,8 @@ export function StatsPage() {
               {yearGenres.map((g) => (
                 <li key={g.genre}>
                   <Link
-                    to={genreHref(g.genre)}
-                    aria-label={`${g.genre}, ${g.count} watched this year. Show ${g.genre} in your library`}
+                    to={genreHref(g.genre, year)}
+                    aria-label={`${g.genre}, ${g.count} watched this year. Show ${g.genre} in your history`}
                     className="inline-block rounded-full px-3 py-1.5 text-xs transition-colors hover:bg-[var(--surface)] [@media(pointer:coarse)]:py-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
                     style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text)" }}
                   >
@@ -486,7 +502,7 @@ export function StatsPage() {
                     are one thing to click, and it opens the library on it. */}
                 <Link
                   to={genreHref(g.genre)}
-                  aria-label={`${g.genre}, ${g.count} watched. Show ${g.genre} in your library`}
+                  aria-label={`${g.genre}, ${g.count} watched. Show ${g.genre} in your history`}
                   className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 [@media(pointer:coarse)]:min-h-11 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <span className="w-28 shrink-0 truncate text-sm group-hover:text-accent-text" style={{ color: "var(--text)" }}>{g.genre}</span>

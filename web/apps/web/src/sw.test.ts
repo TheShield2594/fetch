@@ -57,7 +57,7 @@ vi.mock("workbox-core", () => ({ clientsClaim: vi.fn() }));
 
 vi.mock("workbox-strategies", () => ({
   CacheFirst: StrategyStub,
-  NetworkOnly: StrategyStub,
+  NetworkFirst: StrategyStub,
   StaleWhileRevalidate: StrategyStub,
 }));
 
@@ -359,6 +359,21 @@ describe("offline navigation", () => {
     await loadWorker("https://fetch.example/api");
 
     expect(navigationRoute()?.match(apiRequest("https://fetch.example/api/watchlist"))).toBeFalsy();
+  });
+});
+
+describe("runtime config", () => {
+  it("keeps the last config.js for an offline cold start (#1057)", async () => {
+    // NetworkOnly left an offline page with no __FETCH_API_BASE__, so a
+    // deployment with its API elsewhere fell back to <origin>/api and every
+    // request missed the cache. The live copy still wins whenever it answers.
+    await loadWorker("https://api.example");
+    const route = registeredRoutes.find((r) => r.match({ url: new URL("/config.js", self.location.origin), request: {} }));
+    const handler = route?.handler as StrategyStub;
+
+    expect(handler).toBeInstanceOf(StrategyStub);
+    expect(handler.options.cacheName).toBe("runtime-config-v1");
+    expect(route?.match({ url: new URL("https://elsewhere.example/config.js"), request: {} })).toBeFalsy();
   });
 });
 

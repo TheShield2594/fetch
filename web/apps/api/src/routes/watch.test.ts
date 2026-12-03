@@ -646,6 +646,42 @@ describe("watch routes", () => {
       expect(prismaMock.watchEvent.findMany).not.toHaveBeenCalled();
     });
 
+    it("filters by a genre, in every spelling Stats counted under it (#1102)", async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([{ imdbId: "tt-film" }, { imdbId: "tt-show" }]);
+      prismaMock.watchEvent.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+      await app.inject({ method: "GET", url: "/watch/history?genre=Science%20Fiction" });
+
+      const query = prismaMock.$queryRaw.mock.calls[0]![0] as { values: unknown[] };
+      // A show's "Sci-Fi & Fantasy" counts as Science Fiction in Stats, so the
+      // link from that count has to find it.
+      const spellings = query.values.find(Array.isArray) as string[];
+      expect(spellings).toEqual(expect.arrayContaining(["science fiction", "sci-fi", "sci-fi & fantasy"]));
+      expect(query.values).toContain(PROFILE_ID);
+      expect(prismaMock.watchEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: [{ OR: [{ imdbId: { in: ["tt-film", "tt-show"] } }, { seriesImdbId: { in: ["tt-film", "tt-show"] } }] }],
+          }),
+        })
+      );
+    });
+
+    it("answers a genre with no watched titles without reading any events", async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([]);
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/history?genre=Western" });
+
+      expect(response.json()).toEqual({ history: [] });
+      expect(prismaMock.watchEvent.findMany).not.toHaveBeenCalled();
+    });
+
+    it("rejects a genre given twice", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/history?genre=Drama&genre=War" });
+      expect(response.statusCode).toBe(400);
+    });
+
     it("rejects a search longer than a title could be", async () => {
       const app = await buildApp();
       const response = await app.inject({ method: "GET", url: `/watch/history?q=${"a".repeat(101)}` });

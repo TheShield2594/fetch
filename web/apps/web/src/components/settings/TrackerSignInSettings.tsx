@@ -5,6 +5,7 @@ import { AlertCircle, ExternalLink, RefreshCw, Unplug } from "lucide-react";
 import { api, type TrackerSyncSummary } from "../../api";
 import { StatusBadge } from "./StatusBadge";
 import { SyncFailure } from "./SyncFailure";
+import { ConfirmReview } from "../ConfirmReview";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -117,7 +118,11 @@ export function TrackerSignInSettings({
     }
   };
 
+  // Disconnect and Import everything again ask first (#1168), as Trakt's do.
+  const [confirming, setConfirming] = useState<"import" | "disconnect" | null>(null);
+
   const sync = async (full: boolean) => {
+    setConfirming(null);
     setBusy("sync");
     setError(null);
     setResult(null);
@@ -143,6 +148,7 @@ export function TrackerSignInSettings({
   };
 
   const disconnect = async () => {
+    setConfirming(null);
     setBusy("disconnect");
     setError(null);
     try {
@@ -216,19 +222,38 @@ export function TrackerSignInSettings({
         </p>
       )}
 
+      {status?.connected && confirming && (
+        <ConfirmReview
+          label={confirming === "import" ? `Import everything again from ${name}?` : `Disconnect ${name}?`}
+          message={
+            confirming === "import"
+              ? `Import everything again from ${name}? Fetch reads all of it again, not just what is new since the last sync. On a large library that takes several minutes.`
+              : `Disconnect ${name}? Fetch stops syncing with it. Nothing already imported is removed, and you can connect again at any time.`
+          }
+          confirmLabel={confirming === "import" ? "Import everything again" : "Disconnect"}
+          icon={confirming === "import" ? <RefreshCw size={14} /> : <Unplug size={14} />}
+          tone={confirming === "import" ? "primary" : "danger"}
+          onConfirm={() => void (confirming === "import" ? sync(true) : disconnect())}
+          onCancel={() => setConfirming(null)}
+          busy={busy !== null}
+        />
+      )}
+
       <div className="flex flex-wrap gap-2">
         {status?.connected ? (
+          confirming ? null : (
           <>
             <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void sync(false)}>
               {busy === "sync" ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Sync now
             </button>
-            <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void sync(true)}>
+            <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => setConfirming("import")}>
               Import everything again
             </button>
-            <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void disconnect()}>
+            <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => setConfirming("disconnect")}>
               <Unplug size={16} /> Disconnect
             </button>
           </>
+          )
         ) : (
           <button
             type="button"

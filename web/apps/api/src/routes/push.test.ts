@@ -5,7 +5,7 @@ import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123";
 
-const prismaMock = { pushSubscription: { upsert: vi.fn(), deleteMany: vi.fn() } };
+const prismaMock = { pushSubscription: { upsert: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn() } };
 
 const getPushPublicKey = vi.fn();
 const resolvePushEndpoint = vi.fn();
@@ -13,10 +13,12 @@ const resolvePushEndpoint = vi.fn();
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 vi.mock("../lib/push.js", () => ({ getPushPublicKey: () => getPushPublicKey() }));
 vi.mock("../lib/ssrf.js", () => ({ resolvePushEndpoint: (...a: unknown[]) => resolvePushEndpoint(...a) }));
+const OWN_ACCOUNT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 vi.mock("../lib/profile.js", () => ({
   resolveProfile: async (request: { profileId?: string }) => {
     request.profileId = PROFILE_ID;
   },
+  ownsProfile: (_request: unknown, profile: { accountId: string | null }) => profile.accountId === OWN_ACCOUNT,
 }));
 
 const buildApp = (): Promise<FastifyInstance> =>
@@ -142,6 +144,46 @@ describe("push routes", () => {
 
       expect(res.statusCode).toBe(400);
       expect(prismaMock.pushSubscription.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+  describe("POST /push/status", () => {
+    const status = async (payload: unknown) => {
+      const app = await buildApp();
+      return app.inject({ method: "POST", url: "/push/status", payload: payload as Record<string, unknown> });
+    };
+
+    it("says when this browser's alerts go to this profile", async () => {
+      prismaMock.pushSubscription.findUnique.mockResolvedValue({ profile: { id: PROFILE_ID, name: "Alex", accountId: OWN_ACCOUNT } });
+      const res = await status({ endpoint: ENDPOINT });
+      expect(res.json()).toEqual({ registered: true, thisProfile: true, profileName: "Alex" });
+    });
+
+    it("names the account's other profile they go to, and moves nothing (#1152)", async () => {
+      prismaMock.pushSubscription.findUnique.mockResolvedValue({
+        profile: { id: "22222222-2222-4222-8222-222222222222", name: "Sam", accountId: OWN_ACCOUNT },
+      });
+      const res = await status({ endpoint: ENDPOINT });
+      expect(res.json()).toEqual({ registered: true, thisProfile: false, profileName: "Sam" });
+      expect(prismaMock.pushSubscription.upsert).not.toHaveBeenCalled();
+    });
+
+    it("does not name another account's profile", async () => {
+      prismaMock.pushSubscription.findUnique.mockResolvedValue({
+        profile: { id: "33333333-3333-4333-8333-333333333333", name: "Stranger", accountId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
+      });
+      const res = await status({ endpoint: ENDPOINT });
+      expect(res.json()).toEqual({ registered: true, thisProfile: false, profileName: null });
+    });
+
+    it("says when the server has no subscription for this browser", async () => {
+      prismaMock.pushSubscription.findUnique.mockResolvedValue(null);
+      const res = await status({ endpoint: ENDPOINT });
+      expect(res.json()).toEqual({ registered: false, thisProfile: false, profileName: null });
+    });
+
+    it("rejects a missing endpoint", async () => {
+      const res = await status({});
+      expect(res.statusCode).toBe(400);
     });
   });
 });

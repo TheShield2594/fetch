@@ -21,6 +21,13 @@ export const notificationsApi = {
       body: JSON.stringify(subscription),
     });
   },
+  /** Which profile this browser's alerts go to, if the server has them at all (#1152). */
+  pushStatus(endpoint: string) {
+    return request<{ registered: boolean; thisProfile: boolean; profileName: string | null }>("/push/status", {
+      method: "POST",
+      body: JSON.stringify({ endpoint }),
+    });
+  },
   pushUnsubscribe(endpoint: string) {
     return request<{ subscribed: boolean }>("/push/unsubscribe", {
       method: "POST",

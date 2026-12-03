@@ -247,16 +247,17 @@ describe("StatsPage — everything leads somewhere", () => {
     expect(openTitle).toHaveBeenLastCalledWith(expect.objectContaining({ imdbId: "tt-heat", type: "movie" }));
   });
 
-  it("opens the library on a genre, from the all-time list and from the year's", async () => {
+  it("opens History on a genre, not the Shelf's list items, from the all-time list and from the year's (#1102)", async () => {
     renderPage();
 
     expect(await screen.findByRole("link", { name: /^Science Fiction, 9 watched\./ })).toHaveAttribute(
       "href",
-      "/?genre=Science%20Fiction"
+      "/history?genre=Science+Fiction"
     );
+    // The year on screen is the current one, so no month: the list starts there.
     expect(await screen.findByRole("link", { name: /^Crime, 30 watched this year\./ })).toHaveAttribute(
       "href",
-      "/?genre=Crime"
+      "/history?genre=Crime"
     );
   });
 

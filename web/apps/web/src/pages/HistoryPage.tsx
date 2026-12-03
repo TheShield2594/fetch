@@ -111,7 +111,10 @@ export function HistoryPage() {
   const monthParam = searchParams.get("month");
   const month = monthParam && monthEndIso(monthParam) ? monthParam : null;
   const query = (searchParams.get("q") ?? "").trim();
-  const narrowed = month !== null || query !== "";
+  // What a genre on the Stats page links to: the watches its count was made
+  // of, rather than the Shelf's list items of that genre (#1102).
+  const genre = (searchParams.get("genre") ?? "").trim();
+  const narrowed = month !== null || query !== "" || genre !== "";
   // "Today" and "Yesterday" are relative to when the grouping runs, not to when
   // the page mounted — a tab left open overnight headed yesterday's watches
   // "Today" until it was reloaded.
@@ -232,13 +235,14 @@ export function HistoryPage() {
     const page = await api.getWatchHistory(PAGE_SIZE, nextOffset, {
       type: typeFilter === "all" ? undefined : typeFilter,
       q: query || undefined,
+      genre: genre || undefined,
       // Everything before the month's end: the list opens at that month's
       // last watch, and offsets count from there.
       before: month ? (monthEndIso(month) ?? undefined) : undefined,
       signal,
     });
     return signal?.aborted ? [] : page;
-  }, [typeFilter, query, month]);
+  }, [typeFilter, query, genre, month]);
 
   /*
    * Which set of rows the loaded pages describe.
@@ -389,7 +393,7 @@ export function HistoryPage() {
   // Which list is on screen. An Undo can be pressed after the filter has
   // moved on; the row it restores belongs to the list it was removed from,
   // which may not be this one.
-  const listKey = `${typeFilter}|${query}|${month ?? ""}`;
+  const listKey = `${typeFilter}|${query}|${genre}|${month ?? ""}`;
   const listKeyRef = useRef(listKey);
   listKeyRef.current = listKey;
   const setFirstPageRef = useRef(setFirstPage);
@@ -808,6 +812,25 @@ export function HistoryPage() {
           )}
         </div>
 
+        {genre && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={{ color: "var(--text-dim)" }}>
+            <span>Only {genre}.</span>
+            <button
+              type="button"
+              onClick={() =>
+                setSearchParams((prev) => {
+                  const params = new URLSearchParams(prev);
+                  params.delete("genre");
+                  return params;
+                })
+              }
+              className="font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              Every genre
+            </button>
+          </p>
+        )}
+
         {month && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={{ color: "var(--text-dim)" }}>
             <span>From the end of {monthLabel(month)}, going back.</span>
@@ -854,6 +877,7 @@ export function HistoryPage() {
                   setSearchParams((prev) => {
                     const params = new URLSearchParams(prev);
                     params.delete("q");
+                    params.delete("genre");
                     params.delete("month");
                     return params;
                   });
@@ -865,8 +889,10 @@ export function HistoryPage() {
             }
           >
             {query
-              ? `Nothing in your history matches “${query}”${month ? ` in or before ${monthLabel(month)}` : ""}.`
-              : `Nothing watched in or before ${monthLabel(month ?? "")}.`}
+              ? `Nothing in your history matches “${query}”${genre ? ` in ${genre}` : ""}${month ? ` in or before ${monthLabel(month)}` : ""}.`
+              : genre
+                ? `Nothing in ${genre} watched${month ? ` in or before ${monthLabel(month)}` : " yet"}.`
+                : `Nothing watched in or before ${monthLabel(month ?? "")}.`}
           </EmptyState>
         ) : (
           <EmptyState

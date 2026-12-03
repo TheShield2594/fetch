@@ -889,6 +889,29 @@ describe("HistoryPage binges, days and finding things", () => {
     );
   });
 
+  it("narrows to a genre a Stats link names, and lets it go (#1102)", async () => {
+    const user = userEvent.setup();
+    getWatchHistory.mockImplementation(async (_limit, _offset, opts) => (opts?.genre === "Drama" ? [SOLARIS] : [ALIEN, SOLARIS]));
+    renderPage("/history?genre=Drama");
+
+    expect(await screen.findByText("Solaris")).toBeInTheDocument();
+    expect(getWatchHistory).toHaveBeenCalledWith(25, 0, expect.objectContaining({ genre: "Drama" }));
+    expect(screen.queryByText("Alien")).toBeNull();
+    expect(screen.getByText("Only Drama.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Every genre" }));
+
+    expect(await screen.findByText("Alien")).toBeInTheDocument();
+    expect(screen.queryByText("Only Drama.")).toBeNull();
+  });
+
+  it("says so when a genre has nothing watched", async () => {
+    getWatchHistory.mockImplementation(async (_limit, _offset, opts) => (opts?.genre ? [] : [ALIEN]));
+    renderPage("/history?genre=Western");
+
+    expect(await screen.findByText("Nothing in Western watched yet.")).toBeInTheDocument();
+  });
+
   it("shows none of the previous list's rows when the next one fails to load", async () => {
     const user = userEvent.setup();
     getWatchHistory.mockImplementation(async (_limit, _offset, opts) => {

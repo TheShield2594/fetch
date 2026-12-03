@@ -209,6 +209,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     id: "notifications",
     group: "profile",
     scope: "profile",
+    // Browser alerts are the browser's, sent to one profile at a time (#1152).
+    scopeNote: "Notification channels are this profile's. Browser notifications belong to this browser, which gets one profile's alerts at a time.",
     title: "Notifications",
     keywords: "push alerts episode reminders subscribe browser ntfy gotify discord webhook channels",
     settings: ["Browser notifications", "Notification channels", "Episode alerts"],

@@ -1,7 +1,7 @@
 import { userMessage } from "../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { DotSpinner } from "../components/DotSpinner";
-import { AlertCircle, ArrowLeft, Lock, Plus, RotateCw, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, Lock, LogOut, Plus, RotateCw, X } from "lucide-react";
 import { api, ApiError, type Profile, runtimeConfig } from "../api";
 import { BrandLockup, BrandMark, BrandWordmark } from "../components/BrandMark";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -9,6 +9,7 @@ import { useExitAnimation } from "../hooks/useExitAnimation";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { lockActiveProfile } from "../hooks/useProfile";
+import { useAccount } from "../hooks/useAccount";
 import { useCountdown } from "../hooks/useCountdown";
 import { Countdown } from "../components/auth/SignInParts";
 import { PAGE_TITLE, SECTION_TITLE } from "../components/typography";
@@ -16,6 +17,7 @@ import { ProfileAvatar } from "../components/ProfileAvatar";
 import { KidsChip } from "../components/profile/ProfileBadges";
 import { CreateProfileFlow, type StartFlow } from "../components/profile/CreateProfileFlow";
 import { PinField } from "../components/profile/PinField";
+import { ClearPinReview } from "../components/profile/ClearPinReview";
 
 // Standing in for the switcher's own title. As a full page (first run) it is the
 // document's h1; opened as a modal over the app, the page behind already owns the
@@ -121,15 +123,25 @@ function PinPrompt({
   profile,
   headingTag: Heading,
   startFlow,
+  canClearPin,
   onVerified,
+  onPinCleared,
   onBack,
 }: {
   profile: Profile;
   headingTag: HeadingTag;
   startFlow: StartFlow;
+  /**
+   * Whether "Forgot PIN?" can clear it here: a signed-in admin, with their
+   * account password. Anyone else is told who can (#1145).
+   */
+  canClearPin: boolean;
   onVerified: (profile: Profile) => void;
+  /** The PIN is gone: open the profile as one without. */
+  onPinCleared: (profile: Profile) => void;
   onBack: () => void;
 }) {
+  const [clearing, setClearing] = useState(false);
   const [pin, setPin] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -175,6 +187,14 @@ function PinPrompt({
   };
 
   const unlockLockout = useCallback(() => setLockedUntil(null), []);
+
+  if (clearing) {
+    return (
+      <div className="mx-auto max-w-md text-left">
+        <ClearPinReview profile={profile} onCleared={onPinCleared} onCancel={() => setClearing(false)} />
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-md space-y-6 text-center">
@@ -231,6 +251,22 @@ function PinPrompt({
       {error && (
         <p role="alert" className="flex items-center justify-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}
+      {/* Here, where a forgotten PIN is found out: Settings' own "Forgot the
+          PIN?" needs a profile open, and when every profile has a PIN there is
+          none to open (#1145). */}
+      {canClearPin ? (
+        <button
+          type="button"
+          onClick={() => setClearing(true)}
+          className="text-xs font-medium text-accent-text underline-offset-2 hover:underline"
+        >
+          Forgot PIN?
+        </button>
+      ) : (
+        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          Forgot the PIN? Whoever runs this Fetch server can clear it.
+        </p>
+      )}
       <div className="flex gap-2">
         <button type="button" onClick={onBack} className="btn-secondary btn-lg flex-1">
           <ArrowLeft size={16} /> Back
@@ -260,6 +296,8 @@ function ProfilePicker({
   onSelect,
   onCreateNew,
   lockable,
+  onSignOut,
+  signingOut,
 }: {
   profiles: Profile[];
   activeId: string | null;
@@ -272,6 +310,12 @@ function ProfilePicker({
   onCreateNew: () => void;
   /** The PIN profile in use, when the switcher is opened over the app: it can be locked from here. */
   lockable?: Profile | null | undefined;
+  /**
+   * Signs this browser out, from the gate before the app. A shared computer
+   * left on "Who's watching?" had no way off the account from here (#1145).
+   */
+  onSignOut?: (() => void) | undefined;
+  signingOut?: boolean | undefined;
 }) {
   return (
     <div className="space-y-8 text-center">
@@ -347,6 +391,11 @@ function ProfilePicker({
           <Lock size={16} /> Lock {lockable.name}
         </button>
       )}
+      {onSignOut && (
+        <button type="button" onClick={onSignOut} disabled={signingOut} className="btn-secondary mx-auto">
+          {signingOut ? <DotSpinner size={16} /> : <LogOut size={16} />} Sign out
+        </button>
+      )}
     </div>
   );
 }
@@ -363,6 +412,37 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
   const headingTag: HeadingTag = onClose ? "h2" : "h1";
   // Read once: the profile this browser is in as the picker opens, marked in the grid.
   const [activeId] = useState(() => runtimeConfig.getProfileId() || null);
+
+  // Who is signed in, for the gate's Sign out and "Forgot PIN?" (#1145). The
+  // gate renders before the app's account provider, so it asks itself; opened
+  // over the app, the profile menu has Sign out and Settings has the rest.
+  const isGate = !onClose;
+  const [me, setMe] = useState<{ signedIn: boolean; isAdmin: boolean }>({ signedIn: false, isAdmin: false });
+  const [signingOut, setSigningOut] = useState(false);
+  const shellAccount = useAccount();
+  const canClearPin = isGate ? me.isAdmin : shellAccount.account !== null && shellAccount.isAdmin;
+  useEffect(() => {
+    if (!isGate || !runtimeConfig.hasSession()) return;
+    let cancelled = false;
+    api.getMe()
+      .then((res) => { if (!cancelled) setMe({ signedIn: res.account !== null, isAdmin: res.account !== null && res.isAdmin }); })
+      // Not known: the gate still works, and still offers what the session alone allows.
+      .catch(() => { if (!cancelled) setMe({ signedIn: true, isAdmin: false }); });
+    return () => { cancelled = true; };
+  }, [isGate]);
+
+  const signOut = async () => {
+    setSigningOut(true);
+    cancelFlows();
+    try {
+      await api.logout();
+    } catch {
+      // Signed out on this device regardless; the server forgets the session
+      // when it next expires.
+    } finally {
+      window.dispatchEvent(new Event("fetch:unauthorized"));
+    }
+  };
 
   // Which request flow (a pick, a create, a PIN check) is current. Bumped by
   // every new flow, every change of screen, closing, and unmounting, so a
@@ -478,6 +558,8 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
           onSelect={(profile) => void selectProfile(profile)}
           onCreateNew={() => setMode("create")}
           lockable={onClose ? profiles.find((p) => p.hasPin && p.id === activeId) : null}
+          onSignOut={isGate && me.signedIn ? () => void signOut() : undefined}
+          signingOut={signingOut}
         />
       )}
       {mode === "create" && (
@@ -505,9 +587,15 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
           profile={pinTarget}
           headingTag={headingTag}
           startFlow={startFlow}
+          canClearPin={canClearPin}
           onVerified={(profile) => {
             runtimeConfig.setProfileId(profile.id);
             onSelected(profile);
+          }}
+          onPinCleared={(cleared) => {
+            setProfiles((prev) => prev.map((p) => (p.id === cleared.id ? cleared : p)));
+            setMode("picker");
+            void selectProfile(cleared);
           }}
           onBack={() => setMode("picker")}
         />

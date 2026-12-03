@@ -1,4 +1,5 @@
 import { MetadataType, Prisma, WatchEventType } from "@prisma/client";
+import { storedGenreSpellings } from "@fetch/shared/genres";
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
@@ -44,6 +45,15 @@ const MAX_HISTORY_QUERY_LENGTH = 100;
  * history would otherwise put most of it there.
  */
 const MAX_HISTORY_QUERY_TITLES = 500;
+/** A genre's name is a word or two; anything longer is not one. */
+const MAX_HISTORY_GENRE_LENGTH = 50;
+/**
+ * How many watched titles a genre filter may match. Far above the query cap:
+ * a genre is meant to match a large share of a history, and Stats links to it
+ * as "everything you watched in Drama". It is only here to keep the `IN (…)`
+ * inside Postgres's limit on bound parameters.
+ */
+const MAX_HISTORY_GENRE_TITLES = 5000;
 
 /** Whether `Intl` — and so Postgres, which reads the same tz database — knows this zone. */
 const isTimeZone = (value: string): boolean => {
@@ -390,7 +400,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get<{
-    Querystring: { limit?: string; offset?: string; imdbId?: string; type?: string; q?: string; before?: string };
+    Querystring: { limit?: string; offset?: string; imdbId?: string; type?: string; q?: string; before?: string; genre?: string };
   }>(
     "/watch/history",
     async (request, reply) => {
@@ -399,7 +409,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
 
       // A repeated parameter (`?type=a&type=b`) parses as an array, and calling
       // a string method on one is a 500 where the caller sent a bad request.
-      for (const field of ["imdbId", "type", "q", "before"] as const) {
+      for (const field of ["imdbId", "type", "q", "before", "genre"] as const) {
         if (request.query[field] !== undefined && typeof request.query[field] !== "string") {
           return reply.code(400).send({ error: `${field} must be given at most once` });
         }
@@ -464,9 +474,38 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
         if (matchingIds.length === 0) return { history: [] };
       }
 
+      // Titles of a genre, in the one taxonomy Stats counts genres in: Stats
+      // links each genre here, and a filter that knew only the stored spelling
+      // would miss the shows filed under "Sci-Fi & Fantasy" that Stats counted
+      // as Science Fiction (#1102). Resolved to ids first, like `q`: an event
+      // carries no genres, its film's or show's metadata row does.
+      const genre = request.query.genre?.trim();
+      if (genre && genre.length > MAX_HISTORY_GENRE_LENGTH) {
+        return reply.code(400).send({ error: `genre must be at most ${MAX_HISTORY_GENRE_LENGTH} characters` });
+      }
+      let genreIds: string[] | undefined;
+      if (genre) {
+        const spellings = storedGenreSpellings(genre);
+        const matches = spellings.length === 0 ? [] : await prisma.$queryRaw<{ imdbId: string }[]>(Prisma.sql`
+          SELECT m."imdbId"
+          FROM "Metadata" m
+          WHERE m.type IN ('movie', 'series')
+            AND EXISTS (SELECT 1 FROM unnest(m.genres) AS g WHERE lower(g) = ANY(${spellings}::text[]))
+            AND EXISTS (
+              SELECT 1 FROM "WatchEvent" w
+              WHERE w."profileId" = ${request.profileId!}::uuid
+                AND (w."imdbId" = m."imdbId" OR w."seriesImdbId" = m."imdbId")
+            )
+          LIMIT ${MAX_HISTORY_GENRE_TITLES}
+        `);
+        genreIds = [...new Set(matches.map((m) => m.imdbId))];
+        if (genreIds.length === 0) return { history: [] };
+      }
+
       const filters: Prisma.WatchEventWhereInput[] = [];
       if (imdbId) filters.push({ OR: [{ imdbId }, { seriesImdbId: imdbId }] });
       if (matchingIds) filters.push({ OR: [{ imdbId: { in: matchingIds } }, { seriesImdbId: { in: matchingIds } }] });
+      if (genreIds) filters.push({ OR: [{ imdbId: { in: genreIds } }, { seriesImdbId: { in: genreIds } }] });
 
       const events = await prisma.watchEvent.findMany({
         where: {

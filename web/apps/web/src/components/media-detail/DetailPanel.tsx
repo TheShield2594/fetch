@@ -108,15 +108,30 @@ export function DetailPanel({
   // the bottom of one panel dropped you at the bottom of the next one, past its
   // poster, its overview and every control on it.
   //
-  // Handled here rather than with a `key` at the six call sites: remounting would
-  // replay the entrance animation over a panel that is meant to read as one
-  // surface replacing another, and would cycle useScrollLock's refcount through
-  // zero, which restores the body's scroll position on the way past.
+  // Handled here rather than with a `key` — at the call sites, or on the error
+  // boundary around this panel (#1086): remounting would replay the entrance
+  // animation over a panel that is meant to read as one surface replacing
+  // another, and would cycle useScrollLock's refcount through zero, which
+  // restores the body's scroll position on the way past.
   const contentRef = useRef<HTMLDivElement>(null);
+  const shownTitleRef = useRef<string | null>(null);
   useEffect(() => {
+    const content = contentRef.current;
     // Assigned rather than scrollTo(): the jump should be instant, and the panel
     // underneath may be mid-`scroll-behavior: smooth`.
-    if (contentRef.current) contentRef.current.scrollTop = 0;
+    if (content) content.scrollTop = 0;
+    // A hop, not the first open: the new title's content fades up in place, so
+    // the swap reads as one title giving way to the next rather than a cut.
+    const title = `${item.type}:${item.imdbId}`;
+    const hopped = shownTitleRef.current !== null && shownTitleRef.current !== title;
+    shownTitleRef.current = title;
+    if (
+      hopped &&
+      typeof content?.animate === "function" &&
+      !(typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    ) {
+      content.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+    }
     // The trap's own initial focus runs on mount, which this isn't. Without
     // this, focus stays on the recommendation tile that has just been replaced
     // by a different title's content.

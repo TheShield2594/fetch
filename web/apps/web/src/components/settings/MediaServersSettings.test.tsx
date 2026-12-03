@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaServersSettings, mediaServerSummaryText } from "./MediaServersSettings";
@@ -82,6 +82,8 @@ describe("MediaServersSettings", () => {
     expect(api.setMediaServerImport).toHaveBeenCalledWith("c1", false);
 
     await user.click(screen.getByRole("button", { name: "Remove Den (Jellyfin)" }));
+    expect(api.removeMediaServer).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("alertdialog", { name: "Remove Den (Jellyfin)?" })).getByRole("button", { name: "Remove" }));
     expect(api.removeMediaServer).toHaveBeenCalledWith("c1");
   });
 

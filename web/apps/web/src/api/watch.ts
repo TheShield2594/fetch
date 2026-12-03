@@ -37,6 +37,8 @@ export const watchApi = {
       type?: "movie" | "episode" | undefined;
       /** Title text: films by name, episodes by their show's. */
       q?: string | undefined;
+      /** A genre in the taxonomy Stats counts in: only titles of it (#1102). */
+      genre?: string | undefined;
       /** ISO instant; only watches before it. Offsets then count from there. */
       before?: string | undefined;
       signal?: AbortSignal | undefined;
@@ -46,6 +48,7 @@ export const watchApi = {
     if (opts?.imdbId) params.set("imdbId", opts.imdbId);
     if (opts?.type) params.set("type", opts.type);
     if (opts?.q) params.set("q", opts.q);
+    if (opts?.genre) params.set("genre", opts.genre);
     if (opts?.before) params.set("before", opts.before);
     const res = await request<unknown>(`/watch/history?${params}`, { signal: opts?.signal });
     return validated("/watch/history", parseWatchHistoryResponse, res).history;

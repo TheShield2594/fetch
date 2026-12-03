@@ -23,11 +23,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@sentry/node": "^11.10.0",
+    "@sentry/node": "^11.21.0",
     "re2js": "2.10.0"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }

@@ -46,8 +46,25 @@ const summarizeImport = (imported: Record<string, number>): string => {
     : imports;
 };
 
+/** How often, and for how long, the panel asks again while a sign-in is open on trakt.tv. */
+export const SIGN_IN_POLL_MS = 3000;
+export const SIGN_IN_POLL_LIMIT_MS = 10 * 60 * 1000;
+
+type TraktStatus = { connected: boolean; configured: boolean; expiresAt?: string | null; redirectUri?: string };
+
+/** A linked account whose token has run out: syncing has stopped until it is signed in again. */
+export const traktTokenExpired = (status: TraktStatus | null, now = Date.now()): boolean => {
+  if (!status?.connected || !status.expiresAt) return false;
+  const expiry = new Date(status.expiresAt).getTime();
+  return !Number.isNaN(expiry) && expiry <= now;
+};
+
 export function TraktSettings() {
-  const [status, setStatus] = useState<{ connected: boolean; configured: boolean; redirectUri?: string } | null>(null);
+  const [status, setStatus] = useState<TraktStatus | null>(null);
+  // Set while a sign-in is open in another tab. The callback page there has
+  // no way to tell this one (it is opened without an opener), so the panel
+  // asks again every few seconds until the account shows up (#1156).
+  const [awaitingSignIn, setAwaitingSignIn] = useState(false);
   const [loading, setLoading] = useState(true);
   // The same two actions, in the same words, as Simkl and MDBList: Sync now
   // (what a scheduled sync does) and Import everything again (#1212).
@@ -73,6 +90,7 @@ export function TraktSettings() {
   // a change made here is told to it rather than left for the next visit.
   const { refresh: refreshHealth } = useSettingsHealth();
 
+  const awaitingSignInRef = useRef(false);
   const fetchStatus = useCallback(async () => {
     const request = ++statusRequestRef.current;
     try {
@@ -80,15 +98,42 @@ export function TraktSettings() {
       if (request !== statusRequestRef.current) return;
       setStatus(s);
       setStatusError(null);
+      // A sign-in that was open has landed: stop asking, and tell the
+      // header's pill and the rail's dot.
+      if (awaitingSignInRef.current && s.connected && !traktTokenExpired(s)) {
+        awaitingSignInRef.current = false;
+        awaitingSignInRef.current = false;
+      setAwaitingSignIn(false);
+        refreshHealth();
+      }
     } catch (err) {
       if (request !== statusRequestRef.current) return;
       setStatusError(userMessage(err, "Failed to fetch Trakt status"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshHealth]);
 
   useEffect(() => { fetchStatus(); }, [fetchStatus]);
+
+  const expired = traktTokenExpired(status);
+  const linked = !!status?.connected && !expired;
+
+  // While a sign-in is open, ask again until it lands, then stop. Capped, so
+  // a tab abandoned on trakt.tv doesn't keep this one asking forever; the
+  // visibility check below and "Check again" still work after that.
+  useEffect(() => {
+    if (!awaitingSignIn || linked) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - started >= SIGN_IN_POLL_LIMIT_MS) {
+        window.clearInterval(timer);
+        return;
+      }
+      void fetchStatus();
+    }, SIGN_IN_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [awaitingSignIn, linked, fetchStatus]);
 
   // Sign-in happens on trakt.tv in another tab. Coming back to this one asks
   // again, so the panel says "Connected" without a reload (which, mid-setup,
@@ -108,6 +153,9 @@ export function TraktSettings() {
       // `noopener`, so without it trakt.tv keeps a `window.opener` handle on
       // this tab and could navigate it.
       window.open(url, "_blank", "noopener");
+      setError(null);
+      awaitingSignInRef.current = true;
+      setAwaitingSignIn(true);
     } catch (err) {
       setError(userMessage(err, "Failed to get OAuth URL"));
     }
@@ -119,7 +167,8 @@ export function TraktSettings() {
       await api.traktDisconnect();
       statusRequestRef.current += 1;
       connectionRef.current += 1;
-      setStatus((prev) => prev ? { ...prev, connected: false } : prev);
+      setStatus((prev) => prev ? { ...prev, connected: false, expiresAt: null } : prev);
+      setAwaitingSignIn(false);
       setImportResult(null);
       setRunFailure(null);
       setConfirmingDisconnect(false);
@@ -176,7 +225,11 @@ export function TraktSettings() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <StatusBadge ok={!!status?.connected} label={status?.connected ? "Connected" : "Not connected"} />
+        <StatusBadge
+          ok={linked}
+          bad={expired}
+          label={expired ? "Token expired" : linked ? "Connected" : "Not connected"}
+        />
         {status && !status.configured && (
           <span className="text-xs text-warning">Trakt isn't set up on the server (TRAKT_CLIENT_ID)</span>
         )}
@@ -194,19 +247,33 @@ export function TraktSettings() {
         </div>
       )}
 
+      {expired && (
+        <p role="alert" className="flex items-start gap-2 text-sm text-danger">
+          <AlertCircle size={16} className="shrink-0 mt-0.5" />
+          Trakt's sign-in has expired, so nothing is syncing. Reconnect to pick up where it left off; nothing
+          already imported is lost.
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-2">
-        {!status?.connected && (
+        {(!status?.connected || expired) && (
           <button
             type="button"
             onClick={connect}
             disabled={!status?.configured}
             className="btn-primary"
           >
-            <Link size={16} /> Connect Trakt
+            <Link size={16} /> {expired ? "Reconnect Trakt" : "Connect Trakt"}
+          </button>
+        )}
+        {awaitingSignIn && !linked && (
+          <button type="button" onClick={() => void fetchStatus()} className="btn-secondary">
+            <RefreshCw size={16} /> Check again
           </button>
         )}
         {status?.connected && !confirmingDisconnect && (
           <>
+            {linked && <>
             <button type="button" onClick={() => void run("sync")} disabled={running !== null} className="btn-secondary">
               {running === "sync" ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Sync now
             </button>
@@ -214,6 +281,7 @@ export function TraktSettings() {
             <button type="button" onClick={() => void run("import")} disabled={running !== null} className="btn-secondary">
               {running === "import" ? <><DotSpinner size={16} /> Importing…</> : "Import everything again"}
             </button>
+            </>}
             <button
               type="button"
               onClick={() => setConfirmingDisconnect(true)}
@@ -224,6 +292,12 @@ export function TraktSettings() {
           </>
         )}
       </div>
+
+      {awaitingSignIn && !linked && (
+        <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+          <DotSpinner size={16} /> Finish signing in on trakt.tv. This updates by itself when you're done.
+        </p>
+      )}
 
       {status?.connected && confirmingDisconnect && (
         <ConfirmReview
@@ -244,7 +318,7 @@ export function TraktSettings() {
         />
       )}
 
-      {status?.connected && (
+      {linked && (
         <p className="text-xs" style={{ color: "var(--text-dim)" }}>
           Sync now brings in what is new since the last sync, as the scheduled sync does. Import everything again
           pulls everything Fetch can hold from Trakt: your entire watch history (every play,

@@ -34,8 +34,8 @@ export type SectionHealth = {
   label: string;
   /**
    * The deployment's environment already supplies this, so there is nothing to
-   * set here: Settings leaves the section out, while the status board still
-   * reports it.
+   * set here: Settings leaves the section out, and with it the board's tile and
+   * its place in the summary count. The rail's worst-state dot still reads it.
    */
   setByServer?: true;
 };
@@ -111,10 +111,15 @@ export function traktHealth(
   status: { connected: boolean; configured: boolean; expiresAt: string | null },
   jobs: JobStatus | null,
   timeAgo: (iso: string) => string,
-  now = Date.now()
+  now = Date.now(),
+  /**
+   * Every profile has its own Trakt sign-in, and for anyone but the admin it
+   * is a choice, as Simkl is: not connected is `idle` there, not a fault.
+   */
+  { optional = false }: { optional?: boolean } = {}
 ): SectionHealth {
   if (!status.configured) return { tone: "idle", label: "Not set up" };
-  if (!status.connected) return { tone: "warn", label: "Not connected" };
+  if (!status.connected) return { tone: optional ? "idle" : "warn", label: "Not connected" };
 
   const expiry = status.expiresAt ? new Date(status.expiresAt).getTime() : null;
   if (expiry !== null && !Number.isNaN(expiry) && expiry <= now) {

@@ -54,6 +54,15 @@ describe("traktHealth", () => {
     });
   });
 
+  it("leaves a member's unlinked Trakt quiet: for them it is optional, like Simkl", () => {
+    expect(
+      traktHealth({ connected: false, configured: true, expiresAt: null }, null, timeAgo, NOW, { optional: true })
+    ).toEqual({ tone: "idle", label: "Not connected" });
+    expect(
+      traktHealth({ ...connected, expiresAt: "2026-01-01T00:00:00.000Z" }, null, timeAgo, NOW, { optional: true })
+    ).toEqual({ tone: "bad", label: "Token expired" });
+  });
+
   it("calls an expired token what it is — the commonest reason history quietly stops", () => {
     expect(
       traktHealth({ ...connected, expiresAt: "2026-01-01T00:00:00.000Z" }, null, timeAgo, NOW)

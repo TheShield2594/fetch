@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TraktSettings } from "./TraktSettings";
+import { SIGN_IN_POLL_MS, TraktSettings } from "./TraktSettings";
 
 const getTraktStatus = vi.fn();
 const traktDisconnect = vi.fn();
@@ -157,5 +157,33 @@ describe("TraktSettings", () => {
     await waitFor(() => expect(traktImport).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/Already up to date/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // The callback opens in another tab with no opener, so the panel has to
+  // notice the sign-in itself (#1156).
+  it("notices a sign-in completed in another tab without a reload", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    getTraktStatus.mockResolvedValue({ connected: false, configured: true });
+    render(<TraktSettings />);
+    await userEvent.click(await screen.findByRole("button", { name: "Connect Trakt" }));
+    expect(open).toHaveBeenCalled();
+    expect(screen.getByText(/finish signing in on trakt\.tv/i)).toBeInTheDocument();
+
+    getTraktStatus.mockResolvedValue(connected);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, SIGN_IN_POLL_MS + 100));
+    });
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    expect(screen.queryByText(/finish signing in/i)).not.toBeInTheDocument();
+    open.mockRestore();
+  }, 10_000);
+
+  it("calls an expired token what it is, and offers Reconnect instead of Sync", async () => {
+    getTraktStatus.mockResolvedValue({ ...connected, expiresAt: "2020-01-01T00:00:00.000Z" });
+    render(<TraktSettings />);
+    expect(await screen.findByText("Token expired")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reconnect Trakt" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /sync now/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /disconnect/i })).toBeInTheDocument();
   });
 });

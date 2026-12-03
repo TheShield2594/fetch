@@ -74,9 +74,10 @@ describe("SettingsHealthProvider", () => {
       </SettingsHealthProvider>
     );
 
-    expect(await screen.findByText("trakt: —")).toBeInTheDocument();
-    expect(loadCount()).toBe(0);
+    // Trakt is the profile's own sign-in, so it is asked (#1154).
+    expect(await screen.findByText("trakt: Connected")).toBeInTheDocument();
     expect(api.getTmdbStatus).not.toHaveBeenCalled();
+    expect(api.getJobStatus).not.toHaveBeenCalled();
   });
 
   it("reads a profile's own sign-ins for every account, admin or not", async () => {

@@ -4,7 +4,7 @@ import { useHorizontalScroll } from "../components/carousel-utils";
 import { ScrollArrows } from "../components/ScrollArrows";
 import { Link, useSearchParams } from "react-router";
 import { ChevronRight, Search } from "lucide-react";
-import { canonicalGenres, canonicalGenreSet } from "../utils/genres";
+import { browseGenre, canonicalGenres, canonicalGenreSet } from "../utils/genres";
 import { useRovingRow } from "../hooks/useRovingRow";
 import {
   api,
@@ -329,6 +329,7 @@ export function ShelfPage() {
   // its own on this page: it arrives by link and is cleared from the chip it
   // shows up as.
   const genre = searchParams.get("genre")?.trim() || null;
+  const searchGenre = genre ? browseGenre(genre) : null;
   const sortParam = searchParams.get("sort");
   const sort: ShelfSort = SHELF_SORTS.some((s) => s.value === sortParam) ? (sortParam as ShelfSort) : "added";
   // `/?list=<id>` — the Library narrowed to one list. Like a genre, a question
@@ -1263,15 +1264,21 @@ export function ShelfPage() {
                     Search for it
                   </Link>
                 </p>
-              ) :               genre ? (
+              ) : genre ? (
                 <p className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
-                  Nothing on the shelf in {genre}.{" "}
-                  <Link
-                    to={`/search?genre=${encodeURIComponent(genre)}`}
-                    className="font-medium text-accent-text underline-offset-2 hover:underline"
-                  >
-                    Browse {genre} in Search
-                  </Link>
+                  Nothing on the shelf in {genre}.
+                  {/* Search browses its own genres: a show's "Sci-Fi & Fantasy" as Sci-Fi, "Soap" not at all (#1101). */}
+                  {searchGenre && (
+                    <>
+                      {" "}
+                      <Link
+                        to={`/search?genre=${encodeURIComponent(searchGenre)}`}
+                        className="font-medium text-accent-text underline-offset-2 hover:underline"
+                      >
+                        Browse {searchGenre} in Search
+                      </Link>
+                    </>
+                  )}
                 </p>
               ) : (
                 <p className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>

@@ -1,3 +1,5 @@
+import { GENRE_OPTIONS } from "../hooks/useSearchFilters";
+
 /**
  * One genre taxonomy across films and shows.
  *
@@ -40,4 +42,21 @@ export function mergeGenreCounts(rows: readonly { genre: string; count: number }
   return [...totals]
     .map(([genre, count]) => ({ genre, count }))
     .sort((a, b) => b.count - a.count || a.genre.localeCompare(b.genre));
+}
+
+/** The film taxonomy's names where Search's genre list spells them otherwise. */
+const BROWSE_NAME: Record<string, string> = { "science fiction": "Sci-Fi" };
+
+/**
+ * The genre Search can browse for a stored one, or null when it has none:
+ * a show's "Sci-Fi & Fantasy" browses as "Sci-Fi", "Soap" and "Talk" not at
+ * all. Search only takes the genres in its own list (#1101).
+ */
+export function browseGenre(genre: string): string | null {
+  for (const name of canonicalGenres(genre)) {
+    const wanted = (BROWSE_NAME[name.toLowerCase()] ?? name).toLowerCase();
+    const match = GENRE_OPTIONS.find((option) => option.toLowerCase() === wanted);
+    if (match) return match;
+  }
+  return null;
 }

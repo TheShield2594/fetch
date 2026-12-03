@@ -42,6 +42,11 @@ describe("useSearchFilters", () => {
       });
     });
 
+    it("ignores a genre Search can't browse, rather than send it (#1101)", () => {
+      const { result } = renderFilters("/search?genre=Sci-Fi%20%26%20Fantasy");
+      expect(result.current.filters.genre).toBe("");
+    });
+
     it("rejects a filter or sort value outside the allowed set", () => {
       const { result } = renderFilters("/search?filter=book&sort=popularity");
       expect(result.current.filters.filter).toBe("all");

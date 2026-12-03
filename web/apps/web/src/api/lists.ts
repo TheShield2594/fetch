@@ -12,6 +12,7 @@ import type {
   ListLinkProvider,
   ListLinkSyncResult,
   ListLinkTarget,
+  ListSortMode,
   ListUses,
   MediaType,
 } from "./types";
@@ -44,8 +45,8 @@ export const listsApi = {
       body: JSON.stringify({ name }),
     });
   },
-  /** Either field alone is an edit; an empty description clears it. */
-  updateList(listId: string, changes: { name?: string; description?: string }) {
+  /** Any field alone is an edit; an empty description clears it. */
+  updateList(listId: string, changes: { name?: string; description?: string; sortMode?: ListSortMode }) {
     return request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}`, {
       method: "PATCH",
       body: JSON.stringify(changes),

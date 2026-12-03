@@ -702,19 +702,49 @@ describe("ListsPage inside a list", () => {
     expect(titlesInOrder()).toEqual(["Open details for Stalker", "Open details for Mirror", "Open details for Solaris"]);
   });
 
-  it("remembers the sort per list", async () => {
+  // #1190: the sort is the list's, so the TV and every other browser get it.
+  it("saves the sort on the list, and opens in the list's own sort", async () => {
     const user = userEvent.setup();
+    vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, sortMode: "name" } });
     const first = renderPage(`/lists?list=${SCIFI.id}`);
     await screen.findByText("Solaris");
 
     await user.selectOptions(screen.getByLabelText("Sort by"), "name");
     expect(titlesInOrder()).toEqual(["Open details for Mirror", "Open details for Solaris", "Open details for Stalker"]);
+    expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, { sortMode: "name" });
     first.unmount();
 
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "name" }] });
+    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "name" }]);
     renderPage(`/lists?list=${SCIFI.id}`);
     await screen.findByText("Solaris");
     expect(screen.getByLabelText("Sort by")).toHaveValue("name");
     expect(titlesInOrder()).toEqual(["Open details for Mirror", "Open details for Solaris", "Open details for Stalker"]);
+  });
+
+  it("puts the sort back and says so when the server refuses it", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateList).mockRejectedValue(new Error("offline"));
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+
+    expect(await screen.findByText(/couldn't save the sort/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Sort by")).toHaveValue("manual");
+  });
+
+  it("carries a sort this browser kept for the list over to the list, once", async () => {
+    vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, sortMode: "year" } });
+    window.localStorage.setItem(`fetch:list-sort:${SCIFI.id}`, "year");
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "manual" }] });
+    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "manual" }]);
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    expect(screen.getByLabelText("Sort by")).toHaveValue("year");
+    await waitFor(() => expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, { sortMode: "year" }));
+    expect(window.localStorage.getItem(`fetch:list-sort:${SCIFI.id}`)).toBeNull();
   });
 
   it("saves a description from the edit dialog", async () => {

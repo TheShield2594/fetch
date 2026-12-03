@@ -1,4 +1,5 @@
-import { ItemType, ListItemType } from "@prisma/client";
+import { ItemType, ListItemType, ListSortMode } from "@prisma/client";
+import { listItemOrderBy, orderedListItemKeys } from "./list-sort.js";
 import { prisma } from "./prisma.js";
 import { getRpdbApiKey, withRpdbPoster } from "./rpdb.js";
 import { getDefaultWatchlist } from "./watchlist.js";
@@ -149,12 +150,11 @@ export const getContinueMetas = async (limit: number, profileId: string): Promis
     .filter((meta): meta is ContinueMetaPreview => Boolean(meta));
 };
 
-// A custom list is served in its own order — "My order" in the web app, the
-// order its cover, shared page and `GET /lists/:id/items` follow: arranged rows
-// by position, then the never-arranged ones newest first, then the rest of the
-// unique key so ties come back the same way every time. Unlike the watchlist's
-// alphabetical catalog, that order lives on ListItem, so the database can sort
-// and slice it and only the page served is hydrated.
+// A custom list is served in its own sort (#1190): the one picked on the
+// website's list view, "My order" (arranged rows by position, then the
+// never-arranged ones newest first) unless another was. The order ends in the
+// row's unique key so ties come back the same way every time. The database
+// sorts and slices it and only the page served is hydrated.
 //
 // `skip` pages further into the list: the TV app asks for a long list's later
 // titles a page at a time.
@@ -162,15 +162,21 @@ export const getCustomListMetas = async (
   listId: string,
   type: StremioMetaType,
   limit: number,
-  skip = 0
+  skip = 0,
+  sortMode: ListSortMode = ListSortMode.manual
 ) => {
-  const listItems = await prisma.listItem.findMany({
-    where: { listId, type: type === "movie" ? ListItemType.movie : ListItemType.series },
-    select: { imdbId: true },
-    orderBy: [{ position: { sort: "asc", nulls: "last" } }, { addedAt: "desc" }, { imdbId: "asc" }],
-    take: Math.min(limit, CATALOG_SCAN_LIMIT),
-    ...(skip > 0 ? { skip } : {}),
-  });
+  const itemType = type === "movie" ? ListItemType.movie : ListItemType.series;
+  const take = Math.min(limit, CATALOG_SCAN_LIMIT);
+  const orderBy = listItemOrderBy(sortMode);
+  const listItems = orderBy
+    ? await prisma.listItem.findMany({
+        where: { listId, type: itemType },
+        select: { imdbId: true },
+        orderBy,
+        take,
+        ...(skip > 0 ? { skip } : {}),
+      })
+    : await orderedListItemKeys(listId, sortMode, { type: itemType, limit: take, skip });
   // buildMetasFromIds answers in the order it is asked.
   return buildMetasFromIds(
     listItems.map((item) => item.imdbId),

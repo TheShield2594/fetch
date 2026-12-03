@@ -84,6 +84,7 @@ describe("list catalog helpers", () => {
     expect(args.orderBy).toEqual([
       { position: { sort: "asc", nulls: "last" } },
       { addedAt: "desc" },
+      { type: "asc" },
       { imdbId: "asc" },
     ]);
     expect(metas.map((m) => m.name)).toEqual(["Bravo", "Alpha"]);

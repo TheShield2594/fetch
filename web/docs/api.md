@@ -448,14 +448,14 @@ Trakt.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/lists` | Each list with its item count. |
+| `GET` | `/lists` | Each list with its item count and its `sortMode`. |
 | `POST` | `/lists` | `{ name, kind }`. `400` for a kind that isn't one of the three; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` can be created here. |
-| `PATCH` | `/lists/:id` | `{ name }`. Renaming a default list is allowed — both defaults are looked up by kind, not by name. |
+| `PATCH` | `/lists/:id` | Any of `{ name, description, sortMode }`. Renaming a default list is allowed — both defaults are looked up by kind, not by name. `sortMode` is one of `manual` ("My order", the default), `added`, `name`, `year`, `rating`: how the list is served everywhere it is read — `GET /lists/:listId/items`, the TV's list row, the list's Stremio catalog, Home-folder rows and the shared page. |
 | `POST` | `/lists/:id/share` | Shares the list read-only, or replaces its link (the old one stops working): `{ sharePath }`, the path of `GET /shared/lists/…` below. `GET /lists` reports it as `sharePath` on each list, `null` while unshared. |
 | `DELETE` | `/lists/:id/share` | Stops sharing. `204`. |
-| `GET` | `/shared/lists/:listId/:key` | A shared list, with no bearer token: `{ list: { name, description, itemCount }, items: [{ type, imdbId, name, year, poster, genres, rating }] }`, in the list's manual order, at most 1000 titles. Nothing about whose list it is. `404` for a wrong or retired key, or a list that isn't shared. The website's page for it is `/shared/list/:listId/:key`. |
+| `GET` | `/shared/lists/:listId/:key` | A shared list, with no bearer token: `{ list: { name, description, itemCount }, items: [{ type, imdbId, name, year, poster, genres, rating }] }`, in the list's own sort (`sortMode`), at most 1000 titles. Nothing about whose list it is. `404` for a wrong or retired key, or a list that isn't shared. The website's page for it is `/shared/list/:listId/:key`. |
 | `DELETE` | `/lists/:id` | `409` for the default watchlist or collection — items cascade off the list, so deleting one takes its contents with it. The default is the oldest row of its kind, so a duplicate left by an older version is still deletable. |
-| `GET` | `/lists/:listId/items` | Items with metadata joined; anything still missing metadata falls back to the title captured when it was added, and a backfill is queued. |
+| `GET` | `/lists/:listId/items` | Items with metadata joined, in the list's `sortMode`; anything still missing metadata falls back to the title captured when it was added, and a backfill is queued. Each sort ends in the arranged order and then the row's key, so `?limit=` and `?cursor=` page it with nothing repeated or skipped. |
 | `POST` | `/lists/:listId/items` | `{ type, imdbId, title? }`. `409` if already present. |
 | `DELETE` | `/lists/:listId/items/:type/:imdbId` | |
 | `DELETE` | `/lists/:listId/items/:imdbId?type=` | Infers the type when only one item matches; `400` asking for `?type=` when a movie and a series share the id. |

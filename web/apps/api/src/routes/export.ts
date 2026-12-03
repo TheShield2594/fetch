@@ -1,4 +1,5 @@
-import { ItemType, ListItemType, ListKind, MetadataType, Prisma, WatchEventType } from "@prisma/client";
+import { ItemType, ListItemType, ListKind, ListSortMode, MetadataType, Prisma, WatchEventType } from "@prisma/client";
+import { isListSortMode } from "../lib/list-sort.js";
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { hasParentalAuthority, invalidateProfileCache, resolveProfile } from "../lib/profile.js";
@@ -337,6 +338,8 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
         name: list.name,
         description: list.description ?? null,
         kind: list.kind,
+        // How the list is sorted everywhere it is read (#1190).
+        sortMode: list.sortMode,
         items: list.items.map((item) => ({
           type: item.type,
           imdbId: item.imdbId,
@@ -482,6 +485,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
       name: string;
       kind: ListKind;
       description: string | null;
+      sortMode: ListSortMode | null;
       items: { type: ListItemType; imdbId: string; addedAt: Date; position: number | null }[];
     };
     const listInputs: ListInput[] = [];
@@ -507,6 +511,8 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
         // Longer than the website lets anyone type only if the file was edited
         // by hand; it is cut to fit rather than costing the list its items.
         description: isString(list.description) ? list.description.trim().slice(0, MAX_LIST_DESCRIPTION) : null,
+        // Absent from files made before lists had a sort of their own.
+        sortMode: isListSortMode(list.sortMode) ? list.sortMode : null,
         items,
       });
     }
@@ -700,7 +706,13 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
                     created = true;
                     summary.lists += 1;
                     return tx.list.create({
-                      data: { profileId, kind: ListKind.custom, name: list.name, description: list.description },
+                      data: {
+                        profileId,
+                        kind: ListKind.custom,
+                        name: list.name,
+                        description: list.description,
+                        ...(list.sortMode ? { sortMode: list.sortMode } : {}),
+                      },
                     });
                   })();
 
@@ -710,6 +722,10 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
             // since the backup was taken is newer than the file's.
             if (!created && list.description && !targetList.description) {
               await tx.list.update({ where: { id: targetList.id }, data: { description: list.description } });
+            }
+            // Likewise a sort fills in a list still in My order, the default.
+            if (!created && list.sortMode && targetList.sortMode === ListSortMode.manual) {
+              await tx.list.update({ where: { id: targetList.id }, data: { sortMode: list.sortMode } });
             }
 
             if (list.items.length === 0) continue;

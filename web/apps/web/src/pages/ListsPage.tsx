@@ -21,7 +21,7 @@ import {
   Tv,
   X,
 } from "lucide-react";
-import { api, ApiError, type CatalogList, type ListItemWithMeta, type ListUses, type MediaType, type SearchResult } from "../api";
+import { api, ApiError, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -64,7 +64,7 @@ import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reor
  * gone, and a single title still comes out through select or the title panel.
  */
 
-type SortOption = "manual" | "added" | "name" | "year" | "rating";
+type SortOption = ListSortMode;
 
 // Large imported collections (Letterboxd/Trakt) can carry thousands of items;
 // rendering them all as DOM nodes at once is what actually costs, not the fetch
@@ -82,26 +82,34 @@ const SORT_LABELS: Record<SortOption, string> = {
 
 const DEFAULT_SORT: SortOption = "manual";
 
-// Per list, in this browser. A sort is a way of looking at one list — the
-// watchlist by date added, a ranked list in its own order — so one setting for
-// every list would be wrong for most of them. Storage can be missing or throw
-// (a private window, blocked site data); the default stands in.
-const SORT_STORAGE_PREFIX = "fetch:list-sort:";
+// Per list, and the list's own (#1190): a sort is a way of looking at one list
+// — the watchlist by date added, a ranked list in its own order — so one
+// setting for every list would be wrong for most of them. It is saved on the
+// list, so the TV row, its Stremio catalog and every other browser serve it the
+// same way. It used to be kept in this browser's localStorage; a sort found
+// there is carried over to the list once, then forgotten.
+const LEGACY_SORT_PREFIX = "fetch:list-sort:";
 
-function readStoredSort(listId: string): SortOption {
+const isSortOption = (value: unknown): value is SortOption => typeof value === "string" && value in SORT_LABELS;
+
+function readLegacySort(listId: string): SortOption | null {
   try {
-    const stored = window.localStorage.getItem(SORT_STORAGE_PREFIX + listId);
-    return stored && stored in SORT_LABELS ? (stored as SortOption) : DEFAULT_SORT;
+    const stored = window.localStorage.getItem(LEGACY_SORT_PREFIX + listId);
+    return isSortOption(stored) ? stored : null;
   } catch {
-    return DEFAULT_SORT;
+    // Storage unavailable: there is nothing to carry over.
+    return null;
   }
 }
 
-function storeSort(listId: string, sort: SortOption) {
+/** Drops this browser's old copy of the list's sort; true if there was one. */
+function forgetLegacySort(listId: string): boolean {
   try {
-    window.localStorage.setItem(SORT_STORAGE_PREFIX + listId, sort);
+    if (window.localStorage.getItem(LEGACY_SORT_PREFIX + listId) === null) return false;
+    window.localStorage.removeItem(LEGACY_SORT_PREFIX + listId);
+    return true;
   } catch {
-    /* a sort that doesn't survive a reload is the whole cost */
+    return false;
   }
 }
 
@@ -584,7 +592,14 @@ function ListView({
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [sortOverride, setSortOverride] = useState<SortOption | null>(null);
+  // A sort picked in this browser before the list kept its own (see
+  // LEGACY_SORT_PREFIX), while the list is still in the default order.
+  const [legacySort] = useState(() =>
+    list.sortMode === undefined || list.sortMode === DEFAULT_SORT ? readLegacySort(list.id) : null
+  );
+  const [sortOverride, setSortOverride] = useState<SortOption | null>(
+    legacySort && legacySort !== DEFAULT_SORT ? legacySort : null
+  );
   const [filterQuery, setFilterQuery] = useState("");
   const [renderLimit, setRenderLimit] = useState(RENDER_PAGE_SIZE);
   // Reorder mode: the order being arranged, or null when not arranging.
@@ -603,12 +618,39 @@ function ListView({
   const isKids = useIsKidsProfile();
   const sortId = useId();
 
-  const sortBy = sortOverride ?? readStoredSort(list.id);
+  const sortBy = sortOverride ?? (isSortOption(list.sortMode) ? list.sortMode : DEFAULT_SORT);
+  // Saved on the list as soon as it is picked, like every select (#1167): the
+  // list shows it at once, and goes back if the server refuses it.
+  const saveSort = useCallback(
+    async (sort: SortOption, previous: SortOption, { quiet = false }: { quiet?: boolean } = {}) => {
+      try {
+        await api.updateList(list.id, { sortMode: sort });
+        void onListsChanged();
+      } catch (err) {
+        if (quiet) return;
+        setSortOverride(previous);
+        showToast(`Couldn't save the sort (${reasonOf(err, "unknown error")})`, "error");
+      }
+    },
+    [list.id, onListsChanged, showToast]
+  );
   const setSortBy = (sort: SortOption) => {
-    storeSort(list.id, sort);
+    const previous = sortBy;
     setSortOverride(sort);
     setRenderLimit(RENDER_PAGE_SIZE);
+    void saveSort(sort, previous);
   };
+
+  // A sort picked in this browser before the list kept its own goes to the
+  // list once, if the list is still in the default order; then it is dropped,
+  // so a later change on another device isn't undone from here. A server
+  // that doesn't know list sorts (no `sortMode`) keeps it where it is.
+  useEffect(() => {
+    if (list.sortMode === undefined || !forgetLegacySort(list.id)) return;
+    if (legacySort && legacySort !== DEFAULT_SORT) void saveSort(legacySort, DEFAULT_SORT, { quiet: true });
+    // Once per list: `list` changes identity on every lists refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.id]);
 
   // Every path that loads items — the first load and the refetch after an undo
   // or a link sync — goes through here, and each cancels the one before it, so

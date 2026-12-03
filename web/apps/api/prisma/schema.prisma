@@ -296,11 +296,23 @@ model List {
   // (lib/share-keys.ts), so it is replaced by the next number and revoked by
   // negating it.
   shareGeneration Int?
+  // How the list is sorted wherever it is read (#1190): the website's list
+  // view, the TV's row, its Stremio catalog and the Home-folder rows it fills.
+  // "manual" is the arranged order (ListItem.position).
+  sortMode ListSortMode @default(manual)
 
   profileId String  @db.Uuid
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
   @@index([profileId])
+}
+
+enum ListSortMode {
+  manual
+  added
+  name
+  year
+  rating
 }
 
 // A custom list kept in step with one of the profile's own lists on Trakt or

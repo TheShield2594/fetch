@@ -4,6 +4,7 @@ import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { api, type AccessToken } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
+import { ConfirmReview } from "../ConfirmReview";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { copyText } from "../../utils/copyText";
 
@@ -103,6 +104,9 @@ export function AccessTokensSettings() {
     }
   };
 
+  // The token whose Revoke is being confirmed (#1168).
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+
   const revoke = async (token: AccessToken) => {
     setBusy(true);
     setError(null);
@@ -112,6 +116,7 @@ export function AccessTokensSettings() {
       // By id: two tokens can share a name, and revoking the older one must not
       // hide the newer one's secret, which is shown only this once.
       setCreated((current) => (current?.id === token.id ? null : current));
+      setConfirmingId(null);
     } catch (err) {
       setError(userMessage(err, "Couldn't revoke the access token."));
     } finally {
@@ -140,7 +145,7 @@ export function AccessTokensSettings() {
       {tokens.length > 0 && (
         <ul className="divide-y rounded-xl" style={{ border: "1px solid var(--border)", borderColor: "var(--border)" }}>
           {tokens.map((token) => (
-            <li key={token.id} className="flex items-center gap-3 px-3 py-2.5" style={{ borderColor: "var(--border)" }}>
+            <li key={token.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5" style={{ borderColor: "var(--border)" }}>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium" style={{ color: "var(--text)" }}>{token.name}</p>
                 <p className="text-xs" style={{ color: "var(--text-mute)" }}>
@@ -151,15 +156,32 @@ export function AccessTokensSettings() {
                   {token.expiresAt ? `Expires ${formatDate(token.expiresAt)}` : "No expiry"}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => void revoke(token)}
-                disabled={busy}
-                className="btn-secondary flex-none"
-                aria-label={`Revoke ${token.name}`}
-              >
-                <Trash2 size={16} /> Revoke
-              </button>
+              {confirmingId === token.id ? (
+                <ConfirmReview
+                  label={`Revoke ${token.name}?`}
+                  message={
+                    <>
+                      Revoke <strong>{token.name}</strong>? Whatever uses it — a script, Home Assistant — gets refused
+                      from now on, and needs a new token to work again.
+                    </>
+                  }
+                  confirmLabel="Revoke"
+                  onConfirm={() => void revoke(token)}
+                  onCancel={() => setConfirmingId(null)}
+                  busy={busy}
+                  className="basis-full space-y-3 border-t pt-3"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingId(token.id)}
+                  disabled={busy}
+                  className="btn-secondary flex-none"
+                  aria-label={`Revoke ${token.name}`}
+                >
+                  <Trash2 size={16} /> Revoke
+                </button>
+              )}
             </li>
           ))}
         </ul>

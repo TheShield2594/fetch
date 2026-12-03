@@ -7,6 +7,7 @@ import { apiUrl } from "../../utils/shareLinks";
 import { CopyLinkField } from "../CopyLinkField";
 import { LoadErrorBanner } from "../LoadErrorBanner";
 import { loadErrorMessage } from "../../utils/loadError";
+import { ConfirmReview } from "../ConfirmReview";
 
 /**
  * This profile's calendar as a feed a phone or desktop calendar can subscribe
@@ -22,6 +23,9 @@ export function CalendarFeedSettings() {
   // issue a new address and break every calendar subscribed to the old one.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Replacing the address or turning the feed off, confirmed first (#1168):
+  // every calendar subscribed to the address stops updating.
+  const [confirming, setConfirming] = useState<"replace" | "off" | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,6 +40,7 @@ export function CalendarFeedSettings() {
   }, [attempt]);
 
   const run = async (action: () => Promise<string | null>) => {
+    setConfirming(null);
     setBusy(true);
     setError(null);
     try {
@@ -78,14 +83,30 @@ export function CalendarFeedSettings() {
             In your calendar app, add a calendar by URL (Apple: Add Subscription Calendar; Google: From URL) and paste
             this. Anyone with the address can read the feed, so replace it if it gets out.
           </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void enable()} disabled={busy} className="btn-secondary">
-              {busy ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Replace address
-            </button>
-            <button type="button" onClick={() => void disable()} disabled={busy} className="btn-secondary">
-              <X size={16} /> Turn off
-            </button>
-          </div>
+          {confirming ? (
+            <ConfirmReview
+              label={confirming === "replace" ? "Replace the calendar feed address?" : "Turn off the calendar feed?"}
+              message={
+                confirming === "replace"
+                  ? "Replace the address? Every calendar subscribed to this one stops updating, until it is given the new one."
+                  : "Turn off the feed? Every calendar subscribed to it stops updating. Turning it back on makes a new address."
+              }
+              confirmLabel={confirming === "replace" ? "Replace address" : "Turn off"}
+              icon={confirming === "replace" ? <RefreshCw size={14} /> : <X size={14} />}
+              onConfirm={() => void (confirming === "replace" ? enable() : disable())}
+              onCancel={() => setConfirming(null)}
+              busy={busy}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setConfirming("replace")} disabled={busy} className="btn-secondary">
+                {busy ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Replace address
+              </button>
+              <button type="button" onClick={() => setConfirming("off")} disabled={busy} className="btn-secondary">
+                <X size={16} /> Turn off
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <button type="button" onClick={() => void enable()} disabled={busy} className="btn-secondary">

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SimklSettings, trackerSummaryText } from "./TrackerSignInSettings";
@@ -109,12 +109,30 @@ describe("SimklSettings", () => {
     render(<SimklSettings />);
 
     await user.click(await screen.findByRole("button", { name: "Import everything again" }));
+    expect(api.syncSimkl).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("alertdialog", { name: "Import everything again from Simkl?" })).getByRole("button", { name: "Import everything again" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Couldn't import everything from Simkl: Simkl answered 503");
 
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(api.syncSimkl).toHaveBeenLastCalledWith(true));
     expect(await screen.findByText("Nothing new on Simkl.")).toBeInTheDocument();
+  });
+});
+
+describe("SimklSettings disconnect (#1168)", () => {
+  it("asks before disconnecting, and changes nothing on Cancel", async () => {
+    vi.mocked(api.getSimklStatus).mockResolvedValue(status({ connected: true, username: "sam" }));
+    const user = userEvent.setup();
+    render(<SimklSettings />);
+
+    await user.click(await screen.findByRole("button", { name: "Disconnect" }));
+    const review = screen.getByRole("alertdialog", { name: "Disconnect Simkl?" });
+    expect(review).toHaveTextContent(/stops syncing/);
+
+    await user.click(within(review).getByRole("button", { name: "Cancel" }));
+    expect(api.disconnectSimkl).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeInTheDocument();
   });
 });
 

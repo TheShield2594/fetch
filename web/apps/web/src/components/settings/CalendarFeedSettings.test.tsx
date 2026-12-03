@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarFeedSettings } from "./CalendarFeedSettings";
@@ -37,6 +37,8 @@ describe("CalendarFeedSettings", () => {
     render(<CalendarFeedSettings />);
 
     await userEvent.click(await screen.findByRole("button", { name: /turn off/i }));
+    expect(disableCalendarFeed).not.toHaveBeenCalled();
+    await userEvent.click(within(screen.getByRole("alertdialog", { name: "Turn off the calendar feed?" })).getByRole("button", { name: "Turn off" }));
 
     expect(disableCalendarFeed).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: /turn on the calendar feed/i })).toBeInTheDocument();

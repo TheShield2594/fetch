@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WebhookSettings, webhookUrl } from "./WebhookSettings";
@@ -59,6 +59,8 @@ describe("WebhookSettings", () => {
     expect(screen.queryByLabelText("Plex webhook URL")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /remove link/i }));
+    expect(removeWebhookKey).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("alertdialog", { name: "Remove the webhook link?" })).getByRole("button", { name: "Remove link" }));
 
     expect(removeWebhookKey).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: /make a webhook link/i })).toBeInTheDocument();

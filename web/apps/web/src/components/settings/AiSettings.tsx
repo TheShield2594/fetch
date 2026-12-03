@@ -9,6 +9,7 @@ import { StatusBadge } from "./StatusBadge";
 import { SelectField } from "../SelectField";
 import { useAccount } from "../../hooks/useAccount";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
+import { ConfirmReview } from "../ConfirmReview";
 
 type Provider =
   | "openai"
@@ -329,6 +330,9 @@ export function AiSettings() {
     }
   };
 
+  // Remove asks first (#1168): the provider, its key and the model all go.
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+
   const handleRemove = async () => {
     setRemoving(true);
     setError(null);
@@ -346,6 +350,7 @@ export function AiSettings() {
       setLastGeneratedAt(null);
       setTestStatus(null);
       setTestMessage(null);
+      setConfirmingRemove(false);
     } catch (err) {
       setError(userMessage(err, "Failed to remove config"));
     } finally {
@@ -713,8 +718,8 @@ export function AiSettings() {
         {configured && (
           <button
             type="button"
-            onClick={handleRemove}
-            disabled={removing}
+            onClick={() => setConfirmingRemove(true)}
+            disabled={removing || confirmingRemove}
             // Tints of the danger token rather than the rose-50/100/200 steps
             // this carried: those are near-white fixed values, so on the four dark
             // themes the button was a white slab and its own label sat at
@@ -731,6 +736,21 @@ export function AiSettings() {
           </button>
         )}
       </div>
+      {configured && confirmingRemove && (
+        <ConfirmReview
+          label="Remove the AI configuration?"
+          message={
+            <>
+              Remove the AI configuration? The AI picks on Discover stop for every profile on your account, and the
+              provider, its key and the model are forgotten. Adding them again turns the picks back on.
+            </>
+          }
+          confirmLabel="Remove"
+          onConfirm={() => void handleRemove()}
+          onCancel={() => setConfirmingRemove(false)}
+          busy={removing}
+        />
+      )}
       {error && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">
           <AlertCircle size={16} /> {error}

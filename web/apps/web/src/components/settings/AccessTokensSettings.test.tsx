@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessTokensSettings } from "./AccessTokensSettings";
@@ -65,6 +65,9 @@ describe("AccessTokensSettings", () => {
     render(<AccessTokensSettings />);
 
     await user.click(await screen.findByRole("button", { name: "Revoke Home Assistant" }));
+    // Asked first, saying what stops working (#1168).
+    expect(revokeAccessToken).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("alertdialog", { name: "Revoke Home Assistant?" })).getByRole("button", { name: "Revoke" }));
 
     expect(revokeAccessToken).toHaveBeenCalledWith("t1");
     expect(screen.queryByText("Home Assistant")).not.toBeInTheDocument();
@@ -83,6 +86,7 @@ describe("AccessTokensSettings", () => {
 
     // The older token is listed first.
     await user.click(screen.getAllByRole("button", { name: "Revoke Home Assistant" })[0]!);
+    await user.click(within(screen.getByRole("alertdialog", { name: "Revoke Home Assistant?" })).getByRole("button", { name: "Revoke" }));
 
     expect(revokeAccessToken).toHaveBeenCalledWith("old");
     expect(screen.getByLabelText("New access token")).toHaveValue("fpat_new");

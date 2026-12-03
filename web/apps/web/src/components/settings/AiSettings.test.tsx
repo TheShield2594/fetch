@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AiSettings } from "./AiSettings";
@@ -318,6 +318,8 @@ describe("AiSettings saving and testing", () => {
     await renderSettings();
 
     await user.click(screen.getByRole("button", { name: /^remove$/i }));
+    expect(deleteAiConfig).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("alertdialog", { name: "Remove the AI configuration?" })).getByRole("button", { name: "Remove" }));
 
     await waitFor(() => expect(deleteAiConfig).toHaveBeenCalled());
     expect(await screen.findByText("Not configured")).toBeInTheDocument();

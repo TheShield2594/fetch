@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
 import { api, type MediaServer, type MediaServerLibrary, type MediaServerSyncSummary, type PlexLink } from "../../api";
+import { ConfirmReview } from "../ConfirmReview";
 
 const PROVIDER_NAMES: Record<MediaServer["provider"], string> = { plex: "Plex", jellyfin: "Jellyfin", emby: "Emby" };
 const LIBRARY_KINDS: Record<MediaServerLibrary["kind"], string> = { movies: "Films", shows: "Shows", mixed: "Mixed" };
@@ -90,6 +91,7 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
   const [busy, setBusy] = useState<"sync" | "remove" | "toggle" | "libraries" | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const label = `${server.serverName} (${PROVIDER_NAMES[server.provider]})`;
   // An API from before libraries could be chosen leaves the field out.
   const libraries = server.libraries ?? null;
@@ -136,17 +138,33 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
             className="btn-secondary"
             disabled={busy !== null}
             aria-label={`Remove ${label}`}
-            onClick={() =>
-              void run("remove", async () => {
-                await api.removeMediaServer(server.id);
-                await onChange();
-              })
-            }
+            onClick={() => setConfirmingRemove(true)}
           >
             <Trash2 size={16} />
           </button>
         </div>
       </div>
+      {confirmingRemove && (
+        <ConfirmReview
+          label={`Remove ${label}?`}
+          message={
+            <>
+              Remove <strong>{label}</strong>? Fetch signs out of it, stops importing what you watch there and stops
+              marking it watched there. What it already imported stays in your history.
+            </>
+          }
+          confirmLabel="Remove"
+          onConfirm={() =>
+            void run("remove", async () => {
+              await api.removeMediaServer(server.id);
+              await onChange();
+            })
+          }
+          onCancel={() => setConfirmingRemove(false)}
+          busy={busy === "remove"}
+          className="space-y-3 border-t pt-3"
+        />
+      )}
       <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
         <input
           type="checkbox"

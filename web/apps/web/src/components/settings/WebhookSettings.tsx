@@ -1,13 +1,14 @@
 import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
+import { AlertCircle, Check, Copy, KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import { api, runtimeConfig } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { copyText } from "../../utils/copyText";
 import { loadErrorMessage } from "../../utils/loadError";
 import { LoadErrorBanner } from "../LoadErrorBanner";
+import { ConfirmReview } from "../ConfirmReview";
 
 const SERVERS = [
   { id: "plex", label: "Plex" },
@@ -83,7 +84,12 @@ export function WebhookSettings() {
     return () => { cancelled = true; };
   }, [attempt]);
 
+  // Replacing or removing a link that exists is confirmed first (#1168): the
+  // old link stops working at once, and the media server pointed at it with it.
+  const [confirming, setConfirming] = useState<"replace" | "remove" | null>(null);
+
   const create = async () => {
+    setConfirming(null);
     setBusy(true);
     setError(null);
     try {
@@ -98,6 +104,7 @@ export function WebhookSettings() {
   };
 
   const remove = async () => {
+    setConfirming(null);
     setBusy(true);
     setError(null);
     try {
@@ -152,17 +159,38 @@ export function WebhookSettings() {
         <p role="alert" className="flex items-center gap-2 text-danger"><AlertCircle size={16} /> {error}</p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void create()} disabled={busy} className="btn-secondary">
-          {busy ? <DotSpinner size={16} /> : <KeyRound size={16} />}
-          {status.configured ? " Make a new link" : " Make a webhook link"}
-        </button>
-        {status.configured && (
-          <button type="button" onClick={() => void remove()} disabled={busy} className="btn-secondary">
-            <Trash2 size={16} /> Remove link
+      {confirming ? (
+        <ConfirmReview
+          label={confirming === "replace" ? "Make a new webhook link?" : "Remove the webhook link?"}
+          message={
+            confirming === "replace"
+              ? "Make a new link? The one you have stops working at once: until your media server has the new one, nothing you watch there reaches Fetch."
+              : "Remove the webhook link? It stops working at once, and nothing you watch on a media server pointed at it reaches Fetch any more."
+          }
+          confirmLabel={confirming === "replace" ? "Make a new link" : "Remove link"}
+          icon={confirming === "replace" ? <RefreshCw size={14} /> : undefined}
+          onConfirm={() => void (confirming === "replace" ? create() : remove())}
+          onCancel={() => setConfirming(null)}
+          busy={busy}
+        />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => (status.configured ? setConfirming("replace") : void create())}
+            disabled={busy}
+            className="btn-secondary"
+          >
+            {busy ? <DotSpinner size={16} /> : <KeyRound size={16} />}
+            {status.configured ? " Make a new link" : " Make a webhook link"}
           </button>
-        )}
-      </div>
+          {status.configured && (
+            <button type="button" onClick={() => setConfirming("remove")} disabled={busy} className="btn-secondary">
+              <Trash2 size={16} /> Remove link
+            </button>
+          )}
+        </div>
+      )}
       {status.configured && !newKey && (
         <p className="text-xs" style={{ color: "var(--text-mute)" }}>
           Making a new link stops the old one working, so update your media server with it.

@@ -95,18 +95,21 @@ class PhoneTitleService @Inject constructor(
         val rows = coroutineScope {
             targets.map { (addon, catalog) ->
                 async {
-                    withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
-                        catalogRepository.getCatalog(
-                            addonBaseUrl = addon.baseUrl,
-                            addonId = addon.id,
-                            addonName = addon.displayName,
-                            catalogId = catalog.id,
-                            catalogName = catalog.name,
-                            type = catalog.apiType,
-                            extraArgs = mapOf("search" to text),
-                            posterScreen = com.fetch.tv.core.poster.CustomPosterScreen.SEARCH
-                        ).first { it !is NetworkResult.Loading }
-                    }
+                    // One addon that throws (bad JSON, a dropped connection) must not sink the others.
+                    runSuspendCatching {
+                        withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
+                            catalogRepository.getCatalog(
+                                addonBaseUrl = addon.baseUrl,
+                                addonId = addon.id,
+                                addonName = addon.displayName,
+                                catalogId = catalog.id,
+                                catalogName = catalog.name,
+                                type = catalog.apiType,
+                                extraArgs = mapOf("search" to text),
+                                posterScreen = com.fetch.tv.core.poster.CustomPosterScreen.SEARCH
+                            ).first { it !is NetworkResult.Loading }
+                        }
+                    }.getOrNull()
                 }
             }.awaitAll()
         }

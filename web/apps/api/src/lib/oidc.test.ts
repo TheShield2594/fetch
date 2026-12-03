@@ -205,6 +205,18 @@ describe("readOidcSettings", () => {
     });
   });
 
+  it("falls back to WEB_PUBLIC_BASE when FETCH_WEB_PUBLIC is blank, as compose passes it", () => {
+    const { settings, problems } = oidc.readOidcSettings({
+      OIDC_ISSUER: "https://id.example",
+      OIDC_CLIENT_ID: "fetch",
+      FETCH_API_PUBLIC: "https://fetch.example/api",
+      FETCH_WEB_PUBLIC: "",
+      WEB_PUBLIC_BASE: "https://fetch.example/",
+    });
+    expect(problems).toEqual([]);
+    expect(settings?.webBase).toBe("https://fetch.example");
+  });
+
   it("always asks for the openid scope, and takes an explicit redirect URI and name", () => {
     const { settings } = oidc.readOidcSettings({
       OIDC_ISSUER: "https://id.example",

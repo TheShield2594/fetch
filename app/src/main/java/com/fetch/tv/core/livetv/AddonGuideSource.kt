@@ -90,7 +90,11 @@ class AddonGuideSource internal constructor(
         val lock = guideLocks.getOrPut(url) { Mutex() }
         return lock.withLock {
             val now = clock()
-            guides[url]?.takeIf { now - it.loadedAtMs < GUIDE_TTL_MS && it.coversUntilMs >= toMs }?.let { return@withLock it.guide }
+            guides[url]?.takeIf { cached ->
+                // A remembered failure only waits out its retry time: how far it "covered" means
+                // nothing, and checking it would refetch the file on every scroll ahead.
+                now - cached.loadedAtMs < GUIDE_TTL_MS && (cached.guide == null || cached.coversUntilMs >= toMs)
+            }?.let { return@withLock it.guide }
             val from = now - GUIDE_KEEP_BEHIND_MS
             val until = maxOf(toMs, now + GUIDE_KEEP_AHEAD_MS)
             val guide = runSuspendCatching {
@@ -110,7 +114,10 @@ class AddonGuideSource internal constructor(
                 metaRepository.getMeta(addon.baseUrl, channel.type, channel.videoId).first { it !is NetworkResult.Loading }
             }
         }.getOrNull()
-        val programs = (meta as? NetworkResult.Success)?.data?.videos?.let { programmesFromVideos(channel.key, it) }.orEmpty()
+        // Only an answer is cached. A timeout or error isn't "this channel has no guide": caching it
+        // would hide the guide for the whole TTL, when the next request may well succeed.
+        val success = meta as? NetworkResult.Success ?: return emptyList()
+        val programs = success.data.videos?.let { programmesFromVideos(channel.key, it) }.orEmpty()
         metaPrograms[channel.key] = CachedPrograms(programs, now)
         return programs
     }

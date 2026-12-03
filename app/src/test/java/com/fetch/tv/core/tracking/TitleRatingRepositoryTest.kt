@@ -1,12 +1,16 @@
 package com.fetch.tv.core.tracking
 
 import android.content.SharedPreferences
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,8 +41,16 @@ class TitleRatingRepositoryTest {
         var outcome = TrackingRatingWriteOutcome.SAVED
         var stored: Int? = null
         val sent = mutableListOf<Triple<Int, TrackingMediaReference, Int?>>()
+        /** When set, a send of this rating says it has started, then waits for [release]. */
+        var holdRating: Int? = null
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
 
         override suspend fun setRating(profileId: Int, media: TrackingMediaReference, rating: Int?): TrackingRatingWriteOutcome {
+            if (rating != null && rating == holdRating) {
+                holding.complete(Unit)
+                release.await()
+            }
             sent += Triple(profileId, media, rating)
             if (outcome == TrackingRatingWriteOutcome.SAVED) stored = rating
             return outcome
@@ -113,6 +125,66 @@ class TitleRatingRepositoryTest {
         restarted.drain()
         assertTrue(restarted.pending().isEmpty())
         assertEquals(Triple(2, movie, 9), simklWriter.sent.last())
+    }
+
+    @Test
+    fun anotherProfilesWaitingRatingIsKeptUntilThatProfileIsBack() = runBlocking {
+        simklWriter.outcome = TrackingRatingWriteOutcome.RETRY_LATER
+        val repository = repository()
+        assertEquals(TitleRatingResult.QUEUED, repository.rate(movie, 6))
+
+        // Profile 3 has no Simkl; sign-in state only ever speaks for the active profile, so it
+        // must not read as "profile 2 signed out", and profile 2's attempts must not be used up.
+        activeProfile = 3
+        simkl.auth.value = false
+        simklWriter.outcome = TrackingRatingWriteOutcome.SAVED
+        repository.drain()
+        val waiting = repository.pending().single()
+        assertEquals(2, waiting.profileId)
+        assertEquals(0, waiting.attempts)
+        // Sent once, when it was rated; not again while profile 3 was active.
+        assertEquals(1, simklWriter.sent.count { it.third == 6 })
+
+        activeProfile = 2
+        simkl.auth.value = true
+        repository.drain()
+        assertTrue(repository.pending().isEmpty())
+        assertEquals(Triple(2, movie, 6), simklWriter.sent.last())
+    }
+
+    @Test
+    fun anotherProfilesRatingIsStillDroppedOnceTooOld() = runBlocking {
+        simklWriter.outcome = TrackingRatingWriteOutcome.RETRY_LATER
+        val repository = repository()
+        repository.rate(movie, 6)
+
+        activeProfile = 3
+        now += TitleRatingRepository.MAX_AGE_MS + 1
+        repository.drain()
+        assertTrue(repository.pending().isEmpty())
+    }
+
+    @Test
+    fun aNewRatingWaitsForADrainUnderWaySoTheOlderOneCannotLandLast() = runBlocking {
+        simklWriter.outcome = TrackingRatingWriteOutcome.RETRY_LATER
+        val repository = repository()
+        repository.rate(movie, 4)
+        simklWriter.outcome = TrackingRatingWriteOutcome.SAVED
+        simklWriter.holdRating = 4
+
+        // The drain is part-way through re-sending the old 4 when the user rates 9.
+        val draining = async(Dispatchers.Default) { repository.drain() }
+        simklWriter.holding.await()
+        val rating = async(Dispatchers.Default) { repository.rate(movie, 9) }
+        Thread.sleep(200)
+        assertFalse("rate() must wait for the drain under way", rating.isCompleted)
+
+        simklWriter.release.complete(Unit)
+        draining.await()
+        assertEquals(TitleRatingResult.SAVED, rating.await())
+        // The first try that was put in the outbox, its re-send by the drain, then the new rating last.
+        assertEquals(listOf(4, 4, 9), simklWriter.sent.map { it.third })
+        assertEquals(9, simklWriter.stored)
     }
 
     @Test

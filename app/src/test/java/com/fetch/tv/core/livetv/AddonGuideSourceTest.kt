@@ -69,8 +69,10 @@ class AddonGuideSourceTest {
         video("Late show", "2026-12-02T20:00:00.000Z"),
         video("Archive", null)
     )
+    private var metaFails = false
     private val metaRepository = mockk<MetaRepository> {
         every { getMeta(any(), any(), any()) } answers {
+            if (metaFails) return@answers kotlinx.coroutines.flow.flow { throw IOException("meta down") }
             val meta = mockk<Meta> { every { videos } returns metaVideos }
             flowOf(NetworkResult.Loading, NetworkResult.Success(meta))
         }
@@ -127,6 +129,30 @@ class AddonGuideSourceTest {
         now += 6 * 60_000L
         source.programs(addon(), channels, from, to)
         assertEquals(2, downloads.size)
+    }
+
+    @Test
+    fun `a failed guide download waits out its retry time even when scrolling far ahead`() = runTest {
+        failDownload = true
+        val channels = listOf(channel("iptv:bbc1.uk", "BBC One"))
+        source.programs(addon(), channels, from, to)
+        // Past the 26 hours a read would have covered: still the remembered failure, not a refetch.
+        val farAhead = now + 30 * 60 * 60 * 1000L
+        source.programs(addon(), channels, farAhead, farAhead + 3 * 60 * 60 * 1000L)
+        assertEquals(1, downloads.size)
+    }
+
+    @Test
+    fun `a failed meta request isn't cached as an empty guide`() = runTest {
+        urls = emptyMap()
+        metaFails = true
+        val channels = listOf(channel("iptv:1", "One"))
+        assertTrue(source.programs(addon(), channels, from, to).isEmpty())
+
+        metaFails = false
+        val programs = source.programs(addon(), channels, from, to)
+        assertEquals(listOf("Film", "Late show"), programs.map { it.title })
+        verify(exactly = 2) { metaRepository.getMeta("https://iptv.example", "tv", "iptv:1") }
     }
 
     @Test

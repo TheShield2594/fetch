@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -115,6 +116,9 @@ class TitleRatingRepository internal constructor(
         if (!title.isRatable) return null
         val profileId = activeProfileId()
         val connected = connectedProviders()
+        // A profile's queued ratings only drain while it is active; opening a title after a
+        // profile switch is the first chance to send them.
+        requestDrain()
         pending().lastOrNull { it.profileId == profileId && it.provider in connected && it.media.sameTitleAs(title) }
             ?.let { return it.rating }
         connected.forEach { id ->
@@ -141,7 +145,25 @@ class TitleRatingRepository internal constructor(
         if (connected.isEmpty()) return TitleRatingResult.NOT_CONNECTED
         val profileId = activeProfileId()
         val now = clock()
-        val outcomes = connected.map { id ->
+        // Holding the drain's lock orders this send after any drain already under way, so an older
+        // waiting rating of the same title can't reach the tracker after this newer one.
+        val outcomes = drainMutex.withLock { sendNow(connected, profileId, title, rating, now) }
+        if (TrackingRatingWriteOutcome.SAVED in outcomes) requestDrain()
+        return when {
+            TrackingRatingWriteOutcome.RETRY_LATER in outcomes -> TitleRatingResult.QUEUED
+            outcomes.all { it == TrackingRatingWriteOutcome.REJECTED } -> TitleRatingResult.REJECTED
+            else -> TitleRatingResult.SAVED
+        }
+    }
+
+    private suspend fun sendNow(
+        connected: List<TrackingProviderId>,
+        profileId: Int,
+        title: TrackingMediaReference,
+        rating: Int?,
+        now: Long
+    ): List<TrackingRatingWriteOutcome> =
+        connected.map { id ->
             val outcome = send(id, profileId, title, rating)
             update { entries ->
                 val others = entries.filterNot { it.provider == id && it.profileId == profileId && it.media.sameTitleAs(title) }
@@ -153,13 +175,6 @@ class TitleRatingRepository internal constructor(
             }
             outcome
         }
-        if (TrackingRatingWriteOutcome.SAVED in outcomes) requestDrain()
-        return when {
-            TrackingRatingWriteOutcome.RETRY_LATER in outcomes -> TitleRatingResult.QUEUED
-            outcomes.all { it == TrackingRatingWriteOutcome.REJECTED } -> TitleRatingResult.REJECTED
-            else -> TitleRatingResult.SAVED
-        }
-    }
 
     fun pending(): List<PendingRating> = synchronized(lock) { read() }
 
@@ -168,14 +183,21 @@ class TitleRatingRepository internal constructor(
         scope.launch { if (pending().isNotEmpty()) drain() }
     }
 
-    /** Sends every waiting rating once; what fails again waits for the next drain, up to a limit. */
+    /**
+     * Sends the active profile's waiting ratings once; what fails again waits for the next drain,
+     * up to a limit. Another profile's ratings wait, without using up attempts, until that profile
+     * is active again: sign-in state and the tracker writers only ever speak for the active profile.
+     */
     suspend fun drain() {
         if (!drainMutex.tryLock()) return
         try {
             val now = clock()
+            val profileId = activeProfileId()
             pending().forEach { entry ->
+                val tooOld = now - entry.ratedAtMs > MAX_AGE_MS
+                if (entry.profileId != profileId && !tooOld) return@forEach
                 val done = when {
-                    now - entry.ratedAtMs > MAX_AGE_MS || entry.attempts >= MAX_ATTEMPTS -> {
+                    tooOld || entry.attempts >= MAX_ATTEMPTS -> {
                         Log.w(TAG, "Gave up on a ${entry.provider.storageId} rating after ${entry.attempts} attempts")
                         true
                     }

@@ -18,6 +18,17 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import com.fetch.tv.domain.model.Addon
+import com.fetch.tv.domain.model.CatalogDescriptor
+import com.fetch.tv.domain.model.CatalogExtra
+import com.fetch.tv.domain.model.CatalogRow
+import com.fetch.tv.domain.model.ContentType
+import com.fetch.tv.domain.model.MetaPreview
+import com.fetch.tv.domain.model.PosterShape
+import com.fetch.tv.domain.repository.AddonRepository
+import com.fetch.tv.domain.repository.CatalogRepository
+import kotlinx.coroutines.flow.flow
+import java.io.IOException
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -166,6 +177,46 @@ class PhoneTitleServiceTest {
         val result = service.addToLibrary("tt0133093", "movie", null, null)
         assertFalse(result.ok)
         coVerify(exactly = 0) { library.toggleDefault(any(), any()) }
+    }
+
+    @Test
+    fun `one addon whose search throws doesn't fail the others`() = runTest {
+        fun searchAddon(id: String) = mockk<Addon> {
+            every { this@mockk.id } returns id
+            every { enabled } returns true
+            every { baseUrl } returns "https://$id.example"
+            every { displayName } returns id
+            every { catalogs } returns listOf(
+                CatalogDescriptor(type = ContentType.MOVIE, id = "search", name = "Search", extra = listOf(CatalogExtra("search", isRequired = true)))
+            )
+        }
+        val addons = mockk<AddonRepository> { every { getInstalledAddons() } returns flowOf(listOf(searchAddon("broken"), searchAddon("good"))) }
+        val matrix = MetaPreview(
+            id = "tt0133093", type = ContentType.MOVIE, name = "The Matrix", poster = null, posterShape = PosterShape.POSTER,
+            background = null, logo = null, description = null, releaseInfo = "1999", imdbRating = null, genres = emptyList()
+        )
+        val catalogs = mockk<CatalogRepository> {
+            every { getCatalog(addonBaseUrl = "https://broken.example", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
+                flow { throw IOException("bad json") }
+            every { getCatalog(addonBaseUrl = "https://good.example", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
+                flowOf(NetworkResult.Success(CatalogRow("good", "good", "https://good.example", "search", "Search", ContentType.MOVIE, items = listOf(matrix))))
+        }
+        every { parental.filterPreviews(any()) } answers { firstArg() }
+        val searching = PhoneTitleService(
+            context = RuntimeEnvironment.getApplication(),
+            remoteCommandBus = bus,
+            parentalControls = parental,
+            addonRepository = addons,
+            catalogRepository = catalogs,
+            metaRepository = meta,
+            libraryRepository = library,
+            tmdbService = tmdb,
+            traktApi = trakt
+        )
+
+        val result = searching.search("matrix")
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("The Matrix"), result.getOrThrow().map { it.name })
     }
 
     @Test

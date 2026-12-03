@@ -80,7 +80,9 @@ export const readOidcSettings = (
   if (!redirectRaw) problems.push("the callback address is unknown: set FETCH_PUBLIC_URL (or OIDC_REDIRECT_URI)");
   else if (!httpUrl(redirectRaw)) problems.push("OIDC_REDIRECT_URI is not an http(s) URL");
 
-  const webBase = trimmed(env.FETCH_WEB_PUBLIC ?? env.WEB_PUBLIC_BASE).replace(/\/+$/, "");
+  // Blank counts as unset, as in expandPublicUrlEnv: compose passes FETCH_WEB_PUBLIC
+  // as "" when it isn't set, and `??` would never reach the older name.
+  const webBase = (trimmed(env.FETCH_WEB_PUBLIC) || trimmed(env.WEB_PUBLIC_BASE)).replace(/\/+$/, "");
   if (!webBase) problems.push("the website's address is unknown: set FETCH_PUBLIC_URL (or FETCH_WEB_PUBLIC)");
   else if (!httpUrl(webBase)) problems.push("FETCH_WEB_PUBLIC is not an http(s) URL");
 

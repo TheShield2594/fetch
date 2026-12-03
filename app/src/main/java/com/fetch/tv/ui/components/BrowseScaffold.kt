@@ -93,6 +93,8 @@ fun BrowseScaffold(
     // its animation never shrinks the fitted cards' viewport.
     var openHeaderHeightPx by remember(layoutKey) { mutableIntStateOf(0) }
     var heroHeightPx by remember(layoutKey, hero != null) { mutableIntStateOf(0) }
+    // The title and tab row alone: what is left of the header once it folds.
+    var tabRowHeightPx by remember { mutableIntStateOf(0) }
     // The fold changes the header's height in one frame, never as an animation: the grid scrolls
     // to the newly focused row at the same moment, and a header growing or shrinking under it made
     // that scroll chase a moving target, so the cards jittered and the band slid over them. Opening,
@@ -124,7 +126,9 @@ fun BrowseScaffold(
             verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { tabRowHeightPx = it.height },
                 horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.lg),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -190,6 +194,16 @@ fun BrowseScaffold(
             // size they would have without it.
             else (totalHeightPx - openHeaderHeightPx + heroHeightPx + heroPaddingPx(hero != null)).toDp() - FetchTheme.spacing.xs
         }
+        // While folded, the grid ends with as much empty room as the fold gave it. Without it, a
+        // grid that only just needed to scroll (a Library tab of a dozen titles) fits whole in the
+        // taller area, the grid clamps back to its top, the header opens, the grid no longer fits
+        // and scrolls to the focused row again: the screen bounced up and down on its own. Known
+        // from the open header's measurements, so it lands in the same frame as the fold.
+        val foldSlack = with(density) {
+            if (!collapsed || openHeaderHeightPx <= 0 || tabRowHeightPx <= 0) Dp.Hairline
+            // The open header is measured with its top padding, which the folded one keeps too.
+            else (openHeaderHeightPx - tabRowHeightPx - FetchTheme.spacing.screen.vertical.roundToPx()).coerceAtLeast(0).toDp()
+        }
         val gridAreaHeightPx = remember { mutableIntStateOf(0) }
         Box(
             modifier = Modifier
@@ -200,7 +214,7 @@ fun BrowseScaffold(
         ) {
             val baseSpec = LocalBringIntoViewSpec.current
             val gridSpec = remember(baseSpec) { browseGridBringIntoViewSpec(baseSpec) { gridAreaHeightPx.intValue } }
-            CompositionLocalProvider(LocalBringIntoViewSpec provides gridSpec) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides gridSpec, LocalBrowseFoldSlack provides foldSlack) {
                 content(viewport)
             }
         }
@@ -299,6 +313,9 @@ fun BrowseTab(
     )
 }
 
+/** Room [BrowseScaffold] asks for under a folded header's grid; [BrowseDefaults.gridPadding] adds it. */
+internal val LocalBrowseFoldSlack = androidx.compose.runtime.compositionLocalOf { Dp.Hairline }
+
 /** Paddings, gaps and sizes every browse grid shares (#850). */
 object BrowseDefaults {
     /** The empty and error states' height, on every browse screen. */
@@ -311,13 +328,16 @@ object BrowseDefaults {
     /** Room over the first row for a focused card's growth and focus ring. */
     val gridTopPadding: Dp @Composable get() = FetchTheme.spacing.md
 
-    /** [gridTopPadding] over the first row, and room under the last for the selection bar. */
+    /**
+     * [gridTopPadding] over the first row, and room under the last for the selection bar, plus,
+     * while the header is folded, the room that keeps a short grid from bouncing it open again.
+     */
     @Composable
     fun gridPadding(extraBottom: Dp = Dp.Hairline): PaddingValues = PaddingValues(
         start = FetchTheme.spacing.screen.horizontal,
         end = FetchTheme.spacing.screen.horizontal,
         top = gridTopPadding,
-        bottom = FetchTheme.spacing.xxl + extraBottom
+        bottom = FetchTheme.spacing.xxl + extraBottom + LocalBrowseFoldSlack.current
     )
 
     val columnGap: Dp @Composable get() = FetchTheme.spacing.md

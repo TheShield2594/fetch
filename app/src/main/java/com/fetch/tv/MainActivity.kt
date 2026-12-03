@@ -43,6 +43,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -1693,9 +1695,14 @@ private fun FetchSidebarScaffold(
                     // The logo, above the rail on every root page: the dog alone while the rail is
                     // narrow (the name at that size was too small to read across a room), and the
                     // dot-matrix name beside it once the rail opens. Both follow the theme's colour.
+                    //
+                    // The logo and the buttons share one column: the buttons are centred in the
+                    // height left under the logo, not in the whole screen, so a long rail (Live TV,
+                    // YouTube and a profile on a 540dp-tall Fire TV) never runs up into the logo.
+                    // Taller still than that space, the buttons scroll with focus.
+                    Column(modifier = Modifier.fillMaxHeight()) {
                     Row(
                         modifier = Modifier
-                            .align(Alignment.TopStart)
                             .padding(start = sidebarTokens.floatingInset + FetchTheme.spacing.xs, top = FetchTheme.spacing.xl),
                         horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
                         verticalAlignment = Alignment.CenterVertically
@@ -1703,9 +1710,15 @@ private fun FetchSidebarScaffold(
                         FetchMark(size = FetchTheme.sizes.controls.icon - FetchTheme.spacing.xs)
                         if (isExpanded) FetchWordmark()
                     }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = FetchTheme.spacing.md, bottom = sidebarTokens.floatingInset),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
                     Column(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
+                            .verticalScroll(rememberScrollState())
                             .padding(start = sidebarTokens.floatingInset),
                         verticalArrangement = Arrangement.spacedBy(sidebarTokens.floatingGap),
                         horizontalAlignment = Alignment.Start
@@ -1770,6 +1783,8 @@ private fun FetchSidebarScaffold(
                             Spacer(modifier = Modifier.height(sidebarTokens.floatingGap))
                             profileButton()
                         }
+                    }
+                    }
                     }
                 }
             }

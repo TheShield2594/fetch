@@ -328,10 +328,12 @@ class LiveTvRepository @Inject constructor(
                     .map { LiveTvSource.AddonCatalog(addon, it) }
             }
 
-        /** `skip`, or a `genre` the catalog gives options for. */
+        /** `skip`, or a `genre` the catalog gives usable (non-blank) options for. */
         private fun isChoosableExtra(catalog: CatalogDescriptor, name: String): Boolean =
             name.equals("skip", ignoreCase = true) ||
                 (name.equals(GENRE_EXTRA, ignoreCase = true) &&
-                    catalog.extra.any { it.name.equals(GENRE_EXTRA, ignoreCase = true) && !it.options.isNullOrEmpty() })
+                    catalog.extra.any { extra ->
+                        extra.name.equals(GENRE_EXTRA, ignoreCase = true) && extra.options.orEmpty().any { it.isNotBlank() }
+                    })
     }
 }

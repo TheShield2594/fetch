@@ -36,14 +36,12 @@ export function AutoPlayPatternEditor({
   const check = useMemo(() => compileAutoPlayPattern(value), [value]);
   const preset = AUTO_PLAY_PATTERN_PRESETS.find((p) => p.pattern === value.trim());
 
+  const lines = useMemo(() => testText.split("\n").filter((line) => line.trim() !== ""), [testText]);
   const results = useMemo(() => {
     if (!check.ok) return [];
-    return testText
-      .split("\n")
-      .filter((line) => line.trim() !== "")
-      .slice(0, MAX_TEST_LINES)
-      .map((line) => ({ line, ...check.pattern.test(line) }));
-  }, [check, testText]);
+    return lines.slice(0, MAX_TEST_LINES).map((line) => ({ line, ...check.pattern.test(line) }));
+  }, [check, lines]);
+  const untested = Math.max(0, lines.length - MAX_TEST_LINES);
   const matchedCount = results.filter((r) => r.matched).length;
 
   return (
@@ -127,8 +125,11 @@ export function AutoPlayPatternEditor({
           <>
             <p className="mt-2 text-xs" style={{ color: "var(--text-mute)" }} aria-live="polite">
               {matchedCount === 0
-                ? "None of these would auto-play."
+                ? untested > 0
+                  ? `None of the first ${MAX_TEST_LINES} would auto-play.`
+                  : "None of these would auto-play."
                 : `${matchedCount} of ${results.length} would auto-play; the TV plays the first in its list.`}
+              {untested > 0 && ` Only the first ${MAX_TEST_LINES} lines are tested; ${untested} more were left out.`}
             </p>
             <ul className="mt-1 space-y-1" aria-label="Test results">
               {results.map((result, index) => (

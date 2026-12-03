@@ -730,7 +730,8 @@ function ListView({
   // Only the first rows of a long draft are rendered; End and positions count them all.
   const { rowProps, dragIndex, dragOverIndex, grabbedIndex } = useDragReorder(
     (from, to) => setDraft((current) => (current ? moveItem(current, from, to) : current)),
-    { itemCount: draft?.length }
+    // Held while the order saves: a move then would be dropped when the save puts its draft in.
+    { disabled: savingOrder, itemCount: draft?.length }
   );
   // A row picked up from the keyboard stays rendered wherever it goes (End can send it past the
   // rendered rows), and after it is put down, so its grip keeps focus. The limit is raised during

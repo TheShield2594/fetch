@@ -241,10 +241,12 @@ class LiveTvViewModel @Inject constructor(
             var widened = false
             var channels = runSuspendCatching { repository.channels(source, picked) }
             // A pick that comes back empty shows every channel instead, without changing the pick.
+            // A failure there is shown as one, with Retry, rather than as an empty guide.
             if (picked != null && !genreRequired && channels.getOrNull()?.isEmpty() == true) {
-                runSuspendCatching { repository.channels(source, null) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
-                    channels = Result.success(it)
-                    widened = true
+                val all = runSuspendCatching { repository.channels(source, null) }
+                if (all.isFailure || all.getOrNull()?.isNotEmpty() == true) {
+                    channels = all
+                    widened = all.isSuccess
                 }
             }
             channels.onFailure { error ->
@@ -356,7 +358,8 @@ class LiveTvViewModel @Inject constructor(
         val favourite = channel.key !in _state.value.favourites
         // Shown at once; the store catches up.
         _state.update { it.copy(favourites = if (favourite) it.favourites + channel.key else it.favourites - channel.key) }
-        viewModelScope.launch { runSuspendCatching { settings.setFavourite(channel.key, favourite) } }
+        // The store flips what it holds, so quick taps each count even while a write is in flight.
+        viewModelScope.launch { runSuspendCatching { settings.toggleFavourite(channel.key) } }
     }
 
     fun setFavouritesOnly(on: Boolean) {

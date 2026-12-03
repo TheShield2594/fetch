@@ -291,7 +291,8 @@ export function ReorderControls({
   const moveTo = (to: number) => {
     setMenuOpen(false);
     const target = Math.max(0, Math.min(count - 1, to));
-    if (target !== index) {
+    // The menu can still be open when a save starts; a move then would change what is being saved.
+    if (!disabled && target !== index) {
       onMove(index, target);
       announce(`${label} moved to position ${target + 1} of ${count}.`);
     }

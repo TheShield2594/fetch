@@ -31,10 +31,17 @@ data class LiveTvLineup(
      * place in the list (1 is the first), since addon channels often have no numbers.
      */
     fun byNumber(entry: String): LiveTvChannel? {
-        val typed = entry.trim().trimStart('0').ifEmpty { if (entry.isNotBlank()) "0" else return null }
-        channels.firstOrNull { it.number?.trim()?.trimStart('0') == typed }?.let { return it }
+        val typed = numberKey(entry) ?: return null
+        channels.firstOrNull { channel -> channel.number?.let(::numberKey) == typed }?.let { return it }
         val position = typed.toIntOrNull() ?: return null
         return channels.getOrNull(position - 1)
+    }
+
+    /** A channel number without leading zeros, "0" for one that is all zeros; null when blank. */
+    private fun numberKey(number: String): String? {
+        val trimmed = number.trim()
+        if (trimmed.isEmpty()) return null
+        return trimmed.trimStart('0').ifEmpty { "0" }
     }
 
     /** The number shown for [channel]: its own, or its place in the list. */

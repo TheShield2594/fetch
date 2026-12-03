@@ -1599,6 +1599,12 @@ export const withMdbListRatingSettings = (
   if (base && base.features?.[MDBLIST_FEATURE] === undefined && feature && Object.keys(feature).length === 0) {
     const features = { ...next.features };
     delete features[MDBLIST_FEATURE];
+    // A document loaded without `features` goes back to having none, so it still matches `base`.
+    if (base.features === undefined && Object.keys(features).length === 0) {
+      const rest = { ...next };
+      delete rest.features;
+      return rest;
+    }
     return { ...next, features };
   }
   return next;

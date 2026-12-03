@@ -62,10 +62,11 @@ class LiveTvSettingsDataStore @Inject constructor(
     /** This profile's favourite channels (#751), by [com.fetch.tv.core.livetv.LiveTvChannel.key]. */
     val favourites: Flow<Set<String>> = preferences.map { it[favouritesKey].orEmpty() }
 
-    suspend fun setFavourite(channelKey: String, favourite: Boolean) {
+    /** Adds [channelKey] to the favourites, or takes it out, from what is stored when this runs. */
+    suspend fun toggleFavourite(channelKey: String) {
         factory.get(profileManager.activeProfileId.value, FEATURE).edit { prefs ->
             val current = prefs[favouritesKey].orEmpty()
-            prefs[favouritesKey] = if (favourite) current + channelKey else current - channelKey
+            prefs[favouritesKey] = if (channelKey in current) current - channelKey else current + channelKey
         }
     }
 

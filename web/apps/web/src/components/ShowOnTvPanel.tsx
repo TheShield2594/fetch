@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { AlertCircle } from "lucide-react";
 import { DotSpinner } from "./DotSpinner";
-import { api, type CatalogList, type Collection } from "../api";
+import { api, runtimeConfig, type CatalogList, type Collection } from "../api";
 import { useProfile } from "../hooks/useProfile";
 import { useToast } from "../hooks/useToast";
 import { ConflictNotice } from "./tv/ConflictNotice";
@@ -53,7 +53,7 @@ export function ShowOnTvPanel({
     loadErrorMessage: "Couldn't read the TV's Home.",
     saveErrorMessage: "Couldn't change the TV's Home.",
     onSaved: () => {
-      showToast(action.current === "add" ? `${list.name} is on the TV's Home` : `${list.name} is off the TV's Home`, "success");
+      showToast(action.current === "add" ? `${list.name} is on the TV's Home` : `${list.name} is out of the TV's Home folders`, "success");
       onChanged();
     },
   });
@@ -89,7 +89,12 @@ export function ShowOnTvPanel({
     try {
       // Read right before writing: the addon config has no version to guard a
       // save with, so the newest copy is what keeps a change made elsewhere.
+      const profileId = runtimeConfig.getProfileId();
       const { config } = await api.getAddonConfig();
+      // A profile switch meanwhile would send this profile's catalogs to the other one.
+      if (runtimeConfig.getProfileId() !== profileId) {
+        throw new Error("The profile changed while this was saving, so nothing was changed.");
+      }
       const { config: saved } = await api.updateAddonConfig(withStremioCatalog(config.enabledCatalogs, list.id, on));
       const now = saved.enabledCatalogs.includes(stremioCatalogId(list.id));
       setStremio(now);

@@ -22,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -71,9 +72,13 @@ class TrailerPlayerPool @Inject constructor(
      */
     val soundOn: StateFlow<Boolean?> = _soundOn.asStateFlow()
 
-    /** Flips the sound of the trailer on screen, from what it is now. */
+    /**
+     * Flips the sound of the trailer on screen. Once the key has set it, it flips what was set, so
+     * two quick presses cancel out even before the player has applied the first; [currentlyMuted]
+     * only decides the first press.
+     */
     fun toggleSound(currentlyMuted: Boolean) {
-        _soundOn.value = currentlyMuted
+        _soundOn.update { stored -> stored?.not() ?: currentlyMuted }
     }
 
     /** Whether the playing trailer is silent now, for [toggleSound]. */

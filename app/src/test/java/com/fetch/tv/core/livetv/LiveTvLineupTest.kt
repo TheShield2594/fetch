@@ -33,6 +33,14 @@ class LiveTvLineupTest {
     }
 
     @Test
+    fun `channel 0 is found by typing 0`() {
+        val zero = LiveTvChannel("s", "z", "tv", "Zero", number = "00")
+        val withZero = LiveTvLineup(listOf(zero, one), currentKey = one.key)
+        assertEquals(zero, withZero.byNumber("0"))
+        assertEquals(zero, withZero.byNumber("000"))
+    }
+
+    @Test
     fun `last channel is the one tuned before`() {
         val tuned = lineup.tunedTo(two)
         assertEquals(one, tuned.previous)

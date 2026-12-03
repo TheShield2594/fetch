@@ -248,6 +248,13 @@ describe("MDBList rating settings", () => {
     expect(withMdbListRatingSettings(on, settings, loaded)).toEqual(loaded);
   });
 
+  it("an undo on a document loaded without features leaves none behind", () => {
+    const loaded = { version: 1 } as TvSettingsDocument;
+    const settings = readMdbListRatingSettings(loaded);
+    const on = withMdbListRatingSettings(loaded, { ...settings, enabled: true }, loaded);
+    expect(withMdbListRatingSettings(on, settings, loaded)).toEqual(loaded);
+  });
+
   it("names each key for a conflict", () => {
     expect(mdbListSettingLabel("mdblist_enabled")).toBe("Show MDBList ratings");
     expect(mdbListSettingLabel("mdblist_show_tomatoes")).toBe("Whether Rotten Tomatoes is shown");

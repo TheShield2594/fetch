@@ -8,7 +8,10 @@
 // its own, as in the TV's presets. Matching is case-insensitive, as on the TV.
 import { RE2JS } from "re2js";
 
-/** Longer than any real pattern; the TV refuses longer ones (`RegexGuard.MAX_PATTERN_LENGTH`). */
+/**
+ * Longer than any real pattern. Stricter than the TV, which applies `RegexGuard.MAX_PATTERN_LENGTH`
+ * to each expression after splitting off leading lookaheads; the website limits the whole pattern.
+ */
 export const MAX_AUTO_PLAY_PATTERN_LENGTH = 1_000;
 
 /** The TV's presets (`PlaybackAutoPlaySettings`), in its order and with its labels. */
@@ -142,7 +145,7 @@ export const autoPlayPatternIssueText = (issue: AutoPlayPatternIssue): string =>
     case "empty":
       return "Add a pattern: with none, nothing auto-plays.";
     case "too-long":
-      return `Keep the pattern under ${MAX_AUTO_PLAY_PATTERN_LENGTH} characters; the TV refuses longer ones.`;
+      return `Keep the pattern under ${MAX_AUTO_PLAY_PATTERN_LENGTH} characters, the most the website saves.`;
     case "unsupported":
       return (
         "The TV can't run this pattern, so nothing would auto-play. It matches with RE2: no lookbehind, " +

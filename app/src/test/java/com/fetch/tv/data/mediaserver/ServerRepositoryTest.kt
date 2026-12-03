@@ -1,7 +1,10 @@
 package com.fetch.tv.data.mediaserver
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,5 +98,28 @@ class ServerRepositoryTest {
 
         assertEquals(ServerFailure.NOT_FOUND, missing.failure)
         assertEquals(ServerFailure.UNREACHABLE, disabled.failure)
+    }
+
+    @Test
+    fun cancellingAConnectWhileItIsConnectingSavesNothing() = runTest {
+        // #952: the sign-in dialog cancels a connect it no longer shows. Every wait in connect
+        // comes before the write, so a cancelled one leaves no half-saved server behind.
+        val listing = CompletableDeferred<Unit>()
+        val provider = object : ServerProvider by FakeServerProvider() {
+            override suspend fun signIn(address: String, username: String, password: String) =
+                ServerSignIn(address, "Home", "s1", "u1", username, "token-one")
+
+            override suspend fun libraries(session: ServerSession): List<ServerLibrary> {
+                listing.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        val job = launch { repository.connect(provider, "http://192.168.1.10:8096", "viewer", "secret") }
+        listing.await()
+        job.cancel()
+        job.join()
+
+        assertTrue(repository.uiState.value.connections.isEmpty())
+        assertFalse(persistence.values[1].orEmpty().contains("token-one"))
     }
 }

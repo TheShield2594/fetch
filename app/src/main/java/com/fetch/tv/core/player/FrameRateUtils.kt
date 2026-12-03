@@ -490,7 +490,11 @@ object FrameRateUtils {
     /**
      * Waits for a display mode that [reached] the target and still does [confirmDelayMs] later
      * (#954), reading on each of [checks]. Returns that confirmed mode, or null when none is
-     * confirmed within [timeoutMs] or the display stops answering ([readMode] returns null).
+     * confirmed or the display stops answering ([readMode] returns null).
+     *
+     * [timeoutMs] bounds the wait for the target to be *reached*, not its confirmation (#1232): a
+     * target first read shortly before the timeout still gets its confirm read, after the timeout,
+     * so a slow TV that does land on the target rate is not reported as unmatched.
      * Generic over the mode type so it can be tested without a display.
      */
     internal suspend fun <M : Any> awaitConfirmedMode(
@@ -502,6 +506,16 @@ object FrameRateUtils {
         onRead: (M) -> Unit = {}
     ): M? {
         var confirmed: M? = null
+        // A reading at the target whose confirmation the timeout cut short.
+        var pending = false
+        suspend fun confirmRead(): Boolean {
+            // No reading to confirm with is no confirmation.
+            val again = readMode() ?: return false
+            onRead(again)
+            if (!reached(again)) return false
+            confirmed = again
+            return true
+        }
         withTimeoutOrNull(timeoutMs) {
             checks.first {
                 // No display to read: stop waiting, unconfirmed.
@@ -509,17 +523,16 @@ object FrameRateUtils {
                 onRead(mode)
                 if (!reached(mode)) return@first false
                 // Confirmed only if it still holds a moment later: a mode seen mid-switch can flip back.
+                pending = true
                 delay(confirmDelayMs)
-                // No reading to confirm with is no confirmation: keep waiting, until the timeout.
-                val again = readMode() ?: return@first false
-                onRead(again)
-                if (reached(again)) {
-                    confirmed = again
-                    true
-                } else {
-                    false
-                }
+                pending = false
+                // Not confirmed: keep waiting, until the timeout.
+                confirmRead()
             }
+        }
+        if (confirmed == null && pending) {
+            delay(confirmDelayMs)
+            confirmRead()
         }
         return confirmed
     }

@@ -2256,7 +2256,8 @@ class PlayerSettingsDataStore @Inject constructor(
                 prefs[parallelConnectionCountKey] = PlayerSettings.DEFAULT_PARALLEL_CONNECTION_COUNT
                 prefs[parallelChunkSizeKbKey] = PlayerSettings.DEFAULT_PARALLEL_CHUNK_SIZE_KB
                 prefs.remove(parallelChunkSizeMbKey)
-                prefs[bufferBudgetManagedKey] = true
+                // The declared default, as Reset does (#952): Target Buffer Size drives the buffer.
+                prefs[bufferBudgetManagedKey] = PlayerSettings.DEFAULT_BUFFER_BUDGET_MANAGED
             }
         }
     }

@@ -130,12 +130,15 @@ class FetchWebsiteSyncPassTest {
         store.markProfilesChanged()
         coEvery { client.putProfile(any(), any(), any(), any(), any()) } throws IOException("offline")
 
-        service().syncNow()
+        val result = service().syncNow()
 
         coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any()) }
         coVerify(exactly = 1) { collectionSync.pullFromRemote() }
         coVerify(exactly = 1) { providerKeySync.syncActiveProfile() }
         assertTrue("the change is still pending", store.profilesRevision != 0L)
+        // #1234: the pass doesn't call itself synced while this TV's edits stay local.
+        assertEquals("offline", result.exceptionOrNull()?.message)
+        verifyReported(ok = false, error = "offline")
     }
 
     @Test

@@ -126,10 +126,10 @@ export function AutoPlayPatternEditor({
             <p className="mt-2 text-xs" style={{ color: "var(--text-mute)" }} aria-live="polite">
               {matchedCount === 0
                 ? untested > 0
-                  ? `None of the first ${MAX_TEST_LINES} would auto-play.`
+                  ? `None of the first ${MAX_TEST_LINES} non-blank lines would auto-play.`
                   : "None of these would auto-play."
                 : `${matchedCount} of ${results.length} would auto-play; the TV plays the first in its list.`}
-              {untested > 0 && ` Only the first ${MAX_TEST_LINES} lines are tested; ${untested} more were left out.`}
+              {untested > 0 && ` Only the first ${MAX_TEST_LINES} non-blank lines are tested; ${untested} more were left out.`}
             </p>
             <ul className="mt-1 space-y-1" aria-label="Test results">
               {results.map((result, index) => (

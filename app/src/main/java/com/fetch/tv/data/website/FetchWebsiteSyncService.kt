@@ -164,8 +164,11 @@ class FetchWebsiteSyncService @Inject constructor(
             if (pendingSent.isSuccess) pullProfiles()
             val pulled = runSuspendCatching { pullActiveProfileState() }
             // Both can fail: the push is the one the website's report names, since it is what
-            // keeps the TV's profiles off the account; the pull's error is in the log.
-            initialPush.exceptionOrNull()?.let { pushError ->
+            // keeps the TV's profiles (or its changes to them) off the account; the pull's error
+            // is in the log. pendingSent carries the initial push's failure when that came first,
+            // and its own otherwise, so a TV whose edits keep failing doesn't report itself synced
+            // (#1234).
+            pendingSent.exceptionOrNull()?.let { pushError ->
                 pulled.exceptionOrNull()?.let { Log.w(TAG, "Website sync step failed", it) }
                 throw pushError
             }

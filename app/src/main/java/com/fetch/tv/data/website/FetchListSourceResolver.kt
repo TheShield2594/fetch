@@ -1,8 +1,10 @@
 package com.fetch.tv.data.website
 
 import android.content.Context
+import android.util.Log
 import com.fetch.tv.R
 import com.fetch.tv.core.network.NetworkResult
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.domain.model.CatalogRow
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.FetchListCollectionSource
@@ -40,9 +42,19 @@ class FetchListSourceResolver @Inject constructor(
             null -> listOf("movie", "series")
         }
         try {
-            val items = types.flatMap { type ->
-                client.listMetas(profile.id, sync.profileToken(profile.id), source.listId, type).map { it.toPreview() }
+            val token = sync.profileToken(profile.id)
+            val metas = types.flatMap { type -> client.listMetas(profile.id, token, source.listId, type) }
+            // The catalog is read per type; a row of both is put back in the list's own order,
+            // which the list's items give (#1189). Without them the row still shows, films first.
+            val ordered = if (types.size > 1) {
+                runSuspendCatching { client.listItems(profile.id, token, source.listId) }
+                    .onFailure { Log.w(TAG, "Couldn't read the list's order; films then shows", it) }
+                    .map { inListOrder(metas, it) }
+                    .getOrDefault(metas)
+            } else {
+                metas
             }
+            val items = ordered.map { it.toPreview() }
             emit(NetworkResult.Success(source.toRow(items)))
         } catch (error: CancellationException) {
             throw error
@@ -93,5 +105,24 @@ class FetchListSourceResolver @Inject constructor(
             genres = genres,
             imdbId = id.takeIf { it.startsWith("tt") }
         )
+    }
+
+    internal companion object {
+        private const val TAG = "FetchListSource"
+
+        /**
+         * [metas] in the order of [order], the list's items as the website orders them ("My order").
+         * A title missing from [order] (added between the two reads, say) keeps its place after
+         * the rest, in the order it came.
+         */
+        internal fun inListOrder(metas: List<WebsiteMeta>, order: List<WebsiteListItem>): List<WebsiteMeta> {
+            val position = HashMap<String, Int>(order.size)
+            order.forEachIndexed { index, item -> position.putIfAbsent(key(item.type, item.imdbId), index) }
+            return metas.withIndex()
+                .sortedWith(compareBy({ position[key(it.value.type, it.value.id)] ?: Int.MAX_VALUE }, { it.index }))
+                .map { it.value }
+        }
+
+        private fun key(type: String, id: String) = (if (type == "series") "series" else "movie") + ":" + id
     }
 }

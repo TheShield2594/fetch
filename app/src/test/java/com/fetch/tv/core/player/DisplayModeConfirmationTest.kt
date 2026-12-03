@@ -1,5 +1,6 @@
 package com.fetch.tv.core.player
 
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
@@ -52,5 +53,42 @@ class DisplayModeConfirmationTest {
     @Test
     fun `a mode that never arrives times out unconfirmed`() = runTest {
         assertNull(confirm(emptyList()))
+    }
+
+    @Test
+    fun `a target reached just before the timeout is still confirmed`() = runTest {
+        // #1232: the display lands on the target 50 ms before the timeout; its confirm read comes after.
+        val queue = ArrayDeque(listOf(0, 24, 24))
+        val result = FrameRateUtils.awaitConfirmedMode(
+            checks = flow {
+                emit(Unit)
+                delay(3_950)
+                emit(Unit)
+                awaitCancellation()
+            },
+            readMode = { if (queue.isEmpty()) 0 else queue.removeFirst() },
+            reached = { it == 24 },
+            timeoutMs = 4_000,
+            confirmDelayMs = 120
+        )
+        assertEquals(24, result)
+    }
+
+    @Test
+    fun `a target reached just before the timeout that flips back is not confirmed`() = runTest {
+        val queue = ArrayDeque(listOf(0, 24, 0))
+        val result = FrameRateUtils.awaitConfirmedMode(
+            checks = flow {
+                emit(Unit)
+                delay(3_950)
+                emit(Unit)
+                awaitCancellation()
+            },
+            readMode = { if (queue.isEmpty()) 0 else queue.removeFirst() },
+            reached = { it == 24 },
+            timeoutMs = 4_000,
+            confirmDelayMs = 120
+        )
+        assertNull(result)
     }
 }

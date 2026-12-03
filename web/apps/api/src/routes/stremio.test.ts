@@ -279,7 +279,7 @@ describe("stremio routes — the list route is profile-scoped", () => {
 
   it("pages into the list from `skip`, and starts at the top without one", async () => {
     const app = await buildApp();
-    prismaMock.list.findFirst.mockResolvedValue({ id: OWN_LIST_ID, kind: "custom" });
+    prismaMock.list.findFirst.mockResolvedValue({ id: OWN_LIST_ID, kind: "custom", sortMode: "year" });
 
     const first = await app.inject({ method: "GET", url: `/stremio/list/${OWN_LIST_ID}?type=movie&limit=100` });
     const later = await app.inject({ method: "GET", url: `/stremio/list/${OWN_LIST_ID}?type=movie&limit=100&skip=200` });
@@ -287,8 +287,9 @@ describe("stremio routes — the list route is profile-scoped", () => {
     expect(first.statusCode).toBe(200);
     expect(later.statusCode).toBe(200);
     expect(getCustomListMetas.mock.calls).toEqual([
-      [OWN_LIST_ID, "movie", 100, 0],
-      [OWN_LIST_ID, "movie", 100, 200],
+      // In the list's own sort (#1190).
+      [OWN_LIST_ID, "movie", 100, 0, "year"],
+      [OWN_LIST_ID, "movie", 100, 200, "year"],
     ]);
   });
 
@@ -314,7 +315,7 @@ describe("stremio routes — the list route is profile-scoped", () => {
     expect(response.statusCode).toBe(200);
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
       where: { id: OWN_LIST_ID, profileId: PROFILE_ID },
-      select: { id: true, kind: true },
+      select: { id: true, kind: true, sortMode: true },
     });
   });
 
@@ -331,7 +332,7 @@ describe("stremio routes — the list route is profile-scoped", () => {
     expect(response.statusCode).toBe(200);
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
       where: { id: OTHER_LIST_ID, profileId: OTHER_PROFILE_ID },
-      select: { id: true, kind: true },
+      select: { id: true, kind: true, sortMode: true },
     });
   });
 
@@ -348,7 +349,7 @@ describe("stremio routes — the list route is profile-scoped", () => {
     expect(response.statusCode).toBe(200);
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
       where: { id: OTHER_LIST_ID, profileId: OTHER_PROFILE_ID },
-      select: { id: true, kind: true },
+      select: { id: true, kind: true, sortMode: true },
     });
   });
 
@@ -561,7 +562,7 @@ describe("stremio routes — the addon URL is gated by a per-profile secret", ()
     expect(own.statusCode).toBe(200);
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
       where: { id: OWN_LIST_ID, profileId: PROFILE_ID },
-      select: { id: true },
+      select: { id: true, sortMode: true },
     });
 
     // A list belonging to someone else is not found under this profile's scope.

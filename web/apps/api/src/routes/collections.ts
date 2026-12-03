@@ -258,12 +258,12 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
       if (provider === "fetch") {
         const list = await prisma.list.findFirst({
           where: { id: source.listId as string, profileId },
-          select: { id: true },
+          select: { id: true, sortMode: true },
         });
         if (!list) return reply.code(404).send({ error: "List not found" });
         const types: ("movie" | "series")[] =
           source.mediaType === undefined || source.mediaType === null ? ["movie", "series"] : [stremioTypeOf(source.mediaType)];
-        const metas = (await Promise.all(types.map((type) => getCustomListMetas(list.id, type, PREVIEW_LIMIT)))).flat();
+        const metas = (await Promise.all(types.map((type) => getCustomListMetas(list.id, type, PREVIEW_LIMIT, 0, list.sortMode)))).flat();
         return { metas: metas.slice(0, PREVIEW_LIMIT) };
       }
 

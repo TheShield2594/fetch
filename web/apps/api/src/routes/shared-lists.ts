@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { listItemOrderBy, orderedListItemKeys } from "../lib/list-sort.js";
 import type { MetadataType } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
@@ -75,17 +76,27 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
 
       const list = await prisma.list.findUnique({
         where: { id: listId },
-        select: { id: true, name: true, description: true, shareGeneration: true, _count: { select: { items: true } } },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          shareGeneration: true,
+          sortMode: true,
+          _count: { select: { items: true } },
+        },
       });
       if (!list || !shareKeyMatches(key, "list", listId, list.shareGeneration)) return notFound();
 
-      // The list's manual order, as its owner sees it under "My order".
-      const items = await prisma.listItem.findMany({
-        where: { listId },
-        orderBy: [{ position: { sort: "asc", nulls: "last" } }, { addedAt: "desc" }, { type: "asc" }, { imdbId: "asc" }],
-        take: MAX_SHARED_ITEMS,
-        select: { type: true, imdbId: true },
-      });
+      // In the list's own sort, as its owner sees it (#1190).
+      const orderBy = listItemOrderBy(list.sortMode);
+      const items = orderBy
+        ? await prisma.listItem.findMany({
+            where: { listId },
+            orderBy,
+            take: MAX_SHARED_ITEMS,
+            select: { type: true, imdbId: true },
+          })
+        : await orderedListItemKeys(listId, list.sortMode, { limit: MAX_SHARED_ITEMS });
 
       const idsByType = new Map<MetadataType, string[]>();
       for (const item of items) {

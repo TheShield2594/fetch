@@ -1,4 +1,5 @@
-import { ItemType, ListItemType, ListKind, MetadataType, Prisma } from "@prisma/client";
+import { ItemType, ListItemType, ListKind, type ListSortMode, MetadataType, Prisma } from "@prisma/client";
+import { isListSortMode, listItemOrderBy, MANUAL_ORDER_BY, orderedListItemKeys } from "../lib/list-sort.js";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { backfillMissingMetadata, rememberClientMetadata, syncMetadata } from "../lib/metadata.js";
@@ -42,12 +43,7 @@ const MAX_LIST_ITEMS_PAGE = 500;
 // tie. Falling back to the rest of the unique tuple makes the order total, so a
 // page boundary landing inside a tied batch resumes at exactly the row it
 // stopped on.
-const LIST_ITEMS_ORDER_BY = [
-  { position: { sort: "asc", nulls: "last" } },
-  { addedAt: "desc" },
-  { type: "asc" },
-  { imdbId: "asc" },
-] satisfies Prisma.ListItemOrderByWithRelationInput[];
+const LIST_ITEMS_ORDER_BY = MANUAL_ORDER_BY;
 
 type ListItemCursor = { type: ListItemType; imdbId: string };
 
@@ -271,6 +267,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         name: list.name,
         description: list.description ?? null,
         kind: list.kind,
+        // How every reader sorts it: the list view, the TV row, Stremio (#1190).
+        sortMode: list.sortMode,
         createdAt: list.createdAt,
         itemCount: list._count.items,
         covers: covers.get(list.id) ?? [],
@@ -446,15 +444,20 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
 
     if (!request.body || typeof request.body !== "object") {
-      return reply.code(400).send({ error: "name or description is required" });
+      return reply.code(400).send({ error: "name, description or sortMode is required" });
     }
 
-    // Either field on its own is an edit; neither is a mistake. A name, when
-    // sent, still has to be a real one — a list can't be renamed to nothing.
-    const body = request.body as { name?: unknown; description?: unknown };
-    if (body.name === undefined && body.description === undefined) {
-      return reply.code(400).send({ error: "name or description is required" });
+    // Any field on its own is an edit; none is a mistake. A name, when sent,
+    // still has to be a real one — a list can't be renamed to nothing.
+    const body = request.body as { name?: unknown; description?: unknown; sortMode?: unknown };
+    if (body.name === undefined && body.description === undefined && body.sortMode === undefined) {
+      return reply.code(400).send({ error: "name, description or sortMode is required" });
     }
+    // The list's sort (#1190): every reader of the list serves it this way.
+    if (body.sortMode !== undefined && !isListSortMode(body.sortMode)) {
+      return reply.code(400).send({ error: "sortMode must be one of: manual, added, name, year, rating" });
+    }
+    const sortMode = body.sortMode;
     if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
       return reply.code(400).send({ error: "name is required" });
     }
@@ -474,6 +477,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       data: {
         ...(name !== undefined ? { name } : {}),
         ...(description !== undefined ? { description } : {}),
+        ...(sortMode !== undefined ? { sortMode } : {}),
       },
     });
     // Only a rename travels to a linked list; Trakt and MDBList descriptions
@@ -883,6 +887,38 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
+  /*
+   * A page of a list sorted by its titles' metadata (name, year, rating), which
+   * the database can only reach by a join Prisma's cursor can't follow. The
+   * keys come back in order, the cursor's row is found among them, and only
+   * the page after it is read in full. A cursor naming a row that has since
+   * left the list ends the listing, as Prisma's cursor does.
+   */
+  const sortedByMetadataPage = async (
+    listId: string,
+    mode: ListSortMode,
+    type: ListItemType | undefined,
+    take: number | null,
+    cursor: ListItemCursor | null
+  ) => {
+    const keys = await orderedListItemKeys(listId, mode, { type });
+    const start = cursor ? keys.findIndex((k) => k.type === cursor.type && k.imdbId === cursor.imdbId) + 1 : 0;
+    if (cursor && start === 0) return [];
+    const wanted = keys.slice(start, take !== null ? start + take + 1 : undefined);
+    if (wanted.length === 0) return [];
+    // The whole list when unpaged; a page's titles by id when paged (a page
+    // is at most MAX_LIST_ITEMS_PAGE + 1, well inside a query's parameters).
+    const rows = await prisma.listItem.findMany({
+      where: {
+        listId,
+        ...(type ? { type } : {}),
+        ...(take !== null ? { imdbId: { in: [...new Set(wanted.map((k) => k.imdbId))] } } : {}),
+      },
+    });
+    const byKey = new Map(rows.map((row) => [`${row.type}:${row.imdbId}`, row]));
+    return wanted.flatMap((k) => byKey.get(`${k.type}:${k.imdbId}`) ?? []);
+  };
+
   // Each row with its title's metadata, or the title captured when it was
   // added while the metadata row is still being filled in (that row is then
   // scheduled). Metadata is read once per title, however many lists hold it.
@@ -1001,22 +1037,29 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     });
     if (!list) return reply.code(404).send({ error: "List not found" });
 
-    const page = await prisma.listItem.findMany({
-      where: {
-        listId: request.params.listId,
-        ...(typeFilter ? { type: typeFilter as ListItemType } : {}),
-      },
-      orderBy: LIST_ITEMS_ORDER_BY,
-      // One row past the page answers "is there more?" without a second COUNT
-      // over the same rows.
-      ...(take !== null ? { take: take + 1 } : {}),
-      ...(cursor
-        ? {
-            cursor: { listId_type_imdbId: { listId: request.params.listId, ...cursor } },
-            skip: 1,
-          }
-        : {}),
-    });
+    // In the list's own sort (#1190). The cursor names the last row served,
+    // and each sort is a total order, so the next page starts right after it
+    // whichever sort the list is in.
+    const where = {
+      listId: request.params.listId,
+      ...(typeFilter ? { type: typeFilter as ListItemType } : {}),
+    };
+    const orderBy = listItemOrderBy(list.sortMode);
+    const page = orderBy
+      ? await prisma.listItem.findMany({
+          where,
+          orderBy,
+          // One row past the page answers "is there more?" without a second COUNT
+          // over the same rows.
+          ...(take !== null ? { take: take + 1 } : {}),
+          ...(cursor
+            ? {
+                cursor: { listId_type_imdbId: { listId: request.params.listId, ...cursor } },
+                skip: 1,
+              }
+            : {}),
+        })
+      : await sortedByMetadataPage(list.id, list.sortMode, typeFilter as ListItemType | undefined, take, cursor);
 
     const listItems = take !== null && page.length > take ? page.slice(0, take) : page;
     const hasMore = listItems.length < page.length;

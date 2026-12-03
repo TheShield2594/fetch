@@ -146,7 +146,7 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       if (!profileId) return reply.code(401).send(PROFILE_LOCKED_RESPONSE);
       const list = await prisma.list.findFirst({
         where: { id: request.params.listId, profileId },
-        select: { id: true, kind: true },
+        select: { id: true, kind: true, sortMode: true },
       });
 
       if (!list || list.kind !== ListKind.custom) {
@@ -158,7 +158,7 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       // pages a list longer than one page this way.
       const skip = parseCatalogSkip(request.query.skip);
       if (skip === null) return reply.code(400).send({ error: "skip must be a non-negative integer" });
-      return { metas: await getCustomListMetas(list.id, type, limit, skip) };
+      return { metas: await getCustomListMetas(list.id, type, limit, skip, list.sortMode) };
     }
   );
 
@@ -370,10 +370,10 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       // this URL is entitled to serve.
       const list = await prisma.list.findFirst({
         where: { id: listId, profileId },
-        select: { id: true },
+        select: { id: true, sortMode: true },
       });
       if (!list) return reply.code(404).send({ metas: [] });
-      return { metas: await getCustomListMetas(listId, type, limit) };
+      return { metas: await getCustomListMetas(listId, type, limit, 0, list.sortMode) };
     }
 
     const discovery = getDiscoveryCatalog(catalogId);

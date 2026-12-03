@@ -198,3 +198,89 @@ describe("a list served as a catalog row", () => {
     expect(pages.map((page) => page.map((meta) => meta.id))).toEqual([["tt2", "tt5"], ["tt4", "tt3"], ["tt1"]]);
   });
 });
+
+// #1190: a list's sort is the list's, so the TV row, its Stremio catalog and
+// every browser read it, not just the browser that picked it.
+describe("a list's own sort", () => {
+  /** tt1–tt5 with names, years and ratings that each put them in a different order. */
+  const seedSortable = async () => {
+    const list = await seedList(["tt1", "tt2", "tt3", "tt4", "tt5"]);
+    const rows: [string, string, number | null, number | null][] = [
+      ["tt1", "delta", 1999, 6.1],
+      ["tt2", "Alpha", 2021, null],
+      ["tt3", "charlie", null, 8.4],
+      ["tt4", "bravo", 2021, 7.0],
+      ["tt5", "Echo", 1985, 7.0],
+    ];
+    for (const [imdbId, name, year, rating] of rows) {
+      await prisma.metadata.update({ where: { imdbId_type: { imdbId, type: "movie" } }, data: { name, year, rating } });
+    }
+    return list;
+  };
+
+  const setSort = (listId: string, sortMode: unknown) =>
+    app.inject({ method: "PATCH", url: `/lists/${listId}`, payload: { sortMode } });
+
+  const pageThrough = async (listId: string, limit: number): Promise<string[]> => {
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let guard = 0; guard < 50; guard += 1) {
+      const query = `limit=${limit}${cursor ? `&cursor=${cursor}` : ""}`;
+      const body = (await app.inject({ method: "GET", url: `/lists/${listId}/items?${query}` })).json<{
+        items: { imdbId: string }[];
+        nextCursor?: string;
+      }>();
+      seen.push(...body.items.map((item) => item.imdbId));
+      if (!body.nextCursor) return seen;
+      cursor = body.nextCursor;
+    }
+    throw new Error("paging never ended");
+  };
+
+  it("starts in My order, and is saved on the list", async () => {
+    const list = await seedSortable();
+    const index = (await app.inject({ method: "GET", url: "/lists" })).json<{ lists: { id: string; sortMode: string }[] }>();
+    expect(index.lists.find((l) => l.id === list.id)!.sortMode).toBe("manual");
+
+    const saved = await setSort(list.id, "year");
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().list.sortMode).toBe("year");
+    expect((await prisma.list.findUniqueOrThrow({ where: { id: list.id } })).sortMode).toBe("year");
+  });
+
+  it("refuses a sort that isn't one", async () => {
+    const list = await seedSortable();
+    expect((await setSort(list.id, "random")).statusCode).toBe(400);
+  });
+
+  it.each([
+    // Name A–Z whatever the case; year and rating highest first, unknowns
+    // last, ties in My order (newest first here, never arranged).
+    ["name", ["tt2", "tt4", "tt3", "tt1", "tt5"]],
+    ["year", ["tt4", "tt2", "tt1", "tt5", "tt3"]],
+    ["rating", ["tt3", "tt5", "tt4", "tt1", "tt2"]],
+    ["added", ["tt5", "tt4", "tt3", "tt2", "tt1"]],
+  ])("serves the items sorted by %s, a page at a time with none repeated or skipped", async (sortMode, expected) => {
+    const list = await seedSortable();
+    await setSort(list.id, sortMode);
+
+    for (const limit of [1, 2, 3, 10]) {
+      expect(await pageThrough(list.id, limit)).toEqual(expected);
+    }
+    const whole = await app.inject({ method: "GET", url: `/lists/${list.id}/items` });
+    expect(whole.json<{ items: { imdbId: string }[] }>().items.map((item) => item.imdbId)).toEqual(expected);
+  });
+
+  it("is the order the TV row and the Stremio catalog get, a page at a time", async () => {
+    const list = await seedSortable();
+    const { getCustomListMetas } = await import("../lib/stremio-helpers.js");
+
+    const pages = [
+      await getCustomListMetas(list.id, "movie", 2, 0, "rating"),
+      await getCustomListMetas(list.id, "movie", 2, 2, "rating"),
+      await getCustomListMetas(list.id, "movie", 2, 4, "rating"),
+    ];
+
+    expect(pages.map((page) => page.map((meta) => meta.id))).toEqual([["tt3", "tt5"], ["tt4", "tt1"], ["tt2"]]);
+  });
+});

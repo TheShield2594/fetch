@@ -54,8 +54,14 @@ function ProfileCard({
 function IdleLockSetting() {
   const minutes = useIdleLockMinutes();
   const id = useId();
+  // The section above it is the account's ("every profile"); this one choice
+  // is the browser's, and says so where it sits (#1164).
   return (
     <div className="flex flex-wrap items-center gap-3">
+      <p className="w-full text-xs" style={{ color: "var(--text-mute)" }}>
+        <span className="font-semibold" style={{ color: "var(--text-dim)" }}>Applies to: </span>
+        This browser only
+      </p>
       <label htmlFor={id} className="text-sm" style={{ color: "var(--text-dim)" }}>
         Lock PIN profiles on this browser after
       </label>

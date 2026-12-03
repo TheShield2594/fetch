@@ -311,8 +311,8 @@ export const authApi = {
     });
   },
   /** Deletes the signed-in account and everything in it, then signs out here. */
-  async deleteMyAccount(currentPassword: string) {
-    await request<void>("/auth/me", { method: "DELETE", body: JSON.stringify({ currentPassword }) });
+  async deleteMyAccount(currentPassword: string, factor?: SecondFactor) {
+    await request<void>("/auth/me", { method: "DELETE", body: JSON.stringify({ currentPassword, ...factor }) });
     runtimeConfig.clearProfileId();
     runtimeConfig.clearSession();
   },

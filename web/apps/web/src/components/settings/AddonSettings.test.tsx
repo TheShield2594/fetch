@@ -30,6 +30,15 @@ const config = (stremioProfileKey: string | null) => ({
   stremioProfileKey,
 });
 
+const withCatalogs = (enabledCatalogs: string[]) => ({
+  ...config(KEY),
+  config: { enabledCatalogs },
+  availableCatalogs: [
+    { id: "trending", label: "Trending" },
+    { id: "popular", label: "Popular" },
+  ] as never,
+});
+
 beforeEach(() => {
   vi.spyOn(runtimeConfig, "getProfileId").mockReturnValue(PROFILE_ID);
   vi.mocked(api.getAiConfig).mockResolvedValue({ configured: false, config: null, lastGeneratedAt: null });
@@ -49,19 +58,43 @@ describe("AddonSettings", () => {
     expect(await screen.findByText(`${runtimeConfig.getAddonBase()}/p/${PROFILE_ID}/manifest.json`)).toBeInTheDocument();
   });
 
-  it("offers only Retry after a failed load, so Save can't wipe every catalog", async () => {
+  it("offers only Retry after a failed load, so no save can wipe every catalog", async () => {
     getAddonConfig.mockRejectedValueOnce(new Error("Request timed out"));
     render(<AddonSettings />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Request timed out");
-    expect(screen.queryByRole("button", { name: /save configuration/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 
-    getAddonConfig.mockResolvedValue({ ...config(KEY), config: { enabledCatalogs: ["trending"] } });
+    getAddonConfig.mockResolvedValue({ ...withCatalogs(["trending"]) });
     await userEvent.click(screen.getByRole("button", { name: /retry/i }));
 
-    expect(await screen.findByRole("button", { name: /save configuration/i })).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "Trending" })).toBeChecked();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(api.updateAddonConfig).not.toHaveBeenCalled();
+  });
+
+  // #1167: a checkbox saves as it is ticked, like every switch in Settings.
+  it("saves a catalog as it is ticked, with no Save button", async () => {
+    vi.mocked(api.updateAddonConfig).mockReset().mockResolvedValue(undefined as never);
+    getAddonConfig.mockResolvedValue(withCatalogs(["trending"]));
+    render(<AddonSettings />);
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Popular" }));
+
+    expect(api.updateAddonConfig).toHaveBeenCalledWith(["trending", "popular"]);
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument();
+  });
+
+  it("puts the box back and says so when the save is refused", async () => {
+    vi.mocked(api.updateAddonConfig).mockReset().mockRejectedValue(new Error("Server unavailable"));
+    getAddonConfig.mockResolvedValue(withCatalogs(["trending"]));
+    render(<AddonSettings />);
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Trending" }));
+
+    expect(await screen.findByText("Server unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Trending" })).toBeChecked();
   });
 
   it("says when profile details didn't load, keeps the form, and retries just the profiles", async () => {
@@ -70,7 +103,7 @@ describe("AddonSettings", () => {
     render(<AddonSettings />);
 
     expect(await screen.findByText(/couldn't load profile details/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /save configuration/i })).toBeInTheDocument();
+    expect(screen.getByText("Changes save automatically.")).toBeInTheDocument();
 
     vi.mocked(api.getProfiles).mockResolvedValue({
       profiles: [

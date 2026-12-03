@@ -128,6 +128,39 @@ describe("CommandPalette", () => {
     expect(screen.queryByRole("button", { name: /go to lists/i })).not.toBeInTheDocument();
   });
 
+  // #1165: a setting is reachable from the palette by what is in its section.
+  it.each([
+    ["two-factor", /settings: account/i, "/settings?section=account"],
+    ["trakt", /settings: trakt/i, "/settings?section=trakt"],
+    ["access tokens", /settings: access tokens/i, "/settings?section=access-tokens"],
+  ])("goes from %j to the Settings section that holds it", async (query, option, href) => {
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByLabelText("Search everything"), query);
+    await user.click(await screen.findByRole("option", { name: option }));
+
+    await waitFor(() => expect(path()).toBe(href));
+  });
+
+  it("names the setting inside a section that matched", async () => {
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByLabelText("Search everything"), "recovery codes");
+
+    expect(await screen.findByRole("option", { name: /settings: account.*recovery codes/i })).toBeInTheDocument();
+  });
+
+  it("leaves the admin's sections out for anyone else", async () => {
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByLabelText("Search everything"), "invite");
+
+    expect(screen.queryByRole("option", { name: /settings: invites/i })).not.toBeInTheDocument();
+  });
+
   it("opens a title from the results without leaving the page", async () => {
     const user = userEvent.setup();
     search.mockImplementation(async (type) => (type === "movie" ? [result("Solaris")] : []));

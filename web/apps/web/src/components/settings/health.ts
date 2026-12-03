@@ -247,3 +247,18 @@ export function healthSummary(sections: Record<string, SectionHealth>): string {
   return idle > 0 ? `${head} · ${idle} not set up` : head;
 }
 
+const TONE_RANK: Record<SectionHealth["tone"], number> = { idle: 0, ok: 1, warn: 2, bad: 3 };
+
+/**
+ * One section's state where it holds two things that each have one (#1164):
+ * Media servers' sign-ins and its webhook, MDBList's sign-in and its ratings
+ * key. Something set up beats nothing set up, and of two set up the one that
+ * needs a look wins, so a quiet webhook isn't hidden behind a working sign-in.
+ * Either may be missing (its request failed): the other stands alone.
+ */
+export function combineHealth(first: SectionHealth | undefined, second: SectionHealth | undefined): SectionHealth | undefined {
+  if (!first) return second;
+  if (!second) return first;
+  return TONE_RANK[second.tone] > TONE_RANK[first.tone] ? second : first;
+}
+

@@ -11,6 +11,8 @@ import { useVisualViewport } from "../hooks/useVisualViewport";
 import { MICRO_LABEL } from "./typography";
 import { CARD_SHORTCUTS } from "../utils/cardShortcuts";
 import { useIsKidsProfile } from "../hooks/useProfile";
+import { useAccount } from "../hooks/useAccount";
+import { matchedSettings, matchesSearch, SETTINGS_INDEX, settingsHref } from "../pages/settingsIndex";
 
 type Action = {
   id: string;
@@ -183,8 +185,34 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const settingsActions = new Set(["nav-settings", "nav-appearance", "nav-tv", "nav-home-folders", "nav-profiles"]);
   const actions = isKids ? allActions.filter((a) => !settingsActions.has(a.id)) : allActions;
 
+  /*
+   * Settings, searched by what is in them (#1165): "two-factor", "trakt" or
+   * "access tokens" go straight to the section that holds it, named with the
+   * setting that matched. Only with a query, since every section at once
+   * would bury the rest; never for a kids profile, which Settings keeps out.
+   */
+  const { isAdmin } = useAccount();
+  const settingsMatches: Action[] =
+    isKids || !query.trim()
+      ? []
+      : SETTINGS_INDEX.filter((section) => section.id !== "about" && (isAdmin || !section.adminOnly) && matchesSearch(section, query))
+          .slice(0, 5)
+          .map((section) => {
+            const found = matchedSettings(section, query)[0];
+            return {
+              id: `settings-${section.id}`,
+              label: `Settings: ${section.title}`,
+              ...(found ? { hint: found } : {}),
+              icon: Settings,
+              run: () => {
+                requestClose();
+                navigate(settingsHref(section.id));
+              },
+            };
+          });
+
   const visibleActions = query.trim()
-    ? actions.filter((a) => a.label.toLowerCase().includes(query.toLowerCase()))
+    ? [...actions.filter((a) => a.label.toLowerCase().includes(query.toLowerCase())), ...settingsMatches]
     : actions;
 
   /*
@@ -396,7 +424,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     style={{ background: activeIndex === idx ? "var(--surface-strong)" : "transparent" }}
                   >
                     <action.icon aria-hidden="true" className="h-4 w-4 flex-none" style={{ color: "var(--text-dim)" }} />
-                    <span className="text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                    {action.hint && (
+                      <span className="min-w-0 truncate text-xs" style={{ color: "var(--text-mute)" }}>{action.hint}</span>
+                    )}
                   </button>
                 );
               })}

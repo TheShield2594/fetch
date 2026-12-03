@@ -91,7 +91,15 @@ export type CatalogList = {
   onTvHome?: boolean;
   /** This list is one of the profile's Stremio catalogs. Only on the lists index's response (with covers). */
   stremioCatalog?: boolean;
+  /**
+   * How the list is sorted wherever it is read: the list view, the TV row, its
+   * Stremio catalog (#1190). Absent from a server older than that.
+   */
+  sortMode?: ListSortMode;
 };
+
+/** A list's sort; "manual" is the order it was arranged in ("My order"). */
+export type ListSortMode = "manual" | "added" | "name" | "year" | "rating";
 
 /** What deleting a list takes with it beyond its titles (`GET /lists/:id/uses`). */
 export type ListUses = {

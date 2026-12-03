@@ -7,15 +7,19 @@ import { ConfirmReview } from "../ConfirmReview";
 import { newPasswordProblem, PasswordField } from "../PasswordField";
 import { SignInsSettings } from "./SignInsSettings";
 import { ActivitySettings } from "./ActivitySettings";
-import { TwoFactorSettings } from "./TwoFactorSettings";
+import { CodeField, TwoFactorSettings } from "./TwoFactorSettings";
 
 const SUBHEADING = "text-sm font-semibold";
 const DIVIDED = "space-y-3 border-t pt-6";
 
-/** "Incorrect password" for a 401, the server's own sentence otherwise. */
+/** "Incorrect password" (or the code) for a 401, the server's own sentence otherwise. */
 const passwordError = (err: unknown, fallback: string) =>
   err instanceof ApiError && err.status === 401
-    ? "That password is incorrect."
+    ? err.code === "totp_incorrect"
+      ? "That code isn't right."
+      : err.code === "totp_required"
+        ? "Enter a code from your authenticator app as well."
+        : "That password is incorrect."
     : err instanceof Error
       ? err.message
       : fallback;
@@ -94,7 +98,9 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const found = {
-      next: newPasswordProblem(next) ?? undefined,
+      // The same rule as the temporary-password screen (#1146); the server
+      // checks it too.
+      next: newPasswordProblem(next) ?? (current && next === current ? "Choose a different password." : undefined),
       confirm: confirm !== next ? "The new passwords don't match." : undefined,
     };
     setErrors(found);
@@ -169,9 +175,15 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
  * Deleting your own account. The admin can't: the install would be left with
  * nobody to run it, so the admin role is handed on first (Invites & accounts).
  */
-function DeleteAccount({ isAdmin }: { isAdmin: boolean }) {
+function DeleteAccount({ isAdmin, totpEnabled }: { isAdmin: boolean; totpEnabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+  // With two-factor on, the password alone doesn't delete everything (#1146).
+  // Also turned on by the server's answer, should two-factor have been turned
+  // on from another browser since this page read the account.
+  const [needsCode, setNeedsCode] = useState(totpEnabled);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -188,10 +200,13 @@ function DeleteAccount({ isAdmin }: { isAdmin: boolean }) {
     setDeleting(true);
     setError(null);
     try {
-      await api.deleteMyAccount(password);
+      const factor = needsCode ? (useRecovery ? { recoveryCode: code } : { code }) : undefined;
+      await api.deleteMyAccount(password, factor);
       window.dispatchEvent(new Event("fetch:unauthorized"));
     } catch (err) {
+      if (err instanceof ApiError && err.code === "totp_required") setNeedsCode(true);
       setError(passwordError(err, "Could not delete the account."));
+      setCode("");
       setDeleting(false);
     }
   };
@@ -219,13 +234,34 @@ function DeleteAccount({ isAdmin }: { isAdmin: boolean }) {
       onCancel={() => {
         setOpen(false);
         setPassword("");
+        setCode("");
         setError(null);
       }}
       busy={deleting}
-      disabled={!password}
+      disabled={!password || (needsCode && !code.trim())}
       error={error}
     >
       <PasswordField label="Your password" value={password} onChange={setPassword} autoComplete="current-password" autoFocus />
+      {needsCode && (
+        <>
+          <CodeField
+            label={useRecovery ? "Recovery code" : "Code from your authenticator app"}
+            value={code}
+            onChange={setCode}
+            recovery={useRecovery}
+          />
+          <button
+            type="button"
+            className="text-xs font-medium text-accent-text underline"
+            onClick={() => {
+              setUseRecovery((v) => !v);
+              setCode("");
+            }}
+          >
+            {useRecovery ? "Use a code from the app instead" : "Use a recovery code instead"}
+          </button>
+        </>
+      )}
     </ConfirmReview>
   );
 }
@@ -334,7 +370,7 @@ export function AccountSettings() {
 
           <section aria-labelledby="account-delete" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
             <h3 id="account-delete" className={SUBHEADING} style={{ color: "var(--text)" }}>Delete account</h3>
-            <DeleteAccount isAdmin={account.isAdmin} />
+            <DeleteAccount isAdmin={account.isAdmin} totpEnabled={account.totpEnabled === true} />
           </section>
         </>
       )}

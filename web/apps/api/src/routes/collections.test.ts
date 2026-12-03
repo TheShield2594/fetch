@@ -249,8 +249,8 @@ describe("collections routes", () => {
       });
 
       expect(response.json()).toEqual({ metas: [{ id: "tt1", type: "movie", name: "Up" }] });
-      expect(prismaMock.list.findFirst).toHaveBeenCalledWith({ where: { id: LIST_ID, profileId: PROFILE_ID }, select: { id: true } });
-      expect(listMetas).toHaveBeenCalledWith(LIST_ID, "movie", 20);
+      expect(prismaMock.list.findFirst).toHaveBeenCalledWith({ where: { id: LIST_ID, profileId: PROFILE_ID }, select: { id: true, sortMode: true } });
+      expect(listMetas).toHaveBeenCalledWith(LIST_ID, "movie", 20, 0, undefined);
     });
 
     it("won't preview another profile's list", async () => {

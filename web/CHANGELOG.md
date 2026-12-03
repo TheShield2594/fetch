@@ -12,6 +12,8 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+## [1.9.9] - 2026-12-03
+
 ### Fixed
 
 - **Settings' status board matches its tiles.** Every profile now sees its own Trakt state, "Token expired" included, and the summary line counts only the sources that have a tile, so Sync status and a TMDB key set by the server no longer skew it ([#1154](https://github.com/TheShield2594/fetch/issues/1154)).
@@ -716,7 +718,8 @@ name.
 - The addon's mutation-token check no longer assumes the incoming token is a string — a repeated query param (`?token=a&token=b`) would have thrown instead of being rejected cleanly.
 - `dockerpublish.yml` reads the git ref type/name from the runner's `GITHUB_REF_TYPE`/`GITHUB_REF_NAME` environment variables instead of interpolating `github.ref_type`/`github.ref_name` into a shell script.
 
-[Unreleased]: https://github.com/TheShield2594/fetch/compare/v1.9.8...HEAD
+[Unreleased]: https://github.com/TheShield2594/fetch/compare/v1.9.9...HEAD
+[1.9.9]: https://github.com/TheShield2594/fetch/compare/v1.9.8...v1.9.9
 [1.9.8]: https://github.com/TheShield2594/fetch/compare/v1.9.7...v1.9.8
 [1.9.7]: https://github.com/TheShield2594/fetch/compare/web-v0.6.1...v1.9.7
 [0.6.1]: https://github.com/TheShield2594/fetch/compare/web-v0.6.0...web-v0.6.1

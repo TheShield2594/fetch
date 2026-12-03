@@ -1,6 +1,6 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
-import { CacheFirst, NetworkOnly, StaleWhileRevalidate } from "workbox-strategies";
+import { CacheFirst, NetworkFirst, StaleWhileRevalidate } from "workbox-strategies";
 import { CacheableResponsePlugin } from "workbox-cacheable-response";
 import { ExpirationPlugin } from "workbox-expiration";
 import { Queue } from "workbox-background-sync";
@@ -30,9 +30,23 @@ cleanupOutdatedCaches();
 // This only affects the install that has no predecessor to displace.
 clientsClaim();
 
-// Injected at container startup with the live VITE_API_BASE value — must
-// never be served from cache, or env var changes won't reach the browser.
-registerRoute(({ url }) => url.pathname === "/config.js", new NetworkOnly());
+// Injected at container startup with the live VITE_API_BASE value. Network
+// first, so a changed env var reaches the browser on the next online load — but
+// with the last copy kept for an offline cold start (#1057). NetworkOnly left
+// the page with no `__FETCH_API_BASE__` offline, so it fell back to
+// `<origin>/api`; on a deployment whose API lives elsewhere every request then
+// missed the worker's API cache, and the app showed nothing while the banner
+// said it was showing saved data. The short timeout is for a connection that
+// is there but not answering: config.js is a blocking script, and first paint
+// waits on it.
+registerRoute(
+  ({ url }) => url.origin === self.location.origin && url.pathname === "/config.js",
+  new NetworkFirst({
+    cacheName: "runtime-config-v1",
+    networkTimeoutSeconds: 3,
+    plugins: [new CacheableResponsePlugin({ statuses: [200] })],
+  })
+);
 
 const POSTER_CACHE_NAME = "poster-images-v1";
 

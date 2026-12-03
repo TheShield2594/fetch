@@ -116,10 +116,8 @@ export function HistoryPage() {
   // the page mounted — a tab left open overnight headed yesterday's watches
   // "Today" until it was reloaded.
   const now = useClockBoundary();
-  const [cachedFirstPage, setCachedFirstPage, firstPageMeta] = useCachedState<WatchEvent[]>(
-    `history:events:${typeFilter}`,
-    []
-  );
+  const firstPageKey = `history:events:${typeFilter}`;
+  const [cachedFirstPage, setCachedFirstPage, firstPageMeta] = useCachedState<WatchEvent[]>(firstPageKey, []);
   // A searched or jumped-to list is not "the history", and is not cached as it:
   // every distinct query would be an entry of its own, kept for the session,
   // and the unfiltered key must never hold a filtered answer (see above).
@@ -137,6 +135,8 @@ export function HistoryPage() {
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(!firstPageMeta.hadCachedValue || narrowed);
   const [loadingMore, setLoadingMore] = useState(false);
+  /** The first page asked again under rows still on screen: no paging from them until it lands. */
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A failed next page, kept apart from `error` (the first page's): while it is
   // set the scroll sentinel is not observed, so a failing API is asked again
@@ -313,10 +313,15 @@ export function HistoryPage() {
     if (!narrowed && !askedAgain && firstPageFresh() && isFresh(hasMoreKey)) {
       setHasMore(readCache<boolean>(hasMoreKey) ?? true);
       setLoading(false);
+      setRefreshing(false);
       setError(null);
       return;
     }
-    setLoading(true);
+    // The cached first page stays on screen while it is asked again (a
+    // revisit, a Retry, an Undo): the skeleton is for a list with nothing to
+    // show yet (#1088). A narrowed list was emptied above, so it always has one.
+    setLoading(narrowed || readCache<WatchEvent[]>(firstPageKey) === undefined);
+    setRefreshing(true);
     (async () => {
       try {
         const page = await loadPage(0, controller.signal);
@@ -330,7 +335,10 @@ export function HistoryPage() {
       } catch (err) {
         if (!controller.signal.aborted) setError(userMessage(err, "Failed to load watch history"));
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     })();
     return () => controller.abort();
@@ -338,7 +346,7 @@ export function HistoryPage() {
     // `loadPage` in the same render.
     // `reloadToken` is what Retry bumps: the first page has no loader of its own
     // to call, so asking again means asking this effect to run again.
-  }, [loadPage, setFirstPage, narrowed, reloadToken, firstPageFresh, hasMoreKey]);
+  }, [loadPage, setFirstPage, narrowed, reloadToken, firstPageFresh, hasMoreKey, firstPageKey]);
 
   const loadMore = useCallback(async () => {
     if (pendingDeletesRef.current > 0) return;
@@ -365,7 +373,7 @@ export function HistoryPage() {
 
   // Infinite scroll
   useEffect(() => {
-    if (!hasMore || loading || loadMoreError || pendingDeletes > 0) return;
+    if (!hasMore || loading || refreshing || loadMoreError || pendingDeletes > 0) return;
     const el = sentinelRef.current;
     if (!el) return;
     const observer = new IntersectionObserver((entries) => {
@@ -373,7 +381,7 @@ export function HistoryPage() {
     }, { rootMargin: "200px" });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore, loading, loadMoreError, loadingMore, loadMore, pendingDeletes]);
+  }, [hasMore, loading, refreshing, loadMoreError, loadingMore, loadMore, pendingDeletes]);
 
   // A re-logged event can come back as one already on screen — the server folds
   // same-day identical plays into a single row's play count — so the insert is

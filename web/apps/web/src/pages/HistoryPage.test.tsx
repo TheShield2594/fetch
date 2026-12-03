@@ -122,6 +122,29 @@ describe("HistoryPage", () => {
     expect(getWatchHistoryMonths.mock.calls.length).toBe(monthCalls + 1);
   });
 
+  it("keeps the cached rows on screen while a revisit asks again (#1088)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const first = renderPage();
+      await screen.findByText("Alien");
+      first.unmount();
+
+      // A minute on: no longer fresh, so asked again, and the answer is slow.
+      vi.setSystemTime(Date.now() + 60_000);
+      let answer: (page: WatchEvent[]) => void = () => {};
+      getWatchHistory.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      renderPage();
+      expect(screen.getByText("Alien")).toBeInTheDocument();
+      expect(screen.getByText("Solaris")).toBeInTheDocument();
+
+      await act(async () => answer([SOLARIS]));
+      await waitFor(() => expect(screen.queryByText("Alien")).not.toBeInTheDocument());
+      expect(screen.getByText("Solaris")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks the server for the filtered type rather than filtering the loaded page", async () => {
     const user = userEvent.setup();
     renderPage();

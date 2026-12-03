@@ -344,6 +344,32 @@ describe("CalendarPage agenda", () => {
     }
   });
 
+  // A revisit past the "fresh" mark still has the last answer cached: it stays
+  // on screen while it is asked again, rather than flashing to a skeleton.
+  it("keeps a cached window on screen while it is asked again (#1088)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 10, 10, 12, 0, 0));
+      getCalendar.mockResolvedValue({ calendar: [film("Sunfall", "2026-11-12")] });
+      const firstVisit = renderPage();
+      expect(await screen.findByRole("button", { name: /^Sunfall/ })).toBeInTheDocument();
+      firstVisit.unmount();
+
+      // A minute on: no longer fresh, so asked again, and the answer is slow.
+      vi.setSystemTime(new Date(2026, 10, 10, 12, 1, 0));
+      let answer: (value: { calendar: CalendarEntry[] }) => void = () => {};
+      getCalendar.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      const { container } = renderPage();
+      expect(screen.getByRole("button", { name: /^Sunfall/ })).toBeInTheDocument();
+      expect(container.querySelector("[aria-busy='true']")).toBeNull();
+
+      await act(async () => answer({ calendar: [film("Sunfall", "2026-11-12"), film("Ashgrove", "2026-11-13")] }));
+      expect(await screen.findByRole("button", { name: /^Ashgrove/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says what the calendar follows when nothing is coming", async () => {
     getCalendar.mockResolvedValue({ calendar: [] });
     renderPage();

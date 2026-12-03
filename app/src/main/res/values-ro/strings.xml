@@ -4,12 +4,12 @@
     <string name="type_series">Serial</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Încă nu există extensii</string>
-    <string name="home_empty_no_addons_subtitle">Extensiile furnizează filmele și serialele din Acasă.</string>
-    <string name="home_empty_no_catalog_addons_title">Încă nu există extensii de catalog</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Acasă are nevoie de o extensie de catalog pentru a afișa titluri.</string>
+    <string name="home_empty_no_addons_title">Încă nu există surse</string>
+    <string name="home_empty_no_addons_subtitle">Sursele furnizează filmele și serialele din Acasă.</string>
+    <string name="home_empty_no_catalog_addons_title">Încă nu există surse cu cataloage</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Acasă are nevoie de o sursă cu cataloage pentru a afișa titluri.</string>
     <string name="home_empty_no_catalogs_title">Niciun catalog de afișat</string>
-    <string name="home_empty_no_catalogs_subtitle">Extensiile tale nu oferă cataloage pentru Acasă.</string>
+    <string name="home_empty_no_catalogs_subtitle">Sursele tale nu oferă cataloage pentru Acasă.</string>
     <string name="error_generic">A apărut o eroare</string>
 
     <!-- ErrorState -->
@@ -79,7 +79,7 @@
     <string name="detail_marked_episodes_watched">Episoade marcate ca vizionate: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Episoade marcate ca necitite: %1$d</string>
     <string name="detail_marked_previous_watched">Episoadele anterioare marcate ca vizionate: %1$d</string>
-    <string name="playback_unavailable_message">Nimic din ce ai configurat nu poate reda acest titlu. Adaugă sau activează un complement de streaming în Setări &gt; Complementuri sau verifică conexiunea cu serverul media.</string>
+    <string name="playback_unavailable_message">Nimic din ce ai configurat nu poate reda acest titlu. Adaugă sau activează o sursă de streaming în Setări &gt; Complementuri sau verifică conexiunea cu serverul media.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">Redă</string>
@@ -419,7 +419,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">Nu s-au găsit fluxuri</string>
-    <string name="stream_no_streams_hint">Încearcă să instalezi mai multe suplimente pentru a găsi fluxuri</string>
+    <string name="stream_no_streams_hint">Încearcă să adaugi mai multe surse pentru a găsi fluxuri</string>
     <string name="stream_finding_source">Se caută sursa fluxului</string>
 
     <!-- PlayerScreen -->
@@ -503,8 +503,8 @@
     <string name="search_start_subtitle">Introdu cel puțin 2 caractere</string>
     <string name="search_recent_clear_confirm_title">Ștergi istoricul căutărilor?</string>
     <string name="search_recent_clear_confirm_subtitle">Toate căutările recente vor fi eliminate. Acțiunea nu poate fi anulată.</string>
-    <string name="search_no_catalogs_title">Niciuna dintre extensiile tale nu poate căuta</string>
-    <string name="search_no_catalogs_subtitle">Instalează o extensie cu un catalog de căutare, apoi încearcă din nou.</string>
+    <string name="search_no_catalogs_title">Niciuna dintre sursele tale nu poate căuta</string>
+    <string name="search_no_catalogs_subtitle">Adaugă o sursă care poate căuta, apoi încearcă din nou.</string>
     <string name="search_filter_all">Toate</string>
     <string name="search_filter_movies">Filme</string>
     <string name="search_filter_series">Seriale</string>
@@ -714,7 +714,7 @@
     <string name="exclusion_unsupported_dv">Profilul DV 5 nu este acceptat pe acest televizor</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV cu HDR10+ afișează un ecran negru pe acest dispozitiv</string>
     <string name="exclusion_unsupported_resolution">rezoluție mai mare decât afișează acest televizor</string>
-    <string name="fetching_addons_done">Toate cele %1$d suplimente au răspuns</string>
+    <string name="fetching_addons_done">Toate cele %1$d surse au răspuns</string>
     <plurals name="fetching_addons_waiting">
         <item quantity="one">Se caută… %1$d au răspuns, %2$d supliment încă mai caută</item>
         <item quantity="few">Se caută… %1$d au răspuns, %2$d suplimente încă mai caută</item>
@@ -867,7 +867,7 @@
     <string name="home_row_ready_tonight">Gata pentru diseară</string>
     <string name="ready_check_title">Verifică în fundal ce este gata</string>
     <string name="ready_check_sub">Pe Wi-Fi sau Ethernet, întreabă addon-urile despre cel mult 6 titluri din Continuă vizionarea și din lista de urmărit, fiecare cel mult o dată la 12 ore, ca ecranul principal să le marcheze pe cele care pornesc imediat.</string>
-    <string name="empty_state_add_addon">Adaugă un complement</string>
+    <string name="empty_state_add_addon">Adaugă o sursă</string>
     <string name="source_group_other">Altă calitate</string>
     <string name="source_group_passed_over">Nu se redă automat</string>
     <string name="source_options_title">Învață Cea mai bună potrivire</string>

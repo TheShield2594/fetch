@@ -91,12 +91,12 @@
     <string name="web_import_invalid_json">تنسيق JSON غير صالح</string>
     
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">لا توجد إضافات بعد</string>
-    <string name="home_empty_no_addons_subtitle">توفّر الإضافات الأفلام والمسلسلات في الرئيسية.</string>
-    <string name="home_empty_no_catalog_addons_title">لا توجد إضافات قوائم عرض بعد</string>
-    <string name="home_empty_no_catalog_addons_subtitle">تحتاج الرئيسية إلى إضافة قوائم عرض لعرض العناوين.</string>
+    <string name="home_empty_no_addons_title">لا توجد مصادر بعد</string>
+    <string name="home_empty_no_addons_subtitle">توفّر المصادر الأفلام والمسلسلات في الرئيسية.</string>
+    <string name="home_empty_no_catalog_addons_title">لا توجد مصادر تحتوي على قوائم عرض بعد</string>
+    <string name="home_empty_no_catalog_addons_subtitle">تحتاج الرئيسية إلى مصدر يحتوي على قوائم عرض لعرض العناوين.</string>
     <string name="home_empty_no_catalogs_title">لا توجد قوائم عرض</string>
-    <string name="home_empty_no_catalogs_subtitle">لا تقدّم إضافاتك أي قوائم عرض للرئيسية.</string>
+    <string name="home_empty_no_catalogs_subtitle">لا تقدّم مصادرك أي قوائم عرض للرئيسية.</string>
     <string name="auth_notice_trakt_logged_out">تم تسجيل خروجك من Trakt. أعد الاتصال من الإعدادات &gt; التتبع.</string>
     <string name="error_generic">حدث خطأ</string>
 
@@ -223,7 +223,7 @@
     <string name="detail_marked_episodes_watched">الحلقات المحددة كمشاهدة: %1$d</string>
     <string name="detail_marked_episodes_unwatched">الحلقات المحددة كغير مشاهدة: %1$d</string>
     <string name="detail_marked_previous_watched">الحلقات السابقة المحددة كمشاهدة: %1$d</string>
-    <string name="playback_unavailable_message">لا يمكن لأي مما أعددته تشغيل هذا العنوان. أضف إضافة بث أو فعّلها في الإعدادات &gt; الإضافات، أو تحقق من الاتصال بخادم الوسائط.</string>
+    <string name="playback_unavailable_message">لا يمكن لأي مما أعددته تشغيل هذا العنوان. أضف مصدر بث أو فعّله في الإعدادات &gt; الإضافات، أو تحقق من الاتصال بخادم الوسائط.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">تشغيل</string>
@@ -867,8 +867,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">ضبط الإضافات</string>
-    <string name="essential_addon_setup_subtitle">ثبت اضافة واحدة لبدء المشاهدة. يمكنك تثبيت المزيد لاحقًا من خانة الاضافات.</string>
+    <string name="essential_addon_setup_title">إعداد المصادر</string>
+    <string name="essential_addon_setup_subtitle">أضف مصدراً واحداً لبدء المشاهدة. يمكنك إضافة المزيد لاحقًا من خانة الإضافات.</string>
     <string name="essential_addon_show_qr">أظهر رمز QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">لم يتم العثور على قوائم Trakt</string>
@@ -931,7 +931,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">لم يتم العثور على مصادر</string>
-    <string name="stream_no_streams_hint">حاول تثبيت المزيد من الإضافات للعثور على مصادر</string>
+    <string name="stream_no_streams_hint">حاول إضافة المزيد من المصادر للعثور على روابط تشغيل</string>
     <string name="stream_finding_source">جاري البحث عن مصدر</string>
     <string name="stream_filter_all">الكل</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
@@ -1124,9 +1124,9 @@
     <string name="search_voice_failed">فشل التعرف على الصوت. حاول مجدداً.</string>
     <string name="search_voice_unavailable">البحث الصوتي غير متاح على هذا الجهاز.</string>
     <string name="search_no_results_subtitle">جرّب البحث باستخدام كلمات رئيسية مختلفة</string>
-    <string name="search_error_no_catalogs">لم يتم العثور على قوائم قابلة للبحث في الإضافات المثبتة</string>
-    <string name="search_no_catalogs_title">لا توجد إضافة لديك تدعم البحث</string>
-    <string name="search_no_catalogs_subtitle">ثبّت إضافة تحتوي على فهرس للبحث، ثم حاول مجدداً.</string>
+    <string name="search_error_no_catalogs">لا يوجد مصدر لديك يدعم البحث</string>
+    <string name="search_no_catalogs_title">لا يوجد مصدر لديك يدعم البحث</string>
+    <string name="search_no_catalogs_subtitle">أضف مصدراً يدعم البحث، ثم حاول مجدداً.</string>
     <string name="search_filter_all">الكل</string>
     <string name="search_filter_movies">أفلام</string>
     <string name="search_filter_series">مسلسلات</string>
@@ -2211,14 +2211,14 @@
     <string name="exclusion_unsupported_dv">ملف DV رقم 5 غير مدعوم على هذا التلفاز</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV مع HDR10+ يعرض شاشة سوداء على هذا الجهاز</string>
     <string name="exclusion_unsupported_resolution">دقة أعلى مما يعرضه هذا التلفاز</string>
-    <string name="fetching_addons_done">استجابت جميع الإضافات (%1$d)</string>
+    <string name="fetching_addons_done">استجابت جميع المصادر (%1$d)</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="zero">جارٍ الجلب… استجابت %1$d، ولا توجد إضافات ما زالت تبحث (%2$d)</item>
-        <item quantity="one">جارٍ الجلب… استجابت %1$d، وإضافة واحدة ما زالت تبحث (%2$d)</item>
-        <item quantity="two">جارٍ الجلب… استجابت %1$d، وإضافتان ما زالتا تبحثان (%2$d)</item>
-        <item quantity="few">جارٍ الجلب… استجابت %1$d، و%2$d إضافات ما زالت تبحث</item>
-        <item quantity="many">جارٍ الجلب… استجابت %1$d، و%2$d إضافة ما زالت تبحث</item>
-        <item quantity="other">جارٍ الجلب… استجابت %1$d، و%2$d إضافة ما زالت تبحث</item>
+        <item quantity="zero">جارٍ الجلب… استجابت %1$d، ولا توجد مصادر ما زالت تبحث (%2$d)</item>
+        <item quantity="one">جارٍ الجلب… استجابت %1$d، ومصدر واحد ما زال يبحث (%2$d)</item>
+        <item quantity="two">جارٍ الجلب… استجابت %1$d، ومصدران ما زالا يبحثان (%2$d)</item>
+        <item quantity="few">جارٍ الجلب… استجابت %1$d، و%2$d مصادر ما زالت تبحث</item>
+        <item quantity="many">جارٍ الجلب… استجابت %1$d، و%2$d مصدرًا ما زال يبحث</item>
+        <item quantity="other">جارٍ الجلب… استجابت %1$d، و%2$d مصدر ما زال يبحث</item>
     </plurals>
     <string name="fetching_best_so_far">الأفضل حتى الآن</string>
     <string name="fetching_play_now">تشغيل الآن</string>
@@ -2373,7 +2373,7 @@
     <string name="home_row_ready_tonight">جاهز الليلة</string>
     <string name="ready_check_title">التحقق من الجاهز في الخلفية</string>
     <string name="ready_check_sub">عبر Wi-Fi أو Ethernet، يسأل إضافاتك عن 6 عناوين كحد أقصى من متابعة المشاهدة وقائمة المشاهدة، كل عنوان مرة كل 12 ساعة على الأكثر، لتُظهر الرئيسية ما يبدأ فورًا.</string>
-    <string name="empty_state_add_addon">أضف إضافة</string>
+    <string name="empty_state_add_addon">أضف مصدراً</string>
     <string name="source_group_other">جودة أخرى</string>
     <string name="source_group_passed_over">لا يُشغَّل تلقائياً</string>
     <string name="source_options_title">علِّم أفضل تطابق</string>

@@ -89,12 +89,12 @@
 <string name="web_import_success">Importate {count} righe di cartelle. Controlla e premi Salva modifiche per applicare.</string>
 <string name="web_import_invalid_json">JSON non valido</string>
 
-<string name="home_empty_no_addons_title">Ancora nessun addon</string>
-<string name="home_empty_no_addons_subtitle">Gli addon forniscono i film e le serie della Home.</string>
-<string name="home_empty_no_catalog_addons_title">Ancora nessun addon di catalogo</string>
-<string name="home_empty_no_catalog_addons_subtitle">La Home ha bisogno di un addon di catalogo per mostrare i titoli.</string>
+<string name="home_empty_no_addons_title">Ancora nessuna fonte</string>
+<string name="home_empty_no_addons_subtitle">Le fonti forniscono i film e le serie della Home.</string>
+<string name="home_empty_no_catalog_addons_title">Ancora nessuna fonte con cataloghi</string>
+<string name="home_empty_no_catalog_addons_subtitle">La Home ha bisogno di una fonte con cataloghi per mostrare i titoli.</string>
 <string name="home_empty_no_catalogs_title">Nessun catalogo da mostrare</string>
-<string name="home_empty_no_catalogs_subtitle">I tuoi addon non offrono cataloghi per la Home.</string>
+<string name="home_empty_no_catalogs_subtitle">Le tue fonti non offrono cataloghi per la Home.</string>
 <string name="auth_notice_trakt_logged_out">Disconnesso da Trakt. Ricollegalo da Impostazioni &gt; Tracciamento.</string>
 <string name="error_generic">Si è verificato un errore</string>
 
@@ -999,8 +999,8 @@
 
 
     <!-- Essential addon setup wizard -->
-<string name="essential_addon_setup_title">Configura gli add-on</string>
-<string name="essential_addon_setup_subtitle">Installa un add-on per iniziare lo streaming. Puoi aggiungerne altri in seguito dalla sezione Add-on.</string>
+<string name="essential_addon_setup_title">Configura le fonti</string>
+<string name="essential_addon_setup_subtitle">Aggiungi una fonte per iniziare lo streaming. Puoi aggiungerne altre in seguito dalla sezione Addon.</string>
 <string name="essential_addon_show_qr">Mostra QR</string>
     <!-- Collection editor fallbacks -->
 <string name="collection_editor_no_trakt_lists_found">Nessuna lista Trakt trovata</string>
@@ -1061,7 +1061,7 @@
 
 
 <string name="stream_no_streams">Nessuno stream trovato</string>
-<string name="stream_no_streams_hint">Prova a installare più addon per trovare degli stream</string>
+<string name="stream_no_streams_hint">Prova ad aggiungere altre fonti per trovare degli stream</string>
 <string name="stream_finding_source">Recupero Sorgente Video</string>
 <string name="stream_filter_all">Tutto</string>
 <string name="stream_episode_label">S%1$d E%2$d</string>
@@ -1259,9 +1259,9 @@
 <string name="search_voice_failed">Riconoscimento vocale fallito. Riprova.</string>
 <string name="search_voice_unavailable">La ricerca vocale non è disponibile per questo dispositivo.</string>
 <string name="search_no_results_subtitle">Prova a cercare con parole chiave diverse</string>
-<string name="search_error_no_catalogs">Nessun catalogo ricercabile trovato negli addon installati</string>
-<string name="search_no_catalogs_title">Nessuno dei tuoi addon supporta la ricerca</string>
-<string name="search_no_catalogs_subtitle">Installa un addon con un catalogo di ricerca, poi riprova.</string>
+<string name="search_error_no_catalogs">Nessuna delle tue fonti supporta la ricerca</string>
+<string name="search_no_catalogs_title">Nessuna delle tue fonti supporta la ricerca</string>
+<string name="search_no_catalogs_subtitle">Aggiungi una fonte che supporta la ricerca, poi riprova.</string>
     <string name="search_filter_all">Tutti</string>
     <string name="search_filter_movies">Film</string>
     <string name="search_filter_series">Serie</string>
@@ -2214,7 +2214,7 @@
 
 
     <string name="playback_unavailable">Riproduzione non disponibile</string>
-    <string name="playback_unavailable_message">Niente di ciò che hai configurato può riprodurre questo titolo. Aggiungi o attiva un addon stream in Impostazioni &gt; Addon, oppure controlla la connessione al server multimediale.</string>
+    <string name="playback_unavailable_message">Niente di ciò che hai configurato può riprodurre questo titolo. Aggiungi o attiva una fonte di stream in Impostazioni &gt; Addon, oppure controlla la connessione al server multimediale.</string>
     <string name="detail_more_like_this_powered_by_simkl">Offerto da Simkl</string>
     <string name="detail_more_like_this_from_server">Dal tuo media server</string>
     <string name="because_you_watched_row_title">Perché hai guardato %1$s</string>
@@ -2497,11 +2497,11 @@
     <string name="exclusion_unsupported_dv">Il profilo DV 5 non è supportato su questa TV</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV con HDR10+ mostra uno schermo nero su questo dispositivo</string>
     <string name="exclusion_unsupported_resolution">risoluzione superiore a quella della TV</string>
-    <string name="fetching_addons_done">Tutti i %1$d addon hanno risposto</string>
+    <string name="fetching_addons_done">Tutte le %1$d fonti hanno risposto</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Ricerca… %1$d hanno risposto, %2$d addon sta ancora cercando</item>
-        <item quantity="many">Ricerca… %1$d hanno risposto, %2$d addon stanno ancora cercando</item>
-        <item quantity="other">Ricerca… %1$d hanno risposto, %2$d addon stanno ancora cercando</item>
+        <item quantity="one">Ricerca… %1$d hanno risposto, %2$d fonte sta ancora cercando</item>
+        <item quantity="many">Ricerca… %1$d hanno risposto, %2$d fonti stanno ancora cercando</item>
+        <item quantity="other">Ricerca… %1$d hanno risposto, %2$d fonti stanno ancora cercando</item>
     </plurals>
     <string name="fetching_best_so_far">Il migliore finora</string>
     <string name="fetching_play_now">Riproduci ora</string>
@@ -2644,7 +2644,7 @@
     <string name="home_row_ready_tonight">Pronto per stasera</string>
     <string name="ready_check_title">Controlla in background cosa è pronto</string>
     <string name="ready_check_sub">Su Wi-Fi o Ethernet, interroga i tuoi addon su un massimo di 6 titoli da Continua a guardare e dalla Lista da guardare, ognuno non più di una volta ogni 12 ore, così la Home può indicare quelli che si avviano subito.</string>
-    <string name="empty_state_add_addon">Aggiungi un addon</string>
+    <string name="empty_state_add_addon">Aggiungi una fonte</string>
     <string name="source_group_other">Altra qualità</string>
     <string name="source_group_passed_over">Non riprodotto automaticamente</string>
     <string name="source_options_title">Migliora Miglior risultato</string>

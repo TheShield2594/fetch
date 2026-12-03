@@ -91,12 +91,12 @@
     <string name="web_import_invalid_json">Neplatný JSON</string>
 
     
-    <string name="home_empty_no_addons_title">Zatiaľ žiadne doplnky</string>
-    <string name="home_empty_no_addons_subtitle">Doplnky dodávajú filmy a seriály na Domov.</string>
-    <string name="home_empty_no_catalog_addons_title">Zatiaľ žiadne katalógové doplnky</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Domov potrebuje katalógový doplnok, aby mohol zobraziť tituly.</string>
+    <string name="home_empty_no_addons_title">Zatiaľ žiadne zdroje</string>
+    <string name="home_empty_no_addons_subtitle">Zdroje dodávajú filmy a seriály na Domov.</string>
+    <string name="home_empty_no_catalog_addons_title">Zatiaľ žiadne zdroje s katalógmi</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Domov potrebuje zdroj s katalógmi, aby mohol zobraziť tituly.</string>
     <string name="home_empty_no_catalogs_title">Žiadne katalógy na zobrazenie</string>
-    <string name="home_empty_no_catalogs_subtitle">Vaše doplnky neponúkajú žiadne katalógy pre Domov.</string>
+    <string name="home_empty_no_catalogs_subtitle">Vaše zdroje neponúkajú žiadne katalógy pre Domov.</string>
     <string name="auth_notice_trakt_logged_out">Boli ste odhlásení z Trakt. Znova ho pripojte v časti Nastavenia &gt; Sledovanie obsahu.</string>
     <string name="error_generic">Vyskytla sa chyba</string>
 
@@ -830,8 +830,8 @@
 
     
     
-    <string name="essential_addon_setup_title">Nastaviť doplnky</string>
-    <string name="essential_addon_setup_subtitle">Nainštalujte jeden doplnok pre začatie streamovania. Ďalšie môžete pridať neskôr z Doplnkov.</string>
+    <string name="essential_addon_setup_title">Nastaviť zdroje</string>
+    <string name="essential_addon_setup_subtitle">Pridajte jeden zdroj pre začatie streamovania. Ďalšie môžete pridať neskôr z Doplnkov.</string>
     <string name="essential_addon_show_qr">Zobraziť QR</string>
     
     <string name="collection_editor_no_trakt_lists_found">Nenašli sa žiadne Trakt zoznamy</string>
@@ -891,7 +891,7 @@
     
     
     <string name="stream_no_streams">Nenašli sa žiadne streamy</string>
-    <string name="stream_no_streams_hint">Skúste nainštalovať viac doplnkov</string>
+    <string name="stream_no_streams_hint">Skúste pridať viac zdrojov</string>
     <string name="stream_finding_source">Hľadá sa zdroj streamu</string>
     <string name="stream_filter_all">Všetky</string>
 
@@ -1307,9 +1307,9 @@
     
 
     
-    <string name="search_error_no_catalogs">V nainštalovaných doplnkoch sa nenašli žiadne prehľadávateľné katalógy</string>
-    <string name="search_no_catalogs_title">Žiadny z vašich doplnkov nevie vyhľadávať</string>
-    <string name="search_no_catalogs_subtitle">Nainštalujte doplnok s vyhľadávacím katalógom a skúste to znova.</string>
+    <string name="search_error_no_catalogs">Žiadny z vašich zdrojov nevie vyhľadávať</string>
+    <string name="search_no_catalogs_title">Žiadny z vašich zdrojov nevie vyhľadávať</string>
+    <string name="search_no_catalogs_subtitle">Pridajte zdroj, ktorý vie vyhľadávať, a skúste to znova.</string>
     <string name="search_filter_all">Všetko</string>
     <string name="search_filter_movies">Filmy</string>
     <string name="search_filter_series">Seriály</string>
@@ -2256,7 +2256,7 @@
     <string name="cd_remove_recent_search">Odstrániť %1$s z nedávnych vyhľadávaní</string>
 
     <string name="playback_unavailable">Prehrávanie nie je k dispozícii</string>
-    <string name="playback_unavailable_message">Nič z toho, čo máte nastavené, nevie prehrať tento titul. Pridajte alebo zapnite streamovací doplnok v Nastavenia &gt; Doplnky, alebo skontrolujte pripojenie k mediálnemu serveru.</string>
+    <string name="playback_unavailable_message">Nič z toho, čo máte nastavené, nevie prehrať tento titul. Pridajte alebo zapnite streamovací zdroj v Nastavenia &gt; Doplnky, alebo skontrolujte pripojenie k mediálnemu serveru.</string>
     <string name="detail_more_like_this_powered_by_simkl">S podporou Simkl</string>
     <string name="detail_more_like_this_from_server">Z vášho mediálneho servera</string>
     <string name="because_you_watched_row_title">Pretože ste pozerali %1$s</string>
@@ -2519,7 +2519,7 @@
     <string name="exclusion_unsupported_dv">DV profil 5 nie je v tomto televízore podporovaný</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV s HDR10+ zobrazí na tomto zariadení čiernu obrazovku</string>
     <string name="exclusion_unsupported_resolution">vyššie rozlíšenie, než tento televízor zobrazí</string>
-    <string name="fetching_addons_done">Odpovedali všetky doplnky (%1$d)</string>
+    <string name="fetching_addons_done">Odpovedali všetky zdroje (%1$d)</string>
     <plurals name="fetching_addons_waiting">
         <item quantity="one">Hľadá sa… odpovedali: %1$d, ešte hľadá %2$d doplnok</item>
         <item quantity="few">Hľadá sa… odpovedali: %1$d, ešte hľadajú %2$d doplnky</item>
@@ -2669,7 +2669,7 @@
     <string name="home_row_ready_tonight">Pripravené na dnešný večer</string>
     <string name="ready_check_title">Kontrolovať na pozadí, čo je pripravené</string>
     <string name="ready_check_sub">Cez Wi-Fi alebo Ethernet sa opýta doplnkov na najviac 6 titulov z Pokračovať v sledovaní a Watchlistu, na každý najviac raz za 12 hodín, aby Domov mohla označiť tie, ktoré sa spustia okamžite.</string>
-    <string name="empty_state_add_addon">Pridať doplnok</string>
+    <string name="empty_state_add_addon">Pridať zdroj</string>
     <string name="source_group_other">Iná kvalita</string>
     <string name="source_group_passed_over">Neprehrá sa automaticky</string>
     <string name="source_options_title">Nauč Najlepšiu zhodu</string>

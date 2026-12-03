@@ -89,12 +89,12 @@
     <string name="web_import_success">Đã nhập {count} hàng thư mục. Đánh giá và nhấn Lưu thay đổi để áp dụng.</string>
     <string name="web_import_invalid_json">JSON không hợp lệ</string>
 
-    <string name="home_empty_no_addons_title">Chưa có tiện ích</string>
-    <string name="home_empty_no_addons_subtitle">Tiện ích cung cấp phim và chương trình trên Trang chủ.</string>
-    <string name="home_empty_no_catalog_addons_title">Chưa có tiện ích danh mục</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Trang chủ cần một tiện ích danh mục để hiển thị nội dung.</string>
+    <string name="home_empty_no_addons_title">Chưa có nguồn</string>
+    <string name="home_empty_no_addons_subtitle">Các nguồn cung cấp phim và chương trình trên Trang chủ.</string>
+    <string name="home_empty_no_catalog_addons_title">Chưa có nguồn nào có danh mục</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Trang chủ cần một nguồn có danh mục để hiển thị nội dung.</string>
     <string name="home_empty_no_catalogs_title">Không có danh mục để hiển thị</string>
-    <string name="home_empty_no_catalogs_subtitle">Các tiện ích của bạn không cung cấp danh mục nào cho Trang chủ.</string>
+    <string name="home_empty_no_catalogs_subtitle">Các nguồn của bạn không cung cấp danh mục nào cho Trang chủ.</string>
     <string name="auth_notice_trakt_logged_out">Bạn đã đăng xuất khỏi Trakt. Hãy kết nối lại trong Cài đặt &gt; Theo dõi.</string>
     <string name="error_generic">Đã xảy ra lỗi</string>
 
@@ -209,7 +209,7 @@
     <string name="detail_marked_previous_watched">Đã đánh dấu %1$d tập trước đã xem</string>
 
     <string name="playback_unavailable">Không thể phát nội dung</string>
-    <string name="playback_unavailable_message">Không nguồn nào bạn đã thiết lập có thể phát nội dung này. Hãy thêm hoặc bật một tiện ích phát trực tuyến trong Cài đặt &gt; Tiện ích, hoặc kiểm tra kết nối máy chủ đa phương tiện.</string>
+    <string name="playback_unavailable_message">Không nguồn nào bạn đã thiết lập có thể phát nội dung này. Hãy thêm hoặc bật một nguồn phát trực tuyến trong Cài đặt &gt; Tiện ích, hoặc kiểm tra kết nối máy chủ đa phương tiện.</string>
     <string name="detail_btn_play">Phát</string>
     <string name="detail_btn_resume">Xem tiếp</string>
     <string name="detail_btn_play_episode">Phát M%1$dT%2$d</string>
@@ -1141,8 +1141,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Thiết lập tiện ích</string>
-    <string name="essential_addon_setup_subtitle">Cài đặt một tiện ích để bắt đầu phát luồng. Bạn có thể thêm các tiện ích khác sau trong mục Tiện ích.</string>
+    <string name="essential_addon_setup_title">Thiết lập nguồn</string>
+    <string name="essential_addon_setup_subtitle">Thêm một nguồn để bắt đầu phát luồng. Bạn có thể thêm các nguồn khác sau trong mục Tiện ích.</string>
     <string name="essential_addon_show_qr">Hiển thị mã QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Không tìm thấy danh sách Trakt</string>
@@ -1203,7 +1203,7 @@
 
 
     <string name="stream_no_streams">Không tìm thấy luồng</string>
-    <string name="stream_no_streams_hint">Thử cài đặt thêm tiện ích để tìm luồng phát</string>
+    <string name="stream_no_streams_hint">Thử thêm nguồn để tìm luồng phát</string>
     <string name="stream_finding_source">Đang tìm nguồn phát</string>
     <string name="youtube_resolving_stream">Đang tải video YouTube</string>
     <string name="youtube_resolution_failed">Không thể tải video YouTube này.</string>
@@ -1405,9 +1405,9 @@
     <string name="search_voice_failed">Nhận dạng giọng nói thất bại. Thử lại.</string>
     <string name="search_voice_unavailable">Tìm kiếm bằng giọng nói không khả dụng trên thiết bị này.</string>
     <string name="search_no_results_subtitle">Thử tìm kiếm bằng từ khóa khác</string>
-    <string name="search_error_no_catalogs">Không tìm thấy danh mục có thể tìm kiếm trong các tiện ích đã cài đặt</string>
-    <string name="search_no_catalogs_title">Không tiện ích nào của bạn có thể tìm kiếm</string>
-    <string name="search_no_catalogs_subtitle">Hãy cài đặt một tiện ích có danh mục tìm kiếm, sau đó thử lại.</string>
+    <string name="search_error_no_catalogs">Không nguồn nào của bạn có thể tìm kiếm</string>
+    <string name="search_no_catalogs_title">Không nguồn nào của bạn có thể tìm kiếm</string>
+    <string name="search_no_catalogs_subtitle">Hãy thêm một nguồn có thể tìm kiếm, sau đó thử lại.</string>
     <string name="search_filter_all">Tất cả</string>
     <string name="search_filter_movies">Phim lẻ</string>
     <string name="search_filter_series">Phim bộ</string>
@@ -2485,7 +2485,7 @@
     <string name="exclusion_unsupported_dv">TV này không hỗ trợ DV cấu hình 5</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV kèm HDR10+ hiển thị màn hình đen trên thiết bị này</string>
     <string name="exclusion_unsupported_resolution">độ phân giải cao hơn mức TV này hiển thị</string>
-    <string name="fetching_addons_done">Cả %1$d tiện ích đã phản hồi</string>
+    <string name="fetching_addons_done">Cả %1$d nguồn đã phản hồi</string>
     <plurals name="fetching_addons_waiting">
         <item quantity="other">Đang tìm… %1$d đã phản hồi, %2$d tiện ích vẫn đang tìm</item>
     </plurals>
@@ -2626,7 +2626,7 @@
     <string name="home_row_ready_tonight">Sẵn sàng tối nay</string>
     <string name="ready_check_title">Kiểm tra nội dung sẵn sàng trong nền</string>
     <string name="ready_check_sub">Khi dùng Wi-Fi hoặc Ethernet, hỏi các addon về tối đa 6 nội dung trong Tiếp tục xem và Danh sách theo dõi, mỗi nội dung tối đa 12 giờ một lần, để Trang chủ đánh dấu những mục phát được ngay.</string>
-    <string name="empty_state_add_addon">Thêm tiện ích</string>
+    <string name="empty_state_add_addon">Thêm nguồn</string>
     <string name="source_group_other">Chất lượng khác</string>
     <string name="source_group_passed_over">Không tự động phát</string>
     <string name="source_options_title">Dạy Khớp nhất</string>

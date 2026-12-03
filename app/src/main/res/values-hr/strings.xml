@@ -90,12 +90,12 @@
     <string name="web_import_success">Uvezeno redova mapa: {count}. Pregledaj ih i pritisni Spremi promjene za primjenu.</string>
     <string name="web_import_invalid_json">Neispravan JSON</string>
 
-    <string name="home_empty_no_addons_title">Još nema dodataka</string>
-    <string name="home_empty_no_addons_subtitle">Dodaci donose filmove i serije na Početnu.</string>
-    <string name="home_empty_no_catalog_addons_title">Još nema dodataka s katalozima</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Početnoj treba dodatak s katalogom za prikaz naslova.</string>
+    <string name="home_empty_no_addons_title">Još nema izvora</string>
+    <string name="home_empty_no_addons_subtitle">Izvori donose filmove i serije na Početnu.</string>
+    <string name="home_empty_no_catalog_addons_title">Još nema izvora s katalozima</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Početnoj treba izvor s katalozima za prikaz naslova.</string>
     <string name="home_empty_no_catalogs_title">Nema kataloga za prikaz</string>
-    <string name="home_empty_no_catalogs_subtitle">Tvoji dodaci ne nude nijedan katalog za Početnu.</string>
+    <string name="home_empty_no_catalogs_subtitle">Tvoji izvori ne nude nijedan katalog za Početnu.</string>
     <string name="auth_notice_trakt_logged_out">Veza s Traktom je prekinuta. Ponovno se poveži putem Postavke &gt; Praćenje.</string>
     <string name="error_generic">Došlo je do pogreške</string>
 
@@ -214,7 +214,7 @@
     <string name="detail_marked_previous_watched">Prethodnih epizoda označenih kao pogledane: %1$d</string>
 
     <string name="playback_unavailable">Reprodukcija nije dostupna</string>
-    <string name="playback_unavailable_message">Ništa od onoga što je postavljeno ne može reproducirati ovaj naslov. Dodaj ili uključi dodatak za streamove u izborniku Postavke &gt; Dodaci ili provjeri vezu s medijskim poslužiteljem.</string>
+    <string name="playback_unavailable_message">Ništa od onoga što je postavljeno ne može reproducirati ovaj naslov. Dodaj ili uključi izvor streamova u izborniku Postavke &gt; Dodaci ili provjeri vezu s medijskim poslužiteljem.</string>
     <string name="detail_btn_play">Reproduciraj</string>
     <string name="detail_btn_resume">Nastavi</string>
     <string name="detail_btn_play_episode">Reproduciraj S%1$d E%2$d</string>
@@ -1114,8 +1114,8 @@
 
 
     <!-- Čarobnjak za osnovno postavljanje dodataka -->
-    <string name="essential_addon_setup_title">Postavi dodatke</string>
-    <string name="essential_addon_setup_subtitle">Instaliraj jedan dodatak za početak streamanja. Više ih možeš dodati kasnije u Dodacima.</string>
+    <string name="essential_addon_setup_title">Postavi izvore</string>
+    <string name="essential_addon_setup_subtitle">Dodaj jedan izvor za početak streamanja. Više ih možeš dodati kasnije u Dodacima.</string>
     <string name="essential_addon_show_qr">Prikaži QR</string>
     <!-- Zamjenske vrijednosti uređivača kolekcija -->
     <string name="collection_editor_no_trakt_lists_found">Nisu pronađeni Trakt popisi</string>
@@ -1176,7 +1176,7 @@
 
 
     <string name="stream_no_streams">Nisu pronađeni streamovi</string>
-    <string name="stream_no_streams_hint">Pokušaj instalirati više dodataka za pronalazak streamova</string>
+    <string name="stream_no_streams_hint">Pokušaj dodati više izvora za pronalazak streamova</string>
     <string name="stream_finding_source">Traženje izvora streama</string>
     <string name="youtube_resolving_stream">Učitavanje YouTube videa</string>
     <string name="youtube_resolution_failed">Nije moguće učitati ovaj YouTube video.</string>
@@ -1378,9 +1378,9 @@
     <string name="search_voice_failed">Prepoznavanje glasa nije uspjelo. Pokušaj ponovno.</string>
     <string name="search_voice_unavailable">Glasovno pretraživanje nije dostupno na ovom uređaju.</string>
     <string name="search_no_results_subtitle">Pokušaj pretraživati drugim ključnim riječima</string>
-    <string name="search_error_no_catalogs">U instaliranim dodacima nisu pronađeni katalozi koji se mogu pretraživati</string>
-    <string name="search_no_catalogs_title">Nijedan tvoj dodatak ne podržava pretraživanje</string>
-    <string name="search_no_catalogs_subtitle">Instaliraj dodatak s katalogom za pretraživanje, a zatim pokušaj ponovno.</string>
+    <string name="search_error_no_catalogs">Nijedan tvoj izvor ne podržava pretraživanje</string>
+    <string name="search_no_catalogs_title">Nijedan tvoj izvor ne podržava pretraživanje</string>
+    <string name="search_no_catalogs_subtitle">Dodaj izvor koji podržava pretraživanje, a zatim pokušaj ponovno.</string>
     <string name="search_filter_all">Sve</string>
     <string name="search_filter_movies">Filmovi</string>
     <string name="search_filter_series">Serije</string>
@@ -2388,11 +2388,11 @@
     <string name="exclusion_unsupported_audio">%1$s zahtijeva passthrough ili dekoder koji ovaj TV nema</string>
     <string name="exclusion_not_playable">ovaj player ga ne može otvoriti</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Pretraživanje… odgovorilo: %1$d, još traži %2$d dodatak</item>
-        <item quantity="few">Pretraživanje… odgovorilo: %1$d, još traže %2$d dodatka</item>
-        <item quantity="other">Pretraživanje… odgovorilo: %1$d, još traži %2$d dodataka</item>
+        <item quantity="one">Pretraživanje… odgovorilo: %1$d, još traži %2$d izvor</item>
+        <item quantity="few">Pretraživanje… odgovorilo: %1$d, još traže %2$d izvora</item>
+        <item quantity="other">Pretraživanje… odgovorilo: %1$d, još traži %2$d izvora</item>
     </plurals>
-    <string name="fetching_addons_done">Svi dodaci (%1$d) su odgovorili</string>
+    <string name="fetching_addons_done">Svi izvori (%1$d) su odgovorili</string>
     <plurals name="fetching_starting_in">
         <item quantity="one">Pokretanje za %1$d sekundu</item>
         <item quantity="few">Pokretanje za %1$d sekunde</item>
@@ -2579,7 +2579,7 @@
     <string name="home_row_ready_tonight">Spremno za večeras</string>
     <string name="ready_check_title">Provjeravaj u pozadini što je spremno</string>
     <string name="ready_check_sub">Preko Wi-Fi ili Etherneta pita vaše dodatke za najviše 6 naslova iz Nastavi gledati i Popisa za gledanje, svaki najviše jednom u 12 sati, kako bi Početna označila one koji počinju odmah.</string>
-    <string name="empty_state_add_addon">Dodaj dodatak</string>
+    <string name="empty_state_add_addon">Dodaj izvor</string>
     <string name="source_group_other">Druga kvaliteta</string>
     <string name="source_group_passed_over">Ne reproducira se automatski</string>
     <string name="source_options_title">Nauči Najbolje podudaranje</string>

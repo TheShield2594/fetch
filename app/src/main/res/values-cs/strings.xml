@@ -89,12 +89,12 @@
     <string name="web_import_success">Importováno řádků složek: {count}. Zkontrolujte a stiskněte Uložit změny pro aplikování.</string>
     <string name="web_import_invalid_json">Neplatný JSON</string>
 
-    <string name="home_empty_no_addons_title">Zatím žádné doplňky</string>
-    <string name="home_empty_no_addons_subtitle">Doplňky dodávají filmy a seriály na Domů.</string>
-    <string name="home_empty_no_catalog_addons_title">Zatím žádné katalogové doplňky</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Domů potřebuje katalogový doplněk, aby mohl zobrazit tituly.</string>
+    <string name="home_empty_no_addons_title">Zatím žádné zdroje</string>
+    <string name="home_empty_no_addons_subtitle">Zdroje dodávají filmy a seriály na Domů.</string>
+    <string name="home_empty_no_catalog_addons_title">Zatím žádné zdroje s katalogy</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Domů potřebuje zdroj s katalogy, aby mohl zobrazit tituly.</string>
     <string name="home_empty_no_catalogs_title">Žádné katalogy k zobrazení</string>
-    <string name="home_empty_no_catalogs_subtitle">Vaše doplňky nenabízejí žádné katalogy pro Domů.</string>
+    <string name="home_empty_no_catalogs_subtitle">Vaše zdroje nenabízejí žádné katalogy pro Domů.</string>
     <string name="auth_notice_trakt_logged_out">Byli jste odhlášeni z Trakt. Znovu ho připojte v Nastavení &gt; Sledování.</string>
     <string name="error_generic">Došlo k chybě</string>
 
@@ -213,7 +213,7 @@
     <string name="detail_marked_episodes_watched">Epizody označené jako zhlédnuté: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Epizody označené jako nezhlédnuté: %1$d</string>
     <string name="detail_marked_previous_watched">Předchozí epizody označené jako zhlédnuté: %1$d</string>
-    <string name="playback_unavailable_message">Nic z toho, co máte nastavené, nedokáže tento titul přehrát. Přidejte nebo zapněte doplněk pro streamování v Nastavení &gt; Doplňky, nebo zkontrolujte připojení k mediálnímu serveru.</string>
+    <string name="playback_unavailable_message">Nic z toho, co máte nastavené, nedokáže tento titul přehrát. Přidejte nebo zapněte zdroj pro streamování v Nastavení &gt; Doplňky, nebo zkontrolujte připojení k mediálnímu serveru.</string>
 
     <string name="detail_btn_play">Přehrát</string>
     <string name="detail_btn_resume">Pokračovat</string>
@@ -876,8 +876,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Nastavit doplňky</string>
-    <string name="essential_addon_setup_subtitle">Nainstalujte jeden doplněk pro zahájení streamování. Další můžete přidat později v sekci Doplňky.</string>
+    <string name="essential_addon_setup_title">Nastavit zdroje</string>
+    <string name="essential_addon_setup_subtitle">Přidejte jeden zdroj pro zahájení streamování. Další můžete přidat později v sekci Doplňky.</string>
     <string name="essential_addon_show_qr">Zobrazit QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Nebyly nalezeny žádné seznamy Trakt</string>
@@ -938,7 +938,7 @@
 
 
     <string name="stream_no_streams">Nenalezeny žádné streamy</string>
-    <string name="stream_no_streams_hint">Zkuste nainstalovat více doplňků pro nalezení streamů</string>
+    <string name="stream_no_streams_hint">Zkuste přidat více zdrojů pro nalezení streamů</string>
     <string name="stream_finding_source">Hledání zdroje streamu</string>
     <string name="stream_filter_all">Vše</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
@@ -1123,9 +1123,9 @@
     <string name="search_voice_failed">Rozpoznání hlasu selhalo. Zkuste to znovu.</string>
     <string name="search_voice_unavailable">Hlasové vyhledávání není na tomto zařízení dostupné.</string>
     <string name="search_no_results_subtitle">Zkuste hledat s jinými klíčovými slovy</string>
-    <string name="search_error_no_catalogs">V nainstalovaných doplňcích nebyly nalezeny žádné prohledávatelné katalogy</string>
-    <string name="search_no_catalogs_title">Žádný z vašich doplňků neumí vyhledávat</string>
-    <string name="search_no_catalogs_subtitle">Nainstalujte doplněk s vyhledávacím katalogem a zkuste to znovu.</string>
+    <string name="search_error_no_catalogs">Žádný z vašich zdrojů neumí vyhledávat</string>
+    <string name="search_no_catalogs_title">Žádný z vašich zdrojů neumí vyhledávat</string>
+    <string name="search_no_catalogs_subtitle">Přidejte zdroj, který umí vyhledávat, a zkuste to znovu.</string>
     <string name="search_filter_all">Vše</string>
     <string name="search_filter_movies">Filmy</string>
     <string name="search_filter_series">Seriály</string>
@@ -2077,12 +2077,12 @@
     <string name="exclusion_unsupported_dv">DV profil 5 není na této TV podporován</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV s HDR10+ zobrazuje na tomto zařízení černou obrazovku</string>
     <string name="exclusion_unsupported_resolution">vyšší rozlišení, než tato TV zobrazí</string>
-    <string name="fetching_addons_done">Odpověděly všechny doplňky (%1$d)</string>
+    <string name="fetching_addons_done">Odpověděly všechny zdroje (%1$d)</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Načítání… odpovědělo %1$d, %2$d doplněk stále hledá</item>
-        <item quantity="few">Načítání… odpovědělo %1$d, %2$d doplňky stále hledají</item>
-        <item quantity="many">Načítání… odpovědělo %1$d, %2$d doplňku stále hledá</item>
-        <item quantity="other">Načítání… odpovědělo %1$d, %2$d doplňků stále hledá</item>
+        <item quantity="one">Načítání… odpovědělo %1$d, %2$d zdroj stále hledá</item>
+        <item quantity="few">Načítání… odpovědělo %1$d, %2$d zdroje stále hledají</item>
+        <item quantity="many">Načítání… odpovědělo %1$d, %2$d zdroje stále hledá</item>
+        <item quantity="other">Načítání… odpovědělo %1$d, %2$d zdrojů stále hledá</item>
     </plurals>
     <string name="fetching_best_so_far">Zatím nejlepší</string>
     <string name="fetching_play_now">Přehrát nyní</string>
@@ -2233,7 +2233,7 @@
     <string name="home_row_ready_tonight">Připraveno na dnešní večer</string>
     <string name="ready_check_title">Kontrolovat na pozadí, co je připraveno</string>
     <string name="ready_check_sub">Přes Wi-Fi nebo Ethernet se zeptá doplňků na nejvýše 6 titulů z Pokračovat ve sledování a Watchlistu, na každý nejvýše jednou za 12 hodin, aby Domů mohla označit ty, které začnou okamžitě.</string>
-    <string name="empty_state_add_addon">Přidat doplněk</string>
+    <string name="empty_state_add_addon">Přidat zdroj</string>
     <string name="source_group_other">Jiná kvalita</string>
     <string name="source_group_passed_over">Nepřehrává se automaticky</string>
     <string name="source_options_title">Nauč Nejlepší shodu</string>

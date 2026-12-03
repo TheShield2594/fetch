@@ -89,17 +89,17 @@
     <string name="web_import_success">Imported {count} folder row(s). Review and hit Save Changes to apply.</string>
     <string name="web_import_invalid_json">Invalid JSON</string>
 
-    <string name="home_empty_no_addons_title">No addons yet</string>
-    <string name="home_empty_no_addons_subtitle">Addons supply the movies and shows on Home.</string>
-    <string name="home_empty_no_catalog_addons_title">No catalog addons yet</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Home needs a catalog addon to show titles.</string>
+    <string name="home_empty_no_addons_title">No sources yet</string>
+    <string name="home_empty_no_addons_subtitle">Sources supply the movies and shows on Home.</string>
+    <string name="home_empty_no_catalog_addons_title">No sources with catalogs yet</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Home needs a source with catalogs to show titles.</string>
     <string name="home_empty_no_catalogs_title">No catalogs to show</string>
-    <string name="home_empty_no_catalogs_subtitle">Your addons don’t offer any Home catalogs.</string>
+    <string name="home_empty_no_catalogs_subtitle">Your sources don’t offer any Home catalogs.</string>
     <string name="home_offline_title">You’re offline</string>
     <string name="home_offline_subtitle">This TV isn’t connected to a network. Home comes back on its own when it reconnects.</string>
     <string name="home_no_internet_title">No internet connection</string>
-    <string name="home_no_internet_subtitle">This TV is on a network, but your addons can’t be reached. Home comes back on its own when the internet does.</string>
-    <string name="home_offline_subtitle_server">Your addons can’t be reached. A media server on your home network may still work. Home comes back on its own when the internet does.</string>
+    <string name="home_no_internet_subtitle">This TV is on a network, but your sources can’t be reached. Home comes back on its own when the internet does.</string>
+    <string name="home_offline_subtitle_server">Your online sources can’t be reached. A media server on your home network may still work. Home comes back on its own when the internet does.</string>
     <string name="home_offline_open_server">Open %1$s</string>
     <string name="auth_notice_trakt_logged_out">Signed out of Trakt. Reconnect it from Settings &gt; Tracking.</string>
     <string name="error_generic">An error occurred</string>
@@ -260,8 +260,8 @@
     <string name="detail_marked_previous_watched">Previous episodes marked as watched: %1$d</string>
 
     <string name="playback_unavailable">Playback unavailable</string>
-    <string name="playback_unavailable_open_addons">Set up addons</string>
-    <string name="playback_unavailable_message">Nothing you’ve set up can play this title. Add or turn on a streaming addon in Settings &gt; Addons, or check your media server connection.</string>
+    <string name="playback_unavailable_open_addons">Set up sources</string>
+    <string name="playback_unavailable_message">Nothing you’ve set up can play this title. Add or turn on a streaming source in Settings &gt; Addons, or check your media server connection.</string>
     <string name="detail_btn_play">Play</string>
     <string name="detail_btn_resume">Resume</string>
     <string name="detail_btn_play_episode">Play S%1$d E%2$d</string>
@@ -419,10 +419,10 @@
     <string name="exclusion_unsupported_audio">%1$s needs passthrough or a decoder this TV doesn’t have</string>
     <string name="exclusion_not_playable">this player can’t open it</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Fetching… %1$d answered, %2$d addon still looking</item>
-        <item quantity="other">Fetching… %1$d answered, %2$d addons still looking</item>
+        <item quantity="one">Fetching… %1$d answered, %2$d source still looking</item>
+        <item quantity="other">Fetching… %1$d answered, %2$d sources still looking</item>
     </plurals>
-    <string name="fetching_addons_done">All %1$d addons answered</string>
+    <string name="fetching_addons_done">All %1$d sources answered</string>
     <plurals name="fetching_starting_in">
         <item quantity="one">Starting in %1$d second</item>
         <item quantity="other">Starting in %1$d seconds</item>
@@ -1537,8 +1537,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Set up addons</string>
-    <string name="essential_addon_setup_subtitle">Install one addon to start streaming. You can add more later from Addons.</string>
+    <string name="essential_addon_setup_title">Set up sources</string>
+    <string name="essential_addon_setup_subtitle">Add one source to start streaming. You can add more later from Addons.</string>
     <string name="essential_addon_show_qr">Show QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">No Trakt lists found</string>
@@ -1658,7 +1658,7 @@
 
 
     <string name="stream_no_streams">No streams found</string>
-    <string name="stream_no_streams_hint">Try installing more addons to find streams</string>
+    <string name="stream_no_streams_hint">Try adding more sources to find streams</string>
     <string name="stream_no_streams_from_addon">No streams from %1$s.</string>
     <string name="stream_torrent_only_title">Only torrent results found</string>
     <!-- %1$s = addon name, %2$d = number of torrent results it returned. -->
@@ -1934,9 +1934,9 @@
     <string name="search_voice_unavailable">Voice search is unavailable on this device.</string>
     <string name="search_no_results_query_title">No results for \"%1$s\"</string>
     <string name="search_no_results_subtitle">Try searching with different keywords</string>
-    <string name="search_error_no_catalogs">No searchable catalogs found in installed addons</string>
-    <string name="search_no_catalogs_title">None of your addons can search</string>
-    <string name="search_no_catalogs_subtitle">Install an addon with a search catalog, then try again.</string>
+    <string name="search_error_no_catalogs">None of your sources can search</string>
+    <string name="search_no_catalogs_title">None of your sources can search</string>
+    <string name="search_no_catalogs_subtitle">Add a source that can search, then try again.</string>
     <!-- Merged search results (roadmap D3): type filters above the results, the top result's label. -->
     <string name="search_filter_all">All</string>
     <string name="search_filter_movies">Movies</string>
@@ -2197,7 +2197,7 @@
         <item quantity="other">%d catalogs send no ratings and are left out</item>
     </plurals>
     <string name="discover_empty_no_catalogs_title">No catalogs to browse</string>
-    <string name="discover_empty_no_catalogs_subtitle">Install an addon with catalogs to browse them here</string>
+    <string name="discover_empty_no_catalogs_subtitle">Add a source with catalogs to browse them here</string>
     <string name="discover_empty_no_content_title">No content found</string>
     <string name="discover_empty_no_content_subtitle">Try a different genre or catalog</string>
 
@@ -2840,8 +2840,8 @@
     <string name="detail_error_load_lists_failed">Couldn’t load your lists. Check your connection and try again.</string>
     <string name="detail_error_update_lists_failed">Couldn’t update your lists. Check your connection and try again.</string>
     <string name="detail_error_update_watched_failed">Couldn’t update watched status. Check your connection and try again.</string>
-    <string name="detail_error_meta_not_found">This title couldn’t be found on your addons.</string>
-    <string name="detail_error_meta_server">Your addons couldn’t load this title right now. Try again later.</string>
+    <string name="detail_error_meta_not_found">This title couldn’t be found in your sources.</string>
+    <string name="detail_error_meta_server">Your sources couldn’t load this title right now. Try again later.</string>
     <string name="detail_error_meta_network">Couldn’t load this title. Check your connection and try again.</string>
     <string name="detail_error_update_episode_watched_failed">Couldn’t update this episode’s watched status. Check your connection and try again.</string>
     <string name="poster_options_error_load_lists_failed">Failed to load lists</string>
@@ -3373,7 +3373,7 @@
     <string name="player_placeholder_clip_manual">This source returned a placeholder clip</string>
     <string name="autoplay_start_early_sub">Plays the best stream so far as soon as it reaches your preferred quality, and is cached when you prefer cached streams. A slower addon may have had a better one. Peer-to-peer torrents never start early.</string>
     <string name="ready_check_sub">On Wi-Fi or Ethernet, asks your addons about up to 6 titles from Continue Watching and your Watchlist, each at most every 12 hours, so Home can mark the ones that start instantly.</string>
-    <string name="empty_state_add_addon">Add an addon</string>
+    <string name="empty_state_add_addon">Add a source</string>
     <string name="source_group_other">Other quality</string>
     <string name="source_group_passed_over">Not auto-played</string>
     <plurals name="source_group_count">

@@ -90,12 +90,12 @@
     <string name="web_import_success">יובאו {count} שורות תיקיות. יש לסקור אותן וללחוץ על \"שמירת השינויים\" כדי להחיל.</string>
     <string name="web_import_invalid_json">לא תקין JSON</string>
 
-    <string name="home_empty_no_addons_title">אין עדיין תוספים</string>
-    <string name="home_empty_no_addons_subtitle">תוספים מספקים את הסרטים והסדרות במסך הבית.</string>
-    <string name="home_empty_no_catalog_addons_title">אין עדיין תוספי קטלוג</string>
-    <string name="home_empty_no_catalog_addons_subtitle">מסך הבית צריך תוסף קטלוג כדי להציג כותרים.</string>
+    <string name="home_empty_no_addons_title">אין עדיין מקורות</string>
+    <string name="home_empty_no_addons_subtitle">מקורות מספקים את הסרטים והסדרות במסך הבית.</string>
+    <string name="home_empty_no_catalog_addons_title">אין עדיין מקורות עם קטלוגים</string>
+    <string name="home_empty_no_catalog_addons_subtitle">מסך הבית צריך מקור עם קטלוגים כדי להציג כותרים.</string>
     <string name="home_empty_no_catalogs_title">אין קטלוגים להצגה</string>
-    <string name="home_empty_no_catalogs_subtitle">התוספים שלך לא מציעים קטלוגים למסך הבית.</string>
+    <string name="home_empty_no_catalogs_subtitle">המקורות שלך לא מציעים קטלוגים למסך הבית.</string>
     <string name="auth_notice_trakt_logged_out">יצאת מחשבון Trakt. אפשר לחבר אותו מחדש דרך הגדרות &gt; מעקב.</string>
     <string name="error_generic">אירעה שגיאה</string>
 
@@ -214,7 +214,7 @@
     <string name="detail_marked_previous_watched">%1$d פרקים קודמים סומנו כנצפו.</string>
 
     <string name="playback_unavailable">ההפעלה לא זמינה</string>
-    <string name="playback_unavailable_message">אף אחד מהמקורות שהוגדרו לא יכול להפעיל את הכותר הזה. אפשר להוסיף או להפעיל תוסף סטרים בהגדרות &gt; תוספים, או לבדוק את החיבור לשרת המדיה.</string>
+    <string name="playback_unavailable_message">אף אחד מהמקורות שהוגדרו לא יכול להפעיל את הכותר הזה. אפשר להוסיף או להפעיל מקור סטרים בהגדרות &gt; תוספים, או לבדוק את החיבור לשרת המדיה.</string>
     <string name="detail_btn_play">הפעלה</string>
     <string name="detail_btn_resume">המשך</string>
     <string name="detail_btn_play_episode">הפעלת S%1$d E%2$d</string>
@@ -1160,8 +1160,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">הגדרת תוספים</string>
-    <string name="essential_addon_setup_subtitle">התקנת תוסף אחד תאפשר צפייה. ניתן להוסיף עוד מאוחר יותר מתוך תוספים.</string>
+    <string name="essential_addon_setup_title">הגדרת מקורות</string>
+    <string name="essential_addon_setup_subtitle">הוספת מקור אחד תאפשר צפייה. ניתן להוסיף עוד מאוחר יותר מתוך תוספים.</string>
     <string name="essential_addon_show_qr">הצגת QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">לא נמצאו רשימות Trakt</string>
@@ -1222,7 +1222,7 @@
 
 
     <string name="stream_no_streams">לא נמצאו מקורות. לכו לקולנוע.</string>
-    <string name="stream_no_streams_hint">ניתן להתקין תוספים נוספים למציאת מקורות</string>
+    <string name="stream_no_streams_hint">ניתן להוסיף מקורות נוספים למציאת סטרימים</string>
     <string name="stream_finding_source">מחפש מקור</string>
     <string name="youtube_resolving_stream">טוען סרטון YouTube…</string>
     <string name="youtube_resolution_failed">לא ניתן היה לטעון את סרטון ה-YouTube הזה.</string>
@@ -1424,9 +1424,9 @@
     <string name="search_voice_failed">זיהוי קול נכשל. כדאי לנסות שוב.</string>
     <string name="search_voice_unavailable">חיפוש קולי אינו זמין במכשיר זה.</string>
     <string name="search_no_results_subtitle">כדאי לנסות לחפש במילים אחרות</string>
-    <string name="search_error_no_catalogs">אף אחד מהתוספים המותקנים לא תומך בחיפוש.</string>
-    <string name="search_no_catalogs_title">אף אחד מהתוספים שלך לא תומך בחיפוש</string>
-    <string name="search_no_catalogs_subtitle">יש להתקין תוסף עם קטלוג חיפוש ולנסות שוב.</string>
+    <string name="search_error_no_catalogs">אף אחד מהמקורות שלך לא תומך בחיפוש.</string>
+    <string name="search_no_catalogs_title">אף אחד מהמקורות שלך לא תומך בחיפוש</string>
+    <string name="search_no_catalogs_subtitle">יש להוסיף מקור שתומך בחיפוש ולנסות שוב.</string>
     <string name="search_filter_all">הכול</string>
     <string name="search_filter_movies">סרטים</string>
     <string name="search_filter_series">סדרות</string>
@@ -2504,11 +2504,11 @@
     <string name="exclusion_unsupported_dv">פרופיל DV 5 אינו נתמך בטלוויזיה הזו</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV עם HDR10+ מציג מסך שחור במכשיר הזה</string>
     <string name="exclusion_unsupported_resolution">רזולוציה גבוהה ממה שהטלוויזיה מציגה</string>
-    <string name="fetching_addons_done">כל %1$d התוספים ענו</string>
+    <string name="fetching_addons_done">כל %1$d המקורות ענו</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">מחפש… %1$d ענו, תוסף %2$d עדיין מחפש</item>
-        <item quantity="two">מחפש… %1$d ענו, %2$d תוספים עדיין מחפשים</item>
-        <item quantity="other">מחפש… %1$d ענו, %2$d תוספים עדיין מחפשים</item>
+        <item quantity="one">מחפש… %1$d ענו, מקור %2$d עדיין מחפש</item>
+        <item quantity="two">מחפש… %1$d ענו, %2$d מקורות עדיין מחפשים</item>
+        <item quantity="other">מחפש… %1$d ענו, %2$d מקורות עדיין מחפשים</item>
     </plurals>
     <string name="fetching_best_so_far">הטוב ביותר עד כה</string>
     <string name="fetching_play_now">ניגון עכשיו</string>
@@ -2651,7 +2651,7 @@
     <string name="home_row_ready_tonight">מוכן להערב</string>
     <string name="ready_check_title">בדיקה ברקע של מה שמוכן</string>
     <string name="ready_check_sub">ב-Wi-Fi או ב-Ethernet, שואל את התוספים שלכם על עד 6 כותרים מ\'המשך בצפייה\' ומרשימת הצפייה, כל אחד לכל היותר פעם ב-12 שעות, כדי שמסך הבית יסמן את אלה שמתחילים מיד.</string>
-    <string name="empty_state_add_addon">הוספת תוסף</string>
+    <string name="empty_state_add_addon">הוספת מקור</string>
     <string name="source_group_other">איכות אחרת</string>
     <string name="source_group_passed_over">לא הופעל אוטומטית</string>
     <string name="source_options_title">ללמד את ההתאמה הטובה ביותר</string>

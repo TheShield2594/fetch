@@ -91,12 +91,12 @@
     <string name="web_import_invalid_json">தவறான JSON</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">இன்னும் ஆடான்கள் இல்லை</string>
-    <string name="home_empty_no_addons_subtitle">முகப்பில் உள்ள திரைப்படங்களையும் நிகழ்ச்சிகளையும் ஆடான்கள் வழங்குகின்றன.</string>
-    <string name="home_empty_no_catalog_addons_title">இன்னும் பட்டியல் ஆடான்கள் இல்லை</string>
-    <string name="home_empty_no_catalog_addons_subtitle">தலைப்புகளைக் காட்ட முகப்புக்கு ஒரு பட்டியல் ஆடான் தேவை.</string>
+    <string name="home_empty_no_addons_title">இன்னும் மூலங்கள் இல்லை</string>
+    <string name="home_empty_no_addons_subtitle">முகப்பில் உள்ள திரைப்படங்களையும் நிகழ்ச்சிகளையும் மூலங்கள் வழங்குகின்றன.</string>
+    <string name="home_empty_no_catalog_addons_title">பட்டியல்கள் கொண்ட மூலங்கள் இன்னும் இல்லை</string>
+    <string name="home_empty_no_catalog_addons_subtitle">தலைப்புகளைக் காட்ட முகப்புக்கு பட்டியல்கள் கொண்ட ஒரு மூலம் தேவை.</string>
     <string name="home_empty_no_catalogs_title">காட்ட பட்டியல்கள் எதுவும் இல்லை</string>
-    <string name="home_empty_no_catalogs_subtitle">உங்கள் ஆடான்கள் முகப்புக்கான பட்டியல்கள் எதையும் வழங்கவில்லை.</string>
+    <string name="home_empty_no_catalogs_subtitle">உங்கள் மூலங்கள் முகப்புக்கான பட்டியல்கள் எதையும் வழங்கவில்லை.</string>
     <string name="auth_notice_trakt_logged_out">நீங்கள் Trakt-இலிருந்து வெளியேற்றப்பட்டுள்ளீர்கள். அமைப்புகள் &gt; டிராக்கிங் என்பதில் மீண்டும் இணைக்கவும்.</string>
     <string name="error_generic">ஒரு பிழை ஏற்பட்டது</string>
 
@@ -202,7 +202,7 @@
     <string name="detail_marked_episodes_watched">பார்த்ததாக குறிக்கப்பட்ட அத்தியாயங்கள்: %1$d</string>
     <string name="detail_marked_episodes_unwatched">பார்க்காததாக குறிக்கப்பட்ட அத்தியாயங்கள்: %1$d</string>
     <string name="detail_marked_previous_watched">முந்தைய அத்தியாயங்கள் பார்த்ததாக குறிக்கப்பட்டது: %1$d</string>
-    <string name="playback_unavailable_message">நீங்கள் அமைத்த எதனாலும் இந்தத் தலைப்பை இயக்க முடியவில்லை. அமைப்புகள் &gt; அட்ஆன்கள் என்பதில் ஒரு ஸ்ட்ரீமிங் அட்ஆனைச் சேர்க்கவும் அல்லது இயக்கவும், அல்லது உங்கள் மீடியா சர்வர் இணைப்பைச் சரிபார்க்கவும்.</string>
+    <string name="playback_unavailable_message">நீங்கள் அமைத்த எதனாலும் இந்தத் தலைப்பை இயக்க முடியவில்லை. அமைப்புகள் &gt; அட்ஆன்கள் என்பதில் ஒரு ஸ்ட்ரீமிங் மூலத்தைச் சேர்க்கவும் அல்லது இயக்கவும், அல்லது உங்கள் மீடியா சர்வர் இணைப்பைச் சரிபார்க்கவும்.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">இயக்கு</string>
@@ -831,8 +831,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">அட்ஆன்களை அமைக்கவும்</string>
-    <string name="essential_addon_setup_subtitle">ஸ்ட்ரீமிங் தொடங்க ஒரு அட்ஆனை நிறுவவும். மேலும் பின்னர் அட்ஆன்களில் இருந்து சேர்க்கலாம்.</string>
+    <string name="essential_addon_setup_title">மூலங்களை அமைக்கவும்</string>
+    <string name="essential_addon_setup_subtitle">ஸ்ட்ரீமிங் தொடங்க ஒரு மூலத்தைச் சேர்க்கவும். மேலும் பின்னர் அட்ஆன்களில் இருந்து சேர்க்கலாம்.</string>
     <string name="essential_addon_show_qr">க்யூஆர் காட்டு</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">ட்ராக்ட் பட்டியல்கள் எதுவும் கிடைக்கவில்லை</string>
@@ -891,7 +891,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">ஸ்ட்ரீம்கள் எதுவும் கிடைக்கவில்லை</string>
-    <string name="stream_no_streams_hint">ஸ்ட்ரீம்களை கண்டுபிடிக்க மேலும் ஆடான்களை நிறுவ முயற்சிக்கவும்</string>
+    <string name="stream_no_streams_hint">ஸ்ட்ரீம்களை கண்டுபிடிக்க மேலும் மூலங்களைச் சேர்க்க முயற்சிக்கவும்</string>
     <string name="stream_finding_source">ஸ்ட்ரீம் மூலத்தை கண்டுபிடிக்கிறது</string>
     <string name="stream_filter_all">அனைத்தும்</string>
 
@@ -1295,9 +1295,9 @@
     <!-- Account errors -->
 
     <!-- Search errors -->
-    <string name="search_error_no_catalogs">நிறுவப்பட்ட ஆட்ஒன்களில் தேடக்கூடிய கேட்டலாக்குகள் எதுவும் இல்லை</string>
-    <string name="search_no_catalogs_title">உங்கள் ஆடான்கள் எதுவும் தேட முடியாது</string>
-    <string name="search_no_catalogs_subtitle">தேடல் கேட்டலாக் உள்ள ஒரு ஆடானை நிறுவி, மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="search_error_no_catalogs">உங்கள் மூலங்கள் எதுவும் தேட முடியாது</string>
+    <string name="search_no_catalogs_title">உங்கள் மூலங்கள் எதுவும் தேட முடியாது</string>
+    <string name="search_no_catalogs_subtitle">தேடக்கூடிய ஒரு மூலத்தைச் சேர்த்து, மீண்டும் முயற்சிக்கவும்.</string>
     <string name="search_filter_all">அனைத்தும்</string>
     <string name="search_filter_movies">திரைப்படங்கள்</string>
     <string name="search_filter_series">தொடர்கள்</string>
@@ -1890,7 +1890,7 @@
     <string name="exclusion_unsupported_dv">இந்த டிவியில் DV சுயவிவரம் 5 ஆதரிக்கப்படவில்லை</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">HDR10+ உடன் DV இந்தச் சாதனத்தில் கருப்புத் திரையைக் காட்டுகிறது</string>
     <string name="exclusion_unsupported_resolution">இந்த டிவி காட்டுவதை விட அதிக தெளிவுத்திறன்</string>
-    <string name="fetching_addons_done">அனைத்து %1$d ஆட்ஆன்களும் பதிலளித்தன</string>
+    <string name="fetching_addons_done">அனைத்து %1$d மூலங்களும் பதிலளித்தன</string>
     <plurals name="fetching_addons_waiting">
         <item quantity="one">தேடுகிறது… %1$d பதிலளித்தன, %2$d ஆட்ஆன் இன்னும் தேடுகிறது</item>
         <item quantity="other">தேடுகிறது… %1$d பதிலளித்தன, %2$d ஆட்ஆன்கள் இன்னும் தேடுகின்றன</item>
@@ -2061,7 +2061,7 @@
     <string name="home_row_ready_tonight">இன்றிரவுக்குத் தயார்</string>
     <string name="ready_check_title">தயாராக உள்ளவற்றைப் பின்னணியில் சரிபார்</string>
     <string name="ready_check_sub">Wi-Fi அல்லது Ethernet-இல், தொடர்ந்து பார்க்க மற்றும் பார்க்க வேண்டிய பட்டியலில் இருந்து அதிகபட்சம் 6 தலைப்புகள் பற்றி உங்கள் ஆட்-ஆன்களிடம் கேட்கிறது, ஒவ்வொன்றையும் 12 மணி நேரத்துக்கு அதிகபட்சம் ஒருமுறை, இதனால் முகப்பு உடனே தொடங்குபவற்றைக் குறிக்கும்.</string>
-    <string name="empty_state_add_addon">அட்ஆனைச் சேர்</string>
+    <string name="empty_state_add_addon">மூலத்தைச் சேர்</string>
     <string name="source_group_other">பிற தரம்</string>
     <string name="source_group_passed_over">தானாக இயக்கப்படவில்லை</string>
     <string name="source_options_title">சிறந்த பொருத்தத்திற்குக் கற்பி</string>

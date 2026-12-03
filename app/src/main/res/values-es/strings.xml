@@ -90,12 +90,12 @@
     <string name="web_import_success">Se importaron {count} fila(s) de carpetas. Revísalas y pulsa Guardar cambios para aplicarlas.</string>
     <string name="web_import_invalid_json">JSON no válido</string>
 
-    <string name="home_empty_no_addons_title">Aún no hay complementos</string>
-    <string name="home_empty_no_addons_subtitle">Los complementos aportan las películas y series de Inicio.</string>
-    <string name="home_empty_no_catalog_addons_title">Aún no hay complementos de catálogo</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Inicio necesita un complemento de catálogo para mostrar títulos.</string>
+    <string name="home_empty_no_addons_title">Aún no hay fuentes</string>
+    <string name="home_empty_no_addons_subtitle">Las fuentes aportan las películas y series de Inicio.</string>
+    <string name="home_empty_no_catalog_addons_title">Aún no hay fuentes con catálogos</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Inicio necesita una fuente con catálogos para mostrar títulos.</string>
     <string name="home_empty_no_catalogs_title">No hay catálogos que mostrar</string>
-    <string name="home_empty_no_catalogs_subtitle">Tus complementos no ofrecen catálogos para Inicio.</string>
+    <string name="home_empty_no_catalogs_subtitle">Tus fuentes no ofrecen catálogos para Inicio.</string>
     <string name="auth_notice_trakt_logged_out">Se ha cerrado tu sesión de Trakt. Vuelve a conectarla desde Configuración &gt; Seguimiento.</string>
     <string name="error_generic">Ha ocurrido un error</string>
 
@@ -214,7 +214,7 @@
     <string name="detail_marked_previous_watched">Episodios anteriores marcados como vistos: %1$d</string>
 
     <string name="playback_unavailable">Reproducción no disponible</string>
-    <string name="playback_unavailable_message">Nada de lo que has configurado puede reproducir este título. Añade o activa un complemento de transmisión en Configuración &gt; Complementos, o comprueba la conexión con tu servidor multimedia.</string>
+    <string name="playback_unavailable_message">Nada de lo que has configurado puede reproducir este título. Añade o activa una fuente de transmisión en Configuración &gt; Complementos, o comprueba la conexión con tu servidor multimedia.</string>
     <string name="detail_btn_play">Reproducir</string>
     <string name="detail_btn_resume">Reanudar</string>
     <string name="detail_btn_play_episode">Reproducir T%1$d E%2$d</string>
@@ -1081,8 +1081,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Configurar complementos</string>
-    <string name="essential_addon_setup_subtitle">Instala un complemento para empezar a reproducir contenido. Puedes añadir más complementos más tarde desde Complementos.</string>
+    <string name="essential_addon_setup_title">Configurar fuentes</string>
+    <string name="essential_addon_setup_subtitle">Añade una fuente para empezar a reproducir contenido. Puedes añadir más fuentes más tarde desde Complementos.</string>
     <string name="essential_addon_show_qr">Mostrar código QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">No se encontraron listas de Trakt</string>
@@ -1143,7 +1143,7 @@
 
 
     <string name="stream_no_streams">No se encontraron transmisiones</string>
-    <string name="stream_no_streams_hint">Intenta instalar más complementos para encontrar transmisiones</string>
+    <string name="stream_no_streams_hint">Intenta añadir más fuentes para encontrar transmisiones</string>
     <string name="stream_finding_source">Buscando fuente de transmisión</string>
     <string name="stream_filter_all">Todos</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
@@ -1343,9 +1343,9 @@
     <string name="search_voice_failed">Falló el reconocimiento de voz. Intenta de nuevo.</string>
     <string name="search_voice_unavailable">La búsqueda por voz no está disponible en este dispositivo.</string>
     <string name="search_no_results_subtitle">Prueba a buscar con otras palabras clave</string>
-    <string name="search_error_no_catalogs">No se encontraron catálogos con búsqueda en los complementos instalados</string>
-    <string name="search_no_catalogs_title">Ninguno de tus complementos permite buscar</string>
-    <string name="search_no_catalogs_subtitle">Instala un complemento con un catálogo de búsqueda e inténtalo de nuevo.</string>
+    <string name="search_error_no_catalogs">Ninguna de tus fuentes permite buscar</string>
+    <string name="search_no_catalogs_title">Ninguna de tus fuentes permite buscar</string>
+    <string name="search_no_catalogs_subtitle">Añade una fuente que permita buscar e inténtalo de nuevo.</string>
     <string name="search_filter_all">Todo</string>
     <string name="search_filter_movies">Películas</string>
     <string name="search_filter_series">Series</string>
@@ -2340,11 +2340,11 @@
     <string name="exclusion_unsupported_audio">%1$s necesita passthrough o un decodificador que esta TV no tiene</string>
     <string name="exclusion_not_playable">este reproductor no puede abrirlo</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Buscando… %1$d respondieron, %2$d complemento sigue buscando</item>
-        <item quantity="many">Buscando… %1$d respondieron, %2$d complementos siguen buscando</item>
-        <item quantity="other">Buscando… %1$d respondieron, %2$d complementos siguen buscando</item>
+        <item quantity="one">Buscando… %1$d respondieron, %2$d fuente sigue buscando</item>
+        <item quantity="many">Buscando… %1$d respondieron, %2$d fuentes siguen buscando</item>
+        <item quantity="other">Buscando… %1$d respondieron, %2$d fuentes siguen buscando</item>
     </plurals>
-    <string name="fetching_addons_done">Respondieron los %1$d complementos</string>
+    <string name="fetching_addons_done">Respondieron las %1$d fuentes</string>
     <plurals name="fetching_starting_in">
         <item quantity="one">Empieza en %1$d segundo</item>
         <item quantity="many">Empieza en %1$d segundos</item>
@@ -2531,7 +2531,7 @@
     <string name="home_row_ready_tonight">Listo para esta noche</string>
     <string name="ready_check_title">Comprobar en segundo plano qué está listo</string>
     <string name="ready_check_sub">Con Wi-Fi o Ethernet, consulta a tus addons hasta 6 títulos de Continuar viendo y tu Lista de deseos, cada uno como máximo cada 12 horas, para que Inicio marque los que empiezan al instante.</string>
-    <string name="empty_state_add_addon">Añadir un complemento</string>
+    <string name="empty_state_add_addon">Añadir una fuente</string>
     <string name="source_group_other">Otra calidad</string>
     <string name="source_group_passed_over">No se reproduce automáticamente</string>
     <string name="source_options_title">Enseñar a Mejor coincidencia</string>

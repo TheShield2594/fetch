@@ -4,12 +4,12 @@
     <string name="type_unknown">Okänd</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Inga tillägg än</string>
-    <string name="home_empty_no_addons_subtitle">Tillägg står för filmerna och serierna på Hem.</string>
-    <string name="home_empty_no_catalog_addons_title">Inga katalogtillägg än</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Hem behöver ett katalogtillägg för att visa titlar.</string>
+    <string name="home_empty_no_addons_title">Inga källor än</string>
+    <string name="home_empty_no_addons_subtitle">Källor står för filmerna och serierna på Hem.</string>
+    <string name="home_empty_no_catalog_addons_title">Inga källor med kataloger än</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Hem behöver en källa med kataloger för att visa titlar.</string>
     <string name="home_empty_no_catalogs_title">Inga kataloger att visa</string>
-    <string name="home_empty_no_catalogs_subtitle">Dina tillägg erbjuder inga kataloger för Hem.</string>
+    <string name="home_empty_no_catalogs_subtitle">Dina källor erbjuder inga kataloger för Hem.</string>
     <string name="auth_notice_trakt_logged_out">Du har loggats ut från Trakt. Anslut igen under Inställningar &gt; Spårning.</string>
     <string name="error_generic">Ett fel uppstod</string>
 
@@ -120,7 +120,7 @@
     <string name="detail_marked_episodes_watched">Avsnitt markerade som sedda: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Avsnitt markerade som osedda: %1$d</string>
     <string name="detail_marked_previous_watched">Föregående avsnitt markerade som sedda: %1$d</string>
-    <string name="playback_unavailable_message">Inget av det du har konfigurerat kan spela upp den här titeln. Lägg till eller aktivera ett strömningstillägg under Inställningar &gt; Tillägg, eller kontrollera anslutningen till din mediaserver.</string>
+    <string name="playback_unavailable_message">Inget av det du har konfigurerat kan spela upp den här titeln. Lägg till eller aktivera en strömningskälla under Inställningar &gt; Tillägg, eller kontrollera anslutningen till din mediaserver.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">Spela</string>
@@ -524,7 +524,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">Inga strömmar hittades</string>
-    <string name="stream_no_streams_hint">Försök installera fler tillägg för att hitta strömmar</string>
+    <string name="stream_no_streams_hint">Försök lägga till fler källor för att hitta strömmar</string>
     <string name="stream_finding_source">Söker strömkälla</string>
 
     <!-- PlayerScreen -->
@@ -1078,9 +1078,9 @@
     <!-- Account errors -->
 
     <!-- Search errors -->
-    <string name="search_error_no_catalogs">Inga sökbara kataloger hittades i installerade tillägg</string>
-    <string name="search_no_catalogs_title">Inget av dina tillägg kan söka</string>
-    <string name="search_no_catalogs_subtitle">Installera ett tillägg med en sökkatalog och försök sedan igen.</string>
+    <string name="search_error_no_catalogs">Ingen av dina källor kan söka</string>
+    <string name="search_no_catalogs_title">Ingen av dina källor kan söka</string>
+    <string name="search_no_catalogs_subtitle">Lägg till en källa som kan söka och försök sedan igen.</string>
     <string name="search_filter_all">Alla</string>
     <string name="search_filter_movies">Filmer</string>
     <string name="search_filter_series">Serier</string>
@@ -1328,7 +1328,7 @@
     <string name="exclusion_unsupported_dv">DV-profil 5 stöds inte på den här tv:n</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV med HDR10+ ger svart skärm på den här enheten</string>
     <string name="exclusion_unsupported_resolution">högre upplösning än den här tv:n visar</string>
-    <string name="fetching_addons_done">Alla %1$d tillägg har svarat</string>
+    <string name="fetching_addons_done">Alla %1$d källor har svarat</string>
     <plurals name="fetching_addons_waiting">
         <item quantity="one">Hämtar… %1$d har svarat, %2$d tillägg letar fortfarande</item>
         <item quantity="other">Hämtar… %1$d har svarat, %2$d tillägg letar fortfarande</item>
@@ -1478,7 +1478,7 @@
     <string name="home_row_ready_tonight">Redo i kväll</string>
     <string name="ready_check_title">Kontrollera i bakgrunden vad som är redo</string>
     <string name="ready_check_sub">På Wi-Fi eller Ethernet frågar den dina tillägg om upp till 6 titlar från Fortsätt titta och din bevakningslista, var och en högst var 12:e timme, så att Hem kan markera de som startar direkt.</string>
-    <string name="empty_state_add_addon">Lägg till ett tillägg</string>
+    <string name="empty_state_add_addon">Lägg till en källa</string>
     <string name="source_group_other">Annan kvalitet</string>
     <string name="source_group_passed_over">Spelas inte upp automatiskt</string>
     <string name="source_options_title">Lär Bästa matchning</string>

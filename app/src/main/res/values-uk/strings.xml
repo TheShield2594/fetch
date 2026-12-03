@@ -90,12 +90,12 @@
     <string name="web_import_success">Імпортовано рядів папок: {count}. Перевірте та натисніть «Зберегти зміни».</string>
     <string name="web_import_invalid_json">Невірний JSON</string>
 
-    <string name="home_empty_no_addons_title">Адонів поки немає</string>
-    <string name="home_empty_no_addons_subtitle">Фільми й серіали на головній надходять з адонів.</string>
-    <string name="home_empty_no_catalog_addons_title">Адонів каталогу поки немає</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Головній потрібен адон каталогу, щоб показувати тайтли.</string>
+    <string name="home_empty_no_addons_title">Джерел поки немає</string>
+    <string name="home_empty_no_addons_subtitle">Фільми й серіали на головній надходять із джерел.</string>
+    <string name="home_empty_no_catalog_addons_title">Джерел із каталогами поки немає</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Головній потрібне джерело з каталогами, щоб показувати тайтли.</string>
     <string name="home_empty_no_catalogs_title">Немає каталогів для показу</string>
-    <string name="home_empty_no_catalogs_subtitle">Ваші адони не пропонують каталогів для головної.</string>
+    <string name="home_empty_no_catalogs_subtitle">Ваші джерела не пропонують каталогів для головної.</string>
     <string name="auth_notice_trakt_logged_out">Ви вийшли з Trakt. Підключіть його знову в розділі Налаштування &gt; Відстеження.</string>
     <string name="error_generic">Сталася помилка</string>
 
@@ -212,7 +212,7 @@
     <string name="detail_marked_episodes_watched">Позначено епізодів як переглянуті: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Позначено епізодів як непереглянуті: %1$d</string>
     <string name="detail_marked_previous_watched">Попередні епізоди позначено як переглянуті: %1$d</string>
-    <string name="playback_unavailable_message">Жодне з налаштованих джерел не може відтворити цей контент. Додайте або увімкніть адон для стримінгу в Налаштування &gt; Адони або перевірте з’єднання з медіасервером.</string>
+    <string name="playback_unavailable_message">Жодне з налаштованих джерел не може відтворити цей контент. Додайте або увімкніть джерело для стримінгу в Налаштування &gt; Адони або перевірте з’єднання з медіасервером.</string>
 
     <string name="detail_btn_play">Дивитися</string>
     <string name="detail_btn_resume">Продовжити</string>
@@ -857,8 +857,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Налаштуйте адони</string>
-    <string name="essential_addon_setup_subtitle">Встановіть один адон для початку стримінгу. Пізніше можна додати ще з розділу Адони.</string>
+    <string name="essential_addon_setup_title">Налаштуйте джерела</string>
+    <string name="essential_addon_setup_subtitle">Додайте одне джерело для початку стримінгу. Пізніше можна додати ще з розділу Адони.</string>
     <string name="essential_addon_show_qr">Показати QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Списки Trakt не знайдено</string>
@@ -919,7 +919,7 @@
 
 
     <string name="stream_no_streams">Потоки не знайдено</string>
-    <string name="stream_no_streams_hint">Спробуйте встановити більше адонів для пошуку потоків</string>
+    <string name="stream_no_streams_hint">Спробуйте додати більше джерел для пошуку потоків</string>
     <string name="stream_finding_source">Пошук джерела потоку</string>
     <string name="stream_filter_all">Всі</string>
     <string name="stream_episode_label">С%1$d Е%2$d</string>
@@ -1103,9 +1103,9 @@
     <string name="search_voice_failed">Помилка розпізнавання голосу. Спробуйте ще раз.</string>
     <string name="search_voice_unavailable">Голосовий пошук недоступний на цьому пристрої.</string>
     <string name="search_no_results_subtitle">Спробуйте пошукати з іншими ключовими словами</string>
-    <string name="search_error_no_catalogs">У встановлених адонах немає каталогів для пошуку</string>
-    <string name="search_no_catalogs_title">Жоден із ваших адонів не підтримує пошук</string>
-    <string name="search_no_catalogs_subtitle">Установіть адон із каталогом пошуку, а потім спробуйте ще раз.</string>
+    <string name="search_error_no_catalogs">Жодне з ваших джерел не підтримує пошук</string>
+    <string name="search_no_catalogs_title">Жодне з ваших джерел не підтримує пошук</string>
+    <string name="search_no_catalogs_subtitle">Додайте джерело з підтримкою пошуку, а потім спробуйте ще раз.</string>
     <string name="search_filter_all">Усі</string>
     <string name="search_filter_movies">Фільми</string>
     <string name="search_filter_series">Серіали</string>
@@ -2038,7 +2038,7 @@
     <string name="exclusion_unsupported_dv">DV профілю 5 не підтримується на цьому телевізорі</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV з HDR10+ показує чорний екран на цьому пристрої</string>
     <string name="exclusion_unsupported_resolution">роздільність вища, ніж показує цей телевізор</string>
-    <string name="fetching_addons_done">Відповіли всі адони: %1$d</string>
+    <string name="fetching_addons_done">Відповіли всі джерела: %1$d</string>
     <plurals name="fetching_addons_waiting">
         <item quantity="one">Пошук… відповіли: %1$d, ще шукає %2$d адон</item>
         <item quantity="few">Пошук… відповіли: %1$d, ще шукають %2$d адони</item>
@@ -2194,7 +2194,7 @@
     <string name="home_row_ready_tonight">Готово на вечір</string>
     <string name="ready_check_title">Перевіряти у фоні, що готово</string>
     <string name="ready_check_sub">Через Wi-Fi або Ethernet запитує доповнення про не більше ніж 6 назв із «Продовжити перегляд» і «Списку для перегляду», про кожну не частіше ніж раз на 12 годин, щоб головна позначала ті, що запустяться одразу.</string>
-    <string name="empty_state_add_addon">Додати адон</string>
+    <string name="empty_state_add_addon">Додати джерело</string>
     <string name="source_group_other">Інша якість</string>
     <string name="source_group_passed_over">Не відтворено автоматично</string>
     <string name="source_options_title">Навчити «Найкращий збіг»</string>

@@ -5,12 +5,12 @@
     <string name="type_unknown">Nežinoma</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Priedų dar nėra</string>
-    <string name="home_empty_no_addons_subtitle">Priedai pateikia filmus ir serialus pagrindiniame ekrane.</string>
-    <string name="home_empty_no_catalog_addons_title">Katalogo priedų dar nėra</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Pagrindiniam ekranui reikia katalogo priedo, kad būtų rodomi pavadinimai.</string>
+    <string name="home_empty_no_addons_title">Šaltinių dar nėra</string>
+    <string name="home_empty_no_addons_subtitle">Šaltiniai pateikia filmus ir serialus pagrindiniame ekrane.</string>
+    <string name="home_empty_no_catalog_addons_title">Šaltinių su katalogais dar nėra</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Pagrindiniam ekranui reikia šaltinio su katalogais, kad būtų rodomi pavadinimai.</string>
     <string name="home_empty_no_catalogs_title">Nėra rodytinų katalogų</string>
-    <string name="home_empty_no_catalogs_subtitle">Jūsų priedai nesiūlo katalogų pagrindiniam ekranui.</string>
+    <string name="home_empty_no_catalogs_subtitle">Jūsų šaltiniai nesiūlo katalogų pagrindiniam ekranui.</string>
     <string name="error_generic">Įvyko klaida</string>
 
     <!-- ErrorState -->
@@ -111,7 +111,7 @@
     <string name="detail_marked_episodes_watched">Serijų pažymėta kaip žiūrėta: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Serijų pažymėta kaip nežiūrėta: %1$d</string>
     <string name="detail_marked_previous_watched">Ankstesnių serijų pažymėta kaip žiūrėta: %1$d</string>
-    <string name="playback_unavailable_message">Niekas iš to, ką nustatėte, negali paleisti šio pavadinimo. Pridėkite arba įjunkite srautinio perdavimo priedą skiltyje Nustatymai &gt; Priedai arba patikrinkite ryšį su medijos serveriu.</string>
+    <string name="playback_unavailable_message">Niekas iš to, ką nustatėte, negali paleisti šio pavadinimo. Pridėkite arba įjunkite srautinio perdavimo šaltinį skiltyje Nustatymai &gt; Priedai arba patikrinkite ryšį su medijos serveriu.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">Leisti</string>
@@ -517,7 +517,7 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">Srautų nerasta</string>
-    <string name="stream_no_streams_hint">Pabandykite įdiegti daugiau priedų srautų paieškai</string>
+    <string name="stream_no_streams_hint">Pabandykite pridėti daugiau šaltinių srautų paieškai</string>
     <string name="stream_finding_source">Ieškoma srauto šaltinio</string>
 
     <!-- PlayerScreen -->
@@ -617,8 +617,8 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="search_voice_mic_permission">Balsinei paieškai reikalingas leidimas naudoti mikrofoną.</string>
     <string name="search_voice_failed">Balsinis atpažinimas nepavyko. Bandykite dar kartą.</string>
     <string name="search_voice_unavailable">Balsinė paieška šiame įrenginyje neprieinama.</string>
-    <string name="search_no_catalogs_title">Nė vienas jūsų priedas negali ieškoti</string>
-    <string name="search_no_catalogs_subtitle">Įdiekite priedą su paieškos katalogu ir bandykite dar kartą.</string>
+    <string name="search_no_catalogs_title">Nė vienas jūsų šaltinis negali ieškoti</string>
+    <string name="search_no_catalogs_subtitle">Pridėkite šaltinį, kuris gali ieškoti, ir bandykite dar kartą.</string>
     <string name="search_filter_all">Visi</string>
     <string name="search_filter_movies">Filmai</string>
     <string name="search_filter_series">Serialai</string>
@@ -841,12 +841,12 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="exclusion_unsupported_dv">Šis televizorius nepalaiko DV 5 profilio</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV su HDR10+ šiame įrenginyje rodo juodą ekraną</string>
     <string name="exclusion_unsupported_resolution">raiška didesnė, nei rodo šis televizorius</string>
-    <string name="fetching_addons_done">Atsakė visi priedai: %1$d</string>
+    <string name="fetching_addons_done">Atsakė visi šaltiniai: %1$d</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Ieškoma… atsakė: %1$d, dar ieško priedų: %2$d</item>
-        <item quantity="few">Ieškoma… atsakė: %1$d, dar ieško priedų: %2$d</item>
-        <item quantity="many">Ieškoma… atsakė: %1$d, dar ieško priedų: %2$d</item>
-        <item quantity="other">Ieškoma… atsakė: %1$d, dar ieško priedų: %2$d</item>
+        <item quantity="one">Ieškoma… atsakė: %1$d, dar ieško šaltinių: %2$d</item>
+        <item quantity="few">Ieškoma… atsakė: %1$d, dar ieško šaltinių: %2$d</item>
+        <item quantity="many">Ieškoma… atsakė: %1$d, dar ieško šaltinių: %2$d</item>
+        <item quantity="other">Ieškoma… atsakė: %1$d, dar ieško šaltinių: %2$d</item>
     </plurals>
     <string name="fetching_best_so_far">Kol kas geriausias</string>
     <string name="fetching_play_now">Leisti dabar</string>
@@ -997,7 +997,7 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="home_row_ready_tonight">Paruošta šiam vakarui</string>
     <string name="ready_check_title">Fone tikrinti, kas paruošta</string>
     <string name="ready_check_sub">Per „Wi-Fi“ ar eternetą paklausia jūsų priedų apie ne daugiau kaip 6 pavadinimus iš „Tęsti žiūrėjimą“ ir žiūrėjimo sąrašo, apie kiekvieną ne dažniau kaip kas 12 valandų, kad pradžios ekranas pažymėtų tuos, kuriuos galima paleisti iškart.</string>
-    <string name="empty_state_add_addon">Pridėti priedą</string>
+    <string name="empty_state_add_addon">Pridėti šaltinį</string>
     <string name="source_group_other">Kita kokybė</string>
     <string name="source_group_passed_over">Nepaleista automatiškai</string>
     <string name="source_options_title">Mokyti Geriausią atitikmenį</string>

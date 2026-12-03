@@ -3,7 +3,7 @@
     <string name="nav_live_tv">TV v živo</string>
     <string name="live_tv_title">TV v živo</string>
     <string name="live_tv_empty_title">Še ni kanalov v živo</string>
-    <string name="live_tv_empty_subtitle">Dodajte dodatek s TV-kanali v živo ali povežite strežnik Jellyfin, Emby ali Plex, ki ima TV v živo.</string>
+    <string name="live_tv_empty_subtitle">Dodajte vir s TV-kanali v živo ali povežite strežnik Jellyfin, Emby ali Plex, ki ima TV v živo.</string>
     <string name="live_tv_open_settings">Odpri nastavitve</string>
     <string name="live_tv_error_title">Kanalov ni bilo mogoče naložiti</string>
     <string name="live_tv_no_channels">Ta vir trenutno nima kanalov.</string>

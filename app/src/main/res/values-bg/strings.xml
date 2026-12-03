@@ -89,12 +89,12 @@
     <string name="web_import_success">Импортирани редове с папки: {count}. Прегледайте и натиснете „Запази промените“, за да ги приложите.</string>
     <string name="web_import_invalid_json">Невалиден JSON</string>
 
-    <string name="home_empty_no_addons_title">Все още няма добавки</string>
-    <string name="home_empty_no_addons_subtitle">Добавките осигуряват филмите и сериалите в Начало.</string>
-    <string name="home_empty_no_catalog_addons_title">Все още няма каталожни добавки</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Начало се нуждае от каталожна добавка, за да показва заглавия.</string>
+    <string name="home_empty_no_addons_title">Все още няма източници</string>
+    <string name="home_empty_no_addons_subtitle">Източниците осигуряват филмите и сериалите в Начало.</string>
+    <string name="home_empty_no_catalog_addons_title">Все още няма източници с каталози</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Начало се нуждае от източник с каталози, за да показва заглавия.</string>
     <string name="home_empty_no_catalogs_title">Няма каталози за показване</string>
-    <string name="home_empty_no_catalogs_subtitle">Вашите добавки не предлагат каталози за Начало.</string>
+    <string name="home_empty_no_catalogs_subtitle">Вашите източници не предлагат каталози за Начало.</string>
     <string name="auth_notice_trakt_logged_out">Излязохте от Trakt. Свържете го отново от Настройки &gt; Проследяване.</string>
     <string name="error_generic">Възникна грешка</string>
 
@@ -207,7 +207,7 @@
     <string name="detail_marked_episodes_watched">Маркирани епизоди като гледани: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Маркирани епизоди като негледани: %1$d</string>
     <string name="detail_marked_previous_watched">Предишни епизоди маркирани като гледани: %1$d</string>
-    <string name="playback_unavailable_message">Нито един от настроените ти източници не може да възпроизведе това заглавие. Добави или включи добавка за стрийминг в Настройки &gt; Добавки или провери връзката с медийния сървър.</string>
+    <string name="playback_unavailable_message">Нито един от настроените ти източници не може да възпроизведе това заглавие. Добави или включи източник за стрийминг в Настройки &gt; Добавки или провери връзката с медийния сървър.</string>
 
     <string name="detail_btn_play">Пусни</string>
     <string name="detail_btn_resume">Продължи</string>
@@ -865,8 +865,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Настрой добавки</string>
-    <string name="essential_addon_setup_subtitle">Инсталирай една добавка, за да започнеш стрийминг. Можеш да добавиш още по-късно от Добавки.</string>
+    <string name="essential_addon_setup_title">Настрой източници</string>
+    <string name="essential_addon_setup_subtitle">Добави един източник, за да започнеш стрийминг. Можеш да добавиш още по-късно от Добавки.</string>
     <string name="essential_addon_show_qr">Покажи QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Не са намерени Trakt списъци</string>
@@ -927,7 +927,7 @@
 
 
     <string name="stream_no_streams">Не са намерени потоци</string>
-    <string name="stream_no_streams_hint">Опитай да инсталираш повече добавки, за да намериш потоци</string>
+    <string name="stream_no_streams_hint">Опитай да добавиш повече източници, за да намериш потоци</string>
     <string name="stream_finding_source">Търсене на източник на поток</string>
     <string name="stream_filter_all">Всички</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
@@ -1111,9 +1111,9 @@
     <string name="search_voice_failed">Разпознаването на глас се провали. Опитай отново.</string>
     <string name="search_voice_unavailable">Гласовото търсене не е налично на това устройство.</string>
     <string name="search_no_results_subtitle">Опитай с различни ключови думи</string>
-    <string name="search_error_no_catalogs">Не са намерени търсими каталози в инсталираните добавки</string>
-    <string name="search_no_catalogs_title">Нито една от добавките ти не може да търси</string>
-    <string name="search_no_catalogs_subtitle">Инсталирай добавка с каталог за търсене, след което опитай отново.</string>
+    <string name="search_error_no_catalogs">Нито един от източниците ти не може да търси</string>
+    <string name="search_no_catalogs_title">Нито един от източниците ти не може да търси</string>
+    <string name="search_no_catalogs_subtitle">Добави източник, който може да търси, след което опитай отново.</string>
     <string name="search_filter_all">Всички</string>
     <string name="search_filter_movies">Филми</string>
     <string name="search_filter_series">Сериали</string>
@@ -2035,10 +2035,10 @@
     <string name="exclusion_unsupported_dv">DV профил 5 не се поддържа на този телевизор</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV с HDR10+ показва черен екран на това устройство</string>
     <string name="exclusion_unsupported_resolution">по-висока резолюция, отколкото този телевизор показва</string>
-    <string name="fetching_addons_done">Всички %1$d добавки отговориха</string>
+    <string name="fetching_addons_done">Всички %1$d източника отговориха</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Търсене… %1$d отговориха, %2$d добавка още търси</item>
-        <item quantity="other">Търсене… %1$d отговориха, %2$d добавки още търсят</item>
+        <item quantity="one">Търсене… %1$d отговориха, %2$d източник още търси</item>
+        <item quantity="other">Търсене… %1$d отговориха, %2$d източника още търсят</item>
     </plurals>
     <string name="fetching_best_so_far">Най-добрият досега</string>
     <string name="fetching_play_now">Пусни сега</string>
@@ -2185,7 +2185,7 @@
     <string name="home_row_ready_tonight">Готово за тази вечер</string>
     <string name="ready_check_title">Проверка във фонов режим кое е готово</string>
     <string name="ready_check_sub">През Wi-Fi или Ethernet пита добавките за до 6 заглавия от „Продължаване на гледането“ и „Списък за гледане“, всяко най-много веднъж на 12 часа, за да отбележи началният екран тези, които тръгват веднага.</string>
-    <string name="empty_state_add_addon">Добавяне на добавка</string>
+    <string name="empty_state_add_addon">Добавяне на източник</string>
     <string name="source_group_other">Друго качество</string>
     <string name="source_group_passed_over">Не се пуска автоматично</string>
     <string name="source_options_title">Научи Най-добро съвпадение</string>

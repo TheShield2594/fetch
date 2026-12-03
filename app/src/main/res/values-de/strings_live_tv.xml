@@ -3,7 +3,7 @@
     <string name="nav_live_tv">Live-TV</string>
     <string name="live_tv_title">Live-TV</string>
     <string name="live_tv_empty_title">Noch keine Live-Kanäle</string>
-    <string name="live_tv_empty_subtitle">Füge ein Add-on mit Live-TV-Kanälen hinzu oder verbinde einen Jellyfin-, Emby- oder Plex-Server mit Live-TV.</string>
+    <string name="live_tv_empty_subtitle">Füge eine Quelle mit Live-TV-Kanälen hinzu oder verbinde einen Jellyfin-, Emby- oder Plex-Server mit Live-TV.</string>
     <string name="live_tv_open_settings">Einstellungen öffnen</string>
     <string name="live_tv_error_title">Die Kanäle konnten nicht geladen werden</string>
     <string name="live_tv_no_channels">Diese Quelle hat gerade keine Kanäle.</string>

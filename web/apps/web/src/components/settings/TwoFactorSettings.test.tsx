@@ -94,3 +94,28 @@ describe("TwoFactorSettings", () => {
     expect(await screen.findByText("Two-factor sign-in is off.")).toBeInTheDocument();
   });
 });
+
+// #1147: the codes are shown once, so leaving before "I've saved them" asks first.
+describe("TwoFactorSettings, leaving the recovery codes", () => {
+  it("asks before the tab closes while the codes are up, and stops once they're saved", async () => {
+    vi.mocked(api.getTotpStatus).mockResolvedValue({ enabled: true, enabledAt: "2026-01-01T00:00:00Z", recoveryCodesLeft: 10 });
+    const user = userEvent.setup();
+    render(<TwoFactorSettings username="owner" onChanged={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: /new recovery codes/i }));
+    await user.type(screen.getByLabelText("Current password"), "owner-password");
+    await user.type(screen.getByLabelText("Code from the app"), "123456");
+    await user.click(screen.getByRole("button", { name: /make new codes/i }));
+    await screen.findByRole("list", { name: "Recovery codes" });
+
+    const unload = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: /i've saved them/i }));
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Recovery codes" })).toBeNull());
+    expect(unload()).toBe(false);
+  });
+});

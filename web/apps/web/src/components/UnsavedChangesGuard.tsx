@@ -13,8 +13,11 @@ import { useScrollLock } from "../hooks/useScrollLock";
  *
  * A link to the same page with only a `#hash` (the skip link) isn't leaving,
  * and doesn't ask.
+ *
+ * `copy` words the question for something other than an edit: recovery codes
+ * shown once, say (#1147).
  */
-export function UnsavedChangesGuard({ when }: { when: boolean }) {
+export function UnsavedChangesGuard({ when, copy }: { when: boolean; copy?: LeaveCopy | undefined }) {
   useEffect(() => {
     if (!when) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -27,10 +30,20 @@ export function UnsavedChangesGuard({ when }: { when: boolean }) {
   }, [when]);
 
   // A form rendered outside a router (a test) still gets the tab-close prompt.
-  return useInRouterContext() ? <RouteBlocker when={when} /> : null;
+  return useInRouterContext() ? <RouteBlocker when={when} copy={copy} /> : null;
 }
 
-function RouteBlocker({ when }: { when: boolean }) {
+/** What the "leave?" dialog says, and its two buttons. */
+export type LeaveCopy = { title: string; message: string; keepLabel: string; leaveLabel: string };
+
+const DISCARD_COPY: LeaveCopy = {
+  title: "Discard changes?",
+  message: "You have changes here that aren't saved. Leave and they're lost.",
+  keepLabel: "Keep editing",
+  leaveLabel: "Discard changes",
+};
+
+function RouteBlocker({ when, copy }: { when: boolean; copy: LeaveCopy | undefined }) {
   const { navigator } = useContext(UNSAFE_NavigationContext);
   const location = useLocation();
   /** The navigation waiting on an answer. */
@@ -52,6 +65,7 @@ function RouteBlocker({ when }: { when: boolean }) {
   if (!pending) return null;
   return (
     <DiscardChangesDialog
+      copy={copy}
       onDiscard={() => {
         setPending(null);
         pending();
@@ -65,7 +79,15 @@ function RouteBlocker({ when }: { when: boolean }) {
  * "Discard changes?", over the page (and over a sheet: the profile sheet asks
  * with it too). Keep editing is the safe choice and has the focus.
  */
-export function DiscardChangesDialog({ onDiscard, onKeep }: { onDiscard: () => void; onKeep: () => void }) {
+export function DiscardChangesDialog({
+  onDiscard,
+  onKeep,
+  copy = DISCARD_COPY,
+}: {
+  onDiscard: () => void;
+  onKeep: () => void;
+  copy?: LeaveCopy | undefined;
+}) {
   const titleId = useId();
   const messageId = useId();
   const dialogRef = useFocusTrap<HTMLDivElement>();
@@ -92,18 +114,18 @@ export function DiscardChangesDialog({ onDiscard, onKeep }: { onDiscard: () => v
         style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
       >
         <h2 id={titleId} className="text-base font-semibold" style={{ color: "var(--text)" }}>
-          Discard changes?
+          {copy.title}
         </h2>
         <p id={messageId} className="text-sm" style={{ color: "var(--text-dim)" }}>
-          You have changes here that aren&apos;t saved. Leave and they&apos;re lost.
+          {copy.message}
         </p>
         <div className="flex flex-wrap justify-end gap-2">
           {/* First, so the focus trap lands on the choice that loses nothing. */}
           <button type="button" onClick={onKeep} data-autofocus className="btn-secondary btn-sm">
-            Keep editing
+            {copy.keepLabel}
           </button>
           <button type="button" onClick={onDiscard} className="btn-danger btn-sm">
-            Discard changes
+            {copy.leaveLabel}
           </button>
         </div>
       </div>

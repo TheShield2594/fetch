@@ -6,6 +6,7 @@ import { api, ApiError, type SecondFactor, type TotpStatus } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { encodeQr, qrSvgPath } from "../../utils/qrCode";
 import { ConfirmReview } from "../ConfirmReview";
+import { type LeaveCopy, UnsavedChangesGuard } from "../UnsavedChangesGuard";
 import { FIELD_LABEL_CLASS, PASSWORD_INPUT_CLASS, PasswordField } from "../PasswordField";
 import { copyText } from "../../utils/copyText";
 
@@ -68,7 +69,18 @@ function CodeField({
   );
 }
 
-/** The recovery codes, shown once, with ways to keep them. */
+const LEAVE_CODES_COPY: LeaveCopy = {
+  title: "Leave without your recovery codes?",
+  message: "They won't be shown again. Without them, losing your phone locks you out of the website.",
+  keepLabel: "Stay and save them",
+  leaveLabel: "Leave anyway",
+};
+
+/**
+ * The recovery codes, shown once, with ways to keep them. Until "I've saved
+ * them", leaving for another section or page asks first, and closing the tab
+ * gets the browser's own question: they used to vanish without a word (#1147).
+ */
 function RecoveryCodes({ codes, username, onDone }: { codes: string[]; username: string | null; onDone: () => void }) {
   const [copied, setCopied] = useTransientFlag();
   const [copyError, setCopyError] = useTransientFlag(3000);
@@ -88,6 +100,7 @@ function RecoveryCodes({ codes, username, onDone }: { codes: string[]; username:
 
   return (
     <div className="space-y-3 rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+      <UnsavedChangesGuard when copy={LEAVE_CODES_COPY} />
       <p className="text-sm font-medium" style={{ color: "var(--text)" }}>Save your recovery codes</p>
       <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
         If you lose your phone, each of these signs you in once in place of a code. They won&apos;t be shown again:

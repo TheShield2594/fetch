@@ -276,12 +276,35 @@ jobs:
           done
           exit $status
 
-      - name: Upload scan results
-        if: ${{ always() && hashFiles('trivy/*.sarif') != '' }}
+      # One upload per image: code scanning refuses several SARIF runs under one
+      # category, and each image's report is a run of its own.
+      - name: Upload API scan results
+        if: ${{ always() && hashFiles('trivy/api.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@1fc58d04a4d4374f921bdac573c3811c240f9c26 # v4.39.2
         with:
-          sarif_file: trivy
-          category: trivy-images
+          sarif_file: trivy/api.sarif
+          category: trivy-api
+
+      - name: Upload Migrate scan results
+        if: ${{ always() && hashFiles('trivy/migrate.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@1fc58d04a4d4374f921bdac573c3811c240f9c26 # v4.39.2
+        with:
+          sarif_file: trivy/migrate.sarif
+          category: trivy-migrate
+
+      - name: Upload Addon scan results
+        if: ${{ always() && hashFiles('trivy/addon.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@1fc58d04a4d4374f921bdac573c3811c240f9c26 # v4.39.2
+        with:
+          sarif_file: trivy/addon.sarif
+          category: trivy-addon
+
+      - name: Upload Web scan results
+        if: ${{ always() && hashFiles('trivy/web.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@1fc58d04a4d4374f921bdac573c3811c240f9c26 # v4.39.2
+        with:
+          sarif_file: trivy/web.sarif
+          category: trivy-web
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4

@@ -26,6 +26,7 @@ import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
 import { allFresh, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { endCheckinOrToast } from "../utils/checkout";
+import { useCheckoutBusy } from "../hooks/useCheckoutBusy";
 import { useListMembership } from "../hooks/useListMembership";
 import { SectionHeader } from "../components/SectionHeader";
 import { SectionError } from "../components/SectionError";
@@ -149,6 +150,7 @@ export function DiscoverPage() {
   const [nowPlaying, setNowPlaying] = useCachedState<ScrobbleSession[]>(NOW_PLAYING_CACHE_KEY, []);
 
   const { showToast } = useToast();
+  const checkoutBusy = useCheckoutBusy();
   const listMembership = useListMembership(showToast);
   const { setMembership, isPending } = listMembership;
 
@@ -579,13 +581,15 @@ export function DiscoverPage() {
     );
   }
 
-  const handleCheckout = async (logWatch: boolean): Promise<void> => {
-    const name = activeCheckin?.name ?? "this title";
-    const ended = await endCheckinOrToast(() => api.endCheckin(logWatch), logWatch, name, showToast, () => void handleCheckout(logWatch));
-    if (!ended) return;
-    setActiveCheckin(null);
-    if (logWatch) void load();
-  };
+  // The buttons and the failure toast's Retry share one guard (#1107).
+  const handleCheckout = (logWatch: boolean): Promise<void> =>
+    checkoutBusy.guard(logWatch, async () => {
+      const name = activeCheckin?.name ?? "this title";
+      const ended = await endCheckinOrToast(() => api.endCheckin(logWatch), logWatch, name, showToast, () => void handleCheckout(logWatch));
+      if (!ended) return;
+      setActiveCheckin(null);
+      if (logWatch) void load();
+    });
 
   const setOnWatchlist = (id: string, member: boolean) =>
     setAdded((prev) => {
@@ -746,7 +750,7 @@ export function DiscoverPage() {
 
       {/* ── Yours, briefly: what's playing now. Where you left off is the
           Shelf's Up next, and only the Shelf's. ── */}
-      {activeCheckin && <NowWatchingHero checkin={activeCheckin} onCheckout={handleCheckout} />}
+      {activeCheckin && <NowWatchingHero checkin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} busy={checkoutBusy.busy} />}
       <NowPlayingList sessions={nowPlaying} />
 
       {/* ── Rails, each with its reason ── */}

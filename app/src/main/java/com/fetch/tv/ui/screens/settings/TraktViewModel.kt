@@ -174,11 +174,21 @@ class TraktViewModel @Inject constructor(
      */
     private suspend fun renewExpiredCode(): Boolean {
         if (!signInDialogVisible || autoCodeRenewals >= MAX_AUTO_CODE_RENEWALS) return false
+        // A Connect pressed in the dialog is already fetching a code: let it, rather than clearing
+        // the flow it is about to save.
+        if (connectJob?.isActive == true) return true
         autoCodeRenewals++
-        // Cleared first: startDeviceAuth reuses a stored code it still thinks is good, and the
-        // device clock can disagree with Trakt's about when this one ran out.
-        traktAuthDataStore.clearDeviceFlow()
-        val result = traktAuthService.startDeviceAuth()
+        // Held as loading while it runs, so Connect in the dialog can't start a second request
+        // whose code a failed renewal would then clear.
+        _uiState.update { it.copy(isLoading = true) }
+        val result = try {
+            // Cleared first: startDeviceAuth reuses a stored code it still thinks is good, and the
+            // device clock can disagree with Trakt's about when this one ran out.
+            traktAuthDataStore.clearDeviceFlow()
+            traktAuthService.startDeviceAuth()
+        } finally {
+            _uiState.update { it.copy(isLoading = false) }
+        }
         if (result.isFailure) return false
         _uiState.update {
             it.copy(

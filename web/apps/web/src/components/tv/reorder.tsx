@@ -260,7 +260,16 @@ export function useDragReorder(
     },
   });
 
-  return { rowProps, dragIndex, dragOverIndex, grabbedIndex: grabbed?.index ?? null };
+  /**
+   * Drops any drag or keyboard pick-up without moving anything: for when the rows under it
+   * changed (a refresh took one away), so the indices it holds no longer name the row it took.
+   */
+  const cancel = () => {
+    endPointerDrag();
+    setGrabbed(null);
+  };
+
+  return { rowProps, dragIndex, dragOverIndex, grabbedIndex: grabbed?.index ?? null, cancel };
 }
 
 const iconButton =

@@ -1,34 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 /**
  * Which check-out is in flight: `true` for "Finished" (log the watch), `false`
- * for checking out without logging, `null` for neither. While one runs both
- * buttons are disabled, so a second press can't send the request twice
- * (#1107).
+ * for checking out without logging, `null` for neither (#1107).
+ *
+ * Owned by the page or panel that ends the check-in, not by its buttons, so a
+ * Retry from the failure toast goes through the same guard: while one
+ * check-out runs, a press of either button or another Retry does nothing,
+ * and the buttons show which one is working.
  */
-export function useCheckoutBusy(onCheckout: (logWatch: boolean) => Promise<void>) {
+export function useCheckoutBusy() {
   const [busy, setBusy] = useState<boolean | null>(null);
   const inFlight = useRef(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
+  const guard = useCallback(async (logWatch: boolean, run: () => Promise<void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(logWatch);
+    try {
+      await run();
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
   }, []);
-  const run = useCallback(
-    async (logWatch: boolean) => {
-      if (inFlight.current) return;
-      inFlight.current = true;
-      setBusy(logWatch);
-      try {
-        await onCheckout(logWatch);
-      } finally {
-        inFlight.current = false;
-        if (mounted.current) setBusy(null);
-      }
-    },
-    [onCheckout],
-  );
-  return { busy, run };
+  return { busy, guard };
 }

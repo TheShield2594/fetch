@@ -2171,11 +2171,13 @@ body {
    `.overlay-panel`: without it here, a phone's new snapshot was taken while
    the panel was still below the screen (`translateY(100%)`), so the poster
    morphed toward the wrong rectangle. Only entrances: a panel closing keeps
-   its exit. */
+   its exit. `data-vt-entered` (utils/viewTransition.ts) keeps it off once the
+   transition settles and the root's class goes, so it doesn't start then. */
 html.vt-title-open .overlay-fade:not(.overlay-exit),
 html.vt-title-open .overlay-dialog:not(.overlay-exit),
 html.vt-title-open .overlay-sheet:not(.overlay-exit),
-html.vt-title-open .overlay-panel:not(.overlay-exit) {
+html.vt-title-open .overlay-panel:not(.overlay-exit),
+[data-vt-entered]:not(.overlay-exit) {
   animation: none;
 }
 

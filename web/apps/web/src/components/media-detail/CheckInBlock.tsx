@@ -1,6 +1,5 @@
 import { Loader2 } from "lucide-react";
 import type { CheckIn } from "../../api";
-import { useCheckoutBusy } from "../../hooks/useCheckoutBusy";
 
 /**
  * "Watching now", while a check-in on this title is open: what is playing, and
@@ -13,12 +12,14 @@ import { useCheckoutBusy } from "../../hooks/useCheckoutBusy";
 export function CheckInBlock({
   activeCheckin,
   onCheckout,
+  busy = null,
 }: {
   activeCheckin: CheckIn | null;
-  /** Resolves once the check-out has finished, failed or not; the caller reports failures. */
-  onCheckout: (logWatch: boolean) => Promise<void>;
+  /** The caller guards it against a second press and reports failures. */
+  onCheckout: (logWatch: boolean) => void;
+  /** The check-out in flight, from the caller's useCheckoutBusy: `true` logging, `false` not, `null` none. */
+  busy?: boolean | null;
 }) {
-  const { busy, run } = useCheckoutBusy(onCheckout);
   if (!activeCheckin) return null;
 
   return (
@@ -36,7 +37,7 @@ export function CheckInBlock({
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => void run(false)}
+          onClick={() => onCheckout(false)}
           disabled={busy !== null}
           aria-busy={busy === false}
           className="btn-secondary btn-sm flex-1"
@@ -46,7 +47,7 @@ export function CheckInBlock({
         </button>
         <button
           type="button"
-          onClick={() => void run(true)}
+          onClick={() => onCheckout(true)}
           disabled={busy !== null}
           aria-busy={busy === true}
           className="btn-primary btn-sm flex-1"

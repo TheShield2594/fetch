@@ -798,11 +798,22 @@ function ListView({
   // ─── Reorder ───
 
   // Only the first rows of a long draft are rendered; End and positions count them all.
-  const { rowProps, dragIndex, dragOverIndex, grabbedIndex } = useDragReorder(
+  const { rowProps, dragIndex, dragOverIndex, grabbedIndex, cancel: cancelGesture } = useDragReorder(
     (from, to) => setDraft((current) => (current ? moveItem(current, from, to) : current)),
     // Held while the order saves: a move then would be dropped when the save puts its draft in.
     { disabled: savingOrder, itemCount: draft?.length }
   );
+  // Which titles the arrangement holds, whatever their order. When a refresh changes that
+  // (#996), a drag or keyboard pick-up under way holds indices into rows that have moved, so
+  // it is dropped rather than left to move the wrong title.
+  const draftMembers = useMemo(() => (draft ? draft.map(itemKey).sort().join("\n") : null), [draft]);
+  const previousMembers = useRef(draftMembers);
+  useEffect(() => {
+    const before = previousMembers.current;
+    previousMembers.current = draftMembers;
+    if (before !== null && draftMembers !== null && before !== draftMembers) cancelGesture();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cancelGesture only touches the hook's own state
+  }, [draftMembers]);
   // A row picked up from the keyboard stays rendered wherever it goes (End can send it past the
   // rendered rows), and after it is put down, so its grip keeps focus. The limit is raised during
   // render, so the row is never left out of a committed render.
@@ -849,8 +860,14 @@ function ListView({
         // another device): read the list as it is now and carry the
         // arrangement over to it, still arranging, so Save can go again
         // rather than the arrangement being lost (#996).
+        // The one items request, as loadItems keeps it: an older quiet load
+        // landing after this would otherwise put a removed title back.
+        itemsRequestRef.current?.abort();
+        const controller = new AbortController();
+        itemsRequestRef.current = controller;
         try {
-          const { items: fresh } = await api.getListItems(list.id);
+          const { items: fresh } = await api.getListItems(list.id, controller.signal);
+          if (controller.signal.aborted) return;
           setItems(fresh);
           setDraft(rebaseDraft(draft, fresh));
           showToast(
@@ -858,6 +875,7 @@ function ListView({
             "error"
           );
         } catch {
+          if (controller.signal.aborted) return;
           setDraft(null);
           void loadItems({ quiet: true });
           showToast("This list changed elsewhere, so the order wasn't saved. Arrange it again.", "error");

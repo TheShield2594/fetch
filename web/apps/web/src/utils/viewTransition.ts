@@ -61,6 +61,24 @@ function waitFor(ready: () => boolean, { afterChange = false } = {}): Promise<vo
 
 let running = false;
 
+/** Overlays that already arrived through the morph carry this, so their own entrance never plays. */
+export const ENTERED_ATTR = "data-vt-entered";
+const OVERLAY_ENTRANCES = ".overlay-fade, .overlay-dialog, .overlay-sheet, .overlay-panel";
+
+/**
+ * Marks the overlays the morph brought in. `html.vt-title-open` holds their
+ * entrance off while the transition runs, but it goes when the transition
+ * settles, and an animation set again then starts again: on a phone the panel
+ * would slide up from below the screen after the poster had already landed.
+ * A marked overlay keeps it off for as long as it is mounted; React leaves an
+ * attribute it never set alone, and the next open is a new element.
+ */
+function markEntered(): void {
+  document.querySelectorAll(OVERLAY_ENTRANCES).forEach((element) => {
+    if (!element.classList.contains("overlay-exit")) element.setAttribute(ENTERED_ATTR, "");
+  });
+}
+
 function reducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -93,6 +111,7 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
       // flush. The source gives its name up before that snapshot: two elements
       // named alike would abort the whole transition.
       await waitForTarget();
+      markEntered();
       source.style.removeProperty("view-transition-name");
     });
     const done = () => {

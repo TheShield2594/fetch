@@ -46,7 +46,9 @@ describe("SharedListPage", () => {
 
     render(<SharedListPage listId={ID} shareKey={KEY} />);
 
-    expect(await screen.findByText(/^Showing the first 1 of 1[,.\u202f\u00a0]?500 titles$/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(`Showing the first ${(1).toLocaleString()} of ${(1500).toLocaleString()} titles`)
+    ).toBeInTheDocument();
   });
 
   it("says so when the link no longer works", async () => {

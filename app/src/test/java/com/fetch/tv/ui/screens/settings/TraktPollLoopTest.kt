@@ -119,16 +119,26 @@ class TraktPollLoopTest {
         assertFalse(vm.uiState.value.isPolling)
     }
 
+    /** Renewal as the real store does it: the expired flow cleared, then the new code saved. */
     private fun newCodes() {
-        coEvery { authService.startDeviceAuth() } returns Result.success(
-            TraktDeviceCodeResponseDto(
+        coEvery { authStore.clearDeviceFlow() } answers { authState.value = TraktAuthState() }
+        coEvery { authService.startDeviceAuth() } answers {
+            authState.value = TraktAuthState(
                 deviceCode = "device-2",
                 userCode = "EFGH",
-                verificationUrl = "https://trakt.tv/activate",
-                expiresIn = 600,
-                interval = 5
+                pollInterval = 5,
+                expiresAt = System.currentTimeMillis() + 600_000L
             )
-        )
+            Result.success(
+                TraktDeviceCodeResponseDto(
+                    deviceCode = "device-2",
+                    userCode = "EFGH",
+                    verificationUrl = "https://trakt.tv/activate",
+                    expiresIn = 600,
+                    interval = 5
+                )
+            )
+        }
     }
 
     @Test
@@ -144,7 +154,26 @@ class TraktPollLoopTest {
         coVerify(exactly = 1) { authService.startDeviceAuth() }
         coVerify(exactly = 2) { authService.pollDeviceToken() }
         assertNull(vm.uiState.value.errorMessage)
+        // The dialog shows the replacement, and the poll after renewal read the renewed flow.
+        assertEquals("EFGH", vm.uiState.value.deviceUserCode)
+        assertEquals("device-2", authState.value.deviceCode)
         coVerify(exactly = 1) { progress.refreshNow() }
+    }
+
+    @Test
+    fun `a code past its stored expiry is replaced while the dialog is open`() = runTest(mainDispatcher.dispatcher) {
+        newCodes()
+        authState.value = awaiting.copy(expiresAt = System.currentTimeMillis() - 1_000L)
+        polls(TraktTokenPollResult.Approved("viewer"))
+
+        val vm = viewModel()
+        vm.onSignInDialogVisible(true)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { authService.startDeviceAuth() }
+        coVerify(exactly = 1) { authService.pollDeviceToken() }
+        assertNull(vm.uiState.value.errorMessage)
+        assertEquals("EFGH", vm.uiState.value.deviceUserCode)
     }
 
     @Test

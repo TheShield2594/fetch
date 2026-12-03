@@ -2,9 +2,8 @@ import { userMessage } from "../../utils/userMessage";
 import { useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api, type ExportPayload, type ExternalImportFormat } from "../../api";
-import { useAccount } from "../../hooks/useAccount";
 import { useProfile } from "../../hooks/useProfile";
-import { Check, AlertCircle, Download, Eraser, RefreshCw, Upload } from "lucide-react";
+import { Check, AlertCircle, Download, Eraser, Upload } from "lucide-react";
 import { SelectField } from "../SelectField";
 import { ConfirmReview } from "../ConfirmReview";
 import { downloadProfileExport } from "../../utils/exportDownload";
@@ -155,15 +154,10 @@ export function previewHistoryCsv(text: string): { rows: number } | { error: str
 }
 
 export function DataSettings() {
-  // Re-fetching every title's metadata is install-wide, and the server only
-  // lets the admin do it. Export and import are per profile, for everyone.
-  const { isAdmin } = useAccount();
+  // Export and import are this profile's, for everyone. Re-fetching every
+  // title's metadata is the server's, and lives in Sync status (#1164).
   const { profile } = useProfile();
   const profileName = profile?.name ?? "this profile";
-  const [syncing, setSyncing] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -183,25 +177,6 @@ export function DataSettings() {
   const jsonFileInputRef = useRef<HTMLInputElement>(null);
   const csvFileInputRef = useRef<HTMLInputElement>(null);
   const externalFileInputRef = useRef<HTMLInputElement>(null);
-
-  const [confirmingSync, setConfirmingSync] = useState(false);
-  const refreshAll = async () => {
-    setSyncing(true);
-    setResult(null);
-    setError(null);
-    try {
-      const res = await api.refreshAllMetadata();
-      setResult(
-        res.processed === undefined
-          ? `Refreshed ${res.refreshed} of ${res.total} items` // older API: total is the batch size
-          : `Refreshed ${res.refreshed} of the ${res.processed} stalest items (${res.total} in library)`
-      );
-    } catch (err) {
-      setError(userMessage(err, "Metadata sync failed"));
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const handleExport = async () => {
     setExporting(true);
@@ -367,41 +342,7 @@ export function DataSettings() {
 
   return (
     <div className="space-y-6">
-      {isAdmin && (
       <div className="space-y-4">
-        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>Re-fetch metadata (posters, descriptions, etc.) for all tracked items from TMDB.</p>
-        {/* Secondary and asked first: a long job against the TMDB quota, not
-            something to start by brushing a button. */}
-        {confirmingSync ? (
-          <ConfirmReview
-            label="Sync all metadata"
-            message={<>Re-fetch posters and details for the stalest titles in the library? It can take a few minutes and uses TMDB requests. Nothing you have logged changes.</>}
-            confirmLabel="Sync now"
-            tone="primary"
-            icon={<RefreshCw size={14} />}
-            onConfirm={() => { setConfirmingSync(false); void refreshAll(); }}
-            onCancel={() => setConfirmingSync(false)}
-            className="space-y-3 rounded-xl border p-3"
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmingSync(true)}
-            disabled={syncing}
-            className="btn-secondary"
-          >
-            {syncing ? <><DotSpinner size={16} /> Syncing…</> : "Sync all metadata"}
-          </button>
-        )}
-        {result && <p className="flex items-center gap-2 text-sm text-success"><Check size={16} /> {result}</p>}
-        {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
-      </div>
-      )}
-
-      <div
-        className={isAdmin ? "space-y-4 pt-5" : "space-y-4"}
-        style={isAdmin ? { borderTop: "1px solid var(--border)" } : undefined}
-      >
         <div>
           <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Export {profileName}</p>
           <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>

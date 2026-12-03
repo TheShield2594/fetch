@@ -260,7 +260,7 @@ describe("deleting the account", () => {
     await user.type(within(review).getByLabelText("Your password"), "friend-password");
     await user.click(confirm);
 
-    await waitFor(() => expect(api.deleteMyAccount).toHaveBeenCalledWith("friend-password"));
+    await waitFor(() => expect(api.deleteMyAccount).toHaveBeenCalledWith("friend-password", undefined));
     await waitFor(() => expect(unauthorized).toHaveBeenCalled());
     window.removeEventListener("fetch:unauthorized", unauthorized);
   });

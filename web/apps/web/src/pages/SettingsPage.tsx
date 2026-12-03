@@ -1,6 +1,6 @@
-import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Link as RouterLink, Navigate, useSearchParams } from "react-router";
-import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, Webhook, ListChecks, Server, Palette, KeyRound, CalendarPlus, LogIn } from "lucide-react";
+import { type ReactNode, useContext, useEffect, useMemo, useRef } from "react";
+import { Link as RouterLink, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, ListChecks, Server, Palette, KeyRound, CalendarPlus, LogIn } from "lucide-react";
 import { healthDotClass, healthSummary, type SectionHealth } from "../components/settings/health";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -20,8 +20,6 @@ import { AddonSettings } from "../components/settings/AddonSettings";
 import { MdbListSettings, SimklSettings } from "../components/settings/TrackerSignInSettings";
 import { MdbListRatingsSettings } from "../components/settings/MdbListRatingsSettings";
 import { AiSettings } from "../components/settings/AiSettings";
-import { ExtrasSettings } from "../components/settings/ExtrasSettings";
-import { useExtrasEnabled } from "../hooks/useExtras";
 import { DataSettings } from "../components/settings/DataSettings";
 import { PreferencesSettings } from "../components/settings/PreferencesSettings";
 import { PushSettings } from "../components/settings/PushSettings";
@@ -29,98 +27,31 @@ import { NotificationChannelsSettings } from "../components/settings/Notificatio
 import { ProfileSettings } from "../components/settings/ProfileSettings";
 import { AppearanceSettings } from "../components/settings/AppearanceSettings";
 import { JobStatusSettings } from "../components/settings/JobStatusSettings";
+import { MetadataSyncSettings } from "../components/settings/MetadataSyncSettings";
 import { PAGE_TITLE, SECTION_TITLE } from "../components/typography";
 import { PageFrame } from "../components/PageFrame";
 import { ProfileContext } from "../hooks/useProfile";
+import {
+  FRIEND_GROUP_ORDER,
+  SECTION_ALIASES,
+  SETTINGS_GROUPS,
+  SETTINGS_INDEX,
+  matchedSettings,
+  matchesSearch,
+  scopeLabel,
+  settingsHref,
+  type SettingsIndexEntry,
+} from "./settingsIndex";
+
+export { SETTINGS_GROUPS, matchesSearch, scopeLabel };
+export type { SettingsGroup, SettingsScope } from "./settingsIndex";
 
 declare const __APP_VERSION__: string;
 const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "unknown";
 
-/**
- * Where a section sits. Grouped by what a reader is there to do rather than by
- * the old Preferences / Integrations & Data / TV tabs, which put an account's
- * password, the TV pairing list and the AI switch side by side under
- * "Preferences".
- */
-export type SettingsGroup = "sources" | "metadata" | "profile" | "account" | "server" | "about";
-
-export const SETTINGS_GROUPS: { id: SettingsGroup; label: string }[] = [
-  { id: "sources", label: "Connected apps" },
-  { id: "metadata", label: "Metadata" },
-  // The last three are named by whose they are: the reader's profile, the
-  // account its profiles share, and the server every account shares.
-  { id: "profile", label: "This profile" },
-  { id: "account", label: "Your account" },
-  { id: "server", label: "This server (admin)" },
-  { id: "about", label: "About" },
-];
-
-/**
- * Whose a setting is. Settings used to mix all four without saying so: Trakt is
- * signed in per profile, the region is the account's, the metadata language
- * the server's, and AI recommendations' switch this browser's.
- */
-export type SettingsScope = "profile" | "account" | "server" | "browser";
-
-/** The groups in the order a friend meets them: theirs first. */
-const FRIEND_GROUP_ORDER: SettingsGroup[] = ["profile", "account", "sources", "metadata", "server", "about"];
-
-/** The scope in words, as the section's header says it. */
-export function scopeLabel(scope: SettingsScope, profileName?: string | undefined): string {
-  switch (scope) {
-    case "profile":
-      return profileName ? `This profile (${profileName})` : "This profile";
-    case "account":
-      return "Your account: every profile";
-    case "server":
-      return "This server: every account";
-    case "browser":
-      return "This browser only";
-  }
-}
-
-export type SettingsSection = {
-  /** Also the section's address: `/settings?section=<id>`. */
-  id: string;
-  group: SettingsGroup;
-  /** The service's name and nothing else, where the section is a service. */
-  title: string;
-  /**
-   * What the service is, in a line, for a name that doesn't say it: "OMDb"
-   * means nothing until you are told it is where the review scores come from.
-   */
-  what?: string;
-  /**
-   * The section draws its own connected/not-connected line, so its header
-   * doesn't repeat it (Trakt said "Connected" twice).
-   */
-  ownsStatus?: true;
+export type SettingsSection = SettingsIndexEntry & {
   icon: ReactNode;
-  /** Extra terms the section should be findable by; the title is always searched. */
-  keywords: string;
-  /** Whose it is; absent for About, which is nobody's. */
-  scope?: SettingsScope;
-  /** A line under the scope, where one section holds settings of more than one. */
-  scopeNote?: string;
   content: ReactNode;
-  /**
-   * A tile on the status board: something history, artwork or ratings come
-   * from, whose state is worth reading without opening it.
-   */
-  source?: true;
-  /**
-   * Install-wide settings every account shares, which only the admin may
-   * change (the server refuses anyone else). Hidden from other accounts.
-   */
-  adminOnly?: true;
-  /** Shown only with AI recommendations turned on (see hooks/useExtras.ts). */
-  extra?: true;
-  /**
-   * Plumbing a friend rarely needs (webhooks, tokens, the Stremio addon):
-   * left out of the section list for anyone but the admin, while still
-   * found by searching Settings and still opened by a link to it.
-   */
-  advanced?: true;
 };
 
 /**
@@ -142,152 +73,38 @@ function AboutSection() {
   );
 }
 
-export const SETTINGS_SECTIONS: SettingsSection[] = [
-  // Where history comes from. They lead because they are what the page is
-  // usually opened to check: everything after is configuration, and these are
-  // the ones that can quietly stop working.
-  {
-    id: "trakt",
-    ownsStatus: true,
-    what: "Keeps your watch history, ratings and lists in step with your Trakt account.",
-    group: "sources",
-    scope: "profile",
-    source: true,
-    title: "Trakt",
-    icon: <Link size={20} />,
-    keywords: "scrobble import watchlist history oauth sync",
-    content: <TraktSettings />,
-  },
-  {
-    id: "simkl",
-    what: "Keeps your watch history and watchlist in step with your Simkl account.",
-    group: "sources",
-    scope: "profile",
-    source: true,
-    title: "Simkl",
+/** One section made of two parts, each under its own heading. */
+function TwoParts({ first, title, second }: { first: ReactNode; title: string; second: ReactNode }) {
+  return (
+    <div className="space-y-6">
+      {first}
+      <div className="space-y-4 border-t pt-6" style={{ borderColor: "var(--border)" }}>
+        <h3 className="text-sm font-semibold" style={{ color: "var(--text)" }}>{title}</h3>
+        {second}
+      </div>
+    </div>
+  );
+}
+
+/** Each section's icon and form, by its id in the index. */
+const SECTION_PARTS: Record<string, { icon: ReactNode; content: ReactNode }> = {
+  trakt: { icon: <Link size={20} />, content: <TraktSettings /> },
+  simkl: { icon: <ListChecks size={20} />, content: <SimklSettings /> },
+  mdblist: {
     icon: <ListChecks size={20} />,
-    keywords: "simkl tracker scrobble watched history plan to watch watchlist anime sign in code",
-    content: <SimklSettings />,
+    content: <TwoParts first={<MdbListSettings />} title="Ratings" second={<MdbListRatingsSettings />} />,
   },
-  {
-    id: "mdblist",
-    what: "Keeps your watch history and watchlist in step with your MDBList account.",
-    group: "sources",
-    scope: "profile",
-    source: true,
-    title: "MDBList",
-    icon: <ListChecks size={20} />,
-    keywords: "mdblist tracker scrobble watched history watchlist sign in code",
-    content: <MdbListSettings />,
-  },
-  {
-    id: "media-servers",
-    what: "Logs what you watch on Plex, Jellyfin or Emby here.",
-    group: "sources",
-    scope: "profile",
-    source: true,
-    title: "Media servers",
+  "media-servers": {
     icon: <Server size={20} />,
-    keywords: "plex jellyfin emby media server sign in link code watched progress resume library",
-    content: <MediaServersSettings />,
+    content: <TwoParts first={<MediaServersSettings />} title="Webhooks" second={<WebhookSettings />} />,
   },
-  {
-    id: "media-server-webhooks",
-    what: "Lets a media server tell Fetch the moment something is watched.",
-    advanced: true,
-    group: "sources",
-    scope: "account",
-    source: true,
-    title: "Webhooks",
-    icon: <Webhook size={20} />,
-    keywords: "plex jellyfin emby webhook media server scrobble watched link key",
-    content: <WebhookSettings />,
-  },
-  // What titles look like once they arrive.
-  {
-    id: "preferences",
-    group: "metadata",
-    scope: "account",
-    scopeNote: "Region and spoiler protection are your account's. The metadata language is the server's, and only the admin changes it.",
-    title: "Language & region",
-    icon: <Globe size={20} />,
-    keywords: "language locale translation streaming region country spoiler protection tmdb metadata",
-    content: <PreferencesSettings />,
-  },
-  {
-    id: "tmdb",
-    what: "The Movie Database: where posters, descriptions and cast come from.",
-    adminOnly: true,
-    group: "metadata",
-    scope: "server",
-    source: true,
-    title: "TMDB",
-    icon: <Film size={20} />,
-    keywords: "the movie database api key posters metadata artwork cast",
-    content: <TmdbSettings />,
-  },
-  {
-    id: "omdb",
-    what: "Adds IMDb, Rotten Tomatoes and Metacritic scores to titles.",
-    adminOnly: true,
-    group: "metadata",
-    scope: "server",
-    source: true,
-    title: "OMDb",
-    icon: <Star size={20} />,
-    keywords: "omdb imdb rotten tomatoes metacritic scores ratings api key",
-    content: <OmdbSettings />,
-  },
-  {
-    id: "mdblist-ratings",
-    what: "Shows more review scores on a title, in the order you pick.",
-    advanced: true,
-    group: "metadata",
-    scope: "profile",
-    source: true,
-    title: "MDBList ratings",
-    icon: <Star size={20} />,
-    keywords: "mdblist ratings api key imdb trakt tmdb rotten tomatoes audience letterboxd metacritic myanimelist mal order detail",
-    content: <MdbListRatingsSettings />,
-  },
-  {
-    id: "rpdb",
-    what: "Rating Poster Database: puts score badges on poster artwork, here and in Stremio.",
-    adminOnly: true,
-    group: "metadata",
-    scope: "server",
-    source: true,
-    title: "RPDB",
-    icon: <Image size={20} />,
-    keywords: "rating poster database posters artwork images api key",
-    content: <RpdbSettings />,
-  },
-  // The reader's own profile, then the account its profiles share.
-  {
-    id: "profile",
-    group: "account",
-    scope: "account",
-    title: "Profiles",
-    icon: <Users size={20} />,
-    keywords: "profiles users household switch rename pin lock delete avatar",
-    content: <ProfileSettings />,
-  },
-  {
-    id: "appearance",
-    group: "profile",
-    scope: "profile",
-    title: "Appearance",
-    icon: <Palette size={20} />,
-    keywords: "theme themes dark light colour color glass midnight matinee install app pwa home screen",
-    content: <AppearanceSettings />,
-  },
-  {
-    id: "notifications",
-    group: "profile",
-    scope: "profile",
-    title: "Notifications",
+  preferences: { icon: <Globe size={20} />, content: <PreferencesSettings /> },
+  tmdb: { icon: <Film size={20} />, content: <TmdbSettings /> },
+  omdb: { icon: <Star size={20} />, content: <OmdbSettings /> },
+  rpdb: { icon: <Image size={20} />, content: <RpdbSettings /> },
+  appearance: { icon: <Palette size={20} />, content: <AppearanceSettings /> },
+  notifications: {
     icon: <Bell size={20} />,
-    keywords: "push alerts episode reminders subscribe browser ntfy gotify discord webhook channels",
     content: (
       <div className="space-y-6">
         <PushSettings />
@@ -297,133 +114,27 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       </div>
     ),
   },
-  {
-    id: "calendar-feed",
-    group: "profile",
-    scope: "profile",
-    title: "Calendar feed",
-    icon: <CalendarPlus size={20} />,
-    keywords: "calendar ical ics feed subscribe phone google apple outlook upcoming episodes release dates",
-    content: <CalendarFeedSettings />,
-  },
-  // Per profile, like the calendar feed: each profile has its own manifest URL
-  // and picks its own catalogs, and the API lets any member set theirs. It sat
-  // under the admin-only server group, so invited members couldn't reach it.
-  {
-    id: "addon",
-    advanced: true,
-    group: "profile",
-    scope: "profile",
-    title: "Stremio addon",
-    icon: <Clapperboard size={20} />,
-    keywords: "stremio catalogs manifest install url",
-    content: <AddonSettings />,
-  },
-  {
-    id: "extras",
-    group: "account",
-    scope: "browser",
-    title: "Extras",
-    icon: <Sparkles size={20} />,
-    keywords: "ai recommendations llm extras show",
-    content: <ExtrasSettings />,
-  },
-  {
-    id: "account",
-    group: "account",
-    scope: "account",
-    title: "Account",
-    icon: <UserCircle size={20} />,
-    keywords:
-      "sign in sign out log out password username login sessions devices browsers sign out everywhere activity log security delete account",
-    content: <AccountSettings />,
-  },
-  {
-    id: "access-tokens",
-    advanced: true,
-    group: "account",
-    scope: "account",
-    title: "Access tokens",
-    icon: <KeyRound size={20} />,
-    keywords: "access token personal api key script home assistant integration automation bearer read-only revoke",
-    content: <AccessTokensSettings />,
-  },
-  {
-    id: "single-sign-on",
-    group: "account",
-    scope: "account",
-    title: "Single sign-on",
-    icon: <LogIn size={20} />,
-    keywords: "sso oidc openid connect authelia authentik pocket-id keycloak link provider sign in with",
-    content: <SingleSignOnSettings />,
-  },
-  // This server: what it offers and to whom, and how its own work is going.
-  {
-    id: "job-status",
-    adminOnly: true,
-    group: "server",
-    scope: "server",
-    title: "Sync status",
+  data: { icon: <Database size={20} />, content: <DataSettings /> },
+  "calendar-feed": { icon: <CalendarPlus size={20} />, content: <CalendarFeedSettings /> },
+  addon: { icon: <Clapperboard size={20} />, content: <AddonSettings /> },
+  "access-tokens": { icon: <KeyRound size={20} />, content: <AccessTokensSettings /> },
+  profile: { icon: <Users size={20} />, content: <ProfileSettings /> },
+  account: { icon: <UserCircle size={20} />, content: <AccountSettings /> },
+  "single-sign-on": { icon: <LogIn size={20} />, content: <SingleSignOnSettings /> },
+  ai: { icon: <Sparkles size={20} />, content: <AiSettings /> },
+  "job-status": {
     icon: <Activity size={20} />,
-    keywords: "background jobs scheduled sync failures errors trakt scrobble",
-    content: <JobStatusSettings />,
+    content: <TwoParts first={<JobStatusSettings />} title="Metadata" second={<MetadataSyncSettings />} />,
   },
-  {
-    id: "invites",
-    adminOnly: true,
-    group: "server",
-    scope: "server",
-    title: "Invites & accounts",
-    icon: <UserPlus size={20} />,
-    keywords: "invite friend share sign up users accounts members remove reset password temporary admin transfer",
-    content: <InvitesSettings />,
-  },
-  {
-    id: "data",
-    group: "profile",
-    scope: "profile",
-    scopeNote: "Export and import are this profile's. Refreshing every title's metadata is the server's, and only the admin can.",
-    title: "Data",
-    icon: <Database size={20} />,
-    keywords: "export import backup restore refresh metadata wipe",
-    content: <DataSettings />,
-  },
-  {
-    id: "ai",
-    extra: true,
-    group: "account",
-    scope: "account",
-    title: "AI recommendations",
-    icon: <Sparkles size={20} />,
-    keywords: "llm openai ollama model provider suggestions",
-    content: <AiSettings />,
-  },
-  {
-    id: "about",
-    group: "about",
-    title: "About",
-    icon: <Info size={20} />,
-    keywords: "version build release fetch",
-    content: <AboutSection />,
-  },
-];
+  invites: { icon: <UserPlus size={20} />, content: <InvitesSettings /> },
+  about: { icon: <Info size={20} />, content: <AboutSection /> },
+};
 
-/** Every whitespace-separated term has to appear in the title or keywords. */
-export function matchesSearch(section: SettingsSection, query: string): boolean {
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return true;
-  const haystack = `${section.title} ${section.keywords}`.toLowerCase();
-  return terms.every((term) => haystack.includes(term));
-}
+export const SETTINGS_SECTIONS: SettingsSection[] = SETTINGS_INDEX.map((entry) => ({ ...entry, ...SECTION_PARTS[entry.id]! }));
 
-/** The sections an account can see: admin-only and opt-in ones filtered, and any the server's environment already answers. */
-export function visibleSections(
-  health: Record<string, SectionHealth>,
-  options: { isAdmin: boolean; showExtras: boolean }
-): SettingsSection[] {
-  return SETTINGS_SECTIONS.filter(
-    (s) => (options.isAdmin || !s.adminOnly) && (options.showExtras || !s.extra) && !health[s.id]?.setByServer
-  );
+/** The sections an account can see: admin-only ones filtered, and any the server's environment already answers. */
+export function visibleSections(health: Record<string, SectionHealth>, options: { isAdmin: boolean }): SettingsSection[] {
+  return SETTINGS_SECTIONS.filter((s) => (options.isAdmin || !s.adminOnly) && !health[s.id]?.setByServer);
 }
 
 /**
@@ -454,7 +165,6 @@ export function tileHealth(sections: SettingsSection[], health: Record<string, S
 /** The sections a reader who isn't the admin lands on, in order. */
 const PROFILE_LANDING = ["appearance", "notifications"];
 
-const sectionHref = (id: string) => `/settings?section=${encodeURIComponent(id)}`;
 
 function HealthMark({ health, className = "" }: { health: SectionHealth; className?: string }) {
   return (
@@ -470,7 +180,7 @@ function SourceTile({ section, health }: { section: SettingsSection; health: Sec
   return (
     <li>
       <RouterLink
-        to={sectionHref(section.id)}
+        to={settingsHref(section.id)}
         className="glass-row flex h-full items-center gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-base hover:border-[var(--border-strong)] active:scale-[0.98] active:duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       >
@@ -545,13 +255,15 @@ function SectionNav({
   sections,
   health,
   current,
-  searching,
+  query,
 }: {
   sections: SettingsSection[];
   health: Record<string, SectionHealth>;
   current: string | null;
-  searching: boolean;
+  /** The search, if any: results span every group and name what matched. */
+  query: string;
 }) {
+  const searching = query.trim().length > 0;
   // Anyone but the admin is here for their own profile and account first;
   // the apps they can connect come after, and the server's groups not at all.
   const { isAdmin } = useAccount();
@@ -570,10 +282,13 @@ function SectionNav({
             {group.items.map((section) => {
               const active = section.id === current;
               const sectionHealth = health[section.id];
+              // What in the section the search found, when it was a setting
+              // inside rather than the section's name (#1165).
+              const found = searching ? matchedSettings(section, query).slice(0, 3) : [];
               return (
                 <li key={section.id}>
                   <RouterLink
-                    to={sectionHref(section.id)}
+                    to={settingsHref(section.id, query)}
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
                       active ? "bg-accent-500/10 font-medium text-accent-text" : "hover:bg-[var(--surface)]"
@@ -583,7 +298,14 @@ function SectionNav({
                     <span className="flex h-5 w-5 flex-none items-center justify-center [&>svg]:h-4 [&>svg]:w-4" style={{ color: active ? undefined : "var(--text-mute)" }}>
                       {section.icon}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{section.title}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{section.title}</span>
+                      {found.length > 0 && (
+                        <span className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+                          {found.join(" · ")}
+                        </span>
+                      )}
+                    </span>
                     {sectionHealth && (
                       <>
                         {/* The state in words for the accessible name; the dot is the glance. */}
@@ -610,7 +332,6 @@ function ScopeLine({ section }: { section: SettingsSection }) {
   // Read without `useProfile`, which throws outside a provider: the scope
   // still has words to say without a name.
   const profileName = useContext(ProfileContext)?.profile?.name;
-  const { isAdmin } = useAccount();
   if (!section.scope) return null;
   return (
     <div className="w-full basis-full text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
@@ -619,8 +340,9 @@ function ScopeLine({ section }: { section: SettingsSection }) {
         {scopeLabel(section.scope, profileName)}
         {section.adminOnly ? ". Only the admin can change it." : ""}
       </p>
-      {/* The notes are about what the admin can do: only theirs to read. */}
-      {section.scopeNote && isAdmin && <p className="mt-0.5">{section.scopeNote}</p>}
+      {/* Where one section holds settings of more than one owner, it says
+          which are whose, to everyone (#1164). */}
+      {section.scopeNote && <p className="mt-0.5">{section.scopeNote}</p>}
     </div>
   );
 }
@@ -674,25 +396,46 @@ export function SettingsPage() {
   // deliberately is owed what is true now.
   const { sections: health, refresh: refreshHealth } = useSettingsHealth();
   useEffect(() => { refreshHealth(); }, [refreshHealth]);
-  const [searchParams] = useSearchParams();
-  const [query, setQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  // The search is in the address (#1165): Back from a section returns to its
+  // results, and a search can be shared or reloaded.
+  const query = searchParams.get("q") ?? "";
   const searching = query.trim().length > 0;
 
   const { isAdmin } = useAccount();
-  const showExtras = useExtrasEnabled();
-  const allowed = useMemo(() => visibleSections(health, { isAdmin, showExtras }), [health, isAdmin, showExtras]);
+  const allowed = useMemo(() => visibleSections(health, { isAdmin }), [health, isAdmin]);
   const listed = searching
     ? allowed.filter((s) => matchesSearch(s, query))
     : allowed.filter((s) => isAdmin || !s.advanced);
 
   // A section the account can't see (an admin-only link, a key the server's
   // environment holds) falls back to the board rather than to an empty pane.
-  const sectionId = searchParams.get("section");
+  // One folded into another (#1164) opens where its settings are now.
+  const sectionParam = searchParams.get("section");
+  const sectionId = sectionParam !== null ? (SECTION_ALIASES[sectionParam] ?? sectionParam) : null;
   const current = allowed.find((s) => s.id === sectionId) ?? null;
   const movedToTv = sectionId !== null && MOVED_TO_TV.has(sectionId);
   // What Settings opens on with no section named: the admin's status board,
   // or for everyone else their own profile's look and notifications.
   const landing = isAdmin ? [] : allowed.filter((s) => PROFILE_LANDING.includes(s.id));
+
+  /**
+   * Typing a search. Beside the list (from `lg`) it filters the list and
+   * leaves the open section where it is. On a phone, which shows one thing at
+   * a time, it closes the open section for the results, as a step Back undoes.
+   */
+  const setQuery = (next: string, { showResults = false }: { showResults?: boolean } = {}) => {
+    const params = new URLSearchParams(searchParams);
+    if (next) params.set("q", next);
+    else params.delete("q");
+    if (showResults && current && next.trim()) {
+      params.delete("section");
+      navigate({ search: `?${params.toString()}` });
+      return;
+    }
+    setSearchParams(params, { replace: true });
+  };
 
   // Focus follows a pick to the section's heading, so a keyboard or screen
   // reader user lands on what they chose rather than back at the top of the
@@ -716,18 +459,19 @@ export function SettingsPage() {
   // open, so counting either let "N need a look" disagree with the tiles (#1154).
   const summary = healthSummary(tileHealth(allowed, health));
 
-  const search = (
+  const searchBox = (options: { showResults?: boolean } = {}) => (
     <div className="relative">
       <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
       <input
         type="text"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => setQuery(e.target.value, options)}
         onKeyDown={(e) => {
           if (e.key === "Escape") setQuery("");
         }}
         placeholder="Search settings…"
         aria-label="Search settings"
+        enterKeyHint="search"
         className="w-full rounded-full py-2.5 pl-11 pr-11 text-sm placeholder:text-[var(--text-mute)] field-control transition-[border-color,box-shadow] duration-base"
         style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
       />
@@ -779,30 +523,32 @@ export function SettingsPage() {
             with nothing to say there was more: the page beside it was too
             short to scroll, so the list just seemed to end at Profiles. */}
         <aside className="hidden space-y-4 lg:block lg:pb-4">
-          {search}
+          {searchBox()}
           {searchStatus}
-          <SectionNav sections={listed} health={health} current={current?.id ?? null} searching={searching} />
+          <SectionNav sections={listed} health={health} current={current?.id ?? null} query={query} />
         </aside>
 
         <div className="min-w-0 space-y-6">
+          {/* The phone's search, on the index and over an open section alike
+              (#1165): it was hidden while a section was open. One element in
+              both, so typing over a section keeps the keyboard up as the
+              results replace it. */}
+          <div className="space-y-4 lg:hidden">
+            {searchBox({ showResults: true })}
+            {!current && searchStatus}
+          </div>
           {current ? (
             <>
               <RouterLink
-                to="/settings"
+                to={searching ? `/settings?q=${encodeURIComponent(query.trim())}` : "/settings"}
                 className="inline-flex items-center gap-1 rounded-lg py-1 text-sm font-medium text-accent-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus lg:hidden"
               >
-                <ChevronLeft size={16} /> Settings
+                <ChevronLeft size={16} /> {searching ? "Results" : "Settings"}
               </RouterLink>
               <SectionPanel key={current.id} section={current} health={health[current.id]} headingRef={headingRef} />
             </>
           ) : (
             <>
-              {/* The phone's index: search, then what this reader opens Settings
-                  for, then every section. */}
-              <div className="space-y-4 lg:hidden">
-                {search}
-                {searchStatus}
-              </div>
               {!searching &&
                 (landing.length > 0 ? (
                   // Anyone but the admin opens Settings for their own profile:
@@ -817,7 +563,7 @@ export function SettingsPage() {
                   <StatusBoard sections={allowed} health={health} summary={summary} />
                 ))}
               <div className="lg:hidden">
-                <SectionNav sections={listed} health={health} current={null} searching={searching} />
+                <SectionNav sections={listed} health={health} current={null} query={query} />
               </div>
             </>
           )}

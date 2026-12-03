@@ -4,6 +4,7 @@ import { useAccount } from "./useAccount";
 import { ProfileContext } from "./useProfile";
 import { timeAgo } from "../utils/timeAgo";
 import {
+  combineHealth,
   jobsHealth,
   mediaServersHealth,
   optionalKeyHealth,
@@ -126,12 +127,20 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
       // than a wrong one. Only the row that is *about* the jobs needs them.
       if (jobs) next["job-status"] = jobsHealth(jobs);
       if (simkl) next.simkl = trackerHealth(simkl, timeAgo);
-      if (mdblist) next.mdblist = trackerHealth(mdblist, timeAgo);
-      // The ratings use the same MDBList account as the tracker, by sign-in
-      // or a pasted key: either is enough.
-      if (mdblistKey) next["mdblist-ratings"] = optionalKeyHealth(mdblistKey.hasKey || mdblistKey.signedIn);
-      if (mediaServers) next["media-servers"] = mediaServersHealth(mediaServers.servers, timeAgo);
-      if (webhook) next["media-server-webhooks"] = webhookHealth(webhook, timeAgo);
+      // MDBList's section holds the tracker sign-in and the ratings, and Media
+      // servers' the sign-ins and the webhook (#1164): one state each, from
+      // both halves. The ratings use the same MDBList account as the tracker,
+      // by sign-in or a pasted key: either is enough.
+      const mdblistHealth = combineHealth(
+        mdblist ? trackerHealth(mdblist, timeAgo) : undefined,
+        mdblistKey ? optionalKeyHealth(mdblistKey.hasKey || mdblistKey.signedIn) : undefined
+      );
+      if (mdblistHealth) next.mdblist = mdblistHealth;
+      const serversHealth = combineHealth(
+        mediaServers ? mediaServersHealth(mediaServers.servers, timeAgo) : undefined,
+        webhook ? webhookHealth(webhook, timeAgo) : undefined
+      );
+      if (serversHealth) next["media-servers"] = serversHealth;
 
       settledRef.current = true;
       setSections(next);

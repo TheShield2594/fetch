@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api, ApiError, runtimeConfig } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
@@ -10,6 +10,7 @@ import { KICKER } from "../typography";
 import { ownAddonManifestUrl } from "../../utils/ownAddon";
 import { copyText } from "../../utils/copyText";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
+import { AutoSaveStatus } from "./AutoSaveStatus";
 
 /**
  * "Change this profile's addon URL": a new key for this profile alone, for a URL
@@ -219,6 +220,12 @@ export function AddonSettings() {
   const [profilesFailed, setProfilesFailed] = useState(false);
   const [retryingProfiles, setRetryingProfiles] = useState(false);
   const [profileKey, setProfileKey] = useState<string | null>(null);
+  // What the catalog switches show and what is stored, read by the saves
+  // below without waiting for a render.
+  const enabledRef = useRef<string[]>([]);
+  const storedRef = useRef<string[]>([]);
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const pendingSaves = useRef(0);
 
   const applyProfiles = (profiles: { id: string; name: string }[] | null) => {
     setProfilesFailed(profiles === null);
@@ -237,6 +244,8 @@ export function AddonSettings() {
         api.getAiConfig().catch(() => ({ configured: false, config: null, lastGeneratedAt: null })),
         api.getProfiles().then((r) => r.profiles, () => null),
       ]);
+      enabledRef.current = res.config.enabledCatalogs;
+      storedRef.current = res.config.enabledCatalogs;
       setEnabled(res.config.enabledCatalogs);
       setStoredEnabled(res.config.enabledCatalogs);
       setAvailable(res.availableCatalogs);
@@ -264,26 +273,41 @@ export function AddonSettings() {
     }
   };
 
-  const toggle = (catalog: string) => {
-    setEnabled((prev) =>
-      prev.includes(catalog) ? prev.filter((c) => c !== catalog) : [...prev, catalog]
-    );
+  /*
+   * Each catalog is a checkbox, so it saves as it is ticked (#1167; see
+   * AutoSaveStatus). Saves go one at a time, each with the whole set as it is
+   * then, so two quick ticks can't land out of order. A refused save puts the
+   * boxes back to what is stored.
+   */
+  const save = (next: string[]) => {
+    pendingSaves.current += 1;
+    setSaving(true);
     setSaved(false);
+    setError(null);
+    saveChain.current = saveChain.current.then(async () => {
+      try {
+        await api.updateAddonConfig(next);
+        storedRef.current = next;
+        setStoredEnabled(next);
+        if (pendingSaves.current === 1) setSaved(true);
+      } catch (err) {
+        setError(userMessage(err, "Couldn't save the catalogs"));
+        enabledRef.current = storedRef.current;
+        setEnabled(storedRef.current);
+      } finally {
+        pendingSaves.current -= 1;
+        if (pendingSaves.current === 0) setSaving(false);
+      }
+    });
   };
 
-  const save = async () => {
+  const toggle = (catalog: string) => {
     if (loadError) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await api.updateAddonConfig(enabled);
-      setStoredEnabled(enabled);
-      setSaved(true);
-    } catch (err) {
-      setError(userMessage(err, "Failed to save config"));
-    } finally {
-      setSaving(false);
-    }
+    const prev = enabledRef.current;
+    const next = prev.includes(catalog) ? prev.filter((c) => c !== catalog) : [...prev, catalog];
+    enabledRef.current = next;
+    setEnabled(next);
+    save(next);
   };
 
   const dirty = [...enabled].sort().join("\n") !== [...storedEnabled].sort().join("\n");
@@ -393,15 +417,7 @@ export function AddonSettings() {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={save}
-        disabled={saving}
-        className={`btn-primary ${saved ? "btn-saved" : ""}`}
-      >
-        {saved ? <><Check size={16} /> Saved</> : saving ? <><DotSpinner size={16} /> Saving…</> : "Save configuration"}
-      </button>
-      {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}
+      <AutoSaveStatus saving={saving} saved={saved} error={error} />
     </div>
   );
 }

@@ -59,11 +59,11 @@ describe("MdbListRatingsSettings", () => {
     expect(screen.getByRole("switch", { name: "IMDb" })).toBeChecked();
   });
 
-  it("saves a new order into the TV's keys, keeping the settings it doesn't edit", async () => {
+  // #1167: switches and the order save as they change; no Save button.
+  it("saves a new order into the TV's keys as it is moved, keeping the settings it doesn't edit", async () => {
     await renderSettings();
 
     await userEvent.click(screen.getByRole("button", { name: "Move Trakt up" }));
-    await userEvent.click(screen.getByRole("button", { name: /save rating settings/i }));
 
     await waitFor(() => expect(saveTvSettings).toHaveBeenCalledTimes(1));
     const [profileId, document, version] = saveTvSettings.mock.calls[0]!;
@@ -76,6 +76,7 @@ describe("MdbListRatingsSettings", () => {
     });
     expect(feature?.mdblist_show_on_hero).toEqual({ type: "boolean", value: true });
     expect(await screen.findByText(/The TV picks this up/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save rating settings/i })).not.toBeInTheDocument();
   });
 
   describe("when the TV saved first (412)", () => {
@@ -98,8 +99,7 @@ describe("MdbListRatingsSettings", () => {
       });
 
       await userEvent.click(screen.getByRole("switch", { name: "IMDb" }));
-      await userEvent.click(screen.getByRole("button", { name: /save rating settings/i }));
-
+  
       await waitFor(() => expect(saveTvSettings).toHaveBeenCalledTimes(2));
       const [, document, version] = saveTvSettings.mock.calls[1]!;
       expect(version).toBe(7);
@@ -122,8 +122,7 @@ describe("MdbListRatingsSettings", () => {
       });
 
       await userEvent.click(screen.getByRole("button", { name: "Move Trakt up" }));
-      await userEvent.click(screen.getByRole("button", { name: /save rating settings/i }));
-
+  
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent("The order of the ratings");
       expect(saveTvSettings).toHaveBeenCalledTimes(1);

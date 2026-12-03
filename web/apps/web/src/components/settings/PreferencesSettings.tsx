@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Check, AlertCircle, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
+import { AutoSaveStatus } from "./AutoSaveStatus";
 import { SelectField } from "../SelectField";
 import { useAccount } from "../../hooks/useAccount";
 import { LoadErrorBanner } from "../LoadErrorBanner";
@@ -73,10 +74,11 @@ export function PreferencesSettings() {
   }, [attempt]);
 
   /**
-   * Saves on change, like every other section in Settings. These three were
-   * the only ones behind an explicit button, which made them read as a form to
-   * fill in rather than settings to adjust — and left a changed select silently
-   * unsaved if you navigated away.
+   * Saves on change: these are selects and a switch, and Settings saves those
+   * the moment they change (AutoSaveStatus has the rule; text and keys are the
+   * ones behind a Save button). These three used to be behind a button too,
+   * which made them read as a form to fill in, and left a changed select
+   * silently unsaved if you navigated away.
    *
    * Takes the changed field as an argument rather than reading it back from
    * state: a `setLanguage` immediately followed by a save would otherwise post
@@ -190,20 +192,7 @@ export function PreferencesSettings() {
         </div>
       </label>
 
-      {/* Status line, not a control. `aria-live` because the confirmation now
-          follows a change the user made to another element — with a submit
-          button it was announced as that button's own new label. */}
-      <p className="flex min-h-5 items-center gap-2 text-xs" aria-live="polite" style={{ color: "var(--text-mute)" }}>
-        {error ? (
-          <span className="flex items-center gap-2 text-danger"><AlertCircle size={14} /> {error}</span>
-        ) : saving ? (
-          <><DotSpinner size={14} /> Saving…</>
-        ) : saved ? (
-          <span className="flex items-center gap-2" style={{ color: "var(--status-ok)" }}><Check size={14} /> Saved</span>
-        ) : (
-          "Changes save automatically."
-        )}
-      </p>
+      <AutoSaveStatus saving={saving} saved={saved} error={error} />
     </div>
   );
 }

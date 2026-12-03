@@ -7,7 +7,8 @@ to find what to watch next: Discover, Search, the Calendar of upcoming
 episodes and Stats are part of the website, not extras (a decision recorded in
 [docs/FETCH_PRODUCT_AUDIT.md](../docs/FETCH_PRODUCT_AUDIT.md), #535). AI
 recommendations, left over from its start as a standalone tracker, are off by
-default: turn them on in Settings › Preferences › Show AI Recommendations.
+default: turn them on by saving a provider in Settings › AI recommendations
+(search Settings for "AI").
 
 This was a separate project called Cataloggy until it moved into the Fetch
 repository. Its environment variables (`FETCH_*`), addon ID, catalog IDs,

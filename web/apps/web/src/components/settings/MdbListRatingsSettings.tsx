@@ -1,6 +1,6 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, Check, Eye, EyeOff, RotateCcw } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, RefreshCw, RotateCcw } from "lucide-react";
 import {
   MDBLIST_RATING_LABELS,
   readMdbListRatingSettings,
@@ -14,6 +14,7 @@ import { RemoveKeyButton } from "./RemoveKeyButton";
 import { useProfile } from "../../hooks/useProfile";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { ConflictNotice } from "../tv/ConflictNotice";
+import { AutoSaveStatus } from "./AutoSaveStatus";
 import { mergeTvSettings } from "../tv/merge";
 import { useVersionedDocument } from "../tv/useVersionedDocument";
 import {
@@ -197,8 +198,33 @@ function DisplayForm({ profileId }: { profileId: string }) {
 
   const settings = readMdbListRatingSettings(document);
 
-  const change = (next: MdbListRatingSettings) =>
+  /*
+   * Switches and an order, so each change saves as it is made (#1167; see
+   * AutoSaveStatus). One save at a time: a change made while one is out is
+   * saved by the next, which sends the document as it then is.
+   */
+  const savingRef = useRef(false);
+  const againRef = useRef(false);
+  const autoSave = async () => {
+    if (savingRef.current) {
+      againRef.current = true;
+      return;
+    }
+    savingRef.current = true;
+    try {
+      do {
+        againRef.current = false;
+        await save();
+      } while (againRef.current);
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
+  const change = (next: MdbListRatingSettings) => {
     changeDocument((current) => withMdbListRatingSettings(current, next, base));
+    void autoSave();
+  };
 
   const move = (from: number, to: number) => change({ ...settings, order: moveItem(settings.order, from, to) });
   const { rowProps, dragOverIndex } = useDragReorder(move);
@@ -274,19 +300,22 @@ function DisplayForm({ profileId }: { profileId: string }) {
       </fieldset>
 
       <UnsavedChangesGuard when={dirty} />
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
-          {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save rating settings
-        </button>
-        {dirty && (
-          <button type="button" onClick={reload} disabled={saving} className="btn-secondary disabled:opacity-50">
-            <RotateCcw size={16} /> Discard changes
+      <AutoSaveStatus
+        saving={saving}
+        saved={saved && !dirty}
+        error={saveError}
+        savedText="Saved. The TV picks this up within a minute while this profile is open in Fetch."
+      />
+      {saveError && dirty && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void autoSave()} disabled={saving} className="btn-secondary btn-sm">
+            <RefreshCw size={14} /> Try again
           </button>
-        )}
-        <span aria-live="polite" className="text-xs text-success">
-          {saved && !dirty ? "Saved. The TV picks this up within a minute while this profile is open in Fetch." : ""}
-        </span>
-      </div>
+          <button type="button" onClick={reload} disabled={saving} className="btn-secondary btn-sm">
+            <RotateCcw size={14} /> Discard changes
+          </button>
+        </div>
+      )}
 
       {conflict && (
         <ConflictNotice
@@ -295,11 +324,6 @@ function DisplayForm({ profileId }: { profileId: string }) {
           disabled={saving}
           onResolve={(prefer) => void resolveConflict(prefer)}
         />
-      )}
-      {saveError && (
-        <p role="alert" className="flex items-center gap-2 text-sm text-danger">
-          <AlertCircle size={16} /> {saveError}
-        </p>
       )}
     </div>
   );

@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { MOVED_TO_TV, SETTINGS_SECTIONS, SettingsPage, boardTiles, matchesSearch, tileHealth, visibleSections } from "./SettingsPage";
-import { setExtrasEnabled } from "../hooks/useExtras";
 
 // Each section's body is its own component's business, and most of them fetch
 // on mount. Stub them out: what this file tests is which sections the page
@@ -46,7 +45,6 @@ vi.mock("../hooks/useAccount", () => ({
 }));
 
 beforeEach(() => {
-  setExtrasEnabled(false);
   health.value = {};
   refresh.mockClear();
   signedIn.isAdmin = true;
@@ -79,6 +77,17 @@ describe("settings sections", () => {
     expect(find("TRAKT")).toContain("trakt");
   });
 
+  // #1165: the settings inside a section, not only its title.
+  it.each([
+    ["two-factor", "account"],
+    ["recovery codes", "account"],
+    ["sync all metadata", "job-status"],
+    ["webhook key", "media-servers"],
+    ["streaming region", "preferences"],
+  ])("finds %j by a setting inside its section", (query, id) => {
+    expect(find(query)).toContain(id);
+  });
+
   it("finds a section by what it does, not only by what it is called", () => {
     expect(find("sign out everywhere")).toEqual(["account"]);
     // Your own password is in Account; a member's temporary one is the admin's, in Invites.
@@ -93,17 +102,18 @@ describe("settings sections", () => {
     expect(find("zzzz")).toEqual([]);
   });
 
-  it("leaves out admin-only sections, opt-in ones, and what the server's environment answers", () => {
+  it("leaves out admin-only sections and what the server's environment answers", () => {
     const ids = (h: Parameters<typeof visibleSections>[0], o: Parameters<typeof visibleSections>[1]) => visibleSections(h, o).map((s) => s.id);
-    expect(ids({}, { isAdmin: false, showExtras: false })).not.toContain("invites");
+    expect(ids({}, { isAdmin: false })).not.toContain("invites");
     // Each profile has its own Stremio addon URL and catalogs (#1155).
-    expect(ids({}, { isAdmin: false, showExtras: false })).toContain("addon");
-    expect(ids({}, { isAdmin: true, showExtras: false })).not.toContain("ai");
-    expect(ids({ tmdb: { tone: "ok", label: "Key set (env)", setByServer: true } }, { isAdmin: true, showExtras: false })).not.toContain("tmdb");
+    expect(ids({}, { isAdmin: false })).toContain("addon");
+    // AI has no opt-in of its own any more (#1164): its provider is its on/off.
+    expect(ids({}, { isAdmin: false })).toContain("ai");
+    expect(ids({ tmdb: { tone: "ok", label: "Key set (env)", setByServer: true } }, { isAdmin: true })).not.toContain("tmdb");
   });
 
   it("splits the board into sources in use and sources available, keeping unread ones with the first", () => {
-    const sections = visibleSections({}, { isAdmin: true, showExtras: false });
+    const sections = visibleSections({}, { isAdmin: true });
     const tiles = boardTiles(sections, {
       trakt: { tone: "bad", label: "Token expired" },
       simkl: { tone: "idle", label: "Not connected" },
@@ -215,7 +225,7 @@ describe("SettingsPage", () => {
   it("groups the sections by what they are for", () => {
     renderAt();
 
-    for (const group of ["Connected apps", "Metadata", "This profile", "Your account", "This server (admin)", "About"]) {
+    for (const group of ["Connected apps", "Metadata", "This profile", "Feeds & tokens", "Your account", "This server (admin)", "About"]) {
       expect(within(nav()).getAllByText(group).length).toBeGreaterThan(0);
     }
   });
@@ -225,7 +235,7 @@ describe("SettingsPage", () => {
     ["trakt", "This profile"],
     ["preferences", "Your account: every profile"],
     ["tmdb", "This server: every account. Only the admin can change it."],
-    ["extras", "This browser only"],
+    ["calendar-feed", "This profile"],
   ])("says whose the %s section is", (id, scope) => {
     renderAt(`/settings?section=${id}`);
 
@@ -277,7 +287,7 @@ describe("SettingsPage", () => {
     renderAt();
     await userEvent.type(searchBox(), "stremio");
 
-    expect(within(nav()).getAllByRole("link").map((link) => link.textContent)).toEqual(["Stremio addon"]);
+    expect(within(nav()).getAllByRole("link").map((link) => link.textContent)).toEqual(["DataImport from Stremio", "Stremio addon"]);
     // No group headings while a result set spans all of them.
     expect(within(nav()).queryByText("Server")).not.toBeInTheDocument();
   });
@@ -300,15 +310,72 @@ describe("SettingsPage", () => {
     expect(searchBox()).toHaveValue("");
   });
 
-  it("keeps AI recommendations out of Settings until they are turned on", async () => {
-    renderAt();
-    await userEvent.type(searchBox(), "ollama");
-    expect(within(nav()).queryAllByRole("link")).toHaveLength(0);
+  // #1164: sections folded into others keep their old addresses.
+  it.each([
+    ["media-server-webhooks", "Media servers"],
+    ["mdblist-ratings", "MDBList"],
+    ["extras", "AI recommendations"],
+  ])("opens %s, an old address, where its settings are now", (id, title) => {
+    renderAt(`/settings?section=${id}`);
 
-    await userEvent.clear(searchBox());
-    setExtrasEnabled(true);
-    await userEvent.type(searchBox(), "ollama");
-    expect(within(nav()).getByRole("link", { name: "AI recommendations" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: title })).toBeInTheDocument();
+  });
+
+  it("says, to everyone, which of a mixed section's settings are whose", () => {
+    signedIn.isAdmin = false;
+    renderAt("/settings?section=profile");
+
+    expect(screen.getByText(/Locking PIN profiles after a while is this browser's choice only/)).toBeInTheDocument();
+  });
+
+  it("names what inside a section the search found", async () => {
+    renderAt();
+    await userEvent.type(searchBox(), "two-factor");
+
+    const row = within(nav()).getByRole("link", { name: /^Account/ });
+    expect(row).toHaveTextContent("Two-factor sign-in");
+  });
+
+  // #1165: the search is in the address, and goes along to a result.
+  it("keeps the search in the address, and in a result's link", async () => {
+    render(
+      <MemoryRouter initialEntries={["/settings"]}>
+        <SettingsPage />
+        <LocationProbe />
+      </MemoryRouter>
+    );
+    await userEvent.type(searchBox(), "trakt");
+
+    expect(screen.getByTestId("location")).toHaveTextContent("/settings?q=trakt");
+    expect(within(nav()).getByRole("link", { name: /^Trakt/ })).toHaveAttribute("href", "/settings?section=trakt&q=trakt");
+  });
+
+  it("opens with the search an address carries", () => {
+    renderAt("/settings?q=stremio");
+
+    expect(searchBox()).toHaveValue("stremio");
+    expect(within(nav()).getAllByRole("link").map((link) => link.textContent)).toEqual(["DataImport from Stremio", "Stremio addon"]);
+  });
+
+  it("keeps a search box over an open section on a phone, and goes back to the results", () => {
+    renderAt("/settings?section=trakt&q=trakt");
+
+    // One beside the list (from `lg`) and one over the section (a phone's).
+    expect(screen.getAllByLabelText("Search settings")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/settings?q=trakt");
+  });
+
+  it("closes the open section for the results when searching from a phone", async () => {
+    render(
+      <MemoryRouter initialEntries={["/settings?section=trakt"]}>
+        <SettingsPage />
+        <LocationProbe />
+      </MemoryRouter>
+    );
+    const phoneSearch = screen.getAllByLabelText("Search settings")[1]!;
+    await userEvent.type(phoneSearch, "x");
+
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/settings\?q=x$/);
   });
 
   it.each([
@@ -338,7 +405,7 @@ describe("SettingsPage for an account that isn't the admin", () => {
       expect(within(nav()).getByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).toBeInTheDocument();
     }
     // Plumbing a friend rarely needs is out of the list, though search finds it.
-    for (const title of ["Webhooks", "MDBList ratings", "Stremio addon", "Access tokens"]) {
+    for (const title of ["Stremio addon", "Access tokens", "AI recommendations"]) {
       expect(within(nav()).queryByRole("link", { name: new RegExp(`^${title}($|\\W*,)`) })).not.toBeInTheDocument();
     }
     for (const title of ["Sync status", "TMDB", "Invites & accounts"]) {
@@ -381,9 +448,9 @@ describe("tileHealth", () => {
       trakt: { tone: "ok" as const, label: "Connected" },
       "job-status": { tone: "bad" as const, label: "2 failing" },
       tmdb: { tone: "ok" as const, label: "Ready (set by the server)", setByServer: true as const },
-      "mdblist-ratings": { tone: "idle" as const, label: "Not set up" },
+      mdblist: { tone: "idle" as const, label: "Not set up" },
     };
-    const sections = visibleSections(health, { isAdmin: true, showExtras: true });
-    expect(Object.keys(tileHealth(sections, health)).sort()).toEqual(["mdblist-ratings", "trakt"]);
+    const sections = visibleSections(health, { isAdmin: true });
+    expect(Object.keys(tileHealth(sections, health)).sort()).toEqual(["mdblist", "trakt"]);
   });
 });

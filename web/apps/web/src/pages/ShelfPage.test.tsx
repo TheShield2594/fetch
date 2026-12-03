@@ -178,6 +178,26 @@ describe("ShelfPage", () => {
     await waitFor(() => expect(getSeriesProgress).toHaveBeenCalledTimes(progressCalls + 1));
   });
 
+  // #1104: an app left open showed what was true when it was opened.
+  it("asks again when shown again, only once what it holds is no longer fresh", async () => {
+    getListItems.mockResolvedValue({ items: [item("tt1", "Understudy")] });
+    renderShelf();
+    expect(await screen.findByText("Understudy")).toBeInTheDocument();
+    const progressCalls = getSeriesProgress.mock.calls.length;
+
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(getSeriesProgress).toHaveBeenCalledTimes(progressCalls);
+
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+    try {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await waitFor(() => expect(getSeriesProgress).toHaveBeenCalledTimes(progressCalls + 1));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("asks again on a return visit when one of its questions failed", async () => {
     getListItems.mockResolvedValue({ items: [item("tt1", "Understudy")] });
     getPlayback.mockRejectedValueOnce(new Error("down"));

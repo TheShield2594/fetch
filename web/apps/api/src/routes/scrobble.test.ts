@@ -522,4 +522,67 @@ describe("scrobble routes", () => {
       expect(response.statusCode).toBe(200);
     });
   });
+
+  // #1107: a check-out bound to the check-in it was for leaves a replacement open.
+  describe("DELETE /checkin — bound to a check-in", () => {
+    const STARTED = "2026-08-06T12:00:00.000Z";
+    const row = {
+      type: "movie",
+      imdbId: "tt1",
+      seriesImdbId: null,
+      season: null,
+      episode: null,
+      name: "Movie A",
+      poster: null,
+      startedAt: new Date(STARTED),
+      expiresAt: null,
+    };
+
+    it("ends and logs the check-in it names", async () => {
+      prismaMock.checkIn.findUnique.mockResolvedValue(row);
+      prismaMock.checkIn.deleteMany.mockResolvedValue({ count: 1 });
+
+      const response = await (await buildApp()).inject({
+        method: "DELETE",
+        url: `/checkin?log=true&startedAt=${encodeURIComponent(STARTED)}`,
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(prismaMock.checkIn.deleteMany).toHaveBeenCalledWith({
+        where: { profileId: PROFILE_ID, startedAt: new Date(STARTED) },
+      });
+      expect(watchEventMock.recordWatchEvent).toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt1" }));
+    });
+
+    it("answers 409, and logs nothing, when another check-in has replaced it", async () => {
+      prismaMock.checkIn.findUnique.mockResolvedValue({ ...row, imdbId: "tt2", startedAt: new Date("2026-08-06T13:00:00Z") });
+      prismaMock.checkIn.deleteMany.mockResolvedValue({ count: 0 });
+
+      const response = await (await buildApp()).inject({
+        method: "DELETE",
+        url: `/checkin?log=true&startedAt=${encodeURIComponent(STARTED)}`,
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json().code).toBe("checkin_changed");
+      expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
+    });
+
+    it("rejects a startedAt that isn't a date", async () => {
+      const response = await (await buildApp()).inject({ method: "DELETE", url: "/checkin?startedAt=soon" });
+
+      expect(response.statusCode).toBe(400);
+      expect(prismaMock.checkIn.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("still ends whatever is open when no check-in is named", async () => {
+      prismaMock.checkIn.findUnique.mockResolvedValue(row);
+      prismaMock.checkIn.deleteMany.mockResolvedValue({ count: 1 });
+
+      const response = await (await buildApp()).inject({ method: "DELETE", url: "/checkin" });
+
+      expect(response.statusCode).toBe(204);
+      expect(prismaMock.checkIn.deleteMany).toHaveBeenCalledWith({ where: { profileId: PROFILE_ID } });
+    });
+  });
 });

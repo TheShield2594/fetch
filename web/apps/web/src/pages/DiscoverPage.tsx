@@ -585,15 +585,19 @@ export function DiscoverPage() {
   const handleCheckout = (logWatch: boolean): Promise<void> =>
     checkoutBusy.guard(logWatch, async () => {
       const name = activeCheckin?.name ?? "this title";
-      const ended = await endCheckinOrToast(
-        () => api.endCheckin(logWatch),
+      const result = await endCheckinOrToast(
+        () => api.endCheckin(logWatch, activeCheckin?.startedAt),
         logWatch,
         name,
         showToast,
-        () => void handleCheckout(logWatch),
-        { checkin: activeCheckin, current: async () => (await api.getCheckin()).checkin }
+        () => void handleCheckout(logWatch)
       );
-      if (!ended) return;
+      if (result === "gone") {
+        // Show what is open now, if anything, in place of the one that went.
+        void api.getCheckin().then(({ checkin }) => setActiveCheckin(checkin), () => setActiveCheckin(null));
+        return;
+      }
+      if (result === "failed") return;
       setActiveCheckin(null);
       if (logWatch) void load();
     });

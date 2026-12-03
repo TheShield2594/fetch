@@ -311,18 +311,26 @@ export function DetailPanel({
   const handleCheckout = (logWatch: boolean): Promise<void> =>
     checkoutBusy.guard(logWatch, async () => {
       const imdbId = item.imdbId;
-      const ended = await endCheckinOrToast(
-        () => api.endCheckin(logWatch),
+      const result = await endCheckinOrToast(
+        () => api.endCheckin(logWatch, activeCheckin?.startedAt),
         logWatch,
         item.name,
         onShowToast,
-        () => void handleCheckout(logWatch),
-        { checkin: activeCheckin, current: async () => (await api.getCheckin()).checkin }
+        () => void handleCheckout(logWatch)
       );
-      if (!ended) return;
+      if (result === "failed") return;
       // A hop to another title while this ran leaves that title's check-in and history alone.
       if (currentImdbIdRef.current !== imdbId) return;
       setActiveCheckin(null);
+      if (result === "gone") {
+        // Ended or replaced elsewhere: show what is open now, if it is for this title.
+        try {
+          const { checkin } = await api.getCheckin();
+          if (currentImdbIdRef.current !== imdbId) return;
+          setActiveCheckin(checkin && (checkin.imdbId === imdbId || checkin.seriesImdbId === imdbId) ? checkin : null);
+        } catch { /* best-effort */ }
+        return;
+      }
       if (logWatch) {
         markWatchStateStale();
         onShowToast("Watch logged!", "success");

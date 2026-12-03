@@ -46,9 +46,10 @@ describe("SharedListPage", () => {
 
     render(<SharedListPage listId={ID} shareKey={KEY} />);
 
-    expect(
-      await screen.findByText(`Showing the first ${(1).toLocaleString()} of ${(1500).toLocaleString()} titles`)
-    ).toBeInTheDocument();
+    // The matcher collapses the page's whitespace, a locale's no-break space in
+    // "1 500" included, so the expected text is collapsed the same way.
+    const expected = `Showing the first ${(1).toLocaleString()} of ${(1500).toLocaleString()} titles`.replace(/\s+/g, " ");
+    expect(await screen.findByText(expected)).toBeInTheDocument();
   });
 
   it("says so when the link no longer works", async () => {

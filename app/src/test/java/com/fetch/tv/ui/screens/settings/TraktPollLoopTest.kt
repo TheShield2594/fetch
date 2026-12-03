@@ -144,7 +144,13 @@ class TraktPollLoopTest {
     @Test
     fun `an expired code is replaced while the dialog is open`() = runTest(mainDispatcher.dispatcher) {
         newCodes()
-        polls(TraktTokenPollResult.Expired, TraktTokenPollResult.Approved("viewer"))
+        // Each poll records which device code it ran against.
+        val polledCodes = mutableListOf<String?>()
+        val queue = ArrayDeque(listOf(TraktTokenPollResult.Expired, TraktTokenPollResult.Approved("viewer")))
+        coEvery { authService.pollDeviceToken() } answers {
+            polledCodes += authState.value.deviceCode
+            queue.removeFirstOrNull() ?: TraktTokenPollResult.Pending
+        }
 
         val vm = viewModel()
         vm.onSignInDialogVisible(true)
@@ -152,11 +158,10 @@ class TraktPollLoopTest {
 
         coVerify(exactly = 1) { authStore.clearDeviceFlow() }
         coVerify(exactly = 1) { authService.startDeviceAuth() }
-        coVerify(exactly = 2) { authService.pollDeviceToken() }
         assertNull(vm.uiState.value.errorMessage)
-        // The dialog shows the replacement, and the poll after renewal read the renewed flow.
+        // The dialog shows the replacement, and the poll after renewal used the renewed code.
         assertEquals("EFGH", vm.uiState.value.deviceUserCode)
-        assertEquals("device-2", authState.value.deviceCode)
+        assertEquals(listOf("device", "device-2"), polledCodes)
         coVerify(exactly = 1) { progress.refreshNow() }
     }
 

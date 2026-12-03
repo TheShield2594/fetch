@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, type CheckIn } from "../api";
+import { ApiError } from "../api";
 import { endCheckinOrToast } from "./checkout";
 
 // #1107: a check-out that fails says so, with a Retry, instead of vanishing.
 describe("endCheckinOrToast", () => {
-  it("resolves true and says nothing when the server ends the check-in", async () => {
+  it("resolves ended and says nothing when the server ends the check-in", async () => {
     const showToast = vi.fn();
-    expect(await endCheckinOrToast(async () => {}, true, "Dune", showToast, vi.fn())).toBe(true);
+    expect(await endCheckinOrToast(async () => {}, true, "Dune", showToast, vi.fn())).toBe("ended");
     expect(showToast).not.toHaveBeenCalled();
   });
 
-  it("toasts the failure with a Retry that runs it again, and resolves false", async () => {
+  it("toasts the failure with a Retry that runs it again, and resolves failed", async () => {
     const showToast = vi.fn();
     const retry = vi.fn();
-    const ended = await endCheckinOrToast(
+    const result = await endCheckinOrToast(
       () => Promise.reject(new ApiError("Too many requests", 429)),
       true,
       "Dune",
@@ -21,7 +21,7 @@ describe("endCheckinOrToast", () => {
       retry
     );
 
-    expect(ended).toBe(false);
+    expect(result).toBe("failed");
     expect(showToast).toHaveBeenCalledWith("Couldn't log Dune as watched: Too many requests", "error", {
       action: { label: "Retry", onAction: retry },
     });
@@ -33,26 +33,18 @@ describe("endCheckinOrToast", () => {
     expect(showToast.mock.calls[0]![0]).toBe("Couldn't check out of Dune: offline");
   });
 
-  // A Retry that outlives the check-in it was for ends nothing else.
-  it("retries only while the same check-in is still open", async () => {
+  // The server refuses a check-out whose check-in has been replaced since.
+  it("resolves gone, with no Retry, when the check-in changed elsewhere", async () => {
     const showToast = vi.fn();
-    const retry = vi.fn();
-    const original = { type: "movie", imdbId: "tt1", name: "Dune", startedAt: "2026-12-03T10:00:00Z" } as CheckIn;
-    const current = vi.fn<() => Promise<CheckIn | null>>();
-    await endCheckinOrToast(() => Promise.reject(new Error("offline")), true, "Dune", showToast, retry, {
-      checkin: original,
-      current,
-    });
-    const onAction = showToast.mock.calls[0]![2].action.onAction as () => void;
+    const result = await endCheckinOrToast(
+      () => Promise.reject(new ApiError("That check-in has already ended or been replaced", 409, "checkin_changed")),
+      true,
+      "Dune",
+      showToast,
+      vi.fn()
+    );
 
-    current.mockResolvedValueOnce({ ...original, imdbId: "tt2", name: "Arrival" });
-    onAction();
-    await vi.waitFor(() => expect(showToast).toHaveBeenCalledTimes(2));
-    expect(retry).not.toHaveBeenCalled();
-    expect(showToast.mock.calls[1]![0]).toMatch(/no longer checked in to Dune/);
-
-    current.mockResolvedValueOnce({ ...original });
-    onAction();
-    await vi.waitFor(() => expect(retry).toHaveBeenCalledTimes(1));
+    expect(result).toBe("gone");
+    expect(showToast).toHaveBeenCalledWith(expect.stringMatching(/no longer checked in to Dune/), "info");
   });
 });

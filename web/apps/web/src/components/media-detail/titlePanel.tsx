@@ -157,10 +157,22 @@ const placeholderItem = (ref: TitleRef): SearchResult => ({
  * whose fallback replaces the whole window — so one bad response in a title's
  * data would take the navigation down with it. Here the panel is dropped, the
  * failure is reported, and the caller is told so it can close the address that
- * named it. Keyed by the title, so the next one opened starts clean.
+ * named it.
+ *
+ * `resetKey` is the open title. A new one clears a failure, so the next title
+ * opened starts clean — without keying the subtree on it, which remounted the
+ * whole panel on every recommendation hop: the scrim fade and the panel's pop
+ * replayed, and the scroll lock's count passed through zero (#1086).
  */
-class PanelBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+type PanelBoundaryProps = { resetKey: string; onError: () => void; children: ReactNode };
+type PanelBoundaryState = { failed: boolean; resetKey: string };
+
+class PanelBoundary extends Component<PanelBoundaryProps, PanelBoundaryState> {
+  state: PanelBoundaryState = { failed: false, resetKey: this.props.resetKey };
+
+  static getDerivedStateFromProps(props: PanelBoundaryProps, state: PanelBoundaryState): Partial<PanelBoundaryState> | null {
+    return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey };
+  }
 
   static getDerivedStateFromError() {
     return { failed: true };
@@ -222,10 +234,17 @@ export function TitlePanelProvider({
 
   // The URL is the state; this is what turns it into a loaded title. Keyed on
   // the parameter rather than on `ref`, which is a new object every render.
-  useEffect(() => {
+  //
+  // Worked out here, in render, as well as handed to the loader: the effect lags
+  // the URL by a commit, and drawing nothing for that commit unmounted the panel
+  // on every recommendation hop (#1086).
+  const addressed = useMemo(() => {
     const next = parseTitleParam(key);
-    setSelectedItem(next ? (seeds.current.get(key!) ?? placeholderItem(next)) : null);
-  }, [key, setSelectedItem]);
+    return next ? (seeds.current.get(key!) ?? placeholderItem(next)) : null;
+  }, [key]);
+  useEffect(() => {
+    setSelectedItem(addressed);
+  }, [addressed, setSelectedItem]);
 
   const openTitle = useCallback((item: SearchResult, options?: OpenOptions) => {
     const here = locationRef.current;
@@ -273,11 +292,11 @@ export function TitlePanelProvider({
     void navigate({ pathname: here.pathname, search: search ? `?${search}` : "" }, { replace: true, state: null });
   }, [navigate]);
 
-  // Drawn only while the URL and the loaded item agree. The effect above lags
-  // the URL by a commit; without this check Back would leave the old title on
-  // screen for that commit, and a hop would show the previous one under the new
-  // address.
-  const item = selectedItem && key === titleParamValue(selectedItem) ? selectedItem : null;
+  // The loaded item while it agrees with the URL, and what the URL names until
+  // it does. The loader lags the URL by a commit; the old item would leave the
+  // previous title on screen under the new address for that commit, and nothing
+  // would unmount the panel mid-hop.
+  const item = selectedItem && key === titleParamValue(selectedItem) ? selectedItem : addressed;
 
   // The tab is named for what is on screen. An id is not a name — see
   // `placeholderItem` — so a cold load keeps the page's title until it has one.
@@ -298,7 +317,7 @@ export function TitlePanelProvider({
       {children}
       {item && (
         <PanelBoundary
-          key={key}
+          resetKey={key ?? ""}
           onError={() => {
             showToast("That title could not be shown", "error");
             close();

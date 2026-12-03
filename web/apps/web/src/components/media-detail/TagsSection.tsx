@@ -21,6 +21,10 @@ export function TagsSection({
 
   useEffect(() => {
     let cancelled = false;
+    // The panel stays mounted when it moves to another title (#1086): the last
+    // title's tags, and anything half-typed for it, are not this one's.
+    setTags([]);
+    setInput("");
     api
       .getItemTags(type, imdbId)
       .then((res) => {

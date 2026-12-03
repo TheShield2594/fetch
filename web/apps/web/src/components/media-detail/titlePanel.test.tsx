@@ -20,10 +20,13 @@ vi.mock("../MediaDetailPanel", async () => {
       onClose: () => void;
       onSelectItem: (item: SearchResult) => void;
     }) => {
+      // Which mount of the panel this is: a hop must not start a new one.
+      const [mount] = useState(() => (mounts.count += 1));
       if (item.name === "Explodes") throw new Error("a title whose data breaks the panel");
       return (
       <div>
         <p>Panel: {item.name}</p>
+        <p data-testid="mount">{mount}</p>
         <button type="button" onClick={onClose}>close panel</button>
         <button type="button" onClick={() => onSelectItem(title("tt-next", "Stalker"))}>more like this</button>
       </div>
@@ -43,6 +46,8 @@ vi.mock("../MediaDetailPanel", async () => {
     },
   };
 });
+
+const mounts = vi.hoisted(() => ({ count: 0 }));
 
 // The client's count of writes sent, which the close callback compares across
 // the time the panel was open. Moved by hand here rather than by real requests.
@@ -175,6 +180,20 @@ describe("title panel address", () => {
         { type: "movie", imdbId: "tt-next" },
       ],
     });
+  });
+
+  it("keeps the same panel across a recommendation hop rather than remounting it (#1086)", async () => {
+    // Remounting replayed the scrim fade and the panel's pop, and passed the
+    // scroll lock's count through zero, on every hop.
+    const user = userEvent.setup();
+    renderAt("/lists");
+
+    await user.click(screen.getByRole("button", { name: "open Solaris" }));
+    const mount = (await screen.findByTestId("mount")).textContent;
+    await user.click(screen.getByRole("button", { name: "more like this" }));
+
+    expect(await screen.findByText("Panel: Stalker")).toBeInTheDocument();
+    expect(screen.getByTestId("mount").textContent).toBe(mount);
   });
 
   it("tells the page whether anything was written while the panel was open", async () => {

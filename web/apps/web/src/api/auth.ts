@@ -199,7 +199,26 @@ export async function migrateLegacySession(): Promise<void> {
 
 export const authApi = {
   getAuthStatus() {
-    return request<{ setupRequired: boolean }>("/auth/status");
+    /** `sso`: the single sign-on provider's name when the server has one; absent from an older server. */
+    return request<{ setupRequired: boolean; sso?: { providerName: string } | null }>("/auth/status");
+  },
+  /** Where to send the browser to sign in with the single sign-on provider (see api/sso.ts). */
+  startSsoSignIn() {
+    return request<{ url: string }>("/auth/oidc/login", { method: "POST" });
+  },
+  getSso() {
+    return request<{
+      enabled: boolean;
+      providerName: string | null;
+      linked: { label: string | null; createdAt: string; lastUsedAt: string | null } | null;
+    }>("/auth/oidc");
+  },
+  /** Where to send the browser to link a provider account; the password is asked first. */
+  startSsoLink(currentPassword: string) {
+    return request<{ url: string }>("/auth/oidc/link", { method: "POST", body: JSON.stringify({ currentPassword }) });
+  },
+  unlinkSso() {
+    return request<void>("/auth/oidc/link", { method: "DELETE" });
   },
   /** The first account, which becomes the admin. Needs the server's API token. */
   async bootstrapAdmin(apiToken: string, username: string, password: string) {

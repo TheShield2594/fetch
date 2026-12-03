@@ -54,7 +54,13 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
   const docRef = useRef(doc);
   const baseRef = useRef(base);
   const versionRef = useRef(version);
-  /** Bumped whenever the document is replaced from the server, for fields that keep their own text. */
+  /**
+   * Bumped whenever the document on screen is replaced from the server, for
+   * fields that keep their own text (an editor keyed on it starts again from
+   * the document). Not by a save whose answer leaves the screen as it was:
+   * remounting then would drop what is being typed while the save is out
+   * (#1022).
+   */
   const [loadedAt, setLoadedAt] = useState(0);
   /**
    * Bumped whenever unsaved edits are thrown away (a reload, a discard,
@@ -82,13 +88,13 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
 
   /** The document as stored at `nextVersion`, and what the form shows. */
   const settle = useCallback(
-    (stored: T, nextVersion: number, shown: T = stored) => {
+    (stored: T, nextVersion: number, shown: T = stored, { replaced = true }: { replaced?: boolean } = {}) => {
       baseRef.current = stored;
       versionRef.current = nextVersion;
       setBaseState(stored);
       setVersionState(nextVersion);
       setDoc(shown);
-      setLoadedAt((n) => n + 1);
+      if (replaced) setLoadedAt((n) => n + 1);
     },
     [setDoc]
   );
@@ -170,7 +176,7 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
           const shown = sameValue(current, submitted)
             ? result.doc
             : opts.current.merge(submitted, current, result.doc, "mine").merged;
-          settle(result.doc, result.version, shown);
+          settle(result.doc, result.version, shown, { replaced: !sameValue(shown, current) });
           // "Saved" only when nothing newer is left unsaved on screen.
           setSaved(sameValue(shown, result.doc));
           opts.current.onSaved?.();
@@ -221,6 +227,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
 
   return {
     doc,
+    /** The document as loaded (or last saved): what `dirty` is measured from. */
+    base,
     version,
     loadedAt,
     edits,

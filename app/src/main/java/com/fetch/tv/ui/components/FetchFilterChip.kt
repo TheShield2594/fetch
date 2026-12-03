@@ -269,6 +269,7 @@ private fun FetchFilterOptionRow(
     Card(
         onClick = onClick,
         modifier = modifier
+            .pointerClickable(onClick = onClick)
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused },
         colors = CardDefaults.colors(

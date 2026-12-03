@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">查找标题</string>
+    <string name="phone_web_card_titles_sub">在这里搜索，或粘贴 IMDb、Trakt 或 TMDB 链接，然后在电视上打开或添加到观看列表</string>
+    <string name="phone_web_titles_search_label">电影或剧集</string>
+    <string name="phone_web_titles_search_button">搜索</string>
+    <string name="phone_web_titles_searching">正在搜索…</string>
+    <string name="phone_web_titles_no_results">未找到结果。请换个词试试。</string>
+    <string name="phone_web_titles_search_failed">搜索失败。请重试。</string>
+    <string name="phone_web_titles_no_addons">电视上没有可搜索的扩展。请添加支持搜索的扩展，例如 Cinemeta。</string>
+    <string name="phone_web_titles_link_heading">粘贴链接</string>
+    <string name="phone_web_titles_link_label">IMDb、Trakt 或 TMDB 链接，或 IMDb ID（如 tt0133093）</string>
+    <string name="phone_web_titles_open">在电视上打开</string>
+    <string name="phone_web_titles_add">添加到观看列表</string>
+    <string name="phone_web_titles_sending">正在发送到电视…</string>
+    <string name="phone_web_titles_kind_movie">电影</string>
+    <string name="phone_web_titles_kind_series">剧集</string>
+    <string name="phone_web_title_opened">已在电视上打开。</string>
+    <string name="phone_web_title_not_recognized">Fetch 无法打开该内容。请粘贴 IMDb、Trakt 或 TMDB 链接，或 IMDb ID。</string>
+    <string name="phone_web_title_needs_type">仅凭 TMDB 编号无法区分电影和剧集。请改为粘贴 TMDB 页面的链接。</string>
+    <string name="phone_web_title_not_found">找不到该标题。</string>
+    <string name="phone_web_title_hidden">电视上的个人资料设有家长限制，不允许此标题。</string>
+    <string name="phone_web_title_added">已将 %1$s 添加到电视上的观看列表。</string>
+    <string name="phone_web_title_already_added">%1$s 已在电视上的观看列表中。</string>
+    <string name="phone_web_title_add_failed">无法添加该标题。请重试。</string>
+</resources>

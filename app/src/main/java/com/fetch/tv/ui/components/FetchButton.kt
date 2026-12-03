@@ -130,7 +130,9 @@ fun FetchButton(
     Button(
         onClick = onClick,
         // Never shorter than a compact control, whatever the label, so a row of buttons lines up.
-        modifier = modifier.heightIn(min = FetchTheme.sizes.controls.compact),
+        modifier = modifier
+            .pointerClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick)
+            .heightIn(min = FetchTheme.sizes.controls.compact),
         onLongClick = onLongClick,
         enabled = enabled,
         scale = when {
@@ -201,7 +203,7 @@ fun FetchIconButton(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.pointerClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick),
         onLongClick = onLongClick,
         enabled = enabled,
         shape = IconButtonDefaults.shape(FetchTheme.shapes.iconButton),

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Pronađite naslov</string>
+    <string name="phone_web_card_titles_sub">Pretražite ovde ili nalepite IMDb, Trakt ili TMDB link, pa ga otvorite na TV-u ili dodajte na listu za gledanje</string>
+    <string name="phone_web_titles_search_label">Film ili serija</string>
+    <string name="phone_web_titles_search_button">Pretraži</string>
+    <string name="phone_web_titles_searching">Pretraga…</string>
+    <string name="phone_web_titles_no_results">Ništa nije pronađeno. Probajte druge reči.</string>
+    <string name="phone_web_titles_search_failed">Pretraga nije uspela. Pokušajte ponovo.</string>
+    <string name="phone_web_titles_no_addons">Nijedan dodatak na TV-u ne može da pretražuje. Dodajte neki sa pretragom, kao što je Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Nalepite link</string>
+    <string name="phone_web_titles_link_label">IMDb, Trakt ili TMDB link, ili IMDb ID kao što je tt0133093</string>
+    <string name="phone_web_titles_open">Otvori na TV-u</string>
+    <string name="phone_web_titles_add">Dodaj na listu za gledanje</string>
+    <string name="phone_web_titles_sending">Slanje na TV…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Serija</string>
+    <string name="phone_web_title_opened">Otvoreno na TV-u.</string>
+    <string name="phone_web_title_not_recognized">Fetch to ne može da otvori. Nalepite IMDb, Trakt ili TMDB link, ili IMDb ID.</string>
+    <string name="phone_web_title_needs_type">Sam TMDB broj može biti film ili serija. Umesto toga nalepite link TMDB stranice.</string>
+    <string name="phone_web_title_not_found">Naslov nije pronađen.</string>
+    <string name="phone_web_title_hidden">Profil na TV-u ima roditeljska ograničenja koja ne dozvoljavaju ovaj naslov.</string>
+    <string name="phone_web_title_added">%1$s je dodat na listu za gledanje na TV-u.</string>
+    <string name="phone_web_title_already_added">%1$s je već na listi za gledanje na TV-u.</string>
+    <string name="phone_web_title_add_failed">Naslov nije mogao da se doda. Pokušajte ponovo.</string>
+</resources>

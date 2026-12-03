@@ -653,7 +653,7 @@ class PlayerSettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     companion object {
-        private const val FEATURE = "player_settings"
+        const val FEATURE = "player_settings"
         private const val AUDIO_AMPLIFICATION_DB_MIN = 0
         private const val AUDIO_AMPLIFICATION_DB_MAX = 10
         private const val CENTER_MIX_LEVEL_DB_MIN = -10

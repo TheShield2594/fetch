@@ -121,6 +121,8 @@ fun LightweightCard(
     CompositionLocalProvider(LocalContentColor provides contentColorFor(containerColor)) {
         Box(
             modifier = modifier
+                // A pointer remote's hover focuses the card and its click opens it (#665).
+                .pointerClickable(onLongClick = onLongPress, onClick = onClick)
                 .onFocusChanged {
                     if (!it.isFocused) selectDownSeen[0] = false
                     if (!it.isFocused && pressed) {

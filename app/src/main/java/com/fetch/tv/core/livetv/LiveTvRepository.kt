@@ -57,7 +57,12 @@ data class LiveTvChannel(
     val name: String,
     val number: String? = null,
     val logo: String? = null,
-    val description: String? = null
+    val description: String? = null,
+    /**
+     * The channel's id in an XMLTV guide (a playlist's `tvg-id`). Addons usually build channel
+     * ids from it, so it is the part after the addon's prefix; the guide also tries the name (#684).
+     */
+    val tvgId: String? = null
 ) {
     val key: String get() = "$sourceKey|$videoId"
 }
@@ -81,15 +86,17 @@ data class LiveTvRecording(
 
 /**
  * Live TV from the sources a profile already has (#660): addon catalogs of the Stremio `tv` type
- * (IPTV and live-TV addons), and Live TV on Jellyfin and Emby servers. Addons have no guide in
- * the Stremio protocol, so their channels show as live without programmes; a server's guide
- * comes with it.
+ * (IPTV and live-TV addons), and Live TV on Jellyfin, Emby and Plex servers. A server's guide
+ * comes with it. Addons have no guide in the Stremio protocol, so theirs comes from
+ * [AddonGuideSource]: an XMLTV file set for the addon, or programmes in a channel's meta (#684).
+ * A channel with neither shows as live without programmes.
  */
 @Singleton
 class LiveTvRepository @Inject constructor(
     private val addonRepository: AddonRepository,
     private val catalogRepository: CatalogRepository,
-    private val serverRepository: ServerRepository
+    private val serverRepository: ServerRepository,
+    private val addonGuide: AddonGuideSource
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -164,14 +171,19 @@ class LiveTvRepository @Inject constructor(
         }
     }
 
-    /** The guide for [channels] between [fromMs] and [toMs]. Addon channels have none. */
+    /**
+     * The guide for [channels] between [fromMs] and [toMs]. For an addon the guide passes only
+     * the rows on screen, as each channel can be a request of its own (#684).
+     */
     suspend fun programs(
         source: LiveTvSource,
         channels: List<LiveTvChannel>,
         fromMs: Long,
         toMs: Long
     ): List<LiveTvProgram> {
-        if (source !is LiveTvSource.MediaServer || channels.isEmpty()) return emptyList()
+        if (channels.isEmpty()) return emptyList()
+        if (source is LiveTvSource.AddonCatalog) return addonGuide.programs(source.addon, channels, fromMs, toMs)
+        if (source !is LiveTvSource.MediaServer) return emptyList()
         val byItemId = channels.associateBy { ServerItemRef.parse(it.videoId)?.itemId }
         val programs = serverRepository.call(source.connectionId) { provider, session ->
             provider.liveTvPrograms(session, byItemId.keys.filterNotNull(), fromMs, toMs)
@@ -252,7 +264,8 @@ class LiveTvRepository @Inject constructor(
                     type = item.rawType.ifBlank { catalog.apiType },
                     name = item.name,
                     logo = item.logo ?: item.poster,
-                    description = item.description
+                    description = item.description,
+                    tvgId = item.id.substringAfterLast(':').takeIf { it.isNotBlank() && it != item.id }
                 )
             }
             val more = supportsSkip && row.hasMore && row.nextSkip > skip &&

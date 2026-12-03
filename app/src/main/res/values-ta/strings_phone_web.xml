@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">தலைப்பைக் கண்டறி</string>
+    <string name="phone_web_card_titles_sub">இங்கே தேடவும் அல்லது IMDb, Trakt அல்லது TMDB இணைப்பை ஒட்டவும், பிறகு அதை டிவியில் திறக்கவும் அல்லது பார்க்க வேண்டிய பட்டியலில் சேர்க்கவும்</string>
+    <string name="phone_web_titles_search_label">திரைப்படம் அல்லது தொடர்</string>
+    <string name="phone_web_titles_search_button">தேடு</string>
+    <string name="phone_web_titles_searching">தேடுகிறது…</string>
+    <string name="phone_web_titles_no_results">எதுவும் கிடைக்கவில்லை. வேறு சொற்களை முயற்சிக்கவும்.</string>
+    <string name="phone_web_titles_search_failed">தேடல் வேலை செய்யவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="phone_web_titles_no_addons">டிவியின் எந்த ஆட்ஆனாலும் தேட முடியாது. Cinemeta போன்ற தேடல் வசதியுள்ள ஒன்றைச் சேர்க்கவும்.</string>
+    <string name="phone_web_titles_link_heading">இணைப்பை ஒட்டவும்</string>
+    <string name="phone_web_titles_link_label">IMDb, Trakt அல்லது TMDB இணைப்பு, அல்லது tt0133093 போன்ற IMDb ஐடி</string>
+    <string name="phone_web_titles_open">டிவியில் திற</string>
+    <string name="phone_web_titles_add">பார்க்க வேண்டிய பட்டியலில் சேர்</string>
+    <string name="phone_web_titles_sending">டிவிக்கு அனுப்புகிறது…</string>
+    <string name="phone_web_titles_kind_movie">திரைப்படம்</string>
+    <string name="phone_web_titles_kind_series">தொடர்</string>
+    <string name="phone_web_title_opened">டிவியில் திறக்கப்பட்டது.</string>
+    <string name="phone_web_title_not_recognized">Fetch ஆல் அதைத் திறக்க முடியாது. IMDb, Trakt அல்லது TMDB இணைப்பை, அல்லது IMDb ஐடியை ஒட்டவும்.</string>
+    <string name="phone_web_title_needs_type">TMDB எண் மட்டும் திரைப்படமாகவோ தொடராகவோ இருக்கலாம். அதற்குப் பதிலாக TMDB பக்கத்தின் இணைப்பை ஒட்டவும்.</string>
+    <string name="phone_web_title_not_found">அந்தத் தலைப்பைக் கண்டறிய முடியவில்லை.</string>
+    <string name="phone_web_title_hidden">டிவியில் உள்ள சுயவிவரத்தின் பெற்றோர் கட்டுப்பாடுகள் இந்தத் தலைப்பை அனுமதிக்கவில்லை.</string>
+    <string name="phone_web_title_added">%1$s டிவியில் உள்ள பார்க்க வேண்டிய பட்டியலில் சேர்க்கப்பட்டது.</string>
+    <string name="phone_web_title_already_added">%1$s ஏற்கனவே டிவியில் உள்ள பார்க்க வேண்டிய பட்டியலில் உள்ளது.</string>
+    <string name="phone_web_title_add_failed">அந்தத் தலைப்பைச் சேர்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
+</resources>

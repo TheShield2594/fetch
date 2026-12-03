@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Encontrar um título</string>
+    <string name="phone_web_card_titles_sub">Pesquise aqui ou cole um link do IMDb, Trakt ou TMDB e depois abra-o na TV ou adicione-o à Lista de Interesse</string>
+    <string name="phone_web_titles_search_label">Filme ou série</string>
+    <string name="phone_web_titles_search_button">Pesquisar</string>
+    <string name="phone_web_titles_searching">A pesquisar…</string>
+    <string name="phone_web_titles_no_results">Nada encontrado. Experimente outras palavras.</string>
+    <string name="phone_web_titles_search_failed">A pesquisa falhou. Tente novamente.</string>
+    <string name="phone_web_titles_no_addons">Nenhum dos addons da TV consegue pesquisar. Adicione um com pesquisa, como o Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Colar um link</string>
+    <string name="phone_web_titles_link_label">Um link do IMDb, Trakt ou TMDB, ou um ID do IMDb como tt0133093</string>
+    <string name="phone_web_titles_open">Abrir na TV</string>
+    <string name="phone_web_titles_add">Adicionar à Lista de Interesse</string>
+    <string name="phone_web_titles_sending">A enviar para a TV…</string>
+    <string name="phone_web_titles_kind_movie">Filme</string>
+    <string name="phone_web_titles_kind_series">Série</string>
+    <string name="phone_web_title_opened">Aberto na TV.</string>
+    <string name="phone_web_title_not_recognized">O Fetch não consegue abrir isso. Cole um link do IMDb, Trakt ou TMDB, ou um ID do IMDb.</string>
+    <string name="phone_web_title_needs_type">Um número do TMDB sozinho pode ser um filme ou uma série. Cole antes o link da página do TMDB.</string>
+    <string name="phone_web_title_not_found">Não foi possível encontrar esse título.</string>
+    <string name="phone_web_title_hidden">O perfil na TV tem limites parentais que não permitem este título.</string>
+    <string name="phone_web_title_added">%1$s foi adicionado à Lista de Interesse na TV.</string>
+    <string name="phone_web_title_already_added">%1$s já está na Lista de Interesse na TV.</string>
+    <string name="phone_web_title_add_failed">Não foi possível adicionar o título. Tente novamente.</string>
+</resources>

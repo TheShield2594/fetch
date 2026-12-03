@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Cari judul</string>
+    <string name="phone_web_card_titles_sub">Cari di sini atau tempel tautan IMDb, Trakt, atau TMDB, lalu buka di TV atau tambahkan ke daftar tonton</string>
+    <string name="phone_web_titles_search_label">Film atau serial</string>
+    <string name="phone_web_titles_search_button">Cari</string>
+    <string name="phone_web_titles_searching">Mencari…</string>
+    <string name="phone_web_titles_no_results">Tidak ada hasil. Coba kata lain.</string>
+    <string name="phone_web_titles_search_failed">Pencarian gagal. Coba lagi.</string>
+    <string name="phone_web_titles_no_addons">Tidak ada addon di TV yang bisa mencari. Tambahkan addon dengan pencarian, seperti Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Tempel tautan</string>
+    <string name="phone_web_titles_link_label">Tautan IMDb, Trakt, atau TMDB, atau ID IMDb seperti tt0133093</string>
+    <string name="phone_web_titles_open">Buka di TV</string>
+    <string name="phone_web_titles_add">Tambah ke daftar tonton</string>
+    <string name="phone_web_titles_sending">Mengirim ke TV…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Serial</string>
+    <string name="phone_web_title_opened">Dibuka di TV.</string>
+    <string name="phone_web_title_not_recognized">Fetch tidak bisa membukanya. Tempel tautan IMDb, Trakt, atau TMDB, atau ID IMDb.</string>
+    <string name="phone_web_title_needs_type">Nomor TMDB saja bisa berupa film atau serial. Tempel tautan halaman TMDB-nya.</string>
+    <string name="phone_web_title_not_found">Judul tidak ditemukan.</string>
+    <string name="phone_web_title_hidden">Profil di TV punya batasan orang tua yang tidak mengizinkan judul ini.</string>
+    <string name="phone_web_title_added">%1$s ditambahkan ke daftar tonton di TV.</string>
+    <string name="phone_web_title_already_added">%1$s sudah ada di daftar tonton di TV.</string>
+    <string name="phone_web_title_add_failed">Judul tidak bisa ditambahkan. Coba lagi.</string>
+</resources>

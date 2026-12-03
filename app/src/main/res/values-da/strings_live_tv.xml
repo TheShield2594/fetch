@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">XMLTV-guide</string>
+    <string name="live_tv_xmltv_sub">En guide til kanalerne i %1$s, matchet efter tvg-id eller kanalnavn.</string>
+    <string name="live_tv_xmltv_not_set">Ikke angivet</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Til %1$s. Indsæt den XMLTV-adresse, din IPTV-udbyder giver dig (ender ofte på .xml eller .xml.gz). Lad feltet stå tomt for kun at bruge det, addonnet leverer.</string>
+    <string name="live_tv_xmltv_invalid">Indtast en http://- eller https://-adresse.</string>
+</resources>

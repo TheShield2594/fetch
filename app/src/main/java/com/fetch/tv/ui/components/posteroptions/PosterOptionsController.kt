@@ -5,6 +5,7 @@ import android.util.Log
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.core.tmdb.TmdbService
 import com.fetch.tv.core.tracking.TrackingMembershipRemovalConfirmation
+import com.fetch.tv.core.tracking.isRatable
 import com.fetch.tv.core.tracking.mergeTrackingMembershipWithTabs
 import com.fetch.tv.core.tracking.toggleTrackingMembershipSelection
 import com.fetch.tv.data.local.WatchedSeriesStateHolder
@@ -49,7 +50,9 @@ class PosterOptionsController @Inject constructor(
     private val metaRepository: MetaRepository,
     private val watchedSeriesStateHolder: WatchedSeriesStateHolder,
     private val tmdbService: TmdbService,
-    private val hiddenTitlesStore: com.fetch.tv.data.local.HiddenTitlesStore
+    private val hiddenTitlesStore: com.fetch.tv.data.local.HiddenTitlesStore,
+    /** Rating from the poster menu (#652); null where a screen test has no trackers. */
+    private val titleRatings: com.fetch.tv.core.tracking.TitleRatingRepository? = null
 ) {
     private val _state = MutableStateFlow(PosterOptionsState())
     val state: StateFlow<PosterOptionsState> = _state.asStateFlow()
@@ -167,8 +170,65 @@ class PosterOptionsController @Inject constructor(
                 )
             }
             targetFlow.value = canonical
+            loadRating(canonical)
         }
     }
+
+    /** Offers "Rate" when a tracker that takes ratings is connected, with the current rating. */
+    private suspend fun loadRating(item: MetaPreview) {
+        val ratings = titleRatings
+        val media = item.ratingMedia()
+        val providers = ratings?.connectedProviders().orEmpty()
+        val canRate = providers.isNotEmpty() && media.isRatable
+        _state.update {
+            it.copy(canRate = canRate, ratingProviders = providers, currentRating = null, ratingPickerActive = false)
+        }
+        if (!canRate || ratings == null) return
+        val current = runSuspendCatching { ratings.currentRating(media) }.getOrNull()
+        _state.update { state -> if (state.target?.id == item.id) state.copy(currentRating = current) else state }
+    }
+
+    fun openRatingPicker() {
+        if (_state.value.target == null || !_state.value.canRate) return
+        _state.update { it.copy(ratingPickerActive = true) }
+    }
+
+    fun dismissRatingPicker() {
+        _state.update { it.copy(ratingPickerActive = false) }
+    }
+
+    /** Rates the menu's title [rating] out of 10, or removes the rating when null, then closes the menu. */
+    fun rate(rating: Int?) {
+        val ratings = titleRatings ?: return
+        val item = _state.value.target ?: return
+        val scope = this.scope ?: return
+        _state.update { it.copy(isRatingPending = true) }
+        scope.launch {
+            val result = runSuspendCatching { ratings.rate(item.ratingMedia(), rating) }
+                .getOrDefault(com.fetch.tv.core.tracking.TitleRatingResult.QUEUED)
+            val message = com.fetch.tv.ui.components.rating.ratingResultMessage(appContext, result, rating)
+            val stored = result == com.fetch.tv.core.tracking.TitleRatingResult.SAVED ||
+                result == com.fetch.tv.core.tracking.TitleRatingResult.QUEUED
+            _state.update {
+                it.copy(
+                    isRatingPending = false,
+                    ratingPickerActive = false,
+                    currentRating = if (stored) rating else it.currentRating,
+                    actionConfirmation = message.takeIf { stored },
+                    actionError = message.takeUnless { stored }
+                )
+            }
+            dismiss()
+        }
+    }
+
+    private fun MetaPreview.ratingMedia() = com.fetch.tv.core.tracking.ratingMediaReference(
+        contentType = apiType,
+        contentId = id,
+        title = name,
+        releaseInfo = releaseInfo,
+        imdbId = imdbId
+    )
 
     private suspend fun canonicalize(item: MetaPreview): MetaPreview {
         if (item.id.startsWith("tt", ignoreCase = false)) return item
@@ -195,7 +255,7 @@ class PosterOptionsController @Inject constructor(
         showJob?.cancel()
         showJob = null
         targetFlow.value = null
-        _state.update { it.copy(target = null) }
+        _state.update { it.copy(target = null, ratingPickerActive = false) }
     }
 
     fun toggleLibrary() {

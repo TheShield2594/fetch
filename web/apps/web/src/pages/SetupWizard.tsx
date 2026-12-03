@@ -27,6 +27,7 @@ import {
   PASSWORD_INPUT_CLASS as INPUT_CLASS,
   PasswordField,
 } from "../components/PasswordField";
+import { ssoApi, ssoErrorMessage, type SsoOutcome, takeSsoOutcome } from "../api/sso";
 import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
 import { clearSetupProgress, readSetupProgress, writeSetupProgress } from "../utils/setupProgress";
 
@@ -194,14 +195,57 @@ const ACCOUNT_COPY: Record<AccountMode, { title: string; body: string; submit: s
   },
 };
 
+/**
+ * "Sign in with …", for a server with a single sign-on provider. The browser
+ * goes to the provider and comes back signed in, or with why it isn't.
+ */
+function SsoSignInButton({ providerName }: { providerName: string }) {
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      const { url } = await ssoApi.startSsoSignIn();
+      window.location.assign(url);
+    } catch (err) {
+      setError(userMessage(err, "Could not reach the Fetch server."));
+      setStarting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-3 text-xs" style={{ color: "var(--text-mute)" }}>
+        <span aria-hidden="true" className="h-px flex-1" style={{ background: "var(--border)" }} />
+        or
+        <span aria-hidden="true" className="h-px flex-1" style={{ background: "var(--border)" }} />
+      </div>
+      <button type="button" onClick={() => void start()} disabled={starting} className="btn-secondary btn-lg w-full">
+        {starting ? <><DotSpinner size={16} /> Opening {providerName}…</> : <>Sign in with {providerName}</>}
+      </button>
+      {error && (
+        <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
+      )}
+    </div>
+  );
+}
+
 function AccountStep({
   mode,
   inviteCode,
   onSignedIn,
+  ssoProvider = null,
+  ssoOutcome = null,
 }: {
   mode: AccountMode;
   inviteCode: string | null;
   onSignedIn: (account: Account, password: string) => void;
+  /** The single sign-on provider's name, when the server has one. */
+  ssoProvider?: string | null;
+  /** How a single sign-on that just came back ended: a code to ask for, or why it failed. */
+  ssoOutcome?: SsoOutcome | null;
 }) {
   // A token already on this device from before accounts existed is the API
   // token, so it fills in the first-run form rather than being asked for again.
@@ -210,13 +254,18 @@ function AccountStep({
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    ssoOutcome?.kind === "error" ? ssoErrorMessage(ssoOutcome.code, ssoProvider) : null
+  );
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const clearLockout = useCallback(() => setLockedUntil(null), []);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<AccountField, string>>>({});
   // Set once the password was right on an account with two-factor sign-in on:
-  // the form then asks for the code instead.
-  const [challenge, setChallenge] = useState<string | null>(null);
+  // the form then asks for the code instead. Single sign-on stands in for the
+  // password, so it can arrive here with a challenge too.
+  const [challenge, setChallenge] = useState<string | null>(() =>
+    ssoOutcome?.kind === "totp" ? ssoOutcome.challenge : null
+  );
   const copy = ACCOUNT_COPY[mode];
   const creating = mode !== "login";
   const apiTokenRef = useRef<HTMLInputElement>(null);
@@ -364,6 +413,7 @@ function AccountStep({
       <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
         {submitting ? <><DotSpinner size={16} /> Working…</> : <>{copy.submit} <ArrowRight size={16} /></>}
       </button>
+      {mode === "login" && ssoProvider && <SsoSignInButton providerName={ssoProvider} />}
       {/* Behind a disclosure: the admin's recovery guide is for one person,
           and every friend signing in would otherwise read it. */}
       {mode === "login" && (
@@ -961,6 +1011,10 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [tmdbConfigured, setTmdbConfigured] = useState(false);
+  const [ssoProvider, setSsoProvider] = useState<string | null>(null);
+  // Back from the single sign-on provider without a session: a code to ask
+  // for, or why it didn't work. Read once, and taken out of the address.
+  const [ssoOutcome] = useState(() => (inviteCode ? null : takeSsoOutcome(["totp", "error"])));
 
   // A session that is still waiting on a new password (the page was reloaded
   // after signing in with a temporary one) goes straight back to that step.
@@ -1062,7 +1116,9 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
     api
       .getAuthStatus()
       .then((status) => {
-        if (!cancelled) setMode(status.setupRequired ? "bootstrap" : "login");
+        if (cancelled) return;
+        setSsoProvider(status.sso?.providerName ?? null);
+        setMode(status.setupRequired ? "bootstrap" : "login");
       })
       .catch((err: unknown) => {
         if (!cancelled) setStatusError(userMessage(err, "Could not reach the Fetch server."));
@@ -1132,7 +1188,13 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
         <SignedInStep account={account} onContinue={() => setStep("profile")} />
       )}
       {step === "account" && !account && mode && (
-        <AccountStep mode={mode} inviteCode={inviteCode} onSignedIn={signedIn} />
+        <AccountStep
+          mode={mode}
+          inviteCode={inviteCode}
+          onSignedIn={signedIn}
+          ssoProvider={ssoProvider}
+          ssoOutcome={mode === "login" ? ssoOutcome : null}
+        />
       )}
       {step === "account" && !account && !mode && (
         <div className="space-y-4">

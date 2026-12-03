@@ -99,18 +99,25 @@ adb connect <tv-ip-address>
 adb install -r fetch-<version>-universal.apk     # -r keeps your data when updating
 ```
 
-After that, Fetch updates itself from this repo's releases (Settings → About). Google is adding
-developer verification for apps installed from outside the Play Store from 2026 onward; ADB
-installs are expected to keep working, and this section will be updated if that changes.
+After that, Fetch updates itself from this repo's releases (Settings → About).
+
+Google now requires apps installed from outside the Play Store to come from a registered developer
+("developer verification"). So far that's enforced only on phones and tablets, in a few countries,
+going global in 2027; TVs aren't included. If your TV ever refuses to install or update Fetch,
+install it with ADB as above, which Google exempts, or turn on Android's "advanced flow" for
+unverified apps once (developer mode, a restart and a 24-hour wait). Whether Fetch registers, and
+what forks need to do, is in
+[docs/architecture/developer-verification.md](docs/architecture/developer-verification.md).
 
 On Fire TV, the Android TV launcher features (the Watch Next row, the Fetch channel on the home
 screen and Fetch results in the system search) use Android TV provider APIs that the Fire OS
 launcher isn't known to show. Inside Fetch everything works the same.
 
 Google is retiring the Android TV Watch Next API in the second half of 2027 in favour of its
-Engage SDK, which is invite-only and may not be open to apps distributed outside Google Play. Until
-that is settled, Fetch keeps using Watch Next, so the launcher's Continue Watching row may stop
-showing Fetch on Google TV from then; Continue Watching inside Fetch is unaffected. See
+Engage SDK, which is invite-only and isn't expected to be open to apps distributed outside Google
+Play. Fetch keeps using Watch Next for as long as launchers show it, so expect the launcher's
+Continue Watching row to stop showing Fetch on Google TV from then; Continue Watching inside Fetch
+is unaffected. See
 [docs/architecture/engage-sdk-spike.md](docs/architecture/engage-sdk-spike.md).
 
 ## Build

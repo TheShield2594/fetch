@@ -285,6 +285,16 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     // `-s`: only something that looks like a file is looked up; everything else,
     // and any file that isn't there, is the app shell.
     let file = path.extname(decoded) !== "" ? await loadFile(absolutePath) : null;
+    // Except under /assets/, which only Vite's build writes to and no route
+    // lives under: a chunk missing there is a page left open across an
+    // upgrade asking for a file the new build renamed. The shell in its place
+    // came back as 200 text/html, which the browser reports as a MIME error;
+    // a 404 says what happened, to the app's chunk retry and to anyone
+    // reading the network log (#1060).
+    if (!file && decoded.startsWith("/assets/")) {
+      sendText(res, 404, "Not Found");
+      return;
+    }
     file ??= await loadFile(path.join(rootDir, "index.html"));
     if (!file) {
       sendText(res, 404, "Not Found");

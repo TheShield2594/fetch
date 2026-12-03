@@ -3,7 +3,7 @@
     <string name="nav_live_tv">Live-TV</string>
     <string name="live_tv_title">Live-TV</string>
     <string name="live_tv_empty_title">Noch keine Live-Kanäle</string>
-    <string name="live_tv_empty_subtitle">Füge ein Add-on mit Live-TV-Kanälen hinzu oder verbinde einen Jellyfin- oder Emby-Server mit Live-TV.</string>
+    <string name="live_tv_empty_subtitle">Füge ein Add-on mit Live-TV-Kanälen hinzu oder verbinde einen Jellyfin-, Emby- oder Plex-Server mit Live-TV.</string>
     <string name="live_tv_open_settings">Einstellungen öffnen</string>
     <string name="live_tv_error_title">Die Kanäle konnten nicht geladen werden</string>
     <string name="live_tv_no_channels">Diese Quelle hat gerade keine Kanäle.</string>
@@ -13,7 +13,7 @@
     <string name="player_go_live">Zu Live</string>
     <string name="layout_live_tv">Live-TV</string>
     <string name="layout_live_tv_sub">Live-TV in der Seitenleiste zeigen, mit einer Programmübersicht deiner Live-Kanäle.</string>
-    <string name="layout_live_tv_sub_no_source">Erscheint in der Seitenleiste, sobald du ein Live-TV-Add-on hinzufügst oder einen Jellyfin- oder Emby-Server mit Live-TV verbindest.</string>
+    <string name="layout_live_tv_sub_no_source">Erscheint in der Seitenleiste, sobald du ein Live-TV-Add-on hinzufügst oder einen Jellyfin-, Emby- oder Plex-Server mit Live-TV verbindest.</string>
     <string name="website_update_server_notice">Die Fetch-App auf diesem Fernseher braucht einen neueren Fetch-Server. Aktualisiere den Server, damit die Synchronisierung weiterläuft.</string>
     <string name="website_update_server_notice_version">Die Fetch-App auf diesem Fernseher braucht einen neueren Fetch-Server als %1$s. Aktualisiere den Server, damit die Synchronisierung weiterläuft.</string>
     <string name="website_update_app_notice">Dieser Fetch-Server braucht eine neuere Fetch-Version auf diesem Fernseher. Aktualisiere die App, damit die Synchronisierung weiterläuft.</string>
@@ -27,4 +27,9 @@
     <string name="phone_web_backup_pin_wrong">Die PIN für %1$s ist falsch. Es wurde nichts gespeichert.</string>
     <string name="phone_web_backup_pin_locked_out">Zu viele falsche PINs für %1$s. Warte etwas und versuche es erneut.</string>
     <string name="phone_web_backup_restored_need_pin">%1$s hatte auf dem Fernseher, von dem die Sicherung stammt, eine PIN. PINs sind nicht in einer Sicherung, also lege auf diesem Fernseher wieder eine fest.</string>
+    <string name="live_tv_xmltv_title">XMLTV-Programmübersicht</string>
+    <string name="live_tv_xmltv_sub">Eine Programmübersicht für die Kanäle von %1$s, zugeordnet über tvg-id oder Kanalname.</string>
+    <string name="live_tv_xmltv_not_set">Nicht festgelegt</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Für %1$s. Füge die XMLTV-Adresse deines IPTV-Anbieters ein (endet oft auf .xml oder .xml.gz). Lass das Feld leer, um nur die Daten des Add-ons zu nutzen.</string>
+    <string name="live_tv_xmltv_invalid">Gib eine http://- oder https://-Adresse ein.</string>
 </resources>

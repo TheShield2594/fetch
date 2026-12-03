@@ -177,7 +177,9 @@ class PhoneHubController @Inject constructor(
     private val aniListApi: AniListApi,
     private val aniListAuth: AniListAuthStore,
     private val malApi: MalApi,
-    private val malAuth: MalAuthStore
+    private val malAuth: MalAuthStore,
+    /** Lazy: the search and library behind it aren't needed until the phone sends a title. */
+    private val titles: dagger.Lazy<PhoneTitleService>
 ) : PhoneHubActions {
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
@@ -417,6 +419,13 @@ class PhoneHubController @Inject constructor(
 
     override fun websiteStreamSettingsUrl(): String? =
         websiteStore.session.value?.websiteUrl?.let(com.fetch.tv.data.website.FetchServerAddress::streamSettingsUrl)
+
+    override suspend fun searchTitles(query: String): Result<List<PhoneHubTitle>> = titles.get().search(query)
+
+    override suspend fun openTitle(input: String, type: String?): PhoneHubResult = titles.get().open(input, type)
+
+    override suspend fun addTitleToLibrary(input: String, type: String?, name: String?, poster: String?): PhoneHubResult =
+        titles.get().addToLibrary(input, type, name, poster)
 
     override suspend fun websiteStatus(): PhoneHubWebsiteStatus {
         val pairing = websitePairing.get()

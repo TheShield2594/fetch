@@ -20,7 +20,7 @@ class ThemeDataStore @Inject constructor(
     private val profileManager: ProfileManager
 ) {
     companion object {
-        private const val FEATURE = "theme_settings"
+        const val FEATURE = "theme_settings"
     }
 
     private fun store(profileId: Int) =

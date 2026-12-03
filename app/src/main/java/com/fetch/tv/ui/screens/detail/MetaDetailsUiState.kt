@@ -19,7 +19,10 @@ import com.fetch.tv.domain.model.HomeImdbRatingsVisibility
 enum class MoreLikeThisSource {
     TMDB,
     TRAKT,
-    SIMKL
+    SIMKL,
+
+    /** The media server's own similar titles, for a server title with no external id (#655). */
+    SERVER
 }
 
 enum class CommentsMode {
@@ -98,7 +101,13 @@ data class MetaDetailsUiState(
     val commentsEpisodeTarget: Video? = null,
     val selectedComment: TraktCommentReview? = null,
     val userMessage: String? = null,
-    val userMessageIsError: Boolean = false
+    val userMessageIsError: Boolean = false,
+    /** A connected tracker takes ratings and the title has an id to rate it by (#652). */
+    val canRate: Boolean = false,
+    val ratingProviders: List<com.fetch.tv.core.tracking.TrackingProviderId> = emptyList(),
+    /** The profile's rating of the title, 1 to 10, when a tracker reports one. */
+    val userRating: Int? = null,
+    val isRatingPending: Boolean = false
 )
 
 sealed class MetaDetailsEvent {
@@ -138,6 +147,8 @@ sealed class MetaDetailsEvent {
     data object OnRemovalConfirmed : MetaDetailsEvent()
     data object OnRemovalCancelled : MetaDetailsEvent()
     data object OnClearMessage : MetaDetailsEvent()
+    /** Rates the title 1 to 10 on the connected trackers, or removes the rating when null (#652). */
+    data class OnRate(val rating: Int?) : MetaDetailsEvent()
     data object OnLifecyclePause : MetaDetailsEvent()
 }
 

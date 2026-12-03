@@ -181,6 +181,29 @@ describe("useVersionedDocument", () => {
     expect(result.current.saved).toBe(false);
   });
 
+  // #1022: editors keyed on `loadedAt` start again when it moves, dropping
+  // what is half typed in them; a save that changes nothing on screen
+  // mustn't move it.
+  it("leaves loadedAt alone after a save that changes nothing on screen, and moves it when one does", async () => {
+    const load = vi.fn(async () => ({ doc: { a: 1 }, version: 1 }));
+    let answer: (doc: Doc) => Doc = (doc) => doc;
+    const save = vi.fn(async (doc: Doc, version: number) => ({ doc: answer(doc), version: version + 1 }));
+    const { result } = setup(load, save);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const loaded = result.current.loadedAt;
+
+    act(() => result.current.change({ a: 2 }));
+    await act(() => result.current.save());
+    expect(result.current.loadedAt).toBe(loaded);
+
+    // The server tidies what it was sent: the screen changes, so editors start again.
+    answer = (doc) => ({ ...doc, normalised: true });
+    act(() => result.current.change({ a: 3 }));
+    await act(() => result.current.save());
+    expect(result.current.doc).toEqual({ a: 3, normalised: true });
+    expect(result.current.loadedAt).toBe(loaded + 1);
+  });
+
   it("merges edits made during a request that met a 412 into the retry", async () => {
     const load = vi
       .fn<() => Promise<VersionedDocument<Doc>>>()

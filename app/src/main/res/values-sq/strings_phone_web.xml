@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Gjeni një titull</string>
+    <string name="phone_web_card_titles_sub">Kërkoni këtu ose ngjitni një lidhje IMDb, Trakt ose TMDB, pastaj hapeni në televizor ose shtojeni në listën e shikimit</string>
+    <string name="phone_web_titles_search_label">Film ose serial</string>
+    <string name="phone_web_titles_search_button">Kërko</string>
+    <string name="phone_web_titles_searching">Duke kërkuar…</string>
+    <string name="phone_web_titles_no_results">Nuk u gjet asgjë. Provoni fjalë të tjera.</string>
+    <string name="phone_web_titles_search_failed">Kërkimi nuk funksionoi. Provoni përsëri.</string>
+    <string name="phone_web_titles_no_addons">Asnjë nga shtesat e televizorit nuk mund të kërkojë. Shtoni një me kërkim, si Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Ngjitni një lidhje</string>
+    <string name="phone_web_titles_link_label">Një lidhje IMDb, Trakt ose TMDB, ose një ID IMDb si tt0133093</string>
+    <string name="phone_web_titles_open">Hap në televizor</string>
+    <string name="phone_web_titles_add">Shto në listën e shikimit</string>
+    <string name="phone_web_titles_sending">Duke dërguar në televizor…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Serial</string>
+    <string name="phone_web_title_opened">U hap në televizor.</string>
+    <string name="phone_web_title_not_recognized">Fetch nuk mund ta hapë këtë. Ngjitni një lidhje IMDb, Trakt ose TMDB, ose një ID IMDb.</string>
+    <string name="phone_web_title_needs_type">Vetëm një numër TMDB mund të jetë film ose serial. Ngjitni në vend të tij lidhjen e faqes TMDB.</string>
+    <string name="phone_web_title_not_found">Titulli nuk u gjet.</string>
+    <string name="phone_web_title_hidden">Profili në televizor ka kufizime prindërore që nuk e lejojnë këtë titull.</string>
+    <string name="phone_web_title_added">%1$s u shtua në listën e shikimit në televizor.</string>
+    <string name="phone_web_title_already_added">%1$s është tashmë në listën e shikimit në televizor.</string>
+    <string name="phone_web_title_add_failed">Titulli nuk u shtua dot. Provoni përsëri.</string>
+</resources>

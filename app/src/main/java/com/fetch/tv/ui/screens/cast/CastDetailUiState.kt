@@ -14,6 +14,12 @@ internal fun CastDetailUiState.filteredForProfile(
     if (this !is CastDetailUiState.Success || !parentalControls.filtersContent()) return this
     val movies = parentalControls.filterPreviews(personDetail.movieCredits)
     val shows = parentalControls.filterPreviews(personDetail.tvCredits)
-    if (movies === personDetail.movieCredits && shows === personDetail.tvCredits) return this
-    return copy(personDetail = personDetail.copy(movieCredits = movies, tvCredits = shows))
+    val knownFor = parentalControls.filterPreviews(personDetail.knownForCredits)
+    if (movies === personDetail.movieCredits &&
+        shows === personDetail.tvCredits &&
+        knownFor === personDetail.knownForCredits
+    ) {
+        return this
+    }
+    return copy(personDetail = personDetail.copy(movieCredits = movies, tvCredits = shows, knownForCredits = knownFor))
 }

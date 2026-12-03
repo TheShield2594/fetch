@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">XMLTV vodič</string>
+    <string name="live_tv_xmltv_sub">Vodič za kanale dodatka %1$s, uparen prema tvg-id ili nazivu kanala.</string>
+    <string name="live_tv_xmltv_not_set">Nije postavljeno</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Za %1$s. Zalijepi XMLTV adresu koju daje tvoj IPTV pružatelj (često završava s .xml ili .xml.gz). Ostavi prazno za korištenje samo onoga što daje dodatak.</string>
+    <string name="live_tv_xmltv_invalid">Unesi http:// ili https:// adresu.</string>
+</resources>

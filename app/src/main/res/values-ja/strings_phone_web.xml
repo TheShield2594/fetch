@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">タイトルを探す</string>
+    <string name="phone_web_card_titles_sub">ここで検索するか、IMDb、Trakt、TMDBのリンクを貼り付けて、テレビで開くかウォッチリストに追加</string>
+    <string name="phone_web_titles_search_label">映画またはシリーズ</string>
+    <string name="phone_web_titles_search_button">検索</string>
+    <string name="phone_web_titles_searching">検索中…</string>
+    <string name="phone_web_titles_no_results">見つかりませんでした。別の言葉で試してください。</string>
+    <string name="phone_web_titles_search_failed">検索できませんでした。もう一度お試しください。</string>
+    <string name="phone_web_titles_no_addons">テレビのアドオンに検索できるものがありません。Cinemetaなど検索対応のアドオンを追加してください。</string>
+    <string name="phone_web_titles_link_heading">リンクを貼り付け</string>
+    <string name="phone_web_titles_link_label">IMDb、Trakt、TMDBのリンク、またはtt0133093のようなIMDb ID</string>
+    <string name="phone_web_titles_open">テレビで開く</string>
+    <string name="phone_web_titles_add">ウォッチリストに追加</string>
+    <string name="phone_web_titles_sending">テレビに送信中…</string>
+    <string name="phone_web_titles_kind_movie">映画</string>
+    <string name="phone_web_titles_kind_series">シリーズ</string>
+    <string name="phone_web_title_opened">テレビで開きました。</string>
+    <string name="phone_web_title_not_recognized">Fetchでは開けません。IMDb、Trakt、TMDBのリンク、またはIMDb IDを貼り付けてください。</string>
+    <string name="phone_web_title_needs_type">TMDBの番号だけでは映画かシリーズか判別できません。代わりにTMDBのページのリンクを貼り付けてください。</string>
+    <string name="phone_web_title_not_found">タイトルが見つかりませんでした。</string>
+    <string name="phone_web_title_hidden">テレビのプロフィールのペアレンタル制限により、このタイトルは許可されていません。</string>
+    <string name="phone_web_title_added">テレビのウォッチリストに%1$sを追加しました。</string>
+    <string name="phone_web_title_already_added">%1$sはすでにテレビのウォッチリストにあります。</string>
+    <string name="phone_web_title_add_failed">タイトルを追加できませんでした。もう一度お試しください。</string>
+</resources>

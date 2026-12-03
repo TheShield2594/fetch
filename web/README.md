@@ -128,6 +128,17 @@ web/
    [package listing](https://github.com/TheShield2594?tab=packages&repo_name=fetch).
    Keep all four images on one tag — the `migrate` image applies the schema the `api` image expects — which is why it's a single setting. The Postgres image and the Node base image the app images are built from are pinned by digest in the repo, so a rebuild uses the exact image the stack was tested against; Dependabot proposes those bumps weekly.
 
+   **ARM (Raspberry Pi 4/5, ARM NAS boxes).** Every image is published for `linux/amd64` and `linux/arm64`; Docker picks the right one, so the same compose file works on both. 32-bit ARM (`armv7`, older Pis on a 32-bit OS) isn't built: run a 64-bit OS.
+
+   **Checking an image.** A tag only moves to `latest` or `vX.Y.Z` after a Trivy scan finds no fixable critical vulnerability in it. Each image is signed with [cosign](https://docs.sigstore.dev/) by the GitHub Actions run that built it, and carries an SBOM and a SLSA provenance attestation:
+
+   ```sh
+   cosign verify ghcr.io/theshield2594/fetch-api:latest \
+     --certificate-identity-regexp '^https://github.com/TheShield2594/fetch/' \
+     --certificate-oidc-issuer https://token.actions.githubusercontent.com
+   docker buildx imagetools inspect ghcr.io/theshield2594/fetch-api:latest --format '{{ json .SBOM }}'
+   ```
+
 3. Run the smoke checks:
 
    ```bash
@@ -481,6 +492,17 @@ Fetch is invite-only. There is no public sign-up page: the first account (create
 - **Signing out, passwords:** **Settings → Account**. Changing your password signs out your other devices. A sign-in lasts 30 days from when it was last used. Five wrong passwords lock the account for a few minutes, longer each time.
 - **Removing someone:** **Settings → Invites & Accounts** deletes their account and everything in it.
 - **Locked out of the admin account:** `API_TOKEN` still works against the API directly (see [docs/api.md](docs/api.md)), for example to make an invite for a new account.
+- **Scripts and integrations:** **Settings → Access tokens** makes a named token for something like Home Assistant, so it needs neither your password nor `API_TOKEN`. It can be read-only and given an expiry, and is revoked on its own (see [docs/api.md](docs/api.md#authentication)).
+
+### Single sign-on
+
+If your household already signs in through an OpenID Connect provider (Authelia, Authentik, Pocket-ID, Keycloak, Kanidm…), the sign-in screen can offer **Sign in with *provider***. It is off unless you set it up, and it is a second way into accounts that already exist, never a way to make one: accounts stay invite-only.
+
+1. Register Fetch with the provider as an OpenID Connect client, with the redirect URI `<API public URL>/auth/oidc/callback` — `https://fetch.example.com/api/auth/oidc/callback` behind a single-domain proxy, `http://LAN-IP:7000/auth/oidc/callback` on a plain LAN install. A confidential client with a secret is the usual choice; a public client with no secret works too, because Fetch always uses PKCE. The ID token has to be signed with an asymmetric key (RS256, ES256, EdDSA…): in Authentik, choose a signing key for the provider.
+2. Set `OIDC_ISSUER` (the provider's issuer URL, exactly as its `/.well-known/openid-configuration` states it), `OIDC_CLIENT_ID` and, for a confidential client, `OIDC_CLIENT_SECRET` in `.env`. `OIDC_PROVIDER_NAME` is the name on the button. `FETCH_PUBLIC_URL` has to be set, since the callback and the way back to the website are built from it; `OIDC_REDIRECT_URI` overrides the callback. Restart the API: it logs `Single sign-on is on` with the callback it uses, or why it stayed off.
+3. Each person signs in with their password once and links their provider account under **Settings → Single sign-on**, entering their password again. From then on either way of signing in works.
+
+How it is kept safe: a provider account reaches only the Fetch account that linked it, and nothing is matched by name or email, so whoever controls a name at the provider can't claim the Fetch account of the same name. Each sign-in is bound to the browser that started it (`state`, a cookie and a `nonce`), and the ID token's signature, issuer, audience and expiry are checked. An account with two-factor sign-in on is still asked for its code after the provider. Unlinking is in the same place; deleting an account removes its link.
 
 ## Reverse proxy setup
 

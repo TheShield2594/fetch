@@ -34,6 +34,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * The profile settings blob (#580): every synced DataStore feature survives export and import
@@ -42,8 +43,15 @@ import org.junit.Test
  */
 class ProfileSettingsSyncServiceTest {
 
-    /** The features the blob carries. A feature dropped from the service's list fails here. */
-    private val syncedFeatures = listOf(
+    /** The features the blob carries, as the service lists them: one added is covered below on its own. */
+    private val syncedFeatures = profileSettingsSyncedFeatures
+
+    /**
+     * The blob's feature names as the website and backups already store them. A feature dropped
+     * from the service, or a store renamed (the service reads its name from the store), fails
+     * here instead of quietly leaving every other device's copy unread.
+     */
+    private val wireNames = listOf(
         "theme_settings",
         "layout_settings",
         "experience_settings",
@@ -71,6 +79,33 @@ class ProfileSettingsSyncServiceTest {
     }
 
     @Test
+    fun theSyncedFeaturesKeepTheirNamesOnTheWire() {
+        assertEquals(wireNames, syncedFeatures)
+        // Every feature kept partly on the device is one the blob carries.
+        assertTrue(syncedFeatures.containsAll(profileSettingsKeysKeptOnDevice.keys))
+    }
+
+    /**
+     * Each key the service keeps on the device names a key its store still writes. Matched by
+     * name only, so a key renamed in its store and not in the service would start syncing a
+     * device's decoder choice, or an API key, to every other TV.
+     */
+    @Test
+    fun everyKeyKeptOnTheDeviceIsOneItsStoreWrites() {
+        val sources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList()
+        fun storeOf(feature: String): File {
+            val declared = sources.filter { """const val FEATURE = "$feature"""" in it.readText() }
+            assertEquals("stores named $feature: $declared", 1, declared.size)
+            return declared.single()
+        }
+        syncedFeatures.forEach(::storeOf)
+        profileSettingsKeysKeptOnDevice.forEach { (feature, keys) ->
+            val store = storeOf(feature).readText()
+            keys.forEach { key -> assertTrue("$feature/$key isn't a key of ${storeOf(feature).name}", "\"$key\"" in store) }
+        }
+    }
+
+    @Test
     fun everySyncedFeatureAndValueTypeRoundTrips() = runBlocking {
         val harness = Harness()
         syncedFeatures.forEach { feature -> harness.edit(1, feature) { syncedValues(feature) } }
@@ -92,17 +127,16 @@ class ProfileSettingsSyncServiceTest {
     @Test
     fun deviceOnlyAndCredentialKeysStayOnTheDevice() = runBlocking {
         val harness = Harness()
-        val kept = listOf(
+        // Every key the service keeps back, so one added to its list is covered too.
+        val kept = profileSettingsKeysKeptOnDevice.flatMap { (feature, keys) -> keys.map { feature to it } }
+        listOf(
             "player_settings" to "decoder_priority",
-            "player_settings" to "frame_rate_matching",
             "trailer_settings" to "trailer_allow_4k",
             "mdblist_settings" to "mdblist_api_key",
             "animeskip_settings" to "animeskip_client_id",
             "layout_settings" to "home_catalog_order_keys",
-            "layout_settings" to "disabled_home_catalog_keys",
-            "layout_settings" to "custom_catalog_titles",
             "layout_settings" to "last_non_off_discover_location"
-        )
+        ).forEach { assertTrue("$it is no longer kept on the device", it in kept) }
         kept.forEach { (feature, key) ->
             harness.edit(1, feature) { this[stringPreferencesKey(key)] = "source $key" }
             harness.edit(2, feature) { this[stringPreferencesKey(key)] = "target $key" }
@@ -235,6 +269,57 @@ class ProfileSettingsSyncServiceTest {
         assertFalse("mdblist_api_key" in pushed.getValue("mdblist_settings").jsonObject)
         assertEquals(true, harness.read(1, "theme_settings")[booleanPreferencesKey("clock")])
         assertEquals("secret", harness.read(1, "mdblist_settings")[stringPreferencesKey("mdblist_api_key")])
+    }
+
+    @Test
+    fun copyingAProfileTakesItsSettingsAndItsKeysOnlyWhenAsked() = runBlocking {
+        val harness = Harness()
+        harness.edit(1, "theme_settings") { this[stringPreferencesKey("accent")] = "RED" }
+        harness.edit(1, "mdblist_settings") { this[stringPreferencesKey("mdblist_api_key")] = "source-key" }
+        harness.edit(1, "animeskip_settings") { this[stringPreferencesKey("animeskip_client_id")] = "source-id" }
+        harness.edit(1, "player_settings") { this[stringPreferencesKey("decoder_priority")] = "PREFER_APP" }
+        harness.edit(2, "player_settings") { this[stringPreferencesKey("decoder_priority")] = "PREFER_DEVICE" }
+        val key = stringPreferencesKey("mdblist_api_key")
+        val clientId = stringPreferencesKey("animeskip_client_id")
+
+        harness.service.copyProfileSetup(1, 2).getOrThrow()
+        assertEquals("RED", harness.read(2, "theme_settings")[stringPreferencesKey("accent")])
+        assertEquals("PREFER_DEVICE", harness.read(2, "player_settings")[stringPreferencesKey("decoder_priority")])
+        assertNull(harness.read(2, "mdblist_settings")[key])
+
+        // Asked to, the keys go too, but never over one the target already has.
+        harness.edit(3, "animeskip_settings") { this[clientId] = "target-id" }
+        harness.service.copyProfileSetup(1, 3, copyProviderCredentials = true).getOrThrow()
+        assertEquals("source-key", harness.read(3, "mdblist_settings")[key])
+        assertEquals("target-id", harness.read(3, "animeskip_settings")[clientId])
+
+        // A profile can't be copied onto itself or from one that doesn't exist.
+        assertTrue(harness.service.copyProfileSetup(1, 1).isFailure)
+        assertTrue(harness.service.copyProfileSetup(9, 2).isFailure)
+    }
+
+    @Test
+    fun theHomeLayoutABackupCarriesRoundTrips() = runBlocking {
+        val harness = Harness()
+        assertNull(harness.service.exportHomeLayout(1))
+
+        harness.edit(1, "layout_settings") {
+            this[stringPreferencesKey("home_catalog_order_keys")] = """["a","b"]"""
+            this[stringPreferencesKey("custom_catalog_titles")] = """{"a":"Mine"}"""
+            this[stringPreferencesKey("disabled_home_catalog_keys")] = " "
+            this[stringPreferencesKey("accent")] = "not a layout key"
+        }
+        val layout = harness.service.exportHomeLayout(1)!!
+        // Blank values and other layout settings stay out.
+        assertEquals(setOf("home_catalog_order_keys", "custom_catalog_titles"), layout.keys)
+
+        harness.edit(2, "layout_settings") { this[stringPreferencesKey("disabled_home_catalog_keys")] = """["c"]""" }
+        harness.service.importHomeLayout(2, layout)
+        val imported = harness.read(2, "layout_settings")
+        assertEquals("""["a","b"]""", imported[stringPreferencesKey("home_catalog_order_keys")])
+        assertEquals("""{"a":"Mine"}""", imported[stringPreferencesKey("custom_catalog_titles")])
+        // A key the backup doesn't have is left as it was.
+        assertEquals("""["c"]""", imported[stringPreferencesKey("disabled_home_catalog_keys")])
     }
 
     @Test

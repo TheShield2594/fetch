@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">XMLTV நிகழ்ச்சி வழிகாட்டி</string>
+    <string name="live_tv_xmltv_sub">%1$s சேனல்களுக்கான வழிகாட்டி, tvg-id அல்லது சேனல் பெயர் மூலம் பொருத்தப்படும்.</string>
+    <string name="live_tv_xmltv_not_set">அமைக்கப்படவில்லை</string>
+    <string name="live_tv_xmltv_dialog_subtitle">%1$s க்கு. உங்கள் IPTV வழங்குநர் தரும் XMLTV முகவரியை ஒட்டவும் (பெரும்பாலும் .xml அல்லது .xml.gz இல் முடியும்). ஆட்ஆன் தருவதை மட்டும் பயன்படுத்த காலியாக விடவும்.</string>
+    <string name="live_tv_xmltv_invalid">http:// அல்லது https:// முகவரியை உள்ளிடவும்.</string>
+</resources>

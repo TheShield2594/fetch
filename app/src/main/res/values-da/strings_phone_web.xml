@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Find en titel</string>
+    <string name="phone_web_card_titles_sub">Søg her eller indsæt et IMDb-, Trakt- eller TMDB-link, og åbn det så på tv\'et eller føj det til seerlisten</string>
+    <string name="phone_web_titles_search_label">Film eller serie</string>
+    <string name="phone_web_titles_search_button">Søg</string>
+    <string name="phone_web_titles_searching">Søger…</string>
+    <string name="phone_web_titles_no_results">Intet fundet. Prøv andre ord.</string>
+    <string name="phone_web_titles_search_failed">Søgningen virkede ikke. Prøv igen.</string>
+    <string name="phone_web_titles_no_addons">Ingen af tv\'ets addons kan søge. Tilføj et med søgning, f.eks. Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Indsæt et link</string>
+    <string name="phone_web_titles_link_label">Et IMDb-, Trakt- eller TMDB-link eller et IMDb-id som tt0133093</string>
+    <string name="phone_web_titles_open">Åbn på tv</string>
+    <string name="phone_web_titles_add">Føj til seerliste</string>
+    <string name="phone_web_titles_sending">Sender til tv\'et…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Serie</string>
+    <string name="phone_web_title_opened">Åbnet på tv\'et.</string>
+    <string name="phone_web_title_not_recognized">Fetch kan ikke åbne det. Indsæt et IMDb-, Trakt- eller TMDB-link eller et IMDb-id.</string>
+    <string name="phone_web_title_needs_type">Et TMDB-nummer alene kan være en film eller en serie. Indsæt i stedet linket til TMDB-siden.</string>
+    <string name="phone_web_title_not_found">Kunne ikke finde titlen.</string>
+    <string name="phone_web_title_hidden">Profilen på tv\'et har forældrebegrænsninger, der ikke tillader denne titel.</string>
+    <string name="phone_web_title_added">%1$s er føjet til seerlisten på tv\'et.</string>
+    <string name="phone_web_title_already_added">%1$s er allerede på seerlisten på tv\'et.</string>
+    <string name="phone_web_title_add_failed">Kunne ikke tilføje titlen. Prøv igen.</string>
+</resources>

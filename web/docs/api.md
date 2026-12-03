@@ -52,11 +52,18 @@ Every endpoint needs a bearer token, which is one of four things:
   /auth/tokens`) for a script or an integration such as Home Assistant. It
   starts with `fpat_`, acts as the account that made it on that account's
   profiles only, and lasts until it expires or is revoked. It is never the
-  admin and can't manage the account itself: the password, sign-ins, TVs
-  (`403 owner_token_required`) and other tokens stay with a signed-in session.
-  A read-only token may only send `GET` requests; anything else is `403`
-  (`code: "read_only_token"`). Prefer one of these to `API_TOKEN` for anything
-  that isn't the operator.
+  admin and can't manage the account itself: the password, sign-ins, single
+  sign-on, TVs (`403 owner_token_required`) and other tokens stay with a
+  signed-in session.
+  A read-only token may only send `GET` (and `HEAD`) requests; anything else is
+  `403` (`code: "read_only_token"`). Only the token's SHA-256 is stored, it is
+  shown once when it is made, and Settings lists when each was last used. It
+  is held to the same rate limits as a session. Prefer one of these to
+  `API_TOKEN` for anything that isn't the operator:
+
+  ```bash
+  curl -H "Authorization: Bearer fpat_…" http://192.168.1.25:7000/watch/stats
+  ```
 - **A paired device's token** (see [Devices](#devices)), which a TV gets by
   pairing instead of being given `API_TOKEN`.
 - **`API_TOKEN`**, the server's own token. This is the operator: scripts and
@@ -74,10 +81,21 @@ account's profiles, like `API_TOKEN`, but is never the admin.
 curl -H "Authorization: Bearer $API_TOKEN" http://192.168.1.25:7000/watch/stats
 ```
 
-`GET /openapi.json` is an OpenAPI 3 description of every route, generated from
-the routes themselves. Routes that declare a request schema are described in
-full; the rest are listed by method, path and path parameters, and this page is
-where their bodies and answers are written out.
+`GET /openapi.json` (`/api/openapi.json` behind the single-domain proxy) is an
+OpenAPI 3 description of every route, generated from the routes themselves and
+behind the same sign-in as everything else. Routes that declare a request
+schema are described in full; the rest are listed by method, path and path
+parameters, and this page is where their bodies and answers are written out.
+
+### Single sign-on
+
+With an OpenID Connect provider configured (README, "Single sign-on"), the
+website can also sign in with it. That gives a browser the same session cookie
+a password does; there is no separate token, and scripts keep using access
+tokens. A provider account signs in only to the Fetch account that linked it
+from Settings, with its password; nothing is matched by name. An account with
+two-factor sign-in on is still asked for its code. The routes are under
+[Sign-in and accounts](#sign-in-and-accounts).
 
 A missing, wrong or expired token gets `401` with a `WWW-Authenticate: Bearer`
 header. That header is how the web client tells "you are signed out" apart from
@@ -100,6 +118,7 @@ These paths are exempt, because they cannot carry a bearer token by construction
 | `GET /health/ready` | Readiness probe (the container healthcheck) | Nothing — it reports only whether the database answered, never why |
 | `/addon/stremio/<secret>/*` | Stremio sends no credentials | The unguessable per-profile secret in the path. The same routes without a secret need a token. |
 | `/trakt/oauth/callback` | Browser redirect from trakt.tv | The `state` value that started the flow |
+| `POST /auth/oidc/login`, `GET /auth/oidc/callback` | Single sign-on starts before there is a session, and the provider redirects the browser back | A single-use `state` bound to the starting browser by a cookie, PKCE, and an ID token checked for its signature, issuer, audience, expiry and `nonce`; 10/minute |
 | `/webhooks/*` | Plex, Jellyfin and Emby post directly | An account's webhook key, or `WEBHOOK_SECRET` plus optional `WEBHOOK_ALLOWED_IPS` |
 | `GET /calendar/feed/<profileId>/<key>/calendar.ics` | A calendar app can't sign in | A key derived from `API_TOKEN`, the profile and a per-profile counter. Off until the profile turns the feed on; replacing or turning it off retires the address. 30/minute. |
 | `GET /shared/lists/<listId>/<key>` | A shared list is for someone with no account | The same kind of derived key, per list. Only while the list is shared. 60/minute. |
@@ -617,7 +636,7 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/auth/status` | Public. `{ setupRequired }`: true until the admin account exists. Called with `API_TOKEN`, it also returns `multipleAccounts`, which the add-on service uses to decide whether keyless add-on URLs are safe. |
+| `GET` | `/auth/status` | Public. `{ setupRequired, sso }`: `setupRequired` is true until the admin account exists; `sso` is `{ providerName }` when single sign-on is set up, otherwise null. Called with `API_TOKEN`, it also returns `multipleAccounts`, which the add-on service uses to decide whether keyless add-on URLs are safe. |
 | `POST` | `/auth/bootstrap` | `API_TOKEN` only. `{ username, password }` → `{ token, account, sessionId }` (the website: a cookie and `{ account, sessionId }`). Creates the admin, which takes every profile that existed before accounts. `409` once an account exists. |
 | `POST` | `/auth/login` | Public. `{ username, password }` → `{ token, account, sessionId }` (the website: a cookie and `{ account, sessionId }`). `401` for a wrong password or an unknown name alike; `429 { retryAfterSec }` after repeated failures, with the same escalating lockout as profile PINs. For an account with two-factor sign-in on, a right password answers `{ totpRequired: true, challenge }` instead, and no session. |
 | `POST` | `/auth/login/totp` | Public. `{ challenge, code }` or `{ challenge, recoveryCode }` → what `/auth/login` answers on success. `challenge` is good for five minutes and only while the password and two-factor setup are unchanged (`401 totp_challenge_invalid` otherwise: sign in again). `401 totp_incorrect` for a wrong code, a code already used, or a used recovery code; wrong codes count towards the same lockout as wrong passwords. |
@@ -634,10 +653,15 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `GET` | `/auth/tokens` | The account's personal access tokens: `{ tokens: [{ id, name, readOnly, createdAt, lastUsedAt, expiresAt }] }`. Never the tokens themselves. Session only, as are the two below. |
 | `POST` | `/auth/tokens` | `{ name, readOnly?, expiresInDays? }` → `201 { token, accessToken }`. `name` is up to 60 characters; `expiresInDays` is 1 to 3650, or left out for a token that doesn't expire. `token` is in this response only. At most 25 per account (`409 access_token_limit`). |
 | `DELETE` | `/auth/tokens/:id` | Revokes one of the account's tokens. `204`; it stops working at once. |
+| `GET` | `/auth/oidc` | `{ enabled, providerName, linked }`; `linked` is `{ label, createdAt, lastUsedAt }` for the provider account this account linked, or null. Session only, as are the two below. |
+| `POST` | `/auth/oidc/link` | `{ currentPassword }` → `{ url }`: the provider's sign-in page, for the browser to go to. On the way back the provider account is linked to this one, replacing any linked before; one already linked to another account comes back as `#sso-error=taken` instead. `401 password_incorrect`; `404 sso_off`; `502 sso_unreachable`. |
+| `DELETE` | `/auth/oidc/link` | Unlinks the provider account. `204`, or `404` when none is linked. |
+| `POST` | `/auth/oidc/login` | Public. → `{ url }`: the provider's sign-in page, with a cookie that ties the flow to this browser. `404 sso_off` when single sign-on isn't set up. |
+| `GET` | `/auth/oidc/callback` | Public; where the provider sends the browser back. Always a `302` to the website: `#sso=signed-in` with the session cookie set, `#sso-totp=<challenge>` for an account with two-factor on (finish with `POST /auth/login/totp`), `#sso=linked` after linking, or `#sso-error=` one of `not_linked`, `taken`, `denied`, `failed`, `expired`, `account_gone`. |
 | `GET` | `/auth/sessions` | Where the account is signed in: `{ sessions: [...] }`, browsers (`kind: "browser"`, `id`, `current`, `userAgent`, `ipAddress`, `createdAt`, `lastUsedAt`, `expiresAt`) then TVs (`kind: "tv"`, `id`, `name`, `appVersion`, `createdAt`, `lastUsedAt`). Session only. |
 | `DELETE` | `/auth/sessions/:id` | Ends one of the account's browser sessions. A TV is ended with `DELETE /devices/:id`. Session only. Ending this browser's own session also expires its cookies. |
 | `POST` | `/auth/sessions/revoke-others` | `{ includeTvs? }` → `{ browsers, tvs }`. Ends every other browser session, and every TV with `includeTvs: true`. The calling session stays. Session only. |
-| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }] }`, newest first, at most 50, kept 90 days. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`. Session only. |
+| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }] }`, newest first, at most 50, kept 90 days. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`, `access_token_created`, `access_token_revoked`, `sso_linked`, `sso_unlinked`. A sign-in through single sign-on is `sign_in` with `detail: "Single sign-on"`. Session only. |
 | `POST` | `/auth/invites` | Admin. `{ expiresInDays? }` (1–30, default 7) → `{ invite: { id, code, expiresAt }, url }`. The code is shown only here; only its hash is stored. `url` is built from `FETCH_WEB_PUBLIC`, or null when that is unset. |
 | `GET` | `/auth/invites` | Admin. `{ invites: [{ id, createdAt, expiresAt, usedAt, usedBy }] }`. |
 | `DELETE` | `/auth/invites/:id` | Admin. Revokes an invite. |

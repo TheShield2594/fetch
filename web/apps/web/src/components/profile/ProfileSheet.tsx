@@ -702,6 +702,49 @@ const sameDraft = (a: Draft, b: Draft) =>
   sameRules(a.rules, b.rules);
 
 /**
+ * Only what the sheet changed, measured from the profile as last saved (#1157).
+ *
+ * The page loads profiles once, so its copy can be older than what a TV has
+ * since written. Sending every field back would put the old values over the
+ * new ones: a rename by a grown-up would quietly lift limits a TV tightened,
+ * and by a profile without parental authority the server would refuse the
+ * whole save as a loosening. Fields left out are left as they are.
+ */
+const changesOf = (
+  before: Draft,
+  after: Draft,
+  { isPrimary, parentalLocked }: { isPrimary: boolean; parentalLocked: boolean }
+): Omit<ProfileSettingsUpdate, "webTheme"> & { name?: string } => {
+  const parental: NonNullable<ProfileSettingsUpdate["parental"]> = {};
+  const turningKidsOn = after.parental.isKidsProfile && !before.parental.isKidsProfile;
+  if (after.parental.isKidsProfile !== before.parental.isKidsProfile) {
+    parental.isKidsProfile = after.parental.isKidsProfile;
+  }
+  // Turning kids mode on sends the limits it turns on with, even unchanged:
+  // the server applies the kids preset to whatever the request leaves out.
+  if (turningKidsOn || after.parental.maxRating !== before.parental.maxRating) {
+    parental.maxRating = after.parental.maxRating;
+  }
+  if (turningKidsOn || after.parental.allowUnrated !== before.parental.allowUnrated) {
+    parental.allowUnrated = after.parental.allowUnrated;
+  }
+  // Kids rules go only when changed: what is sent is stamped now and
+  // replaces what a TV set, rule by rule.
+  if (!parentalLocked && after.parental.isKidsProfile && !sameRules(after.rules, before.rules)) {
+    parental.kidsRules = after.rules;
+  }
+  return {
+    ...(after.name !== before.name ? { name: after.name } : {}),
+    ...(after.look.avatarColorHex !== before.look.avatarColorHex ? { avatarColorHex: after.look.avatarColorHex } : {}),
+    ...(after.look.avatarId !== before.look.avatarId ? { avatarId: after.look.avatarId } : {}),
+    ...(!isPrimary && after.usesPrimaryAddons !== before.usesPrimaryAddons
+      ? { usesPrimaryAddons: after.usesPrimaryAddons }
+      : {}),
+    ...(Object.keys(parental).length > 0 ? { parental } : {}),
+  };
+};
+
+/**
  * Everything about one profile, in one sheet: its name and picture, PIN,
  * parental controls, TV addons, and deleting it.
  *
@@ -744,7 +787,8 @@ export function ProfileSheet({
   useScrollLock();
   // Escape, the scrim, X and Cancel all go through `askToClose`: the kids
   // rules are a long form, and one stray tap outside on a phone dropped it.
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  /** What to do once "Discard changes?" is answered with Discard: close, or close and switch. */
+  const [confirmingDiscard, setConfirmingDiscard] = useState<(() => void) | null>(null);
   const headingId = useId();
   const nameId = useId();
   const unlockId = useId();
@@ -761,11 +805,18 @@ export function ProfileSheet({
   const [unlock, setUnlock] = useState("");
 
   const dirty = !sameDraft(draft, draftOf(saved));
-  const askToClose = () => {
-    if (dirty && !saving) setConfirmingDiscard(true);
-    else requestClose();
+  // While a save is in flight the sheet stays: a refused save has to leave
+  // the draft and its error here to fix and try again.
+  const askToClose = (then?: () => void) => {
+    if (saving) return;
+    const leave = () => {
+      requestClose();
+      then?.();
+    };
+    if (dirty) setConfirmingDiscard(() => leave);
+    else leave();
   };
-  useEscapeKey(askToClose);
+  useEscapeKey(() => askToClose());
   // Kids rules are a grown-up's to change (the API refuses a kids profile), so
   // acting as one shows them read-only.
   const parentalLocked = useProfile().profile?.parental?.isKidsProfile === true;
@@ -804,19 +855,8 @@ export function ProfileSheet({
     setError(null);
     setErrorField(null);
     try {
-      // Kids rules go only when changed: what is sent is stamped now and
-      // replaces what a TV set, rule by rule.
-      const rulesChanged =
-        !parentalLocked && draft.parental.isKidsProfile && !sameRules(draft.rules, draftOf(saved).rules);
-      const parental: ProfileSettingsUpdate["parental"] = rulesChanged
-        ? { ...draft.parental, kidsRules: draft.rules }
-        : draft.parental;
       const { profile: updated } = await api.updateProfile(saved.id, {
-        ...(name !== saved.name ? { name } : {}),
-        avatarColorHex: draft.look.avatarColorHex,
-        avatarId: draft.look.avatarId,
-        ...(isPrimary ? {} : { usesPrimaryAddons: draft.usesPrimaryAddons }),
-        parental,
+        ...changesOf(draftOf(saved), { ...draft, name }, { isPrimary, parentalLocked }),
         ...(needsPin ? { currentPin: unlock.trim() } : {}),
       });
       accept(updated);
@@ -847,7 +887,7 @@ export function ProfileSheet({
         type="button"
         aria-hidden="true"
         tabIndex={-1}
-        onClick={askToClose}
+        onClick={() => askToClose()}
         className={`overlay-scrim overlay-fade absolute inset-0 h-full w-full ${exiting ? "overlay-exit" : ""}`}
       />
       <div
@@ -871,7 +911,7 @@ export function ProfileSheet({
           </div>
           <button
             type="button"
-            onClick={askToClose}
+            onClick={() => askToClose()}
             aria-label="Close"
             className="tap-target flex h-9 w-9 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             style={{ color: "var(--text-mute)" }}
@@ -1120,7 +1160,7 @@ export function ProfileSheet({
             <button type="button" onClick={() => void save()} disabled={saving || !dirty || bedtimeEmpty} className="btn-primary">
               {saving ? <DotSpinner size={15} /> : <Check size={15} />} Save changes
             </button>
-            <button type="button" onClick={askToClose} className="btn-secondary">Cancel</button>
+            <button type="button" onClick={() => askToClose()} className="btn-secondary">Cancel</button>
           </div>
 
           <PinSection
@@ -1135,10 +1175,7 @@ export function ProfileSheet({
               // towards a lockout).
               setUnlock(newPin ?? "");
             }}
-            onSwitch={() => {
-              requestClose();
-              onSwitch();
-            }}
+            onSwitch={() => askToClose(onSwitch)}
           />
 
           <DeleteSection
@@ -1155,10 +1192,10 @@ export function ProfileSheet({
       </div>
       {confirmingDiscard && (
         <DiscardChangesDialog
-          onKeep={() => setConfirmingDiscard(false)}
+          onKeep={() => setConfirmingDiscard(null)}
           onDiscard={() => {
-            setConfirmingDiscard(false);
-            requestClose();
+            setConfirmingDiscard(null);
+            confirmingDiscard();
           }}
         />
       )}

@@ -3,6 +3,7 @@ package com.fetch.tv.core.server
 import com.fetch.tv.core.remote.RemoteCommand
 import com.fetch.tv.core.remote.RemoteKey
 import fi.iki.elonen.NanoHTTPD
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -68,6 +69,10 @@ class PhoneHubServerPairingTest {
             FakeHttpSession("/api/accounts/mdblist", NanoHTTPD.Method.POST, """{"apiKey":"k"}"""),
             FakeHttpSession("/api/profiles/import", NanoHTTPD.Method.POST, "{}"),
             FakeHttpSession("/posters/api/pattern"),
+            FakeHttpSession("/titles"),
+            FakeHttpSession("/api/search", parameters = mapOf("q" to listOf("dune"))),
+            FakeHttpSession("/api/open", NanoHTTPD.Method.POST, """{"id":"tt0133093"}"""),
+            FakeHttpSession("/api/library/add", NanoHTTPD.Method.POST, """{"id":"tt0133093"}"""),
             FakeHttpSession("/nope"),
         ).forEach { session ->
             assertEquals(session.getUri(), NanoHTTPD.Response.Status.UNAUTHORIZED, server.serve(session).status)
@@ -75,6 +80,9 @@ class PhoneHubServerPairingTest {
         assertEquals(0, activity)
         assertEquals(0, server.pairedSessionCount)
         verify(exactly = 0) { actions.sendRemote(any()) }
+        coVerify(exactly = 0) { actions.searchTitles(any()) }
+        coVerify(exactly = 0) { actions.openTitle(any(), any()) }
+        coVerify(exactly = 0) { actions.addTitleToLibrary(any(), any(), any(), any()) }
     }
 
     @Test

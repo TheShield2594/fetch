@@ -204,6 +204,8 @@ describe("isPublicPath", () => {
     expect(isPublicPath(`/addon/stremio/${"0".repeat(64)}/manifest.json`)).toBe(true);
     expect(isPublicPath("/devices/pair/start")).toBe(true);
     expect(isPublicPath("/devices/pair/poll")).toBe(true);
+    expect(isPublicPath("/auth/oidc/login")).toBe(true);
+    expect(isPublicPath("/auth/oidc/callback?code=x&state=y")).toBe(true);
   });
 
   it("gates everything else, including near-misses on the allowlist", async () => {
@@ -211,6 +213,10 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/watch/history")).toBe(false);
     expect(isPublicPath("/settings")).toBe(false);
     expect(isPublicPath("/health/secret")).toBe(false);
+    // Linking single sign-on, seeing it and unlinking it are the account's.
+    expect(isPublicPath("/auth/oidc")).toBe(false);
+    expect(isPublicPath("/auth/oidc/link")).toBe(false);
+    expect(isPublicPath("/auth/oidc/callbackx")).toBe(false);
     expect(isPublicPath("/addon/stremio/not-a-secret/manifest.json")).toBe(false);
     // A prefix match on the allowlist must not be satisfiable by a path that
     // merely starts with the same characters.

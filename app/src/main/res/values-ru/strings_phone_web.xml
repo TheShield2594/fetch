@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Найти контент</string>
+    <string name="phone_web_card_titles_sub">Ищите здесь или вставьте ссылку IMDb, Trakt или TMDB, затем откройте её на телевизоре или добавьте в список для просмотра</string>
+    <string name="phone_web_titles_search_label">Фильм или сериал</string>
+    <string name="phone_web_titles_search_button">Поиск</string>
+    <string name="phone_web_titles_searching">Поиск…</string>
+    <string name="phone_web_titles_no_results">Ничего не найдено. Попробуйте другие слова.</string>
+    <string name="phone_web_titles_search_failed">Поиск не сработал. Попробуйте ещё раз.</string>
+    <string name="phone_web_titles_no_addons">Ни один аддон на телевизоре не поддерживает поиск. Добавьте аддон с поиском, например Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Вставьте ссылку</string>
+    <string name="phone_web_titles_link_label">Ссылка IMDb, Trakt или TMDB либо ID IMDb, например tt0133093</string>
+    <string name="phone_web_titles_open">Открыть на ТВ</string>
+    <string name="phone_web_titles_add">Добавить в список для просмотра</string>
+    <string name="phone_web_titles_sending">Отправка на телевизор…</string>
+    <string name="phone_web_titles_kind_movie">Фильм</string>
+    <string name="phone_web_titles_kind_series">Сериал</string>
+    <string name="phone_web_title_opened">Открыто на телевизоре.</string>
+    <string name="phone_web_title_not_recognized">Fetch не может это открыть. Вставьте ссылку IMDb, Trakt или TMDB либо ID IMDb.</string>
+    <string name="phone_web_title_needs_type">Один номер TMDB может означать и фильм, и сериал. Вместо него вставьте ссылку на страницу TMDB.</string>
+    <string name="phone_web_title_not_found">Не удалось найти этот контент.</string>
+    <string name="phone_web_title_hidden">В профиле на телевизоре действуют родительские ограничения, которые не разрешают этот контент.</string>
+    <string name="phone_web_title_added">%1$s добавлено в список для просмотра на телевизоре.</string>
+    <string name="phone_web_title_already_added">%1$s уже есть в списке для просмотра на телевизоре.</string>
+    <string name="phone_web_title_add_failed">Не удалось добавить. Попробуйте ещё раз.</string>
+</resources>

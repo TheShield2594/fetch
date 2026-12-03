@@ -313,7 +313,7 @@ internal fun SimklMedia.simklTrackingProviderItemId(): String? = ids.simklIdValu
     ?.takeIf { it > 0L }
     ?.let { id -> "simkl:$id" }
 
-private fun TrackingExternalIds.sharesIdentityWith(other: TrackingExternalIds): Boolean =
+internal fun TrackingExternalIds.sharesIdentityWith(other: TrackingExternalIds): Boolean =
     (simkl != null && simkl == other.simkl) ||
         (!imdb.isNullOrBlank() && imdb.equals(other.imdb, ignoreCase = true)) ||
         (tmdb != null && tmdb == other.tmdb) ||

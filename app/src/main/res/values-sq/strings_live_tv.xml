@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">Udhëzues XMLTV</string>
+    <string name="live_tv_xmltv_sub">Një udhëzues për kanalet e %1$s, i përputhur sipas tvg-id ose emrit të kanalit.</string>
+    <string name="live_tv_xmltv_not_set">Nuk është caktuar</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Për %1$s. Ngjit adresën XMLTV që të jep ofruesi i IPTV-së (shpesh mbaron me .xml ose .xml.gz). Lëre bosh për të përdorur vetëm atë që ofron shtesa.</string>
+    <string name="live_tv_xmltv_invalid">Fut një adresë http:// ose https://.</string>
+</resources>

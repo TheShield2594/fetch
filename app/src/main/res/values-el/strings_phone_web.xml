@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Εύρεση τίτλου</string>
+    <string name="phone_web_card_titles_sub">Αναζητήστε εδώ ή επικολλήστε έναν σύνδεσμο IMDb, Trakt ή TMDB και μετά ανοίξτε τον στην τηλεόραση ή προσθέστε τον στη λίστα παρακολούθησης</string>
+    <string name="phone_web_titles_search_label">Ταινία ή σειρά</string>
+    <string name="phone_web_titles_search_button">Αναζήτηση</string>
+    <string name="phone_web_titles_searching">Αναζήτηση…</string>
+    <string name="phone_web_titles_no_results">Δεν βρέθηκε τίποτα. Δοκιμάστε άλλες λέξεις.</string>
+    <string name="phone_web_titles_search_failed">Η αναζήτηση απέτυχε. Δοκιμάστε ξανά.</string>
+    <string name="phone_web_titles_no_addons">Κανένα πρόσθετο της τηλεόρασης δεν υποστηρίζει αναζήτηση. Προσθέστε ένα με αναζήτηση, όπως το Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Επικόλληση συνδέσμου</string>
+    <string name="phone_web_titles_link_label">Ένας σύνδεσμος IMDb, Trakt ή TMDB ή ένα αναγνωριστικό IMDb όπως tt0133093</string>
+    <string name="phone_web_titles_open">Άνοιγμα στην TV</string>
+    <string name="phone_web_titles_add">Προσθήκη στη λίστα παρακολούθησης</string>
+    <string name="phone_web_titles_sending">Αποστολή στην τηλεόραση…</string>
+    <string name="phone_web_titles_kind_movie">Ταινία</string>
+    <string name="phone_web_titles_kind_series">Σειρά</string>
+    <string name="phone_web_title_opened">Άνοιξε στην τηλεόραση.</string>
+    <string name="phone_web_title_not_recognized">Το Fetch δεν μπορεί να το ανοίξει. Επικολλήστε έναν σύνδεσμο IMDb, Trakt ή TMDB ή ένα αναγνωριστικό IMDb.</string>
+    <string name="phone_web_title_needs_type">Ένας αριθμός TMDB μόνος του μπορεί να είναι ταινία ή σειρά. Επικολλήστε καλύτερα τον σύνδεσμο της σελίδας TMDB.</string>
+    <string name="phone_web_title_not_found">Ο τίτλος δεν βρέθηκε.</string>
+    <string name="phone_web_title_hidden">Το προφίλ στην τηλεόραση έχει γονικά όρια που δεν επιτρέπουν αυτόν τον τίτλο.</string>
+    <string name="phone_web_title_added">Το %1$s προστέθηκε στη λίστα παρακολούθησης στην τηλεόραση.</string>
+    <string name="phone_web_title_already_added">Το %1$s είναι ήδη στη λίστα παρακολούθησης στην τηλεόραση.</string>
+    <string name="phone_web_title_add_failed">Δεν ήταν δυνατή η προσθήκη του τίτλου. Δοκιμάστε ξανά.</string>
+</resources>

@@ -10,7 +10,7 @@ const headers = { "x-profile-id": PROFILE_ID };
 const prismaMock = {
   profile: { findUnique: vi.fn(), findMany: vi.fn() },
   profileCollections: { findUnique: vi.fn(), upsert: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
-  list: { findFirst: vi.fn() },
+  list: { findFirst: vi.fn(), findMany: vi.fn() },
 };
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
@@ -46,6 +46,7 @@ describe("collections routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMock.profile.findUnique.mockResolvedValue({ id: PROFILE_ID, pinHash: null });
+    prismaMock.list.findMany.mockResolvedValue([]);
   });
 
   it("answers an empty list for a profile that has none", async () => {
@@ -56,6 +57,54 @@ describe("collections routes", () => {
 
     expect(response.json()).toEqual({ collections: [], updatedAt: null, version: 0 });
     expect(response.headers.etag).toBe('"0"');
+  });
+
+  // #997: the TV titles the row with the source's name, so it is the list's name now.
+  it("names a website list's source after the list as it is now, keeping the stored version", async () => {
+    const stored = {
+      ...collection,
+      folders: [
+        {
+          id: "f1",
+          title: "Movie night",
+          sources: [
+            { provider: "fetch", listId: LIST_ID, title: "Old name", mediaType: "MOVIE" },
+            { provider: "addon", addonId: "a", type: "movie", catalogId: "top", title: "Popular" },
+          ],
+        },
+      ],
+    };
+    prismaMock.profileCollections.findUnique.mockResolvedValue({
+      collections: [stored],
+      version: 3,
+      updatedAt: new Date("2026-11-01T00:00:00Z"),
+    });
+    prismaMock.list.findMany.mockResolvedValue([{ id: LIST_ID, name: "New name" }]);
+    const app = await buildApp();
+
+    const response = await app.inject({ method: "GET", url: "/collections", headers });
+
+    const sources = response.json().collections[0].folders[0].sources;
+    expect(sources[0]).toEqual({ provider: "fetch", listId: LIST_ID, title: "New name", mediaType: "MOVIE" });
+    expect(sources[1].title).toBe("Popular");
+    expect(response.json().version).toBe(3);
+    // Only this profile's lists name a source.
+    expect(prismaMock.list.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [LIST_ID] }, profileId: PROFILE_ID } })
+    );
+  });
+
+  it("keeps the stored name of a source whose list is gone", async () => {
+    const stored = {
+      ...collection,
+      folders: [{ id: "f1", title: "Movie night", sources: [{ provider: "fetch", listId: LIST_ID, title: "Old name" }] }],
+    };
+    prismaMock.profileCollections.findUnique.mockResolvedValue({ collections: [stored], version: 3, updatedAt: new Date() });
+    const app = await buildApp();
+
+    const response = await app.inject({ method: "GET", url: "/collections", headers });
+
+    expect(response.json().collections).toEqual([stored]);
   });
 
   it("replaces the whole list and stores it as sent", async () => {

@@ -223,9 +223,13 @@ jobs:
     uses: ./.github/workflows/web-dockerpublish.yml
     with:
       version: ${{ needs.version.outputs.version }}
+    # A called workflow gets no more than this: id-token for keyless image signing,
+    # security-events for the image scan reports (web-dockerpublish.yml).
     permissions:
       contents: read
       packages: write
+      id-token: write
+      security-events: write
 
   publish:
     name: Publish the release

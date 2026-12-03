@@ -9,7 +9,14 @@ import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerIndexEntry
 import com.fetch.tv.data.mediaserver.ServerItemDetails
 import com.fetch.tv.data.mediaserver.ServerLibrary
+import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerLinkCode
+import com.fetch.tv.data.mediaserver.ServerLiveChannel
+import com.fetch.tv.data.mediaserver.ServerLiveProgram
+import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
+import com.fetch.tv.domain.model.ContentType
+import com.fetch.tv.domain.model.MetaPreview
+import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.data.mediaserver.ServerMediaKind
 import com.fetch.tv.data.mediaserver.ServerPage
 import com.fetch.tv.data.mediaserver.ServerPlayMethod
@@ -250,7 +257,25 @@ internal class PlexProvider(
             .distinctBy { it.preview.id }
     }
 
+    override suspend fun similar(session: ServerSession, itemId: String, limit: Int): List<ServerTitle> {
+        val items = try {
+            container(
+                session,
+                "/library/metadata/${pathSegment(itemId)}/similar",
+                mapOf("includeGuids" to "1", "count" to limit.toString()) + page(0, limit)
+            ).metadata
+        } catch (error: ServerException) {
+            // Older servers and items without a similar list answer 404: that just means none.
+            if (error.failure != ServerFailure.NOT_FOUND) throw error
+            emptyList()
+        }
+        val mapper = mapper(session)
+        return items.mapNotNull(mapper::title).distinctBy { it.preview.id }.take(limit)
+    }
+
     override suspend fun details(session: ServerSession, itemId: String): ServerItemDetails {
+        // A live channel has no library entry, resume point or watched state.
+        if (PlexLiveChannelId.isChannel(itemId)) throw ServerException(ServerFailure.NOT_FOUND)
         val item = metadata(session, itemId)
         val episodes = if (item.mediaKind() == ServerMediaKind.SERIES) leaves(session, itemId) else emptyList()
         val mapper = mapper(session)
@@ -261,12 +286,16 @@ internal class PlexProvider(
         )
     }
 
-    override suspend fun chapters(session: ServerSession, itemId: String): List<Chapter> =
-        container(session, "/library/metadata/${pathSegment(itemId)}", mapOf("includeChapters" to "1"))
+    override suspend fun chapters(session: ServerSession, itemId: String): List<Chapter> {
+        if (PlexLiveChannelId.isChannel(itemId)) return emptyList()
+        return container(session, "/library/metadata/${pathSegment(itemId)}", mapOf("includeChapters" to "1"))
             .metadata.firstOrNull()?.chapters?.toChapters().orEmpty()
+    }
 
     /** The part's BIF index, when Plex has made one ("Generate video preview thumbnails", #659). */
     override suspend fun seekThumbnails(session: ServerSession, playback: ServerPlaybackSession): ServerSeekThumbnails? {
+        // A tuned channel has no library part, so no index to read.
+        if (PlexLiveChannelId.isChannel(playback.target.item.itemId)) return null
         val item = metadata(session, playback.target.item.itemId)
         val media = item.media.firstOrNull { it.id.toString() == playback.mediaSourceId } ?: item.media.firstOrNull()
         val part = media?.parts?.firstOrNull() ?: return null
@@ -277,8 +306,160 @@ internal class PlexProvider(
         )
     }
 
-    override suspend fun candidates(session: ServerSession, itemId: String): List<ServerCandidate> =
-        mapper(session).candidates(metadata(session, itemId))
+    override suspend fun candidates(session: ServerSession, itemId: String): List<ServerCandidate> {
+        // A channel has one way to play: tune it. The stream only exists once preparePlayback tunes.
+        if (PlexLiveChannelId.isChannel(itemId)) {
+            PlexLiveChannelId.parse(itemId) ?: throw ServerException(ServerFailure.NOT_FOUND)
+            return listOf(
+                ServerCandidate(
+                    target = ServerPlaybackTarget(ServerItemRef(session.connection.id, itemId), mediaSourceId = null),
+                    title = LIVE_CANDIDATE_TITLE,
+                    description = null,
+                    filename = null,
+                    sizeBytes = null
+                )
+            )
+        }
+        return mapper(session).candidates(metadata(session, itemId))
+    }
+
+    // ─── Live TV and DVR (#683) ───
+
+    override suspend fun liveTvChannels(session: ServerSession): List<ServerLiveChannel> {
+        val mapper = mapper(session)
+        return dvrs(session).flatMap { dvr ->
+            PlexLiveTv.channels(dvr, lineupChannels(session, dvr)) { mapper.image(it, width = 300) }
+        }.distinctBy { it.itemId }
+    }
+
+    override suspend fun liveTvPrograms(
+        session: ServerSession,
+        channelItemIds: List<String>,
+        fromMs: Long,
+        toMs: Long
+    ): List<ServerLiveProgram> {
+        val wanted = channelItemIds.mapNotNull(PlexLiveChannelId::parse).groupBy({ it.dvrKey }, { it.channelIdentifier })
+        if (wanted.isEmpty()) return emptyList()
+        val dvrs = dvrs(session).associateBy { it.key }
+        return wanted.flatMap { (dvrKey, channels) ->
+            val epg = dvrs[dvrKey]?.epgIdentifier?.takeIf { it.isNotBlank() } ?: return@flatMap emptyList()
+            // The grid is the whole lineup for the window; Plex has no filter by channel, so it is narrowed here.
+            val grid = liveTv(
+                session,
+                "/${pathSegment(epg)}/grid",
+                mapOf(
+                    "type" to GUIDE_TYPES,
+                    "beginsAt<" to (toMs / 1_000L).toString(),
+                    "endsAt>" to (fromMs / 1_000L).toString()
+                )
+            ).metadata
+            PlexLiveTv.programs(dvrKey, grid, channels.toSet(), fromMs, toMs)
+        }
+    }
+
+    override suspend fun liveTvRecordings(session: ServerSession, limit: Int): List<ServerTitle> {
+        val subscriptions = try {
+            liveTv(session, "/media/subscriptions", mapOf("includeGrabs" to "1")).subscriptions
+        } catch (error: ServerException) {
+            if (error.failure.meansNoLiveTv()) return emptyList()
+            throw error
+        }
+        val mapper = mapper(session)
+        return PlexLiveTv.recordings(subscriptions).take(limit).map { item ->
+            ServerTitle(
+                MetaPreview(
+                    id = mapper.ref(item.ratingKey!!),
+                    type = ContentType.MOVIE,
+                    name = listOfNotNull(item.grandparentTitle, item.title).filter { it.isNotBlank() }
+                        .distinct().joinToString(": ").ifBlank { item.ratingKey },
+                    poster = mapper.image(item.thumb ?: item.grandparentThumb, width = 640),
+                    posterShape = PosterShape.LANDSCAPE,
+                    background = mapper.image(item.art, width = 1920),
+                    logo = null,
+                    description = item.summary,
+                    releaseInfo = item.year?.toString(),
+                    imdbRating = null,
+                    genres = emptyList()
+                )
+            )
+        }
+    }
+
+    /** The server's DVRs; none (not an error) on a server without Live TV or that won't share it. */
+    private suspend fun dvrs(session: ServerSession): List<PlexDvr> = try {
+        liveTv(session, "/livetv/dvrs").dvrs.filter { !it.key.isNullOrBlank() }
+    } catch (error: ServerException) {
+        if (error.failure.meansNoLiveTv()) emptyList() else throw error
+    }
+
+    /**
+     * The channels of [dvr]'s guide lineup. Servers have answered at two routes over the years,
+     * so both are tried; a route that fails or comes back empty falls through to the next.
+     */
+    private suspend fun lineupChannels(session: ServerSession, dvr: PlexDvr): List<PlexEpgChannel> {
+        val routes = listOfNotNull(
+            dvr.lineup?.takeIf { it.isNotBlank() }?.let { "/livetv/epg/channels" to mapOf("lineup" to it) },
+            dvr.epgIdentifier?.takeIf { it.isNotBlank() }?.let { "/${pathSegment(it)}/lineups/dvr/channels" to emptyMap() }
+        )
+        for ((path, query) in routes) {
+            val channels = try {
+                liveTv(session, path, query).channels
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: ServerException) {
+                emptyList()
+            }
+            if (channels.isNotEmpty()) return channels
+        }
+        return emptyList()
+    }
+
+    /**
+     * Tunes [channel] and returns the live session the server started, which the universal
+     * transcoder streams as HLS. Fails with NOT_FOUND when the server tuned nothing (every tuner
+     * busy, or the channel gone).
+     */
+    private suspend fun tune(session: ServerSession, channel: PlexLiveChannelId): String {
+        val response = client.execute(
+            method = "POST",
+            baseUrl = session.connection.address,
+            path = "/livetv/dvrs/${pathSegment(channel.dvrKey)}/channels/${pathSegment(channel.channelIdentifier)}/tune",
+            token = session.token
+        )
+        val tuned = client.json.decodeFromString(PlexLiveTvResponse.serializer(), response.body.ifBlank { "{}" }).container
+        return PlexLiveTv.tunedSessionPath(tuned) ?: throw ServerException(ServerFailure.NOT_FOUND)
+    }
+
+    private suspend fun prepareLivePlayback(
+        session: ServerSession,
+        request: ServerPlaybackRequest,
+        channel: PlexLiveChannelId
+    ): ServerPlaybackSession {
+        val sessionPath = tune(session, channel)
+        val playSessionId = UUID.randomUUID().toString()
+        val params = transcodeParams(session, sessionPath, mediaIndex = 0, playSessionId = playSessionId, burnSubtitles = false)
+        return ServerPlaybackSession(
+            target = request.target,
+            mediaSourceId = LIVE_MEDIA_SOURCE,
+            url = buildUrl(session.connection.address, "/video/:/transcode/universal/start.m3u8", params),
+            headers = client.headers(session.token),
+            subtitles = emptyList(),
+            playSessionId = playSessionId,
+            // Copied into HLS rather than played as a file, so a STOP frees the transcoder.
+            playMethod = ServerPlayMethod.DIRECT_STREAM
+        )
+    }
+
+    private suspend fun liveTv(
+        session: ServerSession,
+        path: String,
+        query: Map<String, String?> = emptyMap()
+    ): PlexLiveTvContainer =
+        client.get(session.connection.address, path, PlexLiveTvResponse.serializer(), session.token, query).container
+
+    /** Failures that mean "no Live TV here": no such route, or a shared user the owner didn't give it to. */
+    private fun ServerFailure.meansNoLiveTv(): Boolean =
+        this == ServerFailure.NOT_FOUND || this == ServerFailure.FORBIDDEN || this == ServerFailure.UNSUPPORTED
 
     override suspend fun setPlayed(session: ServerSession, itemId: String, played: Boolean) {
         client.execute(
@@ -349,6 +530,8 @@ internal class PlexProvider(
         request: ServerPlaybackRequest
     ): ServerPlaybackSession {
         val itemId = request.target.item.itemId
+        // A channel is tuned first: until then there is no stream to play (#683). VOD is unchanged.
+        PlexLiveChannelId.parse(itemId)?.let { return prepareLivePlayback(session, request, it) }
         val item = metadata(session, itemId)
         val mediaIndex = item.media.indexOfFirst { it.id.toString() == request.target.mediaSourceId }.coerceAtLeast(0)
         val media = item.media.getOrNull(mediaIndex) ?: throw ServerException(ServerFailure.NOT_FOUND)
@@ -384,7 +567,13 @@ internal class PlexProvider(
                 audioTracks = audioTracks
             )
         }
-        val params = transcodeParams(session, itemId, mediaIndex, playSessionId, burnSubtitles = request.subtitleStreamIndex != null)
+        val params = transcodeParams(
+            session,
+            "/library/metadata/$itemId",
+            mediaIndex,
+            playSessionId,
+            burnSubtitles = request.subtitleStreamIndex != null
+        )
         val decision = try {
             container(session, "/video/:/transcode/universal/decision", params)
         } catch (error: CancellationException) {
@@ -415,6 +604,11 @@ internal class PlexProvider(
         event: ServerPlaybackEvent
     ) {
         val itemId = playback.target.item.itemId
+        if (PlexLiveChannelId.isChannel(itemId)) {
+            // Live TV keeps no position; ending the watch only has to free the tuner's transcode.
+            if (event.type == ServerPlaybackEventType.STOP) playback.playSessionId?.let { stopTranscode(session, it) }
+            return
+        }
         val state = when {
             event.type == ServerPlaybackEventType.STOP -> "stopped"
             event.isPaused || event.type == ServerPlaybackEventType.PAUSE -> "paused"
@@ -484,12 +678,13 @@ internal class PlexProvider(
 
     private fun transcodeParams(
         session: ServerSession,
-        itemId: String,
+        /** What to stream: a library item's `/library/metadata/<key>`, or a tuned `/livetv/sessions/<uuid>`. */
+        path: String,
         mediaIndex: Int,
         playSessionId: String,
         burnSubtitles: Boolean
     ): Map<String, String?> = mapOf(
-        "path" to "/library/metadata/$itemId",
+        "path" to path,
         "mediaIndex" to mediaIndex.toString(),
         "partIndex" to "0",
         "protocol" to "hls",
@@ -546,6 +741,12 @@ internal class PlexProvider(
         const val DEFAULT_PIN_LIFETIME_S = 900L
         const val MAX_VIDEO_BITRATE_KBPS = "200000"
         const val TITLE_LOOKUP_LIMIT = 20
+
+        /** The guide grid's kinds: 1 movies, 4 episodes. */
+        const val GUIDE_TYPES = "1,4"
+        const val LIVE_CANDIDATE_TITLE = "Live"
+        /** A tuned channel has one stream, not a choice of media; this stands in for a media id. */
+        const val LIVE_MEDIA_SOURCE = "live"
 
         // Let the server copy HEVC and Dolby audio into the HLS stream instead of converting them.
         const val CLIENT_PROFILE_EXTRA =

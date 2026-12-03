@@ -15,11 +15,21 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.core.sync.backend.SyncBackends
 import com.fetch.tv.data.local.ContinueWatchingEnrichmentCache
+import com.fetch.tv.data.local.AnimeSkipSettingsDataStore
+import com.fetch.tv.data.local.EpisodeQueueStore
 import com.fetch.tv.data.local.ExperienceModeDataStore
+import com.fetch.tv.data.local.HiddenTitlesStore
+import com.fetch.tv.data.local.LayoutPreferenceDataStore
+import com.fetch.tv.data.local.MDBListSettingsDataStore
 import com.fetch.tv.data.local.MIGRATION_LEGACY_PLAYER_KEYS_FOLDED_DONE
+import com.fetch.tv.data.local.PlayerSettingsDataStore
 import com.fetch.tv.data.local.ProfileDataStoreFactory
 import com.fetch.tv.data.local.StreamBadgeSettingsDataStore
+import com.fetch.tv.data.local.ThemeDataStore
 import com.fetch.tv.data.local.TmdbSettingsDataStore
+import com.fetch.tv.data.local.TrackPreferenceDataStore
+import com.fetch.tv.data.local.TrailerSettingsDataStore
+import com.fetch.tv.data.local.TraktSettingsDataStore
 import com.fetch.tv.data.local.trimHiddenTitles
 import com.fetch.tv.domain.model.DiscoverLocation
 import com.fetch.tv.domain.repository.MetaRepository
@@ -61,7 +71,7 @@ import com.fetch.tv.core.util.runSuspendCatching
 
 private const val TAG = "ProfileSettingsSyncService"
 private const val SETTINGS_PUSH_DEBOUNCE_MS = 1500L
-private const val PLAYER_SETTINGS_FEATURE = "player_settings"
+private const val PLAYER_SETTINGS_FEATURE = PlayerSettingsDataStore.FEATURE
 
 private val catalogKeysExcludedFromProfileSettingsBlob = setOf(
     "home_catalog_order_keys",
@@ -71,7 +81,7 @@ private val catalogKeysExcludedFromProfileSettingsBlob = setOf(
 
 /** The Home layout keys, in the order a backup writes them (#671). */
 private val homeLayoutKeys = catalogKeysExcludedFromProfileSettingsBlob.toList()
-private const val LAYOUT_SETTINGS_FEATURE = "layout_settings"
+private const val LAYOUT_SETTINGS_FEATURE = LayoutPreferenceDataStore.FEATURE
 
 private val localOnlyLayoutProfileSettingsKeys = setOf(
     "last_non_off_discover_location"
@@ -158,21 +168,50 @@ private val localOnlyTrailerProfileSettingsKeys = setOf(
 )
 
 private val credentialProfileSettingsKeys = mapOf(
-    "mdblist_settings" to setOf("mdblist_api_key"),
-    "animeskip_settings" to setOf("animeskip_client_id")
+    MDBListSettingsDataStore.FEATURE to setOf("mdblist_api_key"),
+    AnimeSkipSettingsDataStore.FEATURE to setOf("animeskip_client_id")
 )
 
-internal fun shouldExcludePreferenceFromProfileSettingsSync(feature: String, keyName: String): Boolean {
-    return when {
-        feature == "layout_settings" && keyName in catalogKeysExcludedFromProfileSettingsBlob -> true
-        feature == "layout_settings" && keyName in localOnlyLayoutProfileSettingsKeys -> true
-        feature == "layout_settings" && keyName == "search_discover_enabled" -> true
-        feature == PLAYER_SETTINGS_FEATURE && keyName in localOnlyPlayerProfileSettingsKeys -> true
-        feature == "trailer_settings" && keyName in localOnlyTrailerProfileSettingsKeys -> true
-        keyName in credentialProfileSettingsKeys[feature].orEmpty() -> true
-        else -> false
-    }
-}
+/**
+ * The DataStore features a profile's settings blob carries, by the name each store opens its
+ * file under. The names are also the blob's keys on the website and in backups, so they are
+ * read from the stores rather than spelled out again here: a store renamed without this list
+ * following would quietly stop syncing (#580).
+ */
+internal val profileSettingsSyncedFeatures: List<String> = listOf(
+    ThemeDataStore.FEATURE,
+    LAYOUT_SETTINGS_FEATURE,
+    ExperienceModeDataStore.FEATURE,
+    PLAYER_SETTINGS_FEATURE,
+    StreamBadgeSettingsDataStore.FEATURE,
+    TrailerSettingsDataStore.FEATURE,
+    TmdbSettingsDataStore.FEATURE,
+    MDBListSettingsDataStore.FEATURE,
+    TraktSettingsDataStore.FEATURE,
+    AnimeSkipSettingsDataStore.FEATURE,
+    TrackPreferenceDataStore.FEATURE,
+    EpisodeQueueStore.FEATURE,
+    // "Not interested" titles and "Hide watched" (#650): with the website and in backups.
+    HiddenTitlesStore.FEATURE
+)
+
+/**
+ * The keys of each synced feature that stay on this device: values that only fit its hardware,
+ * the Home layout a backup carries on its own, and credentials. An export leaves them out and
+ * an import keeps the device's own.
+ */
+internal val profileSettingsKeysKeptOnDevice: Map<String, Set<String>> = mapOf(
+    LAYOUT_SETTINGS_FEATURE to catalogKeysExcludedFromProfileSettingsBlob + localOnlyLayoutProfileSettingsKeys,
+    PLAYER_SETTINGS_FEATURE to localOnlyPlayerProfileSettingsKeys,
+    TrailerSettingsDataStore.FEATURE to localOnlyTrailerProfileSettingsKeys
+) + credentialProfileSettingsKeys
+
+/** The old Discover switch, which an import turns into a location instead of keeping. */
+private const val LEGACY_SEARCH_DISCOVER_KEY = "search_discover_enabled"
+
+internal fun shouldExcludePreferenceFromProfileSettingsSync(feature: String, keyName: String): Boolean =
+    keyName in profileSettingsKeysKeptOnDevice[feature].orEmpty() ||
+        (feature == LAYOUT_SETTINGS_FEATURE && keyName == LEGACY_SEARCH_DISCOVER_KEY)
 
 @Singleton
 class ProfileSettingsSyncService @Inject constructor(
@@ -195,22 +234,7 @@ class ProfileSettingsSyncService @Inject constructor(
     @Volatile
     private var skipNextPushSignature: String? = null
 
-    private val syncedFeatures = listOf(
-        "theme_settings",
-        "layout_settings",
-        ExperienceModeDataStore.FEATURE,
-        PLAYER_SETTINGS_FEATURE,
-        StreamBadgeSettingsDataStore.FEATURE,
-        "trailer_settings",
-        "tmdb_settings",
-        "mdblist_settings",
-        "trakt_settings",
-        "animeskip_settings",
-        "track_preference",
-        com.fetch.tv.data.local.EpisodeQueueStore.FEATURE,
-        // "Not interested" titles and "Hide watched" (#650): with the website and in backups.
-        com.fetch.tv.data.local.HiddenTitlesStore.FEATURE
-    )
+    private val syncedFeatures = profileSettingsSyncedFeatures
 
     init {
         observeLocalSettingsChangesAndSync()
@@ -434,21 +458,21 @@ class ProfileSettingsSyncService @Inject constructor(
                 val featureJson = featuresJson[feature]?.jsonObject ?: return@forEach
                 profileDataStoreFactory.get(profileId, feature).edit { mutablePrefs ->
                     val preservedEntries = captureLocalOnlyPreferenceEntries(feature, mutablePrefs)
-                    val priorDiscoverLocation = if (feature == "layout_settings") {
+                    val priorDiscoverLocation = if (feature == LAYOUT_SETTINGS_FEATURE) {
                         mutablePrefs[stringPreferencesKey("discover_location")]
                     } else null
-                    val priorLastNonOff = if (feature == "layout_settings") {
+                    val priorLastNonOff = if (feature == LAYOUT_SETTINGS_FEATURE) {
                         mutablePrefs[stringPreferencesKey("last_non_off_discover_location")]?.let {
                             runSuspendCatching { DiscoverLocation.valueOf(it) }.getOrNull()
                         }?.takeIf { it != DiscoverLocation.OFF }
                     } else null
 
                     mutablePrefs.clear()
-                    val hasWellFormedNewDiscoverKey = feature == "layout_settings" &&
+                    val hasWellFormedNewDiscoverKey = feature == LAYOUT_SETTINGS_FEATURE &&
                         extractDiscoverLocationString(featureJson) != null
                     featureJson.forEach { (keyName, encodedValue) ->
                         if (shouldExcludePreferenceFromProfileSettingsSync(feature, keyName)) {
-                            if (feature != "layout_settings" || keyName != "search_discover_enabled") return@forEach
+                            if (feature != LAYOUT_SETTINGS_FEATURE || keyName != LEGACY_SEARCH_DISCOVER_KEY) return@forEach
                             if (!hasWellFormedNewDiscoverKey) {
                                 val legacy = (encodedValue as? JsonObject)
                                     ?.get("value")?.jsonPrimitive?.contentOrNull
@@ -472,20 +496,20 @@ class ProfileSettingsSyncService @Inject constructor(
                             }
                             return@forEach
                         }
-                        if (feature == "layout_settings" && keyName == "discover_location" && !hasWellFormedNewDiscoverKey) return@forEach
+                        if (feature == LAYOUT_SETTINGS_FEATURE && keyName == "discover_location" && !hasWellFormedNewDiscoverKey) return@forEach
                         applyEncodedPreference(mutablePrefs, keyName, encodedValue)
                     }
 
                     restorePreferenceEntries(mutablePrefs, preservedEntries)
                     // The merge keeps every title either TV hid; keep the store's cap (#650).
-                    if (feature == com.fetch.tv.data.local.HiddenTitlesStore.FEATURE) mutablePrefs.trimHiddenTitles()
-                    if (feature == "layout_settings" && priorDiscoverLocation != null) {
+                    if (feature == HiddenTitlesStore.FEATURE) mutablePrefs.trimHiddenTitles()
+                    if (feature == LAYOUT_SETTINGS_FEATURE && priorDiscoverLocation != null) {
                         val discoverKey = stringPreferencesKey("discover_location")
                         if (mutablePrefs[discoverKey] == null) {
                             mutablePrefs[discoverKey] = priorDiscoverLocation
                         }
                     }
-                    if (feature == "layout_settings") {
+                    if (feature == LAYOUT_SETTINGS_FEATURE) {
                         val finalDiscover = mutablePrefs[stringPreferencesKey("discover_location")]?.let {
                             runSuspendCatching { DiscoverLocation.valueOf(it) }.getOrNull()
                         }
@@ -579,7 +603,7 @@ class ProfileSettingsSyncService @Inject constructor(
     }
 
     private fun normalizeLayoutSettingsForSignature(featureJson: JsonObject): JsonObject {
-        val hasLegacy = "search_discover_enabled" in featureJson
+        val hasLegacy = LEGACY_SEARCH_DISCOVER_KEY in featureJson
         val hasNewKey = "discover_location" in featureJson
         val hasLocalOnly = featureJson.keys.any { it in localOnlyLayoutProfileSettingsKeys }
         if (!hasLegacy && !hasNewKey && !hasLocalOnly) return featureJson
@@ -588,14 +612,14 @@ class ProfileSettingsSyncService @Inject constructor(
         return buildJsonObject {
             featureJson.forEach { (keyName, encodedValue) ->
                 when {
-                    keyName == "search_discover_enabled" -> return@forEach
+                    keyName == LEGACY_SEARCH_DISCOVER_KEY -> return@forEach
                     keyName == "discover_location" && newDiscoverString == null -> return@forEach
                     keyName in localOnlyLayoutProfileSettingsKeys -> return@forEach
                     else -> put(keyName, encodedValue)
                 }
             }
             if (newDiscoverString == null && hasLegacy) {
-                val legacy = (featureJson["search_discover_enabled"] as? JsonObject)
+                val legacy = (featureJson[LEGACY_SEARCH_DISCOVER_KEY] as? JsonObject)
                     ?.get("value")?.jsonPrimitive?.contentOrNull
                     ?.toBooleanStrictOrNull()
                 if (legacy != null) {
@@ -617,7 +641,7 @@ class ProfileSettingsSyncService @Inject constructor(
     private fun buildSettingsSignature(featuresJson: JsonObject): String {
         return syncedFeatures.joinToString(separator = "||") { feature ->
             val featureJson = featuresJson[feature]?.jsonObject ?: JsonObject(emptyMap())
-            val normalized = if (feature == "layout_settings") {
+            val normalized = if (feature == LAYOUT_SETTINGS_FEATURE) {
                 normalizeLayoutSettingsForSignature(featureJson)
             } else {
                 featureJson
@@ -650,12 +674,7 @@ class ProfileSettingsSyncService @Inject constructor(
         feature: String,
         mutablePrefs: MutablePreferences
     ): Map<Preferences.Key<*>, Any> {
-        val keyNames = when (feature) {
-            "layout_settings" -> catalogKeysExcludedFromProfileSettingsBlob + localOnlyLayoutProfileSettingsKeys
-            PLAYER_SETTINGS_FEATURE -> localOnlyPlayerProfileSettingsKeys
-            "trailer_settings" -> localOnlyTrailerProfileSettingsKeys
-            else -> credentialProfileSettingsKeys[feature].orEmpty()
-        }
+        val keyNames = profileSettingsKeysKeptOnDevice[feature].orEmpty()
         if (keyNames.isEmpty()) return emptyMap()
         val entries = mutableMapOf<Preferences.Key<*>, Any>()
         keyNames.forEach { keyName ->

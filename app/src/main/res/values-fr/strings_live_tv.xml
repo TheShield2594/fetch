@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">Guide XMLTV</string>
+    <string name="live_tv_xmltv_sub">Un guide pour les chaînes de %1$s, associées par tvg-id ou nom de chaîne.</string>
+    <string name="live_tv_xmltv_not_set">Non défini</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Pour %1$s. Collez l’adresse XMLTV fournie par votre fournisseur IPTV (elle se termine souvent par .xml ou .xml.gz). Laissez vide pour n’utiliser que ce que fournit l’addon.</string>
+    <string name="live_tv_xmltv_invalid">Saisissez une adresse http:// ou https://.</string>
+</resources>

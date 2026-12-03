@@ -359,6 +359,23 @@ internal abstract class MediaBrowserProvider(
             .distinctBy { it.preview.id }
     }
 
+    override suspend fun similar(session: ServerSession, itemId: String, limit: Int): List<ServerTitle> {
+        // Jellyfin and Emby both serve /Items/{id}/Similar; userId scopes it to what this user may see.
+        val result = get(
+            session,
+            Endpoint("/Items/${pathSegment(itemId)}/Similar"),
+            ItemsResult.serializer(),
+            mapOf(
+                "userId" to session.userId,
+                "limit" to limit.toString(),
+                "fields" to LIST_FIELDS,
+                "imageTypeLimit" to "1",
+                "enableImageTypes" to "Primary,Backdrop,Logo"
+            )
+        )
+        return result.items.mapNotNull(mapper(session)::title).distinctBy { it.preview.id }.take(limit)
+    }
+
     override suspend fun details(session: ServerSession, itemId: String): ServerItemDetails {
         val item = item(session, itemId, DETAIL_FIELDS)
         val episodes = if (item.mediaKind() == ServerMediaKind.SERIES) {

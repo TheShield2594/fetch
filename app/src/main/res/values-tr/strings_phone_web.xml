@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">İçerik bul</string>
+    <string name="phone_web_card_titles_sub">Burada arayın ya da bir IMDb, Trakt veya TMDB bağlantısı yapıştırın, sonra TV\'de açın veya izleme listesine ekleyin</string>
+    <string name="phone_web_titles_search_label">Film veya dizi</string>
+    <string name="phone_web_titles_search_button">Ara</string>
+    <string name="phone_web_titles_searching">Aranıyor…</string>
+    <string name="phone_web_titles_no_results">Hiçbir şey bulunamadı. Başka kelimeler deneyin.</string>
+    <string name="phone_web_titles_search_failed">Arama çalışmadı. Tekrar deneyin.</string>
+    <string name="phone_web_titles_no_addons">TV\'deki eklentilerin hiçbiri arama yapamıyor. Cinemeta gibi arama destekleyen bir eklenti ekleyin.</string>
+    <string name="phone_web_titles_link_heading">Bağlantı yapıştırın</string>
+    <string name="phone_web_titles_link_label">Bir IMDb, Trakt veya TMDB bağlantısı ya da tt0133093 gibi bir IMDb kimliği</string>
+    <string name="phone_web_titles_open">TV\'de aç</string>
+    <string name="phone_web_titles_add">İzleme listesine ekle</string>
+    <string name="phone_web_titles_sending">TV\'ye gönderiliyor…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Dizi</string>
+    <string name="phone_web_title_opened">TV\'de açıldı.</string>
+    <string name="phone_web_title_not_recognized">Fetch bunu açamıyor. Bir IMDb, Trakt veya TMDB bağlantısı ya da IMDb kimliği yapıştırın.</string>
+    <string name="phone_web_title_needs_type">Tek başına bir TMDB numarası film de dizi de olabilir. Bunun yerine TMDB sayfasının bağlantısını yapıştırın.</string>
+    <string name="phone_web_title_not_found">Bu içerik bulunamadı.</string>
+    <string name="phone_web_title_hidden">TV\'deki profilin ebeveyn sınırları bu içeriğe izin vermiyor.</string>
+    <string name="phone_web_title_added">%1$s, TV\'deki izleme listesine eklendi.</string>
+    <string name="phone_web_title_already_added">%1$s zaten TV\'deki izleme listesinde.</string>
+    <string name="phone_web_title_add_failed">İçerik eklenemedi. Tekrar deneyin.</string>
+</resources>

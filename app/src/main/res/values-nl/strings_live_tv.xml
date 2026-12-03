@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">XMLTV-gids</string>
+    <string name="live_tv_xmltv_sub">Een gids voor de kanalen van %1$s, gekoppeld op tvg-id of kanaalnaam.</string>
+    <string name="live_tv_xmltv_not_set">Niet ingesteld</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Voor %1$s. Plak het XMLTV-adres dat je IPTV-provider geeft (eindigt vaak op .xml of .xml.gz). Laat leeg om alleen te gebruiken wat de add-on levert.</string>
+    <string name="live_tv_xmltv_invalid">Voer een http://- of https://-adres in.</string>
+</resources>

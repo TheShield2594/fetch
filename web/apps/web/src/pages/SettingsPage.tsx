@@ -1,6 +1,6 @@
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, Navigate, useSearchParams } from "react-router";
-import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, Webhook, ListChecks, Server, Palette, KeyRound, CalendarPlus } from "lucide-react";
+import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, Webhook, ListChecks, Server, Palette, KeyRound, CalendarPlus, LogIn } from "lucide-react";
 import { healthDotClass, healthSummary, type SectionHealth } from "../components/settings/health";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -8,6 +8,7 @@ import { AccountSettings } from "../components/settings/AccountSettings";
 import { InvitesSettings } from "../components/settings/InvitesSettings";
 import { WebhookSettings } from "../components/settings/WebhookSettings";
 import { AccessTokensSettings } from "../components/settings/AccessTokensSettings";
+import { SingleSignOnSettings } from "../components/settings/SingleSignOnSettings";
 import { CalendarFeedSettings } from "../components/settings/CalendarFeedSettings";
 import { MediaServersSettings } from "../components/settings/MediaServersSettings";
 import { useAccount } from "../hooks/useAccount";
@@ -346,6 +347,15 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     icon: <KeyRound size={20} />,
     keywords: "access token personal api key script home assistant integration automation bearer read-only revoke",
     content: <AccessTokensSettings />,
+  },
+  {
+    id: "single-sign-on",
+    group: "account",
+    scope: "account",
+    title: "Single sign-on",
+    icon: <LogIn size={20} />,
+    keywords: "sso oidc openid connect authelia authentik pocket-id keycloak link provider sign in with",
+    content: <SingleSignOnSettings />,
   },
   // This server: what it offers and to whom, and how its own work is going.
   {

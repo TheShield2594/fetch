@@ -1,0 +1,35 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "MediaSubscription": [
+      {
+        "key": "1764720311",
+        "type": 4,
+        "MediaGrabOperation": [
+          {
+            "mediaSubscriptionID": 1764720311,
+            "grabberIdentifier": "tv.plex.grabbers.hdhomerun",
+            "status": "inprogress",
+            "Metadata": {
+              "key": "/livetv/sessions/0b9a3f2e-1c4d-4f8a-b2e6-7d5c4a3b2a10",
+              "type": "episode",
+              "live": 1,
+              "title": "The Long Night",
+              "grandparentTitle": "Evening News",
+              "Media": [
+                {
+                  "uuid": "0b9a3f2e-1c4d-4f8a-b2e6-7d5c4a3b2a10",
+                  "channelIdentifier": "002",
+                  "protocol": "hls",
+                  "Part": [
+                    { "key": "/livetv/sessions/0b9a3f2e-1c4d-4f8a-b2e6-7d5c4a3b2a10/device-1/index.m3u8" }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

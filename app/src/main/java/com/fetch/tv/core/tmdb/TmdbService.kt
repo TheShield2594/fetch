@@ -268,6 +268,28 @@ class TmdbService @Inject constructor(
         Log.d(TAG, "Cache cleared")
     }
     
+    /**
+     * Whether [imdbId] is a movie or a series ("movie"/"series"), from TMDB's find, or null when
+     * TMDB doesn't know it. A pasted IMDb link doesn't say, and the Detail page needs the kind.
+     */
+    suspend fun imdbContentType(imdbId: String): String? = withContext(Dispatchers.IO) {
+        if (!imdbId.startsWith("tt")) return@withContext null
+        try {
+            val body = tmdbApi.findByExternalId(externalId = imdbId, apiKey = TMDB_API_KEY, externalSource = "imdb_id")
+                .takeIf { it.isSuccessful }?.body() ?: return@withContext null
+            when {
+                !body.movieResults.isNullOrEmpty() -> "movie"
+                !body.tvResults.isNullOrEmpty() -> "series"
+                else -> null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't look up the kind of $imdbId: ${e.message}")
+            null
+        }
+    }
+
     /** Returns the cached TMDB ID for an IMDB ID without making any network call. */
     fun cachedTmdbId(imdbId: String): Int? =
         imdbToTmdbCache["$imdbId:movie"] ?: imdbToTmdbCache["$imdbId:tv"]

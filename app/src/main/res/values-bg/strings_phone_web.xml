@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Намерете заглавие</string>
+    <string name="phone_web_card_titles_sub">Търсете тук или поставете връзка от IMDb, Trakt или TMDB, после я отворете на телевизора или я добавете в списъка за гледане</string>
+    <string name="phone_web_titles_search_label">Филм или сериал</string>
+    <string name="phone_web_titles_search_button">Търсене</string>
+    <string name="phone_web_titles_searching">Търсене…</string>
+    <string name="phone_web_titles_no_results">Няма резултати. Опитайте с други думи.</string>
+    <string name="phone_web_titles_search_failed">Търсенето не успя. Опитайте отново.</string>
+    <string name="phone_web_titles_no_addons">Никоя от добавките на телевизора не може да търси. Добавете такава с търсене, например Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Поставете връзка</string>
+    <string name="phone_web_titles_link_label">Връзка от IMDb, Trakt или TMDB или IMDb идентификатор като tt0133093</string>
+    <string name="phone_web_titles_open">Отвори на телевизора</string>
+    <string name="phone_web_titles_add">Добави в списъка за гледане</string>
+    <string name="phone_web_titles_sending">Изпращане към телевизора…</string>
+    <string name="phone_web_titles_kind_movie">Филм</string>
+    <string name="phone_web_titles_kind_series">Сериал</string>
+    <string name="phone_web_title_opened">Отворено на телевизора.</string>
+    <string name="phone_web_title_not_recognized">Fetch не може да отвори това. Поставете връзка от IMDb, Trakt или TMDB или IMDb идентификатор.</string>
+    <string name="phone_web_title_needs_type">Само номер от TMDB може да е филм или сериал. Поставете вместо това връзката към страницата в TMDB.</string>
+    <string name="phone_web_title_not_found">Заглавието не е намерено.</string>
+    <string name="phone_web_title_hidden">Профилът на телевизора има родителски ограничения, които не позволяват това заглавие.</string>
+    <string name="phone_web_title_added">%1$s е добавено в списъка за гледане на телевизора.</string>
+    <string name="phone_web_title_already_added">%1$s вече е в списъка за гледане на телевизора.</string>
+    <string name="phone_web_title_add_failed">Заглавието не можа да бъде добавено. Опитайте отново.</string>
+</resources>

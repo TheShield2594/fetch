@@ -68,6 +68,21 @@ describe("useRouteScroll", () => {
     expect(scrollY).toBe(800);
   });
 
+  it("returns a search-only entry to the offset it kept, even without scrolling there again", async () => {
+    render(
+      <MemoryRouter initialEntries={["/search?q=a"]}>
+        <Harness />
+      </MemoryRouter>
+    );
+    await scrollBy(400);
+    act(() => void navigate("/search?q=ab"));
+    act(() => void navigate("/calendar"));
+
+    act(() => void navigate(-1));
+
+    expect(scrollY).toBe(400);
+  });
+
   it("keeps the offset when only the search params change", async () => {
     render(
       <MemoryRouter initialEntries={["/search?q=a"]}>

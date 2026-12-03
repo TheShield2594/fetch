@@ -5,7 +5,14 @@ import { isShareLinkPath } from "./share-keys.js";
 import { rememberVerifiedCredential } from "./rate-limit-key.js";
 
 /** The sign-in routes, which are how a browser gets a bearer token at all. */
-const SIGN_IN_PATHS = new Set(["/auth/status", "/auth/login", "/auth/login/totp", "/auth/register"]);
+const SIGN_IN_PATHS = new Set([
+  "/auth/status",
+  "/auth/login",
+  "/auth/login/totp",
+  "/auth/register",
+  // Single sign-on's start: it only hands out the provider's address (lib/oidc.ts).
+  "/auth/oidc/login",
+]);
 
 /**
  * Routes that cannot carry a bearer token by construction: the sign-in routes,
@@ -15,7 +22,8 @@ const SIGN_IN_PATHS = new Set(["/auth/status", "/auth/login", "/auth/login/totp"
  * profile's calendar feed and a shared list's page (the same idea: a derived
  * key in the path, lib/share-keys.ts), the
  * Trakt OAuth callback (a browser redirect from trakt.tv, bound to the flow that
- * started it by its `state`), and the Plex/Jellyfin webhooks (their own shared
+ * started it by its `state`), the single sign-on callback (the same, from the
+ * OpenID Connect provider), and the Plex/Jellyfin webhooks (their own shared
  * secret), and the two halves of device pairing a TV calls before it has any
  * credential (starting a pairing, and polling it with the secret that start
  * returned), and the pairing hub's routes, which exist only on an install that
@@ -39,6 +47,7 @@ export const isPublicPath = (url: string): boolean =>
   isShareLinkPath(url) ||
   url === "/addon" ||
   url.startsWith("/trakt/oauth/callback") ||
+  url.split("?", 1)[0] === "/auth/oidc/callback" ||
   url.startsWith("/webhooks/") ||
   PUBLIC_PAIRING_PATHS.has(url.split("?", 1)[0] ?? url);
 

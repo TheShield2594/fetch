@@ -67,7 +67,12 @@ export function useRouteScroll() {
       }
       return restoreTo(target);
     }
-    if (!pathChanged || location.hash) return;
+    if (!pathChanged || location.hash) {
+      // The page stays where it is, so this entry starts at that offset: a Back
+      // to it after leaving without scrolling again returns here, not to the top.
+      if (!isScrollLocked()) offsets.set(location.key, window.scrollY);
+      return;
+    }
     window.scrollTo(0, 0);
   }, [location.key, location.pathname, location.hash, navigationType]);
 }

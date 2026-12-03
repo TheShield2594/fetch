@@ -40,6 +40,12 @@ sealed interface RemoteCommand {
 
     /** Opens settings search on the TV with [query] typed in. */
     data class SettingsSearch(val query: String) : RemoteCommand
+
+    /**
+     * Opens a title's Detail page on the TV. The activity turns it into a `fetch://meta` link and
+     * runs it through the same path as a link from another app, so the two can't drift apart.
+     */
+    data class OpenTitle(val type: String, val id: String) : RemoteCommand
 }
 
 /**

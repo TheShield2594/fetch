@@ -94,7 +94,9 @@ fun GridContentCard(
     // Play/Pause on the remote: starts the title without its detail page (#856, as Home's #812).
     onPlay: (() -> Unit)? = null,
     // The title is on the watchlist or a list: a bookmark in the corner (#857).
-    inLibrary: Boolean = false
+    inLibrary: Boolean = false,
+    // A second line under the title in place of the year, e.g. the role on a person's page (#656).
+    subtitle: String? = null
 ) {
     val cardShape = remember(posterCardStyle.cornerRadius) { RoundedCornerShape(posterCardStyle.cornerRadius) }
     val density = LocalDensity.current
@@ -441,7 +443,7 @@ fun GridContentCard(
                     .then(if (globalLandscape) Modifier.fillMaxWidth() else Modifier.width(posterCardStyle.width))
                     .padding(top = FetchTheme.spacing.sm, start = FetchTheme.spacing.xxs, end = FetchTheme.spacing.xxs)
             )
-            item.releaseInfo?.takeIf { showReleaseInfo }?.let { info ->
+            (subtitle?.takeIf { it.isNotBlank() } ?: item.releaseInfo?.takeIf { showReleaseInfo })?.let { info ->
                 FocusMarqueeText(
                     text = info,
                     focused = isFocused,

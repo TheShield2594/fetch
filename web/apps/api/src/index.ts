@@ -56,6 +56,7 @@ import healthRoutes from "./routes/health.js";
 import authRoutes from "./routes/auth.js";
 import webhookKeyRoutes from "./routes/webhook-key.js";
 import accessTokenRoutes from "./routes/access-tokens.js";
+import oidcRoutes from "./routes/oidc.js";
 import metricsRoutes from "./routes/metrics.js";
 import profilesRoutes from "./routes/profiles.js";
 import devicesRoutes from "./routes/devices.js";
@@ -94,6 +95,7 @@ import profileAddonsRoutes from "./routes/profile-addons.js";
 import profileDocumentsRoutes from "./routes/profile-documents.js";
 import syncOverviewRoutes from "./routes/sync-overview.js";
 import { productionConfigIssues } from "./lib/startup-config.js";
+import { oidcConfigProblems, oidcSettings } from "./lib/oidc.js";
 
 // Every interval goes through the same validator: reading one as `Number(raw ??
 // fallback)` turns a typo into NaN, and `NaN > 0` is false, so a mistyped value
@@ -325,6 +327,7 @@ app.register(healthRoutes);
 app.register(authRoutes);
 app.register(webhookKeyRoutes);
 app.register(accessTokenRoutes);
+app.register(oidcRoutes);
 app.register(metricsRoutes);
 app.register(profilesRoutes);
 app.register(devicesRoutes);
@@ -395,6 +398,16 @@ const start = async () => {
 
   if (!process.env.WEBHOOK_SECRET?.trim()) {
     app.log.warn("WEBHOOK_SECRET not set — webhook endpoints will reject all requests");
+  }
+
+  // A half-set-up single sign-on stays off rather than failing at the first
+  // sign-in, and says why here, where the operator looks.
+  const oidcProblems = oidcConfigProblems();
+  if (oidcProblems.length > 0) {
+    app.log.warn(`Single sign-on is off: ${oidcProblems.join("; ")}`);
+  } else {
+    const settings = oidcSettings();
+    if (settings) app.log.info(`Single sign-on is on with ${settings.issuer.href}; callback ${settings.redirectUri}`);
   }
 
   // First thing that touches the database: an image rolled back onto a database

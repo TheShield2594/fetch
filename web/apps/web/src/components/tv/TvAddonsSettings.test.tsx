@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TvAddonsSettings } from "./TvAddonsSettings";
@@ -29,6 +29,7 @@ const getTvAddons = vi.mocked(api.getTvAddons);
 const addTvAddon = vi.mocked(api.addTvAddon);
 const reorderTvAddons = vi.mocked(api.reorderTvAddons);
 const updateTvAddon = vi.mocked(api.updateTvAddon);
+const removeTvAddon = vi.mocked(api.removeTvAddon);
 const getAddonConfig = vi.mocked(api.getAddonConfig);
 
 const addon = (over: Partial<TvAddon> = {}): TvAddon => ({
@@ -165,6 +166,60 @@ describe("TvAddonsSettings", () => {
 
     pending.get("a2")!({ addon: { ...cinemeta, enabled: false } });
     await waitFor(() => expect(screen.getByRole("switch", { name: "Cinemeta enabled" })).toBeEnabled());
+  });
+
+  // #1029: the address can carry the addon's own configuration, lost with it.
+  it("asks before removing an addon, and Cancel leaves it", async () => {
+    getTvAddons.mockResolvedValue({ addons: [addon()], updatedAt: null });
+    await renderAddons();
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove Torrentio" }));
+    const review = screen.getByRole("alertdialog", { name: "Remove Torrentio?" });
+    expect(review).toHaveTextContent("debrid key");
+    expect(removeTvAddon).not.toHaveBeenCalled();
+
+    await userEvent.click(within(review).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog", { name: "Remove Torrentio?" })).not.toBeInTheDocument();
+    expect(screen.getByText("Torrentio")).toBeInTheDocument();
+    expect(removeTvAddon).not.toHaveBeenCalled();
+  });
+
+  it("removes an addon once confirmed, and keeps the review up with the error when that fails", async () => {
+    getTvAddons.mockResolvedValue({ addons: [addon()], updatedAt: null });
+    removeTvAddon.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
+    await renderAddons();
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove Torrentio" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove addon" }));
+    const review = screen.getByRole("alertdialog", { name: "Remove Torrentio?" });
+    expect(await within(review).findByRole("alert")).toHaveTextContent("offline");
+
+    await userEvent.click(within(review).getByRole("button", { name: "Remove addon" }));
+    expect(removeTvAddon).toHaveBeenLastCalledWith(PROFILE.id, "a1");
+    await waitFor(() => expect(screen.queryByText("Torrentio")).not.toBeInTheDocument());
+  });
+
+  // #1022: a row dropped while an addon's save is out would be put back by its answer.
+  it("doesn't let rows be dragged while an addon is being saved", async () => {
+    const torrentio = addon();
+    const cinemeta = addon({ id: "a2", name: "Cinemeta", configureUrl: null });
+    getTvAddons.mockResolvedValue({ addons: [torrentio, cinemeta], updatedAt: null });
+    let finish: (value: { addon: TvAddon }) => void = () => {};
+    updateTvAddon.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await renderAddons();
+
+    const rows = () => screen.getAllByRole("listitem");
+    expect(rows()[0]).toHaveAttribute("draggable", "true");
+    await userEvent.click(screen.getByRole("switch", { name: "Torrentio enabled" }));
+    expect(rows()[0]).toHaveAttribute("draggable", "false");
+
+    // A drop that arrives anyway moves nothing.
+    fireEvent.dragStart(rows()[1]!, { dataTransfer: { setData: () => {}, effectAllowed: "" } });
+    fireEvent.drop(rows()[0]!);
+    expect(reorderTvAddons).not.toHaveBeenCalled();
+
+    finish({ addon: { ...torrentio, enabled: false } });
+    await waitFor(() => expect(rows()[0]).toHaveAttribute("draggable", "true"));
   });
 
   it("offers this server's addon until it is installed", async () => {

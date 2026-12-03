@@ -1,5 +1,12 @@
-import { useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { inputClass, inputStyle } from "./reorder";
+
+/**
+ * Numbers typed but not yet applied (they apply on blur or Enter). A form that
+ * provides this counts them as unsaved edits, so closing the tab mid-number
+ * still asks first.
+ */
+export const PendingDraftsContext = createContext<((id: string, pending: boolean) => void) | null>(null);
 
 /**
  * A number field that keeps what is being typed and only applies it on blur or
@@ -27,6 +34,12 @@ export function DraftNumberInput({
   onCommit: (value: number | null) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const reportDraft = useContext(PendingDraftsContext);
+  const pending = draft !== null && draft.trim() !== (value === null ? "" : String(value));
+  useEffect(() => {
+    reportDraft?.(id, pending);
+  }, [reportDraft, id, pending]);
+  useEffect(() => () => reportDraft?.(id, false), [reportDraft, id]);
 
   const commit = () => {
     if (draft === null) return;

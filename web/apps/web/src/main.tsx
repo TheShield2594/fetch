@@ -1,10 +1,11 @@
 import "./sentry";
-import React, { lazy, Suspense } from "react";
+import React, { Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { installNavigationGuard } from "./utils/navigationGuard";
 import { App } from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { lazyWithRetry } from "./utils/lazyWithRetry";
 import { UpdatePrompt } from "./components/UpdatePrompt";
 import { watchDisplayMode } from "./utils/displayMode";
 import { preconnectToApi } from "./utils/preconnect";
@@ -28,7 +29,7 @@ preconnectToApi(runtimeConfig.getApiBase());
 // or sends them to the sign-in screen.
 const sharedList = sharedListFromPath(window.location.pathname);
 // Its own chunk: only a shared list's link draws it, so the app's cold start doesn't carry it.
-const SharedListPage = lazy(() => import("./pages/SharedListPage").then((m) => ({ default: m.SharedListPage })));
+const SharedListPage = lazyWithRetry(() => import("./pages/SharedListPage").then((m) => ({ default: m.SharedListPage })));
 
 // Ahead of the router's own listener, so a Back away from unsaved edits can be
 // held for "Discard changes?" (UnsavedChangesGuard).
@@ -61,6 +62,15 @@ if (sharedList) {
   render();
 } else {
   void migrateLegacySession()
+    .catch(() => {})
+    // Back from signing in with the single sign-on provider: the session is
+    // already a cookie, and only needs recording here. Loaded only then, so
+    // every other page load doesn't pay for it.
+    .then(() =>
+      window.location.hash.includes("sso=signed-in")
+        ? import("./api/sso").then(({ finishSsoSignIn }) => finishSsoSignIn())
+        : undefined
+    )
     .catch(() => {})
     .finally(render);
 }

@@ -4,6 +4,12 @@ package com.fetch.tv.ui.screens.settings
 
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import com.fetch.tv.core.livetv.LiveTvSettingsDataStore
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -163,4 +169,45 @@ internal fun LayoutSidebarSection(
         checked = uiState.liveTvEnabled,
         onToggle = { onEvent(LayoutSettingsEvent.SetLiveTvEnabled(!uiState.liveTvEnabled)) }
     )
+    // Addons have no guide in the Stremio protocol, so each can be given an XMLTV file (#684).
+    var editingGuide by remember { mutableStateOf<LiveTvGuideAddon?>(null) }
+    var guideInvalid by remember { mutableStateOf(false) }
+    if (uiState.liveTvEnabled) {
+        uiState.liveTvGuideAddons.forEach { addon ->
+            SettingsActionRow(
+                title = stringResource(R.string.live_tv_xmltv_title),
+                subtitle = stringResource(R.string.live_tv_xmltv_sub, addon.name),
+                value = addon.xmltvUrl?.let(::guideHost) ?: stringResource(R.string.live_tv_xmltv_not_set),
+                onClick = {
+                    guideInvalid = false
+                    editingGuide = addon
+                }
+            )
+        }
+    }
+    editingGuide?.let { addon ->
+        // Clear empties the field and Save with it empty removes the guide, as in every text setting.
+        SettingsTextDialog(
+            title = stringResource(R.string.live_tv_xmltv_title),
+            subtitle = stringResource(R.string.live_tv_xmltv_dialog_subtitle, addon.name),
+            initialValue = addon.xmltvUrl.orEmpty(),
+            placeholder = "https://…/guide.xml.gz",
+            keyboardType = KeyboardType.Uri,
+            onSave = { value ->
+                if (value.isBlank() || LiveTvSettingsDataStore.isValidXmltvUrl(value)) {
+                    onEvent(LayoutSettingsEvent.SetLiveTvXmltvUrl(addon.baseUrl, value))
+                    editingGuide = null
+                } else {
+                    guideInvalid = true
+                }
+            },
+            onDismiss = { editingGuide = null },
+            errorMessage = if (guideInvalid) stringResource(R.string.live_tv_xmltv_invalid) else null,
+            onValueEdited = { guideInvalid = false }
+        )
+    }
 }
+
+/** The host of a guide address, which is short enough for a settings row. */
+private fun guideHost(url: String): String =
+    runCatching { java.net.URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: url

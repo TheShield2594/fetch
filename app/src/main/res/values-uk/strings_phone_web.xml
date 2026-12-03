@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Знайти контент</string>
+    <string name="phone_web_card_titles_sub">Шукайте тут або вставте посилання IMDb, Trakt чи TMDB, а потім відкрийте його на телевізорі або додайте до списку для перегляду</string>
+    <string name="phone_web_titles_search_label">Фільм або серіал</string>
+    <string name="phone_web_titles_search_button">Пошук</string>
+    <string name="phone_web_titles_searching">Пошук…</string>
+    <string name="phone_web_titles_no_results">Нічого не знайдено. Спробуйте інші слова.</string>
+    <string name="phone_web_titles_search_failed">Пошук не вдався. Спробуйте ще раз.</string>
+    <string name="phone_web_titles_no_addons">Жоден адон на телевізорі не підтримує пошук. Додайте адон із пошуком, наприклад Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Вставте посилання</string>
+    <string name="phone_web_titles_link_label">Посилання IMDb, Trakt чи TMDB або ID IMDb, як-от tt0133093</string>
+    <string name="phone_web_titles_open">Відкрити на ТВ</string>
+    <string name="phone_web_titles_add">Додати до списку для перегляду</string>
+    <string name="phone_web_titles_sending">Надсилання на телевізор…</string>
+    <string name="phone_web_titles_kind_movie">Фільм</string>
+    <string name="phone_web_titles_kind_series">Серіал</string>
+    <string name="phone_web_title_opened">Відкрито на телевізорі.</string>
+    <string name="phone_web_title_not_recognized">Fetch не може це відкрити. Вставте посилання IMDb, Trakt чи TMDB або ID IMDb.</string>
+    <string name="phone_web_title_needs_type">Сам номер TMDB може означати і фільм, і серіал. Натомість вставте посилання на сторінку TMDB.</string>
+    <string name="phone_web_title_not_found">Не вдалося знайти цей контент.</string>
+    <string name="phone_web_title_hidden">Профіль на телевізорі має батьківські обмеження, які не дозволяють цей контент.</string>
+    <string name="phone_web_title_added">%1$s додано до списку для перегляду на телевізорі.</string>
+    <string name="phone_web_title_already_added">%1$s уже є в списку для перегляду на телевізорі.</string>
+    <string name="phone_web_title_add_failed">Не вдалося додати. Спробуйте ще раз.</string>
+</resources>

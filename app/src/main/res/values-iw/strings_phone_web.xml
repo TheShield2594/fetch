@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">חיפוש כותר</string>
+    <string name="phone_web_card_titles_sub">אפשר לחפש כאן או להדביק קישור של IMDb, Trakt או TMDB, ואז לפתוח אותו בטלוויזיה או להוסיף לרשימת הצפייה</string>
+    <string name="phone_web_titles_search_label">סרט או סדרה</string>
+    <string name="phone_web_titles_search_button">חיפוש</string>
+    <string name="phone_web_titles_searching">מתבצע חיפוש…</string>
+    <string name="phone_web_titles_no_results">לא נמצא דבר. כדאי לנסות מילים אחרות.</string>
+    <string name="phone_web_titles_search_failed">החיפוש לא הצליח. אפשר לנסות שוב.</string>
+    <string name="phone_web_titles_no_addons">אף אחד מהתוספים בטלוויזיה לא תומך בחיפוש. יש להוסיף תוסף עם חיפוש, כמו Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">הדבקת קישור</string>
+    <string name="phone_web_titles_link_label">קישור של IMDb, Trakt או TMDB, או מזהה IMDb כמו tt0133093</string>
+    <string name="phone_web_titles_open">פתיחה בטלוויזיה</string>
+    <string name="phone_web_titles_add">הוספה לרשימת הצפייה</string>
+    <string name="phone_web_titles_sending">נשלח לטלוויזיה…</string>
+    <string name="phone_web_titles_kind_movie">סרט</string>
+    <string name="phone_web_titles_kind_series">סדרה</string>
+    <string name="phone_web_title_opened">נפתח בטלוויזיה.</string>
+    <string name="phone_web_title_not_recognized">Fetch לא יכול לפתוח את זה. יש להדביק קישור של IMDb, Trakt או TMDB, או מזהה IMDb.</string>
+    <string name="phone_web_title_needs_type">מספר TMDB לבדו יכול להיות של סרט או של סדרה. במקום זאת יש להדביק את הקישור לדף ב-TMDB.</string>
+    <string name="phone_web_title_not_found">הכותר לא נמצא.</string>
+    <string name="phone_web_title_hidden">לפרופיל בטלוויזיה יש הגבלות הורים שלא מאפשרות את הכותר הזה.</string>
+    <string name="phone_web_title_added">%1$s נוסף לרשימת הצפייה בטלוויזיה.</string>
+    <string name="phone_web_title_already_added">%1$s כבר נמצא ברשימת הצפייה בטלוויזיה.</string>
+    <string name="phone_web_title_add_failed">לא ניתן להוסיף את הכותר. אפשר לנסות שוב.</string>
+</resources>

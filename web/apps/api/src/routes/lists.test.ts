@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 import { P2002 } from "../lib/test-fixtures/prisma-errors.js";
@@ -19,6 +19,9 @@ const prismaMock = {
   item: { upsert: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   listLink: { findFirst: vi.fn(), findUnique: vi.fn() },
+  profileCollections: { findUnique: vi.fn(), updateMany: vi.fn() },
+  profileDocument: { findUnique: vi.fn() },
+  kV: { findUnique: vi.fn() },
   $transaction: vi.fn(),
   $queryRaw: vi.fn(),
   $executeRaw: vi.fn(),
@@ -108,6 +111,9 @@ describe("lists routes", () => {
     // running the callback against the same mock keeps assertions on the inner
     // calls working.
     prismaMock.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prismaMock));
+    prismaMock.profileCollections.findUnique.mockResolvedValue(null);
+    prismaMock.profileDocument.findUnique.mockResolvedValue(null);
+    prismaMock.kV.findUnique.mockResolvedValue(null);
     prismaMock.$queryRaw.mockResolvedValue([]);
     prismaMock.$executeRaw.mockResolvedValue(0);
   });
@@ -702,6 +708,19 @@ describe("lists routes", () => {
       expect(listLinks.pushListLinkChange).not.toHaveBeenCalled();
     });
 
+    it("gives an Item row that already existed the name sent with it, in one update", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+
+      await app.inject({ method: "POST", url: `/lists/${LIST_ID}/items/add`, payload: { items } });
+
+      expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(1);
+      const sql = prismaMock.$executeRaw.mock.calls[0]![0] as { values: unknown[] };
+      // Only the titled one: tt2 and tt99 were sent without a name and keep theirs.
+      expect(sql.values).toEqual([["movie"], ["tt1"], ["One"]]);
+    });
+
     it("adds nothing when every title is already there", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
       prismaMock.listItem.findMany.mockResolvedValue(items.map(({ type, imdbId }) => ({ type, imdbId })));
@@ -802,6 +821,128 @@ describe("lists routes", () => {
 
       expect(res.statusCode).toBe(404);
       expect(prismaMock.list.delete).not.toHaveBeenCalled();
+    });
+
+    // #997: a row left pointing at a deleted list could only say it was missing.
+    it("takes the list's Home-folder sources with it, in the same transaction, as the next version", async () => {
+      const homeFolders = [
+        {
+          id: "c1",
+          title: "Family",
+          folders: [
+            {
+              id: "f1",
+              title: "Movie night",
+              sources: [
+                { provider: "fetch", listId: LIST_ID, title: "Sci-Fi Night" },
+                { provider: "fetch", listId: OTHER_LIST_ID, title: "Comedies" },
+              ],
+            },
+            { id: "f2", title: "Weekend", sources: [{ provider: "fetch", listId: LIST_ID }] },
+          ],
+        },
+      ];
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ name: "Sci-Fi Night", kind: "custom" }));
+      prismaMock.list.delete.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.profileCollections.findUnique.mockResolvedValue({ collections: homeFolders, version: 7 });
+      prismaMock.profileCollections.updateMany.mockResolvedValue({ count: 1 });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}` });
+
+      expect(res.statusCode).toBe(204);
+      expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+      const write = prismaMock.profileCollections.updateMany.mock.calls[0]![0] as {
+        where: unknown;
+        data: { collections: typeof homeFolders; version: number };
+      };
+      expect(write.where).toEqual({ profileId: PROFILE_ID, version: 7 });
+      expect(write.data.version).toBe(8);
+      // The folders stay, with what else they hold.
+      expect(write.data.collections[0]!.folders).toEqual([
+        { id: "f1", title: "Movie night", sources: [{ provider: "fetch", listId: OTHER_LIST_ID, title: "Comedies" }] },
+        { id: "f2", title: "Weekend", sources: [] },
+      ]);
+      expect(prismaMock.list.delete).toHaveBeenCalledWith({ where: { id: LIST_ID } });
+    });
+
+    it("re-reads the Home folders when another save lands between the read and the write", async () => {
+      const folders = (version: number) => ({
+        collections: [{ id: "c1", title: "Family", folders: [{ id: "f1", title: "F", sources: [{ provider: "fetch", listId: LIST_ID }] }] }],
+        version,
+      });
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.list.delete.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.profileCollections.findUnique.mockResolvedValueOnce(folders(7)).mockResolvedValueOnce(folders(8));
+      prismaMock.profileCollections.updateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}` });
+
+      expect(res.statusCode).toBe(204);
+      expect(prismaMock.profileCollections.updateMany.mock.calls[1]![0]).toMatchObject({
+        where: { profileId: PROFILE_ID, version: 8 },
+        data: { version: 9 },
+      });
+    });
+
+    it("leaves the Home folders alone when no source names the list", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.list.delete.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.profileCollections.findUnique.mockResolvedValue({
+        collections: [{ id: "c1", title: "Family", folders: [{ id: "f1", title: "F", sources: [{ provider: "fetch", listId: OTHER_LIST_ID }] }] }],
+        version: 2,
+      });
+      const app = await buildApp();
+
+      expect((await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}` })).statusCode).toBe(204);
+      expect(prismaMock.profileCollections.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("GET /lists/:id/uses", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("says which Home folders it fills, and that it is a Home row, a Stremio catalog and shared", async () => {
+      // A share link is only live where API_TOKEN keys it.
+      vi.stubEnv("API_TOKEN", "test-token");
+      prismaMock.list.findFirst.mockResolvedValue({ id: LIST_ID, shareGeneration: 2 });
+      prismaMock.profileCollections.findUnique.mockResolvedValue({
+        collections: [
+          { id: "c1", title: "Family", folders: [{ id: "f1", title: "Movie night", sources: [{ provider: "fetch", listId: LIST_ID }] }] },
+        ],
+      });
+      prismaMock.kV.findUnique.mockResolvedValue({ value: JSON.stringify({ enabledCatalogs: [`list:${LIST_ID}`] }) });
+      prismaMock.list.findMany.mockResolvedValue([{ id: LIST_ID }]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/lists/${LIST_ID}/uses` });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ homeFolders: ["Family › Movie night"], homeRow: true, stremioCatalog: true, shared: true });
+    });
+
+    it("says none of them for a list hidden from Home, not in Stremio and not shared", async () => {
+      prismaMock.list.findFirst.mockResolvedValue({ id: LIST_ID, shareGeneration: -2 });
+      prismaMock.profileDocument.findUnique.mockResolvedValue({
+        document: { rows: [{ key: `list:${LIST_ID}`, hidden: true }] },
+        version: 1,
+        updatedAt: new Date(),
+      });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/lists/${LIST_ID}/uses` });
+
+      expect(res.json()).toEqual({ homeFolders: [], homeRow: false, stremioCatalog: false, shared: false });
+    });
+
+    it("404s for a list that isn't the profile's", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+
+      expect((await app.inject({ method: "GET", url: `/lists/${LIST_ID}/uses` })).statusCode).toBe(404);
     });
   });
 

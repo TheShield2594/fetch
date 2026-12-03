@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">Οδηγός XMLTV</string>
+    <string name="live_tv_xmltv_sub">Οδηγός προγράμματος για τα κανάλια του %1$s, με αντιστοίχιση μέσω tvg-id ή ονόματος καναλιού.</string>
+    <string name="live_tv_xmltv_not_set">Δεν ορίστηκε</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Για το %1$s. Επικολλήστε τη διεύθυνση XMLTV που δίνει ο πάροχος IPTV σας (συχνά τελειώνει σε .xml ή .xml.gz). Αφήστε το κενό για να χρησιμοποιείται μόνο ό,τι παρέχει το πρόσθετο.</string>
+    <string name="live_tv_xmltv_invalid">Εισαγάγετε μια διεύθυνση http:// ή https://.</string>
+</resources>

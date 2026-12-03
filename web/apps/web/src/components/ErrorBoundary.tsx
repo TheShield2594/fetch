@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { captureException } from "../sentry";
+import { isChunkLoadError, reloadForChunkOnce, retryFailedImports } from "../utils/lazyWithRetry";
 import { SECTION_TITLE } from "./typography";
 
 /**
@@ -38,13 +39,26 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     captureException(error, { contexts: { react: { componentStack: errorInfo.componentStack } } });
   }
 
+  /** How many times Try again has re-imported a chunk that failed to load. */
+  private chunkRetries = 0;
+
   // The children unmounted when the fallback took their place, so clearing the
   // flag builds them again from scratch — component state, effects and requests
-  // included. That is the whole of what a retry can do here: an error that is a
-  // deterministic function of the route will throw again, which is why the page
-  // boundary keeps the shell's navigation on screen behind this button rather
-  // than making Try again the only way out.
+  // included. An error that is a deterministic function of the route will
+  // throw again, which is why the page boundary keeps the shell's navigation
+  // on screen behind this button rather than making Try again the only way out.
+  //
+  // A page whose code failed to arrive is imported again (#1060): `lazy()`
+  // alone would throw the cached failure forever. If that fails too, the
+  // chunk is most likely gone (the site was upgraded and the old file
+  // removed), and only a reload learns the new build's name for it. It
+  // reloads once, so a deploy that is truly broken can't spin.
   resetErrorBoundary = () => {
+    if (isChunkLoadError(this.state.error)) {
+      if (this.chunkRetries > 0 && reloadForChunkOnce()) return;
+      this.chunkRetries += 1;
+      retryFailedImports();
+    }
     this.setState({ hasError: false, error: null });
   };
 

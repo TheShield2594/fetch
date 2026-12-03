@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clearBootLanding } from "./utils/bootLanding";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Search } from "lucide-react";
@@ -47,6 +47,7 @@ import {
   loadTvSetupPage,
   schedulePrefetchOnIdle,
 } from "./utils/routePrefetch";
+import { lazyWithRetry } from "./utils/lazyWithRetry";
 import { paletteShortcutHint } from "./utils/shortcut";
 import { RESUME_SETUP_EVENT, shouldResumeSetup } from "./utils/setupProgress";
 
@@ -60,11 +61,11 @@ const SHORTCUT_HINT = paletteShortcutHint();
 // The loaders come from routePrefetch so a nav link can warm the very same chunk
 // on hover, before the click that renders it.
 // Shows only until the app is installed or the offer dismissed: off the cold start.
-const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
-const ProfileSwitcher = lazy(() => loadProfileSwitcher().then((m) => ({ default: m.ProfileSwitcher })));
-const SetupWizard = lazy(() => loadSetupWizard().then((m) => ({ default: m.SetupWizard })));
+const InstallBanner = lazyWithRetry(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
+const ProfileSwitcher = lazyWithRetry(() => loadProfileSwitcher().then((m) => ({ default: m.ProfileSwitcher })));
+const SetupWizard = lazyWithRetry(() => loadSetupWizard().then((m) => ({ default: m.SetupWizard })));
 // The signed-out front page: only strangers and signed-out friends load it.
-const LandingPage = lazy(() => loadLandingPage().then((m) => ({ default: m.LandingPage })));
+const LandingPage = lazyWithRetry(() => loadLandingPage().then((m) => ({ default: m.LandingPage })));
 
 /** The plain sign-in card, for anyone the front page is in the way of. */
 const SIGN_IN_PATH = "/signin";
@@ -72,24 +73,24 @@ const SIGN_IN_PATH = "/signin";
 // Closed on every cold start, and plenty of sessions never open it — but once
 // it has been opened it stays mounted, so it keeps its query and results across
 // a title opened from one of them.
-const CommandPalette = lazy(() => loadCommandPalette().then((m) => ({ default: m.CommandPalette })));
+const CommandPalette = lazyWithRetry(() => loadCommandPalette().then((m) => ({ default: m.CommandPalette })));
 
-const CalendarPage = lazy(() => loadCalendarPage().then((m) => ({ default: m.CalendarPage })));
+const CalendarPage = lazyWithRetry(() => loadCalendarPage().then((m) => ({ default: m.CalendarPage })));
 // Discovery — trending, recommendations, the poster rails. This was the landing
 // route until the Shelf took that job; it is now the second destination rather
 // than the first, so it is code-split like every other one.
-const DiscoverPage = lazy(() => loadDiscoverPage().then((m) => ({ default: m.DiscoverPage })));
-const HistoryPage = lazy(() => loadHistoryPage().then((m) => ({ default: m.HistoryPage })));
-const ListsPage = lazy(() => loadListsPage().then((m) => ({ default: m.ListsPage })));
-const NotFoundPage = lazy(() => loadNotFoundPage().then((m) => ({ default: m.NotFoundPage })));
-const SearchPage = lazy(() => loadSearchPage().then((m) => ({ default: m.SearchPage })));
-const SettingsPage = lazy(() => loadSettingsPage().then((m) => ({ default: m.SettingsPage })));
-const StatsPage = lazy(() => loadStatsPage().then((m) => ({ default: m.StatsPage })));
-const ProfilePage = lazy(() => loadProfilePage().then((m) => ({ default: m.ProfilePage })));
-const PairPage = lazy(() => loadPairPage().then((m) => ({ default: m.PairPage })));
-const LinkPage = lazy(() => loadLinkPage().then((m) => ({ default: m.LinkPage })));
-const TvPage = lazy(() => loadTvPage().then((m) => ({ default: m.TvPage })));
-const TvSetupPage = lazy(() => loadTvSetupPage().then((m) => ({ default: m.TvSetupPage })));
+const DiscoverPage = lazyWithRetry(() => loadDiscoverPage().then((m) => ({ default: m.DiscoverPage })));
+const HistoryPage = lazyWithRetry(() => loadHistoryPage().then((m) => ({ default: m.HistoryPage })));
+const ListsPage = lazyWithRetry(() => loadListsPage().then((m) => ({ default: m.ListsPage })));
+const NotFoundPage = lazyWithRetry(() => loadNotFoundPage().then((m) => ({ default: m.NotFoundPage })));
+const SearchPage = lazyWithRetry(() => loadSearchPage().then((m) => ({ default: m.SearchPage })));
+const SettingsPage = lazyWithRetry(() => loadSettingsPage().then((m) => ({ default: m.SettingsPage })));
+const StatsPage = lazyWithRetry(() => loadStatsPage().then((m) => ({ default: m.StatsPage })));
+const ProfilePage = lazyWithRetry(() => loadProfilePage().then((m) => ({ default: m.ProfilePage })));
+const PairPage = lazyWithRetry(() => loadPairPage().then((m) => ({ default: m.PairPage })));
+const LinkPage = lazyWithRetry(() => loadLinkPage().then((m) => ({ default: m.LinkPage })));
+const TvPage = lazyWithRetry(() => loadTvPage().then((m) => ({ default: m.TvPage })));
+const TvSetupPage = lazyWithRetry(() => loadTvSetupPage().then((m) => ({ default: m.TvSetupPage })));
 
 const LoadingFallback = ({ label = "Loading…" }: { label?: string }) => (
   <FetchLoader label={label} className="items-center py-24" />

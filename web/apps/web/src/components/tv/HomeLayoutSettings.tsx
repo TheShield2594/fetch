@@ -94,7 +94,11 @@ export function HomeLayoutSettings() {
   const move = (from: number, to: number) => change((current) => moveItem(current, from, to));
   const toggleHidden = (key: string) =>
     change((current) => current.map((row) => (row.key === key ? { ...row, hidden: !row.hidden } : row)));
-  const { rowProps, dragOverIndex } = useDragReorder(move);
+  // Not while saving, as the arrows aren't (#1022). A rename or a hidden row
+  // changed meanwhile is put back on top of the saved layout by
+  // useVersionedDocument, but a move is judged against the whole order, and
+  // the order the save answers with can differ from the one dragged over.
+  const { rowProps, dragOverIndex } = useDragReorder(move, { disabled: saving });
   const [renaming, setRenaming] = useState<{ key: string; draft: string } | null>(null);
   const renameInput = useRef<HTMLInputElement>(null);
   const renamingKey = renaming?.key ?? null;
@@ -108,6 +112,10 @@ export function HomeLayoutSettings() {
     change((current) =>
       current.map((row) => (row.key === key ? { ...row, title: title.trim() || (row.defaultTitle ?? row.title) } : row))
     );
+  // A name typed but not yet applied (before Enter or leaving the field) is an edit too.
+  const renameDraftChanged =
+    renaming !== null &&
+    renaming.draft.trim() !== (rows.find((row) => row.key === renaming.key)?.title ?? "").trim();
   const finishRenaming = () => {
     if (renaming) rename(renaming.key, renaming.draft);
     setRenaming(null);
@@ -240,7 +248,7 @@ export function HomeLayoutSettings() {
         </ul>
       )}
 
-      <UnsavedChangesGuard when={dirty} />
+      <UnsavedChangesGuard when={dirty || renameDraftChanged} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
           {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save layout

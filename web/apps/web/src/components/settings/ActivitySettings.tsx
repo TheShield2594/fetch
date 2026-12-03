@@ -29,6 +29,8 @@ const EVENT_LABELS: Record<string, string> = {
   recovery_code_used: "Recovery code used",
   access_token_created: "Access token made",
   access_token_revoked: "Access token revoked",
+  sso_linked: "Single sign-on linked",
+  sso_unlinked: "Single sign-on unlinked",
 };
 
 /** Events worth a second look: someone else tried, or did, something to the account. */
@@ -39,6 +41,8 @@ const NOTABLE = new Set([
   "totp_failed",
   "totp_disabled",
   "recovery_code_used",
+  // A new way into the account.
+  "sso_linked",
 ]);
 
 export const describeEvent = (event: AccountEvent): string => EVENT_LABELS[event.kind] ?? event.kind;

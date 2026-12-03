@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { api, ApiContractError, ApiError, invalidatedCachePrefixes, migrateLegacySession, OfflineWriteQueuedError, runtimeConfig } from "./api";
+import { finishSsoSignIn } from "./api/sso";
 import { readCache, resetDataCacheForTests, writeCache } from "./utils/dataCache";
 import { first } from "./test/present";
 
@@ -488,6 +489,46 @@ describe("moving a pre-cookie sign-in into the cookie", () => {
     await migrateLegacySession();
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("back from single sign-on", () => {
+  beforeEach(() => {
+    runtimeConfig.clearSession();
+  });
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("records the session the callback set as a cookie, and clears the address", async () => {
+    window.history.replaceState(null, "", "/#sso=signed-in");
+    fetchMock.mockResolvedValue(json({ account: { id: "a1", username: "ben", isAdmin: false }, sessionId: "session-sso" }));
+
+    await finishSsoSignIn();
+
+    const [url, init] = first(fetchMock.mock.calls, "fetch call") as [string, RequestInit];
+    expect(url).toBe(`${runtimeConfig.getApiBase()}/auth/session`);
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("include");
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(runtimeConfig.getSessionId()).toBe("session-sso");
+    expect(window.location.hash).toBe("");
+  });
+
+  it("does nothing on an ordinary load", async () => {
+    await finishSsoSignIn();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(runtimeConfig.hasSession()).toBe(false);
+  });
+
+  it("stays signed out when there turns out to be no session", async () => {
+    window.history.replaceState(null, "", "/#sso=signed-in");
+    fetchMock.mockResolvedValue(unauthorized());
+
+    await finishSsoSignIn();
+
+    expect(runtimeConfig.hasSession()).toBe(false);
   });
 });
 

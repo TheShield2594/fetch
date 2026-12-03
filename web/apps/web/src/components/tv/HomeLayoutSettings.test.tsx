@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeLayoutSettings } from "./HomeLayoutSettings";
@@ -68,6 +68,42 @@ describe("HomeLayoutSettings", () => {
       ],
       3
     );
+    expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
+  });
+
+  // #1022: rows dragged while the save is out could be lost when it lands.
+  it("doesn't let rows be dragged while the layout is saving, as the other controls aren't", async () => {
+    let finish: () => void = () => {};
+    saveHomeLayout.mockImplementation(
+      (_profileId, rows, version) =>
+        new Promise((resolve) => {
+          finish = () =>
+            resolve({
+              rows: rows.map((r) => ({ ...ROWS.find((x) => x.key === r.key)!, hidden: r.hidden })),
+              version: version + 1,
+              updatedAt: null,
+            });
+        })
+    );
+    await renderLayout();
+    await userEvent.click(screen.getByRole("button", { name: "Move Watchlist up" }));
+    await userEvent.click(screen.getByRole("button", { name: /Save layout/ }));
+
+    const items = () => screen.getAllByRole("listitem");
+    expect(items()[0]).toHaveAttribute("draggable", "false");
+    fireEvent.dragStart(items()[2]!, { dataTransfer: { setData: () => {}, effectAllowed: "" } });
+    fireEvent.drop(items()[0]!);
+    expect(screen.getByRole("switch", { name: "Show Popular on Home" })).toBeDisabled();
+
+    await act(async () => finish());
+    await waitFor(() => expect(items()[0]).toHaveAttribute("draggable", "true"));
+    // The drop made while saving moved nothing: the order is the one saved.
+    expect(items().map((item) => item.textContent ?? "")).toEqual([
+      expect.stringContaining("Continue Watching"),
+      expect.stringContaining("Watchlist"),
+      expect.stringContaining("Popular"),
+    ]);
+    expect(screen.getByRole("button", { name: /Save layout/ })).toBeDisabled();
     expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
   });
 

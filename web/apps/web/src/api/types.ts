@@ -89,6 +89,18 @@ export type CatalogList = {
   sharePath?: string | null;
 };
 
+/** What deleting a list takes with it beyond its titles (`GET /lists/:id/uses`). */
+export type ListUses = {
+  /** The Home folders it fills on the TV, as "Collection › Folder". */
+  homeFolders: string[];
+  /** Whether it is a row on the TV's Home (every list is, unless hidden there). */
+  homeRow: boolean;
+  /** Whether it is one of the catalogs this profile's Stremio addon shows. */
+  stremioCatalog: boolean;
+  /** Whether a read-only link to it is out. */
+  shared: boolean;
+};
+
 export type ListLinkProvider = "trakt" | "mdblist";
 
 export type ListLink = {

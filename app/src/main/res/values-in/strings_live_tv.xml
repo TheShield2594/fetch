@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_xmltv_title">Panduan XMLTV</string>
+    <string name="live_tv_xmltv_sub">Panduan untuk saluran %1$s, dicocokkan lewat tvg-id atau nama saluran.</string>
+    <string name="live_tv_xmltv_not_set">Tidak diatur</string>
+    <string name="live_tv_xmltv_dialog_subtitle">Untuk %1$s. Tempel alamat XMLTV dari penyedia IPTV Anda (sering berakhiran .xml atau .xml.gz). Biarkan kosong untuk hanya memakai data dari addon.</string>
+    <string name="live_tv_xmltv_invalid">Masukkan alamat http:// atau https://.</string>
+</resources>

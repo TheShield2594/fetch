@@ -44,6 +44,7 @@ import com.fetch.tv.domain.repository.WatchProgressRepository
 import com.fetch.tv.data.local.WatchedItemsPreferences
 import com.fetch.tv.data.local.TrailerSettingsDataStore
 import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.data.trailer.TrailerService
 import com.fetch.tv.core.util.withAppLocale
 import com.fetch.tv.core.util.isUnreleased
@@ -111,6 +112,10 @@ class MetaDetailsViewModel @Inject constructor(
     val posterOptions: com.fetch.tv.ui.components.posteroptions.PosterOptionsController,
     /** "Not interested" titles (#650), left out of More like this. */
     private val titleVisibility: com.fetch.tv.core.hidden.TitleVisibilityFilter,
+    /** A server title's external ids and similar list, for its "More like this" (#655). */
+    private val serverCatalog: com.fetch.tv.data.mediaserver.ServerCatalog,
+    /** Ratings synced to Trakt and Simkl (#652). */
+    private val titleRatings: com.fetch.tv.core.tracking.TitleRatingRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val itemId: String = savedStateHandle["itemId"] ?: ""
@@ -376,6 +381,7 @@ class MetaDetailsViewModel @Inject constructor(
             is MetaDetailsEvent.OnCommentsModeSelected -> selectCommentsMode(event.mode)
             is MetaDetailsEvent.OnCommentsEpisodeSelected -> selectCommentsEpisode(event.video)
             MetaDetailsEvent.OnToggleLibrary -> toggleLibrary()
+            is MetaDetailsEvent.OnRate -> rateTitle(event.rating)
             MetaDetailsEvent.OnRetry -> loadMeta()
             MetaDetailsEvent.OnRetryComments -> _uiState.value.meta?.let { loadComments(it, forceRefresh = true) }
             MetaDetailsEvent.OnLoadMoreComments -> loadMoreComments()
@@ -1034,6 +1040,8 @@ class MetaDetailsViewModel @Inject constructor(
             )
         }
 
+        loadUserRating(meta)
+
         // Calculate next to watch after meta is loaded
         reevaluateSeriesWatchedBadge()
 
@@ -1046,7 +1054,7 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private suspend fun applyMetaWithEnrichment(meta: Meta) {
-        if (!isServerItem) loadMoreLikeThisAsync(meta)
+        loadMoreLikeThisAsync(meta)
         val enriched = if (isServerItem) meta else enrichMeta(meta)
 
         syncEffectiveContentId(enriched)
@@ -1314,90 +1322,130 @@ class MetaDetailsViewModel @Inject constructor(
     private fun loadMoreLikeThisAsync(meta: Meta) {
         moreLikeThisJob?.cancel()
         moreLikeThisJob = viewModelScope.launch {
-            val source = when {
-                shouldLoadSimklMoreLikeThis() -> MoreLikeThisSource.SIMKL
-                shouldLoadTraktMoreLikeThis(meta) -> MoreLikeThisSource.TRAKT
-                else -> {
-                    val settings = tmdbSettingsDataStore.settings.first()
-                    if (!shouldLoadMoreLikeThis(settings)) {
-                        _uiState.update { it.copy(moreLikeThis = emptyList(), moreLikeThisSource = null) }
-                        return@launch
-                    }
-                    MoreLikeThisSource.TMDB
-                }
+            val serverRef = if (isServerItem) ServerItemRef.parse(meta.id) ?: ServerItemRef.parse(itemId) else null
+            if (serverRef == null) {
+                val loaded = loadExternalMoreLikeThis(meta, fallbackItemId = itemId, fallbackItemType = itemType)
+                publishMoreLikeThis(meta, loaded?.second.orEmpty(), loaded?.first)
+                return@launch
             }
-
-            val rawRecommendations = when (source) {
-                MoreLikeThisSource.TRAKT -> {
-                    runCatching {
-                        traktRelatedService.getRelated(
-                            meta = meta,
-                            fallbackItemId = itemId,
-                            fallbackItemType = itemType
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load Trakt related titles for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
-                }
-
-                MoreLikeThisSource.SIMKL -> {
-                    runCatching {
-                        simklRelatedService.getRelated(
-                            meta = meta,
-                            fallbackItemId = itemId,
-                            fallbackItemType = itemType
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load Simkl related titles for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
-                }
-
-                MoreLikeThisSource.TMDB -> {
-                    val settings = tmdbSettingsDataStore.settings.first()
-                    val tmdbContentType = resolveTmdbContentType(meta)
-                    val tmdbLookupType = tmdbContentType.toApiString()
-                    val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
-                        ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
-                    if (tmdbId.isNullOrBlank()) {
-                        _uiState.update { it.copy(moreLikeThis = emptyList(), moreLikeThisSource = null) }
-                        return@launch
-                    }
-
-                    runCatching {
-                        tmdbMetadataService.fetchMoreLikeThis(
-                            tmdbId = tmdbId,
-                            contentType = tmdbContentType,
-                            language = settings.language
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load More like this for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
-                }
+            // A server title (#655): ask the usual services with its IMDb or TMDB id, and use the
+            // server's own similar list when it has no such id or they find nothing.
+            val lookupMeta = ServerMoreLikeThis.lookupMeta(meta, serverCatalog.externalIds(serverRef))
+            val external = lookupMeta?.let {
+                loadExternalMoreLikeThis(it, fallbackItemId = it.id, fallbackItemType = itemType)
             }
+            if (external != null && external.second.isNotEmpty()) {
+                publishMoreLikeThis(meta, external.second, external.first)
+                return@launch
+            }
+            val similar = try {
+                serverCatalog.similar(serverRef)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to load server similar titles for ${meta.id}: ${error.message}")
+                emptyList()
+            }
+            publishMoreLikeThis(meta, similar, MoreLikeThisSource.SERVER)
+        }
+    }
 
-            val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
-            val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
-            val recommendations = if (hideUnreleasedContent) {
-                val today = LocalDate.now()
-                rawRecommendations.filterNot { it.isUnreleased(today) }
-            } else {
-                rawRecommendations
-            }.withCustomPosterUrls(
-                com.fetch.tv.core.poster.patternForScreen(pattern, com.fetch.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
-            )
+    /**
+     * Recommendations for [meta] from the source the user picked (Simkl, Trakt or TMDB), with that
+     * source. Null when none is enabled.
+     */
+    private suspend fun loadExternalMoreLikeThis(
+        meta: Meta,
+        fallbackItemId: String,
+        fallbackItemType: String
+    ): Pair<MoreLikeThisSource, List<MetaPreview>>? {
+        val source = when {
+            shouldLoadSimklMoreLikeThis() -> MoreLikeThisSource.SIMKL
+            shouldLoadTraktMoreLikeThis(meta) -> MoreLikeThisSource.TRAKT
+            else -> {
+                val settings = tmdbSettingsDataStore.settings.first()
+                if (!shouldLoadMoreLikeThis(settings)) return null
+                MoreLikeThisSource.TMDB
+            }
+        }
 
-            _uiState.update { state ->
-                if (state.meta == null || state.meta.id == meta.id) {
-                    state.copy(
-                        moreLikeThis = recommendations,
-                        moreLikeThisSource = source.takeIf { recommendations.isNotEmpty() }
+        val rawRecommendations = when (source) {
+            MoreLikeThisSource.TRAKT -> {
+                runCatching {
+                    traktRelatedService.getRelated(
+                        meta = meta,
+                        fallbackItemId = fallbackItemId,
+                        fallbackItemType = fallbackItemType
                     )
-                } else {
-                    state
+                }.getOrElse {
+                    Log.w(TAG, "Failed to load Trakt related titles for ${meta.id}: ${it.message}")
+                    emptyList()
                 }
+            }
+
+            MoreLikeThisSource.SIMKL -> {
+                runCatching {
+                    simklRelatedService.getRelated(
+                        meta = meta,
+                        fallbackItemId = fallbackItemId,
+                        fallbackItemType = fallbackItemType
+                    )
+                }.getOrElse {
+                    Log.w(TAG, "Failed to load Simkl related titles for ${meta.id}: ${it.message}")
+                    emptyList()
+                }
+            }
+
+            MoreLikeThisSource.TMDB -> {
+                val settings = tmdbSettingsDataStore.settings.first()
+                val tmdbContentType = resolveTmdbContentType(meta)
+                val tmdbLookupType = tmdbContentType.toApiString()
+                val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
+                    ?: tmdbService.ensureTmdbId(fallbackItemId, fallbackItemType, fallbackImdbId = meta.imdbId)
+                if (tmdbId.isNullOrBlank()) return source to emptyList()
+
+                runCatching {
+                    tmdbMetadataService.fetchMoreLikeThis(
+                        tmdbId = tmdbId,
+                        contentType = tmdbContentType,
+                        language = settings.language
+                    )
+                }.getOrElse {
+                    Log.w(TAG, "Failed to load More like this for ${meta.id}: ${it.message}")
+                    emptyList()
+                }
+            }
+
+            // Never picked above: the server's list is the caller's fallback, not a choice.
+            MoreLikeThisSource.SERVER -> emptyList()
+        }
+        return source to rawRecommendations
+    }
+
+    private suspend fun publishMoreLikeThis(
+        meta: Meta,
+        rawRecommendations: List<MetaPreview>,
+        source: MoreLikeThisSource?
+    ) {
+        val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
+        val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
+        val recommendations = if (hideUnreleasedContent) {
+            val today = LocalDate.now()
+            rawRecommendations.filterNot { it.isUnreleased(today) }
+        } else {
+            rawRecommendations
+        }.withCustomPosterUrls(
+            com.fetch.tv.core.poster.patternForScreen(pattern, com.fetch.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
+        )
+
+        _uiState.update { state ->
+            if (state.meta == null || state.meta.id == meta.id) {
+                state.copy(
+                    moreLikeThis = recommendations,
+                    moreLikeThisSource = source?.takeIf { recommendations.isNotEmpty() }
+                )
+            } else {
+                state
             }
         }
     }
@@ -2874,6 +2922,73 @@ class MetaDetailsViewModel @Inject constructor(
             localizedContext.getString(R.string.library_server_title_unsupported)
         } else {
             localizedContext.getString(fallback)
+        }
+    }
+
+    private var ratingJob: Job? = null
+
+    /** The rating media for this title; a server title is rated by its own IMDb or TMDB id. */
+    private suspend fun ratingMedia(meta: Meta): com.fetch.tv.core.tracking.TrackingMediaReference {
+        val serverIds = if (isServerItem) {
+            (ServerItemRef.parse(meta.id) ?: ServerItemRef.parse(itemId))?.let { serverCatalog.externalIds(it) }
+        } else {
+            null
+        }
+        return com.fetch.tv.core.tracking.ratingMediaReference(
+            contentType = meta.apiType,
+            contentId = meta.id,
+            title = meta.name,
+            releaseInfo = meta.releaseInfo,
+            imdbId = meta.imdbId,
+            extraIds = serverIds
+        )
+    }
+
+    /** Shows "Rate" when Trakt or Simkl is connected, with the rating the tracker reports (#652). */
+    private fun loadUserRating(meta: Meta) {
+        ratingJob?.cancel()
+        ratingJob = viewModelScope.launch {
+            val providers = titleRatings.connectedProviders()
+            val media = ratingMedia(meta)
+            val canRate = providers.isNotEmpty() && media.ids.hasAny
+            _uiState.update {
+                it.copy(canRate = canRate, ratingProviders = providers, userRating = null)
+            }
+            if (!canRate) return@launch
+            val current = try {
+                titleRatings.currentRating(media)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to read the rating of ${meta.id}: ${error.message}")
+                null
+            }
+            _uiState.update { state -> if (state.meta?.id == meta.id) state.copy(userRating = current) else state }
+        }
+    }
+
+    private fun rateTitle(rating: Int?) {
+        val meta = _uiState.value.meta ?: return
+        if (_uiState.value.isRatingPending) return
+        _uiState.update { it.copy(isRatingPending = true) }
+        viewModelScope.launch {
+            val result = try {
+                titleRatings.rate(ratingMedia(meta), rating)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to rate ${meta.id}: ${error.message}")
+                com.fetch.tv.core.tracking.TitleRatingResult.QUEUED
+            }
+            val stored = result == com.fetch.tv.core.tracking.TitleRatingResult.SAVED ||
+                result == com.fetch.tv.core.tracking.TitleRatingResult.QUEUED
+            _uiState.update {
+                it.copy(isRatingPending = false, userRating = if (stored) rating else it.userRating)
+            }
+            showMessage(
+                com.fetch.tv.ui.components.rating.ratingResultMessage(localizedContext, result, rating),
+                isError = !stored
+            )
         }
     }
 

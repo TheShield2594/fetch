@@ -112,3 +112,8 @@ won't install in place shows up here.
 The TV build is `com.fetch.tv` (the `playstore` flavour and its `com.fetch.app` package were
 removed in #431). As of 2026-10-26 it has no public Play Store listing. Check again before a store submission, since an
 unlisted or removed app can still hold a package name.
+
+A fork distributed to other people should use its own package: change `applicationId` in
+`app/build.gradle.kts`. A build signed with another key can't update an official install anyway,
+and under Android developer verification it can't register `com.fetch.tv` once the official key
+holds it. See [architecture/developer-verification.md](architecture/developer-verification.md).

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TvSettingSectionId } from "@fetch/shared/tv-settings";
@@ -69,6 +69,36 @@ describe("TvSettingsForm", () => {
     const rules = JSON.parse(player.stream_ranking_rules?.value as string) as Record<string, unknown>;
     expect(rules.preferHdr).toBe(false);
     expect(rules.maxPerSource).toBe(2);
+  });
+
+  // #1022: the form stays usable while a save is out, so what is done then
+  // has to outlive the save's answer.
+  it("keeps edits made while a save is in flight, half-typed words included", async () => {
+    let finish: () => void = () => {};
+    saveTvSettings.mockImplementation(
+      (_id, settings) => new Promise((resolve) => (finish = () => resolve({ settings, version: 6, updatedAt: null })))
+    );
+    await renderForm("streams");
+    await userEvent.click(screen.getByRole("switch", { name: "Prefer HDR" }));
+    await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+
+    // One word added (the comma adds it), and the next one still being typed.
+    await userEvent.type(screen.getByLabelText("Words to prefer"), "remux,dol");
+    await act(async () => finish());
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /Save settings/ })).toBeEnabled());
+    expect(screen.getByRole("switch", { name: "Prefer HDR" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Remove remux from Words to prefer" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Words to prefer")).toHaveValue("dol");
+    // The word added meanwhile isn't saved yet, so neither is the form.
+    expect(screen.queryByText(/Saved\./)).not.toBeInTheDocument();
+
+    saveTvSettings.mockImplementation(async (_id, settings) => ({ settings, version: 7, updatedAt: null }));
+    await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+    const player = saveTvSettings.mock.calls[1]![1].features?.player_settings as Record<string, { value: unknown }>;
+    expect(JSON.parse(player.stream_ranking_rules?.value as string)).toMatchObject({ preferHdr: false, maxPerSource: 2 });
+    expect(player.stream_ranking_rules?.value).toContain("remux");
+    expect(saveTvSettings.mock.calls[1]![2]).toBe(6);
   });
 
   it("changes the theme, and shows pure-black surfaces only with AMOLED on", async () => {

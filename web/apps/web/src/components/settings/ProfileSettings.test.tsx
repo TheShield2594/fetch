@@ -188,6 +188,24 @@ describe("ProfileSettings editing", () => {
     expect(updateProfile).not.toHaveBeenCalled();
   });
 
+  it("stays open while a save is in flight, so a refused save keeps the draft", async () => {
+    const user = userEvent.setup();
+    let refuse!: (err: Error) => void;
+    updateProfile.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Alex");
+    await user.type(sheet.getByLabelText("Name"), "!");
+    await user.click(sheet.getByRole("button", { name: "Save changes" }));
+    await user.keyboard("{Escape}");
+    await user.click(sheet.getByRole("button", { name: "Close" }));
+
+    expect(screen.getByRole("dialog", { name: "Edit Alex" })).toBeInTheDocument();
+    refuse(new Error("Name already taken"));
+    expect(await sheet.findByText("Name already taken")).toBeInTheDocument();
+    expect(sheet.getByLabelText("Name")).toHaveValue("Alex!");
+  });
+
   it("keeps the sheet up when the save is refused", async () => {
     const user = userEvent.setup();
     updateProfile.mockRejectedValue(new Error("Name already taken"));
@@ -222,9 +240,51 @@ describe("ProfileSettings editing", () => {
       expect(updateProfile).toHaveBeenCalledWith(KID.id, {
         avatarColorHex: "#2F6B4A",
         avatarId: "fetch:fox",
-        usesPrimaryAddons: false,
-        parental: { isKidsProfile: false, maxRating: "TEENS", allowUnrated: true },
+        parental: { maxRating: "TEENS" },
         currentPin: "1234",
+      })
+    );
+  });
+
+  // #1157: the page's copy of a profile can be older than what a TV wrote
+  // since, so what wasn't touched isn't sent back over it.
+  it("sends only the name on a rename, not the picture or limits from the page's copy", async () => {
+    const user = userEvent.setup();
+    const limited: Profile = {
+      ...ALEX,
+      avatarColorHex: "#2F6B4A",
+      avatarId: "fetch:fox",
+      parental: { isKidsProfile: false, maxRating: "TEENS", allowUnrated: false },
+    };
+    getProfiles.mockResolvedValue({ profiles: [limited, KID] });
+    updateProfile.mockResolvedValue({ profile: { ...limited, name: "Alexandra" } });
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Alex");
+    await user.type(sheet.getByLabelText("Name"), "andra");
+    await user.click(sheet.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(ALEX.id, { name: "Alexandra" }));
+  });
+
+  it("sends the limits kids mode turns on with, even ones that match what was saved", async () => {
+    const user = userEvent.setup();
+    const kid: Profile = {
+      ...KID,
+      hasPin: false,
+      parental: { isKidsProfile: false, maxRating: "PARENTAL_GUIDANCE", allowUnrated: true },
+    };
+    getProfiles.mockResolvedValue({ profiles: [ALEX, kid] });
+    updateProfile.mockResolvedValue({ profile: kid });
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Kid");
+    await user.click(sheet.getByRole("switch", { name: /Kids profile/ }));
+    await user.click(sheet.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(updateProfile).toHaveBeenCalledWith(KID.id, {
+        parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false },
       })
     );
   });
@@ -596,10 +656,8 @@ describe("ProfileSettings adding", () => {
 
       await waitFor(() =>
         expect(updateProfile).toHaveBeenCalledWith(KID.id, expect.objectContaining({
+          // The limits weren't touched, so only the rules go (#1157).
           parental: {
-            isKidsProfile: true,
-            maxRating: "PARENTAL_GUIDANCE",
-            allowUnrated: false,
             kidsRules: {
               autoplayEpisodeCap: 3,
               approvedTitlesOnly: true,

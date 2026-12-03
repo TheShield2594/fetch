@@ -75,7 +75,8 @@ class PhoneHubWebPage(private val resources: Resources) {
           try { response = await fetch(path, options); } catch (e) { throw new Error(TV_UNREACHABLE); }
           let data = {};
           try { data = await response.json(); } catch (e) {}
-          if (response.status === 401 || response.status === 403) throw new Error(TV_UNREACHABLE);
+          // The pairing check answers in plain text; a JSON error is the TV refusing (parental limits).
+          if (response.status === 401 || response.status === 403) throw new Error(data.error || TV_UNREACHABLE);
           if (!response.ok) throw new Error(data.error || TV_FAILED);
           return data;
         }
@@ -148,6 +149,7 @@ class PhoneHubWebPage(private val resources: Resources) {
             body = """
                 <p class="hint">${h(R.string.phone_web_landing_hint)}</p>
                 ${card("/remote", R.string.phone_web_card_remote, R.string.phone_web_card_remote_sub)}
+                ${card("/titles", R.string.phone_web_card_titles, R.string.phone_web_card_titles_sub)}
                 ${card("/addons", R.string.phone_web_card_addons, R.string.phone_web_card_addons_sub)}
                 ${card("/accounts", R.string.phone_web_card_accounts, R.string.phone_web_card_accounts_sub)}
                 ${card("/website", R.string.phone_web_card_website, R.string.phone_web_card_website_sub)}
@@ -489,6 +491,99 @@ class PhoneHubWebPage(private val resources: Resources) {
      * there is a keyboard, and once the TV has a code this page opens the website's confirm
      * page with it filled in. The TV finishes pairing by itself once it is confirmed.
      */
+    /** Search on the phone, or paste a link, then open the title on the TV or add it to the watchlist (#654). */
+    fun titles(): String = page(
+        title = h(R.string.phone_web_card_titles),
+        body = """
+            <style>
+              .result { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin: 0 0 12px; border-radius: 14px; background: #1b1f27; }
+              .result img, .result .noposter { width: 72px; height: 108px; flex: none; border-radius: 8px; object-fit: cover; background: #232833; }
+              .result .info { flex: 1; min-width: 0; }
+              .result .name { font-weight: 600; overflow-wrap: anywhere; }
+              .result .meta { color: #9aa3b2; font-size: 14px; margin-top: 2px; }
+              .result .row { flex-wrap: wrap; }
+              .result button { padding: 10px 12px; font-size: 14px; }
+            </style>
+            <form id="searchForm" role="search">
+              <label for="query">${h(R.string.phone_web_titles_search_label)}</label>
+              <input id="query" type="search" autocomplete="off" maxlength="200" enterkeyhint="search">
+              <div class="row"><button id="searchButton" type="submit">${h(R.string.phone_web_titles_search_button)}</button></div>
+            </form>
+            <div id="searchStatus" class="status" role="status"></div>
+            <div id="results"></div>
+            <h2>${h(R.string.phone_web_titles_link_heading)}</h2>
+            <label for="link">${h(R.string.phone_web_titles_link_label)}</label>
+            <input id="link" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" maxlength="2048">
+            <div class="row">
+              <button id="openLink">${h(R.string.phone_web_titles_open)}</button>
+              <button class="secondary" id="addLink">${h(R.string.phone_web_titles_add)}</button>
+            </div>
+            <div id="linkStatus" class="status" role="status"></div>
+        """,
+        script = """
+            const KINDS = { movie: ${j(R.string.phone_web_titles_kind_movie)}, series: ${j(R.string.phone_web_titles_kind_series)} };
+            const OPEN = ${j(R.string.phone_web_titles_open)};
+            const ADD = ${j(R.string.phone_web_titles_add)};
+            let searchRun = 0;
+            function send(path, body, statusId) {
+              show(statusId, ${j(R.string.phone_web_titles_sending)});
+              return post(path, body).then(function (data) { show(statusId, data.message || ${j(R.string.phone_web_sent)}); })
+                .catch(function (e) { show(statusId, e.message, true); });
+            }
+            function render(results) {
+              const list = document.getElementById('results');
+              list.innerHTML = results.map(function (item, index) {
+                const poster = item.poster
+                  ? '<img src="' + escapeHtml(item.poster) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+                  : '<div class="noposter" aria-hidden="true"></div>';
+                const meta = [item.year, KINDS[item.type] || item.type].filter(Boolean).join(' · ');
+                return '<div class="result">' + poster + '<div class="info"><div class="name">' + escapeHtml(item.name) + '</div>' +
+                  '<div class="meta">' + escapeHtml(meta) + '</div>' +
+                  '<div class="row"><button data-open="' + index + '">' + escapeHtml(OPEN) + '</button>' +
+                  '<button class="secondary" data-add="' + index + '">' + escapeHtml(ADD) + '</button></div>' +
+                  '<div id="itemStatus' + index + '" class="status" role="status"></div></div></div>';
+              }).join('');
+              list.querySelectorAll('[data-open]').forEach(function (button) {
+                const item = results[Number(button.dataset.open)];
+                button.addEventListener('click', function () {
+                  send('/api/open', { id: item.id, type: item.type }, 'itemStatus' + button.dataset.open);
+                });
+              });
+              list.querySelectorAll('[data-add]').forEach(function (button) {
+                const item = results[Number(button.dataset.add)];
+                button.addEventListener('click', function () {
+                  send('/api/library/add', { id: item.id, type: item.type, name: item.name, poster: item.poster }, 'itemStatus' + button.dataset.add);
+                });
+              });
+            }
+            document.getElementById('searchForm').addEventListener('submit', function (e) {
+              e.preventDefault();
+              const query = document.getElementById('query').value.trim();
+              if (query.length < 2) return;
+              const run = ++searchRun;
+              document.getElementById('searchButton').disabled = true;
+              show('searchStatus', ${j(R.string.phone_web_titles_searching)});
+              load('/api/search?q=' + encodeURIComponent(query)).then(function (data) {
+                if (run !== searchRun) return;
+                const results = data.results || [];
+                render(results);
+                show('searchStatus', results.length ? '' : ${j(R.string.phone_web_titles_no_results)});
+              }).catch(function (e) {
+                if (run === searchRun) show('searchStatus', e.message, true);
+              }).finally(function () {
+                if (run === searchRun) document.getElementById('searchButton').disabled = false;
+              });
+            });
+            function sendLink(path) {
+              const value = document.getElementById('link').value.trim();
+              if (!value) return;
+              send(path, { url: value }, 'linkStatus');
+            }
+            document.getElementById('openLink').addEventListener('click', function () { sendLink('/api/open'); });
+            document.getElementById('addLink').addEventListener('click', function () { sendLink('/api/library/add'); });
+        """
+    )
+
     fun website(): String = page(
         title = h(R.string.phone_web_card_website),
         body = """

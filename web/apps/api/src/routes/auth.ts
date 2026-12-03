@@ -25,6 +25,8 @@ import {
   SESSION_MAX_AGE_MS,
 } from "../lib/sessions.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { lockedOut, loginAttemptKey, verifyOwnPassword } from "../lib/own-password.js";
+import { oidcSettings } from "../lib/oidc.js";
 import { listAccountEvents, recordAccountEvent, requestOrigin } from "../lib/account-events.js";
 import {
   deleteAccountAndData,
@@ -82,15 +84,6 @@ const CREDENTIAL_RATE_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "1 m
  * as long to reject as a wrong password and the timing doesn't say which.
  */
 const DUMMY_PASSWORD_HASH = await hashPin("not-a-real-password");
-
-/**
- * Wrong passwords are counted per (username, client IP). Keyed on the name
- * alone, anyone could keep an account — the admin's included — locked out
- * indefinitely from one address by guessing badly every so often; per IP, a
- * guesser locks out only themselves. The route's rate limit already bounds how
- * fast any one address can guess.
- */
-const loginAttemptKey = (username: string, request: FastifyRequest) => `loginattempts:${username}:${request.ip}`;
 
 const normalizeUsername = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
@@ -175,37 +168,6 @@ const freshRecoveryCodes = () => {
 
 const WRONG_CODE_RESPONSE = { error: "That code isn't right", code: "totp_incorrect" } as const;
 
-const lockedOut = (retryAfterSec: number) => ({
-  error: "Too many incorrect attempts. Try again later.",
-  retryAfterSec,
-});
-
-/**
- * Checks the signed-in account's own password, for the changes that ask for it
- * again (a new password or username, deleting the account, the admin's
- * recovery actions). Wrong guesses count towards the same lockout as signing
- * in from this address.
- */
-const verifyOwnPassword = async (
-  request: FastifyRequest,
-  account: { username: string; passwordHash: string },
-  raw: unknown,
-  // False when a second factor is checked next: the count is then cleared only
-  // once that passes too, so a right password can't reset it between guesses.
-  clearOnSuccess = true
-): Promise<{ ok: true } | { ok: false; status: 401 | 429; body: object }> => {
-  const attemptKey = loginAttemptKey(account.username, request);
-  const lockout = await getLockout(attemptKey);
-  if (lockout.locked) return { ok: false, status: 429, body: lockedOut(lockout.retryAfterSec) };
-  const password = typeof raw === "string" && raw.length <= MAX_PASSWORD_LENGTH ? raw : "";
-  if (!password || !(await pinMatches(password, account.passwordHash))) {
-    await recordFailure(attemptKey);
-    return { ok: false, status: 401, body: { error: "Incorrect password", code: "password_incorrect" } };
-  }
-  if (clearOnSuccess) await clearAttempts(attemptKey);
-  return { ok: true };
-};
-
 /**
  * The admin's own password, re-entered for an action on someone else's
  * account. `API_TOKEN` is the operator and needs none.
@@ -250,13 +212,18 @@ const authRoutes: FastifyPluginAsync = async (app) => {
   // keyless addon URLs it can serve are only safe while one account owns
   // every profile. Anyone else is told nothing about how many accounts there
   // are.
+  //
+  // `sso` names the single sign-on provider when one is set up (lib/oidc.ts),
+  // for the sign-in screen's "Sign in with …" button; null otherwise.
   app.get("/auth/status", async (request) => {
     const accounts = await prisma.account.count();
+    const settings = oidcSettings();
+    const sso = settings ? { providerName: settings.providerName } : null;
     const token = bearerToken(request);
     if ((token && isApiToken(token)) || isServiceRequest(request)) {
-      return { setupRequired: accounts === 0, multipleAccounts: accounts > 1 };
+      return { setupRequired: accounts === 0, multipleAccounts: accounts > 1, sso };
     }
-    return { setupRequired: accounts === 0 };
+    return { setupRequired: accounts === 0, sso };
   });
 
   // The first account, made with API_TOKEN. It becomes the admin and takes

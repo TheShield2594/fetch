@@ -173,6 +173,16 @@ services:
       TRAKT_POLL_MAX_PAGES: ${TRAKT_POLL_MAX_PAGES:-20}
       TRAKT_BACKFILL_MAX_PAGES: ${TRAKT_BACKFILL_MAX_PAGES:-500}
       TRAKT_WATCHLIST_MIRROR_DELETES: ${TRAKT_WATCHLIST_MIRROR_DELETES:-true}
+      # Single sign-on with an OpenID Connect provider (Authelia, Authentik,
+      # Pocket-ID…). Off unless OIDC_ISSUER and OIDC_CLIENT_ID are set; see
+      # README.md "Single sign-on". The callback defaults to
+      # <API public URL>/auth/oidc/callback.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-}
+      OIDC_SCOPES: ${OIDC_SCOPES:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
       # fatal, error, warn, info, debug, trace or silent. At info a request is
       # logged only when it failed or was slow; debug logs them all.
       LOG_LEVEL: ${LOG_LEVEL:-info}

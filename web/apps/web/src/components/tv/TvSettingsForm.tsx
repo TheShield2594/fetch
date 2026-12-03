@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
@@ -25,7 +25,7 @@ import { api } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
 import { SelectField } from "../SelectField";
 import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
-import { DraftNumberInput } from "./DraftNumberInput";
+import { DraftNumberInput, PendingDraftsContext } from "./DraftNumberInput";
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeTvSettings } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
@@ -305,6 +305,17 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
   });
   /** Null until the person picks: then it follows the TV's mode. */
   const [showAdvancedChoice, setShowAdvancedChoice] = useState<boolean | null>(null);
+  // Numbers typed but not yet applied (they apply on blur or Enter) count as unsaved.
+  const [pendingDrafts, setPendingDrafts] = useState<ReadonlySet<string>>(() => new Set());
+  const reportDraft = useCallback((id: string, pending: boolean) => {
+    setPendingDrafts((current) => {
+      if (current.has(id) === pending) return current;
+      const next = new Set(current);
+      if (pending) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const advancedId = useId();
 
   const tvMode = readTvValue(document, EXPERIENCE_FEATURE, "mode");
@@ -348,6 +359,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
   }
 
   return (
+    <PendingDraftsContext.Provider value={reportDraft}>
     <div className="space-y-6">
       <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
         {SECTION_INTRO[section]} These follow {profile?.name ? `${profile.name}` : "this profile"} to every TV. Ones
@@ -424,7 +436,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
         </section>
       )}
 
-      <UnsavedChangesGuard when={dirty} />
+      <UnsavedChangesGuard when={dirty || pendingDrafts.size > 0} />
       {section === "streams" && (
         <section className="space-y-3" aria-labelledby="tv-settings-badges">
           <div>
@@ -477,5 +489,6 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
         </p>
       )}
     </div>
+    </PendingDraftsContext.Provider>
   );
 }

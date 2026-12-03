@@ -24,7 +24,8 @@ import kotlinx.serialization.json.put
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets
 
-data class PhoneHubResult(val ok: Boolean, val message: String? = null)
+/** [blocked]: refused by the profile's parental limits, which the phone gets as a 403. */
+data class PhoneHubResult(val ok: Boolean, val message: String? = null, val blocked: Boolean = false)
 
 data class PhoneHubDeviceCode(val userCode: String, val verificationUrl: String)
 
@@ -152,6 +153,22 @@ interface PhoneHubActions {
      */
     suspend fun connectWebsite(address: String): PhoneHubWebsiteStatus =
         PhoneHubWebsiteStatus(state = "failed")
+
+    /**
+     * Titles for [query] from the TV's addons, with the active profile's parental limits applied;
+     * fails with a message to show.
+     */
+    suspend fun searchTitles(query: String): Result<List<PhoneHubTitle>> = Result.success(emptyList())
+
+    /**
+     * Opens the Detail page on the TV for [input]: an id, or an IMDb, Trakt or TMDB link. [type] is
+     * the kind a search result came with. A title the profile's limits hide comes back blocked.
+     */
+    suspend fun openTitle(input: String, type: String?): PhoneHubResult = PhoneHubResult(false)
+
+    /** Adds the title [input] names to the active profile's watchlist; [name] and [poster] are fallbacks. */
+    suspend fun addTitleToLibrary(input: String, type: String?, name: String?, poster: String?): PhoneHubResult =
+        PhoneHubResult(false)
 }
 
 /**
@@ -206,6 +223,12 @@ class PhoneHubServer(
         session.method == Method.GET && uri == "/backup" -> html(pages().backup())
         session.method == Method.GET && uri == "/addons" -> html(pages().addons())
         session.method == Method.GET && uri == "/website" -> html(pages().website())
+        session.method == Method.GET && uri == "/titles" -> html(pages().titles())
+        // Sending a title is browsing, not a settings change: like the remote it isn't behind the
+        // parent PIN, but the profile's parental limits decide which titles it reaches (#654).
+        session.method == Method.GET && uri == "/api/search" -> handleTitleSearch(session)
+        session.method == Method.POST && uri == "/api/open" -> handleOpenTitle(readJson(session))
+        session.method == Method.POST && uri == "/api/library/add" -> handleLibraryAdd(readJson(session))
         session.method == Method.GET && uri == "/api/website" -> jsonResponse(websiteJson(runBlocking { actions.websiteStatus() }))
         session.method == Method.POST && uri == "/api/website" -> handleWebsite(readJson(session))
         session.method == Method.POST && uri == "/api/remote" -> handleRemote(readJson(session))
@@ -520,8 +543,47 @@ class PhoneHubServer(
         return value
     }
 
-    private fun result(result: PhoneHubResult): Response =
-        if (result.ok) ok(result.message) else errorResponse(result.message ?: text(R.string.phone_web_error_save))
+    private fun result(result: PhoneHubResult): Response = when {
+        result.ok -> ok(result.message)
+        result.blocked -> forbidden(result.message ?: text(R.string.phone_hub_parental_blocked))
+        else -> errorResponse(result.message ?: text(R.string.phone_web_error_save))
+    }
+
+    private fun handleTitleSearch(session: IHTTPSession): Response {
+        val query = session.parameters["q"]?.firstOrNull()?.trim().orEmpty()
+        require(query.length <= RemoteCommandBus.MAX_TEXT_LENGTH) { "q is too long." }
+        val titles = runBlocking { actions.searchTitles(query) }
+            .getOrElse { return errorResponse(it.message ?: text(R.string.phone_web_titles_search_failed)) }
+        return jsonResponse(buildJsonObject {
+            put("results", buildJsonArray {
+                titles.forEach { title ->
+                    add(buildJsonObject {
+                        put("id", title.id)
+                        put("type", title.type)
+                        put("name", title.name)
+                        title.year?.let { put("year", it) }
+                        title.poster?.let { put("poster", it) }
+                    })
+                }
+            })
+        })
+    }
+
+    /** `{"id": "tt0133093"}`, `{"id": "kitsu:1", "type": "series"}` or `{"url": "https://trakt.tv/…"}`. */
+    private fun titleInput(body: JsonObject): String =
+        (body.string("url") ?: body.string("id"))?.trim()?.takeIf { it.isNotEmpty() }
+            ?.also { require(it.length <= MAX_TITLE_INPUT_LENGTH) { text(R.string.phone_web_error_link_too_long) } }
+            ?: throw IllegalArgumentException("Missing id.")
+
+    private fun handleOpenTitle(body: JsonObject): Response =
+        result(runBlocking { actions.openTitle(titleInput(body), body.string("type")) })
+
+    private fun handleLibraryAdd(body: JsonObject): Response {
+        val input = titleInput(body)
+        val name = body.string("name")?.trim()?.take(MAX_TITLE_NAME_LENGTH)
+        val poster = body.string("poster")?.trim()?.takeIf { it.length <= MAX_TITLE_INPUT_LENGTH }
+        return result(runBlocking { actions.addTitleToLibrary(input, body.string("type"), name, poster) })
+    }
 
     private fun ok(message: String? = null): Response = jsonResponse(buildJsonObject {
         put("status", "ok")
@@ -563,6 +625,8 @@ class PhoneHubServer(
         const val SECTION_POSTERS = "posters"
         private const val MAX_BODY_BYTES = 256 * 1024
         private const val MAX_ADDON_URL_LENGTH = 8 * 1024
+        internal const val MAX_TITLE_INPUT_LENGTH = 2048
+        private const val MAX_TITLE_NAME_LENGTH = 300
         // A profile file carries the whole watch history.
         private const val MAX_PROFILE_BYTES = 16 * 1024 * 1024
         // A backup is every profile's file in one.

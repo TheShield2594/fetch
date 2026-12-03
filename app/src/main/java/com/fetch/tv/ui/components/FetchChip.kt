@@ -86,6 +86,7 @@ internal fun FetchChipSurface(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
+            .pointerClickable(enabled = enabled && focusEnabled, onClick = onClick)
             .focusProperties { canFocus = focusEnabled }
             .semantics { this.selected = selected }
             .onFocusChanged {

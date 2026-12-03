@@ -9,6 +9,11 @@ import { readSetupProgress, shouldResumeSetup } from "../utils/setupProgress";
 const countdownText = (time: string) => (_: string, el: Element | null) =>
   el?.classList.contains("font-semibold") === true && el.textContent === time;
 
+vi.mock("../api/sso", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/sso")>()),
+  ssoApi: { startSsoSignIn: vi.fn() },
+}));
+
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
@@ -45,6 +50,7 @@ vi.mock("../components/settings/TrackerSignInSettings", () => ({
 vi.mock("../components/settings/MediaServersSettings", () => ({ MediaServersSettings: () => <p>media server settings</p> }));
 
 const { api } = await import("../api");
+const { ssoApi } = await import("../api/sso");
 const getAuthStatus = vi.mocked(api.getAuthStatus);
 const getMe = vi.mocked(api.getMe);
 const bootstrapAdmin = vi.mocked(api.bootstrapAdmin);
@@ -662,5 +668,59 @@ describe("SetupWizard, an invite link", () => {
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
     expect(register).toHaveBeenCalledWith("abc_DEF-123", "Owner", "a-good-password");
     // Leaving the link is App's job, through the router (App.test.tsx).
+  });
+});
+
+describe("SetupWizard, single sign-on", () => {
+  const startSsoSignIn = vi.mocked(ssoApi.startSsoSignIn);
+
+  beforeEach(() => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false, sso: { providerName: "Authentik" } });
+    startSsoSignIn.mockReset();
+  });
+
+  it("offers no provider button when the server has none", async () => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false, sso: null });
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /authentik/i })).not.toBeInTheDocument();
+  });
+
+  it("sends the browser to the provider", async () => {
+    startSsoSignIn.mockResolvedValue({ url: "https://id.example/authorize?state=x" });
+    const assign = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, assign } as Location);
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    await user.click(await screen.findByRole("button", { name: "Sign in with Authentik" }));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://id.example/authorize?state=x"));
+    vi.restoreAllMocks();
+  });
+
+  it("asks for the two-factor code when the provider sent the browser back with a challenge", async () => {
+    window.history.replaceState(null, "", "/#sso-totp=the-challenge");
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={onComplete} />);
+
+    expect(await screen.findByRole("heading", { name: "Enter your code" })).toBeInTheDocument();
+    // Out of the address, so the history doesn't keep it.
+    expect(window.location.hash).toBe("");
+
+    await user.type(screen.getByLabelText("Code"), "123456");
+    await user.click(screen.getByRole("button", { name: /^sign in/i }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    expect(loginWithSecondFactor).toHaveBeenCalledWith("the-challenge", { code: "123456" });
+  });
+
+  it("says why single sign-on didn't sign anyone in", async () => {
+    window.history.replaceState(null, "", "/#sso-error=not_linked");
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/isn't linked to a Fetch account/);
+    expect(window.location.hash).toBe("");
   });
 });

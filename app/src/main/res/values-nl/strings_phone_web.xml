@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_web_card_titles">Een titel zoeken</string>
+    <string name="phone_web_card_titles_sub">Zoek hier of plak een IMDb-, Trakt- of TMDB-link en open hem dan op de tv of zet hem op de kijklijst</string>
+    <string name="phone_web_titles_search_label">Film of serie</string>
+    <string name="phone_web_titles_search_button">Zoeken</string>
+    <string name="phone_web_titles_searching">Zoeken…</string>
+    <string name="phone_web_titles_no_results">Niets gevonden. Probeer andere woorden.</string>
+    <string name="phone_web_titles_search_failed">Het zoeken is mislukt. Probeer het opnieuw.</string>
+    <string name="phone_web_titles_no_addons">Geen van de add-ons op de tv kan zoeken. Voeg er een toe met zoeken, zoals Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Een link plakken</string>
+    <string name="phone_web_titles_link_label">Een IMDb-, Trakt- of TMDB-link, of een IMDb-id zoals tt0133093</string>
+    <string name="phone_web_titles_open">Openen op tv</string>
+    <string name="phone_web_titles_add">Op kijklijst zetten</string>
+    <string name="phone_web_titles_sending">Naar de tv sturen…</string>
+    <string name="phone_web_titles_kind_movie">Film</string>
+    <string name="phone_web_titles_kind_series">Serie</string>
+    <string name="phone_web_title_opened">Geopend op de tv.</string>
+    <string name="phone_web_title_not_recognized">Fetch kan dat niet openen. Plak een IMDb-, Trakt- of TMDB-link, of een IMDb-id.</string>
+    <string name="phone_web_title_needs_type">Alleen een TMDB-nummer kan een film of een serie zijn. Plak in plaats daarvan de link van de TMDB-pagina.</string>
+    <string name="phone_web_title_not_found">Kan die titel niet vinden.</string>
+    <string name="phone_web_title_hidden">Het profiel op de tv heeft ouderlijk toezicht dat deze titel niet toestaat.</string>
+    <string name="phone_web_title_added">%1$s is op de kijklijst op de tv gezet.</string>
+    <string name="phone_web_title_already_added">%1$s staat al op de kijklijst op de tv.</string>
+    <string name="phone_web_title_add_failed">Kan die titel niet toevoegen. Probeer het opnieuw.</string>
+</resources>

@@ -15,6 +15,31 @@
     <string name="phone_web_landing_hint">If this page stops responding, open Configure from phone on the TV and scan the new code.</string>
     <string name="phone_web_card_remote">Remote and keyboard</string>
     <string name="phone_web_card_remote_sub">D-pad, OK, Back, play/pause, and typing into the TV</string>
+    <string name="phone_web_card_titles">Find a title</string>
+    <string name="phone_web_card_titles_sub">Search here or paste an IMDb, Trakt or TMDB link, then open it on the TV or add it to the watchlist</string>
+
+    <!-- Find a title page (#654) -->
+    <string name="phone_web_titles_search_label">Movie or series</string>
+    <string name="phone_web_titles_search_button">Search</string>
+    <string name="phone_web_titles_searching">Searching…</string>
+    <string name="phone_web_titles_no_results">Nothing found. Try other words.</string>
+    <string name="phone_web_titles_search_failed">The search didn’t work. Try again.</string>
+    <string name="phone_web_titles_no_addons">None of the TV’s addons can search. Add one with search, like Cinemeta.</string>
+    <string name="phone_web_titles_link_heading">Paste a link</string>
+    <string name="phone_web_titles_link_label">An IMDb, Trakt or TMDB link, or an IMDb id like tt0133093</string>
+    <string name="phone_web_titles_open">Open on TV</string>
+    <string name="phone_web_titles_add">Add to watchlist</string>
+    <string name="phone_web_titles_sending">Sending to the TV…</string>
+    <string name="phone_web_titles_kind_movie">Movie</string>
+    <string name="phone_web_titles_kind_series">Series</string>
+    <string name="phone_web_title_opened">Opened on the TV.</string>
+    <string name="phone_web_title_not_recognized">Fetch can’t open that. Paste an IMDb, Trakt or TMDB link, or an IMDb id.</string>
+    <string name="phone_web_title_needs_type">A TMDB number alone could be a movie or a series. Paste the TMDB page’s link instead.</string>
+    <string name="phone_web_title_not_found">Couldn’t find that title.</string>
+    <string name="phone_web_title_hidden">The profile on the TV has parental limits that don’t allow this title.</string>
+    <string name="phone_web_title_added">Added %1$s to the watchlist on the TV.</string>
+    <string name="phone_web_title_already_added">%1$s is already in the watchlist on the TV.</string>
+    <string name="phone_web_title_add_failed">Couldn’t add that title. Try again.</string>
     <string name="phone_web_card_addons">Addons</string>
     <string name="phone_web_card_addons_sub">Add a stream addon by its link. The TV asks before installing it</string>
     <string name="phone_web_card_accounts">Accounts</string>

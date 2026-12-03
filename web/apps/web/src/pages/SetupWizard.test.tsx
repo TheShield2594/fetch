@@ -37,6 +37,7 @@ vi.mock("../api", async (importOriginal) => {
       getMdbListStatus: vi.fn(),
       getMediaServers: vi.fn(),
       confirmPairing: vi.fn(),
+      logout: vi.fn(),
     },
   };
 });
@@ -68,6 +69,7 @@ const getSimklStatus = vi.mocked(api.getSimklStatus);
 const getMdbListStatus = vi.mocked(api.getMdbListStatus);
 const getMediaServers = vi.mocked(api.getMediaServers);
 const confirmPairing = vi.mocked(api.confirmPairing);
+const logout = vi.mocked(api.logout);
 
 const DEFAULT_PROFILE = { id: "p1", name: "Default", hasPin: false };
 
@@ -99,6 +101,7 @@ beforeEach(() => {
     plexLink: null,
   } as never);
   confirmPairing.mockReset().mockResolvedValue({ deviceName: "Living room" } as never);
+  logout.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -349,6 +352,23 @@ describe("SetupWizard, first run", () => {
     expect(confirmPairing).toHaveBeenCalledWith("ABCD-EFGH", undefined);
   });
 
+  it("lists two TVs with the same name as two (#1162)", async () => {
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+    await nameProfile(user);
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+
+    for (const code of ["abcdefgh", "hgfedcba"]) {
+      await user.type(await screen.findByLabelText("Code on the TV"), code);
+      await user.click(screen.getByRole("button", { name: /sign in tv/i }));
+      await waitFor(() => expect(screen.getByLabelText("Code on the TV")).toHaveValue(""));
+    }
+
+    expect(await screen.findAllByText("Living room is signed in.")).toHaveLength(2);
+  });
+
   // #1045: pairing is only the first of the TV's steps; the rest are offered next.
   it("hands a paired TV on to the guided TV setup", async () => {
     const user = userEvent.setup();
@@ -447,13 +467,34 @@ describe("SetupWizard, resuming a first run", () => {
     const user = userEvent.setup();
     render(<SetupWizard onComplete={onComplete} />);
 
-    await user.type(await screen.findByLabelText("Temporary password"), "temporary-one");
-    await user.type(screen.getByLabelText("New password"), "a-good-password");
+    // Not asked for again after the reload (#1143).
+    await user.type(await screen.findByLabelText("New password"), "a-good-password");
+    expect(screen.queryByLabelText("Temporary password")).toBeNull();
     await user.type(screen.getByLabelText("Confirm new password"), "a-good-password");
     await user.click(screen.getByRole("button", { name: /save and continue/i }));
 
     expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("offers a way out of choosing a new password, and no sign-in form before it (#1143)", async () => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false });
+    let answer: (value: unknown) => void = () => {};
+    getMe.mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+    signIn();
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    // While the account is still being asked for, the sign-in form must not flash up.
+    await waitFor(() => expect(getAuthStatus).toHaveBeenCalled());
+    expect(screen.queryByLabelText("Username")).toBeNull();
+    answer({ account: { ...FRIEND, mustChangePassword: true }, isAdmin: false });
+
+    await user.click(await screen.findByRole("button", { name: "Sign out" }));
+
+    expect(logout).toHaveBeenCalled();
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /choose a new password/i })).toBeNull();
   });
 
   it("stops writing the run down once another tab signs in as someone else", async () => {

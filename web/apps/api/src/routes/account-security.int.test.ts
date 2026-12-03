@@ -303,6 +303,24 @@ describe("the admin's recovery actions", () => {
     expect((await call(token, { method: "GET", url: "/profiles" })).statusCode).toBe(200);
   });
 
+  it("doesn't ask for the temporary password again (a reload lost it), only for the one after", async () => {
+    const admin = await bootstrapAdmin();
+    const friend = await inviteFriend(admin.token);
+    await call(admin.token, {
+      method: "POST",
+      url: `/auth/accounts/${friend.account.id}/password`,
+      payload: { newPassword: "temporary-pass", adminPassword: "owner-password" },
+    });
+    const token = (await login("friend", "temporary-pass")).json().token as string;
+
+    const changed = await call(token, { method: "POST", url: "/auth/password", payload: { newPassword: "friends-own-password" } });
+    expect(changed.statusCode).toBe(204);
+    expect((await login("friend", "friends-own-password")).statusCode).toBe(200);
+    // Once chosen, changing it again needs it.
+    const again = await call(token, { method: "POST", url: "/auth/password", payload: { newPassword: "another-password" } });
+    expect(again.statusCode).toBe(401);
+  });
+
   it("can't be used by a member", async () => {
     const admin = await bootstrapAdmin();
     const friend = await inviteFriend(admin.token);

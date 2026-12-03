@@ -456,10 +456,16 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     const attemptKey = loginAttemptKey(account.username, request);
     const lockout = await getLockout(attemptKey);
     if (lockout.locked) return reply.code(429).send(lockedOut(lockout.retryAfterSec));
-    const current = typeof body.currentPassword === "string" ? body.currentPassword : "";
-    if (!current || !(await pinMatches(current, account.passwordHash))) {
-      await recordFailure(attemptKey);
-      return reply.code(401).send({ error: "Incorrect current password" });
+    // A temporary password is not asked again: setting one signs the account
+    // out everywhere (`setTemporaryPassword`), so a session that is still
+    // waiting on a new password was signed in with it moments ago. Asking
+    // again stranded anyone who reloaded the page and no longer had it (#1143).
+    if (!account.mustChangePassword) {
+      const current = typeof body.currentPassword === "string" ? body.currentPassword : "";
+      if (!current || !(await pinMatches(current, account.passwordHash))) {
+        await recordFailure(attemptKey);
+        return reply.code(401).send({ error: "Incorrect current password" });
+      }
     }
 
     const sessionId = request.auth.sessionId;

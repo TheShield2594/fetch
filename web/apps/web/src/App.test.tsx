@@ -156,7 +156,8 @@ describe("the profile gate", () => {
     renderAt("/pair?code=ABCD-EFGH");
 
     expect(await screen.findByRole("heading", { name: /choose a new password/i })).toBeInTheDocument();
-    expect(screen.getByLabelText("Temporary password")).toBeInTheDocument();
+    expect(screen.getByLabelText("New password")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     getMe.mockRestore();
   });
 

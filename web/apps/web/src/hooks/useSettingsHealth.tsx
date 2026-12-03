@@ -118,7 +118,7 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
 
       const next: Record<string, SectionHealth> = {};
       if (tmdb) next.tmdb = tmdbHealth(tmdb);
-      if (trakt) next.trakt = traktHealth(trakt, jobs, timeAgo, Date.now(), { optional: !isAdmin });
+      if (trakt) next.trakt = traktHealth(trakt, jobs, timeAgo, { optional: !isAdmin });
       if (omdb) next.omdb = optionalKeyHealth(omdb.configured);
       if (rpdb) next.rpdb = optionalKeyHealth(rpdb.configured);
       // The Trakt row above still reads `jobs` for its timestamp, and copes

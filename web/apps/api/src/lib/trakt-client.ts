@@ -49,9 +49,18 @@ export const getTraktClient = async (profileId: string): Promise<TraktClient> =>
 // next rejection free to try again.
 const traktReconnectAlerted = new Set<string>();
 const traktReconnectSending = new Set<string>();
+// Profiles whose refresh token Trakt last refused: only signing in again
+// helps. A stored expiry in the past is not this: the client renews an expired
+// access token on its next request, so `/trakt/status` reports this instead
+// (#1156). In memory: after a restart the next poll finds it again.
+const traktSignInRejected = new Set<string>();
+
+/** Trakt refused this profile's refresh token: syncing has stopped until it signs in again. */
+export const traktNeedsReconnect = (profileId: string): boolean => traktSignInRejected.has(profileId);
 
 setTraktRefreshListener({
   rejected: (profileId, logger) => {
+    traktSignInRejected.add(profileId);
     if (traktReconnectAlerted.has(profileId) || traktReconnectSending.has(profileId)) return;
     traktReconnectSending.add(profileId);
     void (async () => {
@@ -63,6 +72,7 @@ setTraktRefreshListener({
       .finally(() => traktReconnectSending.delete(profileId));
   },
   refreshed: (profileId) => {
+    traktSignInRejected.delete(profileId);
     traktReconnectAlerted.delete(profileId);
   },
 });
@@ -72,9 +82,11 @@ export const resetTraktClient = (profileId?: string) => {
   if (profileId === undefined) {
     traktClients.clear();
     traktReconnectAlerted.clear();
+    traktSignInRejected.clear();
   } else {
     traktClients.delete(profileId);
     traktReconnectAlerted.delete(profileId);
+    traktSignInRejected.delete(profileId);
   }
 };
 

@@ -2487,7 +2487,7 @@
     <string name="exclusion_unsupported_resolution">độ phân giải cao hơn mức TV này hiển thị</string>
     <string name="fetching_addons_done">Cả %1$d nguồn đã phản hồi</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="other">Đang tìm… %1$d đã phản hồi, %2$d tiện ích vẫn đang tìm</item>
+        <item quantity="other">Đang tìm… %1$d đã phản hồi, %2$d nguồn vẫn đang tìm</item>
     </plurals>
     <string name="fetching_best_so_far">Tốt nhất hiện tại</string>
     <string name="fetching_play_now">Phát ngay</string>

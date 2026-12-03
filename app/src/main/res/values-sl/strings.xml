@@ -1797,10 +1797,10 @@
     <string name="exclusion_unsupported_resolution">višja ločljivost, kot jo prikaže ta televizor</string>
     <string name="fetching_addons_done">Odzvali so se vsi viri (%1$d)</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Iskanje… odzvanih: %1$d, še išče %2$d dodatek</item>
-        <item quantity="two">Iskanje… odzvanih: %1$d, še iščeta %2$d dodatka</item>
-        <item quantity="few">Iskanje… odzvanih: %1$d, še iščejo %2$d dodatki</item>
-        <item quantity="other">Iskanje… odzvanih: %1$d, še išče %2$d dodatkov</item>
+        <item quantity="one">Iskanje… odzvanih: %1$d, še išče %2$d vir</item>
+        <item quantity="two">Iskanje… odzvanih: %1$d, še iščeta %2$d vira</item>
+        <item quantity="few">Iskanje… odzvanih: %1$d, še iščejo %2$d viri</item>
+        <item quantity="other">Iskanje… odzvanih: %1$d, še išče %2$d virov</item>
     </plurals>
     <string name="fetching_best_so_far">Najboljše doslej</string>
     <string name="fetching_play_now">Predvajaj zdaj</string>

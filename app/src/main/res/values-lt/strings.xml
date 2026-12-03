@@ -843,10 +843,10 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="exclusion_unsupported_resolution">raiška didesnė, nei rodo šis televizorius</string>
     <string name="fetching_addons_done">Atsakė visi šaltiniai: %1$d</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Ieškoma… atsakė: %1$d, dar ieško šaltinių: %2$d</item>
-        <item quantity="few">Ieškoma… atsakė: %1$d, dar ieško šaltinių: %2$d</item>
-        <item quantity="many">Ieškoma… atsakė: %1$d, dar ieško šaltinių: %2$d</item>
-        <item quantity="other">Ieškoma… atsakė: %1$d, dar ieško šaltinių: %2$d</item>
+        <item quantity="one">Ieškoma… atsakė: %1$d, dar ieškančių šaltinių: %2$d</item>
+        <item quantity="few">Ieškoma… atsakė: %1$d, dar ieškančių šaltinių: %2$d</item>
+        <item quantity="many">Ieškoma… atsakė: %1$d, dar ieškančių šaltinių: %2$d</item>
+        <item quantity="other">Ieškoma… atsakė: %1$d, dar ieškančių šaltinių: %2$d</item>
     </plurals>
     <string name="fetching_best_so_far">Kol kas geriausias</string>
     <string name="fetching_play_now">Leisti dabar</string>

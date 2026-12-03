@@ -2060,8 +2060,8 @@
     <string name="exclusion_unsupported_resolution">rezolucion më i lartë se ç’shfaq ky TV</string>
     <string name="fetching_addons_done">U përgjigjën të gjitha %1$d burimet</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Duke kërkuar… %1$d u përgjigjën, %2$d shtesë ende po kërkon</item>
-        <item quantity="other">Duke kërkuar… %1$d u përgjigjën, %2$d shtesa ende po kërkojnë</item>
+        <item quantity="one">Duke kërkuar… %1$d u përgjigjën, %2$d burim ende po kërkon</item>
+        <item quantity="other">Duke kërkuar… %1$d u përgjigjën, %2$d burime ende po kërkojnë</item>
     </plurals>
     <string name="fetching_best_so_far">Më i miri deri tani</string>
     <string name="fetching_play_now">Luaj tani</string>

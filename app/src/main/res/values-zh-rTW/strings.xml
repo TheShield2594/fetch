@@ -2368,7 +2368,7 @@
     <string name="exclusion_unsupported_resolution">解析度高於這台電視可顯示的範圍</string>
     <string name="fetching_addons_done">全部 %1$d 個來源皆已回應</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="other">正在擷取… %1$d 個已回應，%2$d 個擴充套件仍在搜尋</item>
+        <item quantity="other">正在擷取… %1$d 個已回應，%2$d 個來源仍在搜尋</item>
     </plurals>
     <string name="fetching_best_so_far">目前最佳</string>
     <string name="fetching_play_now">立即播放</string>

@@ -57,10 +57,12 @@ const writtenType = (field: TvSettingField): TvSyncKeyType => {
  * `legacyKey` is left out: it is only read, from a blob an older TV pushed
  * before the key was retired (the current TV no longer syncs it).
  */
-const touchedKeys = (field: TvSettingField): string[] => [
-  field.key,
-  ...(field.kind === "choice" && field.linked ? [field.linked.key] : []),
-  ...(field.kind === "toggle" && field.offAlsoClears ? field.offAlsoClears : []),
+const touchedKeys = (field: TvSettingField): { key: string; type: TvSyncKeyType }[] => [
+  { key: field.key, type: writtenType(field) },
+  ...(field.kind === "choice" && field.linked ? [{ key: field.linked.key, type: "int" as const }] : []),
+  ...(field.kind === "toggle" && field.offAlsoClears
+    ? field.offAlsoClears.map((key) => ({ key, type: "boolean" as const }))
+    : []),
 ];
 
 describe("tv-settings.ts against the TV's schema", () => {
@@ -74,17 +76,20 @@ describe("tv-settings.ts against the TV's schema", () => {
   it("only edits keys the TV has", () => {
     const unknown = TV_SETTING_FIELDS.flatMap((field) =>
       touchedKeys(field)
-        .filter((key) => !keyType(field.feature, key) && !keptOnDevice(field.feature, key))
-        .map((key) => `${field.feature}.${key}`)
+        .filter(({ key }) => !keyType(field.feature, key) && !keptOnDevice(field.feature, key))
+        .map(({ key }) => `${field.feature}.${key}`)
     );
     expect(unknown).toEqual([]);
   });
 
   it("writes each key in the type the TV stores it as", () => {
-    const mismatched = TV_SETTING_FIELDS.filter((field) => {
-      const stored = keyType(field.feature, field.key);
-      return stored && stored !== writtenType(field);
-    }).map((field) => `${field.feature}.${field.key}: website ${writtenType(field)}, TV ${keyType(field.feature, field.key)}`);
+    // Every key a field writes, the ones it keeps in step included.
+    const mismatched = TV_SETTING_FIELDS.flatMap((field) =>
+      touchedKeys(field).flatMap(({ key, type }) => {
+        const stored = keyType(field.feature, key);
+        return stored && stored !== type ? [`${field.feature}.${key}: website ${type}, TV ${stored}`] : [];
+      })
+    );
     expect(mismatched).toEqual([]);
   });
 

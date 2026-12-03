@@ -1929,9 +1929,9 @@
     <string name="exclusion_unsupported_resolution">resolução superior à que esta TV mostra</string>
     <string name="fetching_addons_done">Todas as %1$d fontes responderam</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">A procurar… %1$d responderam, %2$d addon ainda a procurar</item>
-        <item quantity="many">A procurar… %1$d responderam, %2$d addons ainda a procurar</item>
-        <item quantity="other">A procurar… %1$d responderam, %2$d addons ainda a procurar</item>
+        <item quantity="one">A procurar… %1$d responderam, %2$d fonte ainda a procurar</item>
+        <item quantity="many">A procurar… %1$d responderam, %2$d fontes ainda a procurar</item>
+        <item quantity="other">A procurar… %1$d responderam, %2$d fontes ainda a procurar</item>
     </plurals>
     <string name="fetching_best_so_far">Melhor até agora</string>
     <string name="fetching_play_now">Reproduzir agora</string>

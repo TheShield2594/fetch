@@ -2518,8 +2518,8 @@
     <string name="exclusion_unsupported_resolution">bu TV\'nin gösterebildiğinden yüksek çözünürlük</string>
     <string name="fetching_addons_done">%1$d kaynağın hepsi yanıt verdi</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Aranıyor… %1$d yanıt verdi, %2$d eklenti hâlâ arıyor</item>
-        <item quantity="other">Aranıyor… %1$d yanıt verdi, %2$d eklenti hâlâ arıyor</item>
+        <item quantity="one">Aranıyor… %1$d yanıt verdi, %2$d kaynak hâlâ arıyor</item>
+        <item quantity="other">Aranıyor… %1$d yanıt verdi, %2$d kaynak hâlâ arıyor</item>
     </plurals>
     <string name="fetching_best_so_far">Şimdilik en iyisi</string>
     <string name="fetching_play_now">Şimdi oynat</string>

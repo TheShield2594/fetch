@@ -15,7 +15,7 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 ### Fixed
 
 - **Settings' status board matches its tiles.** Every profile now sees its own Trakt state, "Token expired" included, and the summary line counts only the sources that have a tile, so Sync status and a TMDB key set by the server no longer skew it ([#1154](https://github.com/TheShield2594/fetch/issues/1154)).
-- **Trakt notices a finished sign-in.** After Connect, the panel checks every few seconds until the account shows up, with a Check again button; an expired token now says so, with Reconnect in place of Sync ([#1156](https://github.com/TheShield2594/fetch/issues/1156)).
+- **Trakt notices a finished sign-in.** After Connect, the panel checks every few seconds until the account shows up, with a Check again button (each Connect starts asking afresh). "Token expired" now means Trakt refused the sign-in, which the status now reports, rather than a stored expiry date that the next request renews; the panel then offers Reconnect in place of Sync ([#1156](https://github.com/TheShield2594/fetch/issues/1156)).
 - **TV settings checked against the TV.** The keys, types, ranking defaults and enum values the website edits are now checked against a schema the TV app generates from its own code, so a key renamed on one side fails the build instead of quietly doing nothing. ([#1049](https://github.com/TheShield2594/fetch/issues/1049)).
 
 ## [1.9.8] - 2026-12-03

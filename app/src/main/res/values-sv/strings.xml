@@ -1330,8 +1330,8 @@
     <string name="exclusion_unsupported_resolution">högre upplösning än den här tv:n visar</string>
     <string name="fetching_addons_done">Alla %1$d källor har svarat</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Hämtar… %1$d har svarat, %2$d tillägg letar fortfarande</item>
-        <item quantity="other">Hämtar… %1$d har svarat, %2$d tillägg letar fortfarande</item>
+        <item quantity="one">Hämtar… %1$d har svarat, %2$d källa letar fortfarande</item>
+        <item quantity="other">Hämtar… %1$d har svarat, %2$d källor letar fortfarande</item>
     </plurals>
     <string name="fetching_best_so_far">Bästa hittills</string>
     <string name="fetching_play_now">Spela nu</string>

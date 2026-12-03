@@ -716,9 +716,9 @@
     <string name="exclusion_unsupported_resolution">rezoluție mai mare decât afișează acest televizor</string>
     <string name="fetching_addons_done">Toate cele %1$d surse au răspuns</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Se caută… %1$d au răspuns, %2$d supliment încă mai caută</item>
-        <item quantity="few">Se caută… %1$d au răspuns, %2$d suplimente încă mai caută</item>
-        <item quantity="other">Se caută… %1$d au răspuns, %2$d de suplimente încă mai caută</item>
+        <item quantity="one">Se caută… %1$d au răspuns, %2$d sursă încă mai caută</item>
+        <item quantity="few">Se caută… %1$d au răspuns, %2$d surse încă mai caută</item>
+        <item quantity="other">Se caută… %1$d au răspuns, %2$d de surse încă mai caută</item>
     </plurals>
     <string name="fetching_best_so_far">Cel mai bun de până acum</string>
     <string name="fetching_play_now">Redă acum</string>

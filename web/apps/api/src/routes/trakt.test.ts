@@ -23,6 +23,7 @@ const traktClientMock = {
   syncTraktPlayback: vi.fn(),
   computeTokenExpiresAt: () => new Date("2026-01-01T00:00:00Z"),
   isTraktConfigured: () => !!process.env.TRAKT_CLIENT_ID?.trim(),
+  traktNeedsReconnect: vi.fn(() => false),
 };
 vi.mock("../lib/trakt-client.js", () => traktClientMock);
 
@@ -108,6 +109,20 @@ describe("trakt OAuth — the callback is bound to the flow that started it", ()
 
     expect(status.json().configured).toBe(true);
     expect(authorize.statusCode).toBe(200);
+  });
+
+  it("says a sign-in needs renewing only once Trakt refused its refresh, not when it is past its expiry", async () => {
+    prismaMock.traktToken.findUnique.mockResolvedValue({ id: PROFILE_ID, expiresAt: new Date("2020-01-01T00:00:00Z") });
+    const app = await buildApp();
+
+    traktClientMock.traktNeedsReconnect.mockReturnValueOnce(false);
+    const renewable = await app.inject({ method: "GET", url: "/trakt/status" });
+    traktClientMock.traktNeedsReconnect.mockReturnValueOnce(true);
+    const refused = await app.inject({ method: "GET", url: "/trakt/status" });
+
+    expect(renewable.json()).toMatchObject({ connected: true, needsReconnect: false });
+    expect(refused.json()).toMatchObject({ connected: true, needsReconnect: true });
+    expect(traktClientMock.traktNeedsReconnect).toHaveBeenCalledWith(PROFILE_ID);
   });
 
   it("refuses a state minted before PKCE, which has no verifier to exchange with", async () => {

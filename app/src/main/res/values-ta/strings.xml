@@ -1892,8 +1892,8 @@
     <string name="exclusion_unsupported_resolution">இந்த டிவி காட்டுவதை விட அதிக தெளிவுத்திறன்</string>
     <string name="fetching_addons_done">அனைத்து %1$d மூலங்களும் பதிலளித்தன</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">தேடுகிறது… %1$d பதிலளித்தன, %2$d ஆட்ஆன் இன்னும் தேடுகிறது</item>
-        <item quantity="other">தேடுகிறது… %1$d பதிலளித்தன, %2$d ஆட்ஆன்கள் இன்னும் தேடுகின்றன</item>
+        <item quantity="one">தேடுகிறது… %1$d பதிலளித்தன, %2$d மூலம் இன்னும் தேடுகிறது</item>
+        <item quantity="other">தேடுகிறது… %1$d பதிலளித்தன, %2$d மூலங்கள் இன்னும் தேடுகின்றன</item>
     </plurals>
     <string name="fetching_best_so_far">இதுவரை சிறந்தது</string>
     <string name="fetching_play_now">இப்போது இயக்கு</string>

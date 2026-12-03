@@ -50,14 +50,20 @@ const summarizeImport = (imported: Record<string, number>): string => {
 export const SIGN_IN_POLL_MS = 3000;
 export const SIGN_IN_POLL_LIMIT_MS = 10 * 60 * 1000;
 
-type TraktStatus = { connected: boolean; configured: boolean; expiresAt?: string | null; redirectUri?: string };
-
-/** A linked account whose token has run out: syncing has stopped until it is signed in again. */
-export const traktTokenExpired = (status: TraktStatus | null, now = Date.now()): boolean => {
-  if (!status?.connected || !status.expiresAt) return false;
-  const expiry = new Date(status.expiresAt).getTime();
-  return !Number.isNaN(expiry) && expiry <= now;
+type TraktStatus = {
+  connected: boolean;
+  configured: boolean;
+  expiresAt?: string | null;
+  needsReconnect?: boolean;
+  redirectUri?: string;
 };
+
+/**
+ * A linked account Trakt no longer accepts: it refused the refresh token, so
+ * syncing has stopped until it is signed in again. A stored expiry in the past
+ * is not this; the server renews the token on its next request.
+ */
+export const traktTokenExpired = (status: TraktStatus | null): boolean => !!status?.connected && !!status.needsReconnect;
 
 export function TraktSettings() {
   const [status, setStatus] = useState<TraktStatus | null>(null);
@@ -65,6 +71,10 @@ export function TraktSettings() {
   // no way to tell this one (it is opened without an opener), so the panel
   // asks again every few seconds until the account shows up (#1156).
   const [awaitingSignIn, setAwaitingSignIn] = useState(false);
+  // Each Connect click starts its own polling window, even while one that ran
+  // out is still awaiting; `pollStopped` says the window has closed.
+  const [signInAttempt, setSignInAttempt] = useState(0);
+  const [pollStopped, setPollStopped] = useState(false);
   const [loading, setLoading] = useState(true);
   // The same two actions, in the same words, as Simkl and MDBList: Sync now
   // (what a scheduled sync does) and Import everything again (#1212).
@@ -102,8 +112,7 @@ export function TraktSettings() {
       // header's pill and the rail's dot.
       if (awaitingSignInRef.current && s.connected && !traktTokenExpired(s)) {
         awaitingSignInRef.current = false;
-        awaitingSignInRef.current = false;
-      setAwaitingSignIn(false);
+        setAwaitingSignIn(false);
         refreshHealth();
       }
     } catch (err) {
@@ -128,12 +137,13 @@ export function TraktSettings() {
     const timer = window.setInterval(() => {
       if (Date.now() - started >= SIGN_IN_POLL_LIMIT_MS) {
         window.clearInterval(timer);
+        setPollStopped(true);
         return;
       }
       void fetchStatus();
     }, SIGN_IN_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [awaitingSignIn, linked, fetchStatus]);
+  }, [awaitingSignIn, signInAttempt, linked, fetchStatus]);
 
   // Sign-in happens on trakt.tv in another tab. Coming back to this one asks
   // again, so the panel says "Connected" without a reload (which, mid-setup,
@@ -156,6 +166,8 @@ export function TraktSettings() {
       setError(null);
       awaitingSignInRef.current = true;
       setAwaitingSignIn(true);
+      setPollStopped(false);
+      setSignInAttempt((attempt) => attempt + 1);
     } catch (err) {
       setError(userMessage(err, "Failed to get OAuth URL"));
     }
@@ -295,7 +307,11 @@ export function TraktSettings() {
 
       {awaitingSignIn && !linked && (
         <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
-          <DotSpinner size={16} /> Finish signing in on trakt.tv. This updates by itself when you're done.
+          {pollStopped ? (
+            <>Finished signing in on trakt.tv? Use Check again to see it here.</>
+          ) : (
+            <><DotSpinner size={16} /> Finish signing in on trakt.tv. This updates by itself when you're done.</>
+          )}
         </p>
       )}
 

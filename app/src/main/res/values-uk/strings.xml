@@ -2040,10 +2040,10 @@
     <string name="exclusion_unsupported_resolution">роздільність вища, ніж показує цей телевізор</string>
     <string name="fetching_addons_done">Відповіли всі джерела: %1$d</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Пошук… відповіли: %1$d, ще шукає %2$d адон</item>
-        <item quantity="few">Пошук… відповіли: %1$d, ще шукають %2$d адони</item>
-        <item quantity="many">Пошук… відповіли: %1$d, ще шукають %2$d адонів</item>
-        <item quantity="other">Пошук… відповіли: %1$d, ще шукають %2$d адона</item>
+        <item quantity="one">Пошук… відповіли: %1$d, ще шукає %2$d джерело</item>
+        <item quantity="few">Пошук… відповіли: %1$d, ще шукають %2$d джерела</item>
+        <item quantity="many">Пошук… відповіли: %1$d, ще шукають %2$d джерел</item>
+        <item quantity="other">Пошук… відповіли: %1$d, ще шукають %2$d джерела</item>
     </plurals>
     <string name="fetching_best_so_far">Найкраще наразі</string>
     <string name="fetching_play_now">Дивитися зараз</string>

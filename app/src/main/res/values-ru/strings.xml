@@ -2258,10 +2258,10 @@
     <string name="exclusion_unsupported_resolution">разрешение выше, чем поддерживает этот телевизор</string>
     <string name="fetching_addons_done">Ответили все источники: %1$d</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Поиск… ответили: %1$d, ещё ищет %2$d аддон</item>
-        <item quantity="few">Поиск… ответили: %1$d, ещё ищут %2$d аддона</item>
-        <item quantity="many">Поиск… ответили: %1$d, ещё ищут %2$d аддонов</item>
-        <item quantity="other">Поиск… ответили: %1$d, ещё ищут %2$d аддона</item>
+        <item quantity="one">Поиск… ответили: %1$d, ещё ищет %2$d источник</item>
+        <item quantity="few">Поиск… ответили: %1$d, ещё ищут %2$d источника</item>
+        <item quantity="many">Поиск… ответили: %1$d, ещё ищут %2$d источников</item>
+        <item quantity="other">Поиск… ответили: %1$d, ещё ищут %2$d источника</item>
     </plurals>
     <string name="fetching_best_so_far">Лучшее на данный момент</string>
     <string name="fetching_play_now">Воспроизвести сейчас</string>

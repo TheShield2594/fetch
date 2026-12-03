@@ -14,6 +14,7 @@ import {
   syncTraktWatchlist,
   computeTokenExpiresAt,
   isTraktConfigured,
+  traktNeedsReconnect,
 } from "../lib/trakt-client.js";
 import { TRAKT_AUTH_BASE } from "../trakt.js";
 import {
@@ -106,6 +107,9 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
       connected: !!token,
       configured,
       expiresAt: token?.expiresAt ?? null,
+      // Whether Trakt refused the last token refresh. An `expiresAt` in the
+      // past alone is not this: the next request renews the token.
+      needsReconnect: !!token && traktNeedsReconnect(request.profileId!),
       redirectUri,
     });
   });

@@ -2521,10 +2521,10 @@
     <string name="exclusion_unsupported_resolution">vyššie rozlíšenie, než tento televízor zobrazí</string>
     <string name="fetching_addons_done">Odpovedali všetky zdroje (%1$d)</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Hľadá sa… odpovedali: %1$d, ešte hľadá %2$d doplnok</item>
-        <item quantity="few">Hľadá sa… odpovedali: %1$d, ešte hľadajú %2$d doplnky</item>
-        <item quantity="many">Hľadá sa… odpovedali: %1$d, ešte hľadá %2$d doplnku</item>
-        <item quantity="other">Hľadá sa… odpovedali: %1$d, ešte hľadá %2$d doplnkov</item>
+        <item quantity="one">Hľadá sa… odpovedali: %1$d, ešte hľadá %2$d zdroj</item>
+        <item quantity="few">Hľadá sa… odpovedali: %1$d, ešte hľadajú %2$d zdroje</item>
+        <item quantity="many">Hľadá sa… odpovedali: %1$d, ešte hľadá %2$d zdroja</item>
+        <item quantity="other">Hľadá sa… odpovedali: %1$d, ešte hľadá %2$d zdrojov</item>
     </plurals>
     <string name="fetching_best_so_far">Zatiaľ najlepšie</string>
     <string name="fetching_play_now">Prehrať teraz</string>

@@ -278,7 +278,7 @@ android {
 // code, and rewrites it with UPDATE_SYNC_SCHEMA=1 (#1049): both are inputs, so neither a hand edit
 // of the file nor the flag leaves the test skipped as up to date.
 tasks.withType<Test>().configureEach {
-    inputs.file(rootProject.file("web/packages/shared/src/tv-sync-schema.ts")).withPropertyName("syncSchema")
+    inputs.files(rootProject.file("web/packages/shared/src/tv-sync-schema.ts")).withPropertyName("syncSchema")
     inputs.property("updateSyncSchema", System.getenv("UPDATE_SYNC_SCHEMA") ?: "")
 }
 

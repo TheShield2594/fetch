@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useFocusTrap } from "./useFocusTrap";
+import { focusWhenUncovered, useFocusTrap } from "./useFocusTrap";
 
 /**
  * `aria-modal="true"` is a claim, not an enforcement — a screen reader in browse
@@ -78,5 +78,57 @@ describe("useFocusTrap background inerting", () => {
     unmount();
 
     expect(outer).toHaveAttribute("inert");
+  });
+});
+
+describe("focusWhenUncovered (#1061)", () => {
+  it("focuses an uncovered target at once", () => {
+    render(<Dialog active={false} />);
+    const behind = screen.getByRole("button", { name: "Behind" });
+    focusWhenUncovered(behind);
+    expect(behind).toHaveFocus();
+  });
+
+  it("waits for the dialog over the target to close, then focuses it rather than the opener", () => {
+    function Trap() {
+      const ref = useFocusTrap<HTMLDivElement>();
+      return (
+        <div data-testid="dialog" ref={ref}>
+          <button type="button">Inside</button>
+        </div>
+      );
+    }
+    function Page({ open }: { open: boolean }) {
+      return (
+        <div>
+          <div data-testid="page">
+            <button type="button">Opener</button>
+            <button type="button">Behind</button>
+          </div>
+          {open && <Trap />}
+        </div>
+      );
+    }
+    const { rerender } = render(<Page open={false} />);
+    screen.getByRole("button", { name: "Opener" }).focus();
+    rerender(<Page open />);
+    screen.getByRole("button", { name: "Inside" }).focus();
+    const behind = screen.getByRole("button", { name: "Behind" });
+
+    focusWhenUncovered(behind);
+    expect(behind).not.toHaveFocus();
+
+    rerender(<Page open={false} />);
+    expect(behind).toHaveFocus();
+  });
+
+  it("returns focus to the opener when nothing asked for it", () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const { rerender } = render(<Dialog />);
+    rerender(<Dialog active={false} />);
+    expect(opener).toHaveFocus();
+    opener.remove();
   });
 });

@@ -17,6 +17,7 @@ import { Sidebar, initialPinned } from "./components/Sidebar";
 import { ProfileMenu } from "./components/ProfileMenu";
 import { KidsGate } from "./components/KidsGate";
 import { useRouteScroll } from "./hooks/useRouteScroll";
+import { focusWhenUncovered } from "./hooks/useFocusTrap";
 import { useOfflineWriteQueue } from "./hooks/useOfflineWriteQueue";
 import { useScrolled } from "./hooks/useScrolled";
 import { SettingsHealthProvider } from "./hooks/useSettingsHealth";
@@ -412,7 +413,9 @@ function AppShell({
     const active = document.activeElement;
     if (main && active && active !== main && main.contains(active)) return;
     // The offset is useRouteScroll's: the top for a new page, the old one on Back.
-    main?.focus({ preventScroll: true });
+    // Navigating from the More sheet or the palette, the page is still inert
+    // under the closing overlay: focus waits for it to go (#1061).
+    if (main) focusWhenUncovered(main);
   }, [location.pathname]);
 
   // Top of the page on a new route, back where it was on Back (#1055).

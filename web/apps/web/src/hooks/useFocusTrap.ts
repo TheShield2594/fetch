@@ -56,9 +56,38 @@ const inertBackground = (container: HTMLElement): (() => void) => {
 };
 
 /**
+ * Where focus goes once the overlays over it close, if a route change wanted it
+ * while they were open (#1061). Navigating from the More sheet or the palette
+ * changes the route while the overlay is still sliding out over the page: the
+ * page is inert then, so focusing it does nothing, and the overlay's close
+ * would then hand focus back to the button that opened it, out in the shell,
+ * a page away from where the reader now is.
+ */
+let pendingFocus: HTMLElement | null = null;
+
+const isCovered = (el: HTMLElement) => el.closest("[inert]") !== null;
+
+/**
+ * Focuses `target` now, or, while an overlay has it inert, once the last
+ * overlay over it closes, in place of that overlay's return to its opener.
+ */
+export function focusWhenUncovered(target: HTMLElement): void {
+  if (isCovered(target)) {
+    pendingFocus = target;
+    return;
+  }
+  pendingFocus = null;
+  target.focus({ preventScroll: true });
+}
+
+/** Whether a route change is waiting to move focus once the overlays close. */
+export const hasPendingFocus = (): boolean => pendingFocus !== null && pendingFocus.isConnected;
+
+/**
  * Traps Tab/Shift+Tab focus within the returned ref's subtree, makes everything
  * outside it inert, and restores focus to the previously focused element on
- * unmount. Intended for modal dialogs.
+ * unmount — or to the new page, when the route changed while it was open (see
+ * `focusWhenUncovered`). Intended for modal dialogs.
  */
 export function useFocusTrap<T extends HTMLElement>(active = true) {
   const containerRef = useRef<T>(null);
@@ -113,6 +142,14 @@ export function useFocusTrap<T extends HTMLElement>(active = true) {
       // Before the focus restore, not after: an inert element cannot take focus,
       // and the trigger that opened this dialog is out in the background.
       restoreBackground();
+      // A route change while this was open wants the new page focused, not the
+      // opener; it waits on any overlay still open beneath this one.
+      const pending = pendingFocus;
+      if (pending?.isConnected && !isCovered(pending)) {
+        pendingFocus = null;
+        pending.focus({ preventScroll: true });
+        return;
+      }
       previouslyFocused?.focus();
     };
   }, [active]);

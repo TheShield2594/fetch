@@ -241,6 +241,27 @@ describe("MDBList rating settings", () => {
     expect(backOn).toEqual(loaded);
   });
 
+  it("an undo leaves no empty feature behind when the loaded document had none", () => {
+    const loaded: TvSettingsDocument = { version: 1, features: {} };
+    const settings = readMdbListRatingSettings(loaded);
+    const on = withMdbListRatingSettings(loaded, { ...settings, enabled: true }, loaded);
+    expect(withMdbListRatingSettings(on, settings, loaded)).toEqual(loaded);
+  });
+
+  it("an undo on an empty document gives back the empty document", () => {
+    const loaded = {} as TvSettingsDocument;
+    const settings = readMdbListRatingSettings(loaded);
+    const on = withMdbListRatingSettings(loaded, { ...settings, enabled: true }, loaded);
+    expect(withMdbListRatingSettings(on, settings, loaded)).toEqual(loaded);
+  });
+
+  it("an undo on a document loaded without features leaves none behind", () => {
+    const loaded = { version: 1 } as TvSettingsDocument;
+    const settings = readMdbListRatingSettings(loaded);
+    const on = withMdbListRatingSettings(loaded, { ...settings, enabled: true }, loaded);
+    expect(withMdbListRatingSettings(on, settings, loaded)).toEqual(loaded);
+  });
+
   it("names each key for a conflict", () => {
     expect(mdbListSettingLabel("mdblist_enabled")).toBe("Show MDBList ratings");
     expect(mdbListSettingLabel("mdblist_show_tomatoes")).toBe("Whether Rotten Tomatoes is shown");

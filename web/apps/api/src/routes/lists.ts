@@ -20,6 +20,7 @@ import {
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { listCatalogId } from "@fetch/shared";
 import { getAddonConfig } from "../lib/addon.js";
+import { listIdsOnHome } from "../lib/collections.js";
 import { listRowKey, readStoredRows } from "../lib/home-layout.js";
 import { foldersUsingList, removeListSources } from "../lib/list-sources.js";
 import { getProfileDocument } from "../lib/profile-document.js";
@@ -217,7 +218,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "fields must be: summary" });
     }
     const withCovers = fields !== "summary";
-    const [lists, coverRows] = await Promise.all([
+    const profileId = request.profileId!;
+    const [lists, coverRows, collectionsRow, addonConfig] = await Promise.all([
       prisma.list.findMany({
         where: { profileId: request.profileId! },
         orderBy: [{ createdAt: "asc" }],
@@ -248,7 +250,13 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         WHERE ranked.rn <= ${LIST_COVER_POSTERS}
         ORDER BY ranked."listId", ranked.rn
       `),
+      // Where each list shows on the TV, for the index's badges: two single-row
+      // reads here rather than two more requests from the page.
+      withCovers ? prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }) : null,
+      withCovers ? getAddonConfig(profileId) : null,
     ]);
+    const onHome = listIdsOnHome(collectionsRow?.collections);
+    const inStremio = new Set(addonConfig?.enabledCatalogs ?? []);
 
     const covers = new Map<string, string[]>();
     for (const row of coverRows) {
@@ -269,6 +277,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         link: summarizeListLink(list.link),
         // The read-only link to this list while it is shared; null otherwise.
         sharePath: listSharePath(list.id, list.shareGeneration),
+        // Only with covers: a summary that said "false" would be guessing.
+        ...(withCovers
+          ? { onTvHome: onHome.has(list.id), stremioCatalog: inStremio.has(listCatalogId(list.id)) }
+          : {}),
       })),
     };
   });

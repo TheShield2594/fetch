@@ -36,6 +36,20 @@ sealed interface LiveTvSource {
 
     data class AddonCatalog(val addon: Addon, val catalog: CatalogDescriptor) : LiveTvSource {
         override val key: String get() = "addon:${addon.baseUrl}:${catalog.apiType}:${catalog.id}"
+
+        /**
+         * The catalog's own `genre` options (#751): large live addons use them for a category or a
+         * country ("News", "🇬🇧 United Kingdom"). Empty when it declares none.
+         */
+        val genreOptions: List<String>
+            get() = catalog.extra.firstOrNull { it.name.equals(LiveTvRepository.GENRE_EXTRA, ignoreCase = true) }
+                ?.options.orEmpty().filter { it.isNotBlank() }
+
+        /** The catalog can't be listed without a genre, so the guide has no "All". */
+        val genreRequired: Boolean
+            get() = catalog.extra.any { it.name.equals(LiveTvRepository.GENRE_EXTRA, ignoreCase = true) && it.isRequired } ||
+                catalog.extraRequired.any { it.equals(LiveTvRepository.GENRE_EXTRA, ignoreCase = true) }
+
         override val label: String
             get() = if (catalog.name.isBlank() || catalog.name.equals(addon.displayName, ignoreCase = true)) {
                 addon.displayName
@@ -72,7 +86,9 @@ data class LiveTvProgram(
     val channelKey: String,
     val title: String,
     val startMs: Long,
-    val endMs: Long
+    val endMs: Long,
+    /** What it's about, when the source says (#751). */
+    val description: String? = null
 )
 
 /** A recording on a media server, played like a film. */
@@ -154,8 +170,12 @@ class LiveTvRepository @Inject constructor(
         return addons + servers
     }
 
-    suspend fun channels(source: LiveTvSource): List<LiveTvChannel> = when (source) {
-        is LiveTvSource.AddonCatalog -> addonChannels(source)
+    /**
+     * The channels of [source]. [genre] narrows an addon catalog to one of its
+     * [LiveTvSource.AddonCatalog.genreOptions] (#751); null lists it whole.
+     */
+    suspend fun channels(source: LiveTvSource, genre: String? = null): List<LiveTvChannel> = when (source) {
+        is LiveTvSource.AddonCatalog -> addonChannels(source, genre?.takeIf { it.isNotBlank() })
         is LiveTvSource.MediaServer -> serverRepository.call(source.connectionId) { provider, session ->
             provider.liveTvChannels(session)
         }.map { channel ->
@@ -194,7 +214,8 @@ class LiveTvRepository @Inject constructor(
                 channelKey = channel.key,
                 title = program.episodeTitle?.takeIf { it.isNotBlank() }?.let { "${program.title}: $it" } ?: program.title,
                 startMs = program.startMs,
-                endMs = program.endMs
+                endMs = program.endMs,
+                description = program.overview
             )
         }
     }
@@ -228,7 +249,7 @@ class LiveTvRepository @Inject constructor(
      * channels. Ids are de-duplicated across pages, so the guide's keys stay unique. A failed
      * first page is an error; a failed later page keeps what already loaded.
      */
-    private suspend fun addonChannels(source: LiveTvSource.AddonCatalog): List<LiveTvChannel> {
+    private suspend fun addonChannels(source: LiveTvSource.AddonCatalog, genre: String?): List<LiveTvChannel> {
         val addon = source.addon
         val catalog = source.catalog
         val supportsSkip = catalog.extra.any { it.name.equals("skip", ignoreCase = true) }
@@ -246,6 +267,7 @@ class LiveTvRepository @Inject constructor(
                 type = catalog.apiType,
                 skip = skip,
                 skipStep = pageSize,
+                extraArgs = if (genre != null) mapOf(GENRE_EXTRA to genre) else emptyMap(),
                 supportsSkip = supportsSkip
             ).first { it !is NetworkResult.Loading }
             val row = when (result) {
@@ -286,10 +308,13 @@ class LiveTvRepository @Inject constructor(
         internal const val MAX_ADDON_CHANNELS = 2_000
         private const val SERVER_PROBE_TIMEOUT_MS = 8_000L
         private const val RECORDINGS_LIMIT = 30
+        /** The Stremio extra live addons filter channels by (#751). */
+        const val GENRE_EXTRA = "genre"
 
         /**
          * Catalogs of the Stremio `tv` type that can be browsed: not search-only, and not needing
-         * an extra (a genre, say) the guide has no way to choose.
+         * an extra the guide has no way to choose. A required `genre` with options is fine: the
+         * guide shows the options as filters and starts on the first (#751).
          */
         internal fun liveCatalogs(addons: List<Addon>): List<LiveTvSource.AddonCatalog> =
             addons.enabledAddons().flatMap { addon ->
@@ -297,10 +322,18 @@ class LiveTvRepository @Inject constructor(
                     .filter { catalog ->
                         catalog.apiType.equals(LIVE_TYPE, ignoreCase = true) &&
                             !catalog.isSearchOnlyCatalog() &&
-                            catalog.extraRequired.none { !it.equals("skip", ignoreCase = true) } &&
-                            catalog.extra.none { it.isRequired && !it.name.equals("skip", ignoreCase = true) }
+                            catalog.extraRequired.none { !isChoosableExtra(catalog, it) } &&
+                            catalog.extra.none { it.isRequired && !isChoosableExtra(catalog, it.name) }
                     }
                     .map { LiveTvSource.AddonCatalog(addon, it) }
             }
+
+        /** `skip`, or a `genre` the catalog gives usable (non-blank) options for. */
+        private fun isChoosableExtra(catalog: CatalogDescriptor, name: String): Boolean =
+            name.equals("skip", ignoreCase = true) ||
+                (name.equals(GENRE_EXTRA, ignoreCase = true) &&
+                    catalog.extra.any { extra ->
+                        extra.name.equals(GENRE_EXTRA, ignoreCase = true) && extra.options.orEmpty().any { it.isNotBlank() }
+                    })
     }
 }

@@ -177,13 +177,15 @@ export function Sidebar({
       .getLists(controller.signal)
       // The rail asks for the light summary (no covers), but the cache entry is
       // the Lists page's too: keep the covers it already has rather than
-      // blanking them until that page fetches again.
+      // blanking them until that page fetches again, and its TV badges, which
+      // only come with covers.
       .then((res) =>
         setLists((previous) => {
-          const covers = new Map(previous.map((list) => [list.id, list.covers]));
+          const before = new Map(previous.map((list) => [list.id, list]));
           return res.lists.map((list) => {
-            const kept = covers.get(list.id);
-            return kept?.length ? { ...list, covers: kept } : list;
+            const kept = before.get(list.id);
+            // Fields the summary leaves out (the TV badges) stay as they were.
+            return kept ? { ...kept, ...list, ...(kept.covers?.length && { covers: kept.covers }) } : list;
           });
         })
       )

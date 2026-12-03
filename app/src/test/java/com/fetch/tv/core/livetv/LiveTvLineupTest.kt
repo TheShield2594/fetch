@@ -1,0 +1,67 @@
+package com.fetch.tv.core.livetv
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** What the player zaps through (#751). */
+class LiveTvLineupTest {
+    private val one = LiveTvChannel("s", "a", "tv", "One", number = "101")
+    private val two = LiveTvChannel("s", "b", "tv", "Two", number = "102")
+    private val three = LiveTvChannel("s", "c", "tv", "Three")
+    private val lineup = LiveTvLineup(listOf(one, two, three), currentKey = one.key)
+
+    @After
+    fun tearDown() = LiveTvZapSession.clearForTest()
+
+    @Test
+    fun `channel up and down step through the guide's order and wrap`() {
+        assertEquals(two, lineup.step(1))
+        assertEquals(three, lineup.step(-1))
+        assertEquals(one, lineup.tunedTo(three).step(1))
+    }
+
+    @Test
+    fun `a typed number is the channel's own number, else its place in the list`() {
+        assertEquals(two, lineup.byNumber("102"))
+        assertEquals(two, lineup.byNumber("0102"))
+        assertEquals(three, lineup.byNumber("3"))
+        assertNull(lineup.byNumber("9"))
+        assertEquals("3", lineup.numberOf(three))
+        assertEquals("101", lineup.numberOf(one))
+    }
+
+    @Test
+    fun `channel 0 is found by typing 0`() {
+        val zero = LiveTvChannel("s", "z", "tv", "Zero", number = "00")
+        val withZero = LiveTvLineup(listOf(zero, one), currentKey = one.key)
+        assertEquals(zero, withZero.byNumber("0"))
+        assertEquals(zero, withZero.byNumber("000"))
+    }
+
+    @Test
+    fun `last channel is the one tuned before`() {
+        val tuned = lineup.tunedTo(two)
+        assertEquals(one, tuned.previous)
+        assertEquals(two, tuned.tunedTo(two).current)
+        assertEquals(one, tuned.tunedTo(two).previous)
+    }
+
+    @Test
+    fun `now and next come from the guide handed over`() {
+        val now = LiveTvProgram(one.key, "Now", 0L, 100L)
+        val next = LiveTvProgram(one.key, "Next", 100L, 200L)
+        val withGuide = lineup.copy(programs = mapOf(one.key to listOf(next, now)))
+        assertEquals(now to next, withGuide.nowAndNext(one, 50L))
+    }
+
+    @Test
+    fun `the session zaps only for the channel it tuned`() {
+        LiveTvZapSession.start(listOf(one, two), one, emptyMap())
+        assertEquals(one, LiveTvZapSession.lineupFor("a")?.current)
+        assertNull(LiveTvZapSession.lineupFor("z"))
+        LiveTvZapSession.tuned(two)
+        assertEquals(one, LiveTvZapSession.lineupFor("b")?.previous)
+    }
+}

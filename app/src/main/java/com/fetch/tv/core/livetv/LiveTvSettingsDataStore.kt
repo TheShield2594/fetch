@@ -3,11 +3,13 @@ package com.fetch.tv.core.livetv
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.data.local.ProfileDataStoreFactory
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.MapSerializer
@@ -22,7 +24,8 @@ import javax.inject.Singleton
  * a Live TV source (an addon with a `tv` catalog, or a media server with channels), so a profile
  * that turns it on with neither still sees nothing.
  *
- * Also the XMLTV guide address set for each live-TV addon (#684), by the addon's base URL.
+ * Also the XMLTV guide address set for each live-TV addon (#684), by the addon's base URL, and
+ * the profile's favourite channels and last genre filter per source (#751).
  */
 @Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,6 +54,30 @@ class LiveTvSettingsDataStore @Inject constructor(
     suspend fun setXmltvUrl(addonBaseUrl: String, url: String?) {
         factory.get(profileManager.activeProfileId.value, FEATURE).edit { prefs ->
             prefs[xmltvKey] = encodeUrls(withXmltvUrl(decodeUrls(prefs[xmltvKey]), addonBaseUrl, url))
+        }
+    }
+
+    private val favouritesKey = stringSetPreferencesKey("live_tv_favourites")
+
+    /** This profile's favourite channels (#751), by [com.fetch.tv.core.livetv.LiveTvChannel.key]. */
+    val favourites: Flow<Set<String>> = preferences.map { it[favouritesKey].orEmpty() }
+
+    /** Adds [channelKey] to the favourites, or takes it out, from what is stored when this runs. */
+    suspend fun toggleFavourite(channelKey: String) {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit { prefs ->
+            val current = prefs[favouritesKey].orEmpty()
+            prefs[favouritesKey] = if (channelKey in current) current - channelKey else current + channelKey
+        }
+    }
+
+    private fun genreKey(sourceKey: String) = stringPreferencesKey("live_tv_genre:$sourceKey")
+
+    /** The genre filter last picked for [sourceKey] (#751); null for All, or none picked yet. */
+    suspend fun genre(sourceKey: String): String? = preferences.first()[genreKey(sourceKey)]?.takeIf { it.isNotBlank() }
+
+    suspend fun setGenre(sourceKey: String, genre: String?) {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit { prefs ->
+            if (genre.isNullOrBlank()) prefs.remove(genreKey(sourceKey)) else prefs[genreKey(sourceKey)] = genre
         }
     }
 

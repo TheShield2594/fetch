@@ -17,4 +17,17 @@
     <string name="live_tv_xmltv_not_set">Not set</string>
     <string name="live_tv_xmltv_dialog_subtitle">For %1$s. Paste the XMLTV address your IPTV provider gives (often ending in .xml or .xml.gz). Leave it empty to use only what the addon provides.</string>
     <string name="live_tv_xmltv_invalid">Enter an http:// or https:// address.</string>
+    <!-- Guide filters, favourites and programme details (#751, #684). -->
+    <string name="live_tv_genre_all">All</string>
+    <string name="live_tv_favourites">Favourites</string>
+    <string name="live_tv_genre_widened">Nothing in %1$s right now, so every channel is shown.</string>
+    <string name="live_tv_no_favourites">No favourites yet. Hold OK on a channel to add it.</string>
+    <string name="live_tv_favourite">Favourite</string>
+    <string name="live_tv_program_time">%1$s–%2$s</string>
+    <string name="live_tv_watch_channel">Watch %1$s now</string>
+    <string name="live_tv_later_hint">This hasn’t started yet. The channel plays what’s on now.</string>
+    <!-- The channel banner in the player (#751). -->
+    <string name="live_tv_banner_next">Next: %1$s</string>
+    <string name="live_tv_banner_entry">Channel %1$s</string>
+    <string name="live_tv_banner_no_channel">No channel %1$s</string>
 </resources>

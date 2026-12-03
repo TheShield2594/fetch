@@ -12,7 +12,8 @@
     "./pin": "./dist/pin.js",
     "./public-url": "./dist/public-url.js",
     "./tv-settings": "./dist/tv-settings.js",
-    "./stream-badges": "./dist/stream-badges.js"
+    "./stream-badges": "./dist/stream-badges.js",
+    "./auto-play-pattern": "./dist/auto-play-pattern.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

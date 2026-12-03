@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateCollections } from "./collections.js";
+import { listIdsOnHome, validateCollections } from "./collections.js";
 
 const LIST_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -82,5 +82,26 @@ describe("validateCollections", () => {
     const result = validateCollections(input);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(message);
+  });
+});
+
+describe("listIdsOnHome", () => {
+  it("names every website list a folder is filled from, whatever the provider's case", () => {
+    const other = "22222222-2222-4222-8222-222222222222";
+    const ids = listIdsOnHome([
+      tvCollection,
+      { id: "c2", title: "B", folders: [{ id: "f", title: "F", sources: [{ provider: "FETCH", listId: other }] }] },
+    ]);
+    expect([...ids].sort()).toEqual([LIST_ID, other]);
+  });
+
+  it("ignores TV lists, other sources and anything malformed", () => {
+    const ids = listIdsOnHome([
+      null,
+      { id: "c", title: "A", folders: "nope" },
+      { id: "c", title: "A", folders: [{ id: "f", title: "F", sources: [{ provider: "local", listId: "tv" }, { listId: LIST_ID }, 3] }] },
+    ]);
+    expect(ids.size).toBe(0);
+    expect(listIdsOnHome(undefined).size).toBe(0);
   });
 });

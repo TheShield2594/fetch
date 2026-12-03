@@ -67,6 +67,8 @@ internal class PlaybackAttemptState(val streamUrl: String?) {
     var hasRetriedAfter416: Boolean = false
     var hasRetriedAfterUnexpectedNpe: Boolean = false
     var hasRetriedAfterMediaPeriodHolderCrash: Boolean = false
+    /** Jumps back to the live edge in a row; cleared once playback has been steady (#752). */
+    var behindLiveWindowRecoveries: Int = 0
 }
 
 /** A scope for work that belongs to [item] alone; it ends when the item is replaced. */

@@ -5,4 +5,16 @@
     <string name="live_tv_xmltv_not_set">未設定</string>
     <string name="live_tv_xmltv_dialog_subtitle">%1$s用。IPTVプロバイダーが提供するXMLTVのアドレスを貼り付けてください (多くは .xml または .xml.gz で終わります)。アドオンの情報だけを使う場合は空欄のままにします。</string>
     <string name="live_tv_xmltv_invalid">http:// または https:// のアドレスを入力してください。</string>
+    <!-- Guide filters, favourites, programme details and the channel banner (#751, #684). -->
+    <string name="live_tv_genre_all">すべて</string>
+    <string name="live_tv_favourites">お気に入り</string>
+    <string name="live_tv_genre_widened">現在 %1$s の番組はないため、すべてのチャンネルを表示しています。</string>
+    <string name="live_tv_no_favourites">お気に入りはまだありません。チャンネルで OK を長押しすると追加できます。</string>
+    <string name="live_tv_favourite">お気に入り</string>
+    <string name="live_tv_program_time">%1$s～%2$s</string>
+    <string name="live_tv_watch_channel">%1$s を今すぐ見る</string>
+    <string name="live_tv_later_hint">この番組はまだ始まっていません。チャンネルでは現在放送中の番組が流れます。</string>
+    <string name="live_tv_banner_next">次: %1$s</string>
+    <string name="live_tv_banner_entry">チャンネル %1$s</string>
+    <string name="live_tv_banner_no_channel">チャンネル %1$s はありません</string>
 </resources>

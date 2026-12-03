@@ -3,6 +3,7 @@ import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
   EXPERIENCE_FEATURE,
+  PLAYER_FEATURE,
   STREAM_BADGE_FEATURE,
   TV_SETTING_GROUPS,
   argbAlpha,
@@ -27,11 +28,39 @@ import { SelectField } from "../SelectField";
 import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
 import { DraftNumberInput, PendingDraftsContext } from "./DraftNumberInput";
 import { ConflictNotice } from "./ConflictNotice";
-import { mergeTvSettings } from "./merge";
+import { mergeTvSettings, sameValue } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 import { RankingRulesEditor } from "./RankingRulesEditor";
 import { StreamBadgesEditor } from "./StreamBadgesEditor";
+import { AutoPlayPatternEditor } from "./AutoPlayPatternEditor";
+import { compileAutoPlayPattern } from "@fetch/shared/auto-play-pattern";
+
+const AUTO_PLAY_PATTERN_KEY = "stream_auto_play_regex";
+
+/**
+ * Why the document can't be saved as it is, or null: "Regex match" auto-play with a pattern the
+ * TV can't run (blank, or syntax its RE2 lacks) would auto-play nothing, with no error on the TV (#1024).
+ */
+const AUTO_PLAY_PATTERN_BLOCK_MESSAGE = "Fix the auto-play pattern first: it doesn't meet the website's rules for patterns.";
+
+const autoPlayPatternInvalid = (document: TvSettingsDocument): boolean => {
+  if (readTvValue(document, PLAYER_FEATURE, "stream_auto_play_mode") !== "REGEX_MATCH") return false;
+  const pattern = readTvValue(document, PLAYER_FEATURE, AUTO_PLAY_PATTERN_KEY);
+  return !compileAutoPlayPattern(typeof pattern === "string" ? pattern : "").ok;
+};
+
+/**
+ * True when these edits would save an auto-play pattern the TV can't run. A pattern that was
+ * already saved that way (`base`) doesn't hold up edits elsewhere; only changing the mode or the
+ * pattern to an unusable one does.
+ */
+export const autoPlayPatternBlocksSave = (document: TvSettingsDocument, base?: TvSettingsDocument): boolean => {
+  if (!autoPlayPatternInvalid(document)) return false;
+  if (!base) return true;
+  const same = (key: string) => sameValue(readTvValue(document, PLAYER_FEATURE, key), readTvValue(base, PLAYER_FEATURE, key));
+  return !(same("stream_auto_play_mode") && same(AUTO_PLAY_PATTERN_KEY));
+};
 
 const groupHeading = "text-xs font-semibold";
 const switchRow =
@@ -193,6 +222,16 @@ function FieldControl({
       );
     }
     case "text":
+      if (field.key === AUTO_PLAY_PATTERN_KEY) {
+        return (
+          <AutoPlayPatternEditor
+            label={field.label}
+            value={value as string}
+            placeholder={field.placeholder}
+            onChange={(next) => onChange(next)}
+          />
+        );
+      }
       return (
         <div className="sm:col-span-2">
           <label htmlFor={id} className={labelClass} style={labelStyle}>
@@ -272,6 +311,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
 
   const {
     doc: document,
+    base,
     version,
     loadedAt,
     edits,
@@ -302,7 +342,10 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     merge: mergeTvSettings,
     loadErrorMessage: "Couldn't load the TV's settings.",
     saveErrorMessage: "Couldn't save the TV's settings.",
+    // A merge with another device's save can combine two valid edits into a pattern the TV can't run.
+    refuse: (doc, saved) => (autoPlayPatternBlocksSave(doc, saved) ? AUTO_PLAY_PATTERN_BLOCK_MESSAGE : null),
   });
+  const patternBlocksSave = autoPlayPatternBlocksSave(document, base);
   /** Null until the person picks: then it follows the TV's mode. */
   const [showAdvancedChoice, setShowAdvancedChoice] = useState<boolean | null>(null);
   // Numbers typed but not yet applied (they apply on blur or Enter) count as unsaved.
@@ -462,7 +505,12 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
         className={`flex flex-wrap items-center gap-2 ${dirty ? "sticky bottom-3 z-10 rounded-2xl border p-3 shadow-e1" : ""}`}
         style={dirty ? { borderColor: "var(--border-strong)", background: "var(--surface-strong)" } : undefined}
       >
-        <button type="button" onClick={() => void save()} disabled={saving || !dirty} className="btn-primary disabled:opacity-50">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving || !dirty || patternBlocksSave}
+          className="btn-primary disabled:opacity-50"
+        >
           {saving ? <DotSpinner size={16} /> : <Check size={16} />} Save settings
         </button>
         {dirty && (
@@ -470,6 +518,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
             <RotateCcw size={16} /> Discard changes
           </button>
         )}
+        {dirty && patternBlocksSave && <span className="text-xs text-danger">{AUTO_PLAY_PATTERN_BLOCK_MESSAGE}</span>}
         <span aria-live="polite" className="text-xs text-success">
           {saved && !dirty ? "Saved. The TV picks this up within a minute while this profile is open in Fetch." : ""}
         </span>

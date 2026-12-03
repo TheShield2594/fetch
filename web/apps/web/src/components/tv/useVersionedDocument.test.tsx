@@ -8,7 +8,11 @@ type Doc = Record<string, unknown>;
 
 const conflictError = () => new ApiError("changed", 412, "version_conflict");
 
-function setup(load: () => Promise<VersionedDocument<Doc>>, save: (doc: Doc, version: number) => Promise<VersionedDocument<Doc>>) {
+function setup(
+  load: () => Promise<VersionedDocument<Doc>>,
+  save: (doc: Doc, version: number) => Promise<VersionedDocument<Doc>>,
+  refuse?: (doc: Doc, base: Doc) => string | null
+) {
   const onSaved = vi.fn();
   const hook = renderHook(() =>
     useVersionedDocument<Doc>({
@@ -20,6 +24,7 @@ function setup(load: () => Promise<VersionedDocument<Doc>>, save: (doc: Doc, ver
       loadErrorMessage: "load failed",
       saveErrorMessage: "save failed",
       onSaved,
+      refuse,
     })
   );
   return { ...hook, onSaved };
@@ -236,6 +241,25 @@ describe("useVersionedDocument", () => {
     expect(save.mock.calls[1]).toEqual([{ a: 2, b: 3, tv: true }, 2]);
     expect(result.current.doc).toEqual({ a: 2, b: 3, tv: true });
     expect(result.current.dirty).toBe(false);
+  });
+
+  it("doesn't send a merge the form would refuse, and keeps it on screen", async () => {
+    // This device turns the mode on; another blanked the pattern meanwhile. Each is fine alone.
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce({ doc: { mode: "best", pattern: "1080p" }, version: 1 })
+      .mockResolvedValueOnce({ doc: { mode: "best", pattern: "" }, version: 2 });
+    const save = vi.fn().mockRejectedValueOnce(conflictError());
+    const refuse = (doc: Doc) => (doc.mode === "regex" && doc.pattern === "" ? "Fix the pattern first." : null);
+    const { result } = setup(load, save, refuse);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.change((d) => ({ ...d, mode: "regex" })));
+    await act(() => result.current.save());
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(result.current.saveError).toBe("Fix the pattern first.");
+    expect(result.current.doc).toEqual({ mode: "regex", pattern: "" });
+    expect(result.current.dirty).toBe(true);
   });
 
   it("shows any other failure as it is", async () => {

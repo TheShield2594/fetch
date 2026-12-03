@@ -33,7 +33,11 @@ class LiveTvViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val store = ViewModelStore()
         try {
-            val viewModel = LiveTvViewModel(repository)
+            val settings = mockk<com.fetch.tv.core.livetv.LiveTvSettingsDataStore>(relaxed = true) {
+                every { favourites } returns kotlinx.coroutines.flow.flowOf(emptySet())
+                coEvery { genre(any()) } returns null
+            }
+            val viewModel = LiveTvViewModel(repository, settings)
             store.put("live", viewModel)
             runCurrent()
             block(viewModel)
@@ -87,6 +91,39 @@ class LiveTvViewModelTest {
             // The server's channels (their now-playing line) are asked for again too.
             coVerify(exactly = 2) { repository.channels(source) }
             assertFalse(viewModel.state.value.loadingChannels)
+        }
+    }
+
+    @Test
+    fun `a genre that comes back empty shows every channel without changing the pick`() = runTest {
+        val addon = com.fetch.tv.domain.model.Addon(
+            id = "iptv", name = "IPTV", version = "1", description = null, logo = null,
+            baseUrl = "https://iptv.example",
+            catalogs = listOf(
+                com.fetch.tv.domain.model.CatalogDescriptor(
+                    type = com.fetch.tv.domain.model.ContentType.fromString("tv"), rawType = "tv", id = "live", name = "Live",
+                    extra = listOf(com.fetch.tv.domain.model.CatalogExtra("genre", options = listOf("News", "Sports")))
+                )
+            ),
+            types = emptyList(), resources = emptyList()
+        )
+        val addonSource = LiveTvSource.AddonCatalog(addon, addon.catalogs.first())
+        val addonChannel = LiveTvChannel(addonSource.key, "iptv:1", "tv", "One")
+        val repository = mockk<LiveTvRepository>(relaxed = true) {
+            every { serverSources } returns MutableStateFlow(emptySet())
+            coEvery { sources() } returns listOf(addonSource)
+            coEvery { channels(addonSource, null) } returns listOf(addonChannel)
+            coEvery { channels(addonSource, "Sports") } returns emptyList()
+            coEvery { recordings() } returns emptyList()
+        }
+        withViewModel(repository) { viewModel ->
+            assertEquals(listOf("News", "Sports"), viewModel.state.value.genres)
+            assertEquals(null, viewModel.state.value.selectedGenre)
+            viewModel.selectGenre("Sports")
+            runCurrent()
+            assertEquals("Sports", viewModel.state.value.selectedGenre)
+            assertTrue(viewModel.state.value.genreWidened)
+            assertEquals(listOf(addonChannel), viewModel.state.value.channels)
         }
     }
 }

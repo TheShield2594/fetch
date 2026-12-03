@@ -87,6 +87,10 @@ export type CatalogList = {
   link?: ListLink | null;
   /** The API path of this list's read-only link while it is shared; null or absent otherwise. */
   sharePath?: string | null;
+  /** A Home folder on the TV is filled from this list. Only on the lists index's response (with covers). */
+  onTvHome?: boolean;
+  /** This list is one of the profile's Stremio catalogs. Only on the lists index's response (with covers). */
+  stremioCatalog?: boolean;
 };
 
 /** What deleting a list takes with it beyond its titles (`GET /lists/:id/uses`). */

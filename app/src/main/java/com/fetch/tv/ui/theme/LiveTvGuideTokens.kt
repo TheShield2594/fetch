@@ -15,6 +15,9 @@ object LiveTvGuideTokens {
     val channelLogoWidth: Dp = 56.dp
     val channelLogoHeight: Dp = 40.dp
     val nowMarkerWidth: Dp = 2.dp
+    val favouriteIconSize: Dp = 18.dp
+    /** The widest the channel banner in the player gets (#751). */
+    val channelBannerMaxWidth: Dp = 720.dp
     /** The gap between two programmes on a row. */
     val programGap: Dp = 2.dp
     val recordingWidth: Dp = 280.dp

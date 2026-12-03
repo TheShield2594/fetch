@@ -94,7 +94,11 @@ class LiveTvGuidePagingTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val store = ViewModelStore()
         try {
-            val viewModel = LiveTvViewModel(repository)
+            val settings = mockk<com.fetch.tv.core.livetv.LiveTvSettingsDataStore>(relaxed = true) {
+                every { favourites } returns kotlinx.coroutines.flow.flowOf(emptySet())
+                coEvery { genre(any()) } returns null
+            }
+            val viewModel = LiveTvViewModel(repository, settings)
             store.put("live", viewModel)
             runCurrent()
             block(viewModel)

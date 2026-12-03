@@ -341,6 +341,7 @@ export function AiSettings() {
       setModel(PROVIDERS[0].model);
       setMaxTokens(DEFAULT_MAX_TOKENS);
       setAdvancedJson("");
+      setAdvancedBaseline("");
       setStored(EMPTY_FORM);
       setLastGeneratedAt(null);
       setTestStatus(null);

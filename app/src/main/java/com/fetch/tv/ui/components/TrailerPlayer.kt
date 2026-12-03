@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,6 +36,7 @@ import com.fetch.tv.core.player.LetterboxDetector
 import com.fetch.tv.core.player.LetterboxSampler
 import com.fetch.tv.core.player.LetterboxTracker
 import com.fetch.tv.core.player.LocalTrailerPlayerPool
+import com.fetch.tv.core.player.TrailerSound
 import com.fetch.tv.data.trailer.YoutubeChunkedDataSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -177,20 +179,26 @@ fun TrailerPlayer(
         return if (resumeAt > 0L) resumeAt else currentStartPositionMs
     }
 
-    // Configure player settings when acquired
-    LaunchedEffect(trailerPlayer, muted, cropToFill) {
+    // The sound key flips the caller's mute for the rest of the session (#747); null until pressed.
+    val soundOverride by (resolvedPool?.soundOn ?: NO_SOUND_OVERRIDE).collectAsState()
+    val effectiveMuted = TrailerSound.isMuted(callerMuted = muted, soundOn = soundOverride)
+
+    // Volume and scaling apply to the playing trailer in place. Mute is not a key of the load
+    // effect below: changing it there re-ran setMediaSource + prepare and restarted the trailer.
+    LaunchedEffect(trailerPlayer, effectiveMuted, cropToFill) {
         val player = trailerPlayer ?: return@LaunchedEffect
         if (ownedByOther(player)) return@LaunchedEffect
-        player.volume = if (muted) 0f else 1f
+        player.volume = if (effectiveMuted) 0f else 1f
         applyScaling(player)
     }
 
-    LaunchedEffect(isPlaying, trailerUrl, trailerAudioUrl, muted, trailerPlayer) {
+    val currentEffectiveMuted by rememberUpdatedState(effectiveMuted)
+    LaunchedEffect(isPlaying, trailerUrl, trailerAudioUrl, trailerPlayer) {
         val player = trailerPlayer ?: return@LaunchedEffect
         if (isPlaying && trailerUrl != null) {
             // Playing takes the shared player over, with this caller's settings.
             resolvedPool?.claim(player, ownerToken)
-            player.volume = if (muted) 0f else 1f
+            player.volume = if (currentEffectiveMuted) 0f else 1f
             applyScaling(player)
             player.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 4f))
             // The lifecycle observer below may already have loaded this link on resume (from
@@ -266,9 +274,11 @@ fun TrailerPlayer(
         if (seekRequestToken == appliedSeek.token) return@LaunchedEffect
         appliedSeek.token = seekRequestToken
         if (ownedByOther(player)) return@LaunchedEffect
-        val duration = player.duration.takeIf { it > 0 } ?: 0L
-        val current = player.currentPosition
-        val target = (current + seekDeltaMs).coerceIn(0L, duration.coerceAtLeast(0L))
+        // Before the duration is known (C.TIME_UNSET) only the floor applies: clamping to an
+        // unknown end of 0 sent every seek back to the start (#747).
+        val duration = player.duration.takeIf { it > 0 }
+        val current = player.currentPosition.coerceAtLeast(0L)
+        val target = (current + seekDeltaMs).coerceAtLeast(0L).let { if (duration != null) it.coerceAtMost(duration) else it }
         player.seekTo(target)
     }
 
@@ -431,3 +441,5 @@ private class BackgroundedPosition {
     var url: String? = null
     var positionMs: Long = 0L
 }
+
+private val NO_SOUND_OVERRIDE = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)

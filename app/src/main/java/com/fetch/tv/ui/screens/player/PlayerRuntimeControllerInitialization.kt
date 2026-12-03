@@ -1834,6 +1834,10 @@ private fun PlayerRuntimeController.exoPlayerListener(
                     return
                 }
 
+                if (tryRecoverBehindLiveWindow(error)) {
+                    return
+                }
+
                 // The network dropped: wait for it and reopen here, instead of burning the retries
                 // and moving to the next source over a stream that is fine (#934).
                 if (holdPlaybackErrorForNetwork(

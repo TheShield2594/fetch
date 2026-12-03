@@ -233,6 +233,28 @@ describe("lists routes", () => {
       expect(res.statusCode).toBe(200);
       expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
       expect(res.json().lists).toEqual([expect.objectContaining({ name: "Weekend", itemCount: 5, covers: [] })]);
+      // Nor where the lists show on the TV: only the index's badges want it.
+      expect(prismaMock.profileCollections.findUnique).not.toHaveBeenCalled();
+      expect(prismaMock.kV.findUnique).not.toHaveBeenCalled();
+      expect(res.json().lists[0]).not.toHaveProperty("onTvHome");
+    });
+
+    it("says which lists are a Home folder on the TV and which are Stremio catalogs", async () => {
+      const custom = (id: string, name: string) => ({ ...listRow({ id, name, kind: "custom" }), _count: { items: 1 } });
+      prismaMock.list.findMany.mockResolvedValue([custom(LIST_ID, "Weekend"), custom(OTHER_LIST_ID, "Horror")]);
+      prismaMock.profileCollections.findUnique.mockResolvedValue({
+        collections: [{ id: "c", title: "Weekend", folders: [{ id: "f", title: "Weekend", sources: [{ provider: "fetch", listId: LIST_ID }] }] }],
+      });
+      prismaMock.kV.findUnique.mockResolvedValue({ value: JSON.stringify({ enabledCatalogs: [`list:${OTHER_LIST_ID}`] }) });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/lists" });
+
+      expect(prismaMock.profileCollections.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { profileId: PROFILE_ID } }));
+      expect(res.json().lists).toEqual([
+        expect.objectContaining({ id: LIST_ID, onTvHome: true, stremioCatalog: false }),
+        expect.objectContaining({ id: OTHER_LIST_ID, onTvHome: false, stremioCatalog: true }),
+      ]);
     });
 
     it("refuses an unknown fields value", async () => {

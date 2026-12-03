@@ -867,6 +867,28 @@ private fun PlaybackNavHost(
             }
 
             PlayerScreen(
+                // Channel Up/Down, a number or Last in the player (#751): the next channel gets its
+                // own stream search in place of this one, so Back still returns to the guide.
+                onZapChannel = { channel ->
+                    // Auto-play has usually removed the Stream entry already; then pop this Player,
+                    // so zapping never stacks players under the guide.
+                    val hasStream = runCatching { navController.getBackStackEntry(Screen.Stream.route) }.isSuccess
+                    val popTo = if (hasStream) Screen.Stream.route else Screen.Player.route
+                    navController.navigate(
+                        Screen.Stream.createRoute(
+                            videoId = channel.videoId,
+                            contentType = channel.type,
+                            title = channel.name,
+                            poster = channel.logo,
+                            logo = channel.logo,
+                            contentId = channel.videoId,
+                            contentName = channel.name,
+                            profileId = backStackEntry.arguments?.getString("profileId")?.toIntOrNull()
+                        )
+                    ) {
+                        popUpTo(popTo) { inclusive = true }
+                    }
+                },
                 // The stream URL lives in PlaybackRequests, which does not survive the process. A
                 // player restored after the system killed the app has no stream: resolve it again
                 // from the Stream screen (reuse-last-link, auto-play rules or the source list), which

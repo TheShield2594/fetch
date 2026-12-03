@@ -231,7 +231,9 @@ fun PlayerScreen(
     onPlayQueueItem: (com.fetch.tv.data.local.QueueItem) -> Unit = {},
     // Called instead of playing when the stream is gone after a process restore; the route is
     // the Stream screen for the episode that was playing, or null when that isn't known.
-    onStreamUnavailable: (restoreStreamRoute: String?) -> Unit = { onBackPress(null, null, null, false, false) }
+    onStreamUnavailable: (restoreStreamRoute: String?) -> Unit = { onBackPress(null, null, null, false, false) },
+    /** Tunes another channel of the guide's lineup (#751); the caller opens its stream. */
+    onZapChannel: (com.fetch.tv.core.livetv.LiveTvChannel) -> Unit = {}
 ) {
     if (viewModel.isStreamMissing) {
         LaunchedEffect(Unit) { onStreamUnavailable(viewModel.restoreStreamRoute) }
@@ -784,6 +786,13 @@ fun PlayerScreen(
 
     val transparentLetterbox = uiState.transparentLetterbox &&
         uiState.internalPlayerEngine != InternalPlayerEngine.MPV_PLAYER
+    // The guide's channels, while one of them is playing (#751): Channel Up/Down, numbers and Last zap.
+    val zapLineupState by com.fetch.tv.core.livetv.LiveTvZapSession.lineup.collectAsStateWithLifecycle()
+    val zapLineup = zapLineupState?.takeIf { lineup -> lineup.current?.videoId == uiState.currentVideoId }
+    val zapState = remember { LiveChannelZapState() }
+    val zapTo: (com.fetch.tv.core.livetv.LiveTvChannel) -> Unit = { channel -> tuneFromPlayer(channel, onZapChannel) }
+    // A channel just tuned shows its banner, so a zap lands with the channel's name and what's on.
+    LaunchedEffect(zapLineup?.currentKey) { zapLineup?.current?.let(zapState::show) }
     DisposableEffect(transparentLetterbox) {
         if (!transparentLetterbox) {
             return@DisposableEffect onDispose {}
@@ -1043,6 +1052,11 @@ fun PlayerScreen(
                     val firstPress = keyEvent.nativeKeyEvent.repeatCount == 0
                     // Volume and mute belong to the system, even over the pause overlay (#713).
                     if (isSystemVolumeKey(keyCode)) return@onKeyEvent false
+                    if (zapLineup != null &&
+                        handleLiveZapKey(keyCode, keyEvent.nativeKeyEvent.repeatCount, zapLineup, zapState, zapTo)
+                    ) {
+                        return@onKeyEvent true
+                    }
                     if (uiState.showPauseOverlay) {
                         when (keyCode) {
                             KeyEvent.KEYCODE_DPAD_CENTER,
@@ -1730,6 +1744,15 @@ fun PlayerScreen(
             PlayerClockOverlayHost(
                 viewModel = viewModel,
                 playbackSpeed = uiState.playbackSpeed
+            )
+        }
+
+        zapLineup?.let { lineup ->
+            LiveChannelBanner(
+                lineup = lineup,
+                state = zapState,
+                onZap = zapTo,
+                modifier = Modifier.align(Alignment.BottomStart)
             )
         }
 

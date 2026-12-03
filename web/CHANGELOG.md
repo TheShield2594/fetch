@@ -18,6 +18,12 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Trakt notices a finished sign-in.** After Connect, the panel checks every few seconds until the account shows up, with a Check again button (each Connect starts asking afresh). "Token expired" now means Trakt refused the sign-in, which the status now reports, rather than a stored expiry date that the next request renews; the panel then offers Reconnect in place of Sync ([#1156](https://github.com/TheShield2594/fetch/issues/1156)).
 - **TV settings checked against the TV.** The keys, types, ranking defaults and enum values the website edits are now checked against a schema the TV app generates from its own code, so a key renamed on one side fails the build instead of quietly doing nothing. ([#1049](https://github.com/TheShield2594/fetch/issues/1049)).
 
+- **TV ranking resolutions show what is stored.** A resolution the website doesn't know (set on a newer TV) is shown as it is in "Aim for", "Never above" and "Never below", rather than as "4K" ([#1033](https://github.com/TheShield2594/fetch/issues/1033)).
+- **Focus follows you to the new page from the More sheet and ⌘K.** Following a row of either now puts keyboard and screen-reader focus on the page it opened once the overlay has gone, instead of back on More or the header's Search button ([#1061](https://github.com/TheShield2594/fetch/issues/1061)).
+- **Calendar and History stay on screen while they refresh.** A revisit, a month paged back to, or the calendar across midnight keeps what was there until the new answer lands; the skeleton is only for a page with nothing to show yet ([#1088](https://github.com/TheShield2594/fetch/issues/1088)).
+- **"Browse … in Search" works for show genres.** From an empty Shelf genre, a show's "Sci-Fi & Fantasy" browses Sci-Fi and "Action & Adventure" browses Action; a genre Search has no list for ("Soap", "Talk") offers no link, and Search ignores one in its address instead of failing with "Unknown genre" ([#1101](https://github.com/TheShield2594/fetch/issues/1101)).
+- **A TV-settings merge asks again about a different badge pack left out under the same name.** Conflicts are now told apart by what they are (a left-out pack by its whole address), not by their label, which hides an address's query ([#1229](https://github.com/TheShield2594/fetch/issues/1229)).
+
 ## [1.9.8] - 2026-12-03
 
 ### Added

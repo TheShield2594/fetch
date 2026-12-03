@@ -128,6 +128,11 @@ export function StatsPage() {
       if (signal?.aborted) return;
       setStats(s);
       setDetailed(d);
+      // Set here as well as by the effect above: the effect runs after the
+      // commit, and a refresh that fails in between — the figures already
+      // painted — would otherwise read "nothing on screen" and swap them for
+      // the full-page error.
+      hasDataRef.current = true;
       setError(null);
       setRefreshError(null);
     } catch (err) {

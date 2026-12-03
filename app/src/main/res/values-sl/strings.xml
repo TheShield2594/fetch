@@ -90,12 +90,12 @@
     <string name="web_import_invalid_json">Neveljaven JSON</string>
 	
 	<!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Še ni dodatkov</string>
-    <string name="home_empty_no_addons_subtitle">Dodatki zagotavljajo filme in serije na zaslonu Domov.</string>
-    <string name="home_empty_no_catalog_addons_title">Še ni dodatkov za katalog</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Zaslon Domov potrebuje dodatek za katalog, da prikaže naslove.</string>
+    <string name="home_empty_no_addons_title">Še ni virov</string>
+    <string name="home_empty_no_addons_subtitle">Viri zagotavljajo filme in serije na zaslonu Domov.</string>
+    <string name="home_empty_no_catalog_addons_title">Še ni virov s katalogi</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Zaslon Domov potrebuje vir s katalogi, da prikaže naslove.</string>
     <string name="home_empty_no_catalogs_title">Ni katalogov za prikaz</string>
-    <string name="home_empty_no_catalogs_subtitle">Vaši dodatki ne ponujajo katalogov za zaslon Domov.</string>
+    <string name="home_empty_no_catalogs_subtitle">Vaši viri ne ponujajo katalogov za zaslon Domov.</string>
     <string name="auth_notice_trakt_logged_out">Odjavljeni ste bili iz storitve Trakt. Znova jo povežite v razdelku Nastavitve &gt; Sledenje.</string>
     <string name="error_generic">Prišlo je do napake</string>
 	<!-- ErrorState -->
@@ -201,7 +201,7 @@
     <string name="detail_marked_episodes_watched">Epizode, označene kot ogledane: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Epizode, označene kot neogledane: %1$d</string>
     <string name="detail_marked_previous_watched">Prejšnje epizode, označene kot ogledane: %1$d</string>
-    <string name="playback_unavailable_message">Nič od tega, kar ste nastavili, ne more predvajati tega naslova. Dodajte ali vklopite dodatek za pretakanje v Nastavitve &gt; Dodatki ali preverite povezavo z medijskim strežnikom.</string>																		
+    <string name="playback_unavailable_message">Nič od tega, kar ste nastavili, ne more predvajati tega naslova. Dodajte ali vklopite vir za pretakanje v Nastavitve &gt; Dodatki ali preverite povezavo z medijskim strežnikom.</string>																		
 	<!-- MetaDetailsScreen -->
     <string name="detail_btn_play">Predvajaj</string>
     <string name="detail_btn_resume">Nadaljuj</string>
@@ -785,8 +785,8 @@
     <string name="profile_pin_overlay_mismatch">Kodi PIN se nista ujemali. Ponovno vnesite novo kodo PIN.</string>
        <string name="profile_pin_overlay_back_hint">Pritisnite nazaj za preklic</string>															
 	<!-- Essential addon setup wizard -->									 
-	<string name="essential_addon_setup_title">Nastavitev dodatkov</string>
-    <string name="essential_addon_setup_subtitle">Za začetek pretočnega predvajanja namestite en dodatek. Pozneje lahko dodate več v razdelku Dodatki.</string>
+	<string name="essential_addon_setup_title">Nastavitev virov</string>
+    <string name="essential_addon_setup_subtitle">Za začetek pretočnega predvajanja dodajte en vir. Pozneje lahko dodate več v razdelku Dodatki.</string>
     <string name="essential_addon_show_qr">Prikaži QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Ni najdenih seznamov Trakt</string>
@@ -841,7 +841,7 @@
     <string name="catalog_order_disable">Onemogoči</string>
     <!-- StreamScreen -->
     <string name="stream_no_streams">Prenosi niso najdeni</string>
-    <string name="stream_no_streams_hint">Poskusite namestiti več dodatkov za iskanje prenosov</string>
+    <string name="stream_no_streams_hint">Poskusite dodati več virov za iskanje prenosov</string>
     <string name="stream_finding_source">Iskanje vira prenosa</string>
                            	<string name="stream_filter_all">All</string>											 
     <!-- PlayerScreen -->
@@ -1205,9 +1205,9 @@
     <string name="error_unknown">Neznana napaka</string>
     <!-- Account errors -->					   
 	<!-- Search errors -->					  
-	<string name="search_error_no_catalogs">V nameščenih dodatkih ni iskalnih katalogov</string>
-	<string name="search_no_catalogs_title">Noben od vaših dodatkov ne omogoča iskanja</string>
-	<string name="search_no_catalogs_subtitle">Namestite dodatek s katalogom za iskanje in poskusite znova.</string>																								 
+	<string name="search_error_no_catalogs">Noben od vaših virov ne omogoča iskanja</string>
+	<string name="search_no_catalogs_title">Noben od vaših virov ne omogoča iskanja</string>
+	<string name="search_no_catalogs_subtitle">Dodajte vir, ki omogoča iskanje, in poskusite znova.</string>																								 
     <string name="search_filter_all">Vse</string>
     <string name="search_filter_movies">Filmi</string>
     <string name="search_filter_series">Serije</string>
@@ -1795,12 +1795,12 @@
     <string name="exclusion_unsupported_dv">Profil DV 5 na tem televizorju ni podprt</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV s HDR10+ na tej napravi prikaže črn zaslon</string>
     <string name="exclusion_unsupported_resolution">višja ločljivost, kot jo prikaže ta televizor</string>
-    <string name="fetching_addons_done">Odzvali so se vsi dodatki (%1$d)</string>
+    <string name="fetching_addons_done">Odzvali so se vsi viri (%1$d)</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Iskanje… odzvanih: %1$d, še išče %2$d dodatek</item>
-        <item quantity="two">Iskanje… odzvanih: %1$d, še iščeta %2$d dodatka</item>
-        <item quantity="few">Iskanje… odzvanih: %1$d, še iščejo %2$d dodatki</item>
-        <item quantity="other">Iskanje… odzvanih: %1$d, še išče %2$d dodatkov</item>
+        <item quantity="one">Iskanje… odzvanih: %1$d, še išče %2$d vir</item>
+        <item quantity="two">Iskanje… odzvanih: %1$d, še iščeta %2$d vira</item>
+        <item quantity="few">Iskanje… odzvanih: %1$d, še iščejo %2$d viri</item>
+        <item quantity="other">Iskanje… odzvanih: %1$d, še išče %2$d virov</item>
     </plurals>
     <string name="fetching_best_so_far">Najboljše doslej</string>
     <string name="fetching_play_now">Predvajaj zdaj</string>
@@ -1972,7 +1972,7 @@
     <string name="home_row_ready_tonight">Pripravljeno za nocoj</string>
     <string name="ready_check_title">V ozadju preverjaj, kaj je pripravljeno</string>
     <string name="ready_check_sub">Prek Wi-Fi ali etherneta vpraša vaše dodatke o največ 6 naslovih iz Nadaljuj z gledanjem in Seznama za ogled, o vsakem največ enkrat na 12 ur, da Domov označi tiste, ki se začnejo takoj.</string>
-    <string name="empty_state_add_addon">Dodaj dodatek</string>
+    <string name="empty_state_add_addon">Dodaj vir</string>
     <string name="source_group_other">Druga kakovost</string>
     <string name="source_group_passed_over">Ni samodejno predvajano</string>
     <string name="source_options_title">Nauči Najboljše ujemanje</string>

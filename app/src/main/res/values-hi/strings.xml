@@ -5,12 +5,12 @@
     <string name="type_unknown">अज्ञात</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">अभी कोई ऐडऑन नहीं</string>
-    <string name="home_empty_no_addons_subtitle">ऐडऑन होम पर फ़िल्में और शो लाते हैं।</string>
-    <string name="home_empty_no_catalog_addons_title">अभी कोई कैटलॉग ऐडऑन नहीं</string>
-    <string name="home_empty_no_catalog_addons_subtitle">टाइटल दिखाने के लिए होम को एक कैटलॉग ऐडऑन चाहिए।</string>
+    <string name="home_empty_no_addons_title">अभी कोई स्रोत नहीं</string>
+    <string name="home_empty_no_addons_subtitle">स्रोत होम पर फ़िल्में और शो लाते हैं।</string>
+    <string name="home_empty_no_catalog_addons_title">अभी कैटलॉग वाला कोई स्रोत नहीं</string>
+    <string name="home_empty_no_catalog_addons_subtitle">टाइटल दिखाने के लिए होम को कैटलॉग वाला एक स्रोत चाहिए।</string>
     <string name="home_empty_no_catalogs_title">दिखाने के लिए कोई कैटलॉग नहीं</string>
-    <string name="home_empty_no_catalogs_subtitle">आपके ऐडऑन होम के लिए कोई कैटलॉग नहीं देते।</string>
+    <string name="home_empty_no_catalogs_subtitle">आपके स्रोत होम के लिए कोई कैटलॉग नहीं देते।</string>
     <string name="error_generic">कुछ गलत हो गया</string>
 
     <!-- ErrorState -->
@@ -119,7 +119,7 @@
     <string name="detail_marked_episodes_watched">देखे हुए मार्क किए गए एपिसोड: %1$d</string>
     <string name="detail_marked_episodes_unwatched">अनदेखे मार्क किए गए एपिसोड: %1$d</string>
     <string name="detail_marked_previous_watched">देखे हुए मार्क किए गए पिछले एपिसोड: %1$d</string>
-    <string name="playback_unavailable_message">आपके सेट किए गए किसी भी स्रोत से यह टाइटल नहीं चल सकता। सेटिंग्स &gt; ऐडऑन में कोई स्ट्रीमिंग ऐडऑन जोड़ें या चालू करें, या अपने मीडिया सर्वर का कनेक्शन जाँचें।</string>
+    <string name="playback_unavailable_message">आपके सेट किए गए किसी भी स्रोत से यह टाइटल नहीं चल सकता। सेटिंग्स &gt; ऐडऑन में कोई स्ट्रीमिंग स्रोत जोड़ें या चालू करें, या अपने मीडिया सर्वर का कनेक्शन जाँचें।</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">चलाएँ</string>
@@ -519,7 +519,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">कोई स्ट्रीम नहीं मिली</string>
-    <string name="stream_no_streams_hint">स्ट्रीम खोजने के लिए और ऐडऑन इंस्टॉल करने की कोशिश करें</string>
+    <string name="stream_no_streams_hint">स्ट्रीम खोजने के लिए और स्रोत जोड़कर देखें</string>
     <string name="stream_finding_source">स्ट्रीम सोर्स खोजा जा रहा है</string>
 
     <!-- PlayerScreen -->
@@ -619,8 +619,8 @@
     <string name="search_voice_mic_permission">वॉइस सर्च के लिए माइक्रोफोन अनुमति आवश्यक है।</string>
     <string name="search_voice_failed">वॉइस पहचान विफल रही। फिर से कोशिश करें।</string>
     <string name="search_voice_unavailable">इस डिवाइस पर वॉइस सर्च उपलब्ध नहीं है।</string>
-    <string name="search_no_catalogs_title">आपका कोई भी ऐडऑन खोज नहीं कर सकता</string>
-    <string name="search_no_catalogs_subtitle">खोज कैटलॉग वाला कोई ऐडऑन इंस्टॉल करें, फिर दोबारा कोशिश करें।</string>
+    <string name="search_no_catalogs_title">आपका कोई भी स्रोत खोज नहीं कर सकता</string>
+    <string name="search_no_catalogs_subtitle">खोज कर सकने वाला कोई स्रोत जोड़ें, फिर दोबारा कोशिश करें।</string>
     <string name="search_filter_all">सभी</string>
     <string name="search_filter_movies">फ़िल्में</string>
     <string name="search_filter_series">सीरीज़</string>
@@ -780,10 +780,10 @@
     <string name="exclusion_unsupported_audio">%1$s के लिए पासथ्रू या ऐसा डिकोडर चाहिए जो इस टीवी में नहीं है</string>
     <string name="exclusion_not_playable">यह प्लेयर इसे नहीं खोल सकता</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">खोज जारी… %1$d ने जवाब दिया, %2$d ऐडऑन अभी भी खोज रहा है</item>
-        <item quantity="other">खोज जारी… %1$d ने जवाब दिया, %2$d ऐडऑन अभी भी खोज रहे हैं</item>
+        <item quantity="one">खोज जारी… %1$d ने जवाब दिया, %2$d स्रोत अभी भी खोज रहा है</item>
+        <item quantity="other">खोज जारी… %1$d ने जवाब दिया, %2$d स्रोत अभी भी खोज रहे हैं</item>
     </plurals>
-    <string name="fetching_addons_done">सभी %1$d ऐडऑन ने जवाब दिया</string>
+    <string name="fetching_addons_done">सभी %1$d स्रोतों ने जवाब दिया</string>
     <plurals name="fetching_starting_in">
         <item quantity="one">%1$d सेकंड में शुरू हो रहा है</item>
         <item quantity="other">%1$d सेकंड में शुरू हो रहा है</item>
@@ -993,7 +993,7 @@
     <string name="home_row_ready_tonight">आज रात के लिए तैयार</string>
     <string name="ready_check_title">पृष्ठभूमि में जाँचें कि क्या तैयार है</string>
     <string name="ready_check_sub">Wi-Fi या Ethernet पर, देखना जारी रखें और वॉचलिस्ट के अधिकतम 6 शीर्षकों के बारे में आपके ऐडऑन से पूछता है, हर एक के लिए 12 घंटे में अधिकतम एक बार, ताकि होम तुरंत शुरू होने वाले शीर्षक चिह्नित कर सके।</string>
-    <string name="empty_state_add_addon">ऐडऑन जोड़ें</string>
+    <string name="empty_state_add_addon">स्रोत जोड़ें</string>
     <string name="source_group_other">अन्य गुणवत्ता</string>
     <string name="source_group_passed_over">ऑटो-प्ले नहीं हुआ</string>
     <string name="source_options_title">बेस्ट मैच को सिखाएं</string>

@@ -441,6 +441,16 @@ export function boardTiles(sections: SettingsSection[], health: Record<string, S
   };
 }
 
+/** The health of the sources the board shows a tile for, and nothing else: what its summary line counts. */
+export function tileHealth(sections: SettingsSection[], health: Record<string, SectionHealth>): Record<string, SectionHealth> {
+  const tiles: Record<string, SectionHealth> = {};
+  for (const section of sections) {
+    const entry = health[section.id];
+    if (section.source && entry) tiles[section.id] = entry;
+  }
+  return tiles;
+}
+
 /** The sections a reader who isn't the admin lands on, in order. */
 const PROFILE_LANDING = ["appearance", "notifications"];
 
@@ -700,7 +710,11 @@ export function SettingsPage() {
   // Empty until the status requests land, and empty again if every one of them
   // failed — in which case saying nothing is right, because the alternative is
   // reporting a health the page could not actually read.
-  const summary = healthSummary(health);
+  //
+  // It counts only what the board has a tile for: Sync status is a section,
+  // not a source, and a key the server's environment holds has no section to
+  // open, so counting either let "N need a look" disagree with the tiles (#1154).
+  const summary = healthSummary(tileHealth(allowed, health));
 
   const search = (
     <div className="relative">

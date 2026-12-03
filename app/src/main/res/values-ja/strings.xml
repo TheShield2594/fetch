@@ -89,12 +89,12 @@
     <string name="web_import_success">{count} 個のフォルダー行をインポートしました。確認して「変更を保存」を押して適用してください。</string>
     <string name="web_import_invalid_json">無効なJSON</string>
 
-    <string name="home_empty_no_addons_title">アドオンがまだありません</string>
-    <string name="home_empty_no_addons_subtitle">ホームの映画や番組はアドオンから提供されます。</string>
-    <string name="home_empty_no_catalog_addons_title">カタログアドオンがまだありません</string>
-    <string name="home_empty_no_catalog_addons_subtitle">ホームに作品を表示するにはカタログアドオンが必要です。</string>
+    <string name="home_empty_no_addons_title">ソースがまだありません</string>
+    <string name="home_empty_no_addons_subtitle">ホームの映画や番組はソースから提供されます。</string>
+    <string name="home_empty_no_catalog_addons_title">カタログのあるソースがまだありません</string>
+    <string name="home_empty_no_catalog_addons_subtitle">ホームに作品を表示するにはカタログのあるソースが必要です。</string>
     <string name="home_empty_no_catalogs_title">表示できるカタログがありません</string>
-    <string name="home_empty_no_catalogs_subtitle">お使いのアドオンにはホーム用のカタログがありません。</string>
+    <string name="home_empty_no_catalogs_subtitle">お使いのソースにはホーム用のカタログがありません。</string>
     <string name="auth_notice_trakt_logged_out">Traktからサインアウトされました。設定 &gt; トラッキングから再接続してください。</string>
     <string name="error_generic">エラーが発生しました</string>
 
@@ -205,7 +205,7 @@
     <string name="detail_marked_episodes_watched">視聴済みにしたエピソード: %1$d</string>
     <string name="detail_marked_episodes_unwatched">未視聴にしたエピソード: %1$d</string>
     <string name="detail_marked_previous_watched">視聴済みにした前のエピソード: %1$d</string>
-    <string name="playback_unavailable_message">設定済みのどのソースでもこのタイトルを再生できません。設定 &gt; アドオンでストリーミングアドオンを追加または有効にするか、メディアサーバーの接続を確認してください。</string>
+    <string name="playback_unavailable_message">設定済みのどのソースでもこのタイトルを再生できません。設定 &gt; アドオンでストリーミングソースを追加または有効にするか、メディアサーバーの接続を確認してください。</string>
 
     <string name="detail_btn_play">再生</string>
     <string name="detail_btn_resume">再開</string>
@@ -859,8 +859,8 @@
 
     
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">アドオンをセットアップ</string>
-    <string name="essential_addon_setup_subtitle">ストリーミングを開始するにはアドオンを1つインストールしてください。後でアドオンから追加できます。</string>
+    <string name="essential_addon_setup_title">ソースをセットアップ</string>
+    <string name="essential_addon_setup_subtitle">ストリーミングを開始するにはソースを1つ追加してください。後でアドオンから追加できます。</string>
     <string name="essential_addon_show_qr">QRを表示</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Traktリストが見つかりません</string>
@@ -921,7 +921,7 @@
 
     
     <string name="stream_no_streams">ストリームが見つかりません</string>
-    <string name="stream_no_streams_hint">より多くのアドオンをインストールしてストリームを見つけてみてください</string>
+    <string name="stream_no_streams_hint">より多くのソースを追加してストリームを見つけてみてください</string>
     <string name="stream_finding_source">ストリームソースを検索中</string>
     <string name="stream_filter_all">すべて</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
@@ -1105,9 +1105,9 @@
     <string name="search_voice_failed">音声認識に失敗しました。もう一度お試しください</string>
     <string name="search_voice_unavailable">このデバイスでは音声検索は利用できません</string>
     <string name="search_no_results_subtitle">別のキーワードで検索してみてください</string>
-    <string name="search_error_no_catalogs">インストール済みアドオンに検索可能なカタログがありません</string>
-    <string name="search_no_catalogs_title">検索できるアドオンがありません</string>
-    <string name="search_no_catalogs_subtitle">検索カタログのあるアドオンをインストールしてから、もう一度お試しください。</string>
+    <string name="search_error_no_catalogs">検索できるソースがありません</string>
+    <string name="search_no_catalogs_title">検索できるソースがありません</string>
+    <string name="search_no_catalogs_subtitle">検索できるソースを追加してから、もう一度お試しください。</string>
     <string name="search_filter_all">すべて</string>
     <string name="search_filter_movies">映画</string>
     <string name="search_filter_series">シリーズ</string>
@@ -2030,9 +2030,9 @@
     <string name="exclusion_unsupported_dv">このテレビはDVプロファイル5に対応していません</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">このデバイスではHDR10+付きDVは黒い画面になります</string>
     <string name="exclusion_unsupported_resolution">このテレビの表示解像度を超えています</string>
-    <string name="fetching_addons_done">%1$d個のアドオンがすべて応答しました</string>
+    <string name="fetching_addons_done">%1$d個のソースがすべて応答しました</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="other">取得中… %1$d個が応答、%2$d個のアドオンが検索中</item>
+        <item quantity="other">取得中… %1$d個が応答、%2$d個のソースが検索中</item>
     </plurals>
     <string name="fetching_best_so_far">現時点のベスト</string>
     <string name="fetching_play_now">今すぐ再生</string>
@@ -2177,7 +2177,7 @@
     <string name="home_row_ready_tonight">今夜すぐ見られる</string>
     <string name="ready_check_title">すぐ見られる作品をバックグラウンドで確認</string>
     <string name="ready_check_sub">Wi-Fi またはイーサネット接続時に、「視聴を続ける」とウォッチリストの最大 6 作品について、各作品 12 時間に 1 回までアドオンに問い合わせ、すぐに再生できる作品をホームに表示します。</string>
-    <string name="empty_state_add_addon">アドオンを追加</string>
+    <string name="empty_state_add_addon">ソースを追加</string>
     <string name="source_group_other">その他の画質</string>
     <string name="source_group_passed_over">自動再生対象外</string>
     <string name="source_options_title">ベストマッチに教える</string>

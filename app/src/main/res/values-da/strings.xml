@@ -89,12 +89,12 @@
     <string name="web_import_success">Importerede {count} mapperække(r). Gennemgå og tryk Gem ændringer for at anvende.</string>
     <string name="web_import_invalid_json">Ugyldig JSON</string>
 
-    <string name="home_empty_no_addons_title">Ingen addons endnu</string>
-    <string name="home_empty_no_addons_subtitle">Addons leverer film og serier på Hjem.</string>
-    <string name="home_empty_no_catalog_addons_title">Ingen katalog-addons endnu</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Hjem skal bruge en katalog-addon for at vise titler.</string>
+    <string name="home_empty_no_addons_title">Ingen kilder endnu</string>
+    <string name="home_empty_no_addons_subtitle">Kilder leverer film og serier på Hjem.</string>
+    <string name="home_empty_no_catalog_addons_title">Ingen kilder med kataloger endnu</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Hjem skal bruge en kilde med kataloger for at vise titler.</string>
     <string name="home_empty_no_catalogs_title">Ingen kataloger at vise</string>
-    <string name="home_empty_no_catalogs_subtitle">Dine addons tilbyder ingen kataloger til Hjem.</string>
+    <string name="home_empty_no_catalogs_subtitle">Dine kilder tilbyder ingen kataloger til Hjem.</string>
     <string name="auth_notice_trakt_logged_out">Du er logget ud af Trakt. Forbind igen under Indstillinger &gt; Sporing.</string>
     <string name="error_generic">Der opstod en fejl</string>
 
@@ -207,7 +207,7 @@
     <string name="detail_marked_episodes_watched">Episoder markeret som set: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Episoder markeret som ikke set: %1$d</string>
     <string name="detail_marked_previous_watched">Tidligere episoder markeret som set: %1$d</string>
-    <string name="playback_unavailable_message">Intet af det, du har sat op, kan afspille denne titel. Tilføj eller slå et streaming-addon til under Indstillinger &gt; Addons, eller tjek forbindelsen til din medieserver.</string>
+    <string name="playback_unavailable_message">Intet af det, du har sat op, kan afspille denne titel. Tilføj eller slå en streamingkilde til under Indstillinger &gt; Addons, eller tjek forbindelsen til din medieserver.</string>
 
     <string name="detail_btn_play">Afspil</string>
     <string name="detail_btn_resume">Genoptag</string>
@@ -861,8 +861,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Opsæt add-ons</string>
-    <string name="essential_addon_setup_subtitle">Installér ét add-on for at begynde at streame. Du kan tilføje flere senere under Addons.</string>
+    <string name="essential_addon_setup_title">Opsæt kilder</string>
+    <string name="essential_addon_setup_subtitle">Tilføj én kilde for at begynde at streame. Du kan tilføje flere senere under Addons.</string>
     <string name="essential_addon_show_qr">Vis QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Ingen Trakt-lister fundet</string>
@@ -923,7 +923,7 @@
 
 
     <string name="stream_no_streams">Ingen streams fundet</string>
-    <string name="stream_no_streams_hint">Prøv at installere flere addons for at finde streams</string>
+    <string name="stream_no_streams_hint">Prøv at tilføje flere kilder for at finde streams</string>
     <string name="stream_finding_source">Finder stream-kilde</string>
     <string name="stream_filter_all">Alle</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
@@ -1107,9 +1107,9 @@
     <string name="search_voice_failed">Stemmegenkendelse mislykkedes. Prøv igen.</string>
     <string name="search_voice_unavailable">Stemmesøgning er ikke tilgængelig på denne enhed.</string>
     <string name="search_no_results_subtitle">Prøv at søge med andre søgeord</string>
-    <string name="search_error_no_catalogs">Ingen søgbare kataloger fundet i installerede addons</string>
-    <string name="search_no_catalogs_title">Ingen af dine addons kan søge</string>
-    <string name="search_no_catalogs_subtitle">Installer en addon med et søgekatalog, og prøv derefter igen.</string>
+    <string name="search_error_no_catalogs">Ingen af dine kilder kan søge</string>
+    <string name="search_no_catalogs_title">Ingen af dine kilder kan søge</string>
+    <string name="search_no_catalogs_subtitle">Tilføj en kilde, der kan søge, og prøv derefter igen.</string>
     <string name="search_filter_all">Alle</string>
     <string name="search_filter_movies">Film</string>
     <string name="search_filter_series">Serier</string>
@@ -2034,10 +2034,10 @@
     <string name="exclusion_unsupported_dv">DV-profil 5 understøttes ikke på dette TV</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV med HDR10+ giver en sort skærm på denne enhed</string>
     <string name="exclusion_unsupported_resolution">højere opløsning end dette TV viser</string>
-    <string name="fetching_addons_done">Alle %1$d addons har svaret</string>
+    <string name="fetching_addons_done">Alle %1$d kilder har svaret</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Henter… %1$d har svaret, %2$d addon søger stadig</item>
-        <item quantity="other">Henter… %1$d har svaret, %2$d addons søger stadig</item>
+        <item quantity="one">Henter… %1$d har svaret, %2$d kilde søger stadig</item>
+        <item quantity="other">Henter… %1$d har svaret, %2$d kilder søger stadig</item>
     </plurals>
     <string name="fetching_best_so_far">Bedste indtil videre</string>
     <string name="fetching_play_now">Afspil nu</string>
@@ -2184,7 +2184,7 @@
     <string name="home_row_ready_tonight">Klar i aften</string>
     <string name="ready_check_title">Tjek i baggrunden, hvad der er klar</string>
     <string name="ready_check_sub">På Wi-Fi eller Ethernet spørger den dine tilføjelser om op til 6 titler fra Fortsæt med at se og din Seerliste, hver højst hver 12. time, så Hjem kan markere dem, der starter med det samme.</string>
-    <string name="empty_state_add_addon">Tilføj en tilføjelse</string>
+    <string name="empty_state_add_addon">Tilføj en kilde</string>
     <string name="source_group_other">Anden kvalitet</string>
     <string name="source_group_passed_over">Afspilles ikke automatisk</string>
     <string name="source_options_title">Lær Bedste match</string>

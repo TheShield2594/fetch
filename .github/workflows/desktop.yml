@@ -18,6 +18,8 @@ on:
       - "app/build.gradle.kts"
       - "app/src/main/res/font/**"
       - "app/src/main/res/values*/strings.xml"
+      # The TV's synced-settings schema, which the desktop's tests check against (#1049).
+      - "web/packages/shared/src/tv-sync-schema.ts"
   pull_request:
     paths:
       - "shared/**"
@@ -31,6 +33,8 @@ on:
       - "app/build.gradle.kts"
       - "app/src/main/res/font/**"
       - "app/src/main/res/values*/strings.xml"
+      # The TV's synced-settings schema, which the desktop's tests check against (#1049).
+      - "web/packages/shared/src/tv-sync-schema.ts"
   workflow_dispatch:
 
 permissions:

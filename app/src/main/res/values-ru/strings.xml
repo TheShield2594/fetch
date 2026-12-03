@@ -55,12 +55,12 @@
     <string name="web_import_tab_url">URL</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Аддонов пока нет</string>
-    <string name="home_empty_no_addons_subtitle">Фильмы и сериалы на главной берутся из аддонов.</string>
-    <string name="home_empty_no_catalog_addons_title">Аддонов каталога пока нет</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Главной нужен аддон каталога, чтобы показывать тайтлы.</string>
+    <string name="home_empty_no_addons_title">Источников пока нет</string>
+    <string name="home_empty_no_addons_subtitle">Фильмы и сериалы на главной берутся из источников.</string>
+    <string name="home_empty_no_catalog_addons_title">Источников с каталогами пока нет</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Главной нужен источник с каталогами, чтобы показывать тайтлы.</string>
     <string name="home_empty_no_catalogs_title">Нет каталогов для показа</string>
-    <string name="home_empty_no_catalogs_subtitle">Ваши аддоны не предлагают каталогов для главной.</string>
+    <string name="home_empty_no_catalogs_subtitle">Ваши источники не предлагают каталогов для главной.</string>
     <string name="auth_notice_trakt_logged_out">Вы вышли из Trakt. Подключите его снова в разделе Настройки &gt; Отслеживание.</string>
     <string name="error_generic">Произошла ошибка</string>
 
@@ -181,7 +181,7 @@
     <string name="detail_marked_episodes_watched">Отмечено эпизодов как просмотренные: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Отмечено эпизодов как непросмотренные: %1$d</string>
     <string name="detail_marked_previous_watched">Предыдущие эпизоды отмечены как просмотренные: %1$d</string>
-    <string name="playback_unavailable_message">Ни один из настроенных источников не может воспроизвести этот контент. Добавьте или включите аддон для стриминга в Настройки &gt; Аддоны или проверьте подключение к медиасерверу.</string>
+    <string name="playback_unavailable_message">Ни один из настроенных источников не может воспроизвести этот контент. Добавьте или включите источник для стриминга в Настройки &gt; Аддоны или проверьте подключение к медиасерверу.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">Смотреть</string>
@@ -754,7 +754,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">Потоки не найдены</string>
-    <string name="stream_no_streams_hint">Попробуйте установить больше аддонов для поиска потоков</string>
+    <string name="stream_no_streams_hint">Попробуйте добавить больше источников для поиска потоков</string>
     <string name="stream_finding_source">Поиск источника потока</string>
 
     <!-- PlayerScreen -->
@@ -1136,9 +1136,9 @@
     <!-- Account errors -->
 
     <!-- Search errors -->
-    <string name="search_error_no_catalogs">В установленных аддонах нет каталогов для поиска</string>
-    <string name="search_no_catalogs_title">Ни один из ваших аддонов не поддерживает поиск</string>
-    <string name="search_no_catalogs_subtitle">Установите аддон с каталогом поиска и попробуйте снова.</string>
+    <string name="search_error_no_catalogs">Ни один из ваших источников не поддерживает поиск</string>
+    <string name="search_no_catalogs_title">Ни один из ваших источников не поддерживает поиск</string>
+    <string name="search_no_catalogs_subtitle">Добавьте источник с поддержкой поиска и попробуйте снова.</string>
     <string name="search_filter_all">Все</string>
     <string name="search_filter_movies">Фильмы</string>
     <string name="search_filter_series">Сериалы</string>
@@ -1578,8 +1578,8 @@
     <string name="profile_background_custom">Свой</string>
     <string name="profile_pin_overlay_delete_verify_heading">Введите PIN для удаления %1$s.</string>
     <string name="profile_pin_overlay_delete_verify_support">Введите текущий PIN перед удалением профиля.</string>
-    <string name="essential_addon_setup_title">Настройте аддоны</string>
-    <string name="essential_addon_setup_subtitle">Установите один аддон для начала стриминга. Позже можно добавить ещё из раздела Аддоны.</string>
+    <string name="essential_addon_setup_title">Настройте источники</string>
+    <string name="essential_addon_setup_subtitle">Добавьте один источник для начала стриминга. Позже можно добавить ещё из раздела Аддоны.</string>
     <string name="essential_addon_show_qr">Показать QR</string>
     <string name="collection_editor_no_trakt_lists_found">Списки Trakt не найдены</string>
     <string name="collection_editor_untitled_folder">Без названия</string>
@@ -2256,12 +2256,12 @@
     <string name="exclusion_unsupported_dv">DV профиль 5 не поддерживается этим телевизором</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV с HDR10+ показывает чёрный экран на этом устройстве</string>
     <string name="exclusion_unsupported_resolution">разрешение выше, чем поддерживает этот телевизор</string>
-    <string name="fetching_addons_done">Ответили все аддоны: %1$d</string>
+    <string name="fetching_addons_done">Ответили все источники: %1$d</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Поиск… ответили: %1$d, ещё ищет %2$d аддон</item>
-        <item quantity="few">Поиск… ответили: %1$d, ещё ищут %2$d аддона</item>
-        <item quantity="many">Поиск… ответили: %1$d, ещё ищут %2$d аддонов</item>
-        <item quantity="other">Поиск… ответили: %1$d, ещё ищут %2$d аддона</item>
+        <item quantity="one">Поиск… ответили: %1$d, ещё ищет %2$d источник</item>
+        <item quantity="few">Поиск… ответили: %1$d, ещё ищут %2$d источника</item>
+        <item quantity="many">Поиск… ответили: %1$d, ещё ищут %2$d источников</item>
+        <item quantity="other">Поиск… ответили: %1$d, ещё ищут %2$d источника</item>
     </plurals>
     <string name="fetching_best_so_far">Лучшее на данный момент</string>
     <string name="fetching_play_now">Воспроизвести сейчас</string>
@@ -2412,7 +2412,7 @@
     <string name="home_row_ready_tonight">Готово на вечер</string>
     <string name="ready_check_title">Проверять в фоне, что готово</string>
     <string name="ready_check_sub">По Wi-Fi или Ethernet спрашивает аддоны о не более чем 6 тайтлах из «Продолжить просмотр» и «Списка для просмотра», о каждом не чаще раза в 12 часов, чтобы главная отмечала те, что запустятся сразу.</string>
-    <string name="empty_state_add_addon">Добавить аддон</string>
+    <string name="empty_state_add_addon">Добавить источник</string>
     <string name="source_group_other">Другое качество</string>
     <string name="source_group_passed_over">Не воспроизводится автоматически</string>
     <string name="source_options_title">Научить «Лучшее совпадение»</string>

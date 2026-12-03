@@ -55,12 +55,12 @@
     <string name="web_import_tab_url">URL</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Još nema addona</string>
-    <string name="home_empty_no_addons_subtitle">Addoni donose filmove i serije na Početnu.</string>
-    <string name="home_empty_no_catalog_addons_title">Još nema addona za katalog</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Početnoj treba addon za katalog da prikaže naslove.</string>
+    <string name="home_empty_no_addons_title">Još nema izvora</string>
+    <string name="home_empty_no_addons_subtitle">Izvori donose filmove i serije na Početnu.</string>
+    <string name="home_empty_no_catalog_addons_title">Još nema izvora s katalozima</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Početnoj treba izvor s katalozima da prikaže naslove.</string>
     <string name="home_empty_no_catalogs_title">Nema kataloga za prikaz</string>
-    <string name="home_empty_no_catalogs_subtitle">Vaši addoni ne nude nijedan katalog za Početnu.</string>
+    <string name="home_empty_no_catalogs_subtitle">Vaši izvori ne nude nijedan katalog za Početnu.</string>
     <string name="auth_notice_trakt_logged_out">Odjavljeni ste sa Trakta. Ponovo ga povežite putem Postavke &gt; Praćenje.</string>
     <string name="error_generic">Došlo je do greške</string>
 
@@ -168,7 +168,7 @@
     <string name="detail_marked_episodes_watched">Epizode označene kao odgledane: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Epizode označene kao neodgledane: %1$d</string>
     <string name="detail_marked_previous_watched">Prethodne epizode označene kao odgledane: %1$d</string>
-    <string name="playback_unavailable_message">Ništa od onoga što je postavljeno ne može reproducirati ovaj naslov. Dodaj ili uključi addon za streamove u Postavke &gt; Addoni ili provjeri vezu s medijskim serverom.</string>
+    <string name="playback_unavailable_message">Ništa od onoga što je postavljeno ne može reproducirati ovaj naslov. Dodaj ili uključi izvor za streamove u Postavke &gt; Addoni ili provjeri vezu s medijskim serverom.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">Pusti</string>
@@ -650,7 +650,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">Streamovi nisu pronađeni</string>
-    <string name="stream_no_streams_hint">Pokušaj instalirati više addona da pronađeš streamove</string>
+    <string name="stream_no_streams_hint">Pokušaj dodati više izvora da pronađeš streamove</string>
     <string name="stream_finding_source">Traženje izvora streama</string>
 
     <!-- PlayerScreen -->
@@ -978,9 +978,9 @@
     <!-- Account errors -->
 
     <!-- Search errors -->
-    <string name="search_error_no_catalogs">Nisu pronađeni pretraživi katalozi u instaliranim addonima</string>
-    <string name="search_no_catalogs_title">Nijedan tvoj addon ne može pretraživati</string>
-    <string name="search_no_catalogs_subtitle">Instaliraj addon sa katalogom za pretragu, pa pokušaj ponovo.</string>
+    <string name="search_error_no_catalogs">Nijedan tvoj izvor ne može pretraživati</string>
+    <string name="search_no_catalogs_title">Nijedan tvoj izvor ne može pretraživati</string>
+    <string name="search_no_catalogs_subtitle">Dodaj izvor koji može pretraživati, pa pokušaj ponovo.</string>
     <string name="search_filter_all">Sve</string>
     <string name="search_filter_movies">Filmovi</string>
     <string name="search_filter_series">Serije</string>
@@ -1213,11 +1213,11 @@
     <string name="exclusion_unsupported_dv">DV profil 5 nije podržan na ovom TV-u</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV sa HDR10+ prikazuje crni ekran na ovom uređaju</string>
     <string name="exclusion_unsupported_resolution">veća rezolucija nego što ovaj TV prikazuje</string>
-    <string name="fetching_addons_done">Svi addoni (%1$d) su odgovorili</string>
+    <string name="fetching_addons_done">Svi izvori (%1$d) su odgovorili</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Pretraga… odgovorilo: %1$d, još traži %2$d addon</item>
-        <item quantity="few">Pretraga… odgovorilo: %1$d, još traže %2$d addona</item>
-        <item quantity="other">Pretraga… odgovorilo: %1$d, još traži %2$d addona</item>
+        <item quantity="one">Pretraga… odgovorilo: %1$d, još traži %2$d izvor</item>
+        <item quantity="few">Pretraga… odgovorilo: %1$d, još traže %2$d izvora</item>
+        <item quantity="other">Pretraga… odgovorilo: %1$d, još traži %2$d izvora</item>
     </plurals>
     <string name="fetching_best_so_far">Najbolje do sada</string>
     <string name="fetching_play_now">Pusti sada</string>
@@ -1366,7 +1366,7 @@
     <string name="home_row_ready_tonight">Spremno za večeras</string>
     <string name="ready_check_title">Provjeravaj u pozadini šta je spremno</string>
     <string name="ready_check_sub">Preko Wi-Fi ili Etherneta pita vaše dodatke za najviše 6 naslova iz Nastavi Gledati i liste za gledanje, svaki najviše jednom u 12 sati, kako bi Početna označila one koji počinju odmah.</string>
-    <string name="empty_state_add_addon">Dodaj dodatak</string>
+    <string name="empty_state_add_addon">Dodaj izvor</string>
     <string name="source_group_other">Drugi kvalitet</string>
     <string name="source_group_passed_over">Ne pušta se automatski</string>
     <string name="source_options_title">Nauči Najbolje podudaranje</string>

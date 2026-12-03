@@ -91,12 +91,12 @@
     <string name="web_import_invalid_json">JSON tidak valid</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Belum ada addon</string>
-    <string name="home_empty_no_addons_subtitle">Addon menyediakan film dan acara di Beranda.</string>
-    <string name="home_empty_no_catalog_addons_title">Belum ada addon katalog</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Beranda memerlukan addon katalog untuk menampilkan judul.</string>
+    <string name="home_empty_no_addons_title">Belum ada sumber</string>
+    <string name="home_empty_no_addons_subtitle">Sumber menyediakan film dan acara di Beranda.</string>
+    <string name="home_empty_no_catalog_addons_title">Belum ada sumber dengan katalog</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Beranda memerlukan sumber dengan katalog untuk menampilkan judul.</string>
     <string name="home_empty_no_catalogs_title">Tidak ada katalog untuk ditampilkan</string>
-    <string name="home_empty_no_catalogs_subtitle">Addon Anda tidak menyediakan katalog Beranda.</string>
+    <string name="home_empty_no_catalogs_subtitle">Sumber Anda tidak menyediakan katalog Beranda.</string>
     <string name="auth_notice_trakt_logged_out">Anda telah keluar dari Trakt. Sambungkan kembali melalui Pengaturan &gt; Pelacakan.</string>
     <string name="error_generic">Terjadi kesalahan</string>
 
@@ -213,7 +213,7 @@
     <string name="detail_marked_episodes_watched">Episode ditandai sudah ditonton: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Episode ditandai belum ditonton: %1$d</string>
     <string name="detail_marked_previous_watched">Episode sebelumnya ditandai sudah ditonton: %1$d</string>
-    <string name="playback_unavailable_message">Tidak ada yang Anda siapkan yang dapat memutar judul ini. Tambahkan atau aktifkan addon streaming di Pengaturan &gt; Addon, atau periksa koneksi server media Anda.</string>
+    <string name="playback_unavailable_message">Tidak ada yang Anda siapkan yang dapat memutar judul ini. Tambahkan atau aktifkan sumber streaming di Pengaturan &gt; Addon, atau periksa koneksi server media Anda.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">Putar</string>
@@ -853,8 +853,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Siapkan add-on</string>
-    <string name="essential_addon_setup_subtitle">Pasang satu add-on untuk mulai streaming. Anda bisa menambahkan lebih banyak nanti dari Addon.</string>
+    <string name="essential_addon_setup_title">Siapkan sumber</string>
+    <string name="essential_addon_setup_subtitle">Tambahkan satu sumber untuk mulai streaming. Anda bisa menambahkan lebih banyak nanti dari Addon.</string>
     <string name="essential_addon_show_qr">Tampilkan QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Tidak ada daftar Trakt ditemukan</string>
@@ -914,7 +914,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">Tidak ada stream ditemukan</string>
-    <string name="stream_no_streams_hint">Coba pasang lebih banyak addon untuk menemukan stream</string>
+    <string name="stream_no_streams_hint">Coba tambahkan lebih banyak sumber untuk menemukan stream</string>
     <string name="stream_finding_source">Mencari sumber stream</string>
     <string name="stream_filter_all">Semua</string>
 
@@ -1324,9 +1324,9 @@
     <!-- Account errors -->
 
     <!-- Search errors -->
-    <string name="search_error_no_catalogs">Tidak ada katalog yang bisa dicari ditemukan di addon terpasang</string>
-    <string name="search_no_catalogs_title">Tidak ada addon Anda yang bisa mencari</string>
-    <string name="search_no_catalogs_subtitle">Pasang addon dengan katalog pencarian, lalu coba lagi.</string>
+    <string name="search_error_no_catalogs">Tidak ada sumber Anda yang bisa mencari</string>
+    <string name="search_no_catalogs_title">Tidak ada sumber Anda yang bisa mencari</string>
+    <string name="search_no_catalogs_subtitle">Tambahkan sumber yang bisa mencari, lalu coba lagi.</string>
     <string name="search_filter_all">Semua</string>
     <string name="search_filter_movies">Film</string>
     <string name="search_filter_series">Serial</string>
@@ -1880,9 +1880,9 @@
     <string name="exclusion_unsupported_audio">%1$s memerlukan passthrough atau dekoder yang tidak dimiliki TV ini</string>
     <string name="exclusion_not_playable">pemutar ini tidak bisa membukanya</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="other">Mencari… %1$d sudah menjawab, %2$d addon masih mencari</item>
+        <item quantity="other">Mencari… %1$d sudah menjawab, %2$d sumber masih mencari</item>
     </plurals>
-    <string name="fetching_addons_done">Semua %1$d addon sudah menjawab</string>
+    <string name="fetching_addons_done">Semua %1$d sumber sudah menjawab</string>
     <plurals name="fetching_starting_in">
         <item quantity="other">Mulai dalam %1$d detik</item>
     </plurals>
@@ -2092,7 +2092,7 @@
     <string name="home_row_ready_tonight">Siap malam ini</string>
     <string name="ready_check_title">Periksa yang siap di latar belakang</string>
     <string name="ready_check_sub">Melalui Wi-Fi atau Ethernet, menanyakan addon Anda tentang maksimal 6 judul dari Lanjutkan Menonton dan Daftar Tonton, masing-masing paling sering setiap 12 jam, agar Beranda dapat menandai yang langsung diputar.</string>
-    <string name="empty_state_add_addon">Tambahkan addon</string>
+    <string name="empty_state_add_addon">Tambahkan sumber</string>
     <string name="source_group_other">Kualitas lain</string>
     <string name="source_group_passed_over">Tidak diputar otomatis</string>
     <string name="source_options_title">Ajari Kecocokan terbaik</string>

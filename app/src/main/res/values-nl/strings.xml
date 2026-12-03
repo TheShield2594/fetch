@@ -89,12 +89,12 @@
     <string name="web_import_success">{count} maprij(en) geïmporteerd. Controleer ze en druk op Wijzigingen opslaan om ze toe te passen.</string>
     <string name="web_import_invalid_json">Ongeldige JSON</string>
 
-    <string name="home_empty_no_addons_title">Nog geen add-ons</string>
-    <string name="home_empty_no_addons_subtitle">Add-ons leveren de films en series op Home.</string>
-    <string name="home_empty_no_catalog_addons_title">Nog geen catalogus-add-ons</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Home heeft een catalogus-add-on nodig om titels te tonen.</string>
+    <string name="home_empty_no_addons_title">Nog geen bronnen</string>
+    <string name="home_empty_no_addons_subtitle">Bronnen leveren de films en series op Home.</string>
+    <string name="home_empty_no_catalog_addons_title">Nog geen bronnen met catalogi</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Home heeft een bron met catalogi nodig om titels te tonen.</string>
     <string name="home_empty_no_catalogs_title">Geen catalogi om te tonen</string>
-    <string name="home_empty_no_catalogs_subtitle">Je add-ons bieden geen catalogi voor Home.</string>
+    <string name="home_empty_no_catalogs_subtitle">Je bronnen bieden geen catalogi voor Home.</string>
     <string name="auth_notice_trakt_logged_out">Afgemeld bij Trakt. Maak opnieuw verbinding via Instellingen &gt; Tracking.</string>
     <string name="error_generic">Er is een fout opgetreden</string>
 
@@ -209,7 +209,7 @@
     <string name="detail_marked_episodes_watched">Afleveringen gemarkeerd als bekeken: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Afleveringen gemarkeerd als onbekeken: %1$d</string>
     <string name="detail_marked_previous_watched">Voorgaande afleveringen gemarkeerd als bekeken: %1$d</string>
-    <string name="playback_unavailable_message">Niets wat je hebt ingesteld kan deze titel afspelen. Voeg een streaming-add-on toe of zet er een aan in Instellingen &gt; Add-ons, of controleer de verbinding met je mediaserver.</string>
+    <string name="playback_unavailable_message">Niets wat je hebt ingesteld kan deze titel afspelen. Voeg een streamingbron toe of zet er een aan in Instellingen &gt; Add-ons, of controleer de verbinding met je mediaserver.</string>
 
     <string name="detail_btn_play">Afspelen</string>
     <string name="detail_btn_resume">Hervatten</string>
@@ -1003,8 +1003,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Add-ons instellen</string>
-    <string name="essential_addon_setup_subtitle">Installeer één add-on om te beginnen met streamen. Je kunt er later meer toevoegen via Add-ons.</string>
+    <string name="essential_addon_setup_title">Bronnen instellen</string>
+    <string name="essential_addon_setup_subtitle">Voeg één bron toe om te beginnen met streamen. Je kunt er later meer toevoegen via Add-ons.</string>
     <string name="essential_addon_show_qr">QR tonen</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Geen Trakt-lijsten gevonden</string>
@@ -1065,7 +1065,7 @@
 
 
     <string name="stream_no_streams">Geen streams gevonden</string>
-    <string name="stream_no_streams_hint">Probeer meer add-ons te installeren om streams te vinden</string>
+    <string name="stream_no_streams_hint">Probeer meer bronnen toe te voegen om streams te vinden</string>
     <string name="stream_finding_source">Streambron zoeken</string>
     <string name="stream_filter_all">Alle</string>
     <string name="stream_episode_label">S%1$d A%2$d</string>
@@ -1264,9 +1264,9 @@
     <string name="search_voice_failed">Spraakherkenning mislukt. Probeer het opnieuw.</string>
     <string name="search_voice_unavailable">Spraakzoeken is niet beschikbaar op dit apparaat.</string>
     <string name="search_no_results_subtitle">Probeer te zoeken met andere trefwoorden</string>
-    <string name="search_error_no_catalogs">Geen doorzoekbare catalogi gevonden in de geïnstalleerde add-ons</string>
-    <string name="search_no_catalogs_title">Geen van je add-ons kan zoeken</string>
-    <string name="search_no_catalogs_subtitle">Installeer een add-on met een zoekcatalogus en probeer het opnieuw.</string>
+    <string name="search_error_no_catalogs">Geen van je bronnen kan zoeken</string>
+    <string name="search_no_catalogs_title">Geen van je bronnen kan zoeken</string>
+    <string name="search_no_catalogs_subtitle">Voeg een bron toe die kan zoeken en probeer het opnieuw.</string>
     <string name="search_filter_all">Alles</string>
     <string name="search_filter_movies">Films</string>
     <string name="search_filter_series">Series</string>
@@ -2296,10 +2296,10 @@
     <string name="exclusion_unsupported_dv">DV-profiel 5 wordt niet ondersteund op deze tv</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV met HDR10+ geeft een zwart scherm op dit apparaat</string>
     <string name="exclusion_unsupported_resolution">hogere resolutie dan deze tv toont</string>
-    <string name="fetching_addons_done">Alle %1$d add-ons hebben geantwoord</string>
+    <string name="fetching_addons_done">Alle %1$d bronnen hebben geantwoord</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Ophalen… %1$d geantwoord, %2$d add-on zoekt nog</item>
-        <item quantity="other">Ophalen… %1$d geantwoord, %2$d add-ons zoeken nog</item>
+        <item quantity="one">Ophalen… %1$d geantwoord, %2$d bron zoekt nog</item>
+        <item quantity="other">Ophalen… %1$d geantwoord, %2$d bronnen zoeken nog</item>
     </plurals>
     <string name="fetching_best_so_far">Beste tot nu toe</string>
     <string name="fetching_play_now">Nu afspelen</string>
@@ -2446,7 +2446,7 @@
     <string name="home_row_ready_tonight">Klaar voor vanavond</string>
     <string name="ready_check_title">Op de achtergrond controleren wat klaarstaat</string>
     <string name="ready_check_sub">Vraagt via wifi of ethernet je add-ons naar maximaal 6 titels uit Verder kijken en je Kijklijst, elke titel hoogstens elke 12 uur, zodat Home de titels kan markeren die direct starten.</string>
-    <string name="empty_state_add_addon">Add-on toevoegen</string>
+    <string name="empty_state_add_addon">Bron toevoegen</string>
     <string name="source_group_other">Andere kwaliteit</string>
     <string name="source_group_passed_over">Niet automatisch afgespeeld</string>
     <string name="source_options_title">Beste match leren</string>

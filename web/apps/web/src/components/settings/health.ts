@@ -34,8 +34,8 @@ export type SectionHealth = {
   label: string;
   /**
    * The deployment's environment already supplies this, so there is nothing to
-   * set here: Settings leaves the section out, while the status board still
-   * reports it.
+   * set here: Settings leaves the section out, and with it the board's tile and
+   * its place in the summary count. The rail's worst-state dot still reads it.
    */
   setByServer?: true;
 };
@@ -103,21 +103,26 @@ const failed = (jobs: JobStatus | null, job: string): JobFailure | undefined =>
  *
  * The three states that matter are genuinely different questions: no
  * credentials at all (nothing to fix), credentials but no account linked (one
- * click), and a linked account whose token has expired (which looks exactly
+ * click), and a linked account whose sign-in Trakt no longer accepts (which looks exactly
  * like "working" everywhere else in the UI, and is the single most common
  * reason history stops arriving).
  */
 export function traktHealth(
-  status: { connected: boolean; configured: boolean; expiresAt: string | null },
+  status: { connected: boolean; configured: boolean; expiresAt: string | null; needsReconnect?: boolean },
   jobs: JobStatus | null,
   timeAgo: (iso: string) => string,
-  now = Date.now()
+  /**
+   * Every profile has its own Trakt sign-in, and for anyone but the admin it
+   * is a choice, as Simkl is: not connected is `idle` there, not a fault.
+   */
+  { optional = false }: { optional?: boolean } = {}
 ): SectionHealth {
   if (!status.configured) return { tone: "idle", label: "Not set up" };
-  if (!status.connected) return { tone: "warn", label: "Not connected" };
+  if (!status.connected) return { tone: optional ? "idle" : "warn", label: "Not connected" };
 
-  const expiry = status.expiresAt ? new Date(status.expiresAt).getTime() : null;
-  if (expiry !== null && !Number.isNaN(expiry) && expiry <= now) {
+  // Only a refresh Trakt refused: a stored expiry in the past is renewed by
+  // the next request, so it says nothing on its own.
+  if (status.needsReconnect) {
     return { tone: "bad", label: "Token expired" };
   }
 

@@ -89,12 +89,12 @@
   <string name="web_import_success">Εισήχθησαν {count} γραμμές φακέλων. Ελέγξτε τες και πατήστε Αποθήκευση αλλαγών για εφαρμογή.</string>
   <string name="web_import_invalid_json">Μη έγκυρο JSON</string>
   <!-- HomeScreen -->
-  <string name="home_empty_no_addons_title">Δεν υπάρχουν ακόμη πρόσθετα</string>
-  <string name="home_empty_no_addons_subtitle">Τα πρόσθετα παρέχουν τις ταινίες και τις σειρές της Αρχικής.</string>
-  <string name="home_empty_no_catalog_addons_title">Δεν υπάρχουν ακόμη πρόσθετα καταλόγου</string>
-  <string name="home_empty_no_catalog_addons_subtitle">Η Αρχική χρειάζεται ένα πρόσθετο καταλόγου για να εμφανίσει τίτλους.</string>
+  <string name="home_empty_no_addons_title">Δεν υπάρχουν ακόμη πηγές</string>
+  <string name="home_empty_no_addons_subtitle">Οι πηγές παρέχουν τις ταινίες και τις σειρές της Αρχικής.</string>
+  <string name="home_empty_no_catalog_addons_title">Δεν υπάρχουν ακόμη πηγές με καταλόγους</string>
+  <string name="home_empty_no_catalog_addons_subtitle">Η Αρχική χρειάζεται μια πηγή με καταλόγους για να εμφανίσει τίτλους.</string>
   <string name="home_empty_no_catalogs_title">Δεν υπάρχουν κατάλογοι για εμφάνιση</string>
-  <string name="home_empty_no_catalogs_subtitle">Τα πρόσθετά σας δεν προσφέρουν καταλόγους για την Αρχική.</string>
+  <string name="home_empty_no_catalogs_subtitle">Οι πηγές σας δεν προσφέρουν καταλόγους για την Αρχική.</string>
   <string name="auth_notice_trakt_logged_out">Αποσυνδεθήκατε από το Trakt. Συνδέστε το ξανά από Ρυθμίσεις &gt; Παρακολούθηση.</string>
   <string name="error_generic">Προέκυψε σφάλμα</string>
   <!-- ErrorState -->
@@ -208,7 +208,7 @@
   <string name="detail_marked_episodes_unwatched">Επισημάνθηκαν ως μη προβληθέντα επεισόδια: %1$d</string>
   <string name="detail_marked_previous_watched">Επισημάνθηκαν ως προβληθέντα προηγούμενα επεισόδια: %1$d</string>
   <string name="playback_unavailable">Μη διαθέσιμη αναπαραγωγή</string>
-  <string name="playback_unavailable_message">Τίποτα από όσα έχετε ρυθμίσει δεν μπορεί να αναπαραγάγει αυτόν τον τίτλο. Προσθέστε ή ενεργοποιήστε ένα πρόσθετο ροών στις Ρυθμίσεις &gt; Πρόσθετα ή ελέγξτε τη σύνδεση με τον διακομιστή πολυμέσων σας.</string>
+  <string name="playback_unavailable_message">Τίποτα από όσα έχετε ρυθμίσει δεν μπορεί να αναπαραγάγει αυτόν τον τίτλο. Προσθέστε ή ενεργοποιήστε μια πηγή ροών στις Ρυθμίσεις &gt; Πρόσθετα ή ελέγξτε τη σύνδεση με τον διακομιστή πολυμέσων σας.</string>
   <!-- MetaDetailsScreen -->
   <string name="detail_btn_play">Αναπαραγωγή</string>
   <string name="detail_btn_resume">Συνέχεια</string>
@@ -1076,8 +1076,8 @@
   <string name="profile_pin_overlay_mismatch">Τα PIN δεν ταιριάζουν. Εισάγετε νέο PIN ξανά.</string>
   <string name="profile_pin_overlay_back_hint">Πατήστε πίσω για ακύρωση</string>
   <!-- Essential addon setup wizard -->
-  <string name="essential_addon_setup_title">Ρύθμιση πρόσθετων</string>
-  <string name="essential_addon_setup_subtitle">Εγκαταστήστε ένα πρόσθετο για να ξεκινήσετε streaming. Μπορείτε να προσθέσετε περισσότερα αργότερα από τα Πρόσθετα.</string>
+  <string name="essential_addon_setup_title">Ρύθμιση πηγών</string>
+  <string name="essential_addon_setup_subtitle">Προσθέστε μία πηγή για να ξεκινήσετε streaming. Μπορείτε να προσθέσετε περισσότερες αργότερα από τα Πρόσθετα.</string>
   <string name="essential_addon_show_qr">Εμφάνιση QR</string>
   <!-- Collection editor fallbacks -->
   <string name="collection_editor_no_trakt_lists_found">Δεν βρέθηκαν λίστες Trakt</string>
@@ -1134,7 +1134,7 @@
   <string name="catalog_order_disable">Απενεργοποίηση</string>
   <!-- StreamScreen -->
   <string name="stream_no_streams">Δεν βρέθηκαν ροές</string>
-  <string name="stream_no_streams_hint">Δοκιμάστε να εγκαταστήσετε περισσότερα πρόσθετα για να βρείτε ροές</string>
+  <string name="stream_no_streams_hint">Δοκιμάστε να προσθέσετε περισσότερες πηγές για να βρείτε ροές</string>
   <string name="stream_finding_source">Αναζήτηση πηγής ροής</string>
   <string name="youtube_resolving_stream">Φόρτωση βίντεο YouTube</string>
   <string name="youtube_resolution_failed">Δεν ήταν δυνατή η φόρτωση αυτού του βίντεο YouTube.</string>
@@ -1561,9 +1561,9 @@
   <string name="error_unknown">Άγνωστο σφάλμα</string>
   <!-- Account errors -->
   <!-- Search errors -->
-  <string name="search_error_no_catalogs">Δεν βρέθηκαν κατάλογοι με δυνατότητα αναζήτησης στα εγκατεστημένα πρόσθετα</string>
-  <string name="search_no_catalogs_title">Κανένα από τα πρόσθετά σας δεν υποστηρίζει αναζήτηση</string>
-  <string name="search_no_catalogs_subtitle">Εγκαταστήστε ένα πρόσθετο με κατάλογο αναζήτησης και δοκιμάστε ξανά.</string>
+  <string name="search_error_no_catalogs">Καμία από τις πηγές σας δεν υποστηρίζει αναζήτηση</string>
+  <string name="search_no_catalogs_title">Καμία από τις πηγές σας δεν υποστηρίζει αναζήτηση</string>
+  <string name="search_no_catalogs_subtitle">Προσθέστε μια πηγή που υποστηρίζει αναζήτηση και δοκιμάστε ξανά.</string>
     <string name="search_filter_all">Όλα</string>
     <string name="search_filter_movies">Ταινίες</string>
     <string name="search_filter_series">Σειρές</string>
@@ -2372,10 +2372,10 @@
     <string name="exclusion_unsupported_audio">το %1$s χρειάζεται passthrough ή αποκωδικοποιητή που δεν έχει αυτή η τηλεόραση</string>
     <string name="exclusion_not_playable">αυτό το πρόγραμμα αναπαραγωγής δεν μπορεί να το ανοίξει</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Αναζήτηση… απάντησαν %1$d, %2$d πρόσθετο ψάχνει ακόμα</item>
-        <item quantity="other">Αναζήτηση… απάντησαν %1$d, %2$d πρόσθετα ψάχνουν ακόμα</item>
+        <item quantity="one">Αναζήτηση… απάντησαν %1$d, %2$d πηγή ψάχνει ακόμα</item>
+        <item quantity="other">Αναζήτηση… απάντησαν %1$d, %2$d πηγές ψάχνουν ακόμα</item>
     </plurals>
-    <string name="fetching_addons_done">Απάντησαν και τα %1$d πρόσθετα</string>
+    <string name="fetching_addons_done">Απάντησαν και οι %1$d πηγές</string>
     <plurals name="fetching_starting_in">
         <item quantity="one">Έναρξη σε %1$d δευτερόλεπτο</item>
         <item quantity="other">Έναρξη σε %1$d δευτερόλεπτα</item>
@@ -2560,7 +2560,7 @@
     <string name="home_row_ready_tonight">Έτοιμο για απόψε</string>
     <string name="ready_check_title">Έλεγχος στο παρασκήνιο για ό,τι είναι έτοιμο</string>
     <string name="ready_check_sub">Σε Wi-Fi ή Ethernet ρωτά τα πρόσθετά σας για έως 6 τίτλους από τη Συνέχεια παρακολούθησης και τη Λίστα παρακολούθησης, τον καθένα το πολύ κάθε 12 ώρες, ώστε η Αρχική να σημειώνει όσους ξεκινούν αμέσως.</string>
-    <string name="empty_state_add_addon">Προσθήκη πρόσθετου</string>
+    <string name="empty_state_add_addon">Προσθήκη πηγής</string>
     <string name="source_group_other">Άλλη ποιότητα</string>
     <string name="source_group_passed_over">Δεν αναπαράγεται αυτόματα</string>
     <string name="source_options_title">Δίδαξε την Καλύτερη αντιστοίχιση</string>

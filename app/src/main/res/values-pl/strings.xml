@@ -3,12 +3,12 @@
     <string name="type_series">Serial</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Brak dodatków</string>
-    <string name="home_empty_no_addons_subtitle">Dodatki dostarczają filmy i seriale na stronę główną.</string>
-    <string name="home_empty_no_catalog_addons_title">Brak dodatków katalogowych</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Strona główna potrzebuje dodatku katalogowego, by pokazać tytuły.</string>
+    <string name="home_empty_no_addons_title">Brak źródeł</string>
+    <string name="home_empty_no_addons_subtitle">Źródła dostarczają filmy i seriale na stronę główną.</string>
+    <string name="home_empty_no_catalog_addons_title">Brak źródeł z katalogami</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Strona główna potrzebuje źródła z katalogami, by pokazać tytuły.</string>
     <string name="home_empty_no_catalogs_title">Brak katalogów do wyświetlenia</string>
-    <string name="home_empty_no_catalogs_subtitle">Twoje dodatki nie oferują katalogów dla strony głównej.</string>
+    <string name="home_empty_no_catalogs_subtitle">Twoje źródła nie oferują katalogów dla strony głównej.</string>
     <string name="error_generic">Wystąpił błąd</string>
 
     <!-- ErrorState -->
@@ -214,7 +214,7 @@
     <string name="playback_true_black_letterbox">Czysto czarne paski</string>
     <string name="playback_true_black_letterbox_sub">Zostaw paski wokół obrazu niemalowane, aby HDR zachował czystą czerń. Wyłącz jeśli na paskach pojawia się jasna linia.</string>
     <string name="playback_unavailable">Odtwarzanie niedostępne</string>
-    <string name="playback_unavailable_message">Żadne z Twoich źródeł nie może odtworzyć tego tytułu. Dodaj lub włącz dodatek do streamingu w Ustawienia &gt; Dodatki albo sprawdź połączenie z serwerem mediów.</string>
+    <string name="playback_unavailable_message">Żadne z Twoich źródeł nie może odtworzyć tego tytułu. Dodaj lub włącz źródło streamingu w Ustawienia &gt; Dodatki albo sprawdź połączenie z serwerem mediów.</string>
     <string name="playback_cache_write_warning">Na urządzeniach z pamięcią wbudowaną ciągły zapis może z czasem powodować zużycie nośnika.</string>
 
     <!-- PlaybackAudioSettings -->
@@ -636,7 +636,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">Nie znaleziono źródeł</string>
-    <string name="stream_no_streams_hint">Spróbuj zainstalować więcej dodatków, aby znaleźć źródła</string>
+    <string name="stream_no_streams_hint">Spróbuj dodać więcej źródeł, aby znaleźć strumienie</string>
     <string name="stream_finding_source">Wyszukiwanie źródła strumienia</string>
 
     <!-- PlayerScreen -->
@@ -1163,9 +1163,9 @@
     <string name="ratings_episode_label">E%1$d</string>
 
     <string name="search_no_results_subtitle">Spróbuj wyszukać z innymi słowami kluczowymi</string>
-    <string name="search_error_no_catalogs">Nie znaleziono katalogów z możliwością wyszukiwania w zainstalowanych dodatkach</string>
-    <string name="search_no_catalogs_title">Żaden z Twoich dodatków nie obsługuje wyszukiwania</string>
-    <string name="search_no_catalogs_subtitle">Zainstaluj dodatek z katalogiem wyszukiwania i spróbuj ponownie.</string>
+    <string name="search_error_no_catalogs">Żadne z Twoich źródeł nie obsługuje wyszukiwania</string>
+    <string name="search_no_catalogs_title">Żadne z Twoich źródeł nie obsługuje wyszukiwania</string>
+    <string name="search_no_catalogs_subtitle">Dodaj źródło z obsługą wyszukiwania i spróbuj ponownie.</string>
     <string name="search_filter_all">Wszystko</string>
     <string name="search_filter_movies">Filmy</string>
     <string name="search_filter_series">Seriale</string>
@@ -1807,8 +1807,8 @@
     <string name="detail_error_update_watched_failed">Nie udało się zaktualizować statusu obejrzenia. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="episodes_mark_previous_seasons_watched">Oznacz poprzednie sezony jako obejrzane</string>
     <string name="essential_addon_continue_for_now">Kontynuuj na razie</string>
-    <string name="essential_addon_setup_subtitle">Zainstaluj jeden dodatek, aby rozpocząć streaming. Więcej możesz dodać później w Dodatkach.</string>
-    <string name="essential_addon_setup_title">Skonfiguruj dodatki</string>
+    <string name="essential_addon_setup_subtitle">Dodaj jedno źródło, aby rozpocząć streaming. Więcej możesz dodać później w Dodatkach.</string>
+    <string name="essential_addon_setup_title">Skonfiguruj źródła</string>
     <string name="essential_addon_show_qr">Pokaż QR</string>
     <string name="essential_audio_language">Język audio</string>
     <string name="essential_audio_language_subtitle">Preferowany język audio.</string>
@@ -2580,12 +2580,12 @@
     <string name="exclusion_unsupported_dv">Profil DV 5 nie jest obsługiwany na tym telewizorze</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV z HDR10+ daje czarny ekran na tym urządzeniu</string>
     <string name="exclusion_unsupported_resolution">rozdzielczość wyższa, niż wyświetla ten telewizor</string>
-    <string name="fetching_addons_done">Odpowiedziały wszystkie dodatki (%1$d)</string>
+    <string name="fetching_addons_done">Odpowiedziały wszystkie źródła (%1$d)</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Wyszukiwanie… odpowiedzi: %1$d, wciąż szuka %2$d dodatek</item>
-        <item quantity="few">Wyszukiwanie… odpowiedzi: %1$d, wciąż szukają %2$d dodatki</item>
-        <item quantity="many">Wyszukiwanie… odpowiedzi: %1$d, wciąż szuka %2$d dodatków</item>
-        <item quantity="other">Wyszukiwanie… odpowiedzi: %1$d, wciąż szuka %2$d dodatku</item>
+        <item quantity="one">Wyszukiwanie… odpowiedzi: %1$d, wciąż szuka %2$d źródło</item>
+        <item quantity="few">Wyszukiwanie… odpowiedzi: %1$d, wciąż szukają %2$d źródła</item>
+        <item quantity="many">Wyszukiwanie… odpowiedzi: %1$d, wciąż szuka %2$d źródeł</item>
+        <item quantity="other">Wyszukiwanie… odpowiedzi: %1$d, wciąż szuka %2$d źródła</item>
     </plurals>
     <string name="fetching_best_so_far">Najlepszy do tej pory</string>
     <string name="fetching_play_now">Odtwórz teraz</string>
@@ -2727,7 +2727,7 @@
     <string name="home_row_ready_tonight">Gotowe na dziś wieczór</string>
     <string name="ready_check_title">Sprawdzaj w tle, co jest gotowe</string>
     <string name="ready_check_sub">Przez Wi-Fi lub Ethernet pyta dodatki o maksymalnie 6 tytułów z Kontynuuj oglądanie i Listy do obejrzenia, o każdy nie częściej niż co 12 godzin, aby ekran główny oznaczył te, które startują od razu.</string>
-    <string name="empty_state_add_addon">Dodaj dodatek</string>
+    <string name="empty_state_add_addon">Dodaj źródło</string>
     <string name="source_group_other">Inna jakość</string>
     <string name="source_group_passed_over">Nie odtwarzane automatycznie</string>
     <string name="source_options_title">Naucz Najlepsze dopasowanie</string>

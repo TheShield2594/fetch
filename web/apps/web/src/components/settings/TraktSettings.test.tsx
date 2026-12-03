@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TraktSettings } from "./TraktSettings";
+import { SIGN_IN_POLL_LIMIT_MS, SIGN_IN_POLL_MS, TraktSettings } from "./TraktSettings";
 
 const getTraktStatus = vi.fn();
 const traktDisconnect = vi.fn();
@@ -157,5 +157,66 @@ describe("TraktSettings", () => {
     await waitFor(() => expect(traktImport).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/Already up to date/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // The callback opens in another tab with no opener, so the panel has to
+  // notice the sign-in itself (#1156).
+  it("notices a sign-in completed in another tab without a reload", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    getTraktStatus.mockResolvedValue({ connected: false, configured: true });
+    render(<TraktSettings />);
+    await userEvent.click(await screen.findByRole("button", { name: "Connect Trakt" }));
+    expect(open).toHaveBeenCalled();
+    expect(screen.getByText(/finish signing in on trakt\.tv/i)).toBeInTheDocument();
+
+    getTraktStatus.mockResolvedValue(connected);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, SIGN_IN_POLL_MS + 100));
+    });
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    expect(screen.queryByText(/finish signing in/i)).not.toBeInTheDocument();
+    open.mockRestore();
+  }, 10_000);
+
+  it("asks again on each Connect, even after an earlier attempt stopped asking", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    getTraktStatus.mockResolvedValue({ connected: false, configured: true });
+    render(<TraktSettings />);
+    await userEvent.click(await screen.findByRole("button", { name: "Connect Trakt" }));
+
+    // The first attempt's window runs out: it stops promising to update itself.
+    const realNow = Date.now.bind(Date);
+    const now = vi.spyOn(Date, "now").mockImplementation(() => realNow() + SIGN_IN_POLL_LIMIT_MS);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, SIGN_IN_POLL_MS + 100));
+    });
+    expect(screen.getByText(/use check again/i)).toBeInTheDocument();
+
+    // A second Connect asks again by itself, and sees the sign-in land.
+    await userEvent.click(screen.getByRole("button", { name: "Connect Trakt" }));
+    expect(screen.getByText(/updates by itself/i)).toBeInTheDocument();
+    getTraktStatus.mockResolvedValue(connected);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, SIGN_IN_POLL_MS + 100));
+    });
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    now.mockRestore();
+    open.mockRestore();
+  }, 15_000);
+
+  it("keeps Sync for a token past its expiry: the server renews it on the next request", async () => {
+    getTraktStatus.mockResolvedValue({ ...connected, expiresAt: "2020-01-01T00:00:00.000Z", needsReconnect: false });
+    render(<TraktSettings />);
+    expect(await screen.findByRole("button", { name: /sync now/i })).toBeInTheDocument();
+    expect(screen.queryByText("Token expired")).not.toBeInTheDocument();
+  });
+
+  it("calls a refused sign-in what it is, and offers Reconnect instead of Sync", async () => {
+    getTraktStatus.mockResolvedValue({ ...connected, expiresAt: "2020-01-01T00:00:00.000Z", needsReconnect: true });
+    render(<TraktSettings />);
+    expect(await screen.findByText("Token expired")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reconnect Trakt" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /sync now/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /disconnect/i })).toBeInTheDocument();
   });
 });

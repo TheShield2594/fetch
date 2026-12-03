@@ -85,7 +85,7 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
 
   // The install-wide integrations only the admin can set up, whose status
   // requests would fail for anyone else, are asked only for the admin. The
-  // profile's own sign-ins (Simkl, MDBList, media servers) are everyone's, and
+  // profile's own sign-ins (Trakt, Simkl, MDBList, media servers) are everyone's, and
   // are asked again when the profile changes: they are that profile's answer.
   const { isAdmin } = useAccount();
   const profileId = useContext(ProfileContext)?.profile?.id ?? null;
@@ -102,7 +102,9 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
       // is guarded rather than being handed the null. `undefined` never occurs.
       const [jobs, trakt, tmdb, omdb, rpdb, simkl, mdblist, mediaServers, webhook, mdblistKey] = await Promise.all([
         isAdmin ? ask(() => api.getJobStatus() as Promise<JobStatus>) : null,
-        isAdmin ? ask(() => api.getTraktStatus()) : null,
+        // Per profile, like Simkl: every account has its own Trakt sign-in,
+        // and "Token expired" is theirs to see and fix (#1154).
+        ask(() => api.getTraktStatus()),
         isAdmin ? ask(() => api.getTmdbStatus()) : null,
         isAdmin ? ask(() => api.getOmdbStatus()) : null,
         isAdmin ? ask(() => api.getRpdbStatus()) : null,
@@ -116,7 +118,7 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
 
       const next: Record<string, SectionHealth> = {};
       if (tmdb) next.tmdb = tmdbHealth(tmdb);
-      if (trakt) next.trakt = traktHealth(trakt, jobs, timeAgo);
+      if (trakt) next.trakt = traktHealth(trakt, jobs, timeAgo, { optional: !isAdmin });
       if (omdb) next.omdb = optionalKeyHealth(omdb.configured);
       if (rpdb) next.rpdb = optionalKeyHealth(rpdb.configured);
       // The Trakt row above still reads `jobs` for its timestamp, and copes

@@ -89,12 +89,12 @@
     <string name="web_import_success">{count} rangée(s) de dossiers importée(s). Vérifiez, puis appuyez sur «&#160;Enregistrer les modifications&#160;» pour les appliquer.</string>
     <string name="web_import_invalid_json">JSON invalide</string>
 
-    <string name="home_empty_no_addons_title">Aucun addon pour l’instant</string>
-    <string name="home_empty_no_addons_subtitle">Les addons fournissent les films et séries de l’Accueil.</string>
-    <string name="home_empty_no_catalog_addons_title">Aucun addon de catalogue pour l’instant</string>
-    <string name="home_empty_no_catalog_addons_subtitle">L’Accueil a besoin d’un addon de catalogue pour afficher des titres.</string>
+    <string name="home_empty_no_addons_title">Aucune source pour l’instant</string>
+    <string name="home_empty_no_addons_subtitle">Les sources fournissent les films et séries de l’Accueil.</string>
+    <string name="home_empty_no_catalog_addons_title">Aucune source avec catalogues pour l’instant</string>
+    <string name="home_empty_no_catalog_addons_subtitle">L’Accueil a besoin d’une source avec des catalogues pour afficher des titres.</string>
     <string name="home_empty_no_catalogs_title">Aucun catalogue à afficher</string>
-    <string name="home_empty_no_catalogs_subtitle">Vos addons ne proposent aucun catalogue pour l’Accueil.</string>
+    <string name="home_empty_no_catalogs_subtitle">Vos sources ne proposent aucun catalogue pour l’Accueil.</string>
     <string name="auth_notice_trakt_logged_out">Déconnecté de Trakt. Reconnectez-le depuis Paramètres &gt; Suivi.</string>
     <string name="error_generic">Une erreur est survenue</string>
 
@@ -213,7 +213,7 @@
     <string name="detail_marked_previous_watched">Épisodes précédents marqués comme vus&#160;: %1$d</string>
 
     <string name="playback_unavailable">Lecture indisponible</string>
-    <string name="playback_unavailable_message">Rien de ce que vous avez configuré ne peut lire ce titre. Ajoutez ou activez un addon de flux dans Paramètres &gt; Addons, ou vérifiez la connexion à votre serveur multimédia.</string>
+    <string name="playback_unavailable_message">Rien de ce que vous avez configuré ne peut lire ce titre. Ajoutez ou activez une source de flux dans Paramètres &gt; Addons, ou vérifiez la connexion à votre serveur multimédia.</string>
     <string name="detail_btn_play">Regarder</string>
     <string name="detail_btn_resume">Reprendre</string>
     <string name="detail_btn_play_episode">Regarder S%1$d E%2$d</string>
@@ -1162,8 +1162,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Configurer les addons</string>
-    <string name="essential_addon_setup_subtitle">Installez un addon pour commencer à regarder du contenu. Vous pourrez en ajouter d’autres plus tard depuis la section Addons.</string>
+    <string name="essential_addon_setup_title">Configurer les sources</string>
+    <string name="essential_addon_setup_subtitle">Ajoutez une source pour commencer à regarder du contenu. Vous pourrez en ajouter d’autres plus tard depuis la section Addons.</string>
     <string name="essential_addon_show_qr">Afficher le code QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Aucune liste Trakt trouvée</string>
@@ -1224,7 +1224,7 @@
 
 
     <string name="stream_no_streams">Aucun flux trouvé</string>
-    <string name="stream_no_streams_hint">Essayez d’installer d’autres addons pour trouver des flux</string>
+    <string name="stream_no_streams_hint">Essayez d’ajouter d’autres sources pour trouver des flux</string>
     <string name="stream_finding_source">Recherche de la source du flux</string>
     <string name="youtube_resolving_stream">Chargement de la vidéo YouTube</string>
     <string name="youtube_resolution_failed">Impossible de charger cette vidéo YouTube.</string>
@@ -1426,9 +1426,9 @@
     <string name="search_voice_failed">Échec de la reconnaissance vocale. Veuillez réessayer.</string>
     <string name="search_voice_unavailable">La recherche vocale n’est pas disponible sur cet appareil.</string>
     <string name="search_no_results_subtitle">Essayez avec d’autres mots-clés</string>
-    <string name="search_error_no_catalogs">Aucun catalogue pouvant faire l’objet d’une recherche n’a été trouvé dans les addons installés</string>
-    <string name="search_no_catalogs_title">Aucun de vos addons ne permet la recherche</string>
-    <string name="search_no_catalogs_subtitle">Installez un addon doté d’un catalogue de recherche, puis réessayez.</string>
+    <string name="search_error_no_catalogs">Aucune de vos sources ne permet la recherche</string>
+    <string name="search_no_catalogs_title">Aucune de vos sources ne permet la recherche</string>
+    <string name="search_no_catalogs_subtitle">Ajoutez une source qui permet la recherche, puis réessayez.</string>
     <string name="search_filter_all">Tout</string>
     <string name="search_filter_movies">Films</string>
     <string name="search_filter_series">Séries</string>
@@ -2462,11 +2462,11 @@
     <string name="exclusion_unsupported_audio">%1$s nécessite le passthrough ou un décodeur dont cette TV ne dispose pas</string>
     <string name="exclusion_not_playable">ce lecteur ne peut pas l’ouvrir</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Recherche… %1$d réponses, %2$d addon cherche encore</item>
-        <item quantity="many">Recherche… %1$d réponses, %2$d d’addons cherchent encore</item>
-        <item quantity="other">Recherche… %1$d réponses, %2$d addons cherchent encore</item>
+        <item quantity="one">Recherche… %1$d réponses, %2$d source cherche encore</item>
+        <item quantity="many">Recherche… %1$d réponses, %2$d de sources cherchent encore</item>
+        <item quantity="other">Recherche… %1$d réponses, %2$d sources cherchent encore</item>
     </plurals>
-    <string name="fetching_addons_done">Les %1$d addons ont répondu</string>
+    <string name="fetching_addons_done">Les %1$d sources ont répondu</string>
     <plurals name="fetching_starting_in">
         <item quantity="one">Démarrage dans %1$d seconde</item>
         <item quantity="many">Démarrage dans %1$d de secondes</item>
@@ -2653,7 +2653,7 @@
     <string name="home_row_ready_tonight">Prêt pour ce soir</string>
     <string name="ready_check_title">Vérifier en arrière-plan ce qui est prêt</string>
     <string name="ready_check_sub">En Wi-Fi ou Ethernet, interroge vos addons sur 6 titres au plus de Continuer à regarder et de votre Liste de suivi, chacun au maximum toutes les 12 heures, pour que l’accueil signale ceux qui démarrent tout de suite.</string>
-    <string name="empty_state_add_addon">Ajouter un addon</string>
+    <string name="empty_state_add_addon">Ajouter une source</string>
     <string name="source_group_other">Autre qualité</string>
     <string name="source_group_passed_over">Pas de lecture automatique</string>
     <string name="source_options_title">Affiner la Meilleure correspondance</string>

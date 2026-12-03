@@ -91,12 +91,12 @@
     <string name="web_import_invalid_json">Invalid JSON</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Noch keine Add-ons</string>
-    <string name="home_empty_no_addons_subtitle">Add-ons liefern die Filme und Serien auf der Startseite.</string>
-    <string name="home_empty_no_catalog_addons_title">Noch keine Katalog-Add-ons</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Die Startseite braucht ein Katalog-Add-on, um Titel anzuzeigen.</string>
+    <string name="home_empty_no_addons_title">Noch keine Quellen</string>
+    <string name="home_empty_no_addons_subtitle">Quellen liefern die Filme und Serien auf der Startseite.</string>
+    <string name="home_empty_no_catalog_addons_title">Noch keine Quellen mit Katalogen</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Die Startseite braucht eine Quelle mit Katalogen, um Titel anzuzeigen.</string>
     <string name="home_empty_no_catalogs_title">Keine Kataloge zum Anzeigen</string>
-    <string name="home_empty_no_catalogs_subtitle">Ihre Add-ons bieten keine Kataloge für die Startseite an.</string>
+    <string name="home_empty_no_catalogs_subtitle">Ihre Quellen bieten keine Kataloge für die Startseite an.</string>
     <string name="auth_notice_trakt_logged_out">Von Trakt abgemeldet. Verbinde es unter Optionen &gt; Tracking erneut.</string>
     <string name="error_generic">Ein Fehler ist aufgetreten</string>
 
@@ -217,7 +217,7 @@
     <string name="detail_marked_episodes_watched">Als gesehen markierte Episoden: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Als nicht angesehen markierte Episoden: %1$d</string>
     <string name="detail_marked_previous_watched">Als gesehen markierte vorherige Episoden: %1$d</string>
-    <string name="playback_unavailable_message">Nichts, was Sie eingerichtet haben, kann diesen Titel abspielen. Fügen Sie unter Optionen &gt; Addons ein Streaming-Addon hinzu oder aktivieren Sie eines, oder prüfen Sie die Verbindung zu Ihrem Medienserver.</string>
+    <string name="playback_unavailable_message">Nichts, was Sie eingerichtet haben, kann diesen Titel abspielen. Fügen Sie unter Optionen &gt; Addons eine Streaming-Quelle hinzu oder aktivieren Sie eine, oder prüfen Sie die Verbindung zu Ihrem Medienserver.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">Abspielen</string>
@@ -838,8 +838,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Add-ons einrichten</string>
-    <string name="essential_addon_setup_subtitle">Mindestens 1 Add-On einrichten um streamen zu können. You can add more later from Addons.</string>
+    <string name="essential_addon_setup_title">Quellen einrichten</string>
+    <string name="essential_addon_setup_subtitle">Fügen Sie eine Quelle hinzu, um mit dem Streamen zu beginnen. Weitere können Sie später unter Addons hinzufügen.</string>
     <string name="essential_addon_show_qr">QR-Code zeigen</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Keine Trakt-Listen gefunden</string>
@@ -898,7 +898,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">Keine Streams gefunden</string>
-    <string name="stream_no_streams_hint">Versuchen Sie, weitere Add-ons zu installieren, um Streams zu finden</string>
+    <string name="stream_no_streams_hint">Versuchen Sie, weitere Quellen hinzuzufügen, um Streams zu finden</string>
     <string name="stream_finding_source">Suche nach Stream-Quelle</string>
     <string name="stream_filter_all">Alle</string>
 
@@ -1302,9 +1302,9 @@
     <!-- Account errors -->
 
     <!-- Search errors -->
-    <string name="search_error_no_catalogs">Keine durchsuchbaren Kataloge in installieren Add-Ons gefunden</string>
-    <string name="search_no_catalogs_title">Keines Ihrer Add-ons kann suchen</string>
-    <string name="search_no_catalogs_subtitle">Installieren Sie ein Add-on mit einem Suchkatalog und versuchen Sie es dann erneut.</string>
+    <string name="search_error_no_catalogs">Keine Ihrer Quellen kann suchen</string>
+    <string name="search_no_catalogs_title">Keine Ihrer Quellen kann suchen</string>
+    <string name="search_no_catalogs_subtitle">Fügen Sie eine Quelle hinzu, die suchen kann, und versuchen Sie es dann erneut.</string>
     <string name="search_filter_all">Alle</string>
     <string name="search_filter_movies">Filme</string>
     <string name="search_filter_series">Serien</string>
@@ -1856,10 +1856,10 @@
     <string name="exclusion_unsupported_audio">%1$s benötigt Passthrough oder einen Decoder, den dieser Fernseher nicht hat</string>
     <string name="exclusion_not_playable">dieser Player kann es nicht öffnen</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Suche läuft… %1$d geantwortet, %2$d Addon sucht noch</item>
-        <item quantity="other">Suche läuft… %1$d geantwortet, %2$d Addons suchen noch</item>
+        <item quantity="one">Suche läuft… %1$d geantwortet, %2$d Quelle sucht noch</item>
+        <item quantity="other">Suche läuft… %1$d geantwortet, %2$d Quellen suchen noch</item>
     </plurals>
-    <string name="fetching_addons_done">Alle %1$d Addons haben geantwortet</string>
+    <string name="fetching_addons_done">Alle %1$d Quellen haben geantwortet</string>
     <plurals name="fetching_starting_in">
         <item quantity="one">Start in %1$d Sekunde</item>
         <item quantity="other">Start in %1$d Sekunden</item>
@@ -2071,7 +2071,7 @@
     <string name="home_row_ready_tonight">Bereit für heute Abend</string>
     <string name="ready_check_title">Im Hintergrund prüfen, was bereit ist</string>
     <string name="ready_check_sub">Fragt im WLAN oder über Ethernet Ihre Addons zu bis zu 6 Titeln aus „Weiter ansehen“ und Ihrer Watchlist, jeden höchstens alle 12 Stunden, damit die Startseite die markiert, die sofort starten.</string>
-    <string name="empty_state_add_addon">Add-on hinzufügen</string>
+    <string name="empty_state_add_addon">Quelle hinzufügen</string>
     <string name="source_group_other">Andere Qualität</string>
     <string name="source_group_passed_over">Nicht automatisch abgespielt</string>
     <string name="source_options_title">Beste Übereinstimmung anlernen</string>

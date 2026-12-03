@@ -87,12 +87,12 @@
     <string name="web_import_error_source_missing_trakt_id">Rreshti i dosjeve \"{collection}\", dosja \"{folder}\", burimi {index}: mungon ID-ja e listës Trakt</string>
     <string name="web_import_success">U importuan {count} rresht(a) dosjesh. Rishikoni dhe zgjidhni Ruaj ndryshimet për t’i zbatuar.</string>
     <string name="web_import_invalid_json">JSON i pavlefshëm</string>
-    <string name="home_empty_no_addons_title">Ende pa shtesa</string>
-    <string name="home_empty_no_addons_subtitle">Shtesat sjellin filmat dhe serialet në Faqen kryesore.</string>
-    <string name="home_empty_no_catalog_addons_title">Ende pa shtesa katalogu</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Faqja kryesore ka nevojë për një shtesë katalogu për të shfaqur tituj.</string>
+    <string name="home_empty_no_addons_title">Ende pa burime</string>
+    <string name="home_empty_no_addons_subtitle">Burimet sjellin filmat dhe serialet në Faqen kryesore.</string>
+    <string name="home_empty_no_catalog_addons_title">Ende pa burime me katalogë</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Faqja kryesore ka nevojë për një burim me katalogë për të shfaqur tituj.</string>
     <string name="home_empty_no_catalogs_title">Nuk ka kataloge për të shfaqur</string>
-    <string name="home_empty_no_catalogs_subtitle">Shtesat tuaja nuk ofrojnë kataloge për Faqen kryesore.</string>
+    <string name="home_empty_no_catalogs_subtitle">Burimet tuaja nuk ofrojnë kataloge për Faqen kryesore.</string>
     <string name="auth_notice_trakt_logged_out">Jeni çkyçur nga Trakt. Rilidheni te Cilësimet &gt; Gjurmimi.</string>
     <string name="error_generic">Ndodhi një gabim</string>
     <string name="action_retry">Provo përsëri</string>
@@ -201,7 +201,7 @@
     <string name="detail_marked_episodes_watched">Episode të shënuara si të shikuara: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Episode të shënuara si të pashikuara: %1$d</string>
     <string name="detail_marked_previous_watched">Episode të mëparshme të shënuara si të shikuara: %1$d</string>
-    <string name="playback_unavailable_message">Asgjë nga ato që ke konfiguruar nuk mund ta luajë këtë titull. Shto ose aktivizo një shtesë transmetimi te Cilësimet &gt; Shtesa, ose kontrollo lidhjen me serverin e medias.</string>
+    <string name="playback_unavailable_message">Asgjë nga ato që ke konfiguruar nuk mund ta luajë këtë titull. Shto ose aktivizo një burim transmetimi te Cilësimet &gt; Shtesa, ose kontrollo lidhjen me serverin e medias.</string>
     <string name="detail_btn_play">Luaj</string>
     <string name="detail_btn_resume">Vazhdo</string>
     <string name="detail_btn_play_episode">Luaj S%1$d E%2$d</string>
@@ -887,8 +887,8 @@
     <string name="profile_pin_overlay_mismatch">PIN-et nuk përputhen. Shkruaj përsëri një PIN të ri.</string>
     <string name="profile_pin_overlay_back_hint">Shtyp Kthehu për të anuluar</string>
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Konfiguro shtesat</string>
-    <string name="essential_addon_setup_subtitle">Instalo një shtesë për të filluar transmetimin. Mund të shtosh të tjera më vonë te Shtesat.</string>
+    <string name="essential_addon_setup_title">Konfiguro burimet</string>
+    <string name="essential_addon_setup_subtitle">Shto një burim për të filluar transmetimin. Mund të shtosh të tjera më vonë te Shtesat.</string>
     <string name="essential_addon_show_qr">Shfaq QR-në</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Nuk u gjetën lista Trakt</string>
@@ -946,7 +946,7 @@
     <string name="catalog_order_enable">Aktivizo</string>
     <string name="catalog_order_disable">Çaktivizo</string>
     <string name="stream_no_streams">Nuk u gjetën transmetime</string>
-    <string name="stream_no_streams_hint">Provo të instalosh më shumë shtesa për të gjetur transmetime</string>
+    <string name="stream_no_streams_hint">Provo të shtosh më shumë burime për të gjetur transmetime</string>
     <string name="stream_finding_source">Duke kërkuar burimin e transmetimit</string>
     <string name="stream_filter_all">Të gjitha</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
@@ -1120,9 +1120,9 @@
     <string name="search_voice_failed">Njohja e zërit dështoi. Provo përsëri.</string>
     <string name="search_voice_unavailable">Kërkimi me zë nuk është i disponueshëm në këtë pajisje.</string>
     <string name="search_no_results_subtitle">Provo të kërkosh me fjalë kyçe të tjera</string>
-    <string name="search_error_no_catalogs">Nuk u gjetën katalogë të kërkueshëm në shtesat e instaluara</string>
-    <string name="search_no_catalogs_title">Asnjë nga shtesat e tua nuk mund të kërkojë</string>
-    <string name="search_no_catalogs_subtitle">Instalo një shtesë me katalog kërkimi, pastaj provo përsëri.</string>
+    <string name="search_error_no_catalogs">Asnjë nga burimet e tua nuk mund të kërkojë</string>
+    <string name="search_no_catalogs_title">Asnjë nga burimet e tua nuk mund të kërkojë</string>
+    <string name="search_no_catalogs_subtitle">Shto një burim që mund të kërkojë, pastaj provo përsëri.</string>
     <string name="search_filter_all">Të gjitha</string>
     <string name="search_filter_movies">Filma</string>
     <string name="search_filter_series">Seriale</string>
@@ -2058,10 +2058,10 @@
     <string name="exclusion_unsupported_dv">Profili DV 5 nuk mbështetet në këtë TV</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV me HDR10+ shfaq ekran të zi në këtë pajisje</string>
     <string name="exclusion_unsupported_resolution">rezolucion më i lartë se ç’shfaq ky TV</string>
-    <string name="fetching_addons_done">U përgjigjën të gjitha %1$d shtesat</string>
+    <string name="fetching_addons_done">U përgjigjën të gjitha %1$d burimet</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Duke kërkuar… %1$d u përgjigjën, %2$d shtesë ende po kërkon</item>
-        <item quantity="other">Duke kërkuar… %1$d u përgjigjën, %2$d shtesa ende po kërkojnë</item>
+        <item quantity="one">Duke kërkuar… %1$d u përgjigjën, %2$d burim ende po kërkon</item>
+        <item quantity="other">Duke kërkuar… %1$d u përgjigjën, %2$d burime ende po kërkojnë</item>
     </plurals>
     <string name="fetching_best_so_far">Më i miri deri tani</string>
     <string name="fetching_play_now">Luaj tani</string>
@@ -2208,7 +2208,7 @@
     <string name="home_row_ready_tonight">Gati për sonte</string>
     <string name="ready_check_title">Kontrollo në sfond çfarë është gati</string>
     <string name="ready_check_sub">Në Wi-Fi ose Ethernet, pyet shtesat e tua për deri në 6 tituj nga Vazhdo shikimin dhe Lista e shikimit, secilin më së shumti një herë në 12 orë, që Kreu të shënojë ata që nisin menjëherë.</string>
-    <string name="empty_state_add_addon">Shto një shtesë</string>
+    <string name="empty_state_add_addon">Shto një burim</string>
     <string name="source_group_other">Cilësi tjetër</string>
     <string name="source_group_passed_over">Nuk luhet automatikisht</string>
     <string name="source_options_title">Mësoji Përputhjes më të mirë</string>

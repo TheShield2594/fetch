@@ -89,12 +89,12 @@
     <string name="web_import_success">{count} mappasor importálva. Ellenőrizd őket, majd a módosítások alkalmazásához válaszd a Változtatások mentése gombot.</string>
     <string name="web_import_invalid_json">Érvénytelen JSON</string>
 
-    <string name="home_empty_no_addons_title">Még nincsenek bővítmények</string>
-    <string name="home_empty_no_addons_subtitle">A bővítmények adják a Kezdőlap filmjeit és sorozatait.</string>
-    <string name="home_empty_no_catalog_addons_title">Még nincsenek katalógusbővítmények</string>
-    <string name="home_empty_no_catalog_addons_subtitle">A Kezdőlapnak katalógusbővítményre van szüksége a címek megjelenítéséhez.</string>
+    <string name="home_empty_no_addons_title">Még nincsenek források</string>
+    <string name="home_empty_no_addons_subtitle">A források adják a Kezdőlap filmjeit és sorozatait.</string>
+    <string name="home_empty_no_catalog_addons_title">Még nincsenek katalógust kínáló források</string>
+    <string name="home_empty_no_catalog_addons_subtitle">A Kezdőlapnak katalógust kínáló forrásra van szüksége a címek megjelenítéséhez.</string>
     <string name="home_empty_no_catalogs_title">Nincs megjeleníthető katalógus</string>
-    <string name="home_empty_no_catalogs_subtitle">A bővítményeid nem kínálnak katalógust a Kezdőlapra.</string>
+    <string name="home_empty_no_catalogs_subtitle">A forrásaid nem kínálnak katalógust a Kezdőlapra.</string>
     <string name="auth_notice_trakt_logged_out">Kijelentkeztél a Trakt-fiókodból. Csatlakoztasd újra itt: Beállítások &gt; Követés.</string>
     <string name="error_generic">Hiba történt</string>
 
@@ -209,7 +209,7 @@
     <string name="detail_marked_episodes_unwatched">Nem látottként megjelölt epizódok: %1$d</string>
     <string name="detail_marked_previous_watched">Megnézettként megjelölt korábbi epizódok: %1$d</string>
     <string name="playback_unavailable">A lejátszás nem érhető el</string>
-    <string name="playback_unavailable_message">Semmi, amit beállítottál, nem tudja lejátszani ezt a címet. Adj hozzá vagy kapcsolj be egy stream bővítményt itt: Beállítások &gt; Bővítmények, vagy ellenőrizd a médiaszerver-kapcsolatot.</string>
+    <string name="playback_unavailable_message">Semmi, amit beállítottál, nem tudja lejátszani ezt a címet. Adj hozzá vagy kapcsolj be egy streamforrást itt: Beállítások &gt; Bővítmények, vagy ellenőrizd a médiaszerver-kapcsolatot.</string>
 
     <string name="detail_btn_play">Lejátszás</string>
     <string name="detail_btn_resume">Folytatás</string>
@@ -1136,8 +1136,8 @@
 
 
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Bővítmények beállítása</string>
-    <string name="essential_addon_setup_subtitle">Telepíts egy bővítményt a streaming megkezdéséhez. Később továbbiakat is hozzáadhatsz a Bővítmények menüből.</string>
+    <string name="essential_addon_setup_title">Források beállítása</string>
+    <string name="essential_addon_setup_subtitle">Adj hozzá egy forrást a streaming megkezdéséhez. Később továbbiakat is hozzáadhatsz a Bővítmények menüből.</string>
     <string name="essential_addon_show_qr">QR-kód megjelenítése</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Nem találhatók Trakt listák</string>
@@ -1198,7 +1198,7 @@
 
 
     <string name="stream_no_streams">Nem találhatók források</string>
-    <string name="stream_no_streams_hint">Próbálj meg több bővítményt telepíteni a források kereséséhez</string>
+    <string name="stream_no_streams_hint">Próbálj meg több forrást hozzáadni a streamek kereséséhez</string>
     <string name="stream_finding_source">Forrás keresése</string>
     <string name="youtube_resolving_stream">YouTube-videó betöltése</string>
     <string name="youtube_resolution_failed">Nem sikerült betölteni ezt a YouTube-videót.</string>
@@ -1400,9 +1400,9 @@
     <string name="search_voice_failed">A hangfelismerés nem sikerült. Próbáld újra.</string>
     <string name="search_voice_unavailable">A hangalapú keresés nem érhető el ezen az eszközön.</string>
     <string name="search_no_results_subtitle">Próbálkozz más kulcsszavakkal</string>
-    <string name="search_error_no_catalogs">Nincsenek kereshető katalógusok a telepített bővítményekben</string>
-    <string name="search_no_catalogs_title">Egyik bővítményed sem tud keresni</string>
-    <string name="search_no_catalogs_subtitle">Telepíts egy keresési katalógussal rendelkező bővítményt, majd próbáld újra.</string>
+    <string name="search_error_no_catalogs">Egyik forrásod sem tud keresni</string>
+    <string name="search_no_catalogs_title">Egyik forrásod sem tud keresni</string>
+    <string name="search_no_catalogs_subtitle">Adj hozzá egy keresésre képes forrást, majd próbáld újra.</string>
     <string name="search_filter_all">Összes</string>
     <string name="search_filter_movies">Filmek</string>
     <string name="search_filter_series">Sorozatok</string>
@@ -2416,10 +2416,10 @@
     <string name="exclusion_unsupported_audio">%1$s: passthrough vagy olyan dekóder kell hozzá, amely ebben a TV-ben nincs</string>
     <string name="exclusion_not_playable">ez a lejátszó nem tudja megnyitni</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Keresés… %1$d válaszolt, %2$d bővítmény még keres</item>
-        <item quantity="other">Keresés… %1$d válaszolt, %2$d bővítmény még keres</item>
+        <item quantity="one">Keresés… %1$d válaszolt, %2$d forrás még keres</item>
+        <item quantity="other">Keresés… %1$d válaszolt, %2$d forrás még keres</item>
     </plurals>
-    <string name="fetching_addons_done">Mind a(z) %1$d bővítmény válaszolt</string>
+    <string name="fetching_addons_done">Mind a(z) %1$d forrás válaszolt</string>
     <plurals name="fetching_starting_in">
         <item quantity="one">Indítás %1$d másodperc múlva</item>
         <item quantity="other">Indítás %1$d másodperc múlva</item>
@@ -2604,7 +2604,7 @@
     <string name="home_row_ready_tonight">Ma estére kész</string>
     <string name="ready_check_title">Ellenőrzés a háttérben, mi áll készen</string>
     <string name="ready_check_sub">Wi-Fi-n vagy Etherneten megkérdezi a kiegészítőket legfeljebb 6 címről a Megtekintés folytatása és a Várólista közül, mindegyikről legfeljebb 12 óránként egyszer, hogy a Kezdőlap megjelölhesse az azonnal induló címeket.</string>
-    <string name="empty_state_add_addon">Bővítmény hozzáadása</string>
+    <string name="empty_state_add_addon">Forrás hozzáadása</string>
     <string name="source_group_other">Egyéb minőség</string>
     <string name="source_group_passed_over">Nincs automatikus lejátszás</string>
     <string name="source_options_title">A Legjobb találat tanítása</string>

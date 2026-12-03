@@ -164,7 +164,7 @@ export const integrationsApi = {
     );
   },
   getTraktStatus() {
-    return request<{ connected: boolean; configured: boolean; expiresAt: string | null; redirectUri: string }>("/trakt/status");
+    return request<{ connected: boolean; configured: boolean; expiresAt: string | null; needsReconnect?: boolean; redirectUri: string }>("/trakt/status");
   },
   getTraktOAuthUrl() {
     // With credentials, so the browser keeps the cookie this sets: the callback

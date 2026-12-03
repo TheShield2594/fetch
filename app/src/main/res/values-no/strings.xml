@@ -5,12 +5,12 @@
     <string name="type_unknown">Ukjent</string>
 
     <!-- HomeScreen -->
-    <string name="home_empty_no_addons_title">Ingen tillegg ennå</string>
-    <string name="home_empty_no_addons_subtitle">Tillegg leverer filmene og seriene på Hjem.</string>
-    <string name="home_empty_no_catalog_addons_title">Ingen katalogtillegg ennå</string>
-    <string name="home_empty_no_catalog_addons_subtitle">Hjem trenger et katalogtillegg for å vise titler.</string>
+    <string name="home_empty_no_addons_title">Ingen kilder ennå</string>
+    <string name="home_empty_no_addons_subtitle">Kilder leverer filmene og seriene på Hjem.</string>
+    <string name="home_empty_no_catalog_addons_title">Ingen kilder med kataloger ennå</string>
+    <string name="home_empty_no_catalog_addons_subtitle">Hjem trenger en kilde med kataloger for å vise titler.</string>
     <string name="home_empty_no_catalogs_title">Ingen kataloger å vise</string>
-    <string name="home_empty_no_catalogs_subtitle">Tilleggene dine tilbyr ingen kataloger for Hjem.</string>
+    <string name="home_empty_no_catalogs_subtitle">Kildene dine tilbyr ingen kataloger for Hjem.</string>
     <string name="auth_notice_trakt_logged_out">Du er logget ut av Trakt. Koble til igjen under Innstillinger &gt; Sporing.</string>
     <string name="error_generic">En feil har oppstått</string>
 
@@ -125,7 +125,7 @@
     <string name="detail_marked_episodes_watched">Episoder markert som sett: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Episoder markert som usett: %1$d</string>
     <string name="detail_marked_previous_watched">Tidligere episoder markert som sett: %1$d</string>
-    <string name="playback_unavailable_message">Ingenting du har satt opp, kan spille av denne tittelen. Legg til eller slå på et strømmetillegg under Innstillinger &gt; Tillegg, eller sjekk tilkoblingen til medieserveren din.</string>
+    <string name="playback_unavailable_message">Ingenting du har satt opp, kan spille av denne tittelen. Legg til eller slå på en strømmekilde under Innstillinger &gt; Tillegg, eller sjekk tilkoblingen til medieserveren din.</string>
 
     <!-- MetaDetailsScreen -->
     <string name="detail_btn_play">Spill av</string>
@@ -583,7 +583,7 @@
 
     <!-- StreamScreen -->
     <string name="stream_no_streams">Ingen strømmer funnet</string>
-    <string name="stream_no_streams_hint">Prøv å installer flere tillegg for å finne strømmer</string>
+    <string name="stream_no_streams_hint">Prøv å legge til flere kilder for å finne strømmer</string>
     <string name="stream_finding_source">Finner strømkilde</string>
 
     <!-- PlayerScreen -->
@@ -695,8 +695,8 @@
     <string name="search_voice_mic_permission">Mikrofonrettighet er nødvendig for røstsøk.</string>
     <string name="search_voice_failed">Røstgjenkjenning mislyktes. Prøv igjen.</string>
     <string name="search_voice_unavailable">Røstsøk er utilgjengelig på denne enheten.</string>
-    <string name="search_no_catalogs_title">Ingen av tilleggene dine kan søke</string>
-    <string name="search_no_catalogs_subtitle">Installer et tillegg med en søkekatalog, og prøv igjen.</string>
+    <string name="search_no_catalogs_title">Ingen av kildene dine kan søke</string>
+    <string name="search_no_catalogs_subtitle">Legg til en kilde som kan søke, og prøv igjen.</string>
     <string name="search_filter_all">Alle</string>
     <string name="search_filter_movies">Filmer</string>
     <string name="search_filter_series">Serier</string>
@@ -923,10 +923,10 @@
     <string name="exclusion_unsupported_dv">DV-profil 5 støttes ikke på denne TV-en</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV med HDR10+ gir svart skjerm på denne enheten</string>
     <string name="exclusion_unsupported_resolution">høyere oppløsning enn denne TV-en viser</string>
-    <string name="fetching_addons_done">Alle %1$d tillegg har svart</string>
+    <string name="fetching_addons_done">Alle %1$d kilder har svart</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">Henter… %1$d har svart, %2$d tillegg leter fortsatt</item>
-        <item quantity="other">Henter… %1$d har svart, %2$d tillegg leter fortsatt</item>
+        <item quantity="one">Henter… %1$d har svart, %2$d kilde leter fortsatt</item>
+        <item quantity="other">Henter… %1$d har svart, %2$d kilder leter fortsatt</item>
     </plurals>
     <string name="fetching_best_so_far">Best så langt</string>
     <string name="fetching_play_now">Spill av nå</string>
@@ -1073,7 +1073,7 @@
     <string name="home_row_ready_tonight">Klar for i kveld</string>
     <string name="ready_check_title">Sjekk i bakgrunnen hva som er klart</string>
     <string name="ready_check_sub">På Wi-Fi eller Ethernet spør den tilleggene dine om opptil 6 titler fra Fortsett å se og se-listen din, hver høyst hver 12. time, slik at Hjem kan merke de som starter med en gang.</string>
-    <string name="empty_state_add_addon">Legg til et tillegg</string>
+    <string name="empty_state_add_addon">Legg til en kilde</string>
     <string name="source_group_other">Annen kvalitet</string>
     <string name="source_group_passed_over">Ikke autoavspilt</string>
     <string name="source_options_title">Lær Beste treff</string>

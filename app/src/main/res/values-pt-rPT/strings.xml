@@ -87,12 +87,12 @@
     <string name="web_import_error_source_missing_trakt_id">Linha de pastas \"{collection}\", pasta \"{folder}\", fonte {index}: ID de lista do Trakt em falta</string>
     <string name="web_import_success">Linhas de pastas importadas: {count}. Revê e carrega em Guardar alterações para as aplicares.</string>
     <string name="web_import_invalid_json">JSON inválido</string>
-    <string name="home_empty_no_addons_title">Ainda sem addons</string>
-    <string name="home_empty_no_addons_subtitle">Os addons fornecem os filmes e séries do Início.</string>
-    <string name="home_empty_no_catalog_addons_title">Ainda sem addons de catálogo</string>
-    <string name="home_empty_no_catalog_addons_subtitle">O Início precisa de um addon de catálogo para mostrar títulos.</string>
+    <string name="home_empty_no_addons_title">Ainda sem fontes</string>
+    <string name="home_empty_no_addons_subtitle">As fontes fornecem os filmes e séries do Início.</string>
+    <string name="home_empty_no_catalog_addons_title">Ainda sem fontes com catálogos</string>
+    <string name="home_empty_no_catalog_addons_subtitle">O Início precisa de uma fonte com catálogos para mostrar títulos.</string>
     <string name="home_empty_no_catalogs_title">Nenhum catálogo para mostrar</string>
-    <string name="home_empty_no_catalogs_subtitle">Os teus addons não oferecem catálogos para o Início.</string>
+    <string name="home_empty_no_catalogs_subtitle">As tuas fontes não oferecem catálogos para o Início.</string>
     <string name="auth_notice_trakt_logged_out">A tua sessão no Trakt foi terminada. Volta a ligar a conta em Definições &gt; Monitorização.</string>
     <string name="error_generic">Ocorreu um erro</string>
     <string name="action_retry">Tentar novamente</string>
@@ -201,7 +201,7 @@
     <string name="detail_marked_episodes_watched">Episódios marcados como vistos: %1$d</string>
     <string name="detail_marked_episodes_unwatched">Episódios marcados como não vistos: %1$d</string>
     <string name="detail_marked_previous_watched">Episódios anteriores marcados como vistos: %1$d</string>
-    <string name="playback_unavailable_message">Nada do que configuraste consegue reproduzir este título. Adiciona ou ativa um addon de streaming em Definições &gt; Addons, ou verifica a ligação ao teu servidor multimédia.</string>
+    <string name="playback_unavailable_message">Nada do que configuraste consegue reproduzir este título. Adiciona ou ativa uma fonte de streaming em Definições &gt; Addons, ou verifica a ligação ao teu servidor multimédia.</string>
     <string name="detail_btn_play">Reproduzir</string>
     <string name="detail_btn_resume">Retomar</string>
     <string name="detail_btn_play_episode">Reproduzir T%1$d E%2$d</string>
@@ -846,8 +846,8 @@
     <string name="profile_pin_overlay_mismatch">Os PINs não coincidem. Introduz um novo PIN novamente.</string>
     <string name="profile_pin_overlay_back_hint">Carrega em Voltar para cancelar.</string>
     <!-- Essential addon setup wizard -->
-    <string name="essential_addon_setup_title">Configurar addons</string>
-    <string name="essential_addon_setup_subtitle">Instala um addon para começares a reproduzir conteúdo. Podes adicionar mais tarde a partir de Addons.</string>
+    <string name="essential_addon_setup_title">Configurar fontes</string>
+    <string name="essential_addon_setup_subtitle">Adiciona uma fonte para começares a reproduzir conteúdo. Podes adicionar mais tarde a partir de Addons.</string>
     <string name="essential_addon_show_qr">Mostrar QR</string>
     <!-- Collection editor fallbacks -->
     <string name="collection_editor_no_trakt_lists_found">Nenhuma lista do Trakt encontrada</string>
@@ -905,7 +905,7 @@
     <string name="catalog_order_enable">Ativar</string>
     <string name="catalog_order_disable">Desativar</string>
     <string name="stream_no_streams">Nenhum stream encontrado</string>
-    <string name="stream_no_streams_hint">Tenta instalar mais addons para encontrar streams</string>
+    <string name="stream_no_streams_hint">Tenta adicionar mais fontes para encontrar streams</string>
     <string name="stream_finding_source">A procurar fonte do stream</string>
     <string name="stream_filter_all">Tudo</string>
     <string name="stream_episode_label">T%1$d E%2$d</string>
@@ -1077,9 +1077,9 @@
     <string name="search_voice_failed">Falha no reconhecimento de voz. Tenta novamente.</string>
     <string name="search_voice_unavailable">A pesquisa por voz não está disponível neste dispositivo.</string>
     <string name="search_no_results_subtitle">Tenta pesquisar com palavras-chave diferentes</string>
-    <string name="search_error_no_catalogs">Nenhum catálogo pesquisável encontrado nos addons instalados</string>
-    <string name="search_no_catalogs_title">Nenhum dos teus addons permite pesquisar</string>
-    <string name="search_no_catalogs_subtitle">Instala um addon com um catálogo de pesquisa e tenta novamente.</string>
+    <string name="search_error_no_catalogs">Nenhuma das tuas fontes permite pesquisar</string>
+    <string name="search_no_catalogs_title">Nenhuma das tuas fontes permite pesquisar</string>
+    <string name="search_no_catalogs_subtitle">Adiciona uma fonte que permita pesquisar e tenta novamente.</string>
     <string name="search_filter_all">Tudo</string>
     <string name="search_filter_movies">Filmes</string>
     <string name="search_filter_series">Séries</string>
@@ -1927,11 +1927,11 @@
     <string name="exclusion_unsupported_dv">o perfil DV 5 não é suportado nesta TV</string>
     <string name="exclusion_unsupported_dv_hdr10_plus">DV com HDR10+ mostra um ecrã preto neste dispositivo</string>
     <string name="exclusion_unsupported_resolution">resolução superior à que esta TV mostra</string>
-    <string name="fetching_addons_done">Todos os %1$d addons responderam</string>
+    <string name="fetching_addons_done">Todas as %1$d fontes responderam</string>
     <plurals name="fetching_addons_waiting">
-        <item quantity="one">A procurar… %1$d responderam, %2$d addon ainda a procurar</item>
-        <item quantity="many">A procurar… %1$d responderam, %2$d addons ainda a procurar</item>
-        <item quantity="other">A procurar… %1$d responderam, %2$d addons ainda a procurar</item>
+        <item quantity="one">A procurar… %1$d responderam, %2$d fonte ainda a procurar</item>
+        <item quantity="many">A procurar… %1$d responderam, %2$d fontes ainda a procurar</item>
+        <item quantity="other">A procurar… %1$d responderam, %2$d fontes ainda a procurar</item>
     </plurals>
     <string name="fetching_best_so_far">Melhor até agora</string>
     <string name="fetching_play_now">Reproduzir agora</string>
@@ -2080,7 +2080,7 @@
     <string name="home_row_ready_tonight">Pronto para esta noite</string>
     <string name="ready_check_title">Verificar em segundo plano o que está pronto</string>
     <string name="ready_check_sub">Em Wi-Fi ou Ethernet, consulta os seus addons sobre até 6 títulos de Continuar a ver e da Lista de Interesse, cada um no máximo a cada 12 horas, para que o Início assinale os que começam de imediato.</string>
-    <string name="empty_state_add_addon">Adicionar um addon</string>
+    <string name="empty_state_add_addon">Adicionar uma fonte</string>
     <string name="source_group_other">Outra qualidade</string>
     <string name="source_group_passed_over">Não reproduzido automaticamente</string>
     <string name="source_options_title">Ensinar a Melhor correspondência</string>

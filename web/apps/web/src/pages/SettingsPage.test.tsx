@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { MOVED_TO_TV, SETTINGS_SECTIONS, SettingsPage, boardTiles, matchesSearch, visibleSections } from "./SettingsPage";
+import { MOVED_TO_TV, SETTINGS_SECTIONS, SettingsPage, boardTiles, matchesSearch, tileHealth, visibleSections } from "./SettingsPage";
 import { setExtrasEnabled } from "../hooks/useExtras";
 
 // Each section's body is its own component's business, and most of them fetch
@@ -370,5 +370,20 @@ describe("SettingsPage for an account that isn't the admin", () => {
     await userEvent.type(searchBox(), "invite");
 
     expect(within(nav()).queryByRole("link", { name: /Invites/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("tileHealth", () => {
+  // The summary line must agree with the tiles: Sync status is not a source,
+  // and a key set by the server's environment has no section (#1154).
+  it("keeps only the sources the board shows a tile for", () => {
+    const health = {
+      trakt: { tone: "ok" as const, label: "Connected" },
+      "job-status": { tone: "bad" as const, label: "2 failing" },
+      tmdb: { tone: "ok" as const, label: "Ready (set by the server)", setByServer: true as const },
+      "mdblist-ratings": { tone: "idle" as const, label: "Not set up" },
+    };
+    const sections = visibleSections(health, { isAdmin: true, showExtras: true });
+    expect(Object.keys(tileHealth(sections, health)).sort()).toEqual(["mdblist-ratings", "trakt"]);
   });
 });

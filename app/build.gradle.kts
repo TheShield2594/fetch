@@ -274,6 +274,14 @@ android {
     }
 }
 
+// SyncedSettingsSchemaTest compares the synced-settings schema the website reads with the TV's
+// code, and rewrites it with UPDATE_SYNC_SCHEMA=1 (#1049): both are inputs, so neither a hand edit
+// of the file nor the flag leaves the test skipped as up to date.
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.file("web/packages/shared/src/tv-sync-schema.ts")).withPropertyName("syncSchema")
+    inputs.property("updateSyncSchema", System.getenv("UPDATE_SYNC_SCHEMA") ?: "")
+}
+
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         variant.applicationId.set("com.fetch.tv.debug")

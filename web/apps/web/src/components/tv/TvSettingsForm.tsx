@@ -42,7 +42,7 @@ const AUTO_PLAY_PATTERN_KEY = "stream_auto_play_regex";
  * Why the document can't be saved as it is, or null: "Regex match" auto-play with a pattern the
  * TV can't run (blank, or syntax its RE2 lacks) would auto-play nothing, with no error on the TV (#1024).
  */
-const AUTO_PLAY_PATTERN_BLOCK_MESSAGE = "Fix the auto-play pattern first: the TV can't run it.";
+const AUTO_PLAY_PATTERN_BLOCK_MESSAGE = "Fix the auto-play pattern first: it doesn't meet the website's rules for patterns.";
 
 const autoPlayPatternInvalid = (document: TvSettingsDocument): boolean => {
   if (readTvValue(document, PLAYER_FEATURE, "stream_auto_play_mode") !== "REGEX_MATCH") return false;

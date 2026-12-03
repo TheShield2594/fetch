@@ -1,6 +1,7 @@
 // The "Regex match" auto-play pattern, compiled the way the TV and desktop compile it
-// (`AutoPlayPattern` in shared/…/core/player), so the website accepts exactly the patterns
-// auto-play can run and its tester matches exactly what the TV would (#1024).
+// (`AutoPlayPattern` in shared/…/core/player), so its tester matches what the TV would and the
+// website accepts only patterns auto-play can run (#1024). The one difference is length: the
+// website limits the whole pattern, the TV each expression, so a very long pattern is refused here.
 //
 // Both use RE2 (re2js here, RE2/J there): linear-time, so no pattern can stall the page or the
 // TV, and with RE2's syntax: no lookaround and no backreferences, except that a lookahead at the
@@ -92,8 +93,9 @@ const closingParen = (text: string): number | null => {
 };
 
 /**
- * `raw` compiled as auto-play compiles it, or why it can't be. What this accepts the TV runs;
- * what it refuses, the TV would refuse too, and nothing would auto-play.
+ * `raw` compiled as auto-play compiles it, or why it can't be. What this accepts the TV runs.
+ * What it refuses for its syntax the TV would refuse too; a pattern refused only for its length
+ * (see [MAX_AUTO_PLAY_PATTERN_LENGTH]) is the website's own limit.
  */
 export const compileAutoPlayPattern = (raw: string): AutoPlayPatternCheck => {
   const trimmed = raw.trim();

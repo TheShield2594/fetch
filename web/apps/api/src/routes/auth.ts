@@ -168,6 +168,10 @@ const freshRecoveryCodes = () => {
 
 const WRONG_CODE_RESPONSE = { error: "That code isn't right", code: "totp_incorrect" } as const;
 
+/** Whether a request carries something to check as a second factor at all. */
+const hasSecondFactorInput = (body: Record<string, unknown>) =>
+  [body.code, body.recoveryCode].some((value) => typeof value === "string" && value.trim() !== "");
+
 /**
  * The admin's own password, re-entered for an action on someone else's
  * account. `API_TOKEN` is the operator and needs none.
@@ -435,8 +439,29 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         .code(400)
         .send({ error: "Make another account the admin before deleting this one", code: "admin_cannot_delete" });
     }
-    const proof = await verifyOwnPassword(request, account, bodyOf(request).currentPassword);
+    const body = bodyOf(request);
+    // With two-factor on, the password alone is not enough to delete
+    // everything (#1146): a code from the app, or a recovery code, as for
+    // turning two-factor off. Without one the answer says a code is needed,
+    // before the password is checked, so asking for it costs no attempt.
+    const hasSecondFactor = Boolean(account.totpSecret);
+    if (hasSecondFactor && !hasSecondFactorInput(body)) {
+      return reply
+        .code(401)
+        .send({ error: "Enter a code from your authenticator app", code: "totp_required" });
+    }
+    const proof = await verifyOwnPassword(request, account, body.currentPassword, !hasSecondFactor);
     if (!proof.ok) return reply.code(proof.status).send(proof.body);
+    if (hasSecondFactor) {
+      const attemptKey = loginAttemptKey(account.username, request);
+      const used = await checkSecondFactor(account, body);
+      if (!used) {
+        await recordFailure(attemptKey);
+        await recordAccountEvent(account.id, "totp_failed", { request });
+        return reply.code(401).send(WRONG_CODE_RESPONSE);
+      }
+      await clearAttempts(attemptKey);
+    }
 
     await deleteAccountAndData(account.id);
     clearAuthCookies(request, reply);
@@ -466,6 +491,14 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         await recordFailure(attemptKey);
         return reply.code(401).send({ error: "Incorrect current password" });
       }
+    }
+    // The same rule as the first-run and temporary-password screens: a new
+    // password has to be new (#1146). Checked once the current one is known
+    // right, so this answer says nothing to someone guessing it.
+    if (await pinMatches(body.newPassword as string, account.passwordHash)) {
+      return reply
+        .code(400)
+        .send({ error: "Choose a password different from your current one", code: "password_unchanged" });
     }
 
     const sessionId = request.auth.sessionId;

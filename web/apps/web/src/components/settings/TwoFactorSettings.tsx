@@ -38,7 +38,7 @@ function QrCode({ value, label }: { value: string; label: string }) {
   );
 }
 
-function CodeField({
+export function CodeField({
   label,
   value,
   onChange,

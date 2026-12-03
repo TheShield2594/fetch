@@ -279,6 +279,72 @@ describe("two-factor sign-in", () => {
   });
 });
 
+describe("deleting your own account with two-factor on (#1146)", () => {
+  it("asks for a code as well as the password, and deletes with both", async () => {
+    const admin = await bootstrapAdmin();
+    const friend = await inviteFriend(admin.token);
+    const { secret } = await enableTotp(friend.token, "friend-password");
+
+    const passwordOnly = await call(friend.token, {
+      method: "DELETE",
+      url: "/auth/me",
+      payload: { currentPassword: "friend-password" },
+    });
+    expect(passwordOnly.statusCode).toBe(401);
+    expect(passwordOnly.json().code).toBe("totp_required");
+
+    const wrongCode = await call(friend.token, {
+      method: "DELETE",
+      url: "/auth/me",
+      payload: { currentPassword: "friend-password", code: "000000" },
+    });
+    expect(wrongCode.statusCode).toBe(401);
+    expect(wrongCode.json().code).toBe("totp_incorrect");
+
+    const wrongPassword = await call(friend.token, {
+      method: "DELETE",
+      url: "/auth/me",
+      payload: { currentPassword: "not-it-at-all", code: codeFor(secret) },
+    });
+    expect(wrongPassword.statusCode).toBe(401);
+    expect(wrongPassword.json().code).toBe("password_incorrect");
+    expect(await prisma.account.count({ where: { id: friend.account.id } })).toBe(1);
+
+    const both = await call(friend.token, {
+      method: "DELETE",
+      url: "/auth/me",
+      payload: { currentPassword: "friend-password", code: codeFor(secret, 1) },
+    });
+    expect(both.statusCode).toBe(204);
+    expect(await prisma.account.count({ where: { id: friend.account.id } })).toBe(0);
+  });
+
+  it("takes a recovery code in place of one from the app", async () => {
+    const admin = await bootstrapAdmin();
+    const friend = await inviteFriend(admin.token);
+    const { recoveryCodes } = await enableTotp(friend.token, "friend-password");
+
+    const deleted = await call(friend.token, {
+      method: "DELETE",
+      url: "/auth/me",
+      payload: { currentPassword: "friend-password", recoveryCode: recoveryCodes[0] },
+    });
+    expect(deleted.statusCode).toBe(204);
+  });
+
+  it("still deletes with the password alone when two-factor is off", async () => {
+    const admin = await bootstrapAdmin();
+    const friend = await inviteFriend(admin.token);
+
+    const deleted = await call(friend.token, {
+      method: "DELETE",
+      url: "/auth/me",
+      payload: { currentPassword: "friend-password" },
+    });
+    expect(deleted.statusCode).toBe(204);
+  });
+});
+
 describe("replacing a profile's Stremio addon URL", () => {
   it("retires the old URL at once, for that profile only", async () => {
     const { token } = await bootstrapAdmin();

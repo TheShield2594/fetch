@@ -246,6 +246,23 @@ describe("sign-in", () => {
     expect((await call(first, { method: "GET", url: "/auth/me" })).statusCode).toBe(200);
     expect((await call(second, { method: "GET", url: "/auth/me" })).statusCode).toBe(401);
   });
+
+  // #1146: the same rule as the temporary-password screen.
+  it("refuses a new password that is the current one, and signs nobody out for it", async () => {
+    const { token: first } = await bootstrapAdmin();
+    const second = (
+      await call(null, { method: "POST", url: "/auth/login", payload: { username: "owner", password: "owner-password" } })
+    ).json().token as string;
+
+    const unchanged = await call(first, {
+      method: "POST",
+      url: "/auth/password",
+      payload: { currentPassword: "owner-password", newPassword: "owner-password" },
+    });
+    expect(unchanged.statusCode).toBe(400);
+    expect(unchanged.json().code).toBe("password_unchanged");
+    expect((await call(second, { method: "GET", url: "/auth/me" })).statusCode).toBe(200);
+  });
 });
 
 describe("invites", () => {

@@ -17,6 +17,9 @@ vi.mock("../api", async (importOriginal) => {
       createProfile: vi.fn(),
       verifyProfile: vi.fn(),
       lockProfile: vi.fn(),
+      getMe: vi.fn(),
+      logout: vi.fn(),
+      clearProfilePin: vi.fn(),
     },
   };
 });
@@ -27,6 +30,9 @@ const getProfiles = vi.mocked(api.getProfiles);
 const createProfile = vi.mocked(api.createProfile);
 const verifyProfile = vi.mocked(api.verifyProfile);
 const lockProfile = vi.mocked(api.lockProfile);
+const getMe = vi.mocked(api.getMe);
+const logout = vi.mocked(api.logout);
+const clearProfilePin = vi.mocked(api.clearProfilePin);
 
 const BEN: Profile = { id: "p-ben", name: "Ben", hasPin: false };
 const LOCKED: Profile = { id: "p-kid", name: "Kid", hasPin: true };
@@ -585,5 +591,66 @@ describe("locking the profile in use", () => {
     renderSwitcher({ onClose: vi.fn() });
     expect(await screen.findByRole("button", { name: /ben/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Lock / })).not.toBeInTheDocument();
+  });
+});
+
+describe("ProfileSwitcher as the gate before the app (#1145)", () => {
+  const signedInAs = (isAdmin: boolean) => {
+    vi.spyOn(runtimeConfig, "hasSession").mockReturnValue(true);
+    getMe.mockResolvedValue({ account: { id: "a1", username: "alex" } as never, isAdmin });
+  };
+
+  it("offers Sign out, which signs this browser out", async () => {
+    signedInAs(false);
+    logout.mockResolvedValue(undefined);
+    const unauthorized = vi.fn();
+    window.addEventListener("fetch:unauthorized", unauthorized);
+    try {
+      renderSwitcher();
+      await userEvent.click(await screen.findByRole("button", { name: /sign out/i }));
+
+      expect(logout).toHaveBeenCalled();
+      await waitFor(() => expect(unauthorized).toHaveBeenCalled());
+    } finally {
+      window.removeEventListener("fetch:unauthorized", unauthorized);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("does not offer Sign out with nobody signed in", async () => {
+    vi.spyOn(runtimeConfig, "hasSession").mockReturnValue(false);
+    renderSwitcher();
+    await screen.findByRole("button", { name: /ben/i });
+
+    expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
+    expect(getMe).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it("lets the admin clear a forgotten PIN with their password, and opens the profile", async () => {
+    signedInAs(true);
+    clearProfilePin.mockResolvedValue({ profile: { ...LOCKED, hasPin: false } });
+    verifyProfile.mockResolvedValue({ id: LOCKED.id, name: LOCKED.name } as never);
+    const { onSelected } = renderSwitcher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /kid/i }));
+    await userEvent.click(await screen.findByRole("button", { name: "Forgot PIN?" }));
+    await userEvent.type(screen.getByLabelText("Your account password"), "hunter2");
+    await userEvent.click(screen.getByRole("button", { name: /clear pin/i }));
+
+    expect(clearProfilePin).toHaveBeenCalledWith(LOCKED.id, "hunter2");
+    await waitFor(() => expect(onSelected).toHaveBeenCalledWith(expect.objectContaining({ id: LOCKED.id })));
+    vi.restoreAllMocks();
+  });
+
+  it("tells anyone else who can clear it", async () => {
+    signedInAs(false);
+    renderSwitcher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /kid/i }));
+
+    expect(await screen.findByText(/whoever runs this fetch server can clear it/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Forgot PIN?" })).toBeNull();
+    vi.restoreAllMocks();
   });
 });

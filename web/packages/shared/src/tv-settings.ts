@@ -1603,6 +1603,8 @@ export const withMdbListRatingSettings = (
     if (base.features === undefined && Object.keys(features).length === 0) {
       const rest = { ...next };
       delete rest.features;
+      // An edit stamps a version on a document that had none; with nothing left, it goes too.
+      if (base.version === undefined) delete rest.version;
       return rest;
     }
     return { ...next, features };

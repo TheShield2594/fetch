@@ -248,6 +248,13 @@ describe("MDBList rating settings", () => {
     expect(withMdbListRatingSettings(on, settings, loaded)).toEqual(loaded);
   });
 
+  it("an undo on an empty document gives back the empty document", () => {
+    const loaded = {} as TvSettingsDocument;
+    const settings = readMdbListRatingSettings(loaded);
+    const on = withMdbListRatingSettings(loaded, { ...settings, enabled: true }, loaded);
+    expect(withMdbListRatingSettings(on, settings, loaded)).toEqual(loaded);
+  });
+
   it("an undo on a document loaded without features leaves none behind", () => {
     const loaded = { version: 1 } as TvSettingsDocument;
     const settings = readMdbListRatingSettings(loaded);

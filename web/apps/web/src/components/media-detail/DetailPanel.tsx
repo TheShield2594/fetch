@@ -311,7 +311,14 @@ export function DetailPanel({
   const handleCheckout = (logWatch: boolean): Promise<void> =>
     checkoutBusy.guard(logWatch, async () => {
       const imdbId = item.imdbId;
-      const ended = await endCheckinOrToast(() => api.endCheckin(logWatch), logWatch, item.name, onShowToast, () => void handleCheckout(logWatch));
+      const ended = await endCheckinOrToast(
+        () => api.endCheckin(logWatch),
+        logWatch,
+        item.name,
+        onShowToast,
+        () => void handleCheckout(logWatch),
+        { checkin: activeCheckin, current: async () => (await api.getCheckin()).checkin }
+      );
       if (!ended) return;
       // A hop to another title while this ran leaves that title's check-in and history alone.
       if (currentImdbIdRef.current !== imdbId) return;

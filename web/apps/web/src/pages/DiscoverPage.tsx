@@ -585,7 +585,14 @@ export function DiscoverPage() {
   const handleCheckout = (logWatch: boolean): Promise<void> =>
     checkoutBusy.guard(logWatch, async () => {
       const name = activeCheckin?.name ?? "this title";
-      const ended = await endCheckinOrToast(() => api.endCheckin(logWatch), logWatch, name, showToast, () => void handleCheckout(logWatch));
+      const ended = await endCheckinOrToast(
+        () => api.endCheckin(logWatch),
+        logWatch,
+        name,
+        showToast,
+        () => void handleCheckout(logWatch),
+        { checkin: activeCheckin, current: async () => (await api.getCheckin()).checkin }
+      );
       if (!ended) return;
       setActiveCheckin(null);
       if (logWatch) void load();

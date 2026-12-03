@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api";
-import { mergeKeys } from "./merge";
+import { mergeKeys, type MergePrefer, type MergeResult } from "./merge";
 import { useVersionedDocument, type VersionedDocument } from "./useVersionedDocument";
 
 type Doc = Record<string, unknown>;
@@ -11,7 +11,8 @@ const conflictError = () => new ApiError("changed", 412, "version_conflict");
 function setup(
   load: () => Promise<VersionedDocument<Doc>>,
   save: (doc: Doc, version: number) => Promise<VersionedDocument<Doc>>,
-  refuse?: (doc: Doc, base: Doc) => string | null
+  refuse?: (doc: Doc, base: Doc) => string | null,
+  merge: (base: Doc, mine: Doc, theirs: Doc, prefer: MergePrefer) => MergeResult<Doc> = mergeKeys
 ) {
   const onSaved = vi.fn();
   const hook = renderHook(() =>
@@ -20,7 +21,7 @@ function setup(
       initial: {},
       load,
       save,
-      merge: mergeKeys,
+      merge,
       loadErrorMessage: "load failed",
       saveErrorMessage: "save failed",
       onSaved,
@@ -109,6 +110,39 @@ describe("useVersionedDocument", () => {
     expect(save.mock.calls[2]).toEqual([{ a: 9, b: 2, tv: true }, 3]);
     expect(result.current.conflict).toBeNull();
     expect(result.current.version).toBe(4);
+  });
+
+  it("asks again when a new conflict reads the same as one already shown (#1229)", async () => {
+    // Every conflict gets the same label, as two dropped badge packs whose
+    // addresses differ only in a hidden query can; the identities differ.
+    const sameLabel = (base: Doc, mine: Doc, theirs: Doc, prefer: MergePrefer): MergeResult<Doc> => {
+      const { merged, conflicts } = mergeKeys(base, mine, theirs, prefer);
+      return { merged, conflicts: conflicts.map(() => "Stream badges: “example.com #00000000” left out"), conflictIds: conflicts };
+    };
+    const load = vi
+      .fn<() => Promise<VersionedDocument<Doc>>>()
+      .mockResolvedValueOnce({ doc: { a: 1, b: 1 }, version: 1 })
+      .mockResolvedValueOnce({ doc: { a: 9, b: 9 }, version: 2 });
+    const save = vi
+      .fn<(doc: Doc, version: number) => Promise<VersionedDocument<Doc>>>()
+      .mockRejectedValueOnce(conflictError())
+      .mockImplementation(async (doc, version) => ({ doc, version: version + 1 }));
+    const { result } = setup(load, save, undefined, sameLabel);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.change({ a: 5, b: 1 }));
+    await act(() => result.current.save());
+    expect(result.current.conflict?.labels).toHaveLength(1);
+
+    // A second conflict, named exactly like the first: still asked about, not saved unseen.
+    act(() => result.current.change((d) => ({ ...d, b: 5 })));
+    await act(() => result.current.resolveConflict("mine"));
+    expect(result.current.conflict?.labels).toHaveLength(2);
+    expect(save).toHaveBeenCalledTimes(1);
+
+    await act(() => result.current.resolveConflict("mine"));
+    expect(save.mock.calls[1]).toEqual([{ a: 5, b: 5 }, 2]);
+    expect(result.current.conflict).toBeNull();
   });
 
   it("asks again, naming them, when edits made while it asked clash too", async () => {

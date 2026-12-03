@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { sameValue, type MergePrefer, type MergeResult } from "./merge";
+import { conflictIdsOf, sameValue, type MergePrefer, type MergeResult } from "./merge";
 import { errorMessage, isVersionConflict } from "./reorder";
 
 /** A document as the server has it: its content and the version a save names in `If-Match`. */
@@ -33,7 +33,8 @@ export type VersionedDocumentConflict = { labels: string[] };
 /** A save that keeps meeting newer versions gives up after this many merges, rather than loop. */
 const MAX_MERGES = 3;
 
-type Pending<T> = { base: T; theirs: T; version: number; labels: string[] };
+/** `ids`: the conflicts' identities, to tell which have been shown (`labels` can read alike). */
+type Pending<T> = { base: T; theirs: T; version: number; labels: string[]; ids: string[] };
 
 /**
  * Load, edit and save one versioned document the TV also writes — TV
@@ -199,10 +200,11 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
         // Someone else saved first: start from theirs, with the edits made here on top.
         const latest = await opts.current.load();
         // The draft as it is now, edits made during the request included.
-        const { merged, conflicts } = opts.current.merge(baseRef.current, docRef.current, latest.doc, "theirs");
+        const result = opts.current.merge(baseRef.current, docRef.current, latest.doc, "theirs");
+        const { merged, conflicts } = result;
         if (conflicts.length > 0) {
           // Keep the form as it is until this person picks.
-          setPending({ base: baseRef.current, theirs: latest.doc, version: latest.version, labels: conflicts });
+          setPending({ base: baseRef.current, theirs: latest.doc, version: latest.version, labels: conflicts, ids: conflictIdsOf(result) });
           return;
         }
         settle(latest.doc, latest.version, merged);
@@ -220,9 +222,12 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
       // Edits made while the question was up count as this person's too, and
       // can clash with the other device in ways the question didn't name: then
       // it is asked again, naming them, rather than settled unseen.
-      const { merged, conflicts } = opts.current.merge(pending.base, docRef.current, pending.theirs, prefer);
-      if (conflicts.some((label) => !pending.labels.includes(label))) {
-        setPending({ ...pending, labels: conflicts });
+      // Compared by identity, not by label, as two conflicts can read alike.
+      const result = opts.current.merge(pending.base, docRef.current, pending.theirs, prefer);
+      const { merged, conflicts } = result;
+      const ids = conflictIdsOf(result);
+      if (ids.some((id) => !pending.ids.includes(id))) {
+        setPending({ ...pending, labels: conflicts, ids });
         return;
       }
       setPending(null);

@@ -20,6 +20,11 @@ export type VersionedDocumentOptions<T> = {
   saveErrorMessage: string;
   /** After each save that went through. */
   onSaved?: () => void;
+  /**
+   * Why `doc` mustn't be saved over `base`, or null. Checked before every request, so a merge
+   * with another device's save can't send what the form itself would refuse.
+   */
+  refuse?: ((doc: T, base: T) => string | null) | undefined;
 };
 
 /** Both sides changed the same things; this person picks which to keep. */
@@ -169,6 +174,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
     try {
       for (let merges = 0; ; merges++) {
         const submitted = docRef.current;
+        const refusal = opts.current.refuse?.(submitted, baseRef.current);
+        if (refusal) throw new Error(refusal);
         try {
           const result = await opts.current.save(submitted, versionRef.current);
           // The form stays editable while saving: edits made since go on top of what was saved.

@@ -7,7 +7,9 @@ import com.fetch.tv.core.livetv.LiveTvChannels
 import com.fetch.tv.core.livetv.LiveTvProgram
 import com.fetch.tv.core.livetv.LiveTvRecording
 import com.fetch.tv.core.livetv.LiveTvRepository
+import com.fetch.tv.core.livetv.LiveTvSettingsDataStore
 import com.fetch.tv.core.livetv.LiveTvSource
+import com.fetch.tv.core.livetv.LiveTvZapSession
 import com.fetch.tv.core.util.runSuspendCatching
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -32,9 +34,24 @@ data class LiveTvUiState(
     /** The source has a guide, but its programmes couldn't be loaded for this window (#748). */
     val guideFailed: Boolean = false,
     /** The guide's left edge: the current half hour, or later once moved ahead (#684). */
-    val windowStartMs: Long = LiveTvGuideWindow.startFor(System.currentTimeMillis())
+    val windowStartMs: Long = LiveTvGuideWindow.startFor(System.currentTimeMillis()),
+    /** The selected addon catalog's genre options, as filters (#751). */
+    val genres: List<String> = emptyList(),
+    /** The catalog can't list without a genre, so there's no "All". */
+    val genreRequired: Boolean = false,
+    /** The genre filter picked; null is All. */
+    val selectedGenre: String? = null,
+    /** The picked genre came back empty, so the guide shows every channel instead (#751). */
+    val genreWidened: Boolean = false,
+    /** This profile's favourite channels, by [LiveTvChannel.key]. */
+    val favourites: Set<String> = emptySet(),
+    val favouritesOnly: Boolean = false
 ) {
     val selectedSource: LiveTvSource? get() = sources.firstOrNull { it.key == selectedKey }
+
+    /** The channels on screen: all of them, or the favourites when that filter is on. */
+    val shownChannels: List<LiveTvChannel>
+        get() = if (favouritesOnly) channels.filter { it.key in favourites } else channels
 }
 
 /**
@@ -121,7 +138,8 @@ object LiveTvGuideWindow {
 
 @HiltViewModel
 class LiveTvViewModel @Inject constructor(
-    private val repository: LiveTvRepository
+    private val repository: LiveTvRepository,
+    private val settings: LiveTvSettingsDataStore
 ) : ViewModel() {
     private val _state = MutableStateFlow(LiveTvUiState())
     val state: StateFlow<LiveTvUiState> = _state.asStateFlow()
@@ -136,6 +154,9 @@ class LiveTvViewModel @Inject constructor(
     private var nowSlotMs: Long = LiveTvGuideWindow.startFor(System.currentTimeMillis())
 
     init {
+        viewModelScope.launch {
+            settings.favourites.collect { favourites -> _state.update { it.copy(favourites = favourites) } }
+        }
         repository.probeServers()
         refreshSources()
         // A server found to have channels after the screen opened is added once the probe ends.
@@ -166,6 +187,28 @@ class LiveTvViewModel @Inject constructor(
 
     fun select(sourceKey: String) {
         val source = _state.value.sources.firstOrNull { it.key == sourceKey } ?: return
+        val addon = source as? LiveTvSource.AddonCatalog
+        val genres = addon?.genreOptions.orEmpty()
+        val required = addon?.genreRequired == true && genres.isNotEmpty()
+        load(source, genres = genres, genreRequired = required, genre = null, restoreGenre = genres.isNotEmpty())
+    }
+
+    /** Filters the selected catalog by [genre] (null is All), and remembers it for this profile (#751). */
+    fun selectGenre(genre: String?) {
+        val state = _state.value
+        val source = state.selectedSource ?: return
+        if (genre == null && state.genreRequired) return
+        viewModelScope.launch { runSuspendCatching { settings.setGenre(source.key, genre) } }
+        load(source, state.genres, state.genreRequired, genre, restoreGenre = false)
+    }
+
+    private fun load(
+        source: LiveTvSource,
+        genres: List<String>,
+        genreRequired: Boolean,
+        genre: String?,
+        restoreGenre: Boolean
+    ) {
         loadJob?.cancel()
         requested.clear()
         visibleKeys = null
@@ -174,22 +217,41 @@ class LiveTvViewModel @Inject constructor(
         val windowStart = nowSlotMs
         _state.update {
             it.copy(
-                selectedKey = sourceKey,
+                selectedKey = source.key,
                 loadingChannels = true,
                 channels = emptyList(),
                 programs = emptyMap(),
                 error = null,
                 guideFailed = false,
-                windowStartMs = windowStart
+                windowStartMs = windowStart,
+                genres = genres,
+                genreRequired = genreRequired,
+                selectedGenre = genre,
+                genreWidened = false
             )
         }
         loadJob = viewModelScope.launch {
-            val channels = runSuspendCatching { repository.channels(source) }
+            // The saved pick, if the catalog still offers it; a required genre starts on the first.
+            val picked = if (restoreGenre) {
+                runSuspendCatching { settings.genre(source.key) }.getOrNull()?.takeIf { it in genres }
+            } else {
+                genre
+            } ?: genres.firstOrNull()?.takeIf { genreRequired }
+            if (picked != genre) _state.update { it.copy(selectedGenre = picked) }
+            var widened = false
+            var channels = runSuspendCatching { repository.channels(source, picked) }
+            // A pick that comes back empty shows every channel instead, without changing the pick.
+            if (picked != null && !genreRequired && channels.getOrNull()?.isEmpty() == true) {
+                runSuspendCatching { repository.channels(source, null) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
+                    channels = Result.success(it)
+                    widened = true
+                }
+            }
             channels.onFailure { error ->
                 _state.update { it.copy(loadingChannels = false, error = error.message ?: error.javaClass.simpleName) }
             }
             val list = channels.getOrNull() ?: return@launch
-            _state.update { it.copy(loadingChannels = false, channels = list) }
+            _state.update { it.copy(loadingChannels = false, channels = list, genreWidened = widened) }
             loadPrograms(source, list, windowStart)
         }
     }
@@ -251,7 +313,7 @@ class LiveTvViewModel @Inject constructor(
             return
         }
         loadJob = viewModelScope.launch {
-            val channels = runSuspendCatching { repository.channels(source) }.getOrNull()
+            val channels = runSuspendCatching { repository.channels(source, state.selectedGenre) }.getOrNull()
                 ?.takeIf { it.isNotEmpty() }
                 ?: state.channels
             _state.update { if (it.selectedKey == source.key) it.copy(channels = channels) else it }
@@ -290,9 +352,27 @@ class LiveTvViewModel @Inject constructor(
         }
     }
 
-    /** Marks [channel] as live for the player before it's opened. */
+    fun toggleFavourite(channel: LiveTvChannel) {
+        val favourite = channel.key !in _state.value.favourites
+        // Shown at once; the store catches up.
+        _state.update { it.copy(favourites = if (favourite) it.favourites + channel.key else it.favourites - channel.key) }
+        viewModelScope.launch { runSuspendCatching { settings.setFavourite(channel.key, favourite) } }
+    }
+
+    fun setFavouritesOnly(on: Boolean) {
+        _state.update { it.copy(favouritesOnly = on) }
+    }
+
+    /**
+     * Marks [channel] as live for the player before it's opened, and hands the player the guide's
+     * channels in order, so Channel Up and Down, a typed number and Last step through them (#751).
+     */
     fun onPlay(channel: LiveTvChannel) {
         LiveTvChannels.markLive(channel.videoId)
+        val state = _state.value
+        val lineup = state.shownChannels.takeIf { list -> list.any { it.key == channel.key } } ?: state.channels
+        lineup.forEach { LiveTvChannels.markLive(it.videoId) }
+        LiveTvZapSession.start(lineup, channel, state.programs)
     }
 
     private fun loadRecordings() {

@@ -5,4 +5,16 @@
     <string name="live_tv_xmltv_not_set">Tidak diatur</string>
     <string name="live_tv_xmltv_dialog_subtitle">Untuk %1$s. Tempel alamat XMLTV dari penyedia IPTV Anda (sering berakhiran .xml atau .xml.gz). Biarkan kosong untuk hanya memakai data dari addon.</string>
     <string name="live_tv_xmltv_invalid">Masukkan alamat http:// atau https://.</string>
+    <!-- Guide filters, favourites, programme details and the channel banner (#751, #684). -->
+    <string name="live_tv_genre_all">Semua</string>
+    <string name="live_tv_favourites">Favorit</string>
+    <string name="live_tv_genre_widened">Tidak ada apa pun di %1$s saat ini, jadi semua saluran ditampilkan.</string>
+    <string name="live_tv_no_favourites">Belum ada favorit. Tahan OK pada saluran untuk menambahkannya.</string>
+    <string name="live_tv_favourite">Favorit</string>
+    <string name="live_tv_program_time">%1$s–%2$s</string>
+    <string name="live_tv_watch_channel">Tonton %1$s sekarang</string>
+    <string name="live_tv_later_hint">Acara ini belum dimulai. Saluran memutar acara yang sedang tayang.</string>
+    <string name="live_tv_banner_next">Berikutnya: %1$s</string>
+    <string name="live_tv_banner_entry">Saluran %1$s</string>
+    <string name="live_tv_banner_no_channel">Tidak ada saluran %1$s</string>
 </resources>

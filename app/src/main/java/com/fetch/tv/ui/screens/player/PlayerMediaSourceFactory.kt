@@ -174,7 +174,9 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             PlayerPlaybackNetworking.createDataSourceFactory(context, sanitizedHeaders, originUrl = url)
         }
 
-        val mediaItemBuilder = MediaItem.Builder().setUri(url)
+        val mediaItemBuilder = MediaItem.Builder()
+            .setUri(url)
+            .setLiveConfiguration(LiveStreamTuning.liveConfiguration())
         resolvedMimeType?.let(mediaItemBuilder::setMimeType)
         filename?.takeIf { it.isNotBlank() }?.let(mediaItemBuilder::setMediaId)
         // Adaptive sources index their own segments, so a custom key only applies to progressive.

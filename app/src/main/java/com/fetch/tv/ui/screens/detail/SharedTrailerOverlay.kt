@@ -78,6 +78,7 @@ fun SharedTrailerOverlay(
     var seekDeltaMs by remember { mutableLongStateOf(0L) }
 
     val overlayFocusRequester = remember { FocusRequester() }
+    val trailerPool = com.fetch.tv.core.player.LocalTrailerPlayerPool.current
     val canControlPlayback = !trailerUrl.isNullOrBlank() && !isLoading && errorMessage == null
 
     LaunchedEffect(trailerUrl, trailerAudioUrl, isLoading, errorMessage) {
@@ -85,7 +86,12 @@ fun SharedTrailerOverlay(
         seekOverlayVisible = false
     }
 
-    LaunchedEffect(seekOverlayVisible, canControlPlayback, seekToken) {
+    // The bar stays up while paused, so a paused trailer reads as paused (#747).
+    LaunchedEffect(seekOverlayVisible, canControlPlayback, seekToken, isPaused) {
+        if (isPaused) {
+            seekOverlayVisible = canControlPlayback
+            return@LaunchedEffect
+        }
         if (seekOverlayVisible && canControlPlayback) {
             delay(3000)
             seekOverlayVisible = false
@@ -109,6 +115,14 @@ fun SharedTrailerOverlay(
                 .onPreviewKeyEvent { keyEvent ->
                     if (keyEvent.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) {
                         return@onPreviewKeyEvent false
+                    }
+                    // The dialog has its own window, so the Activity never sees the sound key (#747).
+                    if (com.fetch.tv.core.player.TrailerSound.isToggleKey(keyEvent.nativeKeyEvent.keyCode)) {
+                        val pool = trailerPool ?: return@onPreviewKeyEvent false
+                        if (keyEvent.nativeKeyEvent.repeatCount == 0) {
+                            pool.toggleSound(currentlyMuted = pool.isPlayingMuted())
+                        }
+                        return@onPreviewKeyEvent true
                     }
 
                     when (keyEvent.nativeKeyEvent.keyCode) {

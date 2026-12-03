@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-rou
 import type { CatalogList, ListItemWithMeta } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { ListsPage } from "./ListsPage";
+import { writeCache } from "../utils/dataCache";
+import { ProfileProvider } from "../hooks/useProfile";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -24,6 +26,10 @@ vi.mock("../api", async (importOriginal) => {
       addToList: vi.fn(),
       removeFromList: vi.fn(),
       search: vi.fn(),
+      getCollections: vi.fn(),
+      saveCollections: vi.fn(),
+      getAddonConfig: vi.fn(),
+      updateAddonConfig: vi.fn(),
     },
   };
 });
@@ -96,19 +102,21 @@ function LocationProbe() {
 function renderPage(initialEntry = "/lists") {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <ToastProvider>
-        <Routes>
-          <Route
-            path="/lists"
-            element={
-              <>
-                <ListsPage />
-                <LocationProbe />
-              </>
-            }
-          />
-        </Routes>
-      </ToastProvider>
+      <ProfileProvider initialProfile={null}>
+        <ToastProvider>
+          <Routes>
+            <Route
+              path="/lists"
+              element={
+                <>
+                  <ListsPage />
+                  <LocationProbe />
+                </>
+              }
+            />
+          </Routes>
+        </ToastProvider>
+      </ProfileProvider>
     </MemoryRouter>
   );
 }
@@ -619,6 +627,44 @@ describe("ListsPage inside a list", () => {
     );
   });
 
+  it("keeps a row picked up from the keyboard focused when End sends it past the rendered rows", async () => {
+    const many = Array.from({ length: 100 }, (_, i) => itemIn(SCIFI, `Film${i}`));
+    getListItems.mockResolvedValue({ items: many });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Film0");
+
+    await user.click(screen.getByRole("button", { name: "Reorder" }));
+    const grip = screen.getByRole("button", { name: "Reorder Film0" });
+    grip.focus();
+    await user.keyboard(" ");
+    await user.keyboard("{End}");
+    expect(screen.getByRole("button", { name: "Reorder Film0" })).toHaveFocus();
+    expect(await screen.findByText(/Film0, position 100 of 100/)).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(await screen.findByText(/Film0 is back at position 1 of 100/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Reorder Film/ })[0]).toHaveAccessibleName("Reorder Film0");
+    expect(screen.getByRole("button", { name: "Reorder Film0" })).toHaveFocus();
+  });
+
+  it("keeps a row moved past the rendered rows focused after Space puts it down", async () => {
+    const many = Array.from({ length: 100 }, (_, i) => itemIn(SCIFI, `Film${i}`));
+    getListItems.mockResolvedValue({ items: many });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Film0");
+
+    await user.click(screen.getByRole("button", { name: "Reorder" }));
+    screen.getByRole("button", { name: "Reorder Film0" }).focus();
+    await user.keyboard(" ");
+    await user.keyboard("{End}");
+    await user.keyboard(" ");
+
+    expect(await screen.findByText(/Film0 put down at position 100 of 100/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reorder Film0" })).toHaveFocus();
+  });
+
   it("arranges the list by dragging a card onto another", async () => {
     const user = userEvent.setup();
     renderPage(`/lists?list=${SCIFI.id}`);
@@ -683,5 +729,92 @@ describe("ListsPage inside a list", () => {
     await user.click(dialog.getByRole("button", { name: "Save" }));
 
     expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, { name: "Sci-Fi Night", description: "Three films" });
+  });
+});
+
+describe("ListsPage on the TV", () => {
+  it("badges each card with where the list also is, from the one lists request", async () => {
+    getLists.mockResolvedValue({
+      lists: [
+        WATCHLIST,
+        {
+          ...SCIFI,
+          sharePath: "/shared/lists/x",
+          link: { provider: "trakt", remoteId: "1", remoteName: "Sci-Fi", lastSyncedAt: null, lastError: null },
+          onTvHome: true,
+          stremioCatalog: true,
+        },
+      ],
+    });
+    renderPage();
+
+    const card = await screen.findByRole("button", { name: /^sci-fi night/i });
+    for (const badge of ["Shared", "Trakt", "TV Home", "Stremio"]) expect(within(card).getByText(badge)).toBeInTheDocument();
+    const watchlist = screen.getByRole("button", { name: /^watchlist/i });
+    expect(within(watchlist).queryByText("TV Home")).not.toBeInTheDocument();
+    expect(getLists).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again when the sidebar's summary, which has no badges, filled the cache", async () => {
+    writeCache("lists:all", [WATCHLIST, SCIFI]);
+    getLists.mockResolvedValue({ lists: [{ ...WATCHLIST, onTvHome: false }, { ...SCIFI, onTvHome: true }] });
+    renderPage();
+
+    const card = await screen.findByRole("button", { name: /^sci-fi night/i });
+    expect(await within(card).findByText("TV Home")).toBeInTheDocument();
+    expect(getLists).toHaveBeenCalledTimes(1);
+  });
+
+  it("sets the Stremio switch from the newest reload when another reload replaced its own", async () => {
+    vi.mocked(api.getCollections).mockResolvedValue({ collections: [], version: 1, updatedAt: "2026-01-01T00:00:00.000Z" });
+    vi.mocked(api.getAddonConfig).mockResolvedValue({ config: { enabledCatalogs: [] }, availableCatalogs: [], availableLists: [], aiConfigured: false });
+    vi.mocked(api.updateAddonConfig).mockImplementation(async (enabledCatalogs) => ({ config: { enabledCatalogs } }) as never);
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, stremioCatalog: false, onTvHome: false }] });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await user.click(await screen.findByRole("button", { name: "Show on TV" }));
+    const stremio = await screen.findByRole("switch", { name: "Stremio catalog" });
+
+    // The reload the toggle asks for is slow; a title panel closing asks again meanwhile.
+    let finishOwn: () => void = () => {};
+    const fresh = { lists: [WATCHLIST, { ...SCIFI, stremioCatalog: false, onTvHome: false }] };
+    getLists.mockImplementationOnce(() => new Promise((resolve) => (finishOwn = () => resolve(fresh))));
+    await user.click(stremio);
+    await waitFor(() => expect(stremio).toBeChecked());
+    closeTitlePanel(true);
+
+    // The newer reload read the server after another device took the list out again. The replaced
+    // reload answers with its outcome, so the switch takes the server's answer.
+    await act(async () => finishOwn());
+    await waitFor(() => expect(stremio).not.toBeChecked());
+  });
+
+  it("sets the Stremio switch from a later full reload when its own reload failed", async () => {
+    vi.mocked(api.getCollections).mockResolvedValue({ collections: [], version: 1, updatedAt: "2026-01-01T00:00:00.000Z" });
+    vi.mocked(api.getAddonConfig).mockResolvedValue({ config: { enabledCatalogs: [] }, availableCatalogs: [], availableLists: [], aiConfigured: false });
+    vi.mocked(api.updateAddonConfig).mockImplementation(async (enabledCatalogs) => ({ config: { enabledCatalogs } }) as never);
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, stremioCatalog: false, onTvHome: false }] });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await user.click(await screen.findByRole("button", { name: "Show on TV" }));
+    const stremio = await screen.findByRole("switch", { name: "Stremio catalog" });
+
+    getLists.mockRejectedValueOnce(new Error("offline"));
+    await user.click(stremio);
+    await waitFor(() => expect(stremio).toBeChecked());
+    await waitFor(() => expect(getLists).toHaveBeenCalledTimes(2));
+
+    // A later reload, from somewhere else, reads the server after another device took it out.
+    closeTitlePanel(true);
+    await waitFor(() => expect(stremio).not.toBeChecked());
+  });
+
+  it("offers Show on TV on a list you made, not on the watchlist", async () => {
+    renderPage(`/lists?list=${SCIFI.id}`);
+    expect(await screen.findByRole("button", { name: "Show on TV" })).toHaveAttribute("aria-expanded", "false");
+
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    expect(await screen.findAllByText("Alien")).not.toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "Show on TV" })).toHaveLength(1);
   });
 });

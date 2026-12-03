@@ -2294,3 +2294,12 @@ html.vt-title-open .overlay-sheet {
     bottom: auto;
   }
 }
+
+/* A row picked up with the keyboard, or dragged by touch, in a reorderable list (#995). */
+[data-reorder-grabbed] {
+  outline: 2px solid rgb(var(--accent-rgb));
+  outline-offset: 2px;
+}
+[data-reorder-dragging] {
+  opacity: 0.6;
+}

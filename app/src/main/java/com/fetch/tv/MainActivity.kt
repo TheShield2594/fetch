@@ -1436,6 +1436,16 @@ open class MainActivity : ComponentActivity() {
             }
             return true
         }
+        // A trailer is playing (a focused poster, the hero, a detail backdrop): the sound key flips
+        // its sound in place, without restarting it (#747).
+        if (com.fetch.tv.core.player.TrailerSound.isToggleKey(event.keyCode) &&
+            trailerPlayerPool.isTrailerPlaying.value
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                trailerPlayerPool.toggleSound(currentlyMuted = trailerPlayerPool.isPlayingMuted())
+            }
+            return true
+        }
         // Released while its press was turned into OK: release OK too, so the card's click lands.
         if (event.action == KeyEvent.ACTION_UP && playKeyDownTranslated && playKeyAsSelect(event) != null) {
             playKeyDownTranslated = false

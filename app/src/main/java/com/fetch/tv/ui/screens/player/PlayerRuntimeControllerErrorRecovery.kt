@@ -284,6 +284,7 @@ internal fun PlayerRuntimeController.scheduleStableProgressReset() {
         delay(STABLE_PROGRESS_RESET_DELAY_MS)
         val player = _exoPlayer ?: return@launch
         if (player.playbackState == Player.STATE_READY && player.isPlaying) {
+            playbackItem.attemptFor(currentStreamUrl).behindLiveWindowRecoveries = 0
             resetErrorRetryState()
             clearMidPlaybackRecovery()
         }
@@ -450,7 +451,6 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
         error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
         error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
         error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED ||
-        error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
         error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
         error.findCause<androidx.media3.exoplayer.source.UnrecognizedInputFormatException>() != null ||
         error.cause?.toString()?.contains("UnrecognizedInputFormatException") == true
@@ -527,5 +527,25 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
             }
         }
     }
+    return true
+}
+
+/**
+ * A live stream fell out of its window (a long rebuffer, a slow link, a paused channel): jump back
+ * to the live edge and prepare again, keeping the player and its surface, instead of probing the
+ * format or failing over to another source over a stream that is fine (#752).
+ */
+internal fun PlayerRuntimeController.tryRecoverBehindLiveWindow(error: PlaybackException): Boolean {
+    val attempt = playbackItem.attemptFor(currentStreamUrl)
+    if (!LiveStreamTuning.recoversBehindLiveWindow(error.errorCode, attempt.behindLiveWindowRecoveries)) return false
+    val player = _exoPlayer ?: return false
+    attempt.behindLiveWindowRecoveries += 1
+    Log.i(
+        PlayerRuntimeController.TAG,
+        "BEHIND_LIVE_WINDOW: jumping to the live edge " +
+            "(${attempt.behindLiveWindowRecoveries}/${LiveStreamTuning.MAX_BEHIND_LIVE_WINDOW_RECOVERIES})"
+    )
+    player.seekToDefaultPosition()
+    player.prepare()
     return true
 }

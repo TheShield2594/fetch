@@ -19,21 +19,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Star
+import androidx.tv.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,7 +63,9 @@ import com.fetch.tv.R
 import com.fetch.tv.core.livetv.LiveTvChannel
 import com.fetch.tv.core.livetv.LiveTvProgram
 import com.fetch.tv.core.livetv.LiveTvRecording
+import com.fetch.tv.ui.screens.detail.DetailButton
 import com.fetch.tv.ui.components.EmptyScreenState
+import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.components.FetchChip
 import com.fetch.tv.ui.components.LoadingIndicator
 import com.fetch.tv.ui.components.StateAction
@@ -146,6 +151,11 @@ fun LiveTvScreen(
                         }
                     }
                 }
+                GuideFilters(
+                    state = state,
+                    onSelectGenre = viewModel::selectGenre,
+                    onFavouritesOnly = viewModel::setFavouritesOnly
+                )
                 LiveTvGuide(
                     state = state,
                     nowMs = nowMs,
@@ -157,10 +167,61 @@ fun LiveTvScreen(
                     onRetryGuide = viewModel::retryGuide,
                     onPlayRecording = onPlayRecording,
                     onGuideEdge = { left, first, last -> viewModel.onGuideEdge(left, first, last) },
+                    onToggleFavourite = viewModel::toggleFavourite,
                     onVisibleChannels = viewModel::onVisibleChannels,
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+    }
+}
+
+/**
+ * The selected catalog's own genre options as filters (#751), and Favourites. Shown only when
+ * there's something to pick.
+ */
+@Composable
+private fun GuideFilters(
+    state: LiveTvUiState,
+    onSelectGenre: (String?) -> Unit,
+    onFavouritesOnly: (Boolean) -> Unit
+) {
+    val showFavourites = state.favouritesOnly || state.channels.any { it.key in state.favourites }
+    if (state.genres.isEmpty() && !showFavourites) return
+    Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
+            if (showFavourites) {
+                item(key = "favourites") {
+                    FetchChip(
+                        label = stringResource(R.string.live_tv_favourites),
+                        selected = state.favouritesOnly,
+                        onClick = { onFavouritesOnly(!state.favouritesOnly) }
+                    )
+                }
+            }
+            if (state.genres.isNotEmpty() && !state.genreRequired) {
+                item(key = "genre-all") {
+                    FetchChip(
+                        label = stringResource(R.string.live_tv_genre_all),
+                        selected = state.selectedGenre == null,
+                        onClick = { onSelectGenre(null) }
+                    )
+                }
+            }
+            items(state.genres, key = { "genre:$it" }) { genre ->
+                FetchChip(
+                    label = genre,
+                    selected = genre == state.selectedGenre,
+                    onClick = { onSelectGenre(genre) }
+                )
+            }
+        }
+        if (state.genreWidened && state.selectedGenre != null) {
+            Text(
+                text = stringResource(R.string.live_tv_genre_widened, state.selectedGenre),
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.TextSecondary
+            )
         }
     }
 }
@@ -175,9 +236,23 @@ private fun LiveTvGuide(
     onRetryGuide: () -> Unit,
     onPlayRecording: (LiveTvRecording) -> Unit,
     onGuideEdge: (left: Boolean, firstBlock: Boolean, lastBlock: Boolean) -> Boolean,
+    onToggleFavourite: (LiveTvChannel) -> Unit,
     onVisibleChannels: (Set<String>) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // A programme that hasn't started, opened for its details rather than tuned (#751).
+    var detail by remember { mutableStateOf<Pair<LiveTvChannel, LiveTvProgram>?>(null) }
+    detail?.let { (channel, program) ->
+        ProgramDetailDialog(
+            channel = channel,
+            program = program,
+            onWatch = {
+                detail = null
+                onPlayChannel(channel)
+            },
+            onDismiss = { detail = null }
+        )
+    }
     when {
         state.loadingChannels -> Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             LoadingIndicator(Modifier.size(LiveTvGuideTokens.loadingIndicatorSize))
@@ -192,6 +267,10 @@ private fun LiveTvGuide(
             title = stringResource(R.string.live_tv_no_channels),
             modifier = modifier
         )
+        state.shownChannels.isEmpty() -> EmptyScreenState(
+            title = stringResource(R.string.live_tv_no_favourites),
+            modifier = modifier
+        )
         else -> BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
             val gridWidth = maxWidth - CHANNEL_COLUMN_WIDTH - FetchTheme.spacing.sm
             val dpPerMs = gridWidth.value / LiveTvGuideWindow.WIDTH_MS
@@ -200,7 +279,10 @@ private fun LiveTvGuide(
             // An addon's guide is fetched for the rows on screen only (#684), so report them as they change.
             LaunchedEffect(listState, channelKeys) {
                 snapshotFlow {
-                    listState.layoutInfo.visibleItemsInfo.mapNotNullTo(HashSet()) { item -> (item.key as? String)?.takeIf { it in channelKeys } }
+                    listState.layoutInfo.visibleItemsInfo.mapNotNullTo(HashSet()) { item ->
+                        (item.key as? String)?.takeIf { it.startsWith(CHANNEL_ITEM_PREFIX) }
+                            ?.removePrefix(CHANNEL_ITEM_PREFIX)?.takeIf { it in channelKeys }
+                    }
                 }
                     .distinctUntilChanged()
                     .debounce(VISIBLE_ROWS_DEBOUNCE_MS)
@@ -233,7 +315,7 @@ private fun LiveTvGuide(
                 item(key = "ruler") {
                     TimeRuler(state.windowStartMs, nowMs, gridWidth, dpPerMs)
                 }
-                items(state.channels, key = { it.key }) { channel ->
+                items(state.shownChannels, key = { CHANNEL_ITEM_PREFIX + it.key }) { channel ->
                     ChannelRow(
                         channel = channel,
                         programs = LiveTvGuideWindow.visible(state.programs[channel.key].orEmpty(), state.windowStartMs),
@@ -241,7 +323,12 @@ private fun LiveTvGuide(
                         nowMs = nowMs,
                         gridWidth = gridWidth,
                         dpPerMs = dpPerMs,
+                        favourite = channel.key in state.favourites,
                         onPlay = { onPlayChannel(channel) },
+                        onOpenProgram = { program ->
+                            if (program.startMs > nowMs) detail = channel to program else onPlayChannel(channel)
+                        },
+                        onToggleFavourite = { onToggleFavourite(channel) },
                         onEdge = onGuideEdge
                     )
                 }
@@ -294,7 +381,10 @@ private fun ChannelRow(
     nowMs: Long,
     gridWidth: Dp,
     dpPerMs: Float,
+    favourite: Boolean,
     onPlay: () -> Unit,
+    onOpenProgram: (LiveTvProgram) -> Unit,
+    onToggleFavourite: () -> Unit,
     onEdge: (left: Boolean, firstBlock: Boolean, lastBlock: Boolean) -> Boolean
 ) {
     Row(
@@ -302,7 +392,12 @@ private fun ChannelRow(
         horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        GuideCell(onClick = onPlay, modifier = Modifier.width(CHANNEL_COLUMN_WIDTH).fillMaxHeight()) {
+        // Hold OK on a channel to make it a favourite (#751).
+        GuideCell(
+            onClick = onPlay,
+            onLongClick = onToggleFavourite,
+            modifier = Modifier.width(CHANNEL_COLUMN_WIDTH).fillMaxHeight()
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
@@ -315,7 +410,7 @@ private fun ChannelRow(
                         modifier = Modifier.size(width = LiveTvGuideTokens.channelLogoWidth, height = LiveTvGuideTokens.channelLogoHeight)
                     )
                 }
-                Column {
+                Column(Modifier.weight(1f, fill = false)) {
                     channel.number?.let {
                         Text(text = it, style = MaterialTheme.typography.labelSmall, color = FetchTheme.colors.TextTertiary)
                     }
@@ -325,6 +420,14 @@ private fun ChannelRow(
                         color = FetchTheme.colors.TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (favourite) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = stringResource(R.string.live_tv_favourite),
+                        tint = FetchTheme.colors.Secondary,
+                        modifier = Modifier.size(LiveTvGuideTokens.favouriteIconSize)
                     )
                 }
             }
@@ -358,7 +461,7 @@ private fun ChannelRow(
                     // Keyed by programme, so the focused block keeps focus while the window moves under it.
                     key(program.startMs) {
                         GuideCell(
-                            onClick = onPlay,
+                            onClick = { onOpenProgram(program) },
                             modifier = Modifier
                                 .guideEdgeKeys(firstBlock = index == 0, lastBlock = index == shown.lastIndex, onEdge = onEdge)
                                 .offset(x = ((start - windowStartMs) * dpPerMs).dp)
@@ -428,16 +531,53 @@ private fun ProgramText(title: String, subtitle: String?, live: Boolean) {
     }
 }
 
+/** A programme's details (#751): its time and description, and the channel to watch now. */
+@Composable
+private fun ProgramDetailDialog(
+    channel: LiveTvChannel,
+    program: LiveTvProgram,
+    onWatch: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val format = rememberGuideTimeFormat()
+    FetchDialog(
+        onDismiss = onDismiss,
+        title = program.title,
+        subtitle = "${channel.name} · " + stringResource(
+            R.string.live_tv_program_time,
+            format.format(Date(program.startMs)),
+            format.format(Date(program.endMs))
+        )
+    ) {
+        program.description?.let {
+            Text(text = it, style = MaterialTheme.typography.bodyMedium, color = FetchTheme.colors.TextSecondary)
+        }
+        Text(
+            text = stringResource(R.string.live_tv_later_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = FetchTheme.colors.TextTertiary
+        )
+        DetailButton(onClick = onWatch, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.live_tv_watch_channel, channel.name))
+        }
+    }
+}
+
+/** LazyColumn keys of channel rows, told apart from the ruler, the notices and recordings. */
+private const val CHANNEL_ITEM_PREFIX = "channel:"
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun GuideCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val shape = RoundedCornerShape(FetchTheme.radii.sm)
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier,
         colors = ClickableSurfaceDefaults.colors(
             containerColor = FetchTheme.colors.BackgroundCard,

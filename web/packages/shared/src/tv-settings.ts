@@ -1593,7 +1593,15 @@ export const withMdbListRatingSettings = (
     );
   }
   const order = settings.order.join(",");
-  return write(next, MDBLIST_ORDER_KEY, { type: "string", value: order }, (s) => s.order.join(",") === order);
+  next = write(next, MDBLIST_ORDER_KEY, { type: "string", value: order }, (s) => s.order.join(",") === order);
+  // An undo that empties a feature `base` never had takes the feature away too, so it matches `base`.
+  const feature = next.features?.[MDBLIST_FEATURE];
+  if (base && base.features?.[MDBLIST_FEATURE] === undefined && feature && Object.keys(feature).length === 0) {
+    const features = { ...next.features };
+    delete features[MDBLIST_FEATURE];
+    return { ...next, features };
+  }
+  return next;
 };
 
 const readTvEntry = (document: TvSettingsDocument, key: string): TvPreference | undefined => {

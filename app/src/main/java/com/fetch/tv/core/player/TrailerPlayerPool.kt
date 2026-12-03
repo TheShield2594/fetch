@@ -51,6 +51,10 @@ class TrailerPlayerPool @Inject constructor(
         // rather than Media3's default (~144 MB for video + audio). Low-RAM sticks get the smallest.
         private const val LOW_RAM_TRAILER_BUFFER_MB = 48
         private const val TRAILER_BUFFER_MB = 100
+
+        internal const val TRAILER_BUFFER_FOR_PLAYBACK_MS = 1_500
+        internal const val TRAILER_BUFFER_AFTER_REBUFFER_MS = 3_000
+        internal const val TRAILER_INITIAL_BITRATE_ESTIMATE_BPS = 10_000_000L
     }
 
     private var _player: ExoPlayer? = null
@@ -58,6 +62,22 @@ class TrailerPlayerPool @Inject constructor(
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _isTrailerPlaying = MutableStateFlow(false)
     val isTrailerPlaying: StateFlow<Boolean> = _isTrailerPlaying.asStateFlow()
+
+    private val _soundOn = MutableStateFlow<Boolean?>(null)
+
+    /**
+     * Sound for trailers, as the sound key last set it this session: null until it is pressed, and
+     * then every trailer follows it over the caller's own mute setting (#747).
+     */
+    val soundOn: StateFlow<Boolean?> = _soundOn.asStateFlow()
+
+    /** Flips the sound of the trailer on screen, from what it is now. */
+    fun toggleSound(currentlyMuted: Boolean) {
+        _soundOn.value = currentlyMuted
+    }
+
+    /** Whether the playing trailer is silent now, for [toggleSound]. */
+    fun isPlayingMuted(): Boolean = _player?.volume?.let { it == 0f } ?: true
 
     @Volatile
     private var cachedPlayerSettings: PlayerSettings? = null
@@ -211,18 +231,21 @@ class TrailerPlayerPool @Inject constructor(
             .setBufferDurationsMs(
                 /* minBufferMs = */ 30_000,
                 /* maxBufferMs = */ 120_000,
-                /* bufferForPlaybackMs = */ 5_000,
-                /* bufferForPlaybackAfterRebufferMs = */ 10_000
+                // A trailer starts on about a second and a half of video, not five: on a slow
+                // link five seconds of a high rung was a long black wait (#747).
+                /* bufferForPlaybackMs = */ TRAILER_BUFFER_FOR_PLAYBACK_MS,
+                /* bufferForPlaybackAfterRebufferMs = */ TRAILER_BUFFER_AFTER_REBUFFER_MS
             )
             .setTargetBufferBytes(targetBufferMb * 1024 * 1024)
             // The byte cap must hold even before minBufferMs is reached, or a high-bitrate
             // trailer keeps allocating until the process is killed for low memory.
             .setPrioritizeTimeOverSizeThresholds(false)
         val loadControl = loadControlBuilder.build()
+        // Adaptive from the first segment: forcing the highest rung stalled HLS trailers on slow
+        // links instead of starting on a lower one and stepping up (#747).
         val trackSelector = DefaultTrackSelector(context).apply {
             setParameters(
                 buildUponParameters()
-                    .setForceHighestSupportedBitrate(true)
                     .setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE)
             )
         }
@@ -231,7 +254,9 @@ class TrailerPlayerPool @Inject constructor(
             .setTrackSelector(trackSelector)
             .setBandwidthMeter(
                 DefaultBandwidthMeter.Builder(context)
-                    .setInitialBitrateEstimate(50_000_000L) // 50 Mbps – force highest HLS variant from start
+                    // High enough for a 1080p first rung on a typical link, low enough that a
+                    // slow one isn't handed a 4K rung it can't fetch in time.
+                    .setInitialBitrateEstimate(TRAILER_INITIAL_BITRATE_ESTIMATE_BPS)
                     .build()
             )
             .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)

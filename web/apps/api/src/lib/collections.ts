@@ -151,3 +151,24 @@ export const validateCollections = (raw: unknown): Result<CollectionJson[]> => {
 
   return { ok: true, value: raw as CollectionJson[] };
 };
+
+/**
+ * The website lists a stored collections document puts on the TV's Home: the
+ * `listId` of every `fetch` source in any folder. Reads the stored form as
+ * given, skipping anything malformed, for the lists index's "On TV Home" badge.
+ */
+export const listIdsOnHome = (raw: unknown): Set<string> => {
+  const ids = new Set<string>();
+  if (!Array.isArray(raw)) return ids;
+  for (const collection of raw) {
+    const folders = isRecord(collection) && Array.isArray(collection.folders) ? collection.folders : [];
+    for (const folder of folders) {
+      const sources = isRecord(folder) && Array.isArray(folder.sources) ? folder.sources : [];
+      for (const source of sources) {
+        const provider = isRecord(source) && typeof source.provider === "string" ? source.provider.toLowerCase() : null;
+        if (provider === "fetch" && typeof source.listId === "string") ids.add(source.listId);
+      }
+    }
+  }
+  return ids;
+};

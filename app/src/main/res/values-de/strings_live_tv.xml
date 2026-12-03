@@ -32,4 +32,16 @@
     <string name="live_tv_xmltv_not_set">Nicht festgelegt</string>
     <string name="live_tv_xmltv_dialog_subtitle">Für %1$s. Füge die XMLTV-Adresse deines IPTV-Anbieters ein (endet oft auf .xml oder .xml.gz). Lass das Feld leer, um nur die Daten des Add-ons zu nutzen.</string>
     <string name="live_tv_xmltv_invalid">Gib eine http://- oder https://-Adresse ein.</string>
+    <!-- Guide filters, favourites, programme details and the channel banner (#751, #684). -->
+    <string name="live_tv_genre_all">Alle</string>
+    <string name="live_tv_favourites">Favoriten</string>
+    <string name="live_tv_genre_widened">Gerade läuft nichts in %1$s, daher werden alle Sender angezeigt.</string>
+    <string name="live_tv_no_favourites">Noch keine Favoriten. Halte OK auf einem Sender gedrückt, um ihn hinzuzufügen.</string>
+    <string name="live_tv_favourite">Favorit</string>
+    <string name="live_tv_program_time">%1$s–%2$s</string>
+    <string name="live_tv_watch_channel">%1$s jetzt ansehen</string>
+    <string name="live_tv_later_hint">Das hat noch nicht begonnen. Der Sender zeigt, was gerade läuft.</string>
+    <string name="live_tv_banner_next">Danach: %1$s</string>
+    <string name="live_tv_banner_entry">Sender %1$s</string>
+    <string name="live_tv_banner_no_channel">Kein Sender %1$s</string>
 </resources>

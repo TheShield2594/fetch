@@ -64,6 +64,8 @@ export function TraktSettings() {
   // also bumps it, so a check that read "connected" before the disconnect
   // cannot put the panel back to Connected.
   const statusRequestRef = useRef(0);
+  /** Advanced by Disconnect, so a run that started before it writes no result. */
+  const connectionRef = useRef(0);
   // Disconnecting stops every sync, so it asks first, as Clear history does.
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -116,6 +118,7 @@ export function TraktSettings() {
     try {
       await api.traktDisconnect();
       statusRequestRef.current += 1;
+      connectionRef.current += 1;
       setStatus((prev) => prev ? { ...prev, connected: false } : prev);
       setImportResult(null);
       setRunFailure(null);
@@ -129,6 +132,9 @@ export function TraktSettings() {
   };
 
   const run = async (action: "sync" | "import") => {
+    // A run that outlives its connection (Disconnect while it ran) reports nothing.
+    const connection = connectionRef.current;
+    const current = () => connectionRef.current === connection;
     setRunning(action);
     setImportResult(null);
     setRunFailure(null);
@@ -136,6 +142,7 @@ export function TraktSettings() {
     try {
       if (action === "sync") {
         const result = await api.traktSync();
+        if (!current()) return;
         setImportResult(
           trackerSummaryText("Trakt", {
             movies: result.importedWatchEvents?.movies ?? 0,
@@ -151,9 +158,11 @@ export function TraktSettings() {
         }
       } else {
         const result = await api.traktImport();
+        if (!current()) return;
         setImportResult(summarizeImport(result.imported));
       }
     } catch (err) {
+      if (!current()) return;
       setRunFailure({ action, reason: userMessage(err, "Trakt didn't answer. Check your connection, then retry.") });
     } finally {
       setRunning(null);

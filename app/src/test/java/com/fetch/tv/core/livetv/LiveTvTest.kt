@@ -49,6 +49,16 @@ class LiveTvTest {
     }
 
     @Test
+    fun `a catalog that needs a genre is a source when it lists the genres to pick from`() {
+        val sources = LiveTvRepository.liveCatalogs(
+            listOf(addon("iptv", true, catalog("tv", "by-country", CatalogExtra("genre", isRequired = true, options = listOf("UK", "US")))))
+        )
+        assertEquals(listOf("by-country"), sources.map { it.catalog.id })
+        assertEquals(listOf("UK", "US"), sources.single().genreOptions)
+        assertTrue(sources.single().genreRequired)
+    }
+
+    @Test
     fun `the guide window starts on the half hour and shows what overlaps it`() {
         val halfHour = LiveTvGuideWindow.SLOT_MS
         val start = LiveTvGuideWindow.startFor(10 * halfHour + 123_456L)

@@ -817,6 +817,26 @@ describe("sharing a GET that is already in flight", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("doesn't let a read asked for after a write join one sent before it", async () => {
+    // The page reloads after a save; a read already out from before the save may have read the
+    // server before the write landed, so the reload goes out on its own.
+    const reads: (() => void)[] = [];
+    fetchMock.mockImplementation((_url: unknown, init?: RequestInit) =>
+      (init?.method ?? "GET").toUpperCase() === "GET"
+        ? new Promise<Response>((resolve) => reads.push(() => resolve(json({ totalMovies: 1 }))))
+        : Promise.resolve(json({ ok: true }))
+    );
+
+    const before = api.getWatchStats();
+    await api.markNextEpisodeWatched("tt1");
+    const after = api.getWatchStats();
+    for (const settle of reads.splice(0)) settle();
+    await Promise.all([before, after]);
+
+    expect(reads).toHaveLength(0);
+    expect(fetchMock.mock.calls.filter(([, init]) => ((init as RequestInit | undefined)?.method ?? "GET").toUpperCase() === "GET")).toHaveLength(2);
+  });
+
   it("never shares a write", async () => {
     fetchMock.mockImplementation(() => Promise.resolve(json({ ok: true })));
 

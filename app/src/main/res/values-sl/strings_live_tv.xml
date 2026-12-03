@@ -32,4 +32,16 @@
     <string name="live_tv_xmltv_not_set">Ni nastavljeno</string>
     <string name="live_tv_xmltv_dialog_subtitle">Za %1$s. Prilepite naslov XMLTV, ki vam ga da ponudnik IPTV (pogosto se konča z .xml ali .xml.gz). Pustite prazno, če želite uporabiti le podatke dodatka.</string>
     <string name="live_tv_xmltv_invalid">Vnesite naslov http:// ali https://.</string>
+    <!-- Guide filters, favourites, programme details and the channel banner (#751, #684). -->
+    <string name="live_tv_genre_all">Vse</string>
+    <string name="live_tv_favourites">Priljubljeni</string>
+    <string name="live_tv_genre_widened">V kategoriji %1$s trenutno ni ničesar, zato so prikazani vsi kanali.</string>
+    <string name="live_tv_no_favourites">Še ni priljubljenih. Za dodajanje kanala pridržite OK.</string>
+    <string name="live_tv_favourite">Priljubljeno</string>
+    <string name="live_tv_program_time">%1$s–%2$s</string>
+    <string name="live_tv_watch_channel">Glej %1$s zdaj</string>
+    <string name="live_tv_later_hint">To se še ni začelo. Kanal predvaja to, kar je na sporedu zdaj.</string>
+    <string name="live_tv_banner_next">Naslednje: %1$s</string>
+    <string name="live_tv_banner_entry">Kanal %1$s</string>
+    <string name="live_tv_banner_no_channel">Ni kanala %1$s</string>
 </resources>

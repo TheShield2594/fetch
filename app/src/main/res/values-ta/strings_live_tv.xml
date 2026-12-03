@@ -5,4 +5,16 @@
     <string name="live_tv_xmltv_not_set">அமைக்கப்படவில்லை</string>
     <string name="live_tv_xmltv_dialog_subtitle">%1$s க்கு. உங்கள் IPTV வழங்குநர் தரும் XMLTV முகவரியை ஒட்டவும் (பெரும்பாலும் .xml அல்லது .xml.gz இல் முடியும்). ஆட்ஆன் தருவதை மட்டும் பயன்படுத்த காலியாக விடவும்.</string>
     <string name="live_tv_xmltv_invalid">http:// அல்லது https:// முகவரியை உள்ளிடவும்.</string>
+    <!-- Guide filters, favourites, programme details and the channel banner (#751, #684). -->
+    <string name="live_tv_genre_all">அனைத்தும்</string>
+    <string name="live_tv_favourites">பிடித்தவை</string>
+    <string name="live_tv_genre_widened">இப்போது %1$s இல் எதுவும் இல்லை, எனவே எல்லா சேனல்களும் காட்டப்படுகின்றன.</string>
+    <string name="live_tv_no_favourites">இன்னும் பிடித்தவை இல்லை. சேர்க்க ஒரு சேனலில் OK ஐ அழுத்திப் பிடிக்கவும்.</string>
+    <string name="live_tv_favourite">பிடித்தது</string>
+    <string name="live_tv_program_time">%1$s–%2$s</string>
+    <string name="live_tv_watch_channel">%1$s ஐ இப்போது பார்</string>
+    <string name="live_tv_later_hint">இது இன்னும் தொடங்கவில்லை. சேனல் இப்போது ஒளிபரப்பாவதை இயக்கும்.</string>
+    <string name="live_tv_banner_next">அடுத்து: %1$s</string>
+    <string name="live_tv_banner_entry">சேனல் %1$s</string>
+    <string name="live_tv_banner_no_channel">சேனல் %1$s இல்லை</string>
 </resources>

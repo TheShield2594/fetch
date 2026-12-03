@@ -313,6 +313,10 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
     init?.signal?.removeEventListener("abort", onExternalAbort);
     if (method !== "GET") {
       writeCount += 1;
+      // A read issued after this write must not join one issued before it: that one may have read
+      // the server before the write landed. Requests already on the wire still answer their own
+      // callers; only later callers start afresh.
+      sharedGets.clear();
       // Same over-invalidate-rather-than-serve-stale rule the service-worker
       // cache follows, applied to the in-memory one: a write can touch rows on
       // pages other than the one that issued it, and the cost of being wrong

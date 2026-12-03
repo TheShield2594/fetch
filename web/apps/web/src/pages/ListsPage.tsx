@@ -7,21 +7,26 @@ import {
   ArrowRightLeft,
   Check,
   CheckSquare,
+  Clapperboard,
   Film,
   FolderOpen,
   GripVertical,
+  Link2,
   MoreHorizontal,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
+  Tv,
   X,
 } from "lucide-react";
 import { api, ApiError, type CatalogList, type ListItemWithMeta, type ListUses, type MediaType, type SearchResult } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
-import { isFresh } from "../utils/dataCache";
+import { useIsKidsProfile } from "../hooks/useProfile";
+import { isFresh, readCache } from "../utils/dataCache";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
 import { useListMembership } from "../hooks/useListMembership";
 import { mergeByRelevance } from "../utils/mergeSearchResults";
@@ -36,6 +41,7 @@ import { kindWord, metaRun, PosterCard, PosterCardSkeleton } from "../components
 import { ListLinkPanel } from "../components/ListLinkPanel";
 import { ListSharePanel } from "../components/ListSharePanel";
 import { ListDetailsDialog } from "../components/ListDetailsDialog";
+import { ShowOnTvMenu } from "../components/ShowOnTvMenu";
 import { SelectField } from "../components/SelectField";
 import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reorder";
 
@@ -360,6 +366,36 @@ function ListCover({ covers }: { covers: readonly string[] }) {
   );
 }
 
+/**
+ * Where a list reaches beyond this page, under its card: shared, kept in step
+ * with a service, on the TV's Home, in Stremio. All of it comes with the
+ * index's one request for lists, so the cards cost nothing more to draw.
+ */
+function ListBadges({ list }: { list: CatalogList }) {
+  const badges = [
+    list.sharePath ? { key: "shared", icon: Link2, label: "Shared" } : null,
+    list.link ? { key: "link", icon: RefreshCw, label: list.link.provider === "trakt" ? "Trakt" : "MDBList" } : null,
+    list.onTvHome ? { key: "home", icon: Tv, label: "TV Home" } : null,
+    list.stremioCatalog ? { key: "stremio", icon: Clapperboard, label: "Stremio" } : null,
+  ].filter((badge) => badge !== null);
+  if (badges.length === 0) return null;
+  return (
+    // Spans, not a list: the card is a button, which holds only phrasing content.
+    <span className="mt-1 flex flex-wrap gap-1">
+      {badges.map(({ key, icon: Icon, label }) => (
+        <span
+          key={key}
+          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium"
+          style={{ background: "var(--surface)", color: "var(--text-dim)" }}
+        >
+          <Icon className="h-3 w-3" aria-hidden="true" />
+          {label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Every list, as covers. */
 function ListsIndex({
   lists,
@@ -405,8 +441,8 @@ function ListsIndex({
               <p className="mt-2 truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>{list.name}</p>
               <p className="meta truncate" style={{ color: "var(--text-mute)" }}>
                 {plural(list.itemCount, "title")}
-                {list.link && ` · ${list.link.provider === "trakt" ? "Trakt" : "MDBList"}`}
               </p>
+              <ListBadges list={list} />
               {list.description && (
                 <p className="mt-0.5 line-clamp-2 text-2xs leading-snug" style={{ color: "var(--text-dim)" }}>
                   {list.description}
@@ -528,12 +564,15 @@ function DeleteListConsequences({ uses, sharedNow }: { uses: ListUses | null; sh
 function ListView({
   list,
   lists,
+  fullLoads,
   onBack,
   onListsChanged,
   onDeleted,
 }: {
   list: CatalogList;
   lists: readonly CatalogList[];
+  /** How many full lists answers the page has applied; see ListsPage. */
+  fullLoads: number;
   onBack: () => void;
   onListsChanged: () => Promise<unknown>;
   onDeleted: () => void;
@@ -560,6 +599,8 @@ function ListView({
   const itemsRequestRef = useRef<AbortController | null>(null);
   const { showToast } = useToast();
   const { openTitle } = useTitlePanel();
+  // A kids profile is kept out of TV and Settings, so it isn't offered their changes here either.
+  const isKids = useIsKidsProfile();
   const sortId = useId();
 
   const sortBy = sortOverride ?? readStoredSort(list.id);
@@ -686,9 +727,16 @@ function ListView({
 
   // ─── Reorder ───
 
-  const { rowProps, dragIndex, dragOverIndex } = useDragReorder((from, to) =>
-    setDraft((current) => (current ? moveItem(current, from, to) : current))
+  // Only the first rows of a long draft are rendered; End and positions count them all.
+  const { rowProps, dragIndex, dragOverIndex, grabbedIndex } = useDragReorder(
+    (from, to) => setDraft((current) => (current ? moveItem(current, from, to) : current)),
+    { itemCount: draft?.length }
   );
+  // A row picked up from the keyboard stays rendered wherever it goes (End can send it past the
+  // rendered rows), and after it is put down, so its grip keeps focus. The limit is raised during
+  // render, so the row is never left out of a committed render.
+  if (grabbedIndex !== null && grabbedIndex + 1 > renderLimit) setRenderLimit(grabbedIndex + 1);
+  const draftRenderLimit = Math.max(renderLimit, (grabbedIndex ?? -1) + 1);
 
   const startArranging = () => {
     setSelecting(false);
@@ -894,6 +942,10 @@ function ListView({
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
+            {/* Custom lists only: the TV's list rows and Stremio's list catalogs serve no other kind. */}
+            {list.kind === "custom" && !isKids && (
+              <ShowOnTvMenu list={list} fullLoads={fullLoads} className="btn-secondary flex-none" onChanged={() => void onListsChanged()} />
+            )}
             {list.kind === "custom" && (
               <ActionMenu
                 label="More list actions"
@@ -1029,7 +1081,7 @@ function ListView({
         </EmptyState>
       ) : draft ? (
         <PosterGrid>
-          {draft.slice(0, renderLimit).map((item, index) => {
+          {draft.slice(0, draftRenderLimit).map((item, index) => {
             const name = itemName(item);
             return (
               <div
@@ -1246,6 +1298,9 @@ export function ListsPage() {
   // The exception is a cache only moments old, which the mount then trusts
   // instead of asking again (#976): a list deleted anywhere in this tab drops it.
   const [listsLoaded, setListsLoaded] = useState(() => isFresh("lists:all"));
+  // Counts the server's full answers applied here, whatever asked for them. The sidebar's summary
+  // shares the cache and can't move this, so a panel can tell a full answer from a summary.
+  const [fullLoads, setFullLoads] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -1278,22 +1333,26 @@ export function ListsPage() {
       // `setLists` writes through to the shared cache, so a response that
       // outlives the page has to be dropped here rather than filed under
       // whichever profile is active when it lands.
-      if (signal?.aborted || request !== listsRequestRef.current) return [];
+      if (signal?.aborted || request !== listsRequestRef.current) return;
       setLists(loaded);
       // Only a *successful* load can judge an unknown ID: marking this on
       // failure too would report a list missing when what failed was the
       // request that would have found it.
       setListsLoaded(true);
-      return loaded;
+      setFullLoads((n) => n + 1);
     } catch (err) {
-      if (signal?.aborted || request !== listsRequestRef.current) return [];
+      if (signal?.aborted || request !== listsRequestRef.current) return;
       setError(reasonOf(err, "Failed to load lists"));
-      return [];
     }
   }, [setLists]);
 
+  // The sidebar writes the same cache entry from the light summary, which has no TV badges: a
+  // fresh entry without them still needs this page's full answer. The cache is read here, in the
+  // effect, so a summary the sidebar wrote after this page rendered counts too.
   useEffect(() => {
-    if (isFresh("lists:all")) return;
+    const cached = readCache<CatalogList[]>("lists:all");
+    const hasBadges = cached !== undefined && cached.every((list) => list.onTvHome !== undefined);
+    if (isFresh("lists:all") && hasBadges) return;
     const controller = new AbortController();
     void loadLists(controller.signal);
     return () => controller.abort();
@@ -1340,6 +1399,7 @@ export function ListsPage() {
           key={selectedList.id}
           list={selectedList}
           lists={lists}
+          fullLoads={fullLoads}
           onBack={() => selectList(null)}
           onListsChanged={loadLists}
           onDeleted={() => {

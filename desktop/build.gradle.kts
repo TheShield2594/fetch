@@ -102,6 +102,11 @@ sourceSets.test {
     resources.srcDir(rootProject.file("shared/src/test/resources"))
 }
 
+// SyncSchemaDriftTest checks the desktop's blob writes against the TV's generated schema (#1049).
+tasks.test {
+    inputs.file(rootProject.file("web/packages/shared/src/tv-sync-schema.ts")).withPropertyName("syncSchema")
+}
+
 compose.desktop {
     application {
         mainClass = "com.fetch.desktop.MainKt"

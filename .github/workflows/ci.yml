@@ -56,7 +56,9 @@ jobs:
             [ -n "$files" ] &&
             [ "$(printf '%s\n' "$files" | wc -l)" -lt 3000 ] &&
             ! printf '%s\n' "$files" | tr '\t' '\n' |
-              grep -Ev '^(web/|\.github/workflows/web-[^/]*\.yml$)' > /dev/null; then
+              grep -Ev '^(web/|\.github/workflows/web-[^/]*\.yml$)' > /dev/null &&
+            # The synced-settings schema is generated from the app and checked by its tests (#1049).
+            ! printf '%s\n' "$files" | tr '\t' '\n' | grep -E '^web/packages/shared/src/tv-sync-schema\.ts$' > /dev/null; then
             app=false
           fi
           echo "app=$app" >> "$GITHUB_OUTPUT"

@@ -24,6 +24,8 @@
  * about — added by a newer TV — survive a save from the website untouched.
  */
 
+import { TV_SYNC_SCHEMA } from "./tv-sync-schema.js";
+
 export type TvPreferenceType = "string" | "boolean" | "int" | "long" | "float" | "double" | "string_set";
 
 export type TvPreference =
@@ -1296,13 +1298,19 @@ type RankingFieldKind = "enum" | "enumList" | "stringList" | "intList" | "boolea
 
 /** How each field is typed, and the values an enum field may hold on the TV. */
 const RANKING_FIELD_KINDS: Record<keyof typeof DEFAULT_RANKING_RULES & string, { kind: RankingFieldKind; values?: readonly (string | number)[] }> = (() => {
-  const values = (options: { value: string | number }[]) => options.map((option) => option.value);
-  const resolutions = [...values(STREAM_RESOLUTIONS), ANY_RESOLUTION];
+  // The values each enum may hold come from the TV's own StreamRankingRules,
+  // through the generated schema (#1049); the labels above are only for display.
+  const tv = (field: string): readonly string[] => {
+    const spec = TV_SYNC_SCHEMA.rankingRules.fields[field];
+    return (spec?.items ?? spec)?.values ?? [];
+  };
+  const enumField = (field: string) => ({ kind: "enum" as const, values: tv(field) });
+  const enumList = (field: string) => ({ kind: "enumList" as const, values: tv(field) });
   return {
-    preferredResolution: { kind: "enum", values: resolutions },
-    preferredCodecs: { kind: "enumList", values: values(VIDEO_CODECS) },
-    preferredAudio: { kind: "enumList", values: values(AUDIO_FORMATS) },
-    preferredLanguages: { kind: "enumList", values: values(STREAM_LANGUAGES) },
+    preferredResolution: enumField("preferredResolution"),
+    preferredCodecs: enumList("preferredCodecs"),
+    preferredAudio: enumList("preferredAudio"),
+    preferredLanguages: enumList("preferredLanguages"),
     preferHdr: { kind: "boolean" },
     preferCachedDebrid: { kind: "boolean" },
     preferOwnLibrary: { kind: "boolean" },
@@ -1310,17 +1318,17 @@ const RANKING_FIELD_KINDS: Record<keyof typeof DEFAULT_RANKING_RULES & string, {
     preferredReleaseGroups: { kind: "stringList" },
     preferredAddons: { kind: "stringList" },
     preferredMaxSizeGb: { kind: "size" },
-    maxResolution: { kind: "enum", values: resolutions },
-    minResolution: { kind: "enum", values: resolutions },
-    requiredLanguages: { kind: "enumList", values: values(STREAM_LANGUAGES) },
+    maxResolution: enumField("maxResolution"),
+    minResolution: enumField("minResolution"),
+    requiredLanguages: enumList("requiredLanguages"),
     maxSizeGb: { kind: "size" },
     minSizeGb: { kind: "size" },
     dropUndecodable: { kind: "boolean" },
-    excludedResolutions: { kind: "enumList", values: resolutions },
-    excludedSources: { kind: "enumList", values: [...values(RELEASE_SOURCES), "UNKNOWN"] },
-    excludedCodecs: { kind: "enumList", values: [...values(VIDEO_CODECS), "UNKNOWN"] },
-    excludedAudio: { kind: "enumList", values: values(AUDIO_FORMATS) },
-    excludedLanguages: { kind: "enumList", values: values(STREAM_LANGUAGES) },
+    excludedResolutions: enumList("excludedResolutions"),
+    excludedSources: enumList("excludedSources"),
+    excludedCodecs: enumList("excludedCodecs"),
+    excludedAudio: enumList("excludedAudio"),
+    excludedLanguages: enumList("excludedLanguages"),
     excludedKeywords: { kind: "stringList" },
     excludedReleaseGroups: { kind: "stringList" },
     excludedDolbyVisionProfiles: { kind: "intList" },

@@ -38,6 +38,17 @@ describe("SharedListPage", () => {
     expect(init.credentials).toBe("omit");
   });
 
+  it("says when it shows only the first part of a long list (#998)", async () => {
+    answer(200, {
+      list: { name: "Everything", description: null, itemCount: 1500, truncated: true },
+      items: [{ type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: null }],
+    });
+
+    render(<SharedListPage listId={ID} shareKey={KEY} />);
+
+    expect(await screen.findByText(/^Showing the first 1 of 1[,.\u202f\u00a0]?500 titles$/)).toBeInTheDocument();
+  });
+
   it("says so when the link no longer works", async () => {
     answer(404);
 

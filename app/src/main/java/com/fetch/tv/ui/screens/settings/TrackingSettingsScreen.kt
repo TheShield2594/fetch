@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -250,6 +251,11 @@ fun TrackingSettingsContent(
 
     when (activeProvider) {
         TrackingProviderId.TRAKT -> {
+            // While it is open, an expired code is replaced on its own (#952).
+            DisposableEffect(traktViewModel) {
+                traktViewModel.onSignInDialogVisible(true)
+                onDispose { traktViewModel.onSignInDialogVisible(false) }
+            }
             TraktAccountDialog(
                 state = traktState,
                 onStartConnection = traktViewModel::onConnectClick,

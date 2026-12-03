@@ -10,6 +10,8 @@ const SIGN_IN_PATHS = new Set([
   "/auth/login",
   "/auth/login/totp",
   "/auth/register",
+  // Whether an invite link is still good, before its form is filled in (#1140).
+  "/auth/invite/check",
   // Single sign-on's start: it only hands out the provider's address (lib/oidc.ts).
   "/auth/oidc/login",
 ]);

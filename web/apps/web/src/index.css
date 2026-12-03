@@ -2167,10 +2167,15 @@ body {
   animation-duration: var(--duration-base);
 }
 /* The panel is already arriving through the view transition; its own pop
-   would play a second entrance on top of the morph. */
-html.vt-title-open .overlay-fade,
-html.vt-title-open .overlay-dialog,
-html.vt-title-open .overlay-sheet {
+   would play a second entrance on top of the morph. The title panel is an
+   `.overlay-panel`: without it here, a phone's new snapshot was taken while
+   the panel was still below the screen (`translateY(100%)`), so the poster
+   morphed toward the wrong rectangle. Only entrances: a panel closing keeps
+   its exit. */
+html.vt-title-open .overlay-fade:not(.overlay-exit),
+html.vt-title-open .overlay-dialog:not(.overlay-exit),
+html.vt-title-open .overlay-sheet:not(.overlay-exit),
+html.vt-title-open .overlay-panel:not(.overlay-exit) {
   animation: none;
 }
 

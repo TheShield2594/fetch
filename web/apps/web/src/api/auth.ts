@@ -271,6 +271,16 @@ export const authApi = {
       body: JSON.stringify({ currentPassword, ...factor }),
     });
   },
+  /**
+   * Whether an invite link can still be used: asked when its page opens, so a
+   * dead link says so before the form is filled in (#1140).
+   */
+  checkInvite(inviteCode: string) {
+    return request<InviteCheck>("/auth/invite/check", {
+      method: "POST",
+      body: JSON.stringify({ inviteCode }),
+    });
+  },
   async register(inviteCode: string, username: string, password: string) {
     return signIn(
       await request<SignedIn>("/auth/register", {
@@ -398,6 +408,11 @@ export const authApi = {
     });
   },
 };
+
+/** `POST /auth/invite/check`: whether an invite link is still good, and if not, why. */
+export type InviteCheck =
+  | { valid: true; expiresAt: string }
+  | { valid: false; reason: "unknown" | "used" | "expired" };
 
 /** The invite code in an `/invite/<code>` link, if this page was opened from one. */
 export const inviteCodeFromPath = (pathname: string): string | null => {

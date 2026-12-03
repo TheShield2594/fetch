@@ -25,6 +25,7 @@ import { useCachedState } from "../hooks/useCachedState";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
 import { allFresh, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
+import { endCheckinOrToast } from "../utils/checkout";
 import { useListMembership } from "../hooks/useListMembership";
 import { SectionHeader } from "../components/SectionHeader";
 import { SectionError } from "../components/SectionError";
@@ -578,8 +579,10 @@ export function DiscoverPage() {
     );
   }
 
-  const handleCheckout = async (logWatch: boolean) => {
-    await api.endCheckin(logWatch);
+  const handleCheckout = async (logWatch: boolean): Promise<void> => {
+    const name = activeCheckin?.name ?? "this title";
+    const ended = await endCheckinOrToast(() => api.endCheckin(logWatch), logWatch, name, showToast, () => void handleCheckout(logWatch));
+    if (!ended) return;
     setActiveCheckin(null);
     if (logWatch) void load();
   };
@@ -743,7 +746,7 @@ export function DiscoverPage() {
 
       {/* ── Yours, briefly: what's playing now. Where you left off is the
           Shelf's Up next, and only the Shelf's. ── */}
-      {activeCheckin && <NowWatchingHero checkin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} />}
+      {activeCheckin && <NowWatchingHero checkin={activeCheckin} onCheckout={handleCheckout} />}
       <NowPlayingList sessions={nowPlaying} />
 
       {/* ── Rails, each with its reason ── */}

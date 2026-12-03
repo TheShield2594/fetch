@@ -14,7 +14,8 @@ type SharedItem = {
 };
 
 type SharedList = {
-  list: { name: string; description: string | null; itemCount: number };
+  /** `truncated`: the page carries only the first `items.length` of `itemCount` titles. */
+  list: { name: string; description: string | null; itemCount: number; truncated?: boolean };
   items: SharedItem[];
 };
 
@@ -89,7 +90,9 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
             </p>
             <h1 className={`mt-1 ${PAGE_TITLE}`}>{state.data.list.name}</h1>
             <p className="meta-row mt-1" style={{ color: "var(--text-mute)" }}>
-              {plural(state.data.list.itemCount, "title")}
+              {state.data.list.truncated
+                ? `Showing the first ${state.data.items.length.toLocaleString()} of ${state.data.list.itemCount.toLocaleString()} titles`
+                : plural(state.data.list.itemCount, "title")}
             </p>
             {state.data.list.description && (
               <p className="mt-2 max-w-prose text-sm" style={{ color: "var(--text-dim)" }}>

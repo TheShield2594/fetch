@@ -2278,6 +2278,7 @@
     <string name="trakt_error_list_not_found_or_private">Trakt list not found or not public</string>
     <string name="trakt_error_rate_limit_reached">Trakt rate limit reached</string>
     <string name="trakt_status_enter_activation_code">Enter code on trakt.tv/activate</string>
+    <string name="trakt_status_code_renewed">The last code expired, so here is a new one. Enter it on trakt.tv/activate</string>
     <string name="trakt_status_syncing">Syncing…</string>
     <string name="trakt_status_sync_completed_at">Sync completed at %1$s</string>
     <string name="trakt_status_disconnected">Disconnected from Trakt</string>

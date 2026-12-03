@@ -1,4 +1,6 @@
+import { Loader2 } from "lucide-react";
 import type { CheckIn } from "../../api";
+import { useCheckoutBusy } from "../../hooks/useCheckoutBusy";
 
 /**
  * "Watching now", while a check-in on this title is open: what is playing, and
@@ -13,8 +15,10 @@ export function CheckInBlock({
   onCheckout,
 }: {
   activeCheckin: CheckIn | null;
-  onCheckout: (logWatch: boolean) => void;
+  /** Resolves once the check-out has finished, failed or not; the caller reports failures. */
+  onCheckout: (logWatch: boolean) => Promise<void>;
 }) {
+  const { busy, run } = useCheckoutBusy(onCheckout);
   if (!activeCheckin) return null;
 
   return (
@@ -32,17 +36,23 @@ export function CheckInBlock({
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => onCheckout(false)}
+          onClick={() => void run(false)}
+          disabled={busy !== null}
+          aria-busy={busy === false}
           className="btn-secondary btn-sm flex-1"
         >
-          Stop
+          {busy === false && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+          {busy === false ? "Stopping…" : "Stop"}
         </button>
         <button
           type="button"
-          onClick={() => onCheckout(true)}
+          onClick={() => void run(true)}
+          disabled={busy !== null}
+          aria-busy={busy === true}
           className="btn-primary btn-sm flex-1"
         >
-          Finished, mark watched
+          {busy === true && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+          {busy === true ? "Logging…" : "Finished, mark watched"}
         </button>
       </div>
     </div>

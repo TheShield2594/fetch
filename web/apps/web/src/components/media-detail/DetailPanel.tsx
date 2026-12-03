@@ -24,6 +24,7 @@ import { useScrollLock } from "../../hooks/useScrollLock";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useExitAnimation } from "../../hooks/useExitAnimation";
 import type { ShowToast } from "../../hooks/useToast";
+import { endCheckinOrToast } from "../../utils/checkout";
 import { relogWatchEvent } from "../../utils/watchEvents";
 import { loadEpisodeAirDate } from "../../utils/releaseDates";
 import { invalidateDetailBundle, type PanelDetail } from "./useDetailPanel";
@@ -304,8 +305,9 @@ export function DetailPanel({
     onShowToast(`Watching ${item.name} now`, "info");
   };
 
-  const handleCheckout = async (logWatch: boolean) => {
-    await api.endCheckin(logWatch);
+  const handleCheckout = async (logWatch: boolean): Promise<void> => {
+    const ended = await endCheckinOrToast(() => api.endCheckin(logWatch), logWatch, item.name, onShowToast, () => void handleCheckout(logWatch));
+    if (!ended) return;
     setActiveCheckin(null);
     if (logWatch) {
       markWatchStateStale();
@@ -691,7 +693,7 @@ export function DetailPanel({
             )}
             {activeCheckin && (
               <div className="mt-3 lg:max-w-md">
-                <CheckInBlock activeCheckin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} />
+                <CheckInBlock activeCheckin={activeCheckin} onCheckout={handleCheckout} />
               </div>
             )}
           </div>

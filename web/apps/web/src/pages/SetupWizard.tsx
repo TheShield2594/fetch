@@ -232,6 +232,55 @@ function SsoSignInButton({ providerName }: { providerName: string }) {
   );
 }
 
+const DEAD_INVITE_COPY: Record<"unknown" | "used" | "expired", string> = {
+  expired: "This invite link has expired.",
+  used: "This invite link has already been used to make an account.",
+  unknown: "This invite link isn't valid. It may have been revoked, or copied only in part.",
+};
+
+/**
+ * Whether the invite in the link can still be used, asked as the page opens
+ * (#1140). `"checking"` until the server answers; `"ok"` when it can, and
+ * also when the server couldn't be asked, since registering will say so
+ * anyway; otherwise why it can't.
+ */
+function useInviteCheck(inviteCode: string | null): "checking" | "ok" | "unknown" | "used" | "expired" {
+  const [state, setState] = useState<"checking" | "ok" | "unknown" | "used" | "expired">(inviteCode ? "checking" : "ok");
+  useEffect(() => {
+    if (!inviteCode) return;
+    let live = true;
+    api.checkInvite(inviteCode).then(
+      (result) => {
+        if (live) setState(result.valid ? "ok" : result.reason);
+      },
+      () => {
+        if (live) setState("ok");
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [inviteCode]);
+  return state;
+}
+
+/** An invite link that can't be used: why, and what to do instead of filling in a form that would fail. */
+function DeadInviteStep({ reason }: { reason: "unknown" | "used" | "expired" }) {
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className={SECTION_TITLE}>This invite can't be used</h1>
+        <p role="alert" className="mt-1 text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-mute)" }}>
+          {DEAD_INVITE_COPY[reason]} Ask whoever sent it for a new one.
+        </p>
+      </div>
+      <a href="/signin" className="btn-secondary btn-lg w-full">
+        Already have an account? Sign in
+      </a>
+    </div>
+  );
+}
+
 function AccountStep({
   mode,
   inviteCode,
@@ -266,6 +315,7 @@ function AccountStep({
   const [challenge, setChallenge] = useState<string | null>(() =>
     ssoOutcome?.kind === "totp" ? ssoOutcome.challenge : null
   );
+  const inviteState = useInviteCheck(mode === "register" ? inviteCode : null);
   const copy = ACCOUNT_COPY[mode];
   const creating = mode !== "login";
   const apiTokenRef = useRef<HTMLInputElement>(null);
@@ -336,6 +386,15 @@ function AccountStep({
       setSubmitting(false);
     }
   };
+
+  if (inviteState === "checking") {
+    return (
+      <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+        <DotSpinner size={16} /> Checking your invite…
+      </p>
+    );
+  }
+  if (inviteState !== "ok") return <DeadInviteStep reason={inviteState} />;
 
   if (challenge) {
     return (

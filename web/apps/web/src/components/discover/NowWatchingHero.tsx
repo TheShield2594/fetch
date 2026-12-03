@@ -1,4 +1,5 @@
-import { Check, X } from "lucide-react";
+import { Check, Loader2, X } from "lucide-react";
+import { useCheckoutBusy } from "../../hooks/useCheckoutBusy";
 import type { CheckIn } from "../../api";
 import { KICKER, SECTION_TITLE } from "../typography";
 import { Poster } from "../Poster";
@@ -10,9 +11,14 @@ export function NowWatchingHero({
   onCheckout,
 }: {
   checkin: CheckIn;
-  /** `true` logs the watch on the way out; `false` just ends the check-in. */
-  onCheckout: (logWatch: boolean) => void;
+  /**
+   * `true` logs the watch on the way out; `false` just ends the check-in.
+   * Resolves once it has finished, failed or not; failures are the caller's to
+   * report.
+   */
+  onCheckout: (logWatch: boolean) => Promise<void>;
 }) {
+  const { busy, run } = useCheckoutBusy(onCheckout);
   const cinematic = Boolean(checkin.background);
 
   const label = (
@@ -38,16 +44,25 @@ export function NowWatchingHero({
   );
   const actions = (
     <div className="relative z-10 flex flex-none items-center gap-2">
-      <button type="button" onClick={() => onCheckout(true)} className="btn-primary">
-        <Check className="h-4 w-4" /> Finished
+      <button
+        type="button"
+        onClick={() => void run(true)}
+        disabled={busy !== null}
+        aria-busy={busy === true}
+        className="btn-primary"
+      >
+        {busy === true ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" />}
+        {busy === true ? "Logging…" : "Finished"}
       </button>
       <button
         type="button"
-        onClick={() => onCheckout(false)}
+        onClick={() => void run(false)}
+        disabled={busy !== null}
+        aria-busy={busy === false}
         className="btn-secondary h-10 w-10 p-0"
         aria-label="Check out without logging"
       >
-        <X className="h-4 w-4" />
+        {busy === false ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <X className="h-4 w-4" />}
       </button>
     </div>
   );

@@ -8,8 +8,11 @@ const prismaMock = {
   list: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   listItem: { findMany: vi.fn() },
   metadata: { findMany: vi.fn() },
+  item: { findMany: vi.fn() },
 };
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
+const backfillMissingMetadata = vi.fn();
+vi.mock("../lib/metadata.js", () => ({ backfillMissingMetadata }));
 vi.mock("../lib/profile.js", () => ({
   resolveProfile: async (request: { profileId?: string }) => {
     request.profileId = PROFILE_ID;
@@ -25,6 +28,7 @@ describe("shared lists", () => {
     vi.clearAllMocks();
     process.env.API_TOKEN = "a-test-token";
     prismaMock.list.update.mockResolvedValue({});
+    prismaMock.item.findMany.mockResolvedValue([]);
   });
   afterEach(() => {
     process.env.API_TOKEN = original;
@@ -85,12 +89,42 @@ describe("shared lists", () => {
 
       expect(response.statusCode).toBe(200);
       const body = response.json();
-      expect(body.list).toEqual({ name: "Films to watch together", description: null, itemCount: 2 });
+      expect(body.list).toEqual({ name: "Films to watch together", description: null, itemCount: 2, truncated: false });
       expect(body.items).toEqual([
         { type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: "https://image.tmdb.org/p.jpg", genres: ["Sci-Fi"], rating: 8 },
         { type: "series", imdbId: "tt2", name: "tt2", year: null, poster: null, genres: [], rating: null },
       ]);
       expect(JSON.stringify(body)).not.toContain(PROFILE_ID);
+    });
+
+    // #998: the owner's view falls back to the stored title; so does the link's.
+    it("names a title still waiting on metadata by its stored title, and asks for the metadata", async () => {
+      shared(1);
+      prismaMock.listItem.findMany.mockResolvedValue([{ type: "series", imdbId: "tt2" }]);
+      prismaMock.metadata.findMany.mockResolvedValue([]);
+      prismaMock.item.findMany.mockResolvedValue([{ type: "series", imdbId: "tt2", title: "Severance" }]);
+
+      const response = await (await buildApp()).inject({ method: "GET", url: `/shared/lists/${LIST_ID}/${await keyFor(1)}` });
+
+      expect(response.json().items[0].name).toBe("Severance");
+      expect(backfillMissingMetadata).toHaveBeenCalledWith([{ imdbId: "tt2", type: "series" }], expect.anything());
+    });
+
+    it("says when the list has more titles than the page carries", async () => {
+      shared(1);
+      prismaMock.list.findUnique.mockResolvedValue({
+        id: LIST_ID,
+        name: "Everything",
+        description: null,
+        shareGeneration: 1,
+        _count: { items: 1500 },
+      });
+      prismaMock.listItem.findMany.mockResolvedValue([{ type: "movie", imdbId: "tt1" }]);
+      prismaMock.metadata.findMany.mockResolvedValue([]);
+
+      const response = await (await buildApp()).inject({ method: "GET", url: `/shared/lists/${LIST_ID}/${await keyFor(1)}` });
+
+      expect(response.json().list).toMatchObject({ itemCount: 1500, truncated: true });
     });
 
     it.each([

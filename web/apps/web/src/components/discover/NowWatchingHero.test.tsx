@@ -1,4 +1,5 @@
-import { render } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { CheckIn } from "../../api";
 import { NowWatchingHero } from "./NowWatchingHero";
@@ -29,7 +30,7 @@ const scrimOf = (container: HTMLElement) =>
 
 describe("NowWatchingHero", () => {
   const renderHero = (overrides: Partial<CheckIn> = {}) =>
-    render(<NowWatchingHero checkin={{ ...checkin, ...overrides }} onCheckout={vi.fn()} />);
+    render(<NowWatchingHero checkin={{ ...checkin, ...overrides }} onCheckout={vi.fn().mockResolvedValue(undefined)} />);
 
   it("wears the cinematic treatment when there is a backdrop to wear it over", () => {
     const { container } = renderHero({ background: "https://image.tmdb.org/t/p/w500/bd.jpg" });
@@ -43,5 +44,22 @@ describe("NowWatchingHero", () => {
 
     expect(backdropOf(container)).toBeNull();
     expect(scrimOf(container)).toBeNull();
+  });
+
+  // #1107: one press, one request, and the buttons say it's working.
+  it("holds both buttons while a check-out is in flight, and frees them when it ends", async () => {
+    let finish!: () => void;
+    const onCheckout = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    render(<NowWatchingHero checkin={checkin} onCheckout={onCheckout} />);
+
+    await user.click(screen.getByRole("button", { name: "Finished" }));
+    expect(screen.getByRole("button", { name: "Logging…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Check out without logging" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Check out without logging" }));
+    expect(onCheckout).toHaveBeenCalledTimes(1);
+
+    finish();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Finished" })).toBeEnabled());
   });
 });

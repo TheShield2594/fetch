@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { listItemOrderBy, orderedListItemKeys } from "../lib/list-sort.js";
-import type { MetadataType } from "@prisma/client";
+import { ItemType, MetadataType } from "@prisma/client";
+import { backfillMissingMetadata } from "../lib/metadata.js";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
 import {
@@ -115,16 +116,45 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
       ).flat();
       const metaByKey = new Map(metadata.map((meta) => [`${meta.type}:${meta.imdbId}`, meta]));
 
+      // A title still waiting on its metadata row: the name captured when it
+      // was added, as the owner's own view falls back to (#998), and a
+      // backfill so the next visit has the rest. The backfill is bounded per
+      // call and cools down per title, so a link opened often asks no more.
+      const missing = items.filter((item) => !metaByKey.has(`${item.type}:${item.imdbId}`));
+      const storedTitles = new Map<string, string>();
+      if (missing.length > 0) {
+        const rows = await prisma.item.findMany({
+          where: { OR: missing.map((item) => ({ type: item.type, imdbId: item.imdbId })) },
+          select: { type: true, imdbId: true, title: true },
+        });
+        for (const row of rows) if (row.title) storedTitles.set(`${row.type}:${row.imdbId}`, row.title);
+        backfillMissingMetadata(
+          missing.map((item) => ({
+            imdbId: item.imdbId,
+            type: (item.type as unknown as ItemType) === ItemType.movie ? MetadataType.movie : MetadataType.series,
+          })),
+          request.log
+        );
+      }
+
       reply.header("Cache-Control", "private, max-age=60");
       return {
-        list: { name: list.name, description: list.description ?? null, itemCount: list._count.items },
+        list: {
+          name: list.name,
+          description: list.description ?? null,
+          itemCount: list._count.items,
+          // More titles than one page carries: the page says it shows the first
+          // MAX_SHARED_ITEMS rather than claiming the whole count (#998).
+          truncated: list._count.items > items.length,
+        },
         items: items.map((item) => {
           const meta = metaByKey.get(`${item.type}:${item.imdbId}`);
           return {
             type: item.type,
             imdbId: item.imdbId,
-            // A title still waiting on its metadata row is listed by its id.
-            name: meta?.name ?? item.imdbId,
+            // Waiting on its metadata row: the stored title, and only failing
+            // that the id.
+            name: meta?.name ?? storedTitles.get(`${item.type}:${item.imdbId}`) ?? item.imdbId,
             year: meta?.year ?? null,
             // TMDB's own poster, never the RPDB one the signed-in app shows:
             // an RPDB poster's address carries the server's RPDB key, and this

@@ -1,3 +1,4 @@
+import { Loader2 } from "lucide-react";
 import type { CheckIn } from "../../api";
 
 /**
@@ -11,9 +12,13 @@ import type { CheckIn } from "../../api";
 export function CheckInBlock({
   activeCheckin,
   onCheckout,
+  busy = null,
 }: {
   activeCheckin: CheckIn | null;
+  /** The caller guards it against a second press and reports failures. */
   onCheckout: (logWatch: boolean) => void;
+  /** The check-out in flight, from the caller's useCheckoutBusy: `true` logging, `false` not, `null` none. */
+  busy?: boolean | null;
 }) {
   if (!activeCheckin) return null;
 
@@ -33,16 +38,22 @@ export function CheckInBlock({
         <button
           type="button"
           onClick={() => onCheckout(false)}
+          disabled={busy !== null}
+          aria-busy={busy === false}
           className="btn-secondary btn-sm flex-1"
         >
-          Stop
+          {busy === false && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+          {busy === false ? "Stopping…" : "Stop"}
         </button>
         <button
           type="button"
           onClick={() => onCheckout(true)}
+          disabled={busy !== null}
+          aria-busy={busy === true}
           className="btn-primary btn-sm flex-1"
         >
-          Finished, mark watched
+          {busy === true && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+          {busy === true ? "Logging…" : "Finished, mark watched"}
         </button>
       </div>
     </div>

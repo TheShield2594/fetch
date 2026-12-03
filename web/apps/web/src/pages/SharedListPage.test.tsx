@@ -38,6 +38,20 @@ describe("SharedListPage", () => {
     expect(init.credentials).toBe("omit");
   });
 
+  it("says when it shows only the first part of a long list (#998)", async () => {
+    answer(200, {
+      list: { name: "Everything", description: null, itemCount: 1500, truncated: true },
+      items: [{ type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: null }],
+    });
+
+    render(<SharedListPage listId={ID} shareKey={KEY} />);
+
+    // The matcher collapses the page's whitespace, a locale's no-break space in
+    // "1 500" included, so the expected text is collapsed the same way.
+    const expected = `Showing the first ${(1).toLocaleString()} of ${(1500).toLocaleString()} titles`.replace(/\s+/g, " ");
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+  });
+
   it("says so when the link no longer works", async () => {
     answer(404);
 

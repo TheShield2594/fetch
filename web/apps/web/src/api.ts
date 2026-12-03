@@ -27,6 +27,7 @@ export {
   type AccountEvent,
   type AccountSummary,
   type Invite,
+  type InviteCheck,
   type SignIn,
 } from "./api/auth";
 export { ApiContractError } from "@fetch/shared/contracts";

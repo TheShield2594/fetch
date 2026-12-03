@@ -25,6 +25,8 @@ import { useCachedState } from "../hooks/useCachedState";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
 import { allFresh, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
+import { endCheckinOrToast } from "../utils/checkout";
+import { useCheckoutBusy } from "../hooks/useCheckoutBusy";
 import { useListMembership } from "../hooks/useListMembership";
 import { SectionHeader } from "../components/SectionHeader";
 import { SectionError } from "../components/SectionError";
@@ -148,6 +150,7 @@ export function DiscoverPage() {
   const [nowPlaying, setNowPlaying] = useCachedState<ScrobbleSession[]>(NOW_PLAYING_CACHE_KEY, []);
 
   const { showToast } = useToast();
+  const checkoutBusy = useCheckoutBusy();
   const listMembership = useListMembership(showToast);
   const { setMembership, isPending } = listMembership;
 
@@ -578,11 +581,26 @@ export function DiscoverPage() {
     );
   }
 
-  const handleCheckout = async (logWatch: boolean) => {
-    await api.endCheckin(logWatch);
-    setActiveCheckin(null);
-    if (logWatch) void load();
-  };
+  // The buttons and the failure toast's Retry share one guard (#1107).
+  const handleCheckout = (logWatch: boolean): Promise<void> =>
+    checkoutBusy.guard(logWatch, async () => {
+      const name = activeCheckin?.name ?? "this title";
+      const result = await endCheckinOrToast(
+        () => api.endCheckin(logWatch, activeCheckin?.startedAt),
+        logWatch,
+        name,
+        showToast,
+        () => void handleCheckout(logWatch)
+      );
+      if (result === "gone") {
+        // Show what is open now, if anything, in place of the one that went.
+        void api.getCheckin().then(({ checkin }) => setActiveCheckin(checkin), () => setActiveCheckin(null));
+        return;
+      }
+      if (result === "failed") return;
+      setActiveCheckin(null);
+      if (logWatch) void load();
+    });
 
   const setOnWatchlist = (id: string, member: boolean) =>
     setAdded((prev) => {
@@ -743,7 +761,7 @@ export function DiscoverPage() {
 
       {/* ── Yours, briefly: what's playing now. Where you left off is the
           Shelf's Up next, and only the Shelf's. ── */}
-      {activeCheckin && <NowWatchingHero checkin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} />}
+      {activeCheckin && <NowWatchingHero checkin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} busy={checkoutBusy.busy} />}
       <NowPlayingList sessions={nowPlaying} />
 
       {/* ── Rails, each with its reason ── */}

@@ -206,9 +206,27 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
     return { checkin: toCheckInData(row, background) };
   });
 
-  app.delete<{ Querystring: { log?: string } }>("/checkin", async (request, reply) => {
+  // `startedAt` binds the check-out to the check-in the caller was showing: one
+  // started since (the TV, another tab) answers 409 and is left open, rather
+  // than ended — and logged — in the shown one's place (#1107). The delete
+  // carries the same filter, so a replacement that lands between the read and
+  // the delete is refused too. Without it, whatever is open is ended.
+  app.delete<{ Querystring: { log?: string; startedAt?: string } }>("/checkin", async (request, reply) => {
     const profileId = request.profileId!;
+    let expected: Date | null = null;
+    if (request.query.startedAt !== undefined) {
+      expected = new Date(request.query.startedAt);
+      if (Number.isNaN(expected.getTime())) return reply.code(400).send({ error: "startedAt must be a date" });
+    }
     const row = await prisma.checkIn.findUnique({ where: { profileId } });
+    if (expected) {
+      const { count } = await prisma.checkIn.deleteMany({ where: { profileId, startedAt: expected } });
+      if (count === 0) {
+        return reply
+          .code(409)
+          .send({ error: "That check-in has already ended or been replaced", code: "checkin_changed" });
+      }
+    }
     if (row && request.query.log === "true") {
       try {
         const checkin = toCheckInData(row);
@@ -228,7 +246,7 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
         request.log.warn(error, "Failed to log watch event from check-in");
       }
     }
-    await prisma.checkIn.deleteMany({ where: { profileId } });
+    if (!expected) await prisma.checkIn.deleteMany({ where: { profileId } });
     return reply.code(204).send();
   });
 

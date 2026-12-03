@@ -5,6 +5,7 @@ import com.fetch.tv.MainDispatcherRule
 import com.fetch.tv.data.local.TraktAuthDataStore
 import com.fetch.tv.data.local.TraktAuthState
 import com.fetch.tv.data.local.TraktSettingsDataStore
+import com.fetch.tv.data.remote.dto.trakt.TraktDeviceCodeResponseDto
 import com.fetch.tv.data.repository.TraktAuthService
 import com.fetch.tv.data.repository.TraktProgressService
 import com.fetch.tv.data.repository.TraktTokenPollResult
@@ -116,5 +117,95 @@ class TraktPollLoopTest {
 
         coVerify(exactly = 0) { authService.pollDeviceToken() }
         assertFalse(vm.uiState.value.isPolling)
+    }
+
+    /** Renewal as the real store does it: the expired flow cleared, then the new code saved. */
+    private fun newCodes() {
+        coEvery { authStore.clearDeviceFlow() } answers { authState.value = TraktAuthState() }
+        coEvery { authService.startDeviceAuth() } answers {
+            authState.value = TraktAuthState(
+                deviceCode = "device-2",
+                userCode = "EFGH",
+                pollInterval = 5,
+                expiresAt = System.currentTimeMillis() + 600_000L
+            )
+            Result.success(
+                TraktDeviceCodeResponseDto(
+                    deviceCode = "device-2",
+                    userCode = "EFGH",
+                    verificationUrl = "https://trakt.tv/activate",
+                    expiresIn = 600,
+                    interval = 5
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `an expired code is replaced while the dialog is open`() = runTest(mainDispatcher.dispatcher) {
+        newCodes()
+        // Each poll records which device code it ran against.
+        val polledCodes = mutableListOf<String?>()
+        val queue = ArrayDeque(listOf(TraktTokenPollResult.Expired, TraktTokenPollResult.Approved("viewer")))
+        coEvery { authService.pollDeviceToken() } answers {
+            polledCodes += authState.value.deviceCode
+            queue.removeFirstOrNull() ?: TraktTokenPollResult.Pending
+        }
+
+        val vm = viewModel()
+        vm.onSignInDialogVisible(true)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { authStore.clearDeviceFlow() }
+        coVerify(exactly = 1) { authService.startDeviceAuth() }
+        assertNull(vm.uiState.value.errorMessage)
+        // The dialog shows the replacement, and the poll after renewal used the renewed code.
+        assertEquals("EFGH", vm.uiState.value.deviceUserCode)
+        assertEquals(listOf("device", "device-2"), polledCodes)
+        coVerify(exactly = 1) { progress.refreshNow() }
+    }
+
+    @Test
+    fun `a code past its stored expiry is replaced while the dialog is open`() = runTest(mainDispatcher.dispatcher) {
+        newCodes()
+        authState.value = awaiting.copy(expiresAt = System.currentTimeMillis() - 1_000L)
+        polls(TraktTokenPollResult.Approved("viewer"))
+
+        val vm = viewModel()
+        vm.onSignInDialogVisible(true)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { authService.startDeviceAuth() }
+        coVerify(exactly = 1) { authService.pollDeviceToken() }
+        assertNull(vm.uiState.value.errorMessage)
+        assertEquals("EFGH", vm.uiState.value.deviceUserCode)
+    }
+
+    @Test
+    fun `an expired code with the dialog closed asks for no new one`() = runTest(mainDispatcher.dispatcher) {
+        newCodes()
+        polls(TraktTokenPollResult.Expired)
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { authService.startDeviceAuth() }
+        assertEquals("string-${com.fetch.tv.R.string.trakt_error_code_expired}", vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `the open dialog replaces only a few expired codes in a row`() = runTest(mainDispatcher.dispatcher) {
+        newCodes()
+        val expired = TraktTokenPollResult.Expired
+        polls(expired, expired, expired, expired, expired)
+
+        val vm = viewModel()
+        vm.onSignInDialogVisible(true)
+        advanceUntilIdle()
+
+        coVerify(exactly = MAX_AUTO_CODE_RENEWALS) { authService.startDeviceAuth() }
+        coVerify(exactly = MAX_AUTO_CODE_RENEWALS + 1) { authService.pollDeviceToken() }
+        assertFalse(vm.uiState.value.isPolling)
+        assertEquals("string-${com.fetch.tv.R.string.trakt_error_code_expired}", vm.uiState.value.errorMessage)
     }
 }

@@ -26,6 +26,13 @@ import javax.inject.Inject
 /** Network errors in a row (between good polls) before Trakt sign-in stops waiting. */
 private const val MAX_POLL_NETWORK_FAILURES = 5
 
+/**
+ * How many expired codes in a row the open sign-in dialog replaces on its own (#952). Trakt's
+ * codes last about ten minutes, so this keeps a dialog left open usable for about half an hour
+ * without asking Trakt for codes forever on a screen nobody is looking at.
+ */
+internal const val MAX_AUTO_CODE_RENEWALS = 3
+
 enum class TraktConnectionMode {
     DISCONNECTED,
     AWAITING_APPROVAL,
@@ -71,6 +78,8 @@ class TraktViewModel @Inject constructor(
     private var pollJob: Job? = null
     private var lastMode: TraktConnectionMode? = null
     private var lastAutoSyncAtMs: Long = 0L
+    private var signInDialogVisible = false
+    private var autoCodeRenewals = 0
 
     init {
         _uiState.update {
@@ -147,6 +156,48 @@ class TraktViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Whether the Trakt sign-in dialog is on screen. Only while it is does an expired code get
+     * replaced on its own (#952): with the dialog closed, a fresh code would be asked for in the
+     * background for nobody to type.
+     */
+    fun onSignInDialogVisible(visible: Boolean) {
+        signInDialogVisible = visible
+        if (!visible) autoCodeRenewals = 0
+    }
+
+    /**
+     * Replaces an expired device code with a new one while the dialog shows it. Answers whether
+     * it did; when it didn't, the caller reports the expiry as before.
+     */
+    private suspend fun renewExpiredCode(): Boolean {
+        if (!signInDialogVisible || autoCodeRenewals >= MAX_AUTO_CODE_RENEWALS) return false
+        // A Connect pressed in the dialog is already fetching a code: let it, rather than clearing
+        // the flow it is about to save.
+        if (connectJob?.isActive == true) return true
+        autoCodeRenewals++
+        // Held as loading while it runs, so Connect in the dialog can't start a second request
+        // whose code a failed renewal would then clear.
+        _uiState.update { it.copy(isLoading = true) }
+        val result = try {
+            // Cleared first: startDeviceAuth reuses a stored code it still thinks is good, and the
+            // device clock can disagree with Trakt's about when this one ran out.
+            traktAuthDataStore.clearDeviceFlow()
+            traktAuthService.startDeviceAuth()
+        } finally {
+            _uiState.update { it.copy(isLoading = false) }
+        }
+        if (result.isFailure) return false
+        _uiState.update {
+            it.copy(
+                isPolling = true,
+                errorMessage = null,
+                statusMessage = context.getString(R.string.trakt_status_code_renewed)
+            )
+        }
+        return true
     }
 
     fun onRetryPolling() {
@@ -382,6 +433,10 @@ class TraktViewModel @Inject constructor(
                 }
                 val expiresAt = state.expiresAt
                 if (expiresAt != null && System.currentTimeMillis() >= expiresAt) {
+                    if (renewExpiredCode()) {
+                        delay(_uiState.value.pollIntervalSeconds.coerceAtLeast(1) * 1000L)
+                        continue
+                    }
                     _uiState.update {
                         it.copy(
                             isPolling = false,
@@ -417,6 +472,10 @@ class TraktViewModel @Inject constructor(
                     }
 
                     TraktTokenPollResult.Expired -> {
+                        if (renewExpiredCode()) {
+                            delay(_uiState.value.pollIntervalSeconds.coerceAtLeast(1) * 1000L)
+                            continue
+                        }
                         _uiState.update {
                             it.copy(
                                 isPolling = false,
@@ -449,6 +508,7 @@ class TraktViewModel @Inject constructor(
                     }
 
                     is TraktTokenPollResult.Approved -> {
+                        autoCodeRenewals = 0
                         traktProgressService.refreshNow()
                         _uiState.update {
                             it.copy(

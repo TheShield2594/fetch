@@ -157,6 +157,30 @@ function sortItems(items: readonly ListItemWithMeta[], sortBy: SortOption): List
   }
 }
 
+/**
+ * An arrangement in progress carried over to the list as it now is (#996):
+ * titles gone from the list leave it, titles new to it join at the end (where
+ * a never-arranged title sorts), and every title takes its fresh copy, so
+ * what was arranged so far survives a refresh, a title added in the panel or
+ * a change made on another device.
+ */
+function rebaseDraft(
+  draft: readonly ListItemWithMeta[],
+  fresh: readonly ListItemWithMeta[]
+): ListItemWithMeta[] {
+  const freshByKey = new Map(fresh.map((item) => [itemKey(item), item]));
+  const kept = draft.flatMap((item) => {
+    const current = freshByKey.get(itemKey(item));
+    return current ? [current] : [];
+  });
+  const keptKeys = new Set(kept.map(itemKey));
+  const joined = sortItems(
+    fresh.filter((item) => !keptKeys.has(itemKey(item))),
+    "manual"
+  );
+  return [...kept, ...joined];
+}
+
 /** The most titles one bulk add or remove may name: the server's cap. */
 const BULK_CHUNK = 500;
 
@@ -671,6 +695,10 @@ function ListView({
       const { items: loaded } = await api.getListItems(list.id, signal);
       if (signal.aborted) return;
       setItems(loaded);
+      // Arranging while the list refreshes (the title panel closing, a
+      // return to the tab): the arrangement follows the list rather than
+      // dropping what changed until the next reload (#996).
+      setDraft((current) => (current ? rebaseDraft(current, loaded) : current));
     } catch (err) {
       if (signal.aborted) return;
       setError(reasonOf(err, "Failed to load items"));
@@ -770,11 +798,22 @@ function ListView({
   // ─── Reorder ───
 
   // Only the first rows of a long draft are rendered; End and positions count them all.
-  const { rowProps, dragIndex, dragOverIndex, grabbedIndex } = useDragReorder(
+  const { rowProps, dragIndex, dragOverIndex, grabbedIndex, cancel: cancelGesture } = useDragReorder(
     (from, to) => setDraft((current) => (current ? moveItem(current, from, to) : current)),
     // Held while the order saves: a move then would be dropped when the save puts its draft in.
     { disabled: savingOrder, itemCount: draft?.length }
   );
+  // Which titles the arrangement holds, whatever their order. When a refresh changes that
+  // (#996), a drag or keyboard pick-up under way holds indices into rows that have moved, so
+  // it is dropped rather than left to move the wrong title.
+  const draftMembers = useMemo(() => (draft ? draft.map(itemKey).sort().join("\n") : null), [draft]);
+  const previousMembers = useRef(draftMembers);
+  useEffect(() => {
+    const before = previousMembers.current;
+    previousMembers.current = draftMembers;
+    if (before !== null && draftMembers !== null && before !== draftMembers) cancelGesture();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cancelGesture only touches the hook's own state
+  }, [draftMembers]);
   // A row picked up from the keyboard stays rendered wherever it goes (End can send it past the
   // rendered rows), and after it is put down, so its grip keeps focus. The limit is raised during
   // render, so the row is never left out of a committed render.
@@ -804,18 +843,43 @@ function ListView({
       // Only the stretch that moved: the whole list would be thousands of
       // titles for one drag, and past the server's cap on a large import.
       await api.reorderList(list.id, draft.slice(first, last + 1), first);
-      setItems(draft.map((item, position) => ({ ...item, position })));
+      // Anything the list gained that the arrangement doesn't hold stays on
+      // the list, unarranged, rather than vanishing until a reload (#996).
+      const draftKeys = new Set(draft.map(itemKey));
+      setItems([
+        ...draft.map((item, position) => ({ ...item, position })),
+        ...items.filter((item) => !draftKeys.has(itemKey(item))),
+      ]);
       setDraft(null);
       showToast("Order saved", "success");
       // The cover on the index follows the order.
       void onListsChanged();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        // Changed elsewhere since it loaded: what was arranged no longer
-        // lines up with it, so show the list as it is now.
-        setDraft(null);
-        void loadItems({ quiet: true });
-        showToast("This list changed elsewhere, so the order wasn't saved. Arrange it again.", "error");
+      if (err instanceof ApiError && (err.status === 409 || err.status === 400)) {
+        // Changed elsewhere since it loaded (a title removed or added on
+        // another device): read the list as it is now and carry the
+        // arrangement over to it, still arranging, so Save can go again
+        // rather than the arrangement being lost (#996).
+        // The one items request, as loadItems keeps it: an older quiet load
+        // landing after this would otherwise put a removed title back.
+        itemsRequestRef.current?.abort();
+        const controller = new AbortController();
+        itemsRequestRef.current = controller;
+        try {
+          const { items: fresh } = await api.getListItems(list.id, controller.signal);
+          if (controller.signal.aborted) return;
+          setItems(fresh);
+          setDraft(rebaseDraft(draft, fresh));
+          showToast(
+            "This list changed elsewhere, so the order wasn't saved. Your arrangement is kept for the titles still on it: check it and save again.",
+            "error"
+          );
+        } catch {
+          if (controller.signal.aborted) return;
+          setDraft(null);
+          void loadItems({ quiet: true });
+          showToast("This list changed elsewhere, so the order wasn't saved. Arrange it again.", "error");
+        }
         return;
       }
       showToast(`Couldn't save the order (${reasonOf(err, "unknown error")})`, "error");
@@ -1010,7 +1074,15 @@ function ListView({
                 )}
               </ActionMenu>
             )}
-            <button type="button" onClick={() => setShowAddModal(true)} className="btn-primary flex-none">
+            {/* Not while arranging: Save or Cancel first, so a title added
+                mid-arrangement isn't left out of the order being saved (#996). */}
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              disabled={draft !== null}
+              title={draft !== null ? "Save or cancel the order first" : undefined}
+              className="btn-primary flex-none"
+            >
               <Plus className="h-4 w-4" />
               Add
             </button>

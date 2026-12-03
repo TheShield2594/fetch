@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CheckIn } from "../../api";
 import { NowWatchingHero } from "./NowWatchingHero";
@@ -43,5 +43,13 @@ describe("NowWatchingHero", () => {
 
     expect(backdropOf(container)).toBeNull();
     expect(scrimOf(container)).toBeNull();
+  });
+
+  // #1107: the buttons say a check-out is working, and take no second press.
+  it("shows the check-out in flight and holds both buttons", () => {
+    render(<NowWatchingHero checkin={checkin} onCheckout={vi.fn()} busy={true} />);
+
+    expect(screen.getByRole("button", { name: "Logging…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Check out without logging" })).toBeDisabled();
   });
 });

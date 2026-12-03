@@ -773,6 +773,23 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(204).send();
   });
 
+  // Public. Whether an invite link can still be used, asked when its page
+  // opens, so an expired, used or revoked link is said before anyone picks a
+  // username and types a password twice (#1140). Rate limited like the other
+  // credential routes, and it says no more than registering would: the code
+  // is an unguessable secret, and a revoked invite is gone, so it reads as
+  // one that was never made.
+  app.post("/auth/invite/check", CREDENTIAL_RATE_LIMIT, async (request, reply) => {
+    const body = bodyOf(request);
+    const code = typeof body.inviteCode === "string" ? body.inviteCode.trim() : "";
+    if (!code) return reply.code(400).send({ error: "inviteCode is required" });
+    const invite = await prisma.invite.findUnique({ where: { codeHash: hashSecret(code) } });
+    if (!invite) return { valid: false, reason: "unknown" };
+    if (invite.usedAt) return { valid: false, reason: "used" };
+    if (invite.expiresAt.getTime() <= Date.now()) return { valid: false, reason: "expired" };
+    return { valid: true, expiresAt: invite.expiresAt.toISOString() };
+  });
+
   // Public. Redeems an invite: makes the account and its first profile, and
   // signs it in.
   app.post("/auth/register", CREDENTIAL_RATE_LIMIT, async (request, reply) => {

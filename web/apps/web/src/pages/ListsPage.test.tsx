@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 import type { CatalogList, ListItemWithMeta } from "../api";
+import { ApiError } from "../api/client";
 import { ToastProvider } from "../hooks/useToast";
 import { ListsPage } from "./ListsPage";
 import { writeCache } from "../utils/dataCache";
@@ -624,6 +625,36 @@ describe("ListsPage inside a list", () => {
     );
     await waitFor(() =>
       expect(titlesInOrder()).toEqual(["Open details for Solaris", "Open details for Mirror", "Open details for Stalker"])
+    );
+  });
+
+  // #996: a title removed on another device no longer loses the arrangement.
+  it("carries the arrangement over to the list as it now is when it changed elsewhere", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "Reorder" }));
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Move Mirror up" }));
+    await user.click(screen.getByRole("button", { name: "Move Mirror up" }));
+    reorderList.mockRejectedValueOnce(new ApiError("The list changed; reload it and arrange again", 409));
+    // Stalker was removed on another device.
+    getListItems.mockImplementation(async () => ({ items: three().items.filter((item) => item.imdbId !== "tt-stalker") }));
+    await user.click(screen.getByRole("button", { name: "Save order" }));
+
+    expect(await screen.findByText(/your arrangement is kept/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Reorder / }).map((el) => el.getAttribute("aria-label"))).toEqual([
+      "Reorder Mirror",
+      "Reorder Solaris",
+    ]);
+
+    reorderList.mockClear();
+    await user.click(screen.getByRole("button", { name: "Save order" }));
+    expect(reorderList).toHaveBeenCalledWith(
+      SCIFI.id,
+      [expect.objectContaining({ imdbId: "tt-mirror" }), expect.objectContaining({ imdbId: "tt-solaris" })],
+      0
     );
   });
 

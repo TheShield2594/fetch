@@ -25,6 +25,7 @@ vi.mock("../api", async (importOriginal) => {
       login: vi.fn(),
       loginWithSecondFactor: vi.fn(),
       register: vi.fn(),
+      checkInvite: vi.fn(),
       changePassword: vi.fn(),
       getTmdbStatus: vi.fn(),
       setTmdbKey: vi.fn(),
@@ -58,6 +59,7 @@ const bootstrapAdmin = vi.mocked(api.bootstrapAdmin);
 const login = vi.mocked(api.login);
 const loginWithSecondFactor = vi.mocked(api.loginWithSecondFactor);
 const register = vi.mocked(api.register);
+const checkInvite = vi.mocked(api.checkInvite);
 const changePassword = vi.mocked(api.changePassword);
 const getTmdbStatus = vi.mocked(api.getTmdbStatus);
 const setTmdbKey = vi.mocked(api.setTmdbKey);
@@ -83,6 +85,7 @@ beforeEach(() => {
   login.mockReset().mockResolvedValue(FRIEND);
   loginWithSecondFactor.mockReset().mockResolvedValue(FRIEND);
   register.mockReset().mockResolvedValue(FRIEND);
+  checkInvite.mockReset().mockResolvedValue({ valid: true, expiresAt: "2099-01-01T00:00:00.000Z" });
   changePassword.mockReset().mockResolvedValue(undefined);
   getTmdbStatus.mockReset().mockResolvedValue({ configured: true, source: "env" });
   setTmdbKey.mockReset().mockResolvedValue({ configured: true, source: "db" });
@@ -708,7 +711,32 @@ describe("SetupWizard, an invite link", () => {
 
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
     expect(register).toHaveBeenCalledWith("abc_DEF-123", "Owner", "a-good-password");
+    expect(checkInvite).toHaveBeenCalledWith("abc_DEF-123");
     // Leaving the link is App's job, through the router (App.test.tsx).
+  });
+
+  // #1140: a dead link is said before a username and two passwords are typed.
+  it.each([
+    ["expired", /has expired/i],
+    ["used", /already been used/i],
+    ["unknown", /isn't valid/i],
+  ] as const)("says a link that is %s can't be used, instead of showing the form", async (reason, text) => {
+    window.history.replaceState(null, "", "/invite/abc_DEF-123");
+    checkInvite.mockResolvedValue({ valid: false, reason });
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    expect(await screen.findByRole("heading", { name: /this invite can't be used/i })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(screen.queryByLabelText(/^username/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/signin");
+  });
+
+  it("shows the form when the check can't reach the server, leaving the verdict to registering", async () => {
+    window.history.replaceState(null, "", "/invite/abc_DEF-123");
+    checkInvite.mockRejectedValue(new Error("Network error"));
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    expect(await screen.findByText(/you've been invited/i)).toBeInTheDocument();
   });
 });
 

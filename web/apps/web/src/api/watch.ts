@@ -173,8 +173,13 @@ export const watchApi = {
       body: JSON.stringify(payload),
     });
   },
-  endCheckin(logWatch = false) {
-    return request<void>(`/checkin?log=${logWatch}`, { method: "DELETE" });
+  /**
+   * Ends the open check-in. With `startedAt`, only the check-in that started
+   * then: one that has replaced it answers 409 (`checkin_changed`) and stays open.
+   */
+  endCheckin(logWatch = false, startedAt?: string) {
+    const bound = startedAt ? `&startedAt=${encodeURIComponent(startedAt)}` : "";
+    return request<void>(`/checkin?log=${logWatch}${bound}`, { method: "DELETE" });
   },
   // Now playing (live Plex/Jellyfin scrobble sessions)
   getNowPlaying(signal?: AbortSignal) {

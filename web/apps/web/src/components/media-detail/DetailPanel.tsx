@@ -24,6 +24,8 @@ import { useScrollLock } from "../../hooks/useScrollLock";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useExitAnimation } from "../../hooks/useExitAnimation";
 import type { ShowToast } from "../../hooks/useToast";
+import { endCheckinOrToast } from "../../utils/checkout";
+import { useCheckoutBusy } from "../../hooks/useCheckoutBusy";
 import { relogWatchEvent } from "../../utils/watchEvents";
 import { loadEpisodeAirDate } from "../../utils/releaseDates";
 import { invalidateDetailBundle, type PanelDetail } from "./useDetailPanel";
@@ -95,6 +97,7 @@ export function DetailPanel({
   // have changed. Both handlers read current values rather than the ones closed
   // over at click time.
   const currentImdbIdRef = useRef(item.imdbId);
+  const checkoutBusy = useCheckoutBusy();
   currentImdbIdRef.current = item.imdbId;
   const historyRef = useRef(history);
   historyRef.current = history;
@@ -304,20 +307,41 @@ export function DetailPanel({
     onShowToast(`Watching ${item.name} now`, "info");
   };
 
-  const handleCheckout = async (logWatch: boolean) => {
-    await api.endCheckin(logWatch);
-    setActiveCheckin(null);
-    if (logWatch) {
-      markWatchStateStale();
-      onShowToast("Watch logged!", "success");
-      try {
-        const updated = await api.getWatchHistory(50, 0, { imdbId: item.imdbId });
-        onHistoryChange(updated);
-      } catch { /* best-effort */ }
-    } else {
-      onShowToast("Checked out", "info");
-    }
-  };
+  // The buttons and the failure toast's Retry share one guard (#1107).
+  const handleCheckout = (logWatch: boolean): Promise<void> =>
+    checkoutBusy.guard(logWatch, async () => {
+      const imdbId = item.imdbId;
+      const result = await endCheckinOrToast(
+        () => api.endCheckin(logWatch, activeCheckin?.startedAt),
+        logWatch,
+        item.name,
+        onShowToast,
+        () => void handleCheckout(logWatch)
+      );
+      if (result === "failed") return;
+      // A hop to another title while this ran leaves that title's check-in and history alone.
+      if (currentImdbIdRef.current !== imdbId) return;
+      setActiveCheckin(null);
+      if (result === "gone") {
+        // Ended or replaced elsewhere: show what is open now, if it is for this title.
+        try {
+          const { checkin } = await api.getCheckin();
+          if (currentImdbIdRef.current !== imdbId) return;
+          setActiveCheckin(checkin && (checkin.imdbId === imdbId || checkin.seriesImdbId === imdbId) ? checkin : null);
+        } catch { /* best-effort */ }
+        return;
+      }
+      if (logWatch) {
+        markWatchStateStale();
+        onShowToast("Watch logged!", "success");
+        try {
+          const updated = await api.getWatchHistory(50, 0, { imdbId });
+          if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
+        } catch { /* best-effort */ }
+      } else {
+        onShowToast("Checked out", "info");
+      }
+    });
 
   const handleLog = async (when: WatchWhen, episodeInfo?: { season: number; episode: number }) => {
     if (!watchTarget || watchTarget.kind === "season") return;
@@ -691,7 +715,7 @@ export function DetailPanel({
             )}
             {activeCheckin && (
               <div className="mt-3 lg:max-w-md">
-                <CheckInBlock activeCheckin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} />
+                <CheckInBlock activeCheckin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} busy={checkoutBusy.busy} />
               </div>
             )}
           </div>

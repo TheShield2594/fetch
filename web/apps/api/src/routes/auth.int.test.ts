@@ -289,6 +289,36 @@ describe("invites", () => {
     expect(reused.json().code).toBe("invite_invalid");
   });
 
+  // #1140: the invite page asks before its form is filled in.
+  it("says whether a link can still be used, and why not", async () => {
+    const admin = await bootstrapAdmin();
+    const created = await call(admin.token, { method: "POST", url: "/auth/invites", payload: {} });
+    const { code } = created.json().invite as { code: string };
+    const check = (inviteCode: string) => call(null, { method: "POST", url: "/auth/invite/check", payload: { inviteCode } });
+
+    const fresh = await check(code);
+    expect(fresh.statusCode).toBe(200);
+    expect(fresh.json()).toMatchObject({ valid: true });
+    expect((await check("not-a-real-code")).json()).toEqual({ valid: false, reason: "unknown" });
+
+    await call(null, {
+      method: "POST",
+      url: "/auth/register",
+      payload: { inviteCode: code, username: "friend", password: "friend-password" },
+    });
+    expect((await check(code)).json()).toEqual({ valid: false, reason: "used" });
+
+    const second = await call(admin.token, { method: "POST", url: "/auth/invites", payload: {} });
+    const revoked = second.json().invite as { code: string; id: string };
+    await call(admin.token, { method: "DELETE", url: `/auth/invites/${revoked.id}` });
+    expect((await check(revoked.code)).json()).toEqual({ valid: false, reason: "unknown" });
+
+    const third = await call(admin.token, { method: "POST", url: "/auth/invites", payload: {} });
+    const lapsed = third.json().invite as { code: string; id: string };
+    await prisma.invite.update({ where: { id: lapsed.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await check(lapsed.code)).json()).toEqual({ valid: false, reason: "expired" });
+  });
+
   it("can only be made by the admin", async () => {
     const admin = await bootstrapAdmin();
     const friend = await inviteFriend(admin.token);

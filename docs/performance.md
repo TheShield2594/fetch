@@ -19,7 +19,8 @@ Fire OS 5 (API 22) cannot install Fetch: `minSdk` is 24 (`app/build.gradle.kts`)
   32–200 MB (#44).
 - Startup deferral (#44): TV channel sync, server projection and the matcher start from a
   main-looper idle handler, after the first frame.
-  `StartupSyncService` stays eager because `MainActivity` injects it.
+  The website sync (`FetchWebsiteSyncService`) is injected lazily and starts its pass when
+  `MainActivity` asks for one.
 - Posters are requested at their displayed size. The ambient slideshow logo is capped at
   460×150 dp (#44).
 - Playback buffers are capped by `MemoryBudget` (`ui/screens/settings/MemoryBudget.kt`).

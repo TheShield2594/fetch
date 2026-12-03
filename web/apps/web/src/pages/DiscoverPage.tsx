@@ -22,6 +22,7 @@ import { timeUntil } from "../utils/timeAgo";
 import { loadErrorMessage } from "../utils/loadError";
 import { useAccount } from "../hooks/useAccount";
 import { useCachedState } from "../hooks/useCachedState";
+import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
 import { allFresh, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { useListMembership } from "../hooks/useListMembership";
@@ -453,6 +454,26 @@ export function DiscoverPage() {
     void load(controller.signal);
     return () => controller.abort();
   }, [load, profileId]);
+
+  // Coming back to Discover left open (another tab, the installed app in the
+  // background, the connection back): every section that is no longer fresh
+  // asks again, as on mount (#1104). One refresh at a time, ended with the page.
+  const returnLoad = useRef<AbortController | null>(null);
+  useEffect(() => () => returnLoad.current?.abort(), []);
+  useRefreshOnReturn(() => {
+    if (!allFresh(MAIN_LOAD_KEYS)) {
+      returnLoad.current?.abort();
+      const controller = new AbortController();
+      returnLoad.current = controller;
+      void load(controller.signal);
+    }
+    void loadTrendingMoviesIfStale();
+    void loadTrendingSeriesIfStale();
+    void loadWatchlistIfStale();
+    void loadAiSectionIfStale();
+    void loadCalendarIfStale();
+    if (seedId && becauseSeedId === seedId) void loadBecauseIfStale();
+  });
 
   /*
    * Whether the page has anything true to show without this load: a cached

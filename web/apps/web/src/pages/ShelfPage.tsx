@@ -37,6 +37,7 @@ import { FinishSetupCard } from "../components/setup/FinishSetupCard";
 import { useCachedState } from "../hooks/useCachedState";
 import { allFresh, invalidate } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
+import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
 import { useMarkNextEpisode } from "../hooks/useMarkNextEpisode";
 import { WatchDateModal } from "../components/media-detail/LazyWatchDateModal";
 import type { WatchWhen } from "../components/media-detail/detailPanelUtils";
@@ -422,6 +423,14 @@ export function ShelfPage() {
     void load();
     return () => loadAbortRef.current?.abort();
   }, [load]);
+
+  // Coming back to a Shelf left open (another tab, the installed app in the
+  // background, the connection back): asked again once the answers are no
+  // longer fresh, so Up next and "42 min left" follow what was watched on the
+  // TV meanwhile (#1104).
+  useRefreshOnReturn(() => {
+    if (!allFresh(OPENING_LOAD_KEYS)) void load();
+  });
 
   /*
    * After a mark, only the series progress is asked again. A watched episode

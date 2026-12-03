@@ -438,31 +438,41 @@ function AccountStep({
  * After signing in with a password someone else chose — a temporary one from
  * the admin, or one reset on the server — the account picks its own before
  * going any further.
+ *
+ * The temporary password isn't asked for again, even after a reload: the
+ * server takes the session's word for it, as nothing but that password could
+ * have signed it in (#1143). Someone who wants out signs out instead.
  */
 function NewPasswordStep({
   account,
-  currentPassword: knownPassword,
+  currentPassword,
   onDone,
+  onSignOut,
 }: {
   account: Account;
-  /** The temporary password just typed, or null when it must be asked again (after a reload). */
+  /** The temporary password just typed, or null after a reload; only used to refuse it as the new one. */
   currentPassword: string | null;
   onDone: (account: Account) => void;
+  onSignOut: () => Promise<void>;
 }) {
-  const [typedCurrent, setTypedCurrent] = useState("");
-  const currentPassword = knownPassword ?? typedCurrent;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<{ password?: string | undefined; confirm?: string | undefined }>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const signOut = async () => {
+    setSigningOut(true);
+    try {
+      await onSignOut();
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!currentPassword) {
-      setError("Enter the temporary password you signed in with.");
-      return;
-    }
     const next = {
       password: newPasswordProblem(password) ?? (password === currentPassword ? "Choose a different password." : undefined),
       confirm: !confirm ? "Enter the password again." : confirm !== password ? "The passwords don't match." : undefined,
@@ -472,7 +482,7 @@ function NewPasswordStep({
     setSaving(true);
     setError(null);
     try {
-      await api.changePassword(currentPassword, password);
+      await api.changePassword(currentPassword ?? "", password);
       onDone({ ...account, mustChangePassword: false });
     } catch (err) {
       setError(userMessage(err, "Could not change the password."));
@@ -486,19 +496,9 @@ function NewPasswordStep({
       <div>
         <h1 className={SECTION_TITLE}>Choose a new password</h1>
         <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
-          You signed in with a temporary password. Choose your own to continue.
+          You signed in as <strong>{account.username}</strong> with a temporary password. Choose your own to continue.
         </p>
       </div>
-      {knownPassword === null && (
-        <PasswordField
-          label="Temporary password"
-          value={typedCurrent}
-          onChange={setTypedCurrent}
-          autoComplete="current-password"
-          autoFocus
-          required
-        />
-      )}
       <PasswordField
         label="New password"
         value={password}
@@ -506,7 +506,7 @@ function NewPasswordStep({
         autoComplete="new-password"
         error={errors.password}
         newPassword
-        autoFocus={knownPassword !== null}
+        autoFocus
         required
       />
       <PasswordField
@@ -520,8 +520,12 @@ function NewPasswordStep({
       {error && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}
-      <button type="submit" disabled={saving} className="btn-primary btn-lg w-full">
+      <button type="submit" disabled={saving || signingOut} className="btn-primary btn-lg w-full">
         {saving ? <><DotSpinner size={16} /> Saving…</> : <>Save and continue <ArrowRight size={16} /></>}
+      </button>
+      {/* The way out: signed in as the wrong person, or not ready to choose. */}
+      <button type="button" onClick={() => void signOut()} disabled={saving || signingOut} className="btn-secondary btn-lg w-full">
+        {signingOut ? <><DotSpinner size={16} /> Signing out…</> : "Sign out"}
       </button>
     </form>
   );
@@ -924,7 +928,12 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
  * of its setup (sources, keys, look) is offered as the TV page's guided flow.
  */
 function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onBack: () => void; onSetUpTv: () => void }) {
-  const [paired, setPaired] = useState<string[]>([]);
+  // Keyed by a number of their own, not by name: two TVs both called "Living
+  // room" collided as React keys (#1162). The device itself has no id to key
+  // by yet: confirming a code only names it, and the TV makes its device when
+  // it next asks.
+  const [paired, setPaired] = useState<{ key: number; name: string }[]>([]);
+  const nextKey = useRef(0);
 
   return (
     <div className="space-y-4">
@@ -935,8 +944,8 @@ function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onB
 
       {paired.length > 0 && (
         <ul className="space-y-1" aria-label="TVs signed in">
-          {paired.map((name) => (
-            <li key={name} className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
+          {paired.map(({ key, name }) => (
+            <li key={key} className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
               <CheckCircle2 size={16} className="text-success" /> {name} is signed in.
             </li>
           ))}
@@ -946,7 +955,12 @@ function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onB
       <div className="flex items-start gap-3">
         <Tv size={20} className="mt-1.5 flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <PairingCodeForm onPaired={(name) => setPaired((prev) => [...prev, name])} />
+          <PairingCodeForm
+            onPaired={(name) => {
+              const key = nextKey.current++;
+              setPaired((prev) => [...prev, { key, name }]);
+            }}
+          />
         </div>
       </div>
 
@@ -1023,7 +1037,9 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
   // A resumed run waits for the account before showing its step: the profile
   // step suggests its name, and an answer arriving later would replace a name
   // already being typed.
-  const [accountReady, setAccountReady] = useState(() => !resumedFrom || !runtimeConfig.hasSession());
+  // Any session waits, not only a resumed run: one still owing a new password
+  // otherwise showed the sign-in form until the answer came back (#1143).
+  const [accountReady, setAccountReady] = useState(() => Boolean(inviteCode) || !runtimeConfig.hasSession());
   useEffect(() => {
     if (inviteCode || !runtimeConfig.hasSession()) return;
     let cancelled = false;
@@ -1151,6 +1167,19 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
     else finish();
   };
 
+  // Signing out of the new-password step goes back to the sign-in form. The
+  // session is forgotten here whatever the server says (`api.logout`).
+  const signOut = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // Signed out on this device regardless.
+    }
+    setAccount(null);
+    setTemporaryPassword(null);
+    setStep("account");
+  };
+
   // Every step past the first is reachable in both directions: a sign-in
   // started by mistake was otherwise only undoable from Settings.
   const goBack = () => setStep((current) => previousStep(current) ?? current);
@@ -1182,6 +1211,7 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
           account={account}
           currentPassword={temporaryPassword || null}
           onDone={(next) => signedIn(next)}
+          onSignOut={signOut}
         />
       )}
       {step === "account" && account && temporaryPassword === null && (

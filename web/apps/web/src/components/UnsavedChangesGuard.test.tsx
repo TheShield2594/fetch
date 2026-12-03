@@ -9,6 +9,8 @@ import { UnsavedChangesGuard } from "./UnsavedChangesGuard";
 let navigate: NavigateFunction;
 let location: ReturnType<typeof useLocation>;
 
+let leaveCopy: Parameters<typeof UnsavedChangesGuard>[0]["copy"];
+
 function Form() {
   const [value, setValue] = useState("");
   navigate = useNavigate();
@@ -16,7 +18,7 @@ function Form() {
   return (
     <div>
       <input aria-label="Name" value={value} onChange={(e) => setValue(e.target.value)} />
-      <UnsavedChangesGuard when={value !== ""} />
+      <UnsavedChangesGuard when={value !== ""} copy={leaveCopy} />
       <Link to="/elsewhere">Elsewhere</Link>
       <Link to="#main">Skip</Link>
     </div>
@@ -42,6 +44,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   window.history.replaceState({ idx: 0 }, "", "/form");
+  leaveCopy = undefined;
 });
 
 describe("UnsavedChangesGuard", () => {
@@ -111,5 +114,17 @@ describe("UnsavedChangesGuard", () => {
     const dirty = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(dirty);
     expect(dirty.defaultPrevented).toBe(true);
+  });
+
+  it("asks in words of its own when given them", async () => {
+    leaveCopy = { title: "Leave without your codes?", message: "Not shown again.", keepLabel: "Stay", leaveLabel: "Leave anyway" };
+    renderAt();
+    await userEvent.type(screen.getByLabelText("Name"), "Alex");
+    await userEvent.click(screen.getByRole("link", { name: "Elsewhere" }));
+
+    await screen.findByRole("alertdialog", { name: "Leave without your codes?" });
+    expect(screen.getByRole("button", { name: "Stay" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Leave anyway" }));
+    expect(await screen.findByText("Somewhere else")).toBeInTheDocument();
   });
 });

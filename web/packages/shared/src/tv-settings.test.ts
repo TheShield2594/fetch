@@ -286,6 +286,13 @@ describe("the wider settings catalogue", () => {
     }
   });
 
+  // #1026: the TV removed these (#780) and leaves them out of what it reads.
+  it("offers nothing the TV removed, and says which one is the desktop's alone", () => {
+    const ids = TV_SETTING_FIELDS.map((f) => `${f.feature}.${f.key}`);
+    expect(ids).not.toContain("player_settings.subtitle_outline_width");
+    expect(settingsField("player_settings", "subtitle_organization_mode").label).toMatch(/desktop only/i);
+  });
+
   it("points every visibleWhen at a field of the same feature", () => {
     for (const f of TV_SETTING_FIELDS.filter((f) => f.visibleWhen)) {
       expect(TV_SETTING_FIELDS.some((p) => p.feature === f.feature && p.key === f.visibleWhen?.key)).toBe(true);

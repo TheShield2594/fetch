@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { getPushPublicKey } from "../lib/push.js";
-import { resolveProfile } from "../lib/profile.js";
+import { ownsProfile, resolveProfile } from "../lib/profile.js";
 import { resolvePushEndpoint } from "../lib/ssrf.js";
 
 type SubscribeBody = {
@@ -40,6 +40,36 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
     });
 
     return reply.code(201).send({ subscribed: true });
+  });
+
+  // Which profile this browser's alerts go to. A push subscription belongs to
+  // the browser, not to a profile: there is one per browser, and subscribing
+  // from another profile moves it (#1152). So Settings asks here and says so,
+  // rather than re-registering on every visit, which silently moved the alerts
+  // to whoever last opened the page.
+  //
+  // A POST because the endpoint is the subscription's address, and it does not
+  // belong in a URL that proxies log. Another account's profile is not named:
+  // all this browser learns is that its alerts go somewhere it can't see.
+  app.post<{ Body: unknown }>("/push/status", { preHandler: resolveProfile }, async (request, reply) => {
+    const body = request.body as { endpoint?: unknown } | null;
+    const endpoint = typeof body?.endpoint === "string" ? body.endpoint.trim() : "";
+    if (!endpoint) {
+      return reply.code(400).send({ error: "endpoint is required" });
+    }
+
+    const subscription = await prisma.pushSubscription.findUnique({
+      where: { endpoint },
+      select: { profile: { select: { id: true, name: true, accountId: true } } },
+    });
+    if (!subscription) return { registered: false, thisProfile: false, profileName: null };
+    const { profile } = subscription;
+    const thisProfile = profile.id === request.profileId;
+    return {
+      registered: true,
+      thisProfile,
+      profileName: thisProfile || ownsProfile(request, profile) ? profile.name : null,
+    };
   });
 
   app.post<{ Body: unknown }>("/push/unsubscribe", { preHandler: resolveProfile }, async (request, reply) => {

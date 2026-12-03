@@ -2,7 +2,7 @@ import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
-import { AlertCircle, Unplug, Bell, BellOff } from "lucide-react";
+import { AlertCircle, Unplug, Bell, BellOff, ArrowRightLeft } from "lucide-react";
 import {
   getNotificationPermission,
   getPushAvailability,
@@ -17,6 +17,10 @@ export function PushSettings() {
   const supported = availability === "available";
   const [loading, setLoading] = useState(supported);
   const [subscribed, setSubscribed] = useState(false);
+  // This browser's alerts go to another profile: a push subscription is the
+  // browser's, one per browser, and the server files it under one profile.
+  // `name` is null for a profile this account can't see.
+  const [elsewhere, setElsewhere] = useState<{ name: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Read up front rather than discovered by pressing the button. A permission
@@ -25,27 +29,35 @@ export function PushSettings() {
   // a click that visibly did nothing.
   const [permission, setPermission] = useState(getNotificationPermission);
 
+  // Asks, and changes nothing. This used to re-register the browser's
+  // subscription on every visit, and the server files a subscription under
+  // whichever profile registered it last — so opening this page as another
+  // profile silently moved this browser's alerts to it (#1152). Moving them is
+  // now a button that says so.
   useEffect(() => {
     if (!supported) return;
+    let cancelled = false;
     void (async () => {
       try {
         const existing = await getExistingPushSubscription();
-        setSubscribed(!!existing);
-        if (existing) {
-          // The server may have dropped this subscription (e.g. a failed
-          // send cleaned it up), so re-register it to keep both sides in
-          // sync. Best-effort: a failure here doesn't affect the toggle.
-          const json = existing.toJSON();
-          if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
-            await api
-              .pushSubscribe({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } })
-              .catch(() => {});
-          }
+        if (!existing) return;
+        try {
+          const status = await api.pushStatus(existing.endpoint);
+          if (cancelled) return;
+          // Not on the server at all (a failed send cleaned it up, say): off,
+          // and Enable puts it back — under this profile, which is then the
+          // one asking.
+          setSubscribed(status.thisProfile);
+          setElsewhere(status.registered && !status.thisProfile ? { name: status.profileName } : null);
+        } catch {
+          // Can't tell whose they are: say what the browser knows.
+          if (!cancelled) setSubscribed(true);
         }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
+    return () => { cancelled = true; };
   }, [supported]);
 
   const enable = async () => {
@@ -54,6 +66,7 @@ export function PushSettings() {
     try {
       await subscribeToPush();
       setSubscribed(true);
+      setElsewhere(null);
     } catch (err) {
       setError(userMessage(err, "Failed to enable notifications"));
     } finally {
@@ -62,6 +75,28 @@ export function PushSettings() {
       // turns the button into the explanation below instead of leaving it
       // inviting another press that can no longer show anything.
       setPermission(getNotificationPermission());
+      setBusy(false);
+    }
+  };
+
+  // Moves this browser's alerts here from the profile they go to now. Not
+  // `subscribeToPush`: that unsubscribes the browser if the server says no,
+  // which here would end the other profile's alerts too.
+  const moveHere = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const existing = await getExistingPushSubscription();
+      const json = existing?.toJSON();
+      if (!json?.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+        throw new Error("This browser no longer has a push subscription. Reload the page and turn notifications on.");
+      }
+      await api.pushSubscribe({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } });
+      setSubscribed(true);
+      setElsewhere(null);
+    } catch (err) {
+      setError(userMessage(err, "Couldn't move this browser's alerts"));
+    } finally {
       setBusy(false);
     }
   };
@@ -78,6 +113,8 @@ export function PushSettings() {
       setBusy(false);
     }
   };
+
+  const elsewhereName = elsewhere ? (elsewhere.name ?? "a profile of another account") : null;
 
   // The APIs go missing for three very different reasons, and blaming the
   // browser for all of them sends people to try another one — which fixes
@@ -132,8 +169,17 @@ export function PushSettings() {
       </p>
 
       <div className="flex items-center gap-3">
-        <StatusBadge ok={subscribed} label={subscribed ? "Enabled" : blocked ? "Blocked" : "Disabled"} />
+        <StatusBadge
+          ok={subscribed}
+          label={subscribed ? "Enabled" : elsewhere ? "Another profile" : blocked ? "Blocked" : "Disabled"}
+        />
       </div>
+
+      <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        {elsewhereName
+          ? `This browser's alerts go to ${elsewhereName}. A browser gets one profile's alerts at a time.`
+          : "These alerts belong to this browser: it gets one profile's at a time, and turning them on here sends them to this one."}
+      </p>
 
       {blocked ? (
         <p className="flex items-start gap-2 text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
@@ -146,6 +192,14 @@ export function PushSettings() {
             page.
           </span>
         </p>
+      ) : elsewhere ? (
+        <button type="button" onClick={() => void moveHere()} disabled={busy} className="btn-secondary">
+          {busy ? (
+            <><DotSpinner size={16} /> Moving…</>
+          ) : (
+            <><ArrowRightLeft size={16} /> Send them to this profile instead</>
+          )}
+        </button>
       ) : (
         <button
           type="button"

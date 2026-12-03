@@ -499,7 +499,9 @@ export function invalidatedCachePrefixes(path: string): string[] | null {
 
   // POSTs that change nothing: checking an AI provider's connection, and
   // signing in (which swaps the token, and that purges both caches itself).
-  if (route === "/ai/test" || route === "/auth/login" || route === "/auth/login/totp") return [];
+  // Asking which profile this browser's push alerts go to (#1152) is a read
+  // sent as a POST, so the subscription's address stays out of the URL.
+  if (route === "/ai/test" || route === "/auth/login" || route === "/auth/login/totp" || route === "/push/status") return [];
 
   // Settings, keys, integrations and imports. A Trakt import writes thousands
   // of watch rows, a metadata refresh changes every poster, and a language

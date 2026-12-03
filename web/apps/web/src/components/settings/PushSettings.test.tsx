@@ -1,8 +1,10 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PushSettings } from "./PushSettings";
 
-vi.mock("../../api", () => ({ api: { pushSubscribe: vi.fn() } }));
+const pushApi = vi.hoisted(() => ({ pushSubscribe: vi.fn(), pushStatus: vi.fn() }));
+vi.mock("../../api", () => ({ api: pushApi }));
 
 // jsdom has neither, which is also the state a browser reports on an insecure
 // origin — so the two cases are told apart by `isSecureContext` alone.
@@ -16,10 +18,10 @@ const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
 
 /** Everything `isPushSupported()` looks for, plus a stubbed permission state. */
-function installPushApis(permission: NotificationPermission) {
+function installPushApis(permission: NotificationPermission, subscription: PushSubscription | null = null) {
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
-    value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => null } }) },
+    value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => subscription } }) },
   });
   vi.stubGlobal("PushManager", class {});
   vi.stubGlobal("Notification", { permission, requestPermission: vi.fn() });
@@ -118,5 +120,51 @@ describe("PushSettings when notifications are blocked", () => {
 
     expect(await screen.findByRole("button", { name: /Enable Notifications/i })).toBeInTheDocument();
     expect(screen.queryByText(/blocking notifications for this site/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("PushSettings and the profile this browser's alerts go to (#1152)", () => {
+  const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc";
+  const subscription = {
+    endpoint: ENDPOINT,
+    toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } }),
+  } as unknown as PushSubscription;
+
+  it("asks whose they are on opening, and moves nothing", async () => {
+    setSecureContext(true);
+    installPushApis("granted", subscription);
+    pushApi.pushStatus.mockResolvedValue({ registered: true, thisProfile: false, profileName: "Sam" });
+
+    render(<PushSettings />);
+
+    expect(await screen.findByText(/This browser's alerts go to Sam\./)).toBeInTheDocument();
+    expect(screen.getByText("Another profile")).toBeInTheDocument();
+    expect(pushApi.pushStatus).toHaveBeenCalledWith(ENDPOINT);
+    expect(pushApi.pushSubscribe).not.toHaveBeenCalled();
+  });
+
+  it("moves them here only when asked to", async () => {
+    setSecureContext(true);
+    installPushApis("granted", subscription);
+    pushApi.pushStatus.mockResolvedValue({ registered: true, thisProfile: false, profileName: "Sam" });
+    pushApi.pushSubscribe.mockResolvedValue({ subscribed: true });
+
+    render(<PushSettings />);
+    await userEvent.click(await screen.findByRole("button", { name: /Send them to this profile instead/ }));
+
+    expect(pushApi.pushSubscribe).toHaveBeenCalledWith({ endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } });
+    expect(await screen.findByText("Enabled")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Disable Notifications/ })).toBeInTheDocument();
+  });
+
+  it("shows them as on when they already go to this profile", async () => {
+    setSecureContext(true);
+    installPushApis("granted", subscription);
+    pushApi.pushStatus.mockResolvedValue({ registered: true, thisProfile: true, profileName: "Alex" });
+
+    render(<PushSettings />);
+
+    expect(await screen.findByText("Enabled")).toBeInTheDocument();
+    expect(pushApi.pushSubscribe).not.toHaveBeenCalled();
   });
 });

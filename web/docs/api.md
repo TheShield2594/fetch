@@ -839,6 +839,7 @@ routes, and with neither, the default (oldest) profile.
 | `GET` | `/push/public-key` | VAPID public key. |
 | `POST` | `/push/subscribe` | `{ endpoint, keys: { p256dh, auth } }`. The endpoint must resolve to a real push service over https — including its DNS result — so a stolen API token can't turn the notification job into an SSRF proxy. |
 | `POST` | `/push/unsubscribe` | `{ endpoint }`. |
+| `POST` | `/push/status` | `{ endpoint }` → `{ registered, thisProfile, profileName }`: whether the server holds this browser's subscription, and which profile its alerts go to. A subscription is the browser's, one per browser, and `/push/subscribe` from another profile moves it. `profileName` is `null` for a profile of another account. |
 
 ### Notification channels
 

@@ -1,4 +1,9 @@
-import { GENRE_OPTIONS } from "../hooks/useSearchFilters";
+/** The genres Search's browse filter offers, and the only ones /search/browse accepts. */
+export const GENRE_OPTIONS = [
+  "Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary",
+  "Drama", "Family", "Fantasy", "History", "Horror", "Music",
+  "Mystery", "Romance", "Sci-Fi", "Thriller", "War", "Western",
+];
 
 /**
  * One genre taxonomy across films and shows.

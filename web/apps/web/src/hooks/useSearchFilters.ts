@@ -1,6 +1,7 @@
 import { TITLE_PARAM } from "../components/media-detail/titlePanel";
 import { useCallback, useMemo } from "react";
 import { useLocation, useSearchParams } from "react-router";
+import { GENRE_OPTIONS } from "../utils/genres";
 
 export type FilterType = "all" | "movie" | "series";
 export type SortOption = "relevance" | "rating" | "year_desc" | "year_asc" | "title";
@@ -39,11 +40,10 @@ export const SORT_LABELS: Record<SortOption, string> = {
 /** What "relevance" means with nothing typed: there is no query to be relevant to. */
 export const BROWSE_RELEVANCE_LABEL = "Most popular";
 
-export const GENRE_OPTIONS = [
-  "Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary",
-  "Drama", "Family", "Fantasy", "History", "Horror", "Music",
-  "Mystery", "Romance", "Sci-Fi", "Thriller", "War", "Western",
-];
+// Kept in utils/genres, a module with no imports, rather than here: the Shelf
+// needs the list on the cold-start path, and importing it from this hook
+// brought the title panel, toasts and more onto the first load with it.
+export { GENRE_OPTIONS };
 
 const PARAM_MAP: Record<keyof SearchFilters, string> = {
   query: "q",

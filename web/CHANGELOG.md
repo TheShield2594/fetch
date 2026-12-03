@@ -12,6 +12,8 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+## [1.9.8] - 2026-12-03
+
 ### Added
 
 - **Images for ARM, scanned and signed.** All four images are now built for `linux/arm64` as well as `linux/amd64`, so the stack runs on a Raspberry Pi 4/5 or an ARM NAS. Each build is scanned with Trivy before `latest` or a version tag points at it, signed with cosign, and carries an SBOM and SLSA provenance; the README says how to check them ([#640](https://github.com/TheShield2594/fetch/issues/640)).
@@ -691,7 +693,8 @@ name.
 - The addon's mutation-token check no longer assumes the incoming token is a string — a repeated query param (`?token=a&token=b`) would have thrown instead of being rejected cleanly.
 - `dockerpublish.yml` reads the git ref type/name from the runner's `GITHUB_REF_TYPE`/`GITHUB_REF_NAME` environment variables instead of interpolating `github.ref_type`/`github.ref_name` into a shell script.
 
-[Unreleased]: https://github.com/TheShield2594/fetch/compare/v1.9.7...HEAD
+[Unreleased]: https://github.com/TheShield2594/fetch/compare/v1.9.8...HEAD
+[1.9.8]: https://github.com/TheShield2594/fetch/compare/v1.9.7...v1.9.8
 [1.9.7]: https://github.com/TheShield2594/fetch/compare/web-v0.6.1...v1.9.7
 [0.6.1]: https://github.com/TheShield2594/fetch/compare/web-v0.6.0...web-v0.6.1
 [0.6.0]: https://github.com/TheShield2594/fetch/compare/web-v0.5.0...web-v0.6.0

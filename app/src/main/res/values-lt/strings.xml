@@ -167,6 +167,7 @@
     <string name="appearance_title">Išvaizda</string>
     <string name="appearance_subtitle">Pasirinkite spalvų temą, šriftą ir kalbą</string>
     <string name="cd_selected">Pasirinkta</string>
+    <string name="cd_selected_rank">Pasirinkta, parinktis %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">Apie</string>
@@ -190,6 +191,10 @@
     <string name="cd_increase_setting">Padidinti: %1$s</string>
     <string name="cd_seek_bar">Prasukimo juosta</string>
     <string name="action_cancel">Atšaukti</string>
+    <string name="sub_color_preview_sample">Subtitrų pavyzdinė eilutė</string>
+    <string name="cd_color_transparent">Permatoma</string>
+    <string name="cd_color_swatch">Spalva %1$s</string>
+    <string name="cd_color_swatch_translucent">Spalva %1$s, %2$d%% nepermatomumas</string>
     <string name="action_none">Nėra</string>
     <string name="action_close">Uždaryti</string>
 
@@ -364,6 +369,8 @@
     <string name="layout_card_radius">Kampo spindulys</string>
     <string name="layout_reset_default">Atkurti numatytuosius</string>
     <string name="layout_custom">Pasirinktinis</string>
+    <string name="layout_custom_poster_clear_confirm_title">Išvalyti pasirinktinius plakatus?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Bus pašalintas plakato URL šablonas ir ekranai, kuriems jis taikomas. To atšaukti negalima.</string>
 
 
     <!-- MDBListSettingsScreen -->
@@ -540,6 +547,8 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="player_queue_move_down">Perkelti žemyn</string>
     <string name="player_queue_removed">Pašalinta iš eilės: %1$s</string>
     <string name="player_queue_undo">Anuliuoti</string>
+    <string name="player_live_behind">%1$s atsilikimas nuo tiesioginės transliacijos</string>
+    <string name="player_live_at_edge">Tiesiogiai</string>
     <string name="player_via">per %1$s</string>
     <string name="player_subtitle_delay">Subtitrų delsa</string>
     <string name="player_error_choose_source">Pasirinkite kitą šaltinį</string>
@@ -572,6 +581,11 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="subtitle_dialog_title">Subtitrai</string>
     <string name="subtitle_loading_addon">Įkeliami subtitrai iš priedų…</string>
     <string name="subtitle_no_addon">Priedų subtitrų nėra</string>
+    <string name="subtitle_addon_load_failed">Nepavyko įkelti subtitrų iš priedo</string>
+    <string name="subtitle_addon_retry">Bandyti dar kartą</string>
+    <string name="subtitle_addon_selection_failed">Šių subtitrų įkelti nepavyko. Pasirinkite juos dar kartą ir bandykite vėl.</string>
+    <string name="subtitle_all_languages">Visos kalbos (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Šie subtitrai turi savo stilių. Taikomas tik vėlinimas.</string>
     <string name="subtitle_reset_defaults">Atkurti numatytuosius</string>
     <string name="subtitle_tab_languages">Kalbos</string>
     <string name="subtitle_tab_delay">Delsa</string>
@@ -774,6 +788,15 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="source_chip_failed">nepavyko</string>
     <string name="source_chip_loading">įkeliama</string>
     <string name="source_chip_with_status">%1$s · %2$s</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Įjungti ExoPlayer natyviąją atmintį?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Išjungti ExoPlayer natyviąją atmintį?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Jūsų buferio ir tinklo nustatymai bus pakeisti šio režimo numatytosiomis reikšmėmis. To atšaukti negalima.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Įjungti</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Išjungti</string>
+    <string name="playback_buffer_back_disabled_by_cache">Išjungta, kol įjungta VOD diskų podėlis: diskų podėlis saugo jau atkurtą turinį.</string>
+    <string name="playback_memory_status_safe">Telpa į ribas</string>
+    <string name="playback_memory_status_warning">Virš saugios ribos</string>
+    <string name="playback_memory_status_danger">Per aukštas šiam įrenginiui</string>
     <string name="addon_needs_configuration">Prieš diegiant %1$s reikia sukonfigūruoti</string>
     <string name="advanced_introdb_api_key">„IntroDB“ API raktas</string>
     <string name="advanced_introdb_api_key_dialog_subtitle">Sukurkite raktą svetainėje introdb.app. Jis prasideda idb_.</string>
@@ -929,10 +952,15 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="prefer_next_time_group">Grupė %1$s</string>
     <string name="prefer_next_time_language">%1$s garsas</string>
     <string name="prefer_next_time_not_now">Ne dabar</string>
+    <string name="prefer_next_time_hint">Pasirinkimui paspauskite Aukštyn</string>
     <string name="prefer_next_time_saved">Geriausias atitikmuo teiks pirmenybę: %1$s</string>
     <string name="prefer_next_time_size">Failai iki %1$d GB</string>
     <string name="prefer_next_time_title">Teikti pirmenybę kitą kartą?</string>
     <string name="ranking_any">Bet kokia</string>
+    <string name="ranking_preferred_codec_sub">Pirmasis pasirinkimas turi aukščiausią prioritetą</string>
+    <string name="ranking_conflict_quality">Pageidaujama kokybė viršija maksimalią kokybę, todėl niekada nepasiekiama.</string>
+    <string name="ranking_conflict_size">Minimalus failo dydis viršija maksimalų dydį, todėl joks failas neatitinka.</string>
+    <string name="ranking_conflict_preferred_size">Pageidaujamas failo dydis viršija maksimalų dydį.</string>
     <string name="ranking_drop_undecodable">Praleisti srautus, kurių šis įrenginys negali dekoduoti</string>
     <string name="ranking_drop_undecodable_sub">Pagal įrenginio nurodytus dekoderius, HDR formatus ir raišką</string>
     <string name="ranking_excluded_audio">Praleisti garso formatus</string>
@@ -1250,6 +1278,8 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="kids_hours_minutes">%1$d val. %2$d min.</string>
     <string name="playback_parental_guide_sub">Pradėjus atkūrimą rodo turinio įspėjimus. Jiems rasti kiekvieno pavadinimo IMDb ID siunčiamas į api.tiffara.com.</string>
     <string name="custom_theme_low_contrast">Tekstas šiose spalvose būtų sunkiai įskaitomas. Kad išsaugotumėte, pasirinkite panašesnio ryškumo spalvas.</string>
+    <string name="appearance_app_icon_confirmation_title">Keisti programėlės piktogramą?</string>
+    <string name="appearance_app_icon_restart_message">Perėjimas prie %1$s paleis Fetch iš naujo. TV baneris gali reikalauti įrenginio paleidimo iš naujo, kad atsinaujintų.</string>
     <string name="audio_night_mode">Naktinis režimas</string>
     <string name="audio_night_mode_sub">Suvienodina garsias ir tylias scenas, kad dialogai liktų aiškūs, o sprogimai – tylesni. Taip pat yra grotuvo garso skydelyje.</string>
     <string name="audio_night_mode_on">Naktinis režimas: ĮJUNGTA</string>

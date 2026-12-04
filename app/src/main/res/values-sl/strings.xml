@@ -303,6 +303,8 @@
     <string name="appearance_amoled_mode_subtitle">Uporabi čisto črno za ozadja aplikacije</string>
     <string name="appearance_amoled_surfaces_mode">Čisto črne površine</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Naredi tudi kartice, plošče in vsebnike čisto črne</string>
+    <string name="appearance_app_icon_confirmation_title">Spremeniti ikono aplikacije?</string>
+    <string name="appearance_app_icon_restart_message">Preklop na %1$s znova zažene Fetch. Banner na TV-ju se morda posodobi šele po vnovičnem zagonu naprave.</string>
     <string name="appearance_font_and_language">Pisava in jezik</string>
     <string name="appearance_font_and_language_subtitle">Izberite pisavo in področne nastavitve, ki se uporabljajo v celotni aplikaciji</string>														  
 	<string name="cd_selected">Izbrano</string>

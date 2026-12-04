@@ -257,6 +257,7 @@
     <string name="appearance_title">Внешний вид</string>
     <string name="appearance_subtitle">Выберите цветовую тему, шрифт и язык</string>
     <string name="cd_selected">Выбрано</string>
+    <string name="cd_selected_rank">Выбрано, вариант %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">О приложении</string>
@@ -546,6 +547,8 @@
     <string name="layout_card_radius">Радиус углов</string>
     <string name="layout_reset_default">Сбросить по умолчанию</string>
     <string name="layout_custom">Пользовательский</string>
+    <string name="layout_custom_poster_clear_confirm_title">Очистить пользовательские постеры?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Шаблон URL постера и экраны, к которым он применяется, будут удалены. Это действие нельзя отменить.</string>
 
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">Рейтинги MDBList</string>
@@ -792,6 +795,8 @@
     <string name="player_queue_removed">Удалено из очереди: %1$s</string>
     <string name="player_queue_undo">Отменить</string>
     <string name="player_live_watched">ЭФИР  %1$s</string>
+    <string name="player_live_behind">%1$s позади прямого эфира</string>
+    <string name="player_live_at_edge">Прямой эфир</string>
     <string name="player_via">через %1$s</string>
     <string name="player_subtitle_delay">Задержка субтитров</string>
     <string name="player_error_choose_source">Выберите другой источник</string>
@@ -861,6 +866,11 @@
     <string name="subtitle_dialog_title">Субтитры</string>
     <string name="subtitle_loading_addon">Загрузка субтитров из аддонов\u2026</string>
     <string name="subtitle_no_addon">Субтитры аддонов недоступны</string>
+    <string name="subtitle_addon_load_failed">Не удалось загрузить субтитры аддона</string>
+    <string name="subtitle_addon_retry">Повторить</string>
+    <string name="subtitle_addon_selection_failed">Не удалось загрузить эти субтитры. Выберите их снова, чтобы повторить попытку.</string>
+    <string name="subtitle_all_languages">Все языки (%1$d)</string>
+    <string name="subtitle_style_locked_ass">У этих субтитров свой стиль. Применяется только задержка.</string>
     <string name="subtitle_reset_defaults">Сбросить настройки</string>
     <string name="subtitle_tab_languages">Языки</string>
     <string name="subtitle_tab_delay">Задержка</string>
@@ -1368,6 +1378,7 @@
     <string name="appearance_app_icon_picker_title">Выберите значок приложения и баннер</string>
     <string name="appearance_app_icon_picker_subtitle">Каждый стиль включает подходящий квадратный значок и баннер для ТВ</string>
     <string name="appearance_app_icon_confirmation_title">Изменить значок приложения?</string>
+    <string name="appearance_app_icon_restart_message">Смена на %1$s перезапускает Fetch. Баннер на ТВ может обновиться только после перезапуска устройства.</string>
     <string name="appearance_app_icon_change_failed">Не удалось изменить значок и баннер. Попробуйте ещё раз.</string>
     <string name="appearance_app_icon_original">Оригинальный</string>
     <string name="appearance_app_icon_arctic_blue">Арктический синий</string>
@@ -1453,6 +1464,10 @@
     <string name="confirm_exit_toast">Нажмите «Назад» ещё раз для выхода</string>
     <string name="action_apply">Применить</string>
     <string name="sub_opacity">Прозрачность</string>
+    <string name="sub_color_preview_sample">Пример строки субтитров</string>
+    <string name="cd_color_transparent">Прозрачный</string>
+    <string name="cd_color_swatch">Цвет %1$s</string>
+    <string name="cd_color_swatch_translucent">Цвет %1$s, непрозрачность %2$d%%</string>
     <!-- Batch 4: playback parental/skip/AFR, video/audio DV7, cache duration -->
     <string name="playback_parental_guide">Предупреждения о контенте</string>
     <string name="playback_parental_guide_sub">Показывать предупреждения о содержании при начале воспроизведения. Для их поиска IMDb ID каждого фильма отправляется на api.tiffara.com.</string>
@@ -2066,6 +2081,11 @@
     <string name="playback_net_fetch_performance_mode">Нативная память ExoPlayer</string>
     <string name="playback_net_fetch_performance_mode_sub">Включить нативный аллокатор вне кучи и оптимизации перемотки.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Эта функция не поддерживается вашим устройством.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Включить нативную память ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Отключить нативную память ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Ваши настройки буфера и сети будут заменены значениями по умолчанию для этого режима. Это действие нельзя отменить.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Включить</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Отключить</string>
     <string name="playback_buffer_custom">Пользовательские буферы воспроизведения</string>
     <string name="playback_buffer_custom_sub">Переопределить стандартную буферизацию Media3 значениями ниже. Если отключено, плеер использует стандартные длительности буфера и целевой размер Media3.</string>
     <string name="playback_buffer_header">Буфер</string>
@@ -2080,6 +2100,7 @@
     <string name="playback_buffer_after_rebuffer">Буфер после повторной буферизации</string>
     <string name="playback_buffer_after_rebuffer_sub">Сколько контента буферизовать после остановки воспроизведения из-за буферизации. Более высокие значения уменьшают количество повторных прерываний на буферизацию.</string>
     <string name="playback_buffer_back">Длительность обратного буфера</string>
+    <string name="playback_buffer_back_disabled_by_cache">Отключено, пока включён дисковый кэш VOD: дисковый кэш сохраняет уже воспроизведённый контент.</string>
     <string name="playback_buffer_back_sub">Сколько уже воспроизведённого контента хранить в памяти. Позволяет быстро перематывать назад без повторной загрузки. Установите 0, чтобы отключить и сэкономить память.</string>
     <string name="playback_buffer_back_reserve">Резервирует ~%1$d МБ сверх целевого буфера. Увеличение максимальной длительности буфера уменьшает этот резерв без потери времени обратного буфера.</string>
     <string name="playback_buffer_managed">Управляемый бюджет памяти</string>
@@ -2155,6 +2176,9 @@
     <string name="unit_size_mb">%1$s МБ</string>
     <string name="unit_size_gb">%1$s ГБ</string>
     <string name="playback_estimated_memory_usage">Ориентировочное использование памяти: %1$s / %2$d МБ</string>
+    <string name="playback_memory_status_safe">В пределах лимита</string>
+    <string name="playback_memory_status_warning">Выше безопасного лимита</string>
+    <string name="playback_memory_status_danger">Слишком высоко для этого устройства</string>
     <string name="profile_default_name">Профиль %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Коллекция TMDB %1$d</string>
@@ -2344,10 +2368,15 @@
     <string name="prefer_next_time_group">Группа %1$s</string>
     <string name="prefer_next_time_language">Аудио %1$s</string>
     <string name="prefer_next_time_not_now">Не сейчас</string>
+    <string name="prefer_next_time_hint">Нажмите «Вверх», чтобы выбрать</string>
     <string name="prefer_next_time_saved">Лучшее совпадение будет предпочитать: %1$s</string>
     <string name="prefer_next_time_size">Файлы до %1$d ГБ</string>
     <string name="prefer_next_time_title">Предпочитать это в следующий раз?</string>
     <string name="ranking_any">Любое</string>
+    <string name="ranking_preferred_codec_sub">Первый вариант имеет наивысший приоритет</string>
+    <string name="ranking_conflict_quality">Предпочтительное качество выше максимального, поэтому оно недостижимо.</string>
+    <string name="ranking_conflict_size">Минимальный размер файла превышает максимальный, поэтому нет подходящих файлов.</string>
+    <string name="ranking_conflict_preferred_size">Предпочтительный размер файла превышает максимальный размер.</string>
     <string name="ranking_drop_undecodable">Пропускать потоки, которые устройство не может декодировать</string>
     <string name="ranking_drop_undecodable_sub">На основе декодеров, форматов HDR и разрешения, которые сообщает устройство</string>
     <string name="ranking_excluded_audio">Пропускать аудиоформаты</string>

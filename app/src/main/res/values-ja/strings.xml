@@ -313,9 +313,12 @@
     <string name="appearance_amoled_mode_subtitle">アプリの背景に純粋な黒を使用</string>
     <string name="appearance_amoled_surfaces_mode">純黒サーフェス</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">カードやパネル、コンテナも純黒にする</string>
+    <string name="appearance_app_icon_confirmation_title">アプリのアイコンを変更しますか？</string>
+    <string name="appearance_app_icon_restart_message">%1$s に変更すると Fetch が再起動します。TV のバナーは端末の再起動後に更新される場合があります。</string>
     <string name="appearance_font_and_language">フォントと言語</string>
     <string name="appearance_font_and_language_subtitle">アプリ全体で使用する書体と言語を選択</string>
     <string name="cd_selected">選択中</string>
+    <string name="cd_selected_rank">選択済み、選択肢 %1$d</string>
 
     <string name="about_title">このアプリについて</string>
     <string name="about_subtitle">アプリ情報、アップデート、法的リンク</string>
@@ -409,6 +412,10 @@
     <string name="action_cancel">キャンセル</string>
     <string name="action_apply">適用</string>
     <string name="sub_opacity">不透明度</string>
+    <string name="sub_color_preview_sample">字幕サンプル行</string>
+    <string name="cd_color_transparent">透明</string>
+    <string name="cd_color_swatch">色 %1$s</string>
+    <string name="cd_color_swatch_translucent">色 %1$s、不透明度 %2$d%%</string>
     <string name="action_none">なし</string>
     <string name="action_close">閉じる</string>
 
@@ -676,6 +683,8 @@
     <string name="layout_card_radius">角の丸み</string>
     <string name="layout_reset_default">デフォルトにリセット</string>
     <string name="layout_custom">カスタム</string>
+    <string name="layout_custom_poster_clear_confirm_title">カスタムポスターをクリアしますか？</string>
+    <string name="layout_custom_poster_clear_confirm_message">ポスターの URL パターンと適用先の画面が削除されます。この操作は元に戻せません。</string>
 
     <string name="mdblist_title">MDBList評価</string>
     <string name="mdblist_subtitle">詳細画面に表示する外部評価を設定</string>
@@ -969,6 +978,8 @@
     <string name="player_queue_move_down">下へ移動</string>
     <string name="player_queue_removed">%1$sをキューから削除しました</string>
     <string name="player_queue_undo">元に戻す</string>
+    <string name="player_live_behind">ライブより %1$s 遅れ</string>
+    <string name="player_live_at_edge">ライブ</string>
     <string name="player_via">%1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02) -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1044,6 +1055,11 @@
     <string name="subtitle_dialog_title">字幕</string>
     <string name="subtitle_loading_addon">アドオンの字幕を読み込み中\u2026</string>
     <string name="subtitle_no_addon">アドオン字幕はありません</string>
+    <string name="subtitle_addon_load_failed">アドオンの字幕を読み込めませんでした</string>
+    <string name="subtitle_addon_retry">再試行</string>
+    <string name="subtitle_addon_selection_failed">この字幕を読み込めませんでした。もう一度試すには選び直してください。</string>
+    <string name="subtitle_all_languages">すべての言語 (%1$d)</string>
+    <string name="subtitle_style_locked_ass">この字幕には独自のスタイルがあります。適用されるのは遅延のみです。</string>
     <string name="subtitle_reset_defaults">デフォルトにリセット</string>
     <string name="subtitle_tab_languages">言語</string>
     <string name="subtitle_tab_delay">遅延</string>
@@ -1851,6 +1867,11 @@
     <!-- Playback — Buffer & Network settings -->
     <string name="playback_section_buffer_network">バッファ &amp; ネットワーク</string>
     <string name="playback_section_buffer_network_desc">メモリに保持するコンテンツ量とストリーム取得方法。</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">ExoPlayer のネイティブメモリを有効にしますか？</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">ExoPlayer のネイティブメモリを無効にしますか？</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">バッファとネットワークの設定がこのモードのデフォルト値に置き換えられます。この操作は元に戻せません。</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">有効にする</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">無効にする</string>
     <string name="playback_buffer_custom">カスタム再生バッファ</string>
     <string name="playback_buffer_custom_sub">Media3のデフォルトバッファリングを以下の値でオーバーライドします。オフにすると、プレーヤーはMedia3の標準バッファ時間と目標サイズを使用します。</string>
     <string name="playback_buffer_header">バッファ</string>
@@ -1865,6 +1886,7 @@
     <string name="playback_buffer_after_rebuffer">リバッファ後のバッファ</string>
     <string name="playback_buffer_after_rebuffer_sub">バッファリングにより再生が停止した後にバッファするコンテンツ量。値を大きくするとバッファリングの中断が繰り返されるのを減らせます。</string>
     <string name="playback_buffer_back">バックバッファ時間</string>
+    <string name="playback_buffer_back_disabled_by_cache">VOD ディスクキャッシュが有効な間はオフです。ディスクキャッシュは再生済みのコンテンツを保持します。</string>
     <string name="playback_buffer_back_sub">既に再生済みのコンテンツをメモリに保持する量。再ダウンロードせずに後方シークを高速化します。メモリ節約のために0に設定することもできます。</string>
     <string name="playback_buffer_back_reserve">目標バッファに加えて約%1$dMBを予約します。最大バッファ時間を上げると、バックバッファ時間を損なわずにこの予約が縮小されます。</string>
     <string name="playback_buffer_managed">管理メモリ予算</string>
@@ -1947,6 +1969,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">推定メモリ使用量: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">制限内</string>
+    <string name="playback_memory_status_warning">安全な上限を超えています</string>
+    <string name="playback_memory_status_danger">このデバイスには高すぎます</string>
     <string name="profile_default_name">プロフィール%1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDBコレクション%1$d</string>
@@ -2112,10 +2137,15 @@
     <string name="prefer_next_time_group">グループ %1$s</string>
     <string name="prefer_next_time_language">%1$s音声</string>
     <string name="prefer_next_time_not_now">今はしない</string>
+    <string name="prefer_next_time_hint">選択するには上を押してください</string>
     <string name="prefer_next_time_saved">ベストマッチで優先: %1$s</string>
     <string name="prefer_next_time_size">%1$d GBまでのファイル</string>
     <string name="prefer_next_time_title">次回からこれを優先しますか？</string>
     <string name="ranking_any">すべて</string>
+    <string name="ranking_preferred_codec_sub">最初の選択肢が最優先です</string>
+    <string name="ranking_conflict_quality">優先品質が最大品質を超えているため、到達することはありません。</string>
+    <string name="ranking_conflict_size">最小ファイルサイズが最大サイズを超えているため、一致するファイルはありません。</string>
+    <string name="ranking_conflict_preferred_size">優先ファイルサイズが最大サイズを超えています。</string>
     <string name="ranking_drop_undecodable">このデバイスでデコードできないストリームを除外</string>
     <string name="ranking_drop_undecodable_sub">このデバイスが報告するデコーダー、HDR形式、解像度に基づきます</string>
     <string name="ranking_excluded_audio">除外する音声形式</string>

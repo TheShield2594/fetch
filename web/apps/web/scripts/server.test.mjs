@@ -275,6 +275,23 @@ describe("path traversal", () => {
     }
   );
 
+  // An alias that stays inside dist/ serves the file it resolves to, and the
+  // immutable year belongs to that resolved location, not to the /assets/
+  // spelling of the request: the worker, the manifest and the icons must
+  // revalidate even when asked for as `/assets/..%2fsw.js` (#1163).
+  it("serves a traversal alias of the worker, the manifest or an icon without the immutable year", async () => {
+    const base = await startWeb();
+
+    for (const path of ["/assets/..%2fsw.js", "/assets/..%2fmanifest.webmanifest", "/assets/..%2ficons%2ficon-192.png"]) {
+      const response = await request(base, path);
+      expect(response.status).toBe(200);
+      expect(response.headers["cache-control"]).toBeUndefined();
+    }
+    // The alias really served the worker, and a real asset keeps its year.
+    expect((await request(base, "/assets/..%2fsw.js")).body.toString()).toContain("service worker");
+    expect((await request(base, "/assets/app-abc123.js")).headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+  });
+
   it("does not follow a symlink out of dist", async () => {
     const base = await startWeb();
     const response = await request(base, "/linked.txt");

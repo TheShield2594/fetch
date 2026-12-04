@@ -821,7 +821,7 @@ Playback:
 
 Build variants:
 
-- In-app trailer settings follow feature policy.
+- There are no build variants: the one build always ships in-app updates and in-app trailer playback, with no feature-policy gate at build time.
 
 ## Suggested Implementation Order
 

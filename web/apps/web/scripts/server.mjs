@@ -176,6 +176,7 @@ const acceptsGzip = (header) =>
  */
 export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) => console.error(m) }) => {
   const rootDir = path.resolve(root);
+  const assetsDir = path.join(rootDir, "assets");
   let realRoot = null;
   /** absolute path → { mtimeMs, size, body, etag, gzipped } */
   const files = new Map();
@@ -251,7 +252,7 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     return entry;
   };
 
-  const sendFile = (req, res, file, pathname) => {
+  const sendFile = (req, res, file, servedPath) => {
     // A 304 carries nothing else, as serve's did.
     if (req.headers.range === undefined && req.headers["if-none-match"] === file.etag) {
       res.writeHead(304);
@@ -261,7 +262,10 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     const base = { ETag: file.etag };
     if (file.contentType) base["Content-Type"] = file.contentType;
     if (file.compressible) base.Vary = "Accept-Encoding";
-    if (pathname.startsWith("/assets/")) base["Cache-Control"] = ASSET_CACHE_CONTROL;
+    // Immutable belongs to the file's location, not to the request's spelling
+    // of it: `/assets/..%2fsw.js` resolves to the root sw.js, which has to
+    // revalidate to pick up a release (#1163).
+    if (isInside(servedPath, assetsDir)) base["Cache-Control"] = ASSET_CACHE_CONTROL;
     let body = file.body;
     if (file.gzipped && req.method !== "HEAD" && acceptsGzip(req.headers["accept-encoding"])) {
       body = file.gzipped;
@@ -312,7 +316,8 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
 
     // `-s`: only something that looks like a file is looked up; everything else,
     // and any file that isn't there, is the app shell.
-    let file = path.extname(decoded) !== "" ? await loadFile(absolutePath) : null;
+    let servedPath = path.extname(decoded) !== "" ? absolutePath : null;
+    let file = servedPath === null ? null : await loadFile(servedPath);
     // Except under /assets/, which only Vite's build writes to and no route
     // lives under: a chunk missing there is a page left open across an
     // upgrade asking for a file the new build renamed. The shell in its place
@@ -323,12 +328,15 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
       sendText(res, 404, "Not Found");
       return;
     }
-    file ??= await loadFile(path.join(rootDir, "index.html"));
+    if (!file) {
+      servedPath = path.join(rootDir, "index.html");
+      file = await loadFile(servedPath);
+    }
     if (!file) {
       sendText(res, 404, "Not Found");
       return;
     }
-    sendFile(req, res, file, decoded);
+    sendFile(req, res, file, servedPath);
   };
 
   const logUpstreamError = (prefix, target, error) => {

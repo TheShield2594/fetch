@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogList } from "../api";
 import { describeListLinkSync, ListLinkPanel } from "./ListLinkPanel";
@@ -22,6 +23,14 @@ const { api } = await import("../api");
 const LIST: CatalogList = { id: "l-weekend", name: "Weekend", kind: "custom", itemCount: 2 };
 const SYNC = { status: "ok" as const, addedLocally: 2, removedLocally: 0, pushedAdds: 1, pushedRemovals: 0, kept: 0, error: null };
 
+/** The panel links to Settings sections (#1003), so it needs a router around it. */
+const renderPanel = (props: { list: CatalogList; onChanged: () => void; onMessage: (m: string, t: "success" | "error" | "info") => void }) =>
+  render(
+    <MemoryRouter>
+      <ListLinkPanel {...props} />
+    </MemoryRouter>
+  );
+
 describe("ListLinkPanel", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -30,7 +39,7 @@ describe("ListLinkPanel", () => {
     vi.mocked(api.linkList).mockResolvedValue({ link: null, sync: SYNC });
     const onChanged = vi.fn();
     const onMessage = vi.fn();
-    render(<ListLinkPanel list={LIST} onChanged={onChanged} onMessage={onMessage} />);
+    renderPanel({ list: LIST, onChanged, onMessage });
 
     await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
     await userEvent.selectOptions(screen.getByLabelText("Service"), "mdblist");
@@ -51,7 +60,7 @@ describe("ListLinkPanel", () => {
     });
     const onChanged = vi.fn();
     const onMessage = vi.fn();
-    render(<ListLinkPanel list={LIST} onChanged={onChanged} onMessage={onMessage} />);
+    renderPanel({ list: LIST, onChanged, onMessage });
 
     await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
     await userEvent.click(screen.getByRole("button", { name: "Link" }));
@@ -68,7 +77,7 @@ describe("ListLinkPanel", () => {
     };
     const onChanged = vi.fn();
     const onMessage = vi.fn();
-    render(<ListLinkPanel list={linked} onChanged={onChanged} onMessage={onMessage} />);
+    renderPanel({ list: linked, onChanged, onMessage });
 
     await userEvent.click(screen.getByRole("button", { name: /sync now/i }));
 
@@ -77,12 +86,41 @@ describe("ListLinkPanel", () => {
   });
 
   it("says why the service's lists can't be listed", async () => {
-    vi.mocked(api.getListLinkTargets).mockRejectedValue(new Error("Trakt is not connected for this profile"));
-    render(<ListLinkPanel list={LIST} onChanged={vi.fn()} onMessage={vi.fn()} />);
+    vi.mocked(api.getListLinkTargets).mockRejectedValueOnce(new Error("Trakt request failed (503)"));
+    renderPanel({ list: LIST, onChanged: vi.fn(), onMessage: vi.fn() });
 
     await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/not connected/);
+    // #1003: the raw reason, and a way to try the listing again.
+    expect(await screen.findByRole("alert")).toHaveTextContent(/503/);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("retries the listing when it failed", async () => {
+    vi.mocked(api.getListLinkTargets)
+      .mockRejectedValueOnce(new Error("Trakt request failed (503)"))
+      .mockResolvedValue({ lists: [{ id: "77", name: "Kids", itemCount: 4 }] });
+    renderPanel({ list: LIST, onChanged: vi.fn(), onMessage: vi.fn() });
+
+    await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/503/);
+
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => expect(api.getListLinkTargets).toHaveBeenCalledTimes(2));
+    await userEvent.selectOptions(await screen.findByLabelText("Trakt list"), "77");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("points at Settings when the service isn't connected", async () => {
+    vi.mocked(api.getListLinkTargets).mockRejectedValue(new Error("Trakt is not connected for this profile"));
+    renderPanel({ list: LIST, onChanged: vi.fn(), onMessage: vi.fn() });
+
+    await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Connect Trakt in Settings to link lists.");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Trakt settings" })).toHaveAttribute("href", "/settings?section=trakt");
   });
 
   it("shows a linked list's state and unlinks it", async () => {
@@ -92,7 +130,7 @@ describe("ListLinkPanel", () => {
       link: { provider: "trakt", remoteId: "1", remoteName: "Weekend", lastSyncedAt: null, lastError: "The linked Trakt list no longer exists." },
     };
     const onMessage = vi.fn();
-    render(<ListLinkPanel list={linked} onChanged={vi.fn()} onMessage={onMessage} />);
+    renderPanel({ list: linked, onChanged: vi.fn(), onMessage });
 
     expect(screen.getByText(/Kept in step with/)).toHaveTextContent("Weekend on Trakt");
     expect(screen.getByRole("alert")).toHaveTextContent(/no longer exists/);

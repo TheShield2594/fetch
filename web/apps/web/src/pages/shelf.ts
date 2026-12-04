@@ -120,7 +120,6 @@ function listItemToSearchResult(item: ListItemWithMeta): SearchResult {
     // Membership is what the Shelf is built out of, but which list a title is
     // in is not something the row shows — the panel refetches it on open.
     inWatchlist: false,
-    inCollection: false,
     lists: [],
   };
 }
@@ -267,7 +266,6 @@ export function shelfEntryFromSeriesProgress(s: SeriesProgress, checkin: CheckIn
       genres: [],
       rating: null,
       inWatchlist: false,
-      inCollection: false,
       lists: [],
       background: s.background ?? null,
     },
@@ -338,7 +336,6 @@ export function shelfEntryFromPlayback(p: PlaybackProgress): ShelfEntry {
       genres: [],
       rating: null,
       inWatchlist: false,
-      inCollection: false,
       lists: [],
       // The resume card is 16:9; without the backdrop it centre-cropped the
       // poster into that frame.

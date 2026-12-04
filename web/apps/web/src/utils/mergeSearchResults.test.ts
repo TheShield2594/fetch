@@ -12,7 +12,6 @@ const result = (name: string, type: SearchResult["type"]): SearchResult => ({
   genres: [],
   rating: null,
   inWatchlist: false,
-  inCollection: false,
   lists: [],
 });
 

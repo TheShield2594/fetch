@@ -68,7 +68,6 @@ const toSearchResult = (item: { imdbId: string; type: string; name: string | nul
   genres: [],
   rating: null,
   inWatchlist: false,
-  inCollection: false,
   lists: [],
 });
 

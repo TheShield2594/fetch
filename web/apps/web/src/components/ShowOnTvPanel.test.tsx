@@ -32,7 +32,7 @@ const FROM_TV: Collection = { id: "tv", title: "Weekend", viewMode: "ROWS", fold
 const renderPanel = (list: CatalogList = LIST, onChanged = vi.fn()) => {
   render(
     <MemoryRouter>
-      <ProfileProvider initialProfile={null}>
+      <ProfileProvider>
         <ToastProvider>
           <ShowOnTvPanel list={list} onChanged={onChanged} />
         </ToastProvider>
@@ -152,7 +152,7 @@ describe("ShowOnTvPanel", () => {
     updateAddonConfig.mockImplementation(async (enabledCatalogs) => ({ config: { enabledCatalogs } }));
     const panel = (list: CatalogList, fullLoads: number) => (
       <MemoryRouter>
-        <ProfileProvider initialProfile={null}>
+        <ProfileProvider>
           <ToastProvider>
             <ShowOnTvPanel list={list} fullLoads={fullLoads} onChanged={vi.fn()} />
           </ToastProvider>

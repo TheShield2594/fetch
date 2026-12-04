@@ -20,6 +20,7 @@ function renderCard(profile: Profile | null = GROWN_UP) {
     profile,
     setProfile: () => {},
     patchProfile: () => {},
+    setProfileLoadFailed: () => {},
     switcherOpen: false,
     openSwitcher: () => {},
     closeSwitcher: () => {},

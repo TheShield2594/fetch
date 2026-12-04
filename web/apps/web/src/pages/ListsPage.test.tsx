@@ -19,7 +19,6 @@ vi.mock("../api", async (importOriginal) => {
       createList: vi.fn(),
       deleteList: vi.fn(),
       getListUses: vi.fn(),
-      renameList: vi.fn(),
       updateList: vi.fn(),
       reorderList: vi.fn(),
       removeFromListBulk: vi.fn(),
@@ -103,7 +102,7 @@ function LocationProbe() {
 function renderPage(initialEntry = "/lists") {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <ProfileProvider initialProfile={null}>
+      <ProfileProvider>
         <ToastProvider>
           <Routes>
             <Route
@@ -300,7 +299,6 @@ describe("ListsPage add-item modal", () => {
     genres: [],
     rating: null,
     inWatchlist: false,
-    inCollection: false,
     lists: [],
   });
 

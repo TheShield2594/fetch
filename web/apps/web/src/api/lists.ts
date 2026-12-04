@@ -39,12 +39,6 @@ export const listsApi = {
   getListUses(listId: string, signal?: AbortSignal) {
     return request<ListUses>(`/lists/${encodeURIComponent(listId)}/uses`, { signal });
   },
-  renameList(listId: string, name: string) {
-    return request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ name }),
-    });
-  },
   /** Any field alone is an edit; an empty description clears it. */
   updateList(listId: string, changes: { name?: string; description?: string; sortMode?: ListSortMode }) {
     return request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}`, {

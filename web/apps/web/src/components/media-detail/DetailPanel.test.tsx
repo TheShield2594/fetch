@@ -46,7 +46,6 @@ const MOVIE: SearchResult = {
   genres: ["Sci-Fi"],
   rating: 8.1,
   inWatchlist: false,
-  inCollection: false,
   lists: [],
 };
 

@@ -12,14 +12,13 @@ import {
   type CollectionViewMode,
   type TmdbSourceType,
 } from "../../api";
-import type { TmdbEntity, TmdbEntityKind } from "../../api/collections";
+import type { AddonManifestSummary, TmdbEntity, TmdbEntityKind } from "../../api/collections";
 import { Poster } from "../Poster";
 import { SegmentedControl } from "../SegmentedControl";
 import { SelectField } from "../SelectField";
 import { useToast } from "../../hooks/useToast";
 import { useProfile } from "../../hooks/useProfile";
 import {
-  type AddonManifest,
   addonBaseUrl,
   describeSource,
   idFromPaste,
@@ -327,7 +326,7 @@ function SourceBuilder({
 
   // Addon
   const [manifestUrl, setManifestUrl] = useState("");
-  const [manifest, setManifest] = useState<AddonManifest | null>(null);
+  const [manifest, setManifest] = useState<AddonManifestSummary | null>(null);
   const [catalogKey, setCatalogKey] = useState("");
   const [manifestError, setManifestError] = useState<string | null>(null);
   const [loadingManifest, setLoadingManifest] = useState(false);

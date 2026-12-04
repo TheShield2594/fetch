@@ -19,7 +19,7 @@ const LIST: CatalogList = { id: "44444444-4444-4444-8444-444444444444", name: "F
 const renderMenu = (list: CatalogList = LIST) =>
   render(
     <MemoryRouter>
-      <ProfileProvider initialProfile={null}>
+      <ProfileProvider>
         <ToastProvider>
           <ShowOnTvMenu list={list} className="btn-secondary" onChanged={vi.fn()} />
         </ToastProvider>

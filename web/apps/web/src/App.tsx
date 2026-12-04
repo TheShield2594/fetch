@@ -310,7 +310,7 @@ export function App() {
   return (
     <ToastProvider>
     <AccountProvider>
-    <ProfileProvider initialProfile={null}>
+    <ProfileProvider>
       {/* One health report for the whole shell: the rail's Sources rows and the
           Settings page's status board ask the same six questions, and they are
           both mounted at once on /settings. */}
@@ -431,11 +431,11 @@ function AppShell({
         if (cancelled) return;
         const current = profiles.find((p) => p.id === currentId);
         if (current) setProfile(current);
-        else setProfileLoadFailed?.(true);
+        else setProfileLoadFailed(true);
       } catch {
         // The indicator goes without a name, but the kids gate stays shut:
         // a profile that couldn't be read isn't known not to be a kids one.
-        if (!cancelled) setProfileLoadFailed?.(true);
+        if (!cancelled) setProfileLoadFailed(true);
       }
     })();
     return () => { cancelled = true; };

@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Star } from "lucide-react";
 import { api, ApiError, type MediaType, type RatingType } from "../../api";
 import { ImdbLogo, RtLogo, McIcon, TmdbLogo } from "./RatingLogos";
@@ -117,13 +117,10 @@ export function ExternalRatings({
 }
 
 export function StarRating({
-  imdbId, type, season, episode, onError, onToast, subject,
+  imdbId, type, onError, onToast, subject,
 }: {
   imdbId: string;
   type: RatingType;
-  /** Required for `season` and `episode` ratings; ignored otherwise. */
-  season?: number;
-  episode?: number;
   onError?: (message: string) => void;
   /**
    * Says what was saved, with Undo, as rating from a card does: the stars
@@ -138,22 +135,20 @@ export function StarRating({
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const target = useMemo(() => ({ season, episode }), [season, episode]);
-
   // What this control is currently about. A cancelled flag can't carry a
   // request across a change of subject: the next effect resets it before the
   // previous request lands, so the old answer arrives looking current and
   // writes another title's rating into these stars. Comparing identities
   // instead means a reply is only ever applied to the thing it was asked about.
-  const identity = `${type}:${imdbId}:${season ?? ""}:${episode ?? ""}`;
+  const identity = `${type}:${imdbId}`;
   const identityRef = useRef(identity);
   identityRef.current = identity;
   const isCurrent = (requested: string) => identityRef.current === requested;
 
   const load = useCallback(async () => {
-    const requested = `${type}:${imdbId}:${season ?? ""}:${episode ?? ""}`;
+    const requested = `${type}:${imdbId}`;
     try {
-      const res = await api.getRating(type, imdbId, target);
+      const res = await api.getRating(type, imdbId);
       // `{ rating: null }` is "not rated yet", as a 404 is.
       if (isCurrent(requested)) setUserRating(res.rating?.rating ?? null);
     } catch (err) {
@@ -165,7 +160,7 @@ export function StarRating({
     } finally {
       if (isCurrent(requested)) setLoaded(true);
     }
-  }, [type, imdbId, season, episode, target]);
+  }, [type, imdbId]);
 
   useEffect(() => {
     setUserRating(null); setLoaded(false); setLoadError(null);
@@ -180,17 +175,17 @@ export function StarRating({
       const previous = userRating;
       // Undo puts back exactly what was there: the old rating, or none.
       const undo = () => {
-        const back = previous === null ? api.deleteRating(type, imdbId, target) : api.setRating(imdbId, type, previous, target);
+        const back = previous === null ? api.deleteRating(type, imdbId) : api.setRating(imdbId, type, previous);
         void back
           .then(() => { if (isCurrent(requested)) setUserRating(previous); })
           .catch((err: unknown) => onError?.(userMessage(err, "Couldn't undo the rating.")));
       };
       if (userRating === rating) {
-        await api.deleteRating(type, imdbId, target);
+        await api.deleteRating(type, imdbId);
         if (isCurrent(requested)) setUserRating(null);
         onToast?.(subject ? `Removed your rating of ${subject}` : "Rating removed", "info", { action: { label: "Undo", onAction: undo } });
       } else {
-        const res = await api.setRating(imdbId, type, rating, target);
+        const res = await api.setRating(imdbId, type, rating);
         // `{ rating: null }` is "not rated yet", as a 404 is.
         if (isCurrent(requested)) setUserRating(res.rating?.rating ?? null);
         const stars = `${formatStars(rating)} out of ${STARS_MAX}`;

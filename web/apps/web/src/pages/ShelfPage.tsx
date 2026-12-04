@@ -1154,7 +1154,6 @@ export function ShelfPage() {
                     genres: [],
                     rating: null,
                     inWatchlist: false,
-                    inCollection: false,
                     lists: [],
                     background: airing.backdrop,
                   })

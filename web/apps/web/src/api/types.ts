@@ -40,7 +40,6 @@ export type SearchResult = {
   genres: string[];
   rating: number | null;
   inWatchlist: boolean;
-  inCollection: boolean;
   lists: string[];
   // OMDB ratings — undefined = not yet fetched, null = fetched but unavailable
   imdbRating?: number | null | undefined;

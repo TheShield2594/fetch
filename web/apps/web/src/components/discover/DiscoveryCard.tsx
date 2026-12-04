@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { kindWord, metaRun, PosterCard } from "../PosterCard";
-import { POSTER_CARD_FILL_SIZES, POSTER_CARD_SIZES } from "../Poster";
+import { POSTER_CARD_SIZES } from "../Poster";
 import { type CardActionsConfig, useCardActions } from "../CardQuickActions";
 
 // `?: T | undefined` rather than `?: T`: every caller forwards a value that is
@@ -45,8 +45,6 @@ type DiscoveryCardProps = {
   reason?: string | undefined;
   onSelect?: ((item: DiscoveryItem) => void) | undefined;
   eager?: boolean | undefined;
-  /** Fills the width of a grid cell instead of using a fixed carousel-card width. */
-  fill?: boolean | undefined;
   state?: DiscoveryCardState | undefined;
 };
 
@@ -67,7 +65,6 @@ function Card({
   reason,
   onSelect,
   eager,
-  fill,
   state,
   quick,
 }: DiscoveryCardProps & { quick?: ReturnType<typeof useCardActions> | undefined }) {
@@ -77,8 +74,8 @@ function Card({
       name={item.name}
       {...(onSelect ? { onOpen: () => onSelect(item) } : {})}
       eager={eager}
-      sizes={fill ? POSTER_CARD_FILL_SIZES : POSTER_CARD_SIZES}
-      className={fill ? "w-full" : "w-poster-card flex-none"}
+      sizes={POSTER_CARD_SIZES}
+      className="w-poster-card flex-none"
       meta={metaRun(item.type ? kindWord(item.type) : null, item.year)}
       rating={item.rating != null && item.rating > 0 ? { source: "tmdb", value: item.rating } : null}
       marker={marker}

@@ -36,8 +36,6 @@ const LADDER: Record<ArtVariant, readonly number[]> = { poster: TMDB_SRCSET_WIDT
  */
 /** A card in one of the carousels: the token width at every breakpoint. */
 export const POSTER_CARD_SIZES = "192px";
-/** A card in the Trending block, which is two-up and fluid below `sm`. */
-export const POSTER_CARD_FILL_SIZES = "(min-width: 640px) 192px, 45vw";
 
 /**
  * Exported for the pages that render their own `<img>` rather than this

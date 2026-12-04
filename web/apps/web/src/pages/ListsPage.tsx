@@ -223,7 +223,6 @@ function toSearchResult(item: ListItemWithMeta, list?: CatalogList): SearchResul
     genres: item.metadata?.genres ?? [],
     rating: item.metadata?.rating ?? null,
     inWatchlist: list?.kind === "watchlist",
-    inCollection: list?.kind === "collection",
     lists: list ? [list.id] : [],
   };
 }

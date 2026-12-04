@@ -82,7 +82,6 @@ function toSearchResult(entry: CalendarEntry): SearchResult {
     genres: [],
     rating: null,
     inWatchlist: false,
-    inCollection: false,
     lists: [],
   };
 }

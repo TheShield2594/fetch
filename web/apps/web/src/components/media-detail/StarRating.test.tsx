@@ -53,6 +53,6 @@ describe("StarRating's feedback", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Rate 3 out of 5/ }));
     expect(onToast).toHaveBeenCalledWith("Rated Arrival 3 out of 5", "success", expect.objectContaining({ action: expect.anything() }));
     onToast.mock.calls[0]![2].action.onAction();
-    await vi.waitFor(() => expect(api.setRating).toHaveBeenLastCalledWith("tt1", "movie", 8, expect.anything()));
+    await vi.waitFor(() => expect(api.setRating).toHaveBeenLastCalledWith("tt1", "movie", 8));
   });
 });

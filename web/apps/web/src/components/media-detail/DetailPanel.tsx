@@ -398,7 +398,6 @@ export function DetailPanel({
       genres: rec.genres ?? [],
       rating: rec.rating ?? null,
       inWatchlist: false,
-      inCollection: false,
       lists: [],
     });
   };

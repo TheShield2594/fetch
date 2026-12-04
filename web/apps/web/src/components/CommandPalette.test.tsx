@@ -52,7 +52,6 @@ function result(name: string, type: "movie" | "series" = "movie"): SearchResult 
     genres: [],
     rating: null,
     inWatchlist: false,
-    inCollection: false,
     lists: [],
   };
 }

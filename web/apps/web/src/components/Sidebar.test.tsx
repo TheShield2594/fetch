@@ -424,6 +424,36 @@ describe("Sidebar", () => {
 
     expect(screen.queryByText("Quick tip")).not.toBeInTheDocument();
   });
+
+  // #1064: a browser with site storage blocked (privacy mode, cookies turned
+  // off) throws on the write instead of storing nothing, and the pin write sat
+  // right in the click handler — so the person's click surfaced as a broken
+  // rail rather than a pin that merely failed to survive a reload. The click
+  // has to keep doing its job in the session it was made in.
+  it("still toggles the pin when the browser has site storage blocked", async () => {
+    const user = userEvent.setup();
+    const onPinnedChange = vi.fn();
+    render(
+      <MemoryRouter>
+        <Sidebar pinned={false} onPinnedChange={onPinnedChange} />
+      </MemoryRouter>
+    );
+
+    // A DOMException the way a real browser throws it, not a plain Error —
+    // and spied on the prototype, which is what every `localStorage` in the
+    // page goes through.
+    const denied = () => {
+      throw new DOMException("Access is denied for this document.", "SecurityError");
+    };
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+
+    await user.click(screen.getByRole("button", { name: "Pin sidebar open" }));
+
+    // The rail moved, and the write that failed was genuinely attempted —
+    // the guarded path ran, it just didn't get to persist.
+    expect(onPinnedChange).toHaveBeenCalledWith(true);
+    expect(setItem).toHaveBeenCalledWith(PIN_KEY, "1");
+  });
 });
 
 describe("initialPinned", () => {

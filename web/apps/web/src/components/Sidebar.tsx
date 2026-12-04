@@ -69,6 +69,22 @@ export function initialPinned(): boolean {
 }
 
 /**
+ * #1064: a browser with site storage blocked (privacy mode, or cookies turned
+ * off) throws on these calls instead of silently storing nothing, and the pin
+ * write sat in the click handler — so the failure reached the person as a
+ * button that broke the app instead of pinning the rail. The rail is
+ * navigation: it has to keep working without persistence, and a write that
+ * cannot happen is dropped, not the interaction that asked for it.
+ */
+const safeSet = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage blocked — the write is lost, not the click.
+  }
+};
+
+/**
  * Every row in the rail is the same box — 30px tall, 7px radius, 13px label,
  * a 17px leading glyph — whether it is a route, a list or a source. Written
  * once here because a source list that draws its three kinds of row at three
@@ -249,7 +265,15 @@ export function Sidebar({
   }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids]);
 
   useEffect(() => {
-    hintSeenRef.current = localStorage.getItem(HINT_KEY) === "1";
+    // #1064: a read that cannot happen at all counts as seen — the alternative
+    // is a discovery tip that re-appears on every load, on a device that
+    // cannot record its dismissal. A key that is merely missing is the
+    // ordinary first visit, and still shows the tip once.
+    try {
+      hintSeenRef.current = localStorage.getItem(HINT_KEY) === "1";
+    } catch {
+      hintSeenRef.current = true;
+    }
   }, []);
 
   useEffect(() => {
@@ -265,7 +289,7 @@ export function Sidebar({
     if (!railVisible || hintSeenRef.current || pinnedAtMountRef.current) return;
     setShowHint(true);
     hintSeenRef.current = true;
-    localStorage.setItem(HINT_KEY, "1");
+    safeSet(HINT_KEY, "1");
     // A discovery tip is not an alert — let it retire on its own if it is
     // ignored, rather than leaving a card parked over the page forever.
     hintTimerRef.current = setTimeout(() => setShowHint(false), HINT_AUTO_DISMISS_MS);
@@ -279,7 +303,7 @@ export function Sidebar({
     clearTimeout(hintTimerRef.current);
     setShowHint(false);
     hintSeenRef.current = true;
-    localStorage.setItem(HINT_KEY, "1");
+    safeSet(HINT_KEY, "1");
   };
 
   const handleFocus = (event: React.FocusEvent<HTMLElement>) => {
@@ -305,7 +329,7 @@ export function Sidebar({
   const togglePin = () => {
     const next = !pinned;
     onPinnedChange(next);
-    localStorage.setItem(PIN_KEY, next ? "1" : "0");
+    safeSet(PIN_KEY, next ? "1" : "0");
     if (showHint) dismissHint();
   };
 

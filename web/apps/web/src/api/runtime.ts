@@ -91,6 +91,20 @@ const removeStorage = (key: string) => {
   }
 };
 
+// #1064: a browser with site storage blocked (privacy mode, or the user turned
+// cookies off) throws on these calls instead of returning null, and
+// `getProfileId` runs in App's first render — so one unguarded access is the
+// whole app in the error boundary, on a device the app otherwise works on.
+// Every access in this module goes through these helpers, which trade the
+// write for a no-op and keep the app running without persistence.
+const writeStorage = (key: string, value: string) => {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable — the write is lost, not the caller.
+  }
+};
+
 /**
  * Who the client is acting as right now — the selected profile and the epoch
  * above. Everything keyed by it becomes unreachable the moment either changes,
@@ -166,7 +180,7 @@ export const runtimeConfig = {
       return;
     }
 
-    window.localStorage.setItem(SESSION_ID_KEY, trimmed);
+    writeStorage(SESSION_ID_KEY, trimmed);
     applyCacheScope();
   },
   /** Forgets the session on this side. The cookie is the API's to clear. */
@@ -188,17 +202,17 @@ export const runtimeConfig = {
     legacyApiToken = value;
   },
   getProfileId() {
-    return window.localStorage.getItem(PROFILE_ID_KEY) ?? "";
+    return readStorage(PROFILE_ID_KEY);
   },
   setProfileId(value: string) {
     const trimmed = value.trim();
     if (!trimmed) {
-      window.localStorage.removeItem(PROFILE_ID_KEY);
+      removeStorage(PROFILE_ID_KEY);
       applyCacheScope();
       return;
     }
 
-    window.localStorage.setItem(PROFILE_ID_KEY, trimmed);
+    writeStorage(PROFILE_ID_KEY, trimmed);
     // Switching profiles must not let the new one read the old one's rows out
     // of memory, the same way the service-worker cache is partitioned by
     // profile — so the scope changes and the previous entries become

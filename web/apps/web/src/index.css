@@ -540,8 +540,9 @@ html {
    * bar it belongs to by a band of empty air (#1058). The media query after
    * this rule redefines it for the desktop bar's own height.
    *
-   * 60px below `sm`: a 44px control in 16px of padding. 48px from `sm` up:
-   * 28px of control in 20px of padding — the bar's real heights, not "a bit
+   * 60px below `sm`: a 44px control in 16px of padding. 52px from `sm` up:
+   * 32px of control (the brand mark and the avatar, the tallest of them) in
+   * 20px of padding — the bar's real heights, not "a bit
    * more than the last one".
    */
   --header-h: 60px;
@@ -582,12 +583,12 @@ html {
   overscroll-behavior-y: contain;
 }
 
-/* The desktop bar: its controls are 28px tall in 20px of padding, against the
+/* The desktop bar: its tallest control is 32px in 20px of padding, against the
    44px-in-16px the phone one carries — see `--header-h` in the rule above.
    40rem is Tailwind's `sm`, the width the header's own paddings switch at. */
 @media (width >= 40rem) {
   html {
-    --header-h: 48px;
+    --header-h: 52px;
   }
 }
 

@@ -33,7 +33,7 @@ services:
     # Digest-pinned so a rebuild pulls the exact image this stack was tested
     # against; the tag is kept alongside it for readability. Dependabot bumps
     # the pair together (see .github/dependabot.yml).
-    image: postgres:16@sha256:33f923b05f64ca54ac4401c01126a6b92afe839a0aa0a52bc5aeb5cc958e5f20
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-fetch}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}

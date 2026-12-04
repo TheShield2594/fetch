@@ -509,6 +509,36 @@ describe("ListsPage index", () => {
     expect(api.createList).toHaveBeenCalledWith("Tarkovsky", "All seven");
     await waitFor(() => expect(currentSearch()).toBe("?list=l-new"));
   });
+
+  /*
+   * #1002: the fresh list goes in right away — it opens before the reload
+   * lands, and it stays open when the reload after it fails, instead of
+   * reading as "That list no longer exists".
+   */
+  it("opens a new list without waiting on the reload, and keeps it when that reload fails", async () => {
+    const user = userEvent.setup();
+    const created: CatalogList = { id: "l-fresh", name: "Slow Cinema", kind: "custom", itemCount: 0 };
+    vi.mocked(api.createList).mockResolvedValue({ list: created });
+    renderPage();
+    await screen.findByText("Sci-Fi Night");
+    const callsBefore = getLists.mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "New list" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New list" }));
+    getListItems.mockResolvedValue({ items: [] });
+    // The reload that follows the create fails: the list is already in.
+    getLists.mockRejectedValueOnce(new Error("offline"));
+    await user.type(dialog.getByLabelText("Name"), "Slow Cinema");
+    await user.click(dialog.getByRole("button", { name: "Create" }));
+
+    // Opened from the create response alone, without waiting on a reload.
+    expect(currentSearch()).toBe("?list=l-fresh");
+    expect(await screen.findByText("Slow Cinema")).toBeInTheDocument();
+    // The reload fired, and its failure reads as an error, not as the new
+    // list being gone.
+    expect(getLists.mock.calls.length).toBeGreaterThan(callsBefore);
+    expect(screen.queryByTitle("That list no longer exists")).not.toBeInTheDocument();
+  });
 });
 
 describe("ListsPage inside a list", () => {

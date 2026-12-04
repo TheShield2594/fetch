@@ -1458,8 +1458,13 @@ export function ListsPage() {
 
   const createList = async ({ name, description }: { name: string; description: string }) => {
     const { list } = await api.createList(name, description || undefined);
-    await loadLists();
+    // In right away rather than after the reload (#1002): the list opens below
+    // before the index's answer lands, and it stays open if that answer never
+    // comes — a fresh list would otherwise read as "no longer exists" on a
+    // failed reload, since `listsLoaded` is already true by then.
+    setLists((prev) => (prev.some((l) => l.id === list.id) ? prev : [...prev, list]));
     selectList(list.id);
+    void loadLists();
   };
 
   return (

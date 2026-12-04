@@ -38,16 +38,19 @@ vi.mock("../hooks/useSettingsHealth", () => ({
   useSettingsHealth: () => ({ sections: health.value, refresh }),
 }));
 
-// The admin sees every section; the cases about anyone else say so.
-const signedIn = vi.hoisted(() => ({ isAdmin: true }));
+// The admin sees every section; the cases about anyone else say so. `ready`
+// is what Settings holds a named link on until /me answers (#1166); the
+// cases about the hold set it to false themselves.
+const signedIn = vi.hoisted(() => ({ isAdmin: true, ready: true }));
 vi.mock("../hooks/useAccount", () => ({
-  useAccount: () => ({ account: null, isAdmin: signedIn.isAdmin, refresh: () => {} }),
+  useAccount: () => ({ account: null, isAdmin: signedIn.isAdmin, ready: signedIn.ready, refresh: () => {} }),
 }));
 
 beforeEach(() => {
   health.value = {};
   refresh.mockClear();
   signedIn.isAdmin = true;
+  signedIn.ready = true;
 });
 
 const find = (query: string) => SETTINGS_SECTIONS.filter((s) => matchesSearch(s, query)).map((s) => s.id);
@@ -195,12 +198,26 @@ describe("SettingsPage", () => {
     expect(screen.queryByText("simkl body")).not.toBeInTheDocument();
   });
 
-  it("falls back to where Settings opens for a section the account can't see", () => {
+  it("says a link is admin-only for an account that can't open it", () => {
     signedIn.isAdmin = false;
     renderAt("/settings?section=invites");
 
+    // #1166: an admin-only link says so, rather than quietly falling back to
+    // where Settings opens.
     expect(screen.queryByText("invites body")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Invites & accounts" })).toBeInTheDocument();
+    expect(screen.getByText(/for the household's admin/i)).toBeInTheDocument();
+  });
+
+  it("holds a named link until the account answers, so the board never flashes in front of it", () => {
+    signedIn.ready = false;
+    renderAt("/settings?section=trakt");
+
+    // #1166: while /me is in flight the page says what is coming — nothing
+    // else: not the admin's board, not the landing sections, not the section.
+    expect(screen.getByText(/opening trakt/i)).toBeInTheDocument();
+    expect(screen.queryAllByRole("heading")).toHaveLength(1);
+    expect(screen.queryByText("trakt body")).not.toBeInTheDocument();
   });
 
   it("opens on the status board for the admin", () => {

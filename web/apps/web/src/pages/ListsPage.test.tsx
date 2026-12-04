@@ -460,6 +460,38 @@ describe("ListsPage index", () => {
     expect(screen.queryByRole("button", { name: /^collection/i })).not.toBeInTheDocument();
   });
 
+  /*
+   * "Collection" is the built-in list's default name, but the word also
+   * names TV Home folders and TMDB franchises; what this list holds is
+   * everything marked owned, so once it has something in it the card says
+   * that instead (#991). A renamed name is the owner's and shows as given.
+   */
+  it("labels the collection card Owned once it has something in it", async () => {
+    getLists.mockResolvedValue({
+      lists: [WATCHLIST, { id: "l-coll", name: "Collection", kind: "collection", itemCount: 2 }],
+    });
+    renderPage();
+
+    const card = await screen.findByRole("button", { name: /^owned/i });
+    expect(card).toHaveTextContent("2 titles");
+    expect(screen.queryByRole("button", { name: /^collection/i })).not.toBeInTheDocument();
+  });
+
+  /*
+   * The duplicate hint needs the profile's lists, which the page already has
+   * loaded — this pins down the wiring; the dialog's own test covers the
+   * hint itself (#1000). The save stays allowed: the API permits duplicates.
+   */
+  it("warns, without blocking, when a new list's name matches one that exists", async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "New list" }));
+    await userEvent.type(screen.getByLabelText("Name"), "sci-fi night");
+
+    expect(screen.getByText('You already have a list called "Sci-Fi Night".')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+  });
+
   it("makes a new list from a dialog, with a description, and opens it", async () => {
     const user = userEvent.setup();
     const created: CatalogList = { id: "l-new", name: "Tarkovsky", kind: "custom", itemCount: 0 };
@@ -476,6 +508,38 @@ describe("ListsPage index", () => {
 
     expect(api.createList).toHaveBeenCalledWith("Tarkovsky", "All seven");
     await waitFor(() => expect(currentSearch()).toBe("?list=l-new"));
+  });
+
+  /*
+   * #1002: the fresh list goes in right away — it opens before the reload
+   * lands, and it stays open when the reload after it fails, instead of
+   * reading as "That list no longer exists".
+   */
+  it("opens a new list without waiting on the reload, and keeps it when that reload fails", async () => {
+    const user = userEvent.setup();
+    const created: CatalogList = { id: "l-fresh", name: "Slow Cinema", kind: "custom", itemCount: 0 };
+    vi.mocked(api.createList).mockResolvedValue({ list: created });
+    renderPage();
+    await screen.findByText("Sci-Fi Night");
+    const callsBefore = getLists.mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "New list" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New list" }));
+    getListItems.mockResolvedValue({ items: [] });
+    // The reload that follows the create fails: the list is already in.
+    getLists.mockRejectedValueOnce(new Error("offline"));
+    await user.type(dialog.getByLabelText("Name"), "Slow Cinema");
+    await user.click(dialog.getByRole("button", { name: "Create" }));
+
+    // Opened from the create response alone, without waiting on a reload.
+    // waitFor, not a bare assert: the router commits the push in a transition,
+    // so the search param can land a tick after click() resolves.
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-fresh"));
+    expect(await screen.findByText("Slow Cinema")).toBeInTheDocument();
+    // The reload fired, and its failure reads as an error, not as the new
+    // list being gone.
+    expect(getLists.mock.calls.length).toBeGreaterThan(callsBefore);
+    expect(screen.queryByTitle("That list no longer exists")).not.toBeInTheDocument();
   });
 });
 
@@ -512,6 +576,22 @@ describe("ListsPage inside a list", () => {
   const titlesInOrder = () =>
     screen.getAllByRole("button", { name: /^Open details for/ }).map((el) => el.getAttribute("aria-label"));
 
+  /*
+   * The built-in collection is reachable by a direct link even while empty —
+   * only the rail and the index hide the empty one — and once open, its
+   * header says what it holds: everything marked owned, not the kind of
+   * row it is (#991).
+   */
+  it("calls the open collection Owned in the header", async () => {
+    getLists.mockResolvedValue({
+      lists: [SCIFI, { id: "l-coll", name: "Collection", kind: "collection", itemCount: 3 }],
+    });
+    renderPage("/lists?list=l-coll");
+
+    await screen.findByText("Owned");
+    expect(screen.queryByRole("heading", { name: "Collection" })).not.toBeInTheDocument();
+  });
+
   it("removes several titles in one call, and puts them back on Undo", async () => {
     const user = userEvent.setup();
     renderPage(`/lists?list=${SCIFI.id}`);
@@ -532,11 +612,65 @@ describe("ListsPage inside a list", () => {
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+    // #1001: each title comes back with the addedAt it had, so the
+    // recent-first sort reads the same after an undo as before.
     expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
-      { type: "movie", imdbId: "tt-solaris", title: "Solaris" },
-      { type: "movie", imdbId: "tt-mirror", title: "Mirror" },
+      { type: "movie", imdbId: "tt-solaris", title: "Solaris", addedAt: "2026-01-03T00:00:00.000Z" },
+      { type: "movie", imdbId: "tt-mirror", title: "Mirror", addedAt: "2026-01-01T00:00:00.000Z" },
     ]);
     expect(await screen.findByText("Solaris")).toBeInTheDocument();
+  });
+
+  /*
+   * #1001: the undo of a removal restores what it would otherwise lose on an
+   * arranged list — each title's addedAt, and the arrangement itself, so the
+   * title comes back in its place instead of at the top.
+   */
+  it("puts an undone removal back with its addedAt and its place in an arranged list", async () => {
+    getListItems.mockImplementation(async () => {
+      const { items } = three();
+      return {
+        items: [
+          { ...items[0]!, position: 0 },
+          { ...items[1]!, position: 1 },
+          { ...items[2]!, position: 2 },
+        ],
+      };
+    });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    expect(titlesInOrder()).toEqual([
+      "Open details for Solaris",
+      "Open details for Stalker",
+      "Open details for Mirror",
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Mirror" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByText('Removed "Mirror"')).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+    expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
+      { type: "movie", imdbId: "tt-mirror", title: "Mirror", addedAt: "2026-01-01T00:00:00.000Z" },
+    ]);
+    // The arrangement as it was, computed before the removal, is put back.
+    await waitFor(() =>
+      expect(reorderList).toHaveBeenCalledWith(SCIFI.id, [
+        expect.objectContaining({ imdbId: "tt-solaris" }),
+        expect.objectContaining({ imdbId: "tt-stalker" }),
+        expect.objectContaining({ imdbId: "tt-mirror" }),
+      ])
+    );
+
+    expect(await screen.findByText("Mirror")).toBeInTheDocument();
+    expect(titlesInOrder()).toEqual([
+      "Open details for Solaris",
+      "Open details for Stalker",
+      "Open details for Mirror",
+    ]);
   });
 
   it("removes a Select all of more than 500 titles in chunks the server accepts", async () => {

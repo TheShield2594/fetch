@@ -75,3 +75,31 @@ export function orderListsForRail(lists: CatalogList[]): CatalogList[] {
     (a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || a.name.localeCompare(b.name)
   );
 }
+
+/**
+ * Whether a list gets a row at all, on the rail and on the Lists index (#991).
+ *
+ * The collection is the one list nobody makes or edits: a Trakt import of owned
+ * titles fills it, and while it is empty there is nothing on it to show or do —
+ * its row was "Collection 0" pointing at a page of nothing. Every other list
+ * shows whatever its count, because the watchlist is where adding lands and a
+ * custom list is something its owner knows they made. A link straight to the
+ * empty collection still opens it; this only rules out the rows that browse.
+ *
+ * One helper because the two surfaces had drifted already: the index hid it
+ * and the rail didn't.
+ */
+export function isShownList(list: Pick<CatalogList, "kind" | "itemCount">): boolean {
+  return !(list.kind === "collection" && list.itemCount === 0);
+}
+
+/**
+ * What a list is called on screen (#991). The built-in collection's default
+ * name says the *kind* of row it is — a word that also names TV Home folders
+ * and TMDB franchises — while what it holds is everything marked owned, so
+ * under its default name it is called that. A renamed name is the owner's own
+ * words and shows as is; stored names are not migrated.
+ */
+export function listDisplayName(list: Pick<CatalogList, "name" | "kind">): string {
+  return list.kind === "collection" && list.name === "Collection" ? "Owned" : list.name;
+}

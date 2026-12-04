@@ -69,17 +69,24 @@ export const listsApi = {
   /**
    * Several titles into one list (at most 500 a call). Answers with the titles
    * actually added; ones already there are skipped, which leaves them in the
-   * list as asked.
+   * list as asked. An item may carry its previous `addedAt` — the timestamp
+   * an Undo restores alongside the title (#1001).
    */
-  addToListBulk(listId: string, items: { type: MediaType; imdbId: string; title?: string }[]) {
+  addToListBulk(listId: string, items: { type: MediaType; imdbId: string; title?: string; addedAt?: string }[]) {
     return request<{ added: ListItemRef[] }>(`/lists/${encodeURIComponent(listId)}/items/add`, {
       method: "POST",
       body: JSON.stringify({
-        items: items.map(({ type, imdbId, title }) => (title ? { type, imdbId, title } : { type, imdbId })),
+        items: items.map(({ type, imdbId, title, addedAt }) => ({
+          type,
+          imdbId,
+          ...(title ? { title } : {}),
+          ...(addedAt ? { addedAt } : {}),
+        })),
       }),
     });
   },
-  addToList(listId: string, payload: { type: MediaType; imdbId: string; title: string }) {
+  /** `addedAt` is the timestamp an Undo puts back with the title (#1001); a fresh add sends none. */
+  addToList(listId: string, payload: { type: MediaType; imdbId: string; title: string; addedAt?: string }) {
     const encodedListId = encodeURIComponent(listId);
 
     return request(`/lists/${encodedListId}/items`, {

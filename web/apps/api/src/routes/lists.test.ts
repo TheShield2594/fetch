@@ -177,6 +177,38 @@ describe("lists routes", () => {
 
       expect(res.statusCode).toBe(400);
     });
+
+    // #1000: the web field stops at the same cap; this is the backstop for any
+    // other client, and the edge spaces are trimmed before the count.
+    it("rejects a name longer than the cap once trimmed", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/lists",
+        payload: { name: ` ${"y".repeat(101)} `, kind: "custom" },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(/at most 100 characters/);
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
+    });
+
+    it("accepts a name at the cap", async () => {
+      prismaMock.list.create.mockResolvedValue(listRow({ name: "y".repeat(100) }));
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/lists",
+        payload: { name: "y".repeat(100), kind: "custom" },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(prismaMock.list.create).toHaveBeenCalledWith({
+        data: { name: "y".repeat(100), kind: "custom", profileId: PROFILE_ID },
+      });
+    });
   });
 
   describe("GET /lists", () => {
@@ -441,6 +473,23 @@ describe("lists routes", () => {
 
       expect(long.statusCode).toBe(400);
       expect(empty.statusCode).toBe(400);
+      expect(prismaMock.list.update).not.toHaveBeenCalled();
+    });
+
+    // #1000: the same cap as create, and the same message, so a form never
+    // has to learn a second wording.
+    it("rejects a rename longer than the cap once trimmed", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow());
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/lists/${LIST_ID}`,
+        payload: { name: ` ${"y".repeat(101)} ` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(/at most 100 characters/);
       expect(prismaMock.list.update).not.toHaveBeenCalled();
     });
 
@@ -752,6 +801,49 @@ describe("lists routes", () => {
 
       expect(res.json().added).toEqual([]);
       expect(prismaMock.listItem.createMany).not.toHaveBeenCalled();
+    });
+
+    // #1001: an Undo re-adds with the addedAt each title had, so the order and
+    // the recent strip read the same after it as before the removal. A fresh
+    // add sends none and keeps the default.
+    it("restores the addedAt each title had, and refuses one from the future or malformed", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+      const addedAt = new Date(Date.now() - 86_400_000).toISOString();
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/lists/${LIST_ID}/items/add`,
+        payload: { items: [{ type: "movie", imdbId: "tt1", addedAt }, { type: "series", imdbId: "tt2" }] },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(prismaMock.listItem.createMany).toHaveBeenCalledWith({
+        data: [
+          { listId: LIST_ID, type: "movie", imdbId: "tt1", addedAt: new Date(addedAt) },
+          { listId: LIST_ID, type: "series", imdbId: "tt2" },
+        ],
+        skipDuplicates: true,
+      });
+
+      const future = await app.inject({
+        method: "POST",
+        url: `/lists/${LIST_ID}/items/add`,
+        payload: {
+          items: [{ type: "movie", imdbId: "tt3", addedAt: new Date(Date.now() + 60_000).toISOString() }],
+        },
+      });
+      expect(future.statusCode).toBe(400);
+      expect(future.json().error).toMatch(/cannot be in the future/);
+
+      const malformed = await app.inject({
+        method: "POST",
+        url: `/lists/${LIST_ID}/items/add`,
+        payload: { items: [{ type: "movie", imdbId: "tt3", addedAt: "not a date" }] },
+      });
+      expect(malformed.statusCode).toBe(400);
+      expect(malformed.json().error).toMatch(/ISO timestamp/);
     });
 
     it("caps how many titles one call can name, and refuses a bad id", async () => {
@@ -1097,6 +1189,36 @@ describe("lists routes", () => {
       });
 
       expect(res.statusCode).toBe(400);
+    });
+
+    // #1001: an Undo re-adds with the addedAt the title had; a fresh add sends
+    // none and keeps the default.
+    it("restores the addedAt a title had, and refuses one from the future", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.item.upsert.mockResolvedValue({});
+      prismaMock.listItem.create.mockResolvedValue({ listId: LIST_ID, type: "movie", imdbId: "tt1" });
+      const app = await buildApp();
+      const addedAt = new Date(Date.now() - 86_400_000).toISOString();
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/lists/${LIST_ID}/items`,
+        payload: { type: "movie", imdbId: "tt1", addedAt },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(prismaMock.listItem.create).toHaveBeenCalledWith({
+        data: { listId: LIST_ID, type: "movie", imdbId: "tt1", addedAt: new Date(addedAt) },
+      });
+
+      const future = await app.inject({
+        method: "POST",
+        url: `/lists/${LIST_ID}/items`,
+        payload: { type: "movie", imdbId: "tt2", addedAt: new Date(Date.now() + 60_000).toISOString() },
+      });
+      expect(future.statusCode).toBe(400);
+      expect(future.json().error).toMatch(/cannot be in the future/);
+      expect(prismaMock.listItem.create).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogList } from "../api";
-import { LIST_TINTS, listTint, orderListsForRail } from "./sidebar-data";
+import { isShownList, LIST_TINTS, listDisplayName, listTint, orderListsForRail } from "./sidebar-data";
 
 const list = (over: Partial<CatalogList> = {}): CatalogList => ({
   id: "l1",
@@ -59,5 +59,36 @@ describe("orderListsForRail", () => {
     const input = [list({ id: "z", name: "Zombies" }), list({ id: "w", kind: "watchlist" })];
     orderListsForRail(input);
     expect(input.map((l) => l.id)).toEqual(["z", "w"]);
+  });
+});
+
+describe("isShownList", () => {
+  // The rule the rail and the Lists index share (#991): the collection is
+  // nobody's to make or fill by hand, so while it is empty there is nothing
+  // to show on it — every other list is someone's, at any count.
+  it("hides the collection only while it is empty", () => {
+    expect(isShownList(list({ kind: "collection", itemCount: 0 }))).toBe(false);
+    expect(isShownList(list({ kind: "collection", itemCount: 1 }))).toBe(true);
+  });
+
+  it("shows the lists someone made or adds to, whatever their count", () => {
+    expect(isShownList(list({ kind: "watchlist", itemCount: 0 }))).toBe(true);
+    expect(isShownList(list({ kind: "custom", itemCount: 0 }))).toBe(true);
+    expect(isShownList(list({ kind: "custom", itemCount: 5 }))).toBe(true);
+  });
+});
+
+describe("listDisplayName", () => {
+  // "Collection" also names TV Home folders and franchises; the built-in
+  // list holds what you've marked owned, so under its default name that is
+  // what it is called (#991). A renamed name is the owner's words.
+  it("calls the default collection Owned", () => {
+    expect(listDisplayName(list({ name: "Collection", kind: "collection" }))).toBe("Owned");
+  });
+
+  it("shows a renamed collection and every other list as named", () => {
+    expect(listDisplayName(list({ name: "My discs", kind: "collection" }))).toBe("My discs");
+    expect(listDisplayName(list({ name: "Movie Night", kind: "custom" }))).toBe("Movie Night");
+    expect(listDisplayName(list({ name: "Watchlist", kind: "watchlist" }))).toBe("Watchlist");
   });
 });

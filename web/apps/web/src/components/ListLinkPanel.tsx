@@ -1,5 +1,6 @@
 import { userMessage } from "../utils/userMessage";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { AlertTriangle, Link2, RefreshCw, Unlink } from "lucide-react";
 import { api, type CatalogList, type ListLinkProvider, type ListLinkSyncResult, type ListLinkTarget } from "../api";
 import { SelectField } from "./SelectField";
@@ -40,6 +41,8 @@ export function ListLinkPanel({
   const [targetsError, setTargetsError] = useState<string | null>(null);
   const [remoteId, setRemoteId] = useState("new");
   const [busy, setBusy] = useState(false);
+  // Bumped by Retry (#1003) so the effect below re-runs the fetch.
+  const [targetsAttempt, setTargetsAttempt] = useState(0);
 
   // Opening the picker or switching service starts the choice over; the
   // effect below then loads that service's lists.
@@ -49,6 +52,16 @@ export function ListLinkPanel({
     setRemoteId("new");
     if (next.open !== undefined) setOpen(next.open);
     if (next.provider !== undefined) setProvider(next.provider);
+  };
+
+  // The service's own answer when it isn't connected reads as the fix rather
+  // than the raw reason (#1003): the Settings section for it is linked below.
+  const notConnected = targetsError !== null && /not connected/i.test(targetsError);
+  const retryTargets = () => {
+    setTargets(null);
+    setTargetsError(null);
+    setRemoteId("new");
+    setTargetsAttempt((n) => n + 1);
   };
 
   useEffect(() => {
@@ -63,7 +76,7 @@ export function ListLinkPanel({
         if (!controller.signal.aborted) setTargetsError(userMessage(err, "Couldn't load lists"));
       });
     return () => controller.abort();
-  }, [open, provider]);
+  }, [open, provider, targetsAttempt]);
 
   // An action resolves to its message; a sync that ran but recorded an error
   // resolves with the error tone, and the link is reloaded either way.
@@ -168,7 +181,10 @@ export function ListLinkPanel({
           aria-label={`${SERVICE_NAMES[provider]} list`}
           value={remoteId}
           onChange={(e) => setRemoteId(e.target.value)}
-          disabled={!targets}
+          // #1003: "New list" stays pickable — and the Link below stays
+          // clickable — while a failed listing is retried; only an existing
+          // remote list needs the listing to have landed.
+          disabled={!targets && remoteId !== "new"}
           className="rounded-xl px-3 py-2 text-sm"
           wrapperClassName="min-w-0 flex-1"
         >
@@ -182,14 +198,24 @@ export function ListLinkPanel({
         </SelectField>
       </div>
       {targetsError && (
-        <p role="alert" className="text-xs text-danger">
-          {targetsError}
-        </p>
+        <div role="alert" className="text-xs text-danger">
+          <p>{notConnected ? `Connect ${SERVICE_NAMES[provider]} in Settings to link lists.` : targetsError}</p>
+          {/* #1003: a way to try the listing again, and to go fix the cause. */}
+          <div className="mt-1 flex items-center gap-3">
+            <button type="button" onClick={retryTargets} className="btn-secondary btn-sm">
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry
+            </button>
+            <Link to={`/settings?section=${provider}`} className="underline">
+              {SERVICE_NAMES[provider]} settings
+            </Link>
+          </div>
+        </div>
       )}
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={busy || !targets}
+          disabled={busy || (!targets && remoteId !== "new")}
           onClick={() => void handleLink()}
           className="btn-primary btn-sm"
         >

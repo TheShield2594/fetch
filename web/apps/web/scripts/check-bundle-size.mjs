@@ -24,7 +24,11 @@ const BUDGET_KB = {
   // The entry script alone.
   entry: 135,
   // Entry plus every modulepreload: everything fetched before the first paint.
-  initial: 146.5,
+  // 148: the shell fixes in #1058/#1062/#1064/#1066/#1067/#1068 add real UI to the
+  // top bar, the rail and the update prompt, and 146.5 had no slack left — main
+  // measures 146.5 to the byte, so the next honest shell change tripped it by
+  // tens of bytes. Raised on purpose, with room for one more shell-sized change.
+  initial: 148,
 };
 
 // Chunk names that must never be on the cold-start path. A chunk is named after

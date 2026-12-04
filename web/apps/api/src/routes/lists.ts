@@ -50,6 +50,11 @@ type ListItemCursor = { type: ListItemType; imdbId: string };
 // A description is a line or two on the list's card, not a document.
 const MAX_LIST_DESCRIPTION = 280;
 
+// A name is read whole, at a glance — on the rail, on cards, in menus — and
+// the web app's field stops at the same cap. This is the backstop for any
+// other client.
+const MAX_LIST_NAME = 100;
+
 // How many titles one bulk add, bulk remove or reorder may name. A whole-list
 // reorder names every title, so its cap is the larger; a list longer than that
 // is arranged with moves (`from`), which name only the stretch that moved. The
@@ -89,7 +94,22 @@ const parseItemRefs = (body: unknown, max: number): ListItemRef[] | string => {
   return refs;
 };
 
-type BulkAddRef = ListItemRef & { title?: string; poster?: string | null };
+type BulkAddRef = ListItemRef & { title?: string; poster?: string | null; addedAt?: Date };
+
+// #1001: an Undo puts a title back with the addedAt it had before the
+// removal, the timestamp the sort falls back to. Only a timestamp that
+// parses and is not ahead of this server's clock is accepted — anything
+// malformed or future is refused rather than guessed at.
+const parseAddedAt = (value: unknown): Date | null | { error: string } => {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") return { error: "addedAt must be an ISO timestamp when provided" };
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return { error: "addedAt must be an ISO timestamp when provided" };
+  }
+  if (parsed.getTime() > Date.now()) return { error: "addedAt cannot be in the future" };
+  return parsed;
+};
 
 // The body of a bulk add: like `parseItemRefs`, with ids normalized the way a
 // single add normalizes them and the optional name and poster a single add takes.
@@ -101,7 +121,7 @@ const parseBulkAdd = (body: unknown): BulkAddRef[] | string => {
   const refs: BulkAddRef[] = [];
   const seen = new Set<string>();
   for (const entry of raw) {
-    const { type, imdbId, title, poster } = (entry ?? {}) as Record<string, unknown>;
+    const { type, imdbId, title, poster, addedAt } = (entry ?? {}) as Record<string, unknown>;
     if (!Object.values(ListItemType).includes(type as ListItemType)) {
       return "each item's type must be one of: movie, series";
     }
@@ -112,6 +132,8 @@ const parseBulkAdd = (body: unknown): BulkAddRef[] | string => {
     if (poster !== undefined && poster !== null && typeof poster !== "string") {
       return "poster must be a string when provided";
     }
+    const when = parseAddedAt(addedAt);
+    if (when !== null && "error" in when) return when.error;
     const key = `${type as string}:${normalized}`;
     if (seen.has(key)) return `${normalized} is named more than once`;
     seen.add(key);
@@ -120,6 +142,7 @@ const parseBulkAdd = (body: unknown): BulkAddRef[] | string => {
       imdbId: normalized,
       ...(typeof title === "string" && title.trim() ? { title: title.trim() } : {}),
       ...(poster !== undefined ? { poster } : {}),
+      ...(when !== null ? { addedAt: when } : {}),
     });
   }
   return refs;
@@ -169,6 +192,9 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     const body = request.body as { name?: unknown; kind?: unknown };
     if (typeof body.name !== "string" || !body.name.trim()) {
       return reply.code(400).send({ error: "name and kind are required" });
+    }
+    if (body.name.trim().length > MAX_LIST_NAME) {
+      return reply.code(400).send({ error: `name can be at most ${MAX_LIST_NAME} characters` });
     }
 
     if (!Object.values(ListKind).includes(body.kind as ListKind)) {
@@ -461,6 +487,9 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
       return reply.code(400).send({ error: "name is required" });
     }
+    if (typeof body.name === "string" && body.name.trim().length > MAX_LIST_NAME) {
+      return reply.code(400).send({ error: `name can be at most ${MAX_LIST_NAME} characters` });
+    }
     const description = parseDescription(body.description);
     if (typeof description === "object" && description !== null) {
       return reply.code(400).send({ error: description.error });
@@ -682,7 +711,14 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
           `);
         }
         await tx.listItem.createMany({
-          data: fresh.map((ref) => ({ listId: list.id, type: ref.type, imdbId: ref.imdbId })),
+          // #1001: an Undo re-adds with the addedAt each title had; a fresh
+          // add sends none and keeps the default.
+          data: fresh.map((ref) => ({
+            listId: list.id,
+            type: ref.type,
+            imdbId: ref.imdbId,
+            ...(ref.addedAt ? { addedAt: ref.addedAt } : {}),
+          })),
           skipDuplicates: true,
         });
         return fresh;
@@ -727,7 +763,13 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "type and imdbId are required" });
       }
 
-      const body = request.body as { type?: unknown; imdbId?: unknown; title?: unknown; poster?: unknown };
+      const body = request.body as {
+        type?: unknown;
+        imdbId?: unknown;
+        title?: unknown;
+        poster?: unknown;
+        addedAt?: unknown;
+      };
       if (!Object.values(ListItemType).includes(body.type as ListItemType)) {
         return reply.code(400).send({ error: "type must be one of: movie, series" });
       }
@@ -744,6 +786,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       if (body.poster !== undefined && body.poster !== null && typeof body.poster !== "string") {
         return reply.code(400).send({ error: "poster must be a string when provided" });
       }
+      // #1001: an Undo re-adds with the addedAt the title had; a fresh add
+      // sends none and keeps the default.
+      const when = parseAddedAt(body.addedAt);
+      if (when !== null && "error" in when) return reply.code(400).send({ error: when.error });
 
       if (!UUID_V4_PATTERN.test(request.params.listId)) {
         return reply.code(400).send({ error: "listId must be a valid UUID" });
@@ -767,7 +813,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
           });
 
           return tx.listItem.create({
-            data: { listId: request.params.listId, type, imdbId },
+            data: { listId: request.params.listId, type, imdbId, ...(when ? { addedAt: when } : {}) },
           });
         });
 

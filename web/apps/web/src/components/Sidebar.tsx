@@ -4,7 +4,7 @@ import { BarChart3, CalendarDays, Compass, History, Library, List, Pin, PinOff, 
 import { api, type CatalogList } from "../api";
 import { BrandMark, BrandWordmark } from "./BrandMark";
 import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
-import { listTint, orderListsForRail } from "./sidebar-data";
+import { isShownList, listDisplayName, listTint, orderListsForRail } from "./sidebar-data";
 import { useCachedState } from "../hooks/useCachedState";
 import { isFresh } from "../utils/dataCache";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -156,7 +156,9 @@ export function Sidebar({
    */
   const [lists, setLists] = useCachedState<CatalogList[]>("lists:all", []);
   const { sections: health } = useSettingsHealth();
-  const railLists = useMemo(() => orderListsForRail(lists), [lists]);
+  // The same rule the Lists index uses (#991): a row per list, but not the
+  // empty collection, which nobody made and nothing can be done with yet.
+  const railLists = useMemo(() => orderListsForRail(lists.filter(isShownList)), [lists]);
   // A kids profile is kept out of Settings (see KidsGate), so the rail drops
   // the Settings row.
   const isKids = useIsKidsProfile();
@@ -454,7 +456,7 @@ export function Sidebar({
                         style={{ background: listTint(list) }}
                       />
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{list.name}</span>
+                    <span className="min-w-0 flex-1 truncate">{listDisplayName(list)}</span>
                     <span className="num flex-none" style={{ color: "var(--text-mute)" }}>
                       {list.itemCount}
                     </span>

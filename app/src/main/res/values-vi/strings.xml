@@ -367,6 +367,7 @@
     <string name="appearance_app_icon_picker_title">Chọn Biểu tượng ứng dụng &amp; Ảnh biểu ngữ</string>
     <string name="appearance_app_icon_picker_subtitle">Mỗi kiểu bao gồm một biểu tượng vuông và ảnh biểu ngữ TV đi kèm</string>
     <string name="appearance_app_icon_confirmation_title">Đổi biểu tượng ứng dụng?</string>
+    <string name="appearance_app_icon_restart_message">Đổi sang %1$s sẽ khởi động lại Fetch. Ảnh biểu ngữ trên TV có thể cần khởi động lại thiết bị trước khi cập nhật.</string>
     <string name="appearance_app_icon_change_failed">Không thể thay đổi biểu tượng và ảnh biểu ngữ. Vui lòng thử lại.</string>
     <string name="appearance_app_icon_original">Gốc</string>
     <string name="appearance_app_icon_arctic_blue">Xanh Bắc Cực</string>
@@ -377,6 +378,7 @@
     <string name="appearance_font_and_language">Phông chữ và ngôn ngữ</string>
     <string name="appearance_font_and_language_subtitle">Chọn phông chữ và ngôn ngữ cho toàn bộ ứng dụng</string>
     <string name="cd_selected">Đã chọn</string>
+    <string name="cd_selected_rank">Đã chọn, lựa chọn %1$d</string>
 
     <string name="about_title">Giới thiệu</string>
     <string name="about_subtitle">Thông tin ứng dụng, cập nhật và liên kết pháp lý</string>
@@ -513,6 +515,10 @@
     <string name="action_cancel">Huỷ</string>
     <string name="action_apply">Áp dụng</string>
     <string name="sub_opacity">Độ mờ</string>
+    <string name="sub_color_preview_sample">Dòng phụ đề mẫu</string>
+    <string name="cd_color_transparent">Trong suốt</string>
+    <string name="cd_color_swatch">Màu %1$s</string>
+    <string name="cd_color_swatch_translucent">Màu %1$s với độ đục %2$d%%</string>
     <string name="action_none">Không có</string>
     <string name="action_back">Quay lại</string>
     <string name="action_close">Đóng</string>
@@ -862,6 +868,8 @@
     <string name="layout_custom_poster_title">Nguồn poster tùy chỉnh</string>
     <string name="layout_custom_poster_description">Cung cấp mẫu URL poster từ một dịch vụ bên ngoài. Nếu một biến giữ chỗ không có giá trị cho tiêu đề cụ thể, poster gốc sẽ được sử dụng thay thế.</string>
     <string name="layout_custom_poster_clear">Xóa</string>
+    <string name="layout_custom_poster_clear_confirm_title">Xóa poster tùy chỉnh?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Mẫu URL của poster và các màn hình áp dụng sẽ bị xóa. Không thể hoàn tác.</string>
     <string name="layout_custom_poster_active">✓ Nguồn poster tùy chỉnh đang hoạt động</string>
     <string name="layout_custom_poster_qr">Thiết lập qua điện thoại</string>
     <string name="custom_poster_qr_instruction">Quét mã QR bằng điện thoại để dán mẫu URL poster</string>
@@ -1255,6 +1263,8 @@
     <string name="player_queue_removed">Đã xóa %1$s khỏi hàng chờ</string>
     <string name="player_queue_undo">Hoàn tác</string>
     <string name="player_live_watched">TRỰC TIẾP  %1$s</string>
+    <string name="player_live_behind">%1$s sau trực tiếp</string>
+    <string name="player_live_at_edge">Trực tiếp</string>
     <string name="player_via">qua %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">M%1$d T%2$d</string>
@@ -1333,6 +1343,11 @@
     <string name="subtitle_dialog_title">Phụ đề</string>
     <string name="subtitle_loading_addon">Đang tải phụ đề từ tiện ích\u2026</string>
     <string name="subtitle_no_addon">Không có phụ đề từ tiện ích</string>
+    <string name="subtitle_addon_load_failed">Không thể tải phụ đề từ add-on</string>
+    <string name="subtitle_addon_retry">Thử lại</string>
+    <string name="subtitle_addon_selection_failed">Không thể tải phụ đề này. Chọn lại để thử lần nữa.</string>
+    <string name="subtitle_all_languages">Tất cả ngôn ngữ (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Phụ đề này có kiểu riêng. Chỉ áp dụng Độ trễ.</string>
     <string name="subtitle_reset_defaults">Đặt lại mặc định</string>
     <string name="subtitle_tab_languages">Ngôn ngữ</string>
     <string name="subtitle_tab_delay">Độ trễ</string>
@@ -2241,6 +2256,11 @@
     <string name="playback_net_fetch_performance_mode">Bộ nhớ gốc ExoPlayer</string>
     <string name="playback_net_fetch_performance_mode_sub">Bật trình cấp phát gốc bộ nhớ ngoài vùng nhớ đống và các tối ưu hóa tua nhanh.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Thiết bị của bạn không hỗ trợ tính năng này.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Bật Bộ nhớ gốc ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Tắt Bộ nhớ gốc ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Cài đặt bộ đệm và mạng của bạn sẽ được thay bằng giá trị mặc định của chế độ này. Không thể hoàn tác.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Bật</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Tắt</string>
     <string name="playback_buffer_custom">Bộ đệm phát lại tùy chỉnh</string>
     <string name="playback_buffer_custom_sub">Ghi đè chế độ đệm mặc định của Media3 bằng các giá trị bên dưới. Khi tắt, trình phát sẽ sử dụng thời lượng bộ đệm và kích thước mục tiêu mặc định của Media3.</string>
     <string name="playback_buffer_header">Bộ đệm</string>
@@ -2255,6 +2275,7 @@
     <string name="playback_buffer_after_rebuffer">Bộ đệm sau khi tải lại</string>
     <string name="playback_buffer_after_rebuffer_sub">Lượng nội dung cần đệm sau khi phát lại bị dừng do thiếu bộ đệm. Giá trị cao hơn giúp giảm tình trạng gián đoạn do đệm lặp lại.</string>
     <string name="playback_buffer_back">Thời lượng bộ đệm ngược</string>
+    <string name="playback_buffer_back_disabled_by_cache">Tắt khi Bộ nhớ đệm VOD trên đĩa đang bật: bộ nhớ đệm trên đĩa giữ lại nội dung đã phát.</string>
     <string name="playback_buffer_back_sub">Lượng nội dung đã phát cần giữ trong bộ nhớ. Cho phép tua nhanh về trước mà không cần tải lại. Đặt thành 0 để tắt và tiết kiệm bộ nhớ.</string>
     <string name="playback_buffer_back_reserve">Dự trữ khoảng %1$d MB trên mức bộ đệm mục tiêu. Tăng thời lượng bộ đệm tối đa sẽ thu nhỏ phần dự trữ này mà không làm mất thời gian bộ đệm ngược</string>
     <string name="playback_buffer_managed">Quản lý ngân sách bộ nhớ</string>
@@ -2346,6 +2367,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Mức sử dụng bộ nhớ ước tính: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">Trong giới hạn</string>
+    <string name="playback_memory_status_warning">Vượt giới hạn an toàn</string>
+    <string name="playback_memory_status_danger">Quá cao cho thiết bị này</string>
     <string name="profile_default_name">Hồ sơ %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Bộ sưu tập TMDB %1$d</string>
@@ -2567,10 +2591,15 @@
     <string name="prefer_next_time_group">Nhóm %1$s</string>
     <string name="prefer_next_time_language">Âm thanh %1$s</string>
     <string name="prefer_next_time_not_now">Để sau</string>
+    <string name="prefer_next_time_hint">Nhấn Lên để chọn</string>
     <string name="prefer_next_time_saved">Khớp nhất sẽ ưu tiên: %1$s</string>
     <string name="prefer_next_time_size">Tệp tối đa %1$d GB</string>
     <string name="prefer_next_time_title">Ưu tiên lựa chọn này lần sau?</string>
     <string name="ranking_any">Bất kỳ</string>
+    <string name="ranking_preferred_codec_sub">Lựa chọn đầu tiên có ưu tiên cao nhất</string>
+    <string name="ranking_conflict_quality">Chất lượng ưu tiên cao hơn chất lượng tối đa nên không bao giờ đạt được.</string>
+    <string name="ranking_conflict_size">Kích thước tệp tối thiểu lớn hơn kích thước tối đa nên không có tệp nào khớp.</string>
+    <string name="ranking_conflict_preferred_size">Kích thước tệp ưu tiên lớn hơn kích thước tối đa.</string>
     <string name="ranking_drop_undecodable">Bỏ qua luồng thiết bị này không giải mã được</string>
     <string name="ranking_drop_undecodable_sub">Dựa trên bộ giải mã, định dạng HDR và độ phân giải mà thiết bị này báo cáo</string>
     <string name="ranking_excluded_audio">Bỏ qua định dạng âm thanh</string>

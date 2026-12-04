@@ -347,6 +347,7 @@
     <string name="appearance_app_icon_picker_title">選擇應用程式圖示與橫幅</string>
     <string name="appearance_app_icon_picker_subtitle">每種樣式都包含匹配的方形圖示和電視橫幅</string>
     <string name="appearance_app_icon_confirmation_title">變更應用程式圖示？</string>
+    <string name="appearance_app_icon_restart_message">切換至 %1$s 會重新啟動 Fetch。電視橫幅可能需要重新啟動裝置後才會更新。</string>
     <string name="appearance_app_icon_change_failed">無法變更圖示和橫幅。請重試。</string>
     <string name="appearance_app_icon_original">原始</string>
     <string name="appearance_app_icon_arctic_blue">極地藍</string>
@@ -357,6 +358,7 @@
     <string name="appearance_font_and_language">字體與語言</string>
     <string name="appearance_font_and_language_subtitle">選擇應用程式使用的字體和語言</string>
     <string name="cd_selected">已選取</string>
+    <string name="cd_selected_rank">已選取，選項 %1$d</string>
 
     <string name="about_title">關於</string>
     <string name="about_subtitle">應用程式資訊、更新和法律連結</string>
@@ -491,6 +493,10 @@
     <string name="action_cancel">取消</string>
     <string name="action_apply">套用</string>
     <string name="sub_opacity">透明度</string>
+    <string name="sub_color_preview_sample">字幕範例行</string>
+    <string name="cd_color_transparent">透明</string>
+    <string name="cd_color_swatch">顏色 %1$s</string>
+    <string name="cd_color_swatch_translucent">顏色 %1$s，不透明度 %2$d%%</string>
     <string name="action_none">無</string>
     <string name="action_back">返回</string>
     <string name="action_close">關閉</string>
@@ -802,6 +808,8 @@
     <string name="layout_custom_poster_title">自訂海報來源</string>
     <string name="layout_custom_poster_description">提供來自外部服務的海報網址模式。如果某個佔位符對於給定標題沒有值，則改用原始海報。</string>
     <string name="layout_custom_poster_clear">清除</string>
+    <string name="layout_custom_poster_clear_confirm_title">清除自訂海報？</string>
+    <string name="layout_custom_poster_clear_confirm_message">海報的 URL 模式及其適用的畫面將被移除。此動作無法復原。</string>
     <string name="layout_custom_poster_active">✓ 自訂海報來源已啟用</string>
     <string name="layout_custom_poster_qr">透過手機設定</string>
     <string name="custom_poster_qr_instruction">用手機掃描 QR 碼以貼上海報網址模式</string>
@@ -1173,6 +1181,8 @@
     <string name="player_queue_removed">已從佇列中移除 %1$s</string>
     <string name="player_queue_undo">復原</string>
     <string name="player_live_watched">直播  %1$s</string>
+    <string name="player_live_behind">落後直播 %1$s</string>
+    <string name="player_live_at_edge">直播</string>
     <string name="player_via">透過 %1$s</string>
     <!-- 播放器 UI 中顯示的季/集代碼 -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1251,6 +1261,11 @@
     <string name="subtitle_dialog_title">字幕</string>
     <string name="subtitle_loading_addon">正在從擴充套件載入字幕…</string>
     <string name="subtitle_no_addon">沒有可用的擴充套件字幕</string>
+    <string name="subtitle_addon_load_failed">無法載入附加元件字幕</string>
+    <string name="subtitle_addon_retry">重試</string>
+    <string name="subtitle_addon_selection_failed">無法載入此字幕。請重新選取以再試一次。</string>
+    <string name="subtitle_all_languages">所有語言 (%1$d)</string>
+    <string name="subtitle_style_locked_ass">此字幕有自己的樣式。僅套用延遲。</string>
     <string name="subtitle_reset_defaults">重設為預設</string>
     <string name="subtitle_tab_languages">語言</string>
     <string name="subtitle_tab_delay">延遲</string>
@@ -2158,6 +2173,11 @@
     <string name="playback_net_fetch_performance_mode">ExoPlayer 原生記憶體</string>
     <string name="playback_net_fetch_performance_mode_sub">啟用原生堆外分配器和快速拖動優化。</string>
     <string name="playback_net_fetch_performance_mode_not_supported">您的裝置不支援此功能。</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">要開啟 ExoPlayer 原生記憶體嗎？</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">要關閉 ExoPlayer 原生記憶體嗎？</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">您的緩衝區與網路設定將被取代為此模式的預設值。此動作無法復原。</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">開啟</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">關閉</string>
     <string name="playback_buffer_custom">自訂播放緩衝</string>
     <string name="playback_buffer_custom_sub">用下方的值覆蓋 Media3 的預設緩衝。關閉時，播放器使用 Media3 的標準緩衝持續時間和目標大小。</string>
     <string name="playback_buffer_header">緩衝</string>
@@ -2172,6 +2192,7 @@
     <string name="playback_buffer_after_rebuffer">重新緩衝後緩衝</string>
     <string name="playback_buffer_after_rebuffer_sub">播放因緩衝而停滯後要緩衝的內容量。較高的值減少重複的緩衝中斷。</string>
     <string name="playback_buffer_back">回溯緩衝持續時間</string>
+    <string name="playback_buffer_back_disabled_by_cache">VOD 磁碟快取開啟時處於關閉狀態：磁碟快取會保留已播放的內容。</string>
     <string name="playback_buffer_back_sub">記憶體中保留的已播放內容量。啟用快速向後搜尋而無需重新下載。設為 0 以停用並節省記憶體。</string>
     <string name="playback_buffer_back_reserve">在目標緩衝之上保留約 %1$dMB。提高最大緩衝持續時間會縮小此值而不會損失回溯緩衝時間。</string>
     <string name="playback_buffer_managed">受管記憶體預算</string>
@@ -2263,6 +2284,9 @@
 
     <!-- 其他備用文字 -->
     <string name="playback_estimated_memory_usage">預估記憶體使用量：%1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">在預算內</string>
+    <string name="playback_memory_status_warning">超過安全上限</string>
+    <string name="playback_memory_status_danger">對此裝置而言過高</string>
     <string name="profile_default_name">個人資料 %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB 收藏 %1$d</string>
@@ -2448,10 +2472,15 @@
     <string name="prefer_next_time_group">%1$s 組</string>
     <string name="prefer_next_time_language">%1$s 音訊</string>
     <string name="prefer_next_time_not_now">稍後再說</string>
+    <string name="prefer_next_time_hint">按向上鍵進行選擇</string>
     <string name="prefer_next_time_saved">最佳符合將優先選擇：%1$s</string>
     <string name="prefer_next_time_size">最大 %1$d GB 的檔案</string>
     <string name="prefer_next_time_title">下次優先選擇這個？</string>
     <string name="ranking_any">任何</string>
+    <string name="ranking_preferred_codec_sub">第一個選擇的優先順序最高</string>
+    <string name="ranking_conflict_quality">偏好的畫質高於畫質上限，因此永遠無法達到。</string>
+    <string name="ranking_conflict_size">最小檔案大小高於大小上限，因此沒有檔案符合。</string>
+    <string name="ranking_conflict_preferred_size">偏好的檔案大小高於大小上限。</string>
     <string name="ranking_drop_undecodable">略過此裝置無法解碼的串流</string>
     <string name="ranking_drop_undecodable_sub">根據此裝置回報的解碼器、HDR 格式和解析度判斷</string>
     <string name="ranking_excluded_audio">略過的音訊格式</string>

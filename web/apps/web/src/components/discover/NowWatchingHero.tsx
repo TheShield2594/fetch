@@ -68,14 +68,12 @@ export function NowWatchingHero({
   );
 
   // The cinematic hero: the backdrop fills the card and the text sits in the
-  // well the scrim rises from at the bottom — paired with the Continue Watching
-  // hero, which is this same treatment on series progress rather than a live
-  // check-in. Without a backdrop it stays the flat panel it was: a small poster
-  // beside the text.
+  // well the scrim rises from at the bottom. Without a backdrop it stays the
+  // flat panel it was: a small poster beside the text.
   if (cinematic) {
     return (
       <section className="relative flex flex-col justify-end overflow-hidden rounded-3xl p-5 sm:p-6" style={{ minHeight: "19rem", border: "1px solid var(--border)" }}>
-        {/* The same backdrop treatment as ContinueWatchingHero — see there. */}
+        {/* The backdrop fills the card; the text sits in the well the scrim rises from. */}
         <Poster
           src={checkin.background}
           alt=""

@@ -543,11 +543,6 @@ function AppShell({
         }}
       >
         <div className="safe-pr mx-auto flex max-w-[1400px] items-center justify-between gap-4 pl-4 py-2 [--gutter-r:1rem] sm:pl-6 sm:py-2.5 sm:[--gutter-r:1.5rem]">
-          {/* The search page puts its own field at the top of the content, so the
-              header trigger would be a second search box that quietly does
-              something else — it opens the palette rather than filling the page.
-              Stand it down there and leave a spacer, so the controls on the right
-              sit in the same place on every route. ⌘K still reaches the palette. */}
           {/* The toolbar's search field — desktop only. The phone reaches the
               same place through the circle beside the tab bar, and a field up
               here as well would be a second search box that quietly does

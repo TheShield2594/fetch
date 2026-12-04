@@ -32,7 +32,7 @@ export default {
       // One interface face, and a mono face for content that is genuinely code.
       // Both point at the variable rather than restating a stack, so a utility
       // class and a component class can't end up on two different fonts — see
-      // the --font-ui note in src/index.css for why the webfont went away.
+      // the --font-ui note in src/index.css.
       //
       fontFamily: {
         sans: "var(--font-ui)",

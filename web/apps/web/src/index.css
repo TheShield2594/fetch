@@ -385,7 +385,7 @@
    * picked, the way the TV's focus settles onto a card.
    *
    * Used by everything that moves a distance: the segmented thumb, the
-   * sidebar's selection, the tab bar's marker, sheet entrances. Colour
+   * sidebar's selection, sheet entrances. Colour
    * transitions keep `ease-in-out`; there is no distance to decelerate over.
    */
   --ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
@@ -411,8 +411,7 @@
    * One width, in one place, and `w-poster-card` in the config points here so
    * a utility class and an arbitrary grid template can't drift apart. 12rem
    * sits between the two literals it replaces: wide enough for the Continue
-   * Watching overlay's progress bar and episode caption, narrow enough that
-   * four still fit across the Trending block.
+   * Watching overlay's progress bar and episode caption.
    *
    * Below `sm` the rails stay fluid (a two-up grid, or a carousel sized in
    * viewport units) — a fixed 12rem column would overflow a 375px phone, and
@@ -536,13 +535,15 @@ html {
    * Keeps a control the browser has just scrolled to clear of the fixed chrome.
    *
    * Tab moves focus and the browser scrolls the new target barely into view —
-   * it has no idea the app has pinned a 76px header to the top and, below `sm`,
+   * it has no idea the app has pinned a header to the top and, below `sm`,
    * a tab bar to the bottom. Tabbing down the mobile Discover page landed the
    * carousel's "Scroll right" button at y=800 in an 844px viewport: entirely
    * behind the tab bar, which is what SC 2.4.11 is about. Scroll padding is
    * what tells the browser those bands are occupied.
    *
-   * The header is 76px on every viewport. The tab bar is `sm:hidden` and sits
+   * The header is 60px below `sm` (a 44px control in 16px of padding) and 52px
+   * from `sm` up; `main`'s top padding matches, leaving a 16px gap from `sm`.
+   * The tab bar is `sm:hidden` and sits
    * on the safe-area inset, so the bottom padding is only claimed below that
    * breakpoint — see the media query below.
    */
@@ -823,9 +824,9 @@ body {
    * Radius ranks. Three, matching the three elevation tiers, so a surface's
    * corner and its shadow agree about how big it is:
    *
-   *   poster  rounded-xl   (0.75rem)  poster art and its skeleton
-   *   card    rounded-2xl  (1rem)     panels, sections, in-flow heroes, sheets
-   *   modal   rounded-3xl  (1.5rem)   anything over a scrim
+   *   poster  rounded-xl   (0.625rem)  poster art and its skeleton
+   *   card    rounded-2xl  (0.875rem)  panels, sections, in-flow heroes, sheets
+   *   modal   rounded-3xl  (1.375rem)  anything over a scrim
    *
    * The one carve-out is the inline thumbnail — the 28-44px posters in the
    * palette, the calendar rows and the watch history. A 12px radius on a 28px
@@ -931,7 +932,7 @@ body {
     border-radius: 999px;
     /* The off-state knob sits on --surface-strong, which is a tint of the text
        colour rather than an opaque fill, so the knob is painted from the page
-       background to stay visible on all six themes. */
+       background to stay visible on all five themes. */
     background: var(--bg-0);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
     transform: translate(0, -50%);
@@ -1083,7 +1084,7 @@ body {
 
   /* Confirmed destructive actions — the second step of a delete, never the
      first. Rose is fixed rather than themed: a delete has to read as a delete
-     on all six themes, and it is white-on-rose either way. Its focus ring
+     on all five themes, and it is white-on-rose either way. Its focus ring
      matches, so the ring doesn't say "accent" on a button that means danger. */
   .btn-danger {
     @apply bg-rose-600 text-white hover:bg-rose-700;
@@ -1458,7 +1459,7 @@ body {
  * Custom scrollbar.
  *
  * The thumb was a hard-coded warm grey — the dark theme's --text-mute, shipped
- * to all six themes, so it read as a brown smear down the edge of the two cool
+ * to all five themes, so it read as a brown smear down the edge of the two cool
  * navy ones. Mixing it out of --text-mute instead keeps it the same relationship
  * to the text on every theme, warm or cool, light or dark.
  */
@@ -1521,7 +1522,7 @@ body {
  * pass `absolute inset-0`, and a `position: relative` here would fight it.
  *
  * The background is the title's tint (`--poster-tint`, `--poster-tint-mix`),
- * mixed into the theme's panel colour, so it is on-theme in all six and
+ * mixed into the theme's panel colour, so it is on-theme in all five and
  * different from one title to the next.
  */
 .poster-art {
@@ -1950,7 +1951,7 @@ body {
  * top edge, the sheen a physical card catches from a light above it. The sheen
  * is a fixed low-alpha white rather than a theme token for the same reason the
  * rating chip's amber is fixed: it sits on poster art, not on a theme surface,
- * so it reads the same on all six themes (and simply disappears where the top
+ * so it reads the same on all five themes (and simply disappears where the top
  * of a poster is already bright, which is harmless).
  *
  * Hover trades the resting lift for the strongest elevation and firms the edge
@@ -2144,7 +2145,7 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
  *
  * Colour is the accent because the accent means "something is happening
  * here". The resting tint is --text, not a grey, so it belongs to whichever
- * of the six themes is live.
+ * of the five themes is live.
  */
 /* CardFocusRing (components/CardFocusRing.tsx): one ring that travels from
    card to card. While it runs, a card's hit area draws no ring of its own. */

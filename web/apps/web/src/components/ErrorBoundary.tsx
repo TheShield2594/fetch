@@ -92,7 +92,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         >
           {/* .status-chip--bad rather than a raw red ramp: text, fill and
               hairline all mix out of --status-bad, so this reads the same on
-              all six themes. See the note above those tokens in index.css. */}
+              all five themes. See the note above those tokens in index.css. */}
           <div
             className="status-chip status-chip--bad flex h-14 w-14 items-center justify-center rounded-full"
             aria-hidden="true"

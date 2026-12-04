@@ -177,6 +177,38 @@ describe("lists routes", () => {
 
       expect(res.statusCode).toBe(400);
     });
+
+    // #1000: the web field stops at the same cap; this is the backstop for any
+    // other client, and the edge spaces are trimmed before the count.
+    it("rejects a name longer than the cap once trimmed", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/lists",
+        payload: { name: ` ${"y".repeat(101)} `, kind: "custom" },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(/at most 100 characters/);
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
+    });
+
+    it("accepts a name at the cap", async () => {
+      prismaMock.list.create.mockResolvedValue(listRow({ name: "y".repeat(100) }));
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/lists",
+        payload: { name: "y".repeat(100), kind: "custom" },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(prismaMock.list.create).toHaveBeenCalledWith({
+        data: { name: "y".repeat(100), kind: "custom", profileId: PROFILE_ID },
+      });
+    });
   });
 
   describe("GET /lists", () => {
@@ -441,6 +473,23 @@ describe("lists routes", () => {
 
       expect(long.statusCode).toBe(400);
       expect(empty.statusCode).toBe(400);
+      expect(prismaMock.list.update).not.toHaveBeenCalled();
+    });
+
+    // #1000: the same cap as create, and the same message, so a form never
+    // has to learn a second wording.
+    it("rejects a rename longer than the cap once trimmed", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow());
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/lists/${LIST_ID}`,
+        payload: { name: ` ${"y".repeat(101)} ` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(/at most 100 characters/);
       expect(prismaMock.list.update).not.toHaveBeenCalled();
     });
 

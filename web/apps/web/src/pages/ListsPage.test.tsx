@@ -477,6 +477,21 @@ describe("ListsPage index", () => {
     expect(screen.queryByRole("button", { name: /^collection/i })).not.toBeInTheDocument();
   });
 
+  /*
+   * The duplicate hint needs the profile's lists, which the page already has
+   * loaded — this pins down the wiring; the dialog's own test covers the
+   * hint itself (#1000). The save stays allowed: the API permits duplicates.
+   */
+  it("warns, without blocking, when a new list's name matches one that exists", async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "New list" }));
+    await userEvent.type(screen.getByLabelText("Name"), "sci-fi night");
+
+    expect(screen.getByText('You already have a list called "Sci-Fi Night".')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+  });
+
   it("makes a new list from a dialog, with a description, and opens it", async () => {
     const user = userEvent.setup();
     const created: CatalogList = { id: "l-new", name: "Tarkovsky", kind: "custom", itemCount: 0 };

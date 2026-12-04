@@ -50,6 +50,11 @@ type ListItemCursor = { type: ListItemType; imdbId: string };
 // A description is a line or two on the list's card, not a document.
 const MAX_LIST_DESCRIPTION = 280;
 
+// A name is read whole, at a glance — on the rail, on cards, in menus — and
+// the web app's field stops at the same cap. This is the backstop for any
+// other client.
+const MAX_LIST_NAME = 100;
+
 // How many titles one bulk add, bulk remove or reorder may name. A whole-list
 // reorder names every title, so its cap is the larger; a list longer than that
 // is arranged with moves (`from`), which name only the stretch that moved. The
@@ -169,6 +174,9 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     const body = request.body as { name?: unknown; kind?: unknown };
     if (typeof body.name !== "string" || !body.name.trim()) {
       return reply.code(400).send({ error: "name and kind are required" });
+    }
+    if (body.name.trim().length > MAX_LIST_NAME) {
+      return reply.code(400).send({ error: `name can be at most ${MAX_LIST_NAME} characters` });
     }
 
     if (!Object.values(ListKind).includes(body.kind as ListKind)) {
@@ -460,6 +468,9 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     const sortMode = body.sortMode;
     if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
       return reply.code(400).send({ error: "name is required" });
+    }
+    if (typeof body.name === "string" && body.name.trim().length > MAX_LIST_NAME) {
+      return reply.code(400).send({ error: `name can be at most ${MAX_LIST_NAME} characters` });
     }
     const description = parseDescription(body.description);
     if (typeof description === "object" && description !== null) {

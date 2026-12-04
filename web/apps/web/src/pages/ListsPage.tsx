@@ -1390,6 +1390,9 @@ function ListView({
           submitLabel="Save"
           initialName={list.name}
           initialDescription={list.description ?? ""}
+          // #1000: the duplicate hint compares against the profile's other
+          // lists — this one's own name is not a duplicate of itself.
+          otherNames={lists.filter((other) => other.id !== list.id).map((other) => other.name)}
           onSubmit={saveDetails}
           onClose={() => setEditing(false)}
         />
@@ -1549,6 +1552,8 @@ export function ListsPage() {
         <ListDetailsDialog
           title="New list"
           submitLabel="Create"
+          // #1000: the lists are already loaded; the hint needs nothing new.
+          otherNames={lists.map((other) => other.name)}
           onSubmit={createList}
           onClose={() => setCreating(false)}
         />

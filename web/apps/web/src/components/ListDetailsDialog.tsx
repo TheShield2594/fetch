@@ -11,6 +11,9 @@ import { SECTION_TITLE } from "./typography";
 /** What the API keeps of a description; the field stops there rather than the save failing. */
 const LIST_DESCRIPTION_MAX = 280;
 
+/** The same cap the API enforces on create and rename, so the field stops first. */
+export const LIST_NAME_MAX = 100;
+
 /**
  * A list's name and description, in a small dialog: "New list" on the lists
  * index, and "Edit details" inside a list.
@@ -26,6 +29,7 @@ export function ListDetailsDialog({
   submitLabel,
   initialName = "",
   initialDescription = "",
+  otherNames,
   onSubmit,
   onClose,
 }: {
@@ -33,6 +37,13 @@ export function ListDetailsDialog({
   submitLabel: string;
   initialName?: string | undefined;
   initialDescription?: string | undefined;
+  /**
+   * The rest of the profile's lists, by stored name, for the duplicate hint
+   * (#1000) — the dialog only knows what it is handed. The API allows
+   * duplicates; a match is said out loud and the save still goes through,
+   * so the caller does not need to know which id is being renamed.
+   */
+  otherNames?: readonly string[] | undefined;
   /** Rejects with the reason to show; the dialog stays open for another try. Resolves → it closes. */
   onSubmit: (details: { name: string; description: string }) => Promise<void>;
   onClose: () => void;
@@ -51,6 +62,18 @@ export function ListDetailsDialog({
 
   useScrollLock();
   useEscapeKey(requestClose);
+
+  // #1000: the API allows duplicate names; the cost of one is picking the
+  // right list later. A match is named — in its own casing — and the save
+  // stays allowed, so this is a note, not an error.
+  const duplicateOf = (() => {
+    const trimmed = name.trim();
+    if (!trimmed) return null;
+    const match = (otherNames ?? []).find(
+      (other) => other.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    return match !== undefined ? match : null;
+  })();
 
   useEffect(() => {
     nameRef.current?.focus();
@@ -114,9 +137,15 @@ export function ListDetailsDialog({
               id={nameId}
               value={name}
               onChange={(e) => setName(e.target.value)}
+              maxLength={LIST_NAME_MAX}
               className="w-full rounded-xl border px-3.5 py-2.5 text-sm field-control"
               style={fieldStyle}
             />
+            {duplicateOf !== null && (
+              <p className="meta mt-1" style={{ color: "var(--text-mute)" }}>
+                You already have a list called "{duplicateOf}".
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor={descriptionId} className="mb-1 block text-xs font-medium" style={{ color: "var(--text-dim)" }}>

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { api, ApiError, type CatalogList, type ListItemWithMeta, type MediaType } from "../api";
+import { getCacheScope, readCache, writeCacheForScope } from "../utils/dataCache";
 import type { ShowToast } from "./useToast";
 
 /**
@@ -56,6 +57,40 @@ const reasonOf = (error: unknown, fallback: string) =>
 const alreadyThere = (error: unknown, member: boolean) =>
   error instanceof ApiError && error.status === (member ? 409 : 404);
 
+/*
+ * The rail's count for a list moves with a membership change the server has
+ * confirmed (#1063). Nothing refetches "lists:all" for a rail that never
+ * unmounts, so without this its rows keep their old numbers until the Lists
+ * page is visited. The write goes through `writeCacheForScope`, so the rail's
+ * `useCachedState` hears it the way it hears every other writer.
+ *
+ * The base is captured *before* the request and the patch is written back
+ * only once the change is confirmed, because the api layer drops the key when
+ * the write lands — over-invalidate rather than serve stale — so a read made
+ * after the `await` would find nothing to build a patch on. A 409/404
+ * (already there / already gone) and a failure both never call this: the
+ * count the rail is already showing is the true one in both cases, and the
+ * cache stays dropped for the next mount to refill.
+ */
+const adjustCachedListCount = (before: CatalogList[] | undefined, scope: string, listId: string, delta: number) => {
+  if (!before?.some((list) => list.id === listId)) return;
+  writeCacheForScope(
+    scope,
+    "lists:all",
+    before.map((list) => (list.id === listId ? { ...list, itemCount: Math.max(0, list.itemCount + delta) } : list))
+  );
+};
+
+// A list made through a panel joins the rail's rows the same way (#1063),
+// filed once it exists and counted at what its two calls left behind — 1 with
+// the title in it, 0 when only the list made it. The row is only appended
+// when the captured base doesn't already have it, so a list another flow
+// filed isn't duplicated or overwritten by this one.
+const appendCachedList = (before: CatalogList[] | undefined, scope: string, list: CatalogList) => {
+  if (!before || before.some((existing) => existing.id === list.id)) return;
+  writeCacheForScope(scope, "lists:all", [...before, list]);
+};
+
 export function useListMembership(notify: ShowToast) {
   const [pending, setPending] = useState<Record<string, true>>({});
   // The state above draws the spinner; this is what actually guards, since two
@@ -76,6 +111,13 @@ export function useListMembership(notify: ShowToast) {
         inflight.current.add(key);
         setPending((current) => ({ ...current, [key]: true }));
         apply(want);
+        // #1063: the base for the count patch has to be taken now — the api
+        // layer drops "lists:all" as the write lands, so after the `await`
+        // there is nothing left to read. The scope rides with it so a write
+        // that lands after a profile switch never files one identity's rows
+        // under another's key.
+        const railLists = readCache<CatalogList[]>("lists:all");
+        const scope = getCacheScope();
         try {
           try {
             if (want) {
@@ -85,6 +127,10 @@ export function useListMembership(notify: ShowToast) {
                 title: title.name,
                 ...(restore?.addedAt ? { addedAt: restore.addedAt } : {}),
               });
+              // #1063: confirmed add — the rail's count moves with it. A 409
+              // never reaches here; it jumps to the catch below, where the
+              // count the rail already shows stays as true as it was.
+              adjustCachedListCount(railLists, scope, list.id, 1);
               // An undo on an arranged list also puts the title back in its
               // place. Best-effort, like the page's own undo: the title is
               // back either way, and a reorder that fails must not read as
@@ -96,7 +142,11 @@ export function useListMembership(notify: ShowToast) {
                   /* the title is back; only its place was lost */
                 }
               }
-            } else await api.removeFromList(list.id, { type: title.type, imdbId: title.imdbId });
+            } else {
+              await api.removeFromList(list.id, { type: title.type, imdbId: title.imdbId });
+              // #1063: confirmed removal — the count moves the other way.
+              adjustCachedListCount(railLists, scope, list.id, -1);
+            }
           } catch (error) {
             if (!alreadyThere(error, want)) throw error;
           }
@@ -143,6 +193,10 @@ export function useListMembership(notify: ShowToast) {
     ): Promise<CatalogList | null> => {
       const name = rawName.trim();
       if (!name) return null;
+      // #1063: same capture as `setMembership` — both of this flow's writes
+      // drop "lists:all" as they land.
+      const railLists = readCache<CatalogList[]>("lists:all");
+      const scope = getCacheScope();
       let list: CatalogList;
       try {
         ({ list } = await api.createList(name));
@@ -155,9 +209,14 @@ export function useListMembership(notify: ShowToast) {
         await api.addToList(list.id, { type: title.type, imdbId: title.imdbId, title: title.name });
       } catch (error) {
         notify(`Created "${list.name}", but couldn't add "${title.name}" (${reasonOf(error, "unknown error")})`, "error");
+        // #1063: the list exists even though the add failed — the rail gets
+        // it, counted at zero.
+        appendCachedList(railLists, scope, { ...list, itemCount: 0 });
         return list;
       }
       apply(list.id, true);
+      // #1063: filed with the title in it, so the rail shows it at one.
+      appendCachedList(railLists, scope, { ...list, itemCount: 1 });
       notify(`Created "${list.name}" and added "${title.name}"`, "success");
       return list;
     },

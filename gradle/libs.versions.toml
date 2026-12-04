@@ -47,7 +47,7 @@ dbusJava = "5.2.2"
 # The SLF4J API dbus-java logs through; the no-op binding keeps its "no provider" warning quiet.
 slf4j = "2.0.17"
 desugarJdkLibs = "2.1.4"
-checkerQual = "3.43.0"
+checkerQual = "4.4.0"
 coreSplashscreen = "1.0.1"
 guava = "33.3.1-android"
 assMedia = "0.4.0"

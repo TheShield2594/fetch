@@ -18,31 +18,31 @@
     <string name="error_state_generic_issue">Kažkas nutiko ne taip.</string>
     <string name="error_state_possible_fix">Galimas sprendimas: %1$s</string>
     <string name="error_state_fix_retry_soon">pabandykite dar kartą po akimirkos.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Šis ID negalėjo įkelti informacijos, nes nė vienas iš įdiegtų priedų negrąžino metaduomenų.</string>
-    <string name="error_state_fix_no_metadata_any_addon">išbandykite kitą priedą, „Išdėstymo“ nustatymuose išjunkite „Teikti pirmenybę išoriniam metaduomenų priedui“ arba patikrinkite, ar įdiegtas priedas palaiko šį ID.</string>
-    <string name="error_state_prefix_no_supported_metadata">Nė vienas įdiegtas priedas nepalaiko metaduomenų, skirtų </string>
-    <string name="error_state_prefix_no_addon_for_id">Nė vienas įdiegtas priedas negalėjo pateikti metaduomenų, kurių ID=</string>
-    <string name="error_state_fix_no_supported_metadata">įdiekite arba atnaujinkite priedą, palaikantį šį turinio tipą, tada bandykite dar kartą.</string>
-    <string name="error_state_prefix_tried_meta_addons">Išbandyti meta priedai:</string>
-    <string name="error_state_fix_tried_meta_addons">įdiekite priedą, palaikantį šį ID, arba iš naujo sukonfigūruokite/atnaujinkite priedą ir bandykite dar kartą.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Šis ID negalėjo įkelti informacijos, nes nė vienas iš įdiegtų šaltinių negrąžino metaduomenų.</string>
+    <string name="error_state_fix_no_metadata_any_addon">išbandykite kitą šaltinį, „Išdėstymo“ nustatymuose išjunkite „Teikti pirmenybę išoriniam metaduomenų priedui“ arba patikrinkite, ar įdiegtas šaltinis palaiko šį ID.</string>
+    <string name="error_state_prefix_no_supported_metadata">Nė vienas įdiegtas šaltinis nepalaiko metaduomenų, skirtų </string>
+    <string name="error_state_prefix_no_addon_for_id">Nė vienas įdiegtas šaltinis negalėjo pateikti metaduomenų, kurių ID=</string>
+    <string name="error_state_fix_no_supported_metadata">įdiekite arba atnaujinkite šaltinį, palaikantį šį turinio tipą, tada bandykite dar kartą.</string>
+    <string name="error_state_prefix_tried_meta_addons">Išbandyti meta šaltiniai:</string>
+    <string name="error_state_fix_tried_meta_addons">įdiekite šaltinį, palaikantį šį ID, arba iš naujo sukonfigūruokite/atnaujinkite šaltinį ir bandykite dar kartą.</string>
     <string name="error_state_issue_missing_metadata_for_id">neturi metaduomenų šiam ID</string>
-    <string name="error_state_fix_missing_metadata_for_id">atidarykite šį ID naudodami kitą priedą, išjunkite „Teikti pirmenybę išoriniam metaduomenų priedui“ arba patikrinkite, ar priedas palaiko šį ID.</string>
+    <string name="error_state_fix_missing_metadata_for_id">atidarykite šį ID naudodami kitą šaltinį, išjunkite „Teikti pirmenybę išoriniam metaduomenų priedui“ arba patikrinkite, ar šaltinis palaiko šį ID.</string>
     <string name="error_state_issue_addon_unreachable">nepavyko pasiekti</string>
-    <string name="error_state_fix_addon_unreachable">patikrinkite interneto ryšį, įsitikinkite, kad priedo URL vis dar veikia, tada bandykite dar kartą.</string>
+    <string name="error_state_fix_addon_unreachable">patikrinkite interneto ryšį, įsitikinkite, kad šaltinio URL vis dar veikia, tada bandykite dar kartą.</string>
     <string name="error_state_issue_addon_connection_failed">atmetė ryšį</string>
-    <string name="error_state_fix_addon_connection_failed">įsitikinkite, kad priedo serveris yra pasiekiamas, tada bandykite dar kartą.</string>
+    <string name="error_state_fix_addon_connection_failed">įsitikinkite, kad šaltinio serveris yra pasiekiamas, tada bandykite dar kartą.</string>
     <string name="error_state_issue_addon_timeout">per ilgai neatsakė</string>
-    <string name="error_state_fix_addon_timeout">pabandykite dar kartą po akimirkos arba išbandykite kitą priedą, jei tai kartojasi.</string>
+    <string name="error_state_fix_addon_timeout">pabandykite dar kartą po akimirkos arba išbandykite kitą šaltinį, jei tai kartojasi.</string>
     <string name="error_state_issue_addon_cleartext">naudoja nesaugų HTTP ryšį, kurį „Android“ užblokavo</string>
-    <string name="error_state_fix_addon_cleartext">pakeiskite priedo URL į HTTPS arba atnaujinkite priedo konfigūraciją.</string>
-    <string name="error_state_fix_addon_generic">pabandykite dar kartą, atnaujinkite arba iš naujo įdiekite priedą arba išbandykite kitą priedą.</string>
+    <string name="error_state_fix_addon_cleartext">pakeiskite šaltinio URL į HTTPS arba atnaujinkite šaltinio konfigūraciją.</string>
+    <string name="error_state_fix_addon_generic">pabandykite dar kartą, atnaujinkite arba iš naujo įdiekite šaltinį arba išbandykite kitą šaltinį.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Metaduomenys nerasti</string>
-    <string name="error_meta_no_supported_addon">Nė vienas įdiegtas priedas nepalaiko „%1$s“ metaduomenų.</string>
-    <string name="error_meta_no_addon_for_id">Nė vienas įdiegtas priedas negalėjo pateikti šio pavadinimo metaduomenų.</string>
-    <string name="error_meta_tried_none">Išbandyti meta priedai: %1$s. Nė vienas iš jų nepateikė metaduomenų.</string>
-    <string name="error_meta_tried_generic">Išbandyti meta priedai: %1$s. Nepavyko įkelti metaduomenų.</string>
-    <string name="error_meta_tried_issues">Išbandyti meta priedai: %1$s. Nepavyko įkelti metaduomenų. Problemos: %2$s.</string>
+    <string name="error_meta_no_supported_addon">Nė vienas įdiegtas šaltinis nepalaiko „%1$s“ metaduomenų.</string>
+    <string name="error_meta_no_addon_for_id">Nė vienas įdiegtas šaltinis negalėjo pateikti šio pavadinimo metaduomenų.</string>
+    <string name="error_meta_tried_none">Išbandyti meta šaltiniai: %1$s. Nė vienas iš jų nepateikė metaduomenų.</string>
+    <string name="error_meta_tried_generic">Išbandyti meta šaltiniai: %1$s. Nepavyko įkelti metaduomenų.</string>
+    <string name="error_meta_tried_issues">Išbandyti meta šaltiniai: %1$s. Nepavyko įkelti metaduomenų. Problemos: %2$s.</string>
 
     <!-- ContinueWatchingSection -->
     <string name="continue_watching">Tęsti žiūrėjimą</string>

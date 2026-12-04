@@ -18,31 +18,31 @@
     <string name="error_state_generic_issue">Något gick fel.</string>
     <string name="error_state_possible_fix">Möjlig lösning: %1$s</string>
     <string name="error_state_fix_retry_soon">försök igen om en stund.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Det gick inte att ladda detaljer för detta id eftersom inget installerat tillägg returnerade metadata.</string>
-    <string name="error_state_fix_no_metadata_any_addon">prova ett annat tillägg, inaktivera \"Föredra metadata från externt tillägg\" i layoutinställningar, eller bekräfta att ett installerat tillägg stödjer detta id.</string>
-    <string name="error_state_prefix_no_supported_metadata">Inget installerat tillägg stödjer metadata för </string>
-    <string name="error_state_prefix_no_addon_for_id">Inget installerat tillägg kunde tillhandahålla metadata för id=</string>
-    <string name="error_state_fix_no_supported_metadata">installera eller uppdatera ett tillägg som stödjer denna innehållstyp och försök sedan igen.</string>
-    <string name="error_state_prefix_tried_meta_addons">Provade metatillägg:</string>
-    <string name="error_state_fix_tried_meta_addons">installera ett tillägg som stödjer detta id, eller konfigurera om/uppdatera tillägget och försök igen.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Det gick inte att ladda detaljer för detta id eftersom ingen installerad källa returnerade metadata.</string>
+    <string name="error_state_fix_no_metadata_any_addon">prova en annan källa, inaktivera \"Föredra metadata från externt tillägg\" i layoutinställningar, eller bekräfta att en installerad källa stödjer detta id.</string>
+    <string name="error_state_prefix_no_supported_metadata">Ingen installerad källa stödjer metadata för </string>
+    <string name="error_state_prefix_no_addon_for_id">Ingen installerad källa kunde tillhandahålla metadata för id=</string>
+    <string name="error_state_fix_no_supported_metadata">installera eller uppdatera en källa som stödjer denna innehållstyp och försök sedan igen.</string>
+    <string name="error_state_prefix_tried_meta_addons">Provade metakällor:</string>
+    <string name="error_state_fix_tried_meta_addons">installera en källa som stödjer detta id, eller konfigurera om/uppdatera källan och försök igen.</string>
     <string name="error_state_issue_missing_metadata_for_id">har inte metadata för detta id</string>
-    <string name="error_state_fix_missing_metadata_for_id">öppna detta id från ett annat tillägg, inaktivera \"Föredra metadata från externt tillägg\", eller kontrollera att tillägget stödjer detta id.</string>
+    <string name="error_state_fix_missing_metadata_for_id">öppna detta id från en annan källa, inaktivera \"Föredra metadata från externt tillägg\", eller kontrollera att källan stödjer detta id.</string>
     <string name="error_state_issue_addon_unreachable">kunde inte nås</string>
-    <string name="error_state_fix_addon_unreachable">kontrollera din internetanslutning, verifiera att tilläggets URL fortfarande fungerar och försök sedan igen.</string>
+    <string name="error_state_fix_addon_unreachable">kontrollera din internetanslutning, verifiera att källans URL fortfarande fungerar och försök sedan igen.</string>
     <string name="error_state_issue_addon_connection_failed">nekade anslutningen</string>
-    <string name="error_state_fix_addon_connection_failed">kontrollera att tilläggsservern är online och nåbar och försök sedan igen.</string>
+    <string name="error_state_fix_addon_connection_failed">kontrollera att källservern är online och nåbar och försök sedan igen.</string>
     <string name="error_state_issue_addon_timeout">tog för lång tid att svara</string>
-    <string name="error_state_fix_addon_timeout">försök igen om en stund, eller prova ett annat tillägg om detta fortsätter hända.</string>
+    <string name="error_state_fix_addon_timeout">försök igen om en stund, eller prova en annan källa om detta fortsätter hända.</string>
     <string name="error_state_issue_addon_cleartext">använder en osäker HTTP-anslutning som Android blockerade</string>
-    <string name="error_state_fix_addon_cleartext">byt tilläggets URL till HTTPS eller uppdatera tilläggskonfigurationen.</string>
-    <string name="error_state_fix_addon_generic">försök igen, uppdatera eller installera om tillägget, eller prova ett annat tillägg.</string>
+    <string name="error_state_fix_addon_cleartext">byt källans URL till HTTPS eller uppdatera källkonfigurationen.</string>
+    <string name="error_state_fix_addon_generic">försök igen, uppdatera eller installera om källan, eller prova en annan källa.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Metadata hittades inte</string>
-    <string name="error_meta_no_supported_addon">Inget installerat tillägg stödjer metadata för \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Inget installerat tillägg kunde tillhandahålla metadata för den här titeln.</string>
-    <string name="error_meta_tried_none">Provade metatillägg: %1$s. Inget av dem tillhandahöll metadata.</string>
-    <string name="error_meta_tried_generic">Provade metatillägg: %1$s. Metadata kunde inte laddas.</string>
-    <string name="error_meta_tried_issues">Provade metatillägg: %1$s. Metadata kunde inte laddas. Problem: %2$s.</string>
+    <string name="error_meta_no_supported_addon">Ingen installerad källa stödjer metadata för \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Ingen installerad källa kunde tillhandahålla metadata för den här titeln.</string>
+    <string name="error_meta_tried_none">Provade metakällor: %1$s. Ingen av dem tillhandahöll metadata.</string>
+    <string name="error_meta_tried_generic">Provade metakällor: %1$s. Metadata kunde inte laddas.</string>
+    <string name="error_meta_tried_issues">Provade metakällor: %1$s. Metadata kunde inte laddas. Problem: %2$s.</string>
 
     <!-- ContinueWatchingSection -->
     <string name="continue_watching">Fortsätt titta</string>
@@ -778,7 +778,7 @@
     <string name="update_install">Installera</string>
 
     <!-- Missing: ErrorState (streams) -->
-    <string name="error_stream_no_supported_addon">Inget installerat tillägg stödjer strömmar för \"%1$s\".</string>
+    <string name="error_stream_no_supported_addon">Ingen installerad källa stödjer strömmar för \"%1$s\".</string>
     <string name="error_stream_tried_none">Provade strömtillägg: %1$s. Inget av dem returnerade strömmar.</string>
     <string name="error_stream_tried_generic">Provade strömtillägg: %1$s. Strömmar kunde inte laddas.</string>
     <string name="error_stream_tried_issues">Provade strömtillägg: %1$s. Strömmar kunde inte laddas. Problem: %2$s.</string>

@@ -143,6 +143,10 @@ export function WebhookSettings() {
           {SERVERS.map((server) => (
             <WebhookUrl key={server.id} label={server.label} url={webhookUrl(server.id, newKey)} />
           ))}
+          <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+            The key is part of this address, so anything that logs URLs (a reverse proxy, for example) records it.
+            Regenerate the key if it leaks.
+          </p>
         </div>
       ) : status.configured ? (
         <p role="status" className="flex items-center gap-2">

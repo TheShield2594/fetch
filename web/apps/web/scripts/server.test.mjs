@@ -30,6 +30,7 @@ beforeAll(async () => {
   await writeFile(join(root, "assets", "tiny-def456.css"), "a{}");
   await writeFile(join(root, "icons", "icon-192.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   await writeFile(join(root, "manifest.webmanifest"), '{"name":"Fetch"}');
+  await writeFile(join(root, "sw.js"), "/* the service worker, which must revalidate to update */");
   await writeFile(join(root, "LICENSE"), "not served under -s");
   await writeFile(outside, "outside dist");
   await symlink(outside, join(root, "linked.txt"));
@@ -47,6 +48,7 @@ const template = `{
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "same-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
         { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src __SCRIPT_SRC__; img-src __IMG_SRC__; connect-src __CONNECT_SRC__" }
       ]
     }
@@ -99,6 +101,7 @@ const expectSecurityHeaders = (response) => {
   expect(response.headers["x-frame-options"]).toBe("DENY");
   expect(response.headers["x-content-type-options"]).toBe("nosniff");
   expect(response.headers["referrer-policy"]).toBe("same-origin");
+  expect(response.headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=(), payment=(), usb=()");
 };
 
 describe("static files", () => {
@@ -121,11 +124,32 @@ describe("static files", () => {
     }
   });
 
-  it("sends no Cache-Control, as serve did", async () => {
+  // Hashed assets are named after their contents, so they can cache for a
+  // year immutable; the shell, the worker, the manifest and the icons must
+  // revalidate, as serve's no-Cache-Control behaviour had it (#1163).
+  it("caches /assets/ for a year immutable and sends no Cache-Control anywhere else", async () => {
     const base = await startWeb();
-    for (const path of ["/", "/assets/app-abc123.js"]) {
+    for (const path of ["/assets/app-abc123.js", "/assets/tiny-def456.css"]) {
+      expect((await request(base, path)).headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    }
+    for (const path of ["/", "/index.html", "/sw.js", "/manifest.webmanifest", "/icons/icon-192.png"]) {
       expect((await request(base, path)).headers["cache-control"]).toBeUndefined();
     }
+  });
+
+  it("sends HSTS when the request came over https and not otherwise", async () => {
+    const base = await startWeb();
+
+    for (const path of ["/", "/index.html", "/sw.js", "/manifest.webmanifest", "/icons/icon-192.png"]) {
+      expect((await request(base, path)).headers["strict-transport-security"]).toBeUndefined();
+    }
+    const proxy = await request(base, "/", { headers: { "x-forwarded-proto": "https" } });
+    expect(proxy.headers["strict-transport-security"]).toBe("max-age=31536000");
+    // A chain of proxies lists the client-facing proto first.
+    const chain = await request(base, "/", { headers: { "x-forwarded-proto": "https, http" } });
+    expect(chain.headers["strict-transport-security"]).toBe("max-age=31536000");
+    const httpProto = await request(base, "/", { headers: { "x-forwarded-proto": "http" } });
+    expect(httpProto.headers["strict-transport-security"]).toBeUndefined();
   });
 
   it("answers HEAD with the headers and no body", async () => {
@@ -481,6 +505,7 @@ describe("configuration", () => {
       "X-Content-Type-Options",
       "X-Frame-Options",
       "Referrer-Policy",
+      "Permissions-Policy",
       "Content-Security-Policy",
     ]);
   });

@@ -20,14 +20,16 @@
 //
 //  - the response headers come from the same rendered serve.json (CSP and the
 //    other security headers), on every static response — files, the SPA
-//    fallback and errors alike;
+//    fallback and errors alike — plus Strict-Transport-Security when the
+//    request came over https (#1163);
 //  - any request that isn't an existing file with an extension gets index.html
 //    (`-s`), and `/x.html` or `/x/index` redirect to `/x` (serve's cleanUrls);
 //  - an ETag computed the way serve computed it, so a browser's cached copies
 //    revalidate rather than re-download after the upgrade, and gzip above 1 KB
 //    for compressible types, as serve's compression did;
-//  - no Cache-Control: serve sent none, and the service worker's update check
-//    is what keeps index.html and the worker fresh.
+//  - no Cache-Control, except a year immutable on Vite's content-hashed files
+//    under /assets/: serve sent none, and the service worker's update check
+//    is what keeps index.html and the worker fresh (#1163).
 //
 // Proxied responses get none of those headers — they are the API's and the
 // add-on's own, exactly as a reverse proxy in front of the stack passes them.
@@ -46,6 +48,15 @@ export const DEFAULT_ADDON_UPSTREAM = "http://addon:7001";
 
 // What `compression` (serve's gzip) skipped: anything under 1 KB.
 const GZIP_THRESHOLD_BYTES = 1024;
+
+// HSTS is for https requests only (#1163): over plain http a browser ignores
+// it, so at worst a spoofed x-forwarded-proto sends a header nobody acts on.
+const HSTS_VALUE = "max-age=31536000";
+
+// Vite names every /assets/ file after its contents, so a year immutable is
+// safe there and nowhere else: the shell, sw.js and the manifest have to
+// revalidate to pick up a release (#1163).
+const ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 // Content types for what a Vite build emits, as serve's mime-types reported
 // them. An extension not listed gets no Content-Type, as it did under serve.
@@ -171,9 +182,21 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
   const agents = { "http:": new http.Agent({ keepAlive: true }), "https:": new https.Agent({ keepAlive: true }) };
   const lastErrorLog = new Map();
 
-  const withConfiguredHeaders = (base) => {
+  // Whether the browser reached this server over https: a direct TLS
+  // connection, or a reverse proxy that said so in x-forwarded-proto — the
+  // first value only, because a chain of proxies lists the client-facing
+  // proto first (#1163).
+  const isHttps = (req) =>
+    Boolean(req.socket.encrypted) ||
+    String(req.headers["x-forwarded-proto"] ?? "")
+      .split(",")[0]
+      .trim()
+      .toLowerCase() === "https";
+
+  const withConfiguredHeaders = (req, base) => {
     const out = { ...base };
     for (const [key, value] of headers) out[key] = value;
+    if (isHttps(req)) out["Strict-Transport-Security"] = HSTS_VALUE;
     return out;
   };
 
@@ -181,7 +204,11 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     const body = Buffer.from(`${message}\n`);
     res.writeHead(
       status,
-      withConfiguredHeaders({ "Content-Type": "text/plain; charset=utf-8", "Content-Length": body.length, ...extra })
+      withConfiguredHeaders(res.req, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Length": body.length,
+        ...extra,
+      })
     );
     res.end(res.req.method === "HEAD" ? undefined : body);
   };
@@ -224,7 +251,7 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     return entry;
   };
 
-  const sendFile = (req, res, file) => {
+  const sendFile = (req, res, file, pathname) => {
     // A 304 carries nothing else, as serve's did.
     if (req.headers.range === undefined && req.headers["if-none-match"] === file.etag) {
       res.writeHead(304);
@@ -234,13 +261,14 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     const base = { ETag: file.etag };
     if (file.contentType) base["Content-Type"] = file.contentType;
     if (file.compressible) base.Vary = "Accept-Encoding";
+    if (pathname.startsWith("/assets/")) base["Cache-Control"] = ASSET_CACHE_CONTROL;
     let body = file.body;
     if (file.gzipped && req.method !== "HEAD" && acceptsGzip(req.headers["accept-encoding"])) {
       body = file.gzipped;
       base["Content-Encoding"] = "gzip";
     }
     base["Content-Length"] = body.length;
-    res.writeHead(200, withConfiguredHeaders(base));
+    res.writeHead(200, withConfiguredHeaders(req, base));
     res.end(req.method === "HEAD" ? undefined : body);
   };
 
@@ -300,7 +328,7 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
       sendText(res, 404, "Not Found");
       return;
     }
-    sendFile(req, res, file);
+    sendFile(req, res, file, decoded);
   };
 
   const logUpstreamError = (prefix, target, error) => {

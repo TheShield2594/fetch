@@ -580,11 +580,65 @@ describe("ListsPage inside a list", () => {
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+    // #1001: each title comes back with the addedAt it had, so the
+    // recent-first sort reads the same after an undo as before.
     expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
-      { type: "movie", imdbId: "tt-solaris", title: "Solaris" },
-      { type: "movie", imdbId: "tt-mirror", title: "Mirror" },
+      { type: "movie", imdbId: "tt-solaris", title: "Solaris", addedAt: "2026-01-03T00:00:00.000Z" },
+      { type: "movie", imdbId: "tt-mirror", title: "Mirror", addedAt: "2026-01-01T00:00:00.000Z" },
     ]);
     expect(await screen.findByText("Solaris")).toBeInTheDocument();
+  });
+
+  /*
+   * #1001: the undo of a removal restores what it would otherwise lose on an
+   * arranged list — each title's addedAt, and the arrangement itself, so the
+   * title comes back in its place instead of at the top.
+   */
+  it("puts an undone removal back with its addedAt and its place in an arranged list", async () => {
+    getListItems.mockImplementation(async () => {
+      const { items } = three();
+      return {
+        items: [
+          { ...items[0]!, position: 0 },
+          { ...items[1]!, position: 1 },
+          { ...items[2]!, position: 2 },
+        ],
+      };
+    });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    expect(titlesInOrder()).toEqual([
+      "Open details for Solaris",
+      "Open details for Stalker",
+      "Open details for Mirror",
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Mirror" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByText('Removed "Mirror"')).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+    expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
+      { type: "movie", imdbId: "tt-mirror", title: "Mirror", addedAt: "2026-01-01T00:00:00.000Z" },
+    ]);
+    // The arrangement as it was, computed before the removal, is put back.
+    await waitFor(() =>
+      expect(reorderList).toHaveBeenCalledWith(SCIFI.id, [
+        expect.objectContaining({ imdbId: "tt-solaris" }),
+        expect.objectContaining({ imdbId: "tt-stalker" }),
+        expect.objectContaining({ imdbId: "tt-mirror" }),
+      ])
+    );
+
+    expect(await screen.findByText("Mirror")).toBeInTheDocument();
+    expect(titlesInOrder()).toEqual([
+      "Open details for Solaris",
+      "Open details for Stalker",
+      "Open details for Mirror",
+    ]);
   });
 
   it("removes a Select all of more than 500 titles in chunks the server accepts", async () => {

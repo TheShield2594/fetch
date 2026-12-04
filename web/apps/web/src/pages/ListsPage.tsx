@@ -27,6 +27,9 @@ import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { isFresh, readCache } from "../utils/dataCache";
+// #1001: the ordering rules moved to a util so the undo of a single removal
+// can share them with the page.
+import { arrangementOf, itemName, sortItems } from "../utils/listArrangement";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
 import { useListMembership } from "../hooks/useListMembership";
 import { mergeByRelevance } from "../utils/mergeSearchResults";
@@ -117,46 +120,7 @@ function forgetLegacySort(listId: string): boolean {
 // Metadata rows are backfilled in the background, so an item can arrive without
 // one. Fall back to the title captured when it was added before showing the bare
 // IMDb ID, which is never what the user is looking for.
-function itemName(item: ListItemWithMeta): string {
-  return item.metadata?.name ?? item.title ?? item.imdbId;
-}
-
 const itemKey = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
-
-// The server's own manual order (GET /lists covers use it too): arranged rows by
-// position, then the never-arranged ones newest first, ties (an import stamps a
-// batch with one time) by type and ID. A move is saved as a stretch of this
-// order, so it has to agree with the server's to the row.
-const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-function compareManual(a: ListItemWithMeta, b: ListItemWithMeta): number {
-  const pa = a.position ?? null;
-  const pb = b.position ?? null;
-  if (pa !== null && pb !== null) return pa - pb;
-  if (pa !== null) return -1;
-  if (pb !== null) return 1;
-  return (
-    new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime() ||
-    byCodePoint(a.type, b.type) ||
-    byCodePoint(a.imdbId, b.imdbId)
-  );
-}
-
-function sortItems(items: readonly ListItemWithMeta[], sortBy: SortOption): ListItemWithMeta[] {
-  const sorted = [...items];
-  switch (sortBy) {
-    case "name":
-      return sorted.sort((a, b) => itemName(a).localeCompare(itemName(b)));
-    case "year":
-      return sorted.sort((a, b) => (b.metadata?.year ?? 0) - (a.metadata?.year ?? 0));
-    case "rating":
-      return sorted.sort((a, b) => (b.metadata?.rating ?? 0) - (a.metadata?.rating ?? 0));
-    case "added":
-      return sorted.sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime());
-    case "manual":
-    default:
-      return sorted.sort(compareManual);
-  }
-}
 
 /**
  * An arrangement in progress carried over to the list as it now is (#996):
@@ -907,19 +871,20 @@ function ListView({
     setSelected(new Set());
   };
 
-  // A list's arrangement, for an undo to put back: re-added titles come back
-  // with no position, so without this an undone removal would also quietly
-  // shuffle an arranged list.
-  const arrangementOf = (all: readonly ListItemWithMeta[]) =>
-    all.some((item) => item.position != null) ? sortItems(all, "manual") : null;
-
   const undoRemove = async (removed: readonly ListItemWithMeta[], arrangement: ListItemWithMeta[] | null) => {
     // A title already back — another tab, the TV — is skipped by the server,
-    // which is the same outcome as putting it back.
+    // which is the same outcome as putting it back. Each comes back with the
+    // addedAt it had (#1001), so the recent-first sort and the recent strip
+    // read the same after an undo as before the removal.
     const { failed } = await inBulkChunks(removed, (chunk) =>
       api.addToListBulk(
         list.id,
-        chunk.map((item) => ({ type: item.type, imdbId: item.imdbId, title: itemName(item) }))
+        chunk.map((item) => ({
+          type: item.type,
+          imdbId: item.imdbId,
+          title: itemName(item),
+          addedAt: item.addedAt,
+        }))
       )
     );
     if (arrangement) {

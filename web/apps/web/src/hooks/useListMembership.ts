@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { api, ApiError, type CatalogList, type MediaType } from "../api";
+import { api, ApiError, type CatalogList, type ListItemWithMeta, type MediaType } from "../api";
 import type { ShowToast } from "./useToast";
 
 /**
@@ -26,6 +26,21 @@ export type ListTitle = { type: MediaType; imdbId: string; name: string };
 /** What a list needs to be for this: its ID to call, its name to say. */
 export type ListRef = Pick<CatalogList, "id" | "name">;
 
+/**
+ * What an Undo of a removal puts back besides the title itself (#1001): the
+ * `addedAt` it had, and the list's arrangement when the list was arranged, so
+ * the title returns to its place instead of jumping to the top. Both are
+ * optional — a caller that has neither to hand (the title panel, the
+ * quick-add control) keeps the old behaviour, and an undo without them is
+ * still a working undo.
+ */
+export type RemovalRestore = {
+  /** The ISO timestamp the title had when it was removed. */
+  addedAt?: string;
+  /** The list's items in their arranged order, as `arrangementOf` computed it. */
+  arrangement?: ListItemWithMeta[] | null;
+};
+
 type Apply = (member: boolean) => void;
 
 const pendingKey = (listId: string, title: Pick<ListTitle, "type" | "imdbId">) =>
@@ -49,9 +64,12 @@ export function useListMembership(notify: ShowToast) {
 
   /** Adds (`member: true`) or removes the title. Resolves to whether it stuck. */
   const setMembership = useCallback(
-    (list: ListRef, title: ListTitle, member: boolean, apply: Apply, options?: { quiet?: boolean }) => {
+    (list: ListRef, title: ListTitle, member: boolean, apply: Apply, options?: { quiet?: boolean; restore?: RemovalRestore }) => {
       // Recursive so that the Undo a removal's toast carries goes through the
       // same path — pending guard, optimistic apply, toast — as the removal.
+      // `restore` rides along for the undo (#1001): a removal is the only call
+      // that gets one, and only its Undo ever reads it.
+      const { restore } = options ?? {};
       const run = async (want: boolean, quiet: boolean): Promise<boolean> => {
         const key = pendingKey(list.id, title);
         if (inflight.current.has(key)) return false;
@@ -60,8 +78,25 @@ export function useListMembership(notify: ShowToast) {
         apply(want);
         try {
           try {
-            if (want) await api.addToList(list.id, { type: title.type, imdbId: title.imdbId, title: title.name });
-            else await api.removeFromList(list.id, { type: title.type, imdbId: title.imdbId });
+            if (want) {
+              await api.addToList(list.id, {
+                type: title.type,
+                imdbId: title.imdbId,
+                title: title.name,
+                ...(restore?.addedAt ? { addedAt: restore.addedAt } : {}),
+              });
+              // An undo on an arranged list also puts the title back in its
+              // place. Best-effort, like the page's own undo: the title is
+              // back either way, and a reorder that fails must not read as
+              // an add that failed.
+              if (restore?.arrangement) {
+                try {
+                  await api.reorderList(list.id, restore.arrangement);
+                } catch {
+                  /* the title is back; only its place was lost */
+                }
+              }
+            } else await api.removeFromList(list.id, { type: title.type, imdbId: title.imdbId });
           } catch (error) {
             if (!alreadyThere(error, want)) throw error;
           }

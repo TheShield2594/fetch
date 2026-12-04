@@ -1095,14 +1095,6 @@ export function ProfileSheet({
             )}
           </SheetSection>
 
-          {error && <p id={errorId} role="alert" className="flex items-start gap-1.5 text-sm text-danger"><AlertCircle size={15} className="mt-0.5 flex-none" /> {error}</p>}
-          <div className="flex gap-2">
-            <button type="button" onClick={() => void save()} disabled={saving || !dirty || bedtimeEmpty} className="btn-primary">
-              {saving ? <DotSpinner size={15} /> : <Check size={15} />} Save changes
-            </button>
-            <button type="button" onClick={() => askToClose()} className="btn-secondary">Cancel</button>
-          </div>
-
           <PinSection
             profile={saved}
             isActive={isActive}
@@ -1128,6 +1120,24 @@ export function ProfileSheet({
               onClose();
             }}
           />
+        </div>
+        {/* #1150: Save and Cancel belong to the sheet, not to the section
+            list. Pinned under the scrolling body, so they stay reachable
+            however long the list is, with the save error beside the button
+            that caused it. The panel is a flex column, so flex-none keeps
+            this footer from being squeezed by the scroller above. */}
+        <div
+          data-testid="profile-sheet-actions"
+          className="flex-none space-y-3 border-t px-5 py-3 sm:px-6"
+          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+        >
+          {error && <p id={errorId} role="alert" className="flex items-start gap-1.5 text-sm text-danger"><AlertCircle size={15} className="mt-0.5 flex-none" /> {error}</p>}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => void save()} disabled={saving || !dirty || bedtimeEmpty} className="btn-primary">
+              {saving ? <DotSpinner size={15} /> : <Check size={15} />} Save changes
+            </button>
+            <button type="button" onClick={() => askToClose()} className="btn-secondary">Cancel</button>
+          </div>
         </div>
       </div>
       {confirmingDiscard && (

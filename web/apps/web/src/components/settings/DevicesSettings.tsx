@@ -1,6 +1,7 @@
 import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
+import { SectionError } from "../SectionError";
 import { AlertCircle, Check, LogOut, Pencil, Tv, X } from "lucide-react";
 import { api, ApiError, type Device } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
@@ -390,7 +391,15 @@ export function DevicesSettings() {
           <DotSpinner size={16} /> Loading devices…
         </div>
       ) : error ? (
-        <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
+        // #1161: the shared retry card — a bare error leaves a dead section
+        // behind. Retry goes back to the loading state and runs the load again.
+        <SectionError
+          message={error}
+          onRetry={() => {
+            setLoading(true);
+            void load();
+          }}
+        />
       ) : devices.length === 0 ? (
         // The empty state is where pairing happens, rather than a sentence
         // pointing somewhere else to do it.

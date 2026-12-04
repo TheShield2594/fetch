@@ -571,6 +571,10 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
             startFlow={startFlow}
             // The first profile is the only one there is to be.
             enterImmediately={profiles.length === 0}
+            // #1148: a kids profile needs a grown-up beside it (#980), so the
+            // switch is offered only when one already exists — never for the
+            // first profile, where there is none.
+            allowKids={profiles.some((p) => !p.parental?.isKidsProfile)}
             currentProfileName={activeName}
             onCreated={(created) => setProfiles((prev) => [...prev, created])}
             onEntered={(profile) => {

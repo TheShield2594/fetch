@@ -60,6 +60,27 @@ describe("DevicesSettings", () => {
     expect(within(list).getByText(/Not seen since pairing/)).toBeInTheDocument();
   });
 
+  it("offers a retry when the list can't be read, and recovers (#1161)", async () => {
+    const user = userEvent.setup();
+    getDevices
+      .mockRejectedValueOnce(new Error("Network request failed"))
+      .mockResolvedValue({ devices: [LIVING_ROOM] });
+    render(
+      <ToastProvider>
+        <DevicesSettings />
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText("Network request failed")).toBeInTheDocument();
+    // The pairing form stays reachable when the list can't be read.
+    expect(screen.getByLabelText("Code on the TV")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    const list = await screen.findByRole("list", { name: "Signed-in devices" });
+    expect(within(list).getByText("Living room")).toBeInTheDocument();
+    expect(getDevices).toHaveBeenCalledTimes(2);
+  });
+
   it("renames a TV in place", async () => {
     renameDevice.mockResolvedValue({ device: { ...LIVING_ROOM, name: "Den" } });
     await renderDevices();

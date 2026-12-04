@@ -1,6 +1,7 @@
 import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
+import { SectionError } from "../SectionError";
 import { AlertTriangle, Timer } from "lucide-react";
 import { api, type JobFailure, type JobRun } from "../../api";
 import { StatusBadge } from "./StatusBadge";
@@ -40,6 +41,8 @@ export function JobStatusSettings() {
   const [failures, setFailures] = useState<JobFailure[]>([]);
   const [runs, setRuns] = useState<JobRun[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // A failed load can be tried again (#1161): each attempt re-runs the effect.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     void (async () => {
@@ -53,7 +56,14 @@ export function JobStatusSettings() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [attempt]);
+
+  // Back to the checking state, then a fresh attempt (#1161).
+  const retry = () => {
+    setLoading(true);
+    setError(null);
+    setAttempt((n) => n + 1);
+  };
 
   if (loading) {
     return (
@@ -64,7 +74,9 @@ export function JobStatusSettings() {
   }
 
   if (error) {
-    return <p role="alert" className="text-sm text-danger">{error}</p>;
+    // #1161: the shared retry card, as Stats and History already use — a
+    // bare error leaves a dead section behind.
+    return <SectionError message={error} onRetry={retry} />;
   }
 
   // A job that takes longer than the interval it is scheduled on has the next

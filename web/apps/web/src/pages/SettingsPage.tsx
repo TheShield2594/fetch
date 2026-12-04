@@ -1,9 +1,10 @@
 import { type ReactNode, useContext, useEffect, useMemo, useRef } from "react";
 import { Link as RouterLink, Navigate, useNavigate, useSearchParams } from "react-router";
-import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, ListChecks, Server, Palette, KeyRound, CalendarPlus, LogIn } from "lucide-react";
+import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, ListChecks, Server, Palette, KeyRound, CalendarPlus, LogIn, Lock } from "lucide-react";
 import { healthDotClass, healthSummary, type SectionHealth } from "../components/settings/health";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { DotSpinner } from "../components/DotSpinner";
 import { AccountSettings } from "../components/settings/AccountSettings";
 import { InvitesSettings } from "../components/settings/InvitesSettings";
 import { WebhookSettings } from "../components/settings/WebhookSettings";
@@ -403,19 +404,23 @@ export function SettingsPage() {
   const query = searchParams.get("q") ?? "";
   const searching = query.trim().length > 0;
 
-  const { isAdmin } = useAccount();
+  const { isAdmin, ready } = useAccount();
   const allowed = useMemo(() => visibleSections(health, { isAdmin }), [health, isAdmin]);
   const listed = searching
     ? allowed.filter((s) => matchesSearch(s, query))
     : allowed.filter((s) => isAdmin || !s.advanced);
 
-  // A section the account can't see (an admin-only link, a key the server's
-  // environment holds) falls back to the board rather than to an empty pane.
-  // One folded into another (#1164) opens where its settings are now.
+  // A section the account can't see — a key the server's environment holds, a
+  // name nothing answers to — falls back to the board rather than to an empty
+  // pane. An admin-only link says so instead (#1166). One folded into another
+  // (#1164) opens where its settings are now.
   const sectionParam = searchParams.get("section");
   const sectionId = sectionParam !== null ? (SECTION_ALIASES[sectionParam] ?? sectionParam) : null;
   const current = allowed.find((s) => s.id === sectionId) ?? null;
   const movedToTv = sectionId !== null && MOVED_TO_TV.has(sectionId);
+  // Known whatever the account is, so the hold below can say what is opening
+  // and the blocked card can borrow the section's own name (#1166).
+  const knownSection = sectionId !== null ? (SETTINGS_SECTIONS.find((s) => s.id === sectionId) ?? null) : null;
   // What Settings opens on with no section named: the admin's status board,
   // or for everyone else their own profile's look and notifications.
   const landing = isAdmin ? [] : allowed.filter((s) => PROFILE_LANDING.includes(s.id));
@@ -509,6 +514,27 @@ export function SettingsPage() {
     return <Navigate to={sectionId === "devices" ? "/tv" : `/tv?section=${encodeURIComponent(sectionId)}`} replace />;
   }
 
+  // #1166: until /me answers, neither pane is honest for a named section — an
+  // admin would see the board flash before their section opens, and anyone
+  // else would see it before the admin-only word arrives. Hold the page on
+  // what is coming rather than show either. With no section named, the index
+  // is true for whoever arrives, so it is not held.
+  if (sectionId !== null && !ready) {
+    return (
+      <PageFrame>
+        <h1 className={PAGE_TITLE} style={{ color: "var(--text)" }}>Settings</h1>
+        <p className="mt-6 flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+          <DotSpinner size={16} /> {knownSection ? `Opening ${knownSection.title}…` : "Opening…"}
+        </p>
+      </PageFrame>
+    );
+  }
+
+  // #1166: a link to an admin-only section opened by someone who isn't the
+  // admin says so, rather than quietly falling back to where Settings opens.
+  const adminBlocked =
+    knownSection !== null && knownSection.adminOnly && !isAdmin && !current ? knownSection : null;
+
   return (
     // The wide frame, not the reading one: from `lg` this is two panes, and the
     // section pane is what the reading width is for. Left-aligned like every
@@ -546,6 +572,32 @@ export function SettingsPage() {
                 <ChevronLeft size={16} /> {searching ? "Results" : "Settings"}
               </RouterLink>
               <SectionPanel key={current.id} section={current} health={health[current.id]} headingRef={headingRef} />
+            </>
+          ) : adminBlocked ? (
+            <>
+              {/* #1166: the same card a section opens in, with the section's
+                  own name and icon, so the link lands on something true. The
+                  list below keeps a phone able to pick something else. */}
+              <div
+                className="glass-panel content-in rounded-2xl border p-5 shadow-e1 sm:p-6"
+                style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+              >
+                <header className="mb-5 flex flex-wrap items-center gap-3">
+                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg" style={{ background: "var(--surface-strong)", color: "var(--text-mute)" }}>
+                    <Lock size={20} />
+                  </span>
+                  <h2 className={`min-w-0 flex-1 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+                    {adminBlocked.title}
+                  </h2>
+                </header>
+                <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+                  This section is for the household's admin — ask them to open it, or pick another
+                  section from the list.
+                </p>
+              </div>
+              <div className="lg:hidden">
+                <SectionNav sections={listed} health={health} current={null} query={query} />
+              </div>
             </>
           ) : (
             <>

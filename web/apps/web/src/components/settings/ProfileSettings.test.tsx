@@ -121,11 +121,20 @@ describe("ProfileSettings", () => {
     expect(cardFor("Kid").getByText("Kids")).toBeInTheDocument();
   });
 
-  it("says so when the profiles can't be loaded", async () => {
-    getProfiles.mockRejectedValue(new Error("Profiles unavailable"));
+  it("says so when the profiles can't be loaded, and can be retried", async () => {
+    const user = userEvent.setup();
+    getProfiles
+      .mockRejectedValueOnce(new Error("Profiles unavailable"))
+      .mockResolvedValue({ profiles: [ALEX] });
     await renderSettings();
 
+    // #1161: the shared retry card — quiet, without role="alert", because
+    // the rest of the page still works.
     expect(screen.getByText("Profiles unavailable")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(getProfiles).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole("button", { name: "Edit Alex" })).toBeInTheDocument();
   });
 
   it("won't offer to delete the only profile there is", async () => {
@@ -164,6 +173,20 @@ describe("ProfileSettings editing", () => {
 
     const sheet = await openSheet(user, "Alex");
     expect(sheet.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  it("pins Save and Cancel below the sheet's scrolling list (#1150)", async () => {
+    const user = userEvent.setup();
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Alex");
+    // Save and Cancel live in a footer pinned under the scrolling sections —
+    // the sheet is a flex column — so they can't scroll out of reach, and the
+    // save error stays beside them.
+    const actions = sheet.getByTestId("profile-sheet-actions");
+    expect(within(actions).getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    expect(within(actions).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(actions.closest(".overflow-y-auto")).toBeNull();
   });
 
   it("asks before closing a sheet with unsaved edits, and closes a clean one at once", async () => {
@@ -621,6 +644,72 @@ describe("ProfileSettings adding", () => {
 
     await user.click(screen.getByRole("button", { name: "Switch to Sam" }));
     await waitFor(() => expect(setActiveProfile).toHaveBeenCalledWith(sam));
+  });
+
+  it("posts the kids flag when the Kids switch is on (#1148)", async () => {
+    const user = userEvent.setup();
+    // What the API answers for a kids profile: it applies the kids preset itself.
+    const maya: Profile = {
+      id: "p-maya",
+      name: "Maya",
+      hasPin: false,
+      parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false },
+    };
+    createProfile.mockResolvedValue({ profile: maya });
+    await renderSettings();
+
+    await user.click(screen.getByRole("button", { name: "Add profile" }));
+    await user.type(screen.getByLabelText("Profile name"), "Maya");
+    await user.click(screen.getByRole("switch", { name: /kids profile/i }));
+    await user.click(screen.getByRole("button", { name: /^create/i }));
+
+    await waitFor(() =>
+      expect(createProfile).toHaveBeenCalledWith({
+        name: "Maya",
+        pin: undefined,
+        parental: { isKidsProfile: true },
+      })
+    );
+  });
+
+  it("opens the new kids profile's sheet on its limits instead of asking to switch (#1148)", async () => {
+    const user = userEvent.setup();
+    const maya: Profile = {
+      id: "p-maya",
+      name: "Maya",
+      hasPin: false,
+      parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false },
+    };
+    createProfile.mockResolvedValue({ profile: maya });
+    await renderSettings();
+
+    await user.click(screen.getByRole("button", { name: "Add profile" }));
+    await user.type(screen.getByLabelText("Profile name"), "Maya");
+    await user.click(screen.getByRole("switch", { name: /kids profile/i }));
+    await user.click(screen.getByRole("button", { name: /^create/i }));
+
+    // The sheet opens on the Parental controls / Kids rules sections…
+    const sheet = await screen.findByRole("dialog", { name: "Edit Maya" });
+    expect(within(sheet).getByRole("heading", { name: "Parental controls" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("heading", { name: "Kids rules" })).toBeInTheDocument();
+    // …rather than the flow's "switch now?" step: the form is closed and the
+    // flow's own step never shows. (The sheet's "Switch to Maya" action is a
+    // different thing that stays.)
+    expect(screen.queryByText("Maya is ready")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^create/i })).not.toBeInTheDocument();
+  });
+
+  it("creates a plain profile unchanged when the Kids switch stays off (#1148)", async () => {
+    const user = userEvent.setup();
+    const sam: Profile = { id: "p-sam2", name: "Sam2", hasPin: false };
+    createProfile.mockResolvedValue({ profile: sam });
+    await renderSettings();
+
+    await user.click(screen.getByRole("button", { name: "Add profile" }));
+    await user.type(screen.getByLabelText("Profile name"), "Sam2");
+    await user.click(screen.getByRole("button", { name: /^create/i }));
+
+    await waitFor(() => expect(createProfile).toHaveBeenCalledWith({ name: "Sam2", pin: undefined }));
   });
 
   describe("kids rules", () => {

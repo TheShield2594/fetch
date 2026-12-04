@@ -94,6 +94,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads its android-all-instrumented jars into ~/.m2, outside the Gradle cache, so without this every run re-fetches them from Maven Central.
+      - name: Robolectric jar cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-${{ runner.os }}-
+
       - name: Unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 

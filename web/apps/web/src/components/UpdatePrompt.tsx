@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { registerSW } from "virtual:pwa-register";
 import { RefreshCw, X } from "lucide-react";
 import { tellServiceWorkerWhereTheApiIs } from "../api";
@@ -21,6 +21,7 @@ export function UpdatePrompt() {
   const [needRefresh, setNeedRefresh] = useState(false);
   const [updateSW, setUpdateSW] = useState<((reloadPage?: boolean) => Promise<void>) | null>(null);
   const { exiting, requestClose, onExitAnimationEnd, reset } = useExitAnimation(() => setNeedRefresh(false));
+  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let updateCheck: ReturnType<typeof setInterval> | undefined;
@@ -91,6 +92,37 @@ export function UpdatePrompt() {
     if (needRefresh) reset();
   }, [needRefresh, reset]);
 
+  // While this prompt is showing on a phone it and the toast stack sit in the
+  // same band — both anchor to `5rem + safe-area` — and the prompt (z-110)
+  // wins, covering a fresh toast along with its Undo. So the prompt publishes
+  // its measured height as `--update-prompt-h` on the document element, and
+  // the stack's phone offset reads that with a 0px default (useToast), lifting
+  // itself clear while the prompt is up and settling back once it isn't
+  // (#1062). Desktop ignores it: toasts are right-aligned, the prompt is
+  // centred, so they only share a band on a phone.
+  //
+  // A ResizeObserver rather than a one-shot read: the row wraps on narrow
+  // viewports, and the height it settles at after that wrap is the one the
+  // stack has to clear. `+12px` stands in for the gap the stack would keep to
+  // a sibling of its own.
+  useEffect(() => {
+    if (!needRefresh) return;
+    const card = cardRef.current;
+    if (!card) return;
+    const publish = () => {
+      document.documentElement.style.setProperty(
+        "--update-prompt-h",
+        `${card.getBoundingClientRect().height + 12}px`,
+      );
+    };
+    const observer = new ResizeObserver(publish);
+    observer.observe(card);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--update-prompt-h");
+    };
+  }, [needRefresh]);
+
   if (!needRefresh) return null;
 
   return (
@@ -100,6 +132,7 @@ export function UpdatePrompt() {
     // row of copy + Reload + dismiss is wider than that and would otherwise
     // run off both edges.
     <div
+      ref={cardRef}
       role="status"
       // `overlay-fade`, not `overlay-dialog`: this element centers itself with
       // -translate-x-1/2, and a running keyframe on `transform` would replace

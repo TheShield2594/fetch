@@ -11,7 +11,7 @@
  * away: an interval armed then is one nothing is left to clear.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { lastRegisterSWOptions, resetRegisterSWStub } from "../test/pwa-register-stub";
 import { UpdatePrompt } from "./UpdatePrompt";
 
@@ -94,5 +94,103 @@ describe("the periodic update check", () => {
 
     expect(() => reportRegistered(undefined)).not.toThrow();
     expect(() => vi.advanceTimersByTime(HOUR_MS)).not.toThrow();
+  });
+});
+
+/**
+ * The height it publishes for the toast stack (#1062).
+ *
+ * On a phone the prompt and the toast stack sit in the same bottom band, and
+ * the prompt (z-110) covers a fresh toast along with the Undo button in it.
+ * The prompt publishes its measured height as `--update-prompt-h`, and the
+ * stack's phone offset reads it with a 0px default, so the two stack instead
+ * of overlapping.
+ *
+ * jsdom has no layout engine, so a stand-in observer drives the measurement
+ * directly: a real one delivers an initial entry on observe and another
+ * every time the element's size changes, which is what the refire stands in
+ * for.
+ */
+describe("the toast-stack offset it publishes", () => {
+  const instances: { refire: () => void }[] = [];
+
+  class FiringResizeObserver {
+    private readonly callback: ResizeObserverCallback;
+
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback;
+      instances.push(this);
+    }
+
+    refire() {
+      this.callback([], this as unknown as ResizeObserver);
+    }
+
+    observe() {
+      this.refire();
+    }
+
+    unobserve() {}
+
+    disconnect() {}
+  }
+
+  /** Raises the prompt as vite-plugin-pwa would once a worker is ready. */
+  const raiseUpdate = () => {
+    lastRegisterSWOptions()?.onNeedRefresh?.();
+  };
+
+  const property = () => document.documentElement.style.getPropertyValue("--update-prompt-h");
+
+  beforeEach(() => {
+    instances.length = 0;
+    vi.stubGlobal("ResizeObserver", FiringResizeObserver);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("publishes its measured height while the prompt is showing", () => {
+    render(<UpdatePrompt />);
+
+    // The observe itself publishes: jsdom reports a zero-height box, so what
+    // lands is the 12px gap on its own — a real viewport would add the card
+    // to it. The point being checked is that the property is driven by
+    // measurement, not a constant.
+    act(() => {
+      raiseUpdate();
+    });
+    expect(property()).toBe("12px");
+
+    // The card wraps its row on a narrow viewport; a real observer re-reports
+    // at the height it settles to, and the property follows it, gap included.
+    const card = screen.getByRole("status");
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue({ height: 44 } as DOMRect);
+    act(() => {
+      instances.at(-1)?.refire();
+    });
+    expect(property()).toBe("56px");
+  });
+
+  it("clears the property once the prompt is dismissed", () => {
+    render(<UpdatePrompt />);
+
+    act(() => {
+      raiseUpdate();
+    });
+    expect(property()).toBe("12px");
+
+    // Dismiss starts the exit; jsdom runs no animations, so the close is
+    // driven by the hook's own fallback (`useExitAnimation` arms a 500ms
+    // backstop for exactly this case). The card going down takes the
+    // property with it — an update raised again later re-publishes.
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss update notification" }));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(property()).toBe("");
   });
 });

@@ -532,7 +532,9 @@ describe("ListsPage index", () => {
     await user.click(dialog.getByRole("button", { name: "Create" }));
 
     // Opened from the create response alone, without waiting on a reload.
-    expect(currentSearch()).toBe("?list=l-fresh");
+    // waitFor, not a bare assert: the router commits the push in a transition,
+    // so the search param can land a tick after click() resolves.
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-fresh"));
     expect(await screen.findByText("Slow Cinema")).toBeInTheDocument();
     // The reload fired, and its failure reads as an error, not as the new
     // list being gone.

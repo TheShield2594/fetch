@@ -460,6 +460,23 @@ describe("ListsPage index", () => {
     expect(screen.queryByRole("button", { name: /^collection/i })).not.toBeInTheDocument();
   });
 
+  /*
+   * "Collection" is the built-in list's default name, but the word also
+   * names TV Home folders and TMDB franchises; what this list holds is
+   * everything marked owned, so once it has something in it the card says
+   * that instead (#991). A renamed name is the owner's and shows as given.
+   */
+  it("labels the collection card Owned once it has something in it", async () => {
+    getLists.mockResolvedValue({
+      lists: [WATCHLIST, { id: "l-coll", name: "Collection", kind: "collection", itemCount: 2 }],
+    });
+    renderPage();
+
+    const card = await screen.findByRole("button", { name: /^owned/i });
+    expect(card).toHaveTextContent("2 titles");
+    expect(screen.queryByRole("button", { name: /^collection/i })).not.toBeInTheDocument();
+  });
+
   it("makes a new list from a dialog, with a description, and opens it", async () => {
     const user = userEvent.setup();
     const created: CatalogList = { id: "l-new", name: "Tarkovsky", kind: "custom", itemCount: 0 };
@@ -511,6 +528,22 @@ describe("ListsPage inside a list", () => {
 
   const titlesInOrder = () =>
     screen.getAllByRole("button", { name: /^Open details for/ }).map((el) => el.getAttribute("aria-label"));
+
+  /*
+   * The built-in collection is reachable by a direct link even while empty —
+   * only the rail and the index hide the empty one — and once open, its
+   * header says what it holds: everything marked owned, not the kind of
+   * row it is (#991).
+   */
+  it("calls the open collection Owned in the header", async () => {
+    getLists.mockResolvedValue({
+      lists: [SCIFI, { id: "l-coll", name: "Collection", kind: "collection", itemCount: 3 }],
+    });
+    renderPage("/lists?list=l-coll");
+
+    await screen.findByText("Owned");
+    expect(screen.queryByRole("heading", { name: "Collection" })).not.toBeInTheDocument();
+  });
 
   it("removes several titles in one call, and puts them back on Undo", async () => {
     const user = userEvent.setup();

@@ -43,6 +43,7 @@ import { ListSharePanel } from "../components/ListSharePanel";
 import { ListDetailsDialog } from "../components/ListDetailsDialog";
 import { ShowOnTvMenu } from "../components/ShowOnTvMenu";
 import { SelectField } from "../components/SelectField";
+import { isShownList, listDisplayName } from "../components/sidebar-data";
 import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reorder";
 
 /*
@@ -469,7 +470,7 @@ function ListsIndex({
               <div className="transition-transform duration-base group-hover:scale-[1.03]">
                 <ListCover covers={list.covers ?? []} />
               </div>
-              <p className="mt-2 truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>{list.name}</p>
+              <p className="mt-2 truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>{listDisplayName(list)}</p>
               <p className="meta truncate" style={{ color: "var(--text-mute)" }}>
                 {plural(list.itemCount, "title")}
               </p>
@@ -1033,7 +1034,7 @@ function ListView({
         </button>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className={`truncate ${PAGE_TITLE}`} style={{ color: "var(--text)" }}>{list.name}</h2>
+            <h2 className={`truncate ${PAGE_TITLE}`} style={{ color: "var(--text)" }}>{listDisplayName(list)}</h2>
             <p className="meta-row mt-1" style={{ color: "var(--text-mute)" }}>
               {loadingItems ? plural(list.itemCount, "title") : plural(items.length, "title")}
             </p>
@@ -1483,11 +1484,9 @@ export function ListsPage() {
 
   // The built-in collection is a list nobody made; empty, it is a card of
   // nothing on the index. It turns up once something is in it — and a link
-  // straight to it still opens it.
-  const shownLists = useMemo(
-    () => lists.filter((list) => !(list.kind === "collection" && list.itemCount === 0)),
-    [lists]
-  );
+  // straight to it still opens it. The rail hides it by the same rule
+  // (`isShownList`, shared so the two can't drift).
+  const shownLists = useMemo(() => lists.filter(isShownList), [lists]);
 
   const createList = async ({ name, description }: { name: string; description: string }) => {
     const { list } = await api.createList(name, description || undefined);

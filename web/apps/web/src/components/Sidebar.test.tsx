@@ -139,6 +139,48 @@ describe("Sidebar", () => {
   });
 
   /*
+   * The collection is the one list nobody makes or fills by hand — a Trakt
+   * import of owned titles does it — so at zero its row was a count next to
+   * nothing, and the Lists index already hid it (#991). The rail answers by
+   * the same shared rule, and a watchlist at zero is still the add target,
+   * so it stays.
+   */
+  it("leaves the empty collection off the rail, as the Lists page does", async () => {
+    lists.value = [
+      list({ id: "w", name: "Watchlist", kind: "watchlist", itemCount: 0 }),
+      list({ id: "c", name: "Collection", kind: "collection", itemCount: 0 }),
+    ];
+    renderSidebar(true);
+
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    await within(nav).findByRole("link", { name: /Watchlist/ });
+
+    expect(within(nav).queryByRole("link", { name: /Collection/ })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: /Owned/ })).not.toBeInTheDocument();
+  });
+
+  /*
+   * "Collection" is also what TV Home folders and franchises are called; what
+   * this list holds is everything marked owned, so once there is something in
+   * it that is its row's name (#991). A renamed name is the owner's own words
+   * and would show as given.
+   */
+  it("calls the collection Owned once something is in it", async () => {
+    lists.value = [
+      list({ id: "w", name: "Watchlist", kind: "watchlist", itemCount: 3 }),
+      list({ id: "c", name: "Collection", kind: "collection", itemCount: 4 }),
+    ];
+    renderSidebar(true);
+
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const row = await within(nav).findByRole("link", { name: /Owned/ });
+
+    expect(row).toHaveAttribute("href", "/lists?list=c");
+    expect(row).toHaveTextContent("4");
+    expect(within(nav).queryByRole("link", { name: /Collection/ })).not.toBeInTheDocument();
+  });
+
+  /*
    * The page that makes and renames lists sits at the foot of the group it
    * manages. With no lists yet there is no group to head — just the one row,
    * so /lists stays reachable on a fresh install without an empty heading.

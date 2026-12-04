@@ -44,7 +44,7 @@ export const SIDEBAR_MANAGE_ITEMS = [
 ] as const;
 
 /** The width from which the rail opens pinned unless someone has said otherwise. */
-export const PIN_BY_DEFAULT_QUERY = "(min-width: 1024px)";
+const PIN_BY_DEFAULT_QUERY = "(min-width: 1024px)";
 
 /**
  * Whether the rail starts pinned: what the person last chose, or — if they have

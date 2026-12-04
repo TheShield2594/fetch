@@ -101,8 +101,6 @@ export const currentIdentity = () => `${runtimeConfig.getProfileId()}#${identity
 const applyCacheScope = () => setCacheScope(currentIdentity());
 
 export const runtimeConfig = {
-  apiBaseDefault: API_BASE_DEFAULT,
-  addonBaseDefault: ADDON_BASE_DEFAULT,
   sessionIdKey: SESSION_ID_KEY,
   profileIdKey: PROFILE_ID_KEY,
   /**

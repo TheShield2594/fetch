@@ -127,7 +127,7 @@ const ROUTE_TITLES: Record<string, string> = {
 
 const APP_NAME = "Fetch";
 
-export function routeTitle(pathname: string): string {
+function routeTitle(pathname: string): string {
   const name = ROUTE_TITLES[pathname];
   return name ? `${name} · ${APP_NAME}` : `Page not found · ${APP_NAME}`;
 }

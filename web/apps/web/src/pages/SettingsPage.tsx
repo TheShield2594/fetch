@@ -43,7 +43,7 @@ import {
   type SettingsIndexEntry,
 } from "./settingsIndex";
 
-export { SETTINGS_GROUPS, matchesSearch, scopeLabel };
+export { matchesSearch };
 export type { SettingsGroup, SettingsScope } from "./settingsIndex";
 
 declare const __APP_VERSION__: string;

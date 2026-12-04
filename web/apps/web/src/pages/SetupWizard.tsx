@@ -783,7 +783,7 @@ function ProfileStep({
 }
 
 /** What stops working without a TMDB key, said where someone decides to go on without one. */
-export const TMDB_MISSING_EFFECTS = [
+const TMDB_MISSING_EFFECTS = [
   "No posters, backdrops or episode stills anywhere",
   "Search finds nothing",
   "Discover has no trending titles",
@@ -859,7 +859,7 @@ type HistorySource = { id: string; name: string; blurb: string; icon: ReactNode;
  * from the list it supports. One that can't be offered isn't shown, rather
  * than shown with a Connect button that cannot work.
  */
-export async function availableHistorySources(): Promise<{ available: string[]; failed: boolean }> {
+async function availableHistorySources(): Promise<{ available: string[]; failed: boolean }> {
   // A check that fails is "we could not ask", not "not offered": it is
   // reported as such, with a retry, rather than quietly dropping the source.
   let failed = false;

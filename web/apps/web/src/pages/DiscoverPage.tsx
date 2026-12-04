@@ -260,7 +260,6 @@ export function DiscoverPage() {
     genres: opts?.genres ?? [],
     rating: opts?.rating ?? null,
     inWatchlist: false,
-    inCollection: false,
     lists: [],
     background: opts?.background ?? null,
   }), []);

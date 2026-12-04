@@ -68,7 +68,6 @@ function title(imdbId: string, name: string, type: "movie" | "series" = "movie")
     genres: [],
     rating: null,
     inWatchlist: false,
-    inCollection: false,
     lists: [],
   };
 }

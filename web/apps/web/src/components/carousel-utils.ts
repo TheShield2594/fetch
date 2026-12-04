@@ -22,7 +22,7 @@ export function getInitials(name: string | null | undefined): string {
  * artwork at all.
  *
  * It used to be one of eight fixed Tailwind `*-900 → slate-900` gradients,
- * which belonged to none of the six themes — rose and emerald tiles on a page
+ * which belonged to none of the five themes — rose and emerald tiles on a page
  * whose only accent is orange. What varies now is which of the theme's two
  * accents a title takes and how much of it, so the spread comes from the
  * palette already on screen. The pick is a hash of the name: stable across

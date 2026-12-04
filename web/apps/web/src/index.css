@@ -122,7 +122,6 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --poster-ratio: 2 / 3;
 
   /*
    * A grey page with white cards on it, which is the
@@ -131,7 +130,6 @@
    */
   --bg-0: #f2f2f7;
   --bg-1: #ffffff;
-  --bg-2: #1c1c1e;
   --surface: rgba(118,118,128,0.12);
   --surface-strong: rgba(118,118,128,0.2);
   --border: rgba(60,60,67,0.18);
@@ -152,13 +150,9 @@
      ground rather than a platform palette of its own. White on the fill is
      4.7:1; red text needs the deeper --accent-text, 6.2:1 on --bg-0. */
   --accent: #dc2b33;
-  --accent-2: #ff5a5f;
-  --accent-3: #34c759;
   --accent-rgb: 220 43 51;
   --accent-2-rgb: 255 90 95;
   --accent-strong-rgb: 179 20 29;
-  --accent-tint-rgb: 255 224 225;
-  --accent-light-rgb: 255 150 153;
   --on-accent-rgb: 255 255 255;
   --on-accent: rgb(var(--on-accent-rgb));
   --accent-text-rgb: 179 20 29;
@@ -199,12 +193,10 @@
 
 [data-theme="glass"] {
   color-scheme: dark;
-  --poster-ratio: 2 / 3;
 
   /* Apple TV-inspired frosted glass over a deep ambient backdrop */
   --bg-0: #0b0d12;
   --bg-1: #11141b;
-  --bg-2: #f5f6f8;
   --surface: rgba(255,255,255,0.06);
   --surface-strong: rgba(255,255,255,0.10);
   --border: rgba(255,255,255,0.10);
@@ -214,13 +206,9 @@
   --text-dim: #b7bcc6;
   --text-mute: #8e94a5;
   --accent: #0a84ff;
-  --accent-2: #5e9eff;
-  --accent-3: #30d158;
   --accent-rgb: 10 132 255;
   --accent-2-rgb: 94 158 255;
   --accent-strong-rgb: 61 155 255;
-  --accent-tint-rgb: 223 236 255;
-  --accent-light-rgb: 162 199 255;
   --on-accent-rgb: 11 13 18;
   --on-accent: rgb(var(--on-accent-rgb));
   --accent-text-rgb: 39 147 255;
@@ -243,7 +231,6 @@
 
 [data-theme="midnight"] {
   color-scheme: dark;
-  --poster-ratio: 2 / 3;
 
   /* Midnight Cinema — near-black navy, warm paper text, and marquee gold.
      Gold rather than the red it used to share with Fetch: two dark themes
@@ -251,7 +238,6 @@
      (12:1), gold text on either ground (11.4:1 and up). */
   --bg-0: #07080d;
   --bg-1: #0e1018;
-  --bg-2: #f4f1ea;
   --surface: rgba(244,241,234,0.04);
   --surface-strong: rgba(244,241,234,0.08);
   --border: rgba(244,241,234,0.08);
@@ -261,13 +247,9 @@
   --text-dim: #a3a6b8;
   --text-mute: #878a9c;
   --accent: #f0c419;
-  --accent-2: #ffd95a;
-  --accent-3: #e02f44;
   --accent-rgb: 240 196 25;
   --accent-2-rgb: 255 217 90;
   --accent-strong-rgb: 255 214 64;
-  --accent-tint-rgb: 255 246 214;
-  --accent-light-rgb: 255 228 140;
   --on-accent-rgb: 7 8 13;
   --on-accent: rgb(var(--on-accent-rgb));
   --accent-text-rgb: 240 196 25;
@@ -277,14 +259,12 @@
 
 [data-theme="matinee"] {
   color-scheme: dark;
-  --poster-ratio: 2 / 3;
 
   /* Matinee — a blue-grey charcoal with an orange accent: the warm one of the
      dark themes. (It was named after another product; saved choices of that
      name land here — see useTheme.ts.) */
   --bg-0: #14181c;
   --bg-1: #1c2228;
-  --bg-2: #ffffff;
   --surface: rgba(255,255,255,0.04);
   --surface-strong: rgba(255,255,255,0.08);
   --border: rgba(255,255,255,0.08);
@@ -294,13 +274,9 @@
   --text-dim: #9ab;
   --text-mute: #909eac;
   --accent: #ff8000;
-  --accent-2: #ffa040;
-  --accent-3: #40bcf4;
   --accent-rgb: 255 128 0;
   --accent-2-rgb: 255 160 64;
   --accent-strong-rgb: 209 105 0;
-  --accent-tint-rgb: 255 233 209;
-  --accent-light-rgb: 255 191 128;
   --on-accent-rgb: 20 24 28;
   --on-accent: rgb(var(--on-accent-rgb));
   --accent-text-rgb: 255 128 0;
@@ -310,7 +286,6 @@
 
 [data-theme="fetch"] {
   color-scheme: dark;
-  --poster-ratio: 2 / 3;
 
   /*
    * Fetch — the TV app's own look, so the web side and the couch read as one
@@ -323,7 +298,6 @@
    */
   --bg-0: #0a0a0b;
   --bg-1: #151517;
-  --bg-2: #f5f5f5;
   --surface: rgba(255,255,255,0.06);
   --surface-strong: rgba(255,255,255,0.10);
   --border: rgba(255,255,255,0.09);
@@ -333,13 +307,9 @@
   --text-dim: #b4b7bd;
   --text-mute: #9a9ea6;
   --accent: #dc2b33;
-  --accent-2: #ff5a5f;
-  --accent-3: #3dd68c;
   --accent-rgb: 220 43 51;
   --accent-2-rgb: 255 90 95;
   --accent-strong-rgb: 176 30 38;
-  --accent-tint-rgb: 255 224 225;
-  --accent-light-rgb: 255 150 153;
   /* White on the red, as on the TV's Play button: 4.7:1 on --accent, 6.9:1 on
      the hover fill. */
   --on-accent-rgb: 255 255 255;
@@ -415,7 +385,7 @@
    * picked, the way the TV's focus settles onto a card.
    *
    * Used by everything that moves a distance: the segmented thumb, the
-   * sidebar's selection, the tab bar's marker, sheet entrances. Colour
+   * sidebar's selection, sheet entrances. Colour
    * transitions keep `ease-in-out`; there is no distance to decelerate over.
    */
   --ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
@@ -441,8 +411,7 @@
    * One width, in one place, and `w-poster-card` in the config points here so
    * a utility class and an arbitrary grid template can't drift apart. 12rem
    * sits between the two literals it replaces: wide enough for the Continue
-   * Watching overlay's progress bar and episode caption, narrow enough that
-   * four still fit across the Trending block.
+   * Watching overlay's progress bar and episode caption.
    *
    * Below `sm` the rails stay fluid (a two-up grid, or a carousel sized in
    * viewport units) — a fixed 12rem column would overflow a 375px phone, and
@@ -566,13 +535,15 @@ html {
    * Keeps a control the browser has just scrolled to clear of the fixed chrome.
    *
    * Tab moves focus and the browser scrolls the new target barely into view —
-   * it has no idea the app has pinned a 76px header to the top and, below `sm`,
+   * it has no idea the app has pinned a header to the top and, below `sm`,
    * a tab bar to the bottom. Tabbing down the mobile Discover page landed the
    * carousel's "Scroll right" button at y=800 in an 844px viewport: entirely
    * behind the tab bar, which is what SC 2.4.11 is about. Scroll padding is
    * what tells the browser those bands are occupied.
    *
-   * The header is 76px on every viewport. The tab bar is `sm:hidden` and sits
+   * The header is 60px below `sm` (a 44px control in 16px of padding) and 52px
+   * from `sm` up; `main`'s top padding matches, leaving a 16px gap from `sm`.
+   * The tab bar is `sm:hidden` and sits
    * on the safe-area inset, so the bottom padding is only claimed below that
    * breakpoint — see the media query below.
    */
@@ -853,9 +824,9 @@ body {
    * Radius ranks. Three, matching the three elevation tiers, so a surface's
    * corner and its shadow agree about how big it is:
    *
-   *   poster  rounded-xl   (0.75rem)  poster art and its skeleton
-   *   card    rounded-2xl  (1rem)     panels, sections, in-flow heroes, sheets
-   *   modal   rounded-3xl  (1.5rem)   anything over a scrim
+   *   poster  rounded-xl   (0.625rem)  poster art and its skeleton
+   *   card    rounded-2xl  (0.875rem)  panels, sections, in-flow heroes, sheets
+   *   modal   rounded-3xl  (1.375rem)  anything over a scrim
    *
    * The one carve-out is the inline thumbnail — the 28-44px posters in the
    * palette, the calendar rows and the watch history. A 12px radius on a 28px
@@ -961,7 +932,7 @@ body {
     border-radius: 999px;
     /* The off-state knob sits on --surface-strong, which is a tint of the text
        colour rather than an opaque fill, so the knob is painted from the page
-       background to stay visible on all six themes. */
+       background to stay visible on all five themes. */
     background: var(--bg-0);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
     transform: translate(0, -50%);
@@ -1113,7 +1084,7 @@ body {
 
   /* Confirmed destructive actions — the second step of a delete, never the
      first. Rose is fixed rather than themed: a delete has to read as a delete
-     on all six themes, and it is white-on-rose either way. Its focus ring
+     on all five themes, and it is white-on-rose either way. Its focus ring
      matches, so the ring doesn't say "accent" on a button that means danger. */
   .btn-danger {
     @apply bg-rose-600 text-white hover:bg-rose-700;
@@ -1488,7 +1459,7 @@ body {
  * Custom scrollbar.
  *
  * The thumb was a hard-coded warm grey — the dark theme's --text-mute, shipped
- * to all six themes, so it read as a brown smear down the edge of the two cool
+ * to all five themes, so it read as a brown smear down the edge of the two cool
  * navy ones. Mixing it out of --text-mute instead keeps it the same relationship
  * to the text on every theme, warm or cool, light or dark.
  */
@@ -1551,7 +1522,7 @@ body {
  * pass `absolute inset-0`, and a `position: relative` here would fight it.
  *
  * The background is the title's tint (`--poster-tint`, `--poster-tint-mix`),
- * mixed into the theme's panel colour, so it is on-theme in all six and
+ * mixed into the theme's panel colour, so it is on-theme in all five and
  * different from one title to the next.
  */
 .poster-art {
@@ -1737,11 +1708,6 @@ body {
   to { transform: translateY(100%); }
 }
 
-:root {
-  /* The settle curve: fast out of the gate, long settle. */
-  --overlay-sheet-ease: var(--ease-settle);
-}
-
 .overlay-fade {
   animation: overlay-fade-in var(--duration-fast) ease-out;
 }
@@ -1751,7 +1717,7 @@ body {
 }
 
 .overlay-sheet {
-  animation: overlay-sheet-in var(--duration-base) var(--overlay-sheet-ease);
+  animation: overlay-sheet-in var(--duration-base) var(--ease-settle);
 }
 
 /*
@@ -1782,7 +1748,7 @@ body {
 }
 
 .overlay-side-sheet {
-  animation: overlay-sheet-in var(--duration-base) var(--overlay-sheet-ease);
+  animation: overlay-sheet-in var(--duration-base) var(--ease-settle);
 }
 
 .overlay-side-sheet.overlay-exit {
@@ -1839,7 +1805,7 @@ body {
 /* Detail panels: full-screen sheet on phones, centered dialog from sm: up —
    the same breakpoint their layout switches on. */
 .overlay-panel {
-  animation: overlay-sheet-in var(--duration-base) var(--overlay-sheet-ease);
+  animation: overlay-sheet-in var(--duration-base) var(--ease-settle);
 }
 
 .overlay-exit {
@@ -1855,11 +1821,11 @@ body {
 }
 
 .overlay-sheet.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) var(--overlay-sheet-ease) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-settle) forwards;
 }
 
 .overlay-panel.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) var(--overlay-sheet-ease) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-settle) forwards;
 }
 
 @media (min-width: 640px) {
@@ -1962,25 +1928,11 @@ body {
     animation: none;
   }
 
-  .card-lift:hover {
-    transform: none;
-  }
-
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
   }
-}
-
-/* Card hover lift — a card at rest sits at e1, and lifting it moves it to e2,
-   which is the whole point of the tier above it. */
-.card-lift {
-  @apply transition-[transform,box-shadow] duration-base ease-out;
-}
-.card-lift:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--elevation-2);
 }
 
 /*
@@ -1999,7 +1951,7 @@ body {
  * top edge, the sheen a physical card catches from a light above it. The sheen
  * is a fixed low-alpha white rather than a theme token for the same reason the
  * rating chip's amber is fixed: it sits on poster art, not on a theme surface,
- * so it reads the same on all six themes (and simply disappears where the top
+ * so it reads the same on all five themes (and simply disappears where the top
  * of a poster is already bright, which is harmless).
  *
  * Hover trades the resting lift for the strongest elevation and firms the edge
@@ -2193,7 +2145,7 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
  *
  * Colour is the accent because the accent means "something is happening
  * here". The resting tint is --text, not a grey, so it belongs to whichever
- * of the six themes is live.
+ * of the five themes is live.
  */
 /* CardFocusRing (components/CardFocusRing.tsx): one ring that travels from
    card to card. While it runs, a card's hit area draws no ring of its own. */

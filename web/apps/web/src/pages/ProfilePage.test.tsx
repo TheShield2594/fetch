@@ -35,6 +35,7 @@ const renderPage = (profile: Profile = ALEX) =>
             profile,
             setProfile: vi.fn(),
             patchProfile: vi.fn(),
+            setProfileLoadFailed: vi.fn(),
             switcherOpen: false,
             openSwitcher: vi.fn(),
             closeSwitcher: vi.fn(),

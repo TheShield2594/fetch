@@ -67,7 +67,6 @@ function result(name: string, over: Partial<SearchResult> = {}): SearchResult {
     genres: [],
     rating: null,
     inWatchlist: false,
-    inCollection: false,
     lists: [],
     ...over,
   };

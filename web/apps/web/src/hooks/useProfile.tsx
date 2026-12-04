@@ -39,7 +39,7 @@ type ProfileContextValue = {
   /** Ask for the active profile again after a failure. */
   retryProfileLoad?: (() => void) | undefined;
   /** Set by the shell, which does the reading. */
-  setProfileLoadFailed?: ((failed: boolean) => void) | undefined;
+  setProfileLoadFailed: (failed: boolean) => void;
   /** Bumped by `retryProfileLoad`; the shell's read depends on it. */
   profileLoadAttempt?: number | undefined;
 };
@@ -47,14 +47,8 @@ type ProfileContextValue = {
 /** Exported for the few readers that must work outside a provider; everything else uses `useProfile`. */
 export const ProfileContext = createContext<ProfileContextValue | null>(null);
 
-export function ProfileProvider({
-  initialProfile,
-  children,
-}: {
-  initialProfile: Profile | null;
-  children: ReactNode;
-}) {
-  const [profile, setProfileState] = useState<Profile | null>(initialProfile);
+export function ProfileProvider({ children }: { children: ReactNode }) {
+  const [profile, setProfileState] = useState<Profile | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
   const [profileLoadAttempt, setProfileLoadAttempt] = useState(0);

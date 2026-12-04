@@ -131,9 +131,6 @@ export function describeSource(source: CollectionSource): string {
 
 // ─── Addon catalogs (the server reads the addon; see `api.readAddonManifest`) ───
 
-export type AddonCatalog = { type: string; id: string; name: string };
-export type AddonManifest = { id: string; name: string; transportUrl: string; catalogs: AddonCatalog[] };
-
 /** `https://x/manifest.json` and `https://x/` and `stremio://x/manifest.json` all name the addon at `https://x`. */
 export function addonBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/^stremio:\/\//i, "https://");

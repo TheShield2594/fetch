@@ -6,8 +6,6 @@ export default {
     extend: {
       colors: {
         accent: {
-          100: "rgb(var(--accent-tint-rgb))",
-          300: "rgb(var(--accent-light-rgb))",
           400: "rgb(var(--accent-2-rgb))",
           500: "rgb(var(--accent-rgb))",
           600: "rgb(var(--accent-strong-rgb))",
@@ -34,14 +32,9 @@ export default {
       // One interface face, and a mono face for content that is genuinely code.
       // Both point at the variable rather than restating a stack, so a utility
       // class and a component class can't end up on two different fonts — see
-      // the --font-ui note in src/index.css for why the webfont went away.
+      // the --font-ui note in src/index.css.
       //
-      // `heading` is kept as an alias rather than removed: a heading is set in
-      // the same face as everything else now (the type scale is what separates
-      // the ranks), and the twelve call sites that name it are a rank, not a
-      // font choice.
       fontFamily: {
-        heading: "var(--font-ui)",
         sans: "var(--font-ui)",
         mono: "var(--font-mono)",
       },

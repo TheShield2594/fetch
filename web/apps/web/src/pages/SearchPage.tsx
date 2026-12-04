@@ -100,7 +100,6 @@ const trendingToResult = (meta: TrendingMeta): SearchResult => ({
   genres: meta.genres ?? [],
   rating: meta.rating ?? null,
   inWatchlist: false,
-  inCollection: false,
   // Trending rows don't carry membership; the browse load fills it in from
   // the profile's list rows, and an add made here still marks the card.
   lists: [],

@@ -29,7 +29,7 @@ import { ProfileBadges } from "./ProfileBadges";
 import { DiscardChangesDialog } from "../UnsavedChangesGuard";
 import { ClearPinReview } from "./ClearPinReview";
 
-export const RATING_LABELS: Record<RatingLevel, string> = {
+const RATING_LABELS: Record<RatingLevel, string> = {
   ALL_AGES: "All ages (G, TV-Y, TV-G)",
   OLDER_KIDS: "Older kids (TV-Y7)",
   PARENTAL_GUIDANCE: "Parental guidance (PG, TV-PG)",

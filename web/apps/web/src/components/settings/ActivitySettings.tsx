@@ -45,7 +45,7 @@ const NOTABLE = new Set([
   "sso_linked",
 ]);
 
-export const describeEvent = (event: AccountEvent): string => EVENT_LABELS[event.kind] ?? event.kind;
+const describeEvent = (event: AccountEvent): string => EVENT_LABELS[event.kind] ?? event.kind;
 
 const SHOWN_AT_FIRST = 8;
 

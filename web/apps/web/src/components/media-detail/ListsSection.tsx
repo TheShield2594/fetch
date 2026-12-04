@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check, X } from "lucide-react";
 import { api, type CatalogList, type MediaType } from "../../api";
 import { useListMembership } from "../../hooks/useListMembership";
@@ -16,20 +16,17 @@ const PILL =
   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-11";
 
 export function ListsSection({
-  imdbId, type, name, initialListIds, onError, onToast, showToast,
+  imdbId, type, name, initialListIds, showToast,
 }: {
   imdbId: string;
   type: MediaType;
   name: string;
   initialListIds: string[];
-  onError?: (message: string) => void;
-  onToast?: (message: string, type: "success" | "info") => void;
   /**
-   * The app's own toast, which can carry an action. When given it is used
-   * as-is, so a removal's toast offers Undo like it does everywhere else;
-   * `onError`/`onToast` remain for callers that only pass the two callbacks.
+   * The app's own toast, which can carry an action, so a removal's toast
+   * offers Undo like it does everywhere else.
    */
-  showToast?: ShowToast | undefined;
+  showToast: ShowToast;
 }) {
   const [lists, setLists] = useState<CatalogList[]>([]);
   const [listsLoading, setListsLoading] = useState(true);
@@ -68,17 +65,7 @@ export function ListsSection({
     return () => { cancelled = true; };
   }, []);
 
-  // With the app's toast, the shared hook's messages — Undo included — go
-  // straight through. With only the two callbacks, an Undo can't ride along,
-  // so a removal says what happened and the chip is the way back.
-  const fallbackNotify = useCallback<ShowToast>(
-    (message, kind = "success") => {
-      if (kind === "error") onError?.(message);
-      else onToast?.(message, kind);
-    },
-    [onError, onToast]
-  );
-  const notify = showToast ?? fallbackNotify;
+  const notify = showToast;
   const membership = useListMembership(notify);
   const title = { type, imdbId, name };
 

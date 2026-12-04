@@ -13,8 +13,6 @@ import { CreateProfileFlow } from "../profile/CreateProfileFlow";
 import { SelectField } from "../SelectField";
 import { IDLE_LOCK_CHOICES, setIdleLockMinutes, useIdleLockMinutes } from "../../hooks/useIdleLock";
 
-export { describeProfileContents } from "../profile/ProfileSheet";
-
 /**
  * One profile: its picture large, its name, what it is (in use, primary,
  * kids, PIN) and one labelled way in. Everything else is in the sheet.

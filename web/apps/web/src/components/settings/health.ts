@@ -12,7 +12,7 @@ import type { JobFailure, JobRun, TmdbStatus } from "../../api";
  *
  * So the state moves onto the row. A dot and a handful of words per section,
  * and a line at the top that counts them, which between them turn a list of
- * eighteen forms into a status board that happens to be editable.
+ * twenty-one sections into a status board that happens to be editable.
  *
  * The colour is never the whole message: `label` says which state a row is in,
  * because "connected" and "not set up" differ only in hue otherwise (SC 1.4.1),

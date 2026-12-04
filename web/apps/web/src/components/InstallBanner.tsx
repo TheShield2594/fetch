@@ -3,13 +3,10 @@ import { Download, ShieldAlert, X } from "lucide-react";
 import { MANUAL_INSTALL_HINT, useInstallOffer } from "../hooks/useInstallOffer";
 
 const DISMISSED_KEY = "fetch:install-banner-dismissed";
-// The header button's fortnight snooze. Someone who dismissed that has already
-// said no once, and the banner is not a second way to ask.
-const LEGACY_SNOOZE_KEY = "fetch:install-snooze-until";
 
 function wasDismissed(): boolean {
   try {
-    return localStorage.getItem(DISMISSED_KEY) === "1" || Number(localStorage.getItem(LEGACY_SNOOZE_KEY) ?? 0) > Date.now();
+    return localStorage.getItem(DISMISSED_KEY) === "1";
   } catch {
     return false;
   }

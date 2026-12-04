@@ -212,12 +212,6 @@ describe("changing the password", () => {
     expect(api.changePassword).not.toHaveBeenCalled();
   });
 
-  it("asks for a new password when someone else set this one", () => {
-    me.account = { ...me.account, mustChangePassword: true };
-    render(<AccountSettings />);
-    expect(screen.getByText(/your password was set by someone else/i)).toBeInTheDocument();
-  });
-
   it("shows the eye toggle on each password field", async () => {
     const user = userEvent.setup();
     render(<AccountSettings />);

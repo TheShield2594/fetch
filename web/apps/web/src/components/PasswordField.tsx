@@ -2,8 +2,8 @@ import { useId, useState } from "react";
 import { AlertCircle, Check, Circle, Eye, EyeOff } from "lucide-react";
 
 /** The server's rule for a new password (lib/account-admin.ts). */
-export const MIN_PASSWORD_LENGTH = 8;
-export const MAX_PASSWORD_LENGTH = 256;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 256;
 
 export const PASSWORD_INPUT_CLASS =
   "w-full rounded-xl border border-[var(--border-field)] bg-[var(--bg-0)] px-4 py-3 text-sm text-[var(--text)] field-control";

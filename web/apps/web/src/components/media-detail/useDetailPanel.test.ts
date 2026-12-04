@@ -31,7 +31,6 @@ const SERIES: SearchResult = {
   genres: [],
   rating: null,
   inWatchlist: false,
-  inCollection: false,
   lists: [],
 };
 

@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, AlertTriangle, Check, LogOut, Pencil, Trash2 } from "lucide-react";
+import { AlertCircle, Check, LogOut, Pencil, Trash2 } from "lucide-react";
 import { api, ApiError } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { ConfirmReview } from "../ConfirmReview";
@@ -289,17 +289,6 @@ export function AccountSettings() {
 
   return (
     <div className="space-y-6">
-      {account?.mustChangePassword && (
-        <p
-          role="status"
-          className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm"
-          style={{ border: "1px solid var(--border)", background: "var(--bg-1)", color: "var(--text)" }}
-        >
-          <AlertTriangle size={16} className="mt-0.5 flex-none text-warning" />
-          Your password was set by someone else. Choose your own below.
-        </p>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm" style={{ color: "var(--text-dim)" }}>
           {account ? (

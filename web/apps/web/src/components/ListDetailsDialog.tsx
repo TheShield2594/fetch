@@ -9,7 +9,7 @@ import { useVisualViewport } from "../hooks/useVisualViewport";
 import { SECTION_TITLE } from "./typography";
 
 /** What the API keeps of a description; the field stops there rather than the save failing. */
-export const LIST_DESCRIPTION_MAX = 280;
+const LIST_DESCRIPTION_MAX = 280;
 
 /**
  * A list's name and description, in a small dialog: "New list" on the lists

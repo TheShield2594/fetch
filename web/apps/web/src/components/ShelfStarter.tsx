@@ -159,7 +159,6 @@ export function ShelfStarter({
                         genres: item.genres ?? [],
                         rating: item.rating ?? null,
                         inWatchlist: state === "added",
-                        inCollection: false,
                         lists: [],
                         background: item.background ?? null,
                       })

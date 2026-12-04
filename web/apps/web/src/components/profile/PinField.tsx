@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { MAX_PIN_LENGTH, MIN_PIN_LENGTH } from "@fetch/shared/pin";
 
 /** Boxes to draw: the minimum, then one more for the next digit, up to the maximum; or exactly `length`. */
-export function pinBoxCount(typed: number, length?: number | undefined): number {
+function pinBoxCount(typed: number, length?: number | undefined): number {
   if (length) return length;
   return Math.min(MAX_PIN_LENGTH, Math.max(MIN_PIN_LENGTH, typed + 1));
 }

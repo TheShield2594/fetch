@@ -20,7 +20,7 @@ import {
  * The state of every integration the app can report on, keyed by the Settings
  * section id it belongs to.
  *
- * Five requests, all of them a single row or a config read. That is more than
+ * Ten requests, all of them a single row or a config read. That is more than
  * the Settings page used to make, and the trade is deliberate: only one section
  * is expanded on a first visit, so the panels that would otherwise answer these
  * questions never run — which is exactly why the answers weren't on screen.
@@ -72,7 +72,7 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
      * Opening /settings directly mounts the page *inside* this provider, and
      * React runs a child's effect before its parent's — so the page asks for a
      * refresh before the provider has started its own first load. Honouring
-     * that sent five requests, then five more, for the same five answers; nothing
+     * that sent ten requests, then ten more, for the same ten answers; nothing
      * aborts the first set, so both were on the wire together.
      *
      * Until a load has landed there is nothing to refresh: the one already
@@ -159,7 +159,7 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
  * Falls back to an empty report outside a provider rather than throwing, unlike
  * `useProfile`: a missing profile makes a component wrong, whereas a missing
  * health report makes it quiet — no dots, no summary — which is exactly what
- * this hook already renders while the first five requests are in flight, and
+ * this hook already renders while the first requests are in flight, and
  * what it renders forever if they all fail. A test that mounts one panel should
  * not have to stand up a provider to say nothing.
  */

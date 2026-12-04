@@ -4,8 +4,8 @@
  * A heading's type is a decision about the product, not about the screen it
  * happens to sit on, so it belongs in one place that every screen reads from. Before this file the same
  * four roles were spelled eleven different ways — page titles were `text-2xl
- * font-bold` on six pages but `font-heading text-2xl font-extrabold
- * tracking-tight` on the hero and the detail panels, section headers were
+ * font-bold` on six pages but `text-2xl font-extrabold tracking-tight`
+ * on the hero and the detail panels, section headers were
  * `font-bold` on Discover, `font-semibold` on stats and a size smaller
  * again in settings, and the uppercase labels drifted across four size/weight
  * pairs, twice within a single panel.

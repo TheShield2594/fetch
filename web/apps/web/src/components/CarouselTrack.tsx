@@ -20,8 +20,8 @@ import { useRovingRow } from "../hooks/useRovingRow";
  *  - The track carries `p-2` against a `-m-2` wrapper: the same position on the
  *    page, plus 8px of room inside the scroll container's own clip box, which
  *    `overflow-x: auto` clips vertically as well as horizontally. 8px covers
- *    every decoration in play — the 4px `card-lift` translate, the ~2px a
- *    `scale-[1.03]` poster gains, and a 2px ring at a 2px offset.
+ *    every decoration in play — the ~2px a `scale-[1.03]` poster gains, and a
+ *    2px ring at a 2px offset.
  *
  * Both fades stay mounted and toggle opacity instead of mounting on demand —
  * reaching an end of the row eases the fade out over 300ms rather than

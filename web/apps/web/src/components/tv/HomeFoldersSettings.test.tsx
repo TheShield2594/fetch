@@ -37,7 +37,7 @@ const FROM_TV: Collection = {
 
 const renderSection = async () => {
   render(
-    <ProfileProvider initialProfile={null}>
+    <ProfileProvider>
       <ToastProvider>
         <HomeFoldersSettings />
       </ToastProvider>

@@ -137,7 +137,7 @@ export function PairingCodeForm({
  * not reported yet) shows only what it has. This used to be on Settings → TV →
  * Synced data, a different screen from the list it describes.
  */
-export function DeviceDetails({ device }: { device: Device }) {
+function DeviceDetails({ device }: { device: Device }) {
   const sync =
     device.lastSyncOk === true && device.lastSyncAt
       ? { tone: "ok" as const, text: `Synced ${timeAgo(device.lastSyncAt)}` }
@@ -324,7 +324,7 @@ function DeviceRow({
 }
 
 /** How a TV is signed in, said once for the empty state and the "another TV" box. */
-export const PAIR_HOW_TO = (
+const PAIR_HOW_TO = (
   <>
     On the TV, open <strong>Settings → Account → Fetch website</strong>. It shows a code: type it here, or scan its QR
     code with your phone. Each TV gets its own sign-in, so signing one out leaves the others alone.

@@ -55,7 +55,7 @@ export type SegmentedSemantics =
   | { kind: "tabs"; idPrefix: string; panelId: string };
 
 /** The id a `tabs`-mode option carries, for the panel's `aria-labelledby`. */
-export const segmentedTabId = (idPrefix: string, value: string) => `${idPrefix}-tab-${value}`;
+const segmentedTabId = (idPrefix: string, value: string) => `${idPrefix}-tab-${value}`;
 
 export function SegmentedControl<T extends string>({
   options,

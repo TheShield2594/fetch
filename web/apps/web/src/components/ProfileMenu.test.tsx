@@ -20,6 +20,7 @@ function renderMenu(openSwitcher = vi.fn(), chooseTheme = vi.fn(), hasPin = fals
           },
           setProfile: vi.fn(),
           patchProfile: vi.fn(),
+          setProfileLoadFailed: vi.fn(),
           switcherOpen: false,
           openSwitcher,
           closeSwitcher: vi.fn(),

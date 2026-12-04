@@ -122,12 +122,11 @@ const ROUTE_TITLES: Record<string, string> = {
   "/tv": "TV",
   "/tv/setup": "Set up your TV or computer",
   "/pair": "Sign in a TV",
-  "/link": "Sign in a TV",
 };
 
 const APP_NAME = "Fetch";
 
-export function routeTitle(pathname: string): string {
+function routeTitle(pathname: string): string {
   const name = ROUTE_TITLES[pathname];
   return name ? `${name} · ${APP_NAME}` : `Page not found · ${APP_NAME}`;
 }
@@ -310,7 +309,7 @@ export function App() {
   return (
     <ToastProvider>
     <AccountProvider>
-    <ProfileProvider initialProfile={null}>
+    <ProfileProvider>
       {/* One health report for the whole shell: the rail's Sources rows and the
           Settings page's status board ask the same six questions, and they are
           both mounted at once on /settings. */}
@@ -431,11 +430,11 @@ function AppShell({
         if (cancelled) return;
         const current = profiles.find((p) => p.id === currentId);
         if (current) setProfile(current);
-        else setProfileLoadFailed?.(true);
+        else setProfileLoadFailed(true);
       } catch {
         // The indicator goes without a name, but the kids gate stays shut:
         // a profile that couldn't be read isn't known not to be a kids one.
-        if (!cancelled) setProfileLoadFailed?.(true);
+        if (!cancelled) setProfileLoadFailed(true);
       }
     })();
     return () => { cancelled = true; };
@@ -544,11 +543,6 @@ function AppShell({
         }}
       >
         <div className="safe-pr mx-auto flex max-w-[1400px] items-center justify-between gap-4 pl-4 py-2 [--gutter-r:1rem] sm:pl-6 sm:py-2.5 sm:[--gutter-r:1.5rem]">
-          {/* The search page puts its own field at the top of the content, so the
-              header trigger would be a second search box that quietly does
-              something else — it opens the palette rather than filling the page.
-              Stand it down there and leave a spacer, so the controls on the right
-              sit in the same place on every route. ⌘K still reaches the palette. */}
           {/* The toolbar's search field — desktop only. The phone reaches the
               same place through the circle beside the tab bar, and a field up
               here as well would be a second search box that quietly does

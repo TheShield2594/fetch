@@ -145,7 +145,6 @@ const placeholderItem = (ref: TitleRef): SearchResult => ({
   genres: [],
   rating: null,
   inWatchlist: false,
-  inCollection: false,
   lists: [],
 });
 

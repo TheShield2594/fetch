@@ -99,7 +99,7 @@ Advanced mode is for users who want:
 - Essential mode is not a parental-control mode.
 - Essential mode is not a content-filtering mode.
 - Essential mode should not uninstall add-ons, delete libraries, reset user preferences, or disable existing advanced settings without explicit confirmation.
-- Essential mode should not fork the app into a separate build flavor.
+- Essential mode should not fork the app into a separate build.
 
 ## Recommended Mode Behavior
 
@@ -770,19 +770,14 @@ Switching to Essential only changes visibility.
 
 The only exception is first-run setup, which marks Home as set up because no prior preference exists.
 
-## Build Flavor Rules
+## Updates and Trailers
 
-Full flavor:
+There is one build. In-app updates and in-app trailer playback are always in it; nothing gates them at build time.
 
-- Advanced can show in-app updates.
-- Advanced can show in-app trailer playback settings.
+Essential mode only trims their settings, as the settings catalogue decides (`SettingsCatalogRows.kt`):
 
-Play Store flavor:
-
-- In-app updates stay hidden because `AppFeaturePolicy.inAppUpdatesEnabled` is false.
-- In-app trailer playback settings follow `AppFeaturePolicy.inAppTrailerPlaybackEnabled`.
-
-Essential mode should respect `AppFeaturePolicy` in both flavors.
+- Updates: "Check for updates" stays in Essential (with "Check now" on desktop). The update channel, the automatic update banner and the beta-release rows are Advanced-only.
+- Trailers: "Auto-play trailers" stays in Essential on TV. Every other trailer playback row — auto-play on the layout page, mute, target, crop to fill, background play, pause on scroll, delay, 4K and the detail-page trailer button — is Advanced-only, as is every trailer row on desktop.
 
 ## Testing Checklist
 

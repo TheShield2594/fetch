@@ -532,6 +532,21 @@ html {
   text-size-adjust: 100%;
 
   /*
+   * The height of the shell's top bar, which everything that has to clear
+   * the bar reads: `main`'s top padding, the offline banner's sticky top, the
+   * search panel's, and the scroll padding below. One number in one place,
+   * because the offsets drifted on their own — the banner and the search
+   * panel were both still stuck at a stale 76px, holding the notice off the
+   * bar it belongs to by a band of empty air (#1058). The media query after
+   * this rule redefines it for the desktop bar's own height.
+   *
+   * 60px below `sm`: a 44px control in 16px of padding. 48px from `sm` up:
+   * 28px of control in 20px of padding — the bar's real heights, not "a bit
+   * more than the last one".
+   */
+  --header-h: 60px;
+
+  /*
    * Keeps a control the browser has just scrolled to clear of the fixed chrome.
    *
    * Tab moves focus and the browser scrolls the new target barely into view —
@@ -541,13 +556,12 @@ html {
    * behind the tab bar, which is what SC 2.4.11 is about. Scroll padding is
    * what tells the browser those bands are occupied.
    *
-   * The header is 60px below `sm` (a 44px control in 16px of padding) and 52px
-   * from `sm` up; `main`'s top padding matches, leaving a 16px gap from `sm`.
-   * The tab bar is `sm:hidden` and sits
-   * on the safe-area inset, so the bottom padding is only claimed below that
-   * breakpoint — see the media query below.
+   * The top band is the bar's own height (`--header-h` above) plus the same
+   * 16px of air `main` gives its content from `sm` up. The tab bar is
+   * `sm:hidden` and sits on the safe-area inset, so the bottom padding is
+   * only claimed below that breakpoint — see the media query below.
    */
-  scroll-padding-top: 5.5rem;
+  scroll-padding-top: calc(var(--header-h) + 1rem);
   scroll-padding-bottom: 1rem;
 
   /*
@@ -566,6 +580,15 @@ html {
    * axes to `none`, where the band drags the fixed chrome off position.
    */
   overscroll-behavior-y: contain;
+}
+
+/* The desktop bar: its controls are 28px tall in 20px of padding, against the
+   44px-in-16px the phone one carries — see `--header-h` in the rule above.
+   40rem is Tailwind's `sm`, the width the header's own paddings switch at. */
+@media (width >= 40rem) {
+  html {
+    --header-h: 48px;
+  }
 }
 
 @media (width < 40rem) {

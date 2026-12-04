@@ -83,4 +83,16 @@ describe("OfflineBanner", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent(/Offline/);
   });
+
+  // The sticky that holds the notice under the app bar lives on the region,
+  // which is the part that never unmounts — so the offset is present even
+  // while the region is empty, and it reads the bar's own height rather than
+  // a number of its own (#1058). jsdom cannot compute sticky layout, so the
+  // assertion is on the class the layout comes from.
+  it("carries the sticky on the live region itself, at the bar's own height", () => {
+    setOnLine(true);
+    render(<OfflineBanner />);
+
+    expect(screen.getByRole("status")).toHaveClass("sticky", "top-[var(--header-h)]", "z-20");
+  });
 });

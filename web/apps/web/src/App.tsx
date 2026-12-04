@@ -614,12 +614,17 @@ function AppShell({
         // Bottom padding clears the floating tab bar (64px) and the gap it sits
         // in, so the last row of a grid isn't parked behind glass.
         //
+        // Top padding follows the bar's own height rather than its own
+        // number: `--header-h` in index.css is the one place the height
+        // lives, and from `sm` up the content gets its usual 16px of air on
+        // top of it (#1058).
+        //
         // Built like the header: the rail's width is reserved on this outer
         // element, and the 1400px column, with its own gutter, sits inside it.
         // The offset used to replace the gutter outright, so from `sm` up the
         // page sat flush against the rail and 24px left of the header's search
         // box, and above ~1640px the two centred differently (#1054).
-        className={`safe-pl pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[60px] focus:outline-none [--gutter-l:1.25rem] sm:pb-10 sm:pt-[68px] transition-[padding] duration-base ${sidebarPad}`}
+        className={`safe-pl pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[var(--header-h)] focus:outline-none [--gutter-l:1.25rem] sm:pb-10 sm:pt-[calc(var(--header-h)_+_1rem)] transition-[padding] duration-base ${sidebarPad}`}
       >
         <div className="safe-pr mx-auto max-w-[1400px] [--gutter-r:1.25rem] sm:pl-6 sm:[--gutter-r:1.5rem]">
           <OfflineBanner />

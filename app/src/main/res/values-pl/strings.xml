@@ -954,7 +954,7 @@
     <string name="error_state_generic_issue">Coś poszło nie tak.</string>
     <string name="error_state_possible_fix">Możliwe rozwiązanie: %1$s</string>
     <string name="error_state_fix_retry_soon">spróbuj ponownie za chwilę.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Nie można załadować szczegółów, ponieważ żaden z zainstalowanych źródeł nie zwrócił metadanych.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Nie można załadować szczegółów, ponieważ żadne z zainstalowanych źródeł nie zwrócił metadanych.</string>
     <string name="error_state_fix_no_metadata_any_addon">spróbuj innego źródła, wyłącz \"Preferuj zewnętrzny dodatek meta\" w ustawieniach układu lub sprawdź, czy zainstalowane źródło obsługuje to id.</string>
     <string name="error_state_prefix_no_supported_metadata">Żadne zainstalowane źródło nie obsługuje metadanych dla </string>
     <string name="error_state_prefix_no_addon_for_id">Żadne zainstalowane źródło nie może dostarczyć metadanych dla id=</string>

@@ -111,7 +111,7 @@
     <string name="error_state_hide_details">Hide details</string>
     <string name="error_state_fix_retry_soon">retry in a moment.</string>
     <string name="error_state_issue_no_metadata_any_addon">None of the installed sources returned details for this title.</string>
-    <string name="error_state_fix_no_metadata_any_addon">try another source, disable \"Prefer external meta addon\" in Layout settings, or confirm an installed source supports this id.</string>
+    <string name="error_state_fix_no_metadata_any_addon">try another source, disable \"Prefer meta from external addon\" in Layout settings, or confirm an installed source supports this id.</string>
     <string name="error_state_prefix_no_supported_metadata">No installed source supports metadata for </string>
     <string name="error_state_prefix_no_addon_for_id">No installed source could provide metadata for id=</string>
     <string name="error_state_fix_no_supported_metadata">install or update a source that supports this content type, then retry.</string>

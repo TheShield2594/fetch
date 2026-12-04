@@ -336,7 +336,7 @@
     <string name="appearance_amoled_surfaces_mode">أسطح سوداء حالكة</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">جعل البطاقات، والألواح، والحاويات باللون الأسود الحالك أيضاً</string>
     <string name="appearance_app_icon_confirmation_title">تغيير أيقونة التطبيق؟</string>
-    <string name="appearance_app_icon_restart_message">التغيير إلى %1$s يعيد تشغيل Fetch. قد يحتاج شريط التلفاز إلى إعادة تشغيل الجهاز قبل أن يتحدث.</string>
+    <string name="appearance_app_icon_restart_message">التغيير إلى %1$s يعيد تشغيل Fetch. قد يحتاج شريط التلفاز إلى إعادة تشغيل الجهاز حتى يتم تحديثه.</string>
     <string name="appearance_font_and_language">الخط واللغة</string>
     <string name="appearance_font_and_language_subtitle">إختر نوع الخط واللغة المستخدمين في كافة أنحاء التطبيق</string>
     <string name="cd_selected">محدد</string>

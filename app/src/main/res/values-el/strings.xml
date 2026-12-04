@@ -2284,7 +2284,7 @@
   <string name="diag_label_result">Αποτέλεσμα</string>
   <string name="playback_net_fetch_performance_mode_not_supported">Αυτή η λειτουργία δεν υποστηρίζεται από τη συσκευή σας.</string>
   <string name="playback_net_fetch_performance_mode_confirm_on">Ενεργοποίηση της εγγενής μνήμης ExoPlayer;</string>
-  <string name="playback_net_fetch_performance_mode_confirm_off">Απενεργοποίηση της εγγενής μνήμης ExoPlayer;</string>
+  <string name="playback_net_fetch_performance_mode_confirm_off">Απενεργοποίηση της εγγενούς μνήμης ExoPlayer;</string>
   <string name="playback_net_fetch_performance_mode_confirm_message">Οι ρυθμίσεις buffer και δικτύου αντικαθίστανται με τις προεπιλογές αυτής της λειτουργίας. Αυτό δεν μπορεί να αναιρεθεί.</string>
   <string name="playback_net_fetch_performance_mode_confirm_on_action">Ενεργοποίηση</string>
   <string name="playback_net_fetch_performance_mode_confirm_off_action">Απενεργοποίηση</string>

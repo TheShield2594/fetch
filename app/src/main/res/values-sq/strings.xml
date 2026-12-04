@@ -1075,7 +1075,7 @@
     <string name="subtitle_no_addon">Nuk ka titra të disponueshëm nga shtesat</string>
     <string name="subtitle_addon_load_failed">Titrat e shtojcës nuk mund të ngarkoheshin</string>
     <string name="subtitle_addon_retry">Provo përsëri</string>
-    <string name="subtitle_addon_selection_failed">Ky titër nuk u ngarkua. Zgjaje përsëri për të provuar edhe një herë.</string>
+    <string name="subtitle_addon_selection_failed">Ky titër nuk u ngarkua. Zgjidhe përsëri për të provuar edhe një herë.</string>
     <string name="subtitle_all_languages">Të gjitha gjuhët (%1$d)</string>
     <string name="subtitle_style_locked_ass">Ky titër ka stilin e vet. Zbatohet vetëm Vonesa.</string>
     <string name="subtitle_reset_defaults">Rivendos parazgjedhjet</string>

@@ -793,7 +793,7 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
     <string name="playback_net_fetch_performance_mode_confirm_message">Jūsų buferio ir tinklo nustatymai bus pakeisti šio režimo numatytosiomis reikšmėmis. To atšaukti negalima.</string>
     <string name="playback_net_fetch_performance_mode_confirm_on_action">Įjungti</string>
     <string name="playback_net_fetch_performance_mode_confirm_off_action">Išjungti</string>
-    <string name="playback_buffer_back_disabled_by_cache">Išjungta, kol įjungta VOD diskų podėlis: diskų podėlis saugo jau atkurtą turinį.</string>
+    <string name="playback_buffer_back_disabled_by_cache">Išjungta, kol įjungtas VOD diskų podėlis: diskų podėlis saugo jau atkurtą turinį.</string>
     <string name="playback_memory_status_safe">Telpa į ribas</string>
     <string name="playback_memory_status_warning">Virš saugios ribos</string>
     <string name="playback_memory_status_danger">Per aukštas šiam įrenginiui</string>

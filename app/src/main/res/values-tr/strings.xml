@@ -530,7 +530,7 @@
     <string name="sub_color_preview_sample">Örnek altyazı satırı</string>
     <string name="cd_color_transparent">Şeffaf</string>
     <string name="cd_color_swatch">Renk %1$s</string>
-    <string name="cd_color_swatch_translucent">Renk %1$s, %2$d%% opaklık</string>
+    <string name="cd_color_swatch_translucent">Renk %1$s, %%%2$d opaklık</string>
     <string name="action_none">Hiçbiri</string>
     <string name="action_back">Geri</string>
     <string name="action_close">Kapat</string>

@@ -102,7 +102,7 @@
     <string name="error_state_generic_issue">Algo salió mal.</string>
     <string name="error_state_possible_fix">Posible solución: %1$s</string>
     <string name="error_state_fix_retry_soon">intenta de nuevo en un momento.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Este id no pudo cargar los detalles porque ninguno de las fuentes instaladas devolvió metadatos.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Este id no pudo cargar los detalles porque ninguna de las fuentes instaladas devolvió metadatos.</string>
     <string name="error_state_fix_no_metadata_any_addon">intenta con otra fuente, desactiva \"Preferir addon de meta externo\" en los ajustes de Diseño, o confirma que una fuente instalada soporta este id.</string>
     <string name="error_state_prefix_no_supported_metadata">Ninguna fuente instalada soporta metadatos para </string>
     <string name="error_state_prefix_no_addon_for_id">Ninguna fuente instalada pudo proporcionar metadatos para el id=</string>

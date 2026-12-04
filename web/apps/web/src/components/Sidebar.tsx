@@ -330,6 +330,15 @@ export function Sidebar({
     const next = !pinned;
     onPinnedChange(next);
     safeSet(PIN_KEY, next ? "1" : "0");
+    // #1068: any pin toggle means the person already knows the pin exists —
+    // not just the one made from the tip. Someone who loads with the rail
+    // pinned never sees the tip (it isn't offered to a pinned rail), so
+    // their unpin used to leave the one-time key unwritten, and the next
+    // load explained a feature they had just used unprompted.
+    hintSeenRef.current = true;
+    safeSet(HINT_KEY, "1");
+    // When the tip happens to be up, this still clears its timer and hides
+    // its card — that part was already right.
     if (showHint) dismissHint();
   };
 

@@ -481,6 +481,38 @@ describe("Sidebar", () => {
     expect(within(region).queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Got it/ })).toBeInTheDocument();
   });
+
+  // #1068: someone who loads with the rail pinned never gets the tip (it
+  // isn't offered to a pinned rail), so their unpin used to leave the
+  // one-time key unwritten — and the tip appeared on the next load to
+  // explain a feature they had just used unprompted. Any pin toggle now
+  // spends the one-time tip.
+  it("spends the one-time tip on a pin toggle made without the tip up", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(PIN_KEY, "1");
+    const onPinnedChange = vi.fn();
+    const { unmount } = render(
+      <MemoryRouter>
+        <Sidebar pinned={true} onPinnedChange={onPinnedChange} />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Unpin sidebar" }));
+
+    expect(onPinnedChange).toHaveBeenCalledWith(false);
+    expect(localStorage.getItem("fetch:sidebar-hint-seen")).toBe("1");
+
+    // The next load, with no rail pinned: the tip stays spent.
+    unmount();
+    render(
+      <MemoryRouter>
+        <Sidebar pinned={false} onPinnedChange={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText("Quick tip")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
 });
 
 describe("initialPinned", () => {

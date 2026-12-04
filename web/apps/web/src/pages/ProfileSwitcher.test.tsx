@@ -86,6 +86,16 @@ describe("ProfileSwitcher", () => {
     expect(screen.queryByRole("button", { name: /cancel/i })).not.toBeInTheDocument();
   });
 
+  it("offers no Kids switch for the household's first profile (#1148)", async () => {
+    getProfiles.mockResolvedValue({ profiles: [] });
+
+    renderSwitcher();
+
+    await screen.findByText(/create your first profile/i);
+    // A kids profile needs a grown-up beside it, and there isn't one yet.
+    expect(screen.queryByRole("switch", { name: /kids profile/i })).not.toBeInTheDocument();
+  });
+
   describe("selecting a PIN-free profile", () => {
     it("verifies it, stores the id and hands it back", async () => {
       verifyProfile.mockResolvedValue({ id: BEN.id, name: BEN.name });

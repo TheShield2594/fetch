@@ -58,13 +58,17 @@ async function enterNewProfile(profile: Profile, pin: string, isCurrent: () => b
   return true;
 }
 
+// Worded like the sheet's Parental controls switch (#1148).
+const KIDS_STEP_DESC = "Titles up to parental guidance on the TV; you can change the limits next.";
+
 /**
  * Making a profile, the one way it is done everywhere: "Who's watching?", the
  * first run, and Settings → Profiles.
  *
- * A name, a picture and colour, and an optional PIN typed twice. Then, unless
- * this is the household's first profile (which is entered at once, as there
- * is nobody else to be), it asks whether to switch to the new profile now.
+ * A name, a picture and colour, an optional Kids step, and an optional PIN
+ * typed twice. Then, unless this is the household's first profile (which is
+ * entered at once, as there is nobody else to be), it asks whether to switch
+ * to the new profile now.
  */
 export function CreateProfileFlow({
   title,
@@ -73,6 +77,7 @@ export function CreateProfileFlow({
   startFlow: startFlowProp,
   enterImmediately = false,
   currentProfileName,
+  allowKids = false,
   onCreated,
   onEntered,
   onDone,
@@ -86,6 +91,12 @@ export function CreateProfileFlow({
   enterImmediately?: boolean | undefined;
   /** Who the browser is now, for "Stay as …". */
   currentProfileName?: string | undefined;
+  /**
+   * Offer the Kids step (#1148). Only where a grown-up profile already exists:
+   * the server answers 409 for a kids profile with no grown-up (#980), and the
+   * household's first profile can't be one.
+   */
+  allowKids?: boolean | undefined;
   /** The profile exists. Called before the switch question, so a list can show it at once. */
   onCreated?: ((profile: Profile) => void) | undefined;
   /** The browser has switched into the new profile. */
@@ -100,6 +111,7 @@ export function CreateProfileFlow({
   const [look, setLook] = useState<AvatarChoice>({ avatarColorHex: null, avatarId: null });
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+  const [kids, setKids] = useState(false);
   const [creating, setCreating] = useState(false);
   const [entering, setEntering] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +120,7 @@ export function CreateProfileFlow({
   const pinId = useId();
   const pinHintId = useId();
   const confirmId = useId();
+  const kidsId = useId();
 
   const wantsPin = pin.length > 0;
   const pinsMatch = !wantsPin || pin === confirmPin;
@@ -132,6 +145,9 @@ export function CreateProfileFlow({
       const { profile } = await api.createProfile({
         name: trimmedName,
         pin: pin || undefined,
+        // The API applies the kids preset itself (parseProfileAttributes), so
+        // the one flag is all a kids profile needs (#1148).
+        ...(kids ? { parental: { isKidsProfile: true } } : {}),
         ...(look.avatarId ? { avatarId: look.avatarId } : {}),
         ...(look.avatarColorHex ? { avatarColorHex: look.avatarColorHex } : {}),
       });
@@ -214,6 +230,33 @@ export function CreateProfileFlow({
       </div>
 
       <AvatarPicker value={look} onChange={setLook} />
+
+      {allowKids && (
+        // The same switch the sheet's Parental controls section uses, so a
+        // child's profile is one step here rather than create, Edit, toggle
+        // (#1148). The server applies the kids preset to it.
+        <label
+          htmlFor={kidsId}
+          className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-[var(--surface-strong)]"
+          style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        >
+          <input
+            id={kidsId}
+            type="checkbox"
+            role="switch"
+            checked={kids}
+            onChange={(e) => setKids(e.target.checked)}
+            className="switch-control mt-0.5"
+          />
+          {/* The title sits directly under the label so jsx-a11y's label rule
+              can see it — SwitchRow clears the same check through its
+              conditional description — and the description stacks beneath. */}
+          <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+            Kids profile
+            <span className="mt-0.5 block text-xs font-normal" style={{ color: "var(--text-mute)" }}>{KIDS_STEP_DESC}</span>
+          </span>
+        </label>
+      )}
 
       <div className="space-y-3">
         <div>

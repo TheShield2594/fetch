@@ -158,9 +158,19 @@ export function ProfileSettings() {
             subtitle="Its own history, lists and stats, here and on every paired TV."
             headingTag="h3"
             currentProfileName={activeProfile?.name}
+            // The user is in a grown-up profile here, so the Kids step is
+            // always offered (#1148).
+            allowKids
             onCreated={(created) => {
               setProfiles((prev) => [...prev, created]);
               showToast(`Added ${created.name}`);
+              // A kids profile is made for its limits, not to be switched
+              // into: close the form and open the new profile's sheet on
+              // the Parental controls / Kids rules sections (#1148).
+              if (created.parental?.isKidsProfile) {
+                setAdding(false);
+                setEditing(created.id);
+              }
             }}
             onEntered={(created) => {
               setAdding(false);

@@ -536,7 +536,14 @@ function AppShell({
        * nothing while the bar is transparent.
        */}
       <header
-        className={`fixed top-0 left-0 right-0 z-30 backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ${sidebarPad}`}
+        className={`app-header fixed top-0 left-0 right-0 z-30 backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ${sidebarPad}`}
+        // The glass theme tints the bar from a rule in index.css keyed to
+        // this attribute rather than joining the inline style: its tint has
+        // to win over the transparent-at-rest value below, which an inline
+        // `!important` can't express, and the rule is scoped to the scrolled
+        // state the attribute carries so the bar still rests transparent in
+        // every theme (#1056).
+        data-scrolled={scrolled ? "" : undefined}
         style={{
           borderBottom: `0.5px solid ${scrolled ? "var(--border)" : "transparent"}`,
           backgroundColor: scrolled ? "var(--bar-tint)" : "transparent",

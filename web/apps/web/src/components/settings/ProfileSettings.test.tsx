@@ -166,6 +166,20 @@ describe("ProfileSettings editing", () => {
     expect(sheet.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
+  it("pins Save and Cancel below the sheet's scrolling list (#1150)", async () => {
+    const user = userEvent.setup();
+    await renderSettings();
+
+    const sheet = await openSheet(user, "Alex");
+    // Save and Cancel live in a footer pinned under the scrolling sections —
+    // the sheet is a flex column — so they can't scroll out of reach, and the
+    // save error stays beside them.
+    const actions = sheet.getByTestId("profile-sheet-actions");
+    expect(within(actions).getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    expect(within(actions).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(actions.closest(".overflow-y-auto")).toBeNull();
+  });
+
   it("asks before closing a sheet with unsaved edits, and closes a clean one at once", async () => {
     const user = userEvent.setup();
     await renderSettings();

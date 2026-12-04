@@ -454,6 +454,33 @@ describe("Sidebar", () => {
     expect(onPinnedChange).toHaveBeenCalledWith(true);
     expect(setItem).toHaveBeenCalledWith(PIN_KEY, "1");
   });
+
+  // #1066: a live region announces by its change, not its presence, and the
+  // tip's region used to mount together with its text — which reads as no
+  // announcement at all. The region is always in the tree and the text
+  // arrives in it, so there is a change to speak.
+  it("mounts the announcement region before there is any tip to put in it", () => {
+    localStorage.setItem("fetch:sidebar-hint-seen", "1");
+    renderSidebar();
+
+    const region = screen.getByRole("status");
+    expect(region).toHaveClass("sr-only");
+    expect(region).toBeEmptyDOMElement();
+  });
+
+  it("puts the tip's words in the region, and keeps the button out of it", () => {
+    renderSidebar();
+
+    const region = screen.getByRole("status");
+    expect(region).toHaveTextContent(
+      "Quick tip: Point at an icon for its name, or pin the sidebar open to keep the labels."
+    );
+    // A live region reads its contents out, it doesn't hand you what's
+    // inside — the "Got it" button lives outside it and is still the next
+    // tab stop after the prose.
+    expect(within(region).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Got it/ })).toBeInTheDocument();
+  });
 });
 
 describe("initialPinned", () => {

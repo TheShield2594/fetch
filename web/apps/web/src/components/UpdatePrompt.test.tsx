@@ -11,7 +11,7 @@
  * away: an interval armed then is one nothing is left to clear.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { lastRegisterSWOptions, resetRegisterSWStub } from "../test/pwa-register-stub";
 import { UpdatePrompt } from "./UpdatePrompt";
 
@@ -165,7 +165,9 @@ describe("the toast-stack offset it publishes", () => {
 
     // The card wraps its row on a narrow viewport; a real observer re-reports
     // at the height it settles to, and the property follows it, gap included.
-    const card = screen.getByRole("status");
+    // The card carries no role of its own (#1066), so it is reached through
+    // its Reload button — the announcement region is a different element.
+    const card = screen.getByRole("button", { name: "Reload" }).closest("div") as HTMLDivElement;
     vi.spyOn(card, "getBoundingClientRect").mockReturnValue({ height: 44 } as DOMRect);
     act(() => {
       instances.at(-1)?.refire();
@@ -190,7 +192,42 @@ describe("the toast-stack offset it publishes", () => {
       vi.advanceTimersByTime(500);
     });
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    // The card is gone and the property with it — the announcement region
+    // stays mounted, empty, ready for the next update (#1066).
+    expect(screen.queryByRole("button", { name: "Dismiss update notification" })).not.toBeInTheDocument();
     expect(property()).toBe("");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+});
+
+/**
+ * The announcement region (#1066).
+ *
+ * Screen readers announce a live region by its change, not its presence —
+ * one that mounts together with its text is never a change, so the prompt
+ * used to appear in total silence. The region is therefore always in the
+ * tree, empty until there is news; the visible card is just the card, not
+ * a region, or the same sentence would be read twice.
+ */
+describe("the announcement region", () => {
+  it("is mounted and quiet before any update arrives", () => {
+    render(<UpdatePrompt />);
+
+    const region = screen.getByRole("status");
+    expect(region).toHaveClass("sr-only");
+    expect(region).toBeEmptyDOMElement();
+  });
+
+  it("carries the message once an update arrives, and no buttons", () => {
+    render(<UpdatePrompt />);
+
+    act(() => {
+      lastRegisterSWOptions()?.onNeedRefresh?.();
+    });
+
+    expect(screen.getByRole("status")).toHaveTextContent("A new version of Fetch is available.");
+    // The card holds the controls; the region holds only the words.
+    expect(within(screen.getByRole("status")).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
 });

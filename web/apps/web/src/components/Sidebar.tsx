@@ -578,6 +578,19 @@ export function Sidebar({
           while the rail is still collapsed, which is the only state it is
           actually about. Positioned rather than laid out, so it never widens
           the rail or shifts the nav. */}
+      {/* #1066: a live region announces by its change, not its presence, and
+          one that mounts together with its text is never a change — the tip
+          was never spoken. So the region is always in the tree and the text
+          arrives in it; the card below is what the tip looks like, and with
+          the announcement living here, the card isn't read as a region of its
+          own. The "Got it" button stays out of the region — a live region
+          reads its contents out, it doesn't hand you what's inside — and
+          outside it, the button is still the very next tab stop. */}
+      <div role="status" className="sr-only">
+        {showHint
+          ? "Quick tip: Point at an icon for its name, or pin the sidebar open to keep the labels."
+          : null}
+      </div>
       {showHint && (
         <div
           className="absolute bottom-4 w-56 rounded-lg p-3 text-xs shadow-e2 transition-[left] duration-base ease-out"
@@ -587,17 +600,10 @@ export function Sidebar({
             border: "1px solid var(--border-strong)",
           }}
         >
-          {/* The live region holds the prose and nothing else. It used to wrap the
-              button as well, so the tip was announced with a control folded into
-              the middle of it that then had to be hunted down — a live region
-              reads its contents out, it doesn't hand you what's inside. Outside
-              it, the button is still the very next thing in the tab order. */}
-          <div role="status">
-            <p className="font-semibold" style={{ color: "var(--text)" }}>Quick tip</p>
-            <p className="mt-1 leading-snug" style={{ color: "var(--text-dim)" }}>
-              Point at an icon for its name, or pin the sidebar open to keep the labels.
-            </p>
-          </div>
+          <p className="font-semibold" style={{ color: "var(--text)" }}>Quick tip</p>
+          <p className="mt-1 leading-snug" style={{ color: "var(--text-dim)" }}>
+            Point at an icon for its name, or pin the sidebar open to keep the labels.
+          </p>
           <button
             type="button"
             onClick={dismissHint}

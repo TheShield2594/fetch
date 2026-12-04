@@ -123,45 +123,56 @@ export function UpdatePrompt() {
     };
   }, [needRefresh]);
 
-  if (!needRefresh) return null;
-
+  // No early `return null`: a live region announces by its change, not its
+  // presence, and a region that mounts together with its text is never a
+  // change — screen readers said nothing when the prompt appeared (#1066).
+  // The region below is therefore always in the tree, empty until there is
+  // news, the way OfflineBanner and the toast stack already mount theirs.
+  // The card itself carries no role: with the region announcing the text, a
+  // second region on the card would have the same sentence read twice.
   return (
-    // The max-sm offset clears the mobile tab bar the same way ToastContainer
-    // does, safe-area included since the nav accounts for it too. The max-width
-    // and wrapping keep the row inside a 320px viewport — a single-line flex
-    // row of copy + Reload + dismiss is wider than that and would otherwise
-    // run off both edges.
-    <div
-      ref={cardRef}
-      role="status"
-      // `overlay-fade`, not `overlay-dialog`: this element centers itself with
-      // -translate-x-1/2, and a running keyframe on `transform` would replace
-      // that translate for its duration, lurching the banner sideways. Opacity
-      // doesn't collide.
-      className={`glass-surface overlay-fade fixed bottom-6 left-1/2 z-[110] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-xl border px-5 py-3.5 shadow-e2 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] ${exiting ? "overlay-exit" : ""}`}
-      style={{ borderLeftWidth: "4px", borderColor: "var(--border)", background: "var(--bg-1)" }}
-      onAnimationEnd={onExitAnimationEnd}
-    >
-      <RefreshCw aria-hidden="true" className="h-5 w-5 flex-none text-accent-text" />
-      <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
-        A new version of Fetch is available.
-      </span>
-      <button
-        type="button"
-        onClick={() => updateSW?.(true)}
-        className="btn-primary btn-sm flex-none"
-      >
-        Reload
-      </button>
-      <button
-        type="button"
-        onClick={requestClose}
-        aria-label="Dismiss update notification"
-        className="tap-target ml-1 flex-none rounded-md p-1 hover:bg-[var(--surface-strong)]"
-        style={{ color: "var(--text-mute)" }}
-      >
-        <X aria-hidden="true" className="h-3.5 w-3.5" />
-      </button>
-    </div>
+    <>
+      <div role="status" className="sr-only">
+        {needRefresh ? "A new version of Fetch is available." : null}
+      </div>
+      {needRefresh && (
+        // The max-sm offset clears the mobile tab bar the same way ToastContainer
+        // does, safe-area included since the nav accounts for it too. The max-width
+        // and wrapping keep the row inside a 320px viewport — a single-line flex
+        // row of copy + Reload + dismiss is wider than that and would otherwise
+        // run off both edges.
+        <div
+          ref={cardRef}
+          // `overlay-fade`, not `overlay-dialog`: this element centers itself with
+          // -translate-x-1/2, and a running keyframe on `transform` would replace
+          // that translate for its duration, lurching the banner sideways. Opacity
+          // doesn't collide.
+          className={`glass-surface overlay-fade fixed bottom-6 left-1/2 z-[110] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-xl border px-5 py-3.5 shadow-e2 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] ${exiting ? "overlay-exit" : ""}`}
+          style={{ borderLeftWidth: "4px", borderColor: "var(--border)", background: "var(--bg-1)" }}
+          onAnimationEnd={onExitAnimationEnd}
+        >
+          <RefreshCw aria-hidden="true" className="h-5 w-5 flex-none text-accent-text" />
+          <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
+            A new version of Fetch is available.
+          </span>
+          <button
+            type="button"
+            onClick={() => updateSW?.(true)}
+            className="btn-primary btn-sm flex-none"
+          >
+            Reload
+          </button>
+          <button
+            type="button"
+            onClick={requestClose}
+            aria-label="Dismiss update notification"
+            className="tap-target ml-1 flex-none rounded-md p-1 hover:bg-[var(--surface-strong)]"
+            style={{ color: "var(--text-mute)" }}
+          >
+            <X aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </>
   );
 }

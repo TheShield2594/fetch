@@ -127,8 +127,36 @@ const ROUTE_TITLES: Record<string, string> = {
 const APP_NAME = "Fetch";
 
 function routeTitle(pathname: string): string {
-  const name = ROUTE_TITLES[pathname];
+  // React Router matches "/lists/" to the Lists route as readily as "/lists",
+  // so an exact lookup below would title it "Page not found" — a real
+  // destination announcing itself as a dead link in the tab strip (#1067).
+  // Normalised by dropping the trailing slashes; "/" itself is a destination,
+  // not padding, and stays.
+  const normalised = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const name = ROUTE_TITLES[normalised];
   return name ? `${name} · ${APP_NAME}` : `Page not found · ${APP_NAME}`;
+}
+
+/**
+ * #1067: screens in the shell get their tab title from TitlePanelProvider,
+ * which writes `routeTitle`'s answer — but the pre-shell branches below
+ * return before that provider exists, so the setup wizard, the profile
+ * picker, `/link` and the standalone `/pair` all sat under a tab that said
+ * "Fetch" (or carried over whatever screen the person last had up). Each
+ * branch names itself here instead. The landing page is the one exception:
+ * it titles itself (LandingPage), and a child's effect runs before App's,
+ * so `null` here is what leaves its own title standing.
+ */
+function preShellTitleFor(
+  pathname: string,
+  needsSetup: boolean,
+  needsProfile: boolean,
+  showsLanding: boolean
+): string | null {
+  if (pathname === "/link") return "Sign in a TV";
+  if (needsSetup) return showsLanding ? null : "Sign in";
+  if (needsProfile) return pathname === "/pair" ? "Sign in a TV" : "Who's watching?";
+  return null;
 }
 
 // The switcher is a full-screen modal, so suspending it to nothing would blank the
@@ -223,6 +251,19 @@ export function App() {
       window.removeEventListener("storage", handleStorage);
     };
   }, []);
+
+  // #1067: whichever pre-shell branch is about to render names its tab here —
+  // computed above the returns, because a hook under an early return is not
+  // guaranteed to run — and the effect writes it once per branch. The shell
+  // needs no such line: TitlePanelProvider titles it on every route, and
+  // `null` here is what keeps this effect from overwriting that.
+  const preShellTitle = preShellTitleFor(location.pathname, needsSetup, needsProfile, showsLanding);
+
+  useEffect(() => {
+    if (preShellTitle !== null) {
+      document.title = `${preShellTitle} · ${APP_NAME}`;
+    }
+  }, [preShellTitle]);
 
   // Where a TV's QR code lands when the TV got its code from the pairing hub.
   // Whoever scans it is usually not signed in to this site (it is the hub, not

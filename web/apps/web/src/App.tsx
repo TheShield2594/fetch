@@ -122,7 +122,6 @@ const ROUTE_TITLES: Record<string, string> = {
   "/tv": "TV",
   "/tv/setup": "Set up your TV or computer",
   "/pair": "Sign in a TV",
-  "/link": "Sign in a TV",
 };
 
 const APP_NAME = "Fetch";

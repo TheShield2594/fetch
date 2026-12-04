@@ -69,6 +69,22 @@ export function initialPinned(): boolean {
 }
 
 /**
+ * #1064: a browser with site storage blocked (privacy mode, or cookies turned
+ * off) throws on these calls instead of silently storing nothing, and the pin
+ * write sat in the click handler — so the failure reached the person as a
+ * button that broke the app instead of pinning the rail. The rail is
+ * navigation: it has to keep working without persistence, and a write that
+ * cannot happen is dropped, not the interaction that asked for it.
+ */
+const safeSet = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage blocked — the write is lost, not the click.
+  }
+};
+
+/**
  * Every row in the rail is the same box — 30px tall, 7px radius, 13px label,
  * a 17px leading glyph — whether it is a route, a list or a source. Written
  * once here because a source list that draws its three kinds of row at three
@@ -249,7 +265,15 @@ export function Sidebar({
   }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids]);
 
   useEffect(() => {
-    hintSeenRef.current = localStorage.getItem(HINT_KEY) === "1";
+    // #1064: a read that cannot happen at all counts as seen — the alternative
+    // is a discovery tip that re-appears on every load, on a device that
+    // cannot record its dismissal. A key that is merely missing is the
+    // ordinary first visit, and still shows the tip once.
+    try {
+      hintSeenRef.current = localStorage.getItem(HINT_KEY) === "1";
+    } catch {
+      hintSeenRef.current = true;
+    }
   }, []);
 
   useEffect(() => {
@@ -265,7 +289,7 @@ export function Sidebar({
     if (!railVisible || hintSeenRef.current || pinnedAtMountRef.current) return;
     setShowHint(true);
     hintSeenRef.current = true;
-    localStorage.setItem(HINT_KEY, "1");
+    safeSet(HINT_KEY, "1");
     // A discovery tip is not an alert — let it retire on its own if it is
     // ignored, rather than leaving a card parked over the page forever.
     hintTimerRef.current = setTimeout(() => setShowHint(false), HINT_AUTO_DISMISS_MS);
@@ -279,7 +303,7 @@ export function Sidebar({
     clearTimeout(hintTimerRef.current);
     setShowHint(false);
     hintSeenRef.current = true;
-    localStorage.setItem(HINT_KEY, "1");
+    safeSet(HINT_KEY, "1");
   };
 
   const handleFocus = (event: React.FocusEvent<HTMLElement>) => {
@@ -305,7 +329,16 @@ export function Sidebar({
   const togglePin = () => {
     const next = !pinned;
     onPinnedChange(next);
-    localStorage.setItem(PIN_KEY, next ? "1" : "0");
+    safeSet(PIN_KEY, next ? "1" : "0");
+    // #1068: any pin toggle means the person already knows the pin exists —
+    // not just the one made from the tip. Someone who loads with the rail
+    // pinned never sees the tip (it isn't offered to a pinned rail), so
+    // their unpin used to leave the one-time key unwritten, and the next
+    // load explained a feature they had just used unprompted.
+    hintSeenRef.current = true;
+    safeSet(HINT_KEY, "1");
+    // When the tip happens to be up, this still clears its timer and hides
+    // its card — that part was already right.
     if (showHint) dismissHint();
   };
 
@@ -554,6 +587,19 @@ export function Sidebar({
           while the rail is still collapsed, which is the only state it is
           actually about. Positioned rather than laid out, so it never widens
           the rail or shifts the nav. */}
+      {/* #1066: a live region announces by its change, not its presence, and
+          one that mounts together with its text is never a change — the tip
+          was never spoken. So the region is always in the tree and the text
+          arrives in it; the card below is what the tip looks like, and with
+          the announcement living here, the card isn't read as a region of its
+          own. The "Got it" button stays out of the region — a live region
+          reads its contents out, it doesn't hand you what's inside — and
+          outside it, the button is still the very next tab stop. */}
+      <div role="status" className="sr-only">
+        {showHint
+          ? "Quick tip: Point at an icon for its name, or pin the sidebar open to keep the labels."
+          : null}
+      </div>
       {showHint && (
         <div
           className="absolute bottom-4 w-56 rounded-lg p-3 text-xs shadow-e2 transition-[left] duration-base ease-out"
@@ -563,17 +609,10 @@ export function Sidebar({
             border: "1px solid var(--border-strong)",
           }}
         >
-          {/* The live region holds the prose and nothing else. It used to wrap the
-              button as well, so the tip was announced with a control folded into
-              the middle of it that then had to be hunted down — a live region
-              reads its contents out, it doesn't hand you what's inside. Outside
-              it, the button is still the very next thing in the tab order. */}
-          <div role="status">
-            <p className="font-semibold" style={{ color: "var(--text)" }}>Quick tip</p>
-            <p className="mt-1 leading-snug" style={{ color: "var(--text-dim)" }}>
-              Point at an icon for its name, or pin the sidebar open to keep the labels.
-            </p>
-          </div>
+          <p className="font-semibold" style={{ color: "var(--text)" }}>Quick tip</p>
+          <p className="mt-1 leading-snug" style={{ color: "var(--text-dim)" }}>
+            Point at an icon for its name, or pin the sidebar open to keep the labels.
+          </p>
           <button
             type="button"
             onClick={dismissHint}

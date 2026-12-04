@@ -424,6 +424,95 @@ describe("Sidebar", () => {
 
     expect(screen.queryByText("Quick tip")).not.toBeInTheDocument();
   });
+
+  // #1064: a browser with site storage blocked (privacy mode, cookies turned
+  // off) throws on the write instead of storing nothing, and the pin write sat
+  // right in the click handler — so the person's click surfaced as a broken
+  // rail rather than a pin that merely failed to survive a reload. The click
+  // has to keep doing its job in the session it was made in.
+  it("still toggles the pin when the browser has site storage blocked", async () => {
+    const user = userEvent.setup();
+    const onPinnedChange = vi.fn();
+    render(
+      <MemoryRouter>
+        <Sidebar pinned={false} onPinnedChange={onPinnedChange} />
+      </MemoryRouter>
+    );
+
+    // A DOMException the way a real browser throws it, not a plain Error —
+    // and spied on the prototype, which is what every `localStorage` in the
+    // page goes through.
+    const denied = () => {
+      throw new DOMException("Access is denied for this document.", "SecurityError");
+    };
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+
+    await user.click(screen.getByRole("button", { name: "Pin sidebar open" }));
+
+    // The rail moved, and the write that failed was genuinely attempted —
+    // the guarded path ran, it just didn't get to persist.
+    expect(onPinnedChange).toHaveBeenCalledWith(true);
+    expect(setItem).toHaveBeenCalledWith(PIN_KEY, "1");
+  });
+
+  // #1066: a live region announces by its change, not its presence, and the
+  // tip's region used to mount together with its text — which reads as no
+  // announcement at all. The region is always in the tree and the text
+  // arrives in it, so there is a change to speak.
+  it("mounts the announcement region before there is any tip to put in it", () => {
+    localStorage.setItem("fetch:sidebar-hint-seen", "1");
+    renderSidebar();
+
+    const region = screen.getByRole("status");
+    expect(region).toHaveClass("sr-only");
+    expect(region).toBeEmptyDOMElement();
+  });
+
+  it("puts the tip's words in the region, and keeps the button out of it", () => {
+    renderSidebar();
+
+    const region = screen.getByRole("status");
+    expect(region).toHaveTextContent(
+      "Quick tip: Point at an icon for its name, or pin the sidebar open to keep the labels."
+    );
+    // A live region reads its contents out, it doesn't hand you what's
+    // inside — the "Got it" button lives outside it and is still the next
+    // tab stop after the prose.
+    expect(within(region).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Got it/ })).toBeInTheDocument();
+  });
+
+  // #1068: someone who loads with the rail pinned never gets the tip (it
+  // isn't offered to a pinned rail), so their unpin used to leave the
+  // one-time key unwritten — and the tip appeared on the next load to
+  // explain a feature they had just used unprompted. Any pin toggle now
+  // spends the one-time tip.
+  it("spends the one-time tip on a pin toggle made without the tip up", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(PIN_KEY, "1");
+    const onPinnedChange = vi.fn();
+    const { unmount } = render(
+      <MemoryRouter>
+        <Sidebar pinned={true} onPinnedChange={onPinnedChange} />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Unpin sidebar" }));
+
+    expect(onPinnedChange).toHaveBeenCalledWith(false);
+    expect(localStorage.getItem("fetch:sidebar-hint-seen")).toBe("1");
+
+    // The next load, with no rail pinned: the tip stays spent.
+    unmount();
+    render(
+      <MemoryRouter>
+        <Sidebar pinned={false} onPinnedChange={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText("Quick tip")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
 });
 
 describe("initialPinned", () => {

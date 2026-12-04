@@ -38,6 +38,12 @@ vi.mock("./utils/routePrefetch", async (importOriginal) => {
           </>
         ),
       }),
+    // #1067: the tab-title tests render `/lists/`; the real page fires a
+    // page's worth of requests the shell suite has no stake in.
+    loadListsPage: () =>
+      Promise.resolve({
+        ListsPage: () => <p>lists</p>,
+      }),
     schedulePrefetchOnIdle: () => {},
   };
 });
@@ -303,3 +309,54 @@ describe("the kids gate before the profile is known", () => {
   });
 });
 
+
+/*
+ * #1067: the tab title. The shell's provider titles its routes, but the
+ * pre-shell branches return before that provider exists — so the wizard,
+ * the picker, `/link` and the standalone `/pair` used to sit under a tab
+ * that said "Fetch" (or whatever the last screen said). A trailing slash
+ * was its own bug: a real route titled as a dead link.
+ */
+describe("the tab title", () => {
+  it("titles a route with a trailing slash like its canonical form", async () => {
+    renderAt("/lists/");
+
+    // The provider writes the title as soon as it mounts — ahead of the
+    // page's own data — so there is nothing page-shaped to wait for.
+    await waitFor(() => expect(document.title).toBe("Lists · Fetch"));
+  });
+
+  it("still titles an unknown route as not found", async () => {
+    renderAt("/nope");
+
+    await waitFor(() => expect(document.title).toBe("Page not found · Fetch"));
+  });
+
+  it("titles the profile picker the shell has not appeared for yet", async () => {
+    window.localStorage.removeItem(runtimeConfig.profileIdKey);
+    renderAt("/");
+
+    await waitFor(() => expect(document.title).toBe("Who's watching? · Fetch"));
+  });
+
+  it("titles the setup wizard", async () => {
+    window.localStorage.removeItem(runtimeConfig.sessionIdKey);
+    window.localStorage.removeItem(runtimeConfig.profileIdKey);
+    renderAt("/settings");
+
+    await waitFor(() => expect(document.title).toBe("Sign in · Fetch"));
+  });
+
+  it("titles the TV sign-in landing at /link", async () => {
+    renderAt("/link");
+
+    await waitFor(() => expect(document.title).toBe("Sign in a TV · Fetch"));
+  });
+
+  it("titles the standalone /pair page before any profile exists", async () => {
+    window.localStorage.removeItem(runtimeConfig.profileIdKey);
+    renderAt("/pair");
+
+    await waitFor(() => expect(document.title).toBe("Sign in a TV · Fetch"));
+  });
+});

@@ -35,14 +35,19 @@ export function OfflineBanner() {
   // exists to say "what you are looking at may be stale" was silent for the
   // people least able to see it.
   return (
-    <div role="status" aria-live="polite">
+    // The region carries the sticky, not the message: the region is the one
+    // part of this that is always mounted, so the offset under the app bar
+    // lives in a single place and the message stays pure content. The offset
+    // is the bar's own height — `--header-h` in index.css — rather than a
+    // number of its own that could drift from the bar it clears (#1058).
+    <div role="status" aria-live="polite" className="sticky top-[var(--header-h)] z-20">
       {!online && (
         <div
           // `.overlay-fade`, not `.overlay-dialog`: the pop is the modal tier's
           // entrance — a surface that arrives over a scrim and takes the focus
           // with it. This is an in-flow sticky notice that nothing is waiting
           // on, so it fades in at the scrim's own rate instead of popping.
-          className="glass-surface overlay-fade sticky top-[76px] z-20 mb-5 flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-e2"
+          className="glass-surface overlay-fade mb-5 flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-e2"
           style={{
             background: "var(--surface-strong)",
             border: "1px solid var(--border-strong)",

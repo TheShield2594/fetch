@@ -1,7 +1,7 @@
 import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle } from "lucide-react";
+import { SectionError } from "../SectionError";
 import { type AccountEvent, api } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { describeUserAgent } from "../../utils/userAgent";
@@ -57,6 +57,8 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
   const [events, setEvents] = useState<AccountEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  // A failed load can be tried again (#1161): each attempt re-runs the effect.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,10 +81,19 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
     return () => {
       cancelled = true;
     };
-  }, [epoch]);
+  }, [epoch, attempt]);
+
+  // Back to the loading state, then a fresh attempt (#1161).
+  const retry = () => {
+    setEvents(null);
+    setError(null);
+    setAttempt((n) => n + 1);
+  };
 
   if (error) {
-    return <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>;
+    // #1161: the shared retry card, as Stats and History already use — a
+    // bare error leaves a dead section behind.
+    return <SectionError message={error} onRetry={retry} />;
   }
   if (!events) {
     return (

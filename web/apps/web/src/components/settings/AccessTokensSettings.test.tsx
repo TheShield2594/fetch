@@ -102,4 +102,22 @@ describe("AccessTokensSettings", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/at most 25/);
   });
+
+  it("shows the shared retry card when the list can't be read, and recovers (#1161)", async () => {
+    const user = userEvent.setup();
+    getAccessTokens
+      .mockRejectedValueOnce(new Error("Network request failed"))
+      .mockResolvedValue({ tokens: [token()] });
+
+    render(<AccessTokensSettings />);
+
+    // A failed load has its own retry (#1161), apart from the action errors,
+    // which keep the inline alert above.
+    expect(await screen.findByText("Network request failed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /make a token/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByRole("button", { name: "Revoke Home Assistant" })).toBeInTheDocument();
+    expect(getAccessTokens).toHaveBeenCalledTimes(2);
+  });
 });

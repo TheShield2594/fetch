@@ -121,11 +121,20 @@ describe("ProfileSettings", () => {
     expect(cardFor("Kid").getByText("Kids")).toBeInTheDocument();
   });
 
-  it("says so when the profiles can't be loaded", async () => {
-    getProfiles.mockRejectedValue(new Error("Profiles unavailable"));
+  it("says so when the profiles can't be loaded, and can be retried", async () => {
+    const user = userEvent.setup();
+    getProfiles
+      .mockRejectedValueOnce(new Error("Profiles unavailable"))
+      .mockResolvedValue({ profiles: [ALEX] });
     await renderSettings();
 
+    // #1161: the shared retry card — quiet, without role="alert", because
+    // the rest of the page still works.
     expect(screen.getByText("Profiles unavailable")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(getProfiles).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole("button", { name: "Edit Alex" })).toBeInTheDocument();
   });
 
   it("won't offer to delete the only profile there is", async () => {

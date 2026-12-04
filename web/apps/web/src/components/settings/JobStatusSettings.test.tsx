@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JobStatusSettings } from "./JobStatusSettings";
 
@@ -76,11 +77,20 @@ describe("JobStatusSettings", () => {
     expect(await screen.findByText(/all scheduled jobs healthy/i)).toBeInTheDocument();
   });
 
-  it("surfaces a failure to load the status itself", async () => {
-    getJobStatus.mockRejectedValue(new Error("Network request failed"));
+  it("surfaces a failure to load the status itself, and can be retried", async () => {
+    const user = userEvent.setup();
+    getJobStatus
+      .mockRejectedValueOnce(new Error("Network request failed"))
+      .mockResolvedValue({ failures: [], runs: [] });
 
     render(<JobStatusSettings />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Network request failed");
+    // #1161: the shared retry card — quiet, without role="alert", because
+    // the rest of the page still works.
+    expect(await screen.findByText("Network request failed")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText(/all scheduled jobs healthy/i)).toBeInTheDocument();
+    expect(getJobStatus).toHaveBeenCalledTimes(2);
   });
 });

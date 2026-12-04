@@ -1,6 +1,7 @@
 import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
+import { SectionError } from "../SectionError";
 import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { api, type AccessToken } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
@@ -67,6 +68,11 @@ export function AccessTokensSettings() {
   const [lifetime, setLifetime] = useState(DEFAULT_LIFETIME);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from an action's error (#1161): a failed load has its own
+  // Retry, while create/revoke failures keep the inline alert below.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // A failed load can be tried again (#1161): each attempt re-runs the effect.
+  const [attempt, setAttempt] = useState(0);
   const nameId = useId();
   const lifetimeId = useId();
   const readOnlyId = useId();
@@ -76,11 +82,18 @@ export function AccessTokensSettings() {
       // An answer without the list is a failure, not a load that never ends.
       if (!Array.isArray(res?.tokens)) throw new TypeError("Unexpected answer");
       setTokens(res.tokens);
+      setLoadError(null);
     }).catch((err: unknown) => {
-      setError(userMessage(err, "Couldn't load your access tokens."));
-      setTokens([]);
+      setLoadError(userMessage(err, "Couldn't load your access tokens."));
     });
-  }, []);
+  }, [attempt]);
+
+  // Back to the loading state, then a fresh attempt (#1161).
+  const retryLoad = () => {
+    setTokens(null);
+    setLoadError(null);
+    setAttempt((n) => n + 1);
+  };
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
@@ -125,6 +138,11 @@ export function AccessTokensSettings() {
   };
 
   if (!tokens) {
+    // A failed load gets the shared retry card rather than an empty list and
+    // a dead section (#1161).
+    if (loadError) {
+      return <SectionError message={loadError} onRetry={retryLoad} />;
+    }
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
         <DotSpinner size={16} /> Loading…

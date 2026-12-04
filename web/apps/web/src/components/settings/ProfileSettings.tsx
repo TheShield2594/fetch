@@ -2,7 +2,8 @@ import { userMessage } from "../../utils/userMessage";
 import { useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { Link } from "react-router";
-import { AlertCircle, Pencil, Plus, Users } from "lucide-react";
+import { Pencil, Plus, Users } from "lucide-react";
+import { SectionError } from "../SectionError";
 import { api, notifyServiceWorkerToInvalidateApiCache, runtimeConfig, type Profile } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
 import { useToast } from "../../hooks/useToast";
@@ -87,6 +88,8 @@ export function ProfileSettings() {
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const { showToast } = useToast();
+  // A failed load can be tried again (#1161): each attempt re-runs the effect.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     void (async () => {
@@ -99,7 +102,14 @@ export function ProfileSettings() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [attempt]);
+
+  // Back to the loading state, then a fresh attempt (#1161).
+  const retry = () => {
+    setLoading(true);
+    setError(null);
+    setAttempt((n) => n + 1);
+  };
 
   const handleUpdated = (updated: Profile) => {
     setProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -187,7 +197,9 @@ export function ProfileSettings() {
           <DotSpinner size={16} /> Loading profiles…
         </div>
       ) : error ? (
-        <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
+        // #1161: the shared retry card, as Stats and History already use — a
+        // bare error leaves a dead section behind.
+        <SectionError message={error} onRetry={retry} />
       ) : (
         <ul aria-label="Profiles" className="grid gap-3 xl:grid-cols-2">
           {profiles.map((profile, index) => (

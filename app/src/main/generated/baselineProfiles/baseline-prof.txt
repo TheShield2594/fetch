@@ -20507,12 +20507,6 @@ HSPLcom/fetch/tv/core/addon/AddonUrls;->split(Ljava/lang/String;)Lkotlin/Pair;
 Lcom/fetch/tv/core/addon/AddonUrls$$ExternalSyntheticLambda0;
 HSPLcom/fetch/tv/core/addon/AddonUrls$$ExternalSyntheticLambda0;-><init>()V
 HSPLcom/fetch/tv/core/addon/AddonUrls$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
-Lcom/fetch/tv/core/build/AppFeaturePolicy;
-HSPLcom/fetch/tv/core/build/AppFeaturePolicy;-><clinit>()V
-HSPLcom/fetch/tv/core/build/AppFeaturePolicy;-><init>()V
-PLcom/fetch/tv/core/build/AppFeaturePolicy;->getImdbRatingLogoEnabled()Z
-PLcom/fetch/tv/core/build/AppFeaturePolicy;->getInAppTrailerPlaybackEnabled()Z
-HSPLcom/fetch/tv/core/build/AppFeaturePolicy;->getYouTubeSectionEnabled()Z
 Lcom/fetch/tv/core/deeplink/DeepLinkHandler;
 HSPLcom/fetch/tv/core/deeplink/DeepLinkHandler;-><clinit>()V
 HSPLcom/fetch/tv/core/deeplink/DeepLinkHandler;-><init>(Lcom/fetch/tv/domain/repository/AddonRepository;Lcom/fetch/tv/core/profile/ProfileManager;Lcom/fetch/tv/data/local/ProfileRestrictionsDataStore;Landroid/content/Context;)V

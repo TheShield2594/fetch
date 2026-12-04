@@ -102,32 +102,32 @@
   <string name="error_state_generic_issue">Κάτι πήγε στραβά.</string>
   <string name="error_state_possible_fix">Πιθανή λύση: %1$s</string>
   <string name="error_state_fix_retry_soon">δοκιμάστε ξανά σε λίγο.</string>
-  <string name="error_state_issue_no_metadata_any_addon">Αυτό το ID δεν μπόρεσε να φορτώσει λεπτομέρειες επειδή κανένα από τα εγκατεστημένα πρόσθετα δεν επέστρεψε μεταδεδομένα.</string>
-  <string name="error_state_fix_no_metadata_any_addon">δοκιμάστε άλλο πρόσθετο, απενεργοποιήστε το «Προτίμηση εξωτερικού πρόσθετου μεταδεδομένων» στις Ρυθμίσεις διάταξης ή επιβεβαιώστε ότι κάποιο εγκατεστημένο πρόσθετο υποστηρίζει αυτό το ID.</string>
-  <string name="error_state_prefix_no_supported_metadata">Κανένα εγκατεστημένο πρόσθετο δεν υποστηρίζει μεταδεδομένα για</string>
-  <string name="error_state_prefix_no_addon_for_id">Κανένα εγκατεστημένο πρόσθετο δεν μπόρεσε να παρέχει μεταδεδομένα για το ID=</string>
-  <string name="error_state_fix_no_supported_metadata">εγκαταστήστε ή ενημερώστε ένα πρόσθετο που υποστηρίζει αυτόν τον τύπο περιεχομένου και δοκιμάστε ξανά.</string>
-  <string name="error_state_prefix_tried_meta_addons">Δοκιμάστηκαν πρόσθετα μεταδεδομένων:</string>
-  <string name="error_state_fix_tried_meta_addons">εγκαταστήστε ένα πρόσθετο που υποστηρίζει αυτό το ID ή επαναδιαμορφώστε/ενημερώστε το πρόσθετο και δοκιμάστε ξανά.</string>
+  <string name="error_state_issue_no_metadata_any_addon">Αυτό το ID δεν μπόρεσε να φορτώσει λεπτομέρειες επειδή καμία από τις εγκατεστημένες πηγές δεν επέστρεψε μεταδεδομένα.</string>
+  <string name="error_state_fix_no_metadata_any_addon">δοκιμάστε άλλη πηγή, απενεργοποιήστε το «Προτίμηση εξωτερικού πρόσθετου μεταδεδομένων» στις Ρυθμίσεις διάταξης ή επιβεβαιώστε ότι κάποια εγκατεστημένη πηγή υποστηρίζει αυτό το ID.</string>
+  <string name="error_state_prefix_no_supported_metadata">Καμία εγκατεστημένη πηγή δεν υποστηρίζει μεταδεδομένα για</string>
+  <string name="error_state_prefix_no_addon_for_id">Καμία εγκατεστημένη πηγή δεν μπόρεσε να παρέχει μεταδεδομένα για το ID=</string>
+  <string name="error_state_fix_no_supported_metadata">εγκαταστήστε ή ενημερώστε μια πηγή που υποστηρίζει αυτόν τον τύπο περιεχομένου και δοκιμάστε ξανά.</string>
+  <string name="error_state_prefix_tried_meta_addons">Δοκιμάστηκαν πηγές μεταδεδομένων:</string>
+  <string name="error_state_fix_tried_meta_addons">εγκαταστήστε μια πηγή που υποστηρίζει αυτό το ID ή επαναδιαμορφώστε/ενημερώστε την πηγή και δοκιμάστε ξανά.</string>
   <string name="error_state_issue_missing_metadata_for_id">δεν έχει μεταδεδομένα για αυτό το ID</string>
-  <string name="error_state_fix_missing_metadata_for_id">ανοίξτε αυτό το ID από διαφορετικό πρόσθετο, απενεργοποιήστε το «Προτίμηση εξωτερικού πρόσθετου μεταδεδομένων» ή ελέγξτε ότι το πρόσθετο υποστηρίζει αυτό το ID.</string>
+  <string name="error_state_fix_missing_metadata_for_id">ανοίξτε αυτό το ID από διαφορετική πηγή, απενεργοποιήστε το «Προτίμηση εξωτερικού πρόσθετου μεταδεδομένων» ή ελέγξτε ότι η πηγή υποστηρίζει αυτό το ID.</string>
   <string name="error_state_issue_addon_unreachable">δεν ήταν προσβάσιμο</string>
-  <string name="error_state_fix_addon_unreachable">ελέγξτε τη σύνδεσή σας στο διαδίκτυο, επιβεβαιώστε ότι το URL του πρόσθετου εξακολουθεί να λειτουργεί και δοκιμάστε ξανά.</string>
+  <string name="error_state_fix_addon_unreachable">ελέγξτε τη σύνδεσή σας στο διαδίκτυο, επιβεβαιώστε ότι το URL της πηγής εξακολουθεί να λειτουργεί και δοκιμάστε ξανά.</string>
   <string name="error_state_issue_addon_connection_failed">απέρριψε τη σύνδεση</string>
-  <string name="error_state_fix_addon_connection_failed">βεβαιωθείτε ότι ο διακομιστής του πρόσθετου είναι ενεργός και προσβάσιμος και δοκιμάστε ξανά.</string>
+  <string name="error_state_fix_addon_connection_failed">βεβαιωθείτε ότι ο διακομιστής της πηγής είναι ενεργός και προσβάσιμος και δοκιμάστε ξανά.</string>
   <string name="error_state_issue_addon_timeout">άργησε πολύ να απαντήσει</string>
-  <string name="error_state_fix_addon_timeout">δοκιμάστε ξανά σε λίγο ή δοκιμάστε διαφορετικό πρόσθετο αν συνεχίζεται.</string>
+  <string name="error_state_fix_addon_timeout">δοκιμάστε ξανά σε λίγο ή δοκιμάστε διαφορετική πηγή αν συνεχίζεται.</string>
   <string name="error_state_issue_addon_cleartext">χρησιμοποιεί μη ασφαλή σύνδεση HTTP που μπλόκαρε το Android</string>
-  <string name="error_state_fix_addon_cleartext">αλλάξτε το URL του πρόσθετου σε HTTPS ή ενημερώστε τη διαμόρφωση του πρόσθετου.</string>
-  <string name="error_state_fix_addon_generic">δοκιμάστε ξανά, ενημερώστε ή επανεγκαταστήστε το πρόσθετο ή δοκιμάστε διαφορετικό πρόσθετο.</string>
+  <string name="error_state_fix_addon_cleartext">αλλάξτε το URL της πηγής σε HTTPS ή ενημερώστε τη διαμόρφωση της πηγής.</string>
+  <string name="error_state_fix_addon_generic">δοκιμάστε ξανά, ενημερώστε ή επανεγκαταστήστε την πηγή ή δοκιμάστε διαφορετική πηγή.</string>
   <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
   <string name="error_meta_not_found">Δεν βρέθηκαν μεταδεδομένα</string>
-  <string name="error_meta_no_supported_addon">Κανένα εγκατεστημένο πρόσθετο δεν υποστηρίζει μεταδεδομένα για «%1$s».</string>
-  <string name="error_meta_no_addon_for_id">Κανένα εγκατεστημένο πρόσθετο δεν μπόρεσε να παρέχει μεταδεδομένα για αυτόν τον τίτλο.</string>
-  <string name="error_meta_tried_none">Δοκιμάστηκαν πρόσθετα μεταδεδομένων: %1$s. Κανένα δεν παρείχε μεταδεδομένα.</string>
-  <string name="error_meta_tried_generic">Δοκιμάστηκαν πρόσθετα μεταδεδομένων: %1$s. Δεν μπόρεσαν να φορτωθούν μεταδεδομένα.</string>
-  <string name="error_meta_tried_issues">Δοκιμάστηκαν πρόσθετα μεταδεδομένων: %1$s. Δεν μπόρεσαν να φορτωθούν μεταδεδομένα. Προβλήματα: %2$s.</string>
-  <string name="error_stream_no_supported_addon">Κανένα εγκατεστημένο πρόσθετο δεν υποστηρίζει ροές για «%1$s».</string>
+  <string name="error_meta_no_supported_addon">Καμία εγκατεστημένη πηγή δεν υποστηρίζει μεταδεδομένα για «%1$s».</string>
+  <string name="error_meta_no_addon_for_id">Καμία εγκατεστημένη πηγή δεν μπόρεσε να παρέχει μεταδεδομένα για αυτόν τον τίτλο.</string>
+  <string name="error_meta_tried_none">Δοκιμάστηκαν πηγές μεταδεδομένων: %1$s. Καμία δεν παρείχε μεταδεδομένα.</string>
+  <string name="error_meta_tried_generic">Δοκιμάστηκαν πηγές μεταδεδομένων: %1$s. Δεν μπόρεσαν να φορτωθούν μεταδεδομένα.</string>
+  <string name="error_meta_tried_issues">Δοκιμάστηκαν πηγές μεταδεδομένων: %1$s. Δεν μπόρεσαν να φορτωθούν μεταδεδομένα. Προβλήματα: %2$s.</string>
+  <string name="error_stream_no_supported_addon">Καμία εγκατεστημένη πηγή δεν υποστηρίζει ροές για «%1$s».</string>
   <string name="error_stream_tried_none">Δοκιμάστηκαν πρόσθετα ροών: %1$s. Κανένα δεν επέστρεψε ροές.</string>
   <string name="error_stream_tried_generic">Δοκιμάστηκαν πρόσθετα ροών: %1$s. Δεν μπόρεσαν να φορτωθούν ροές.</string>
   <string name="error_stream_tried_issues">Δοκιμάστηκαν πρόσθετα ροών: %1$s. Δεν μπόρεσαν να φορτωθούν ροές. Προβλήματα: %2$s.</string>
@@ -357,6 +357,7 @@
   <string name="appearance_font_and_language">Γραμματοσειρά και γλώσσα</string>
   <string name="appearance_font_and_language_subtitle">Επιλέξτε γραμματοσειρά και τοπική ρύθμιση που θα χρησιμοποιούνται στην εφαρμογή</string>
   <string name="cd_selected">Επιλεγμένο</string>
+  <string name="cd_selected_rank">Επιλεγμένο, επιλογή %1$d</string>
   <!-- AboutScreen -->
   <string name="about_title">Σχετικά</string>
   <string name="about_subtitle">Πληροφορίες εφαρμογής, ενημερώσεις και νομικοί σύνδεσμοι</string>
@@ -460,6 +461,10 @@
   <string name="action_cancel">Ακύρωση</string>
   <string name="action_apply">Εφαρμογή</string>
   <string name="sub_opacity">Αδιαφάνεια</string>
+  <string name="sub_color_preview_sample">Δειγμαστική γραμμή υπότιτλου</string>
+  <string name="cd_color_transparent">Διαφανές</string>
+  <string name="cd_color_swatch">Χρώμα %1$s</string>
+  <string name="cd_color_swatch_translucent">Χρώμα %1$s με %2$d%% αδιαφάνεια</string>
   <string name="action_none">Κανένα</string>
   <string name="action_back">Πίσω</string>
   <string name="action_close">Κλείσιμο</string>
@@ -781,6 +786,8 @@
   <string name="layout_custom_poster_title">Προσαρμοσμένη πηγή αφίσας</string>
   <string name="layout_custom_poster_description">Δώστε ένα μοτίβο URL αφίσας από εξωτερική υπηρεσία. Αν ένα σύμβολο θέσης δεν έχει τιμή για κάποιον τίτλο, χρησιμοποιείται η αρχική αφίσα.</string>
   <string name="layout_custom_poster_clear">Καθαρισμός</string>
+  <string name="layout_custom_poster_clear_confirm_title">Καθαρισμός προσαρμοσμένων αφισών;</string>
+  <string name="layout_custom_poster_clear_confirm_message">Αφαιρείται το μοτίβο URL της αφίσας και οι οθόνες στις οποίες εφαρμόζεται. Αυτό δεν μπορεί να αναιρεθεί.</string>
   <string name="layout_custom_poster_active">✓ Η προσαρμοσμένη πηγή αφίσας είναι ενεργή</string>
   <string name="layout_custom_poster_qr">Διαμόρφωση μέσω κινητού</string>
   <string name="custom_poster_qr_instruction">Σαρώστε τον κωδικό QR με το κινητό σας για να επικολλήσετε ένα μοτίβο URL αφίσας</string>
@@ -1183,6 +1190,8 @@
     <string name="player_queue_removed">Αφαιρέθηκε από την ουρά: %1$s</string>
     <string name="player_queue_undo">Αναίρεση</string>
   <string name="player_live_watched">ΖΩΝΤΑΝΑ  %1$s</string>
+  <string name="player_live_behind">%1$s πίσω από το ζωντανό</string>
+  <string name="player_live_at_edge">Ζωντανά</string>
   <string name="player_via">μέσω %1$s</string>
   <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
   <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1259,6 +1268,11 @@
   <string name="subtitle_dialog_title">Υπότιτλοι</string>
   <string name="subtitle_loading_addon">Φόρτωση υπότιτλων από πρόσθετα…</string>
   <string name="subtitle_no_addon">Δεν υπάρχουν υπότιτλοι από πρόσθετα</string>
+  <string name="subtitle_addon_load_failed">Δεν ήταν δυνατή η φόρτωση των υπότιτλων του πρόσθετου</string>
+  <string name="subtitle_addon_retry">Δοκιμάστε ξανά</string>
+  <string name="subtitle_addon_selection_failed">Δεν ήταν δυνατή η φόρτωση αυτού του υπότιτλου. Επιλέξτέ τον ξανά για να δοκιμάσετε πάλι.</string>
+  <string name="subtitle_all_languages">Όλες οι γλώσσες (%1$d)</string>
+  <string name="subtitle_style_locked_ass">Αυτός ο υπότιτλος έχει το δικό του στυλ. Ισχύει μόνο η Καθυστέρηση.</string>
   <string name="subtitle_reset_defaults">Επαναφορά προεπιλογών</string>
   <string name="subtitle_tab_languages">Γλώσσες</string>
   <string name="subtitle_tab_delay">Καθυστέρηση</string>
@@ -2109,6 +2123,7 @@
   <string name="playback_buffer_after_rebuffer">Buffer μετά από rebuffer</string>
   <string name="playback_buffer_after_rebuffer_sub">Πόσο περιεχόμενο να αποθηκεύεται μετά από διακοπή αναπαραγωγής λόγω buffering. Μεγαλύτερες τιμές μειώνουν τις επαναλαμβανόμενες διακοπές.</string>
   <string name="playback_buffer_back">Διάρκεια back buffer</string>
+  <string name="playback_buffer_back_disabled_by_cache">Ανενεργό ενώ η VOD cache δίσκου είναι ενεργή: η cache δίσκου διατηρεί ήδη αναπαραγμένο περιεχόμενο.</string>
   <string name="playback_buffer_back_sub">Πόσο ήδη αναπαραχθέν περιεχόμενο να παραμένει στη μνήμη. Επιτρέπει γρήγορη μετακίνηση προς τα πίσω χωρίς εκ νέου λήψη. Ορίστε 0 για απενεργοποίηση και εξοικονόμηση μνήμης.</string>
   <string name="playback_buffer_back_reserve">Δεσμεύει ~%1$dMB πάνω από το Target Buffer. Η αύξηση της μέγιστης διάρκειας buffer μειώνει αυτό το αποθεματικό χωρίς απώλεια χρόνου back-buffer.</string>
   <string name="playback_buffer_managed">Διαχειριζόμενο όριο μνήμης</string>
@@ -2208,6 +2223,9 @@
   <string name="settings_stream_addon_logo_description">Εμφάνιση λογότυπου και ονόματος πρόσθετου δίπλα στις πηγές ροών.</string>
   <string name="dv7_libdovi_mode_3_title">Λειτουργία 3 — Προφίλ 5 σε 8.1</string>
   <string name="playback_estimated_memory_usage">Εκτιμώμενη χρήση μνήμης: %1$s / %2$d MB</string>
+  <string name="playback_memory_status_safe">Εντός ορίου</string>
+  <string name="playback_memory_status_warning">Πάνω από το ασφαλές όριο</string>
+  <string name="playback_memory_status_danger">Πολύ υψηλό για αυτή τη συσκευή</string>
   <string name="dv7_libdovi_mode_0_title">Λειτουργία 0 — Αντιγραφή (χωρίς μετατροπή)</string>
   <string name="settings_stream_badge_position_dialog_title">Θέση διακριτικού</string>
   <string name="diag_no_data">Δεν υπάρχουν ακόμα δεδομένα αναπαραγωγής. Αναπαράγετε μια ροή και επιστρέψτε εδώ για να δείτε τις λεπτομέρειες απόφασης DV για αυτήν την αναπαραγωγή.</string>
@@ -2265,6 +2283,11 @@
   <string name="video_strip_hdr10plus_sub">Αφαίρεση δυναμικών μεταδεδομένων HDR10+ από τις ροές. Όταν είναι ενεργή και η μετατροπή σε DV8.1, η αφαίρεση εκτελείται μετά τη μετατροπή.</string>
   <string name="diag_label_result">Αποτέλεσμα</string>
   <string name="playback_net_fetch_performance_mode_not_supported">Αυτή η λειτουργία δεν υποστηρίζεται από τη συσκευή σας.</string>
+  <string name="playback_net_fetch_performance_mode_confirm_on">Ενεργοποίηση της εγγενής μνήμης ExoPlayer;</string>
+  <string name="playback_net_fetch_performance_mode_confirm_off">Απενεργοποίηση της εγγενούς μνήμης ExoPlayer;</string>
+  <string name="playback_net_fetch_performance_mode_confirm_message">Οι ρυθμίσεις buffer και δικτύου αντικαθίστανται με τις προεπιλογές αυτής της λειτουργίας. Αυτό δεν μπορεί να αναιρεθεί.</string>
+  <string name="playback_net_fetch_performance_mode_confirm_on_action">Ενεργοποίηση</string>
+  <string name="playback_net_fetch_performance_mode_confirm_off_action">Απενεργοποίηση</string>
   <string name="stream_test_server_label">Διακομιστής: %1$s</string>
   <string name="dv7_libdovi_mode_caption">Λειτουργία μετατροπής (αυτόματα επιλεγμένη, μην την αλλάξετε εκτός αν σας υποδειχθεί). Επιλέξτε μία για να την επιβάλετε· το Κανένα χρησιμοποιεί την αυτόματη. Ενεργή μόνο όταν ο Χειρισμός DV7 είναι «Μετατροπή σε DV8.1».</string>
   <string name="diag_label_host">Κεντρικός υπολογιστής</string>
@@ -2290,6 +2313,7 @@
   <string name="appearance_app_icon_picker_title">Επιλογή εικονιδίου εφαρμογής &amp; Banner</string>
   <string name="appearance_app_icon_picker_subtitle">Κάθε στυλ περιλαμβάνει αντίστοιχο τετράγωνο εικονίδιο και banner TV</string>
   <string name="appearance_app_icon_confirmation_title">Αλλαγή εικονιδίου εφαρμογής;</string>
+  <string name="appearance_app_icon_restart_message">Η αλλαγή σε %1$s επανεκκινεί το Fetch. Ο banner στην TV ίσως χρειαστεί επανεκκίνηση της συσκευής για να ενημερωθεί.</string>
   <string name="appearance_app_icon_change_failed">Δεν ήταν δυνατή η αλλαγή του εικονιδίου και του banner. Δοκιμάστε ξανά.</string>
   <string name="appearance_app_icon_original">Αρχικό</string>
   <string name="appearance_app_icon_arctic_blue">Αρκτικό μπλε</string>
@@ -2345,6 +2369,7 @@
     <string name="prefer_next_time_language">Ήχος %1$s</string>
     <string name="prefer_next_time_size">Αρχεία έως %1$d GB</string>
     <string name="prefer_next_time_not_now">Όχι τώρα</string>
+    <string name="prefer_next_time_hint">Πατήστε Πάνω για να επιλέξετε</string>
     <string name="prefer_next_time_saved">Η καλύτερη αντιστοίχιση θα προτιμά: %1$s</string>
     <string name="best_match_excluded">Δεν αναπαράγεται αυτόματα: %1$s</string>
     <string name="stream_hold_for_options">Κρατήστε πατημένο το OK για τις επιλογές Καλύτερης αντιστοίχισης</string>
@@ -2495,6 +2520,10 @@
     <string name="ranking_drop_undecodable">Παράλειψη ροών που δεν μπορεί να αποκωδικοποιήσει αυτή η συσκευή</string>
     <string name="ranking_drop_undecodable_sub">Βάσει των αποκωδικοποιητών, των μορφών HDR και της ανάλυσης που αναφέρει αυτή η συσκευή</string>
     <string name="ranking_any">Οποιαδήποτε</string>
+    <string name="ranking_preferred_codec_sub">Η πρώτη επιλογή έχει την υψηλότερη προτεραιότητα</string>
+    <string name="ranking_conflict_quality">Η προτιμώμενη ποιότητα είναι πάνω από τη μέγιστη ποιότητα, οπότε δεν επιτυγχάνεται ποτέ.</string>
+    <string name="ranking_conflict_size">Το ελάχιστο μέγεθος αρχείου είναι πάνω από το μέγιστο μέγεθος, οπότε κανένα αρχείο δεν ταιριάζει.</string>
+    <string name="ranking_conflict_preferred_size">Το προτιμώμενο μέγεθος αρχείου είναι πάνω από το μέγιστο μέγεθος.</string>
     <string name="ranking_no_limit">Χωρίς όριο</string>
     <string name="ranking_size_gb">%1$d GB</string>
     <string name="ranking_min_size">Ελάχιστο μέγεθος αρχείου</string>

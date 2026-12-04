@@ -102,32 +102,32 @@
     <string name="error_state_generic_issue">Er is iets misgegaan.</string>
     <string name="error_state_possible_fix">Mogelijke oplossing: %1$s</string>
     <string name="error_state_fix_retry_soon">probeer het zo meteen opnieuw.</string>
-    <string name="error_state_issue_no_metadata_any_addon">De details van dit id konden niet worden geladen omdat geen enkele geïnstalleerde add-on metadata heeft geretourneerd.</string>
-    <string name="error_state_fix_no_metadata_any_addon">probeer een andere add-on, schakel \"Externe meta-add-on verkiezen\" uit bij de indelingsinstellingen, of controleer of een geïnstalleerde add-on dit id ondersteunt.</string>
-    <string name="error_state_prefix_no_supported_metadata">Geen enkele geïnstalleerde add-on ondersteunt metadata voor </string>
-    <string name="error_state_prefix_no_addon_for_id">Geen enkele geïnstalleerde add-on kon metadata leveren voor id=</string>
-    <string name="error_state_fix_no_supported_metadata">installeer of werk een add-on bij die dit inhoudstype ondersteunt en probeer het opnieuw.</string>
-    <string name="error_state_prefix_tried_meta_addons">Geprobeerde meta-add-ons:</string>
-    <string name="error_state_fix_tried_meta_addons">installeer een add-on die dit id ondersteunt, of configureer/werk de add-on bij en probeer het opnieuw.</string>
+    <string name="error_state_issue_no_metadata_any_addon">De details van dit id konden niet worden geladen omdat geen enkele geïnstalleerde bron metadata heeft geretourneerd.</string>
+    <string name="error_state_fix_no_metadata_any_addon">probeer een andere bron, schakel \"Externe meta-add-on verkiezen\" uit bij de indelingsinstellingen, of controleer of een geïnstalleerde bron dit id ondersteunt.</string>
+    <string name="error_state_prefix_no_supported_metadata">Geen enkele geïnstalleerde bron ondersteunt metadata voor </string>
+    <string name="error_state_prefix_no_addon_for_id">Geen enkele geïnstalleerde bron kon metadata leveren voor id=</string>
+    <string name="error_state_fix_no_supported_metadata">installeer of werk een bron bij die dit inhoudstype ondersteunt en probeer het opnieuw.</string>
+    <string name="error_state_prefix_tried_meta_addons">Geprobeerde metabronnen:</string>
+    <string name="error_state_fix_tried_meta_addons">installeer een bron die dit id ondersteunt, of configureer/werk de bron bij en probeer het opnieuw.</string>
     <string name="error_state_issue_missing_metadata_for_id">heeft geen metadata voor dit id</string>
-    <string name="error_state_fix_missing_metadata_for_id">open dit id via een andere add-on, schakel \"Externe meta-add-on verkiezen\" uit, of controleer of de add-on dit id ondersteunt.</string>
+    <string name="error_state_fix_missing_metadata_for_id">open dit id via een andere bron, schakel \"Externe meta-add-on verkiezen\" uit, of controleer of de bron dit id ondersteunt.</string>
     <string name="error_state_issue_addon_unreachable">kon niet worden bereikt</string>
-    <string name="error_state_fix_addon_unreachable">controleer je internetverbinding, ga na of de add-on-URL nog werkt en probeer het opnieuw.</string>
+    <string name="error_state_fix_addon_unreachable">controleer je internetverbinding, ga na of de bron-URL nog werkt en probeer het opnieuw.</string>
     <string name="error_state_issue_addon_connection_failed">heeft de verbinding geweigerd</string>
-    <string name="error_state_fix_addon_connection_failed">zorg dat de add-onserver online en bereikbaar is en probeer het opnieuw.</string>
+    <string name="error_state_fix_addon_connection_failed">zorg dat de bronserver online en bereikbaar is en probeer het opnieuw.</string>
     <string name="error_state_issue_addon_timeout">deed er te lang over om te reageren</string>
-    <string name="error_state_fix_addon_timeout">probeer het zo meteen opnieuw, of gebruik een andere add-on als dit blijft gebeuren.</string>
+    <string name="error_state_fix_addon_timeout">probeer het zo meteen opnieuw, of gebruik een andere bron als dit blijft gebeuren.</string>
     <string name="error_state_issue_addon_cleartext">gebruikt een onbeveiligde HTTP-verbinding die door Android is geblokkeerd</string>
-    <string name="error_state_fix_addon_cleartext">wijzig de add-on-URL naar HTTPS of werk de add-onconfiguratie bij.</string>
-    <string name="error_state_fix_addon_generic">probeer het opnieuw, werk de add-on bij of installeer hem opnieuw, of probeer een andere add-on.</string>
+    <string name="error_state_fix_addon_cleartext">wijzig de bron-URL naar HTTPS of werk de bronconfiguratie bij.</string>
+    <string name="error_state_fix_addon_generic">probeer het opnieuw, werk de bron bij of installeer hem opnieuw, of probeer een andere bron.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Metadata niet gevonden</string>
-    <string name="error_meta_no_supported_addon">Geen enkele geïnstalleerde add-on ondersteunt metadata voor \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Geen enkele geïnstalleerde add-on kon metadata leveren voor deze titel.</string>
-    <string name="error_meta_tried_none">Geprobeerde meta-add-ons: %1$s. Geen enkele leverde metadata.</string>
-    <string name="error_meta_tried_generic">Geprobeerde meta-add-ons: %1$s. Metadata kon niet worden geladen.</string>
-    <string name="error_meta_tried_issues">Geprobeerde meta-add-ons: %1$s. Metadata kon niet worden geladen. Problemen: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Geen enkele geïnstalleerde add-on ondersteunt streams voor \"%1$s\".</string>
+    <string name="error_meta_no_supported_addon">Geen enkele geïnstalleerde bron ondersteunt metadata voor \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Geen enkele geïnstalleerde bron kon metadata leveren voor deze titel.</string>
+    <string name="error_meta_tried_none">Geprobeerde metabronnen: %1$s. Geen enkele leverde metadata.</string>
+    <string name="error_meta_tried_generic">Geprobeerde metabronnen: %1$s. Metadata kon niet worden geladen.</string>
+    <string name="error_meta_tried_issues">Geprobeerde metabronnen: %1$s. Metadata kon niet worden geladen. Problemen: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Geen enkele geïnstalleerde bron ondersteunt streams voor \"%1$s\".</string>
     <string name="error_stream_tried_none">Geprobeerde stream-add-ons: %1$s. Geen enkele leverde streams.</string>
     <string name="error_stream_tried_generic">Geprobeerde stream-add-ons: %1$s. Streams konden niet worden geladen.</string>
     <string name="error_stream_tried_issues">Geprobeerde stream-add-ons: %1$s. Streams konden niet worden geladen. Problemen: %2$s.</string>
@@ -342,6 +342,7 @@
     <string name="appearance_app_icon_picker_title">Kies app-icoon &amp; banner</string>
     <string name="appearance_app_icon_picker_subtitle">Elke stijl bevat een bijpassend vierkant icoon en tv-banner</string>
     <string name="appearance_app_icon_confirmation_title">App-icoon wijzigen?</string>
+    <string name="appearance_app_icon_restart_message">Wisselen naar %1$s herstart Fetch. De tv-banner heeft mogelijk een herstart van het apparaat nodig voordat hij wordt bijgewerkt.</string>
     <string name="appearance_app_icon_change_failed">Het icoon en de banner konden niet worden gewijzigd. Probeer het opnieuw.</string>
     <string name="appearance_app_icon_original">Origineel</string>
     <string name="appearance_app_icon_arctic_blue">Arctisch blauw</string>
@@ -352,6 +353,7 @@
     <string name="appearance_font_and_language">Lettertype en taal</string>
     <string name="appearance_font_and_language_subtitle">Kies het lettertype en de taal die in de hele app worden gebruikt</string>
     <string name="cd_selected">Geselecteerd</string>
+    <string name="cd_selected_rank">Geselecteerd, keuze %1$d</string>
 
     <string name="about_title">Over</string>
     <string name="about_subtitle">App-informatie, updates en juridische links</string>
@@ -485,6 +487,10 @@
     <string name="action_cancel">Annuleren</string>
     <string name="action_apply">Toepassen</string>
     <string name="sub_opacity">Dekking</string>
+    <string name="sub_color_preview_sample">Voorbeeldregel voor ondertitel</string>
+    <string name="cd_color_transparent">Transparant</string>
+    <string name="cd_color_swatch">Kleur %1$s</string>
+    <string name="cd_color_swatch_translucent">Kleur %1$s met %2$d%% dekking</string>
     <string name="action_none">Geen</string>
     <string name="action_back">Terug</string>
     <string name="action_close">Sluiten</string>
@@ -787,6 +793,8 @@
     <string name="layout_card_radius">Hoekradius</string>
     <string name="layout_reset_default">Herstellen naar standaard</string>
     <string name="layout_custom">Aangepast</string>
+    <string name="layout_custom_poster_clear_confirm_title">Aangepaste posters wissen?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Het URL-patroon van de poster en de schermen waarop het van toepassing is, worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
 
 
     <string name="mdblist_title">MDBList-beoordelingen</string>
@@ -1115,6 +1123,8 @@
     <string name="player_queue_removed">%1$s uit de wachtrij verwijderd</string>
     <string name="player_queue_undo">Ongedaan maken</string>
     <string name="player_live_watched">LIVE  %1$s</string>
+    <string name="player_live_behind">%1$s achter live</string>
+    <string name="player_live_at_edge">Live</string>
     <string name="player_via">via %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d A%2$d</string>
@@ -1192,6 +1202,11 @@
     <string name="subtitle_dialog_title">Ondertiteling</string>
     <string name="subtitle_loading_addon">Ondertitels laden van add-ons\u2026</string>
     <string name="subtitle_no_addon">Geen ondertitels van add-ons beschikbaar</string>
+    <string name="subtitle_addon_load_failed">Ondertitels van de add-on konden niet worden geladen</string>
+    <string name="subtitle_addon_retry">Opnieuw proberen</string>
+    <string name="subtitle_addon_selection_failed">Die ondertitel kon niet worden geladen. Kies hem opnieuw om het nog eens te proberen.</string>
+    <string name="subtitle_all_languages">Alle talen (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Deze ondertitel heeft een eigen stijl. Alleen de vertraging wordt toegepast.</string>
     <string name="subtitle_reset_defaults">Standaardwaarden herstellen</string>
     <string name="subtitle_tab_languages">Talen</string>
     <string name="subtitle_tab_delay">Vertraging</string>
@@ -2096,6 +2111,11 @@
     <string name="playback_net_fetch_performance_mode">Native geheugen van ExoPlayer</string>
     <string name="playback_net_fetch_performance_mode_sub">Schakel de native off-heap-allocator en scrub-optimalisaties in.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Deze functie wordt niet ondersteund door je apparaat.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Native geheugen van ExoPlayer inschakelen?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Native geheugen van ExoPlayer uitschakelen?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Je buffer- en netwerkinstellingen worden vervangen door de standaardwaarden van deze modus. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Inschakelen</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Uitschakelen</string>
     <string name="playback_buffer_custom">Aangepaste afspeelbuffers</string>
     <string name="playback_buffer_custom_sub">Overschrijf de standaardbuffering van Media3 met de onderstaande waarden. Wanneer dit uitstaat, gebruikt de speler de standaardbufferduur en -doelgrootte van Media3.</string>
     <string name="playback_buffer_header">Buffer</string>
@@ -2110,6 +2130,7 @@
     <string name="playback_buffer_after_rebuffer">Buffer na herbufferen</string>
     <string name="playback_buffer_after_rebuffer_sub">Hoeveel inhoud er wordt gebufferd nadat het afspelen door buffering is gestopt. Hogere waarden verminderen herhaalde bufferonderbrekingen.</string>
     <string name="playback_buffer_back">Duur van terugbuffer</string>
+    <string name="playback_buffer_back_disabled_by_cache">Uit zolang de VOD-schijfcache aan staat: de schijfcache bewaart al afgespeelde inhoud.</string>
     <string name="playback_buffer_back_sub">Hoeveel al afgespeelde inhoud in het geheugen wordt bewaard. Maakt snel terugspoelen mogelijk zonder opnieuw te downloaden. Zet op 0 om dit uit te schakelen en geheugen te besparen.</string>
     <string name="playback_buffer_back_reserve">Reserveert ongeveer %1$d MB bovenop de doelbuffer. Door de maximale bufferduur te verhogen wordt dit kleiner zonder terugbuffertijd te verliezen.</string>
     <string name="playback_buffer_managed">Beheerd geheugenbudget</string>
@@ -2193,6 +2214,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Geschat geheugengebruik: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">Binnen het budget</string>
+    <string name="playback_memory_status_warning">Boven de veilige limiet</string>
+    <string name="playback_memory_status_danger">Te hoog voor dit apparaat</string>
     <string name="profile_default_name">Profiel %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB-collectie %1$d</string>
@@ -2380,10 +2404,15 @@
     <string name="prefer_next_time_group">Groep %1$s</string>
     <string name="prefer_next_time_language">%1$s audio</string>
     <string name="prefer_next_time_not_now">Niet nu</string>
+    <string name="prefer_next_time_hint">Druk op Omhoog om te kiezen</string>
     <string name="prefer_next_time_saved">Beste match geeft voortaan voorkeur aan: %1$s</string>
     <string name="prefer_next_time_size">Bestanden tot %1$d GB</string>
     <string name="prefer_next_time_title">Volgende keer hier de voorkeur aan geven?</string>
     <string name="ranking_any">Alle</string>
+    <string name="ranking_preferred_codec_sub">De eerste keuze heeft de hoogste prioriteit</string>
+    <string name="ranking_conflict_quality">De voorkeurskwaliteit ligt boven de maximale kwaliteit en wordt dus nooit bereikt.</string>
+    <string name="ranking_conflict_size">De minimale bestandsgrootte ligt boven de maximale grootte, dus geen enkel bestand past.</string>
+    <string name="ranking_conflict_preferred_size">De voorkeursbestandsgrootte ligt boven de maximale grootte.</string>
     <string name="ranking_drop_undecodable">Streams overslaan die dit apparaat niet kan decoderen</string>
     <string name="ranking_drop_undecodable_sub">Op basis van de decoders, HDR-formaten en resolutie die dit apparaat meldt</string>
     <string name="ranking_excluded_audio">Audioformaten overslaan</string>

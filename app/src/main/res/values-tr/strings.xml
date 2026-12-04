@@ -105,32 +105,32 @@
     <string name="error_state_generic_issue">Bir sorun oluştu.</string>
     <string name="error_state_possible_fix">Olası çözüm: %1$s</string>
     <string name="error_state_fix_retry_soon">biraz bekleyip tekrar deneyin.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Yüklü eklentilerin hiçbiri bilgi döndürmediği için bu içeriğin detaylarını yükleyemedik.</string>
-    <string name="error_state_fix_no_metadata_any_addon">başka eklenti deneyin, Düzen menüsünden \"Harici meta eklentisini tercih et\" ayarını kapatın veya yüklü eklentinizden birinin bu içeriği desteklediğinden emin olun.</string>
-    <string name="error_state_prefix_no_supported_metadata">Bunun için detayları destekleyen kurulu bir eklenti yok: </string>
-    <string name="error_state_prefix_no_addon_for_id">Şu kimlik için bilgi sağlayabilen bir eklenti bulunamadı: id=</string>
-    <string name="error_state_fix_no_supported_metadata">bu içerik türünü destekleyen bir eklenti yükleyin veya güncelleyip tekrar deneyin.</string>
-    <string name="error_state_prefix_tried_meta_addons">Denenen bilgi eklentileri:</string>
-    <string name="error_state_fix_tried_meta_addons">bu içeriği destekleyen bir eklenti yükleyin ya da eklentinizi yeniden ayarlayıp/güncelleyip tekrar deneyin.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Yüklü kaynakların hiçbiri bilgi döndürmediği için bu içeriğin detaylarını yükleyemedik.</string>
+    <string name="error_state_fix_no_metadata_any_addon">başka kaynak deneyin, Düzen menüsünden \"Harici meta eklentisini tercih et\" ayarını kapatın veya yüklü kaynaklarınızdan birinin bu içeriği desteklediğinden emin olun.</string>
+    <string name="error_state_prefix_no_supported_metadata">Bunun için detayları destekleyen kurulu bir kaynak yok: </string>
+    <string name="error_state_prefix_no_addon_for_id">Şu kimlik için bilgi sağlayabilen bir kaynak bulunamadı: id=</string>
+    <string name="error_state_fix_no_supported_metadata">bu içerik türünü destekleyen bir kaynak yükleyin veya güncelleyip tekrar deneyin.</string>
+    <string name="error_state_prefix_tried_meta_addons">Denenen bilgi kaynakları:</string>
+    <string name="error_state_fix_tried_meta_addons">bu içeriği destekleyen bir kaynak yükleyin ya da kaynağınızı yeniden ayarlayıp/güncelleyip tekrar deneyin.</string>
     <string name="error_state_issue_missing_metadata_for_id">bu içerikle ilgili bilgi bulamadı</string>
-    <string name="error_state_fix_missing_metadata_for_id">bunu başka bir eklentiden açmayı deneyin, \"Harici meta eklentisini tercih et\" seçeneğini kapatın veya eklentinin bu içeriği destekleyip desteklemediğini kontrol edin.</string>
+    <string name="error_state_fix_missing_metadata_for_id">bunu başka bir kaynaktan açmayı deneyin, \"Harici meta eklentisini tercih et\" seçeneğini kapatın veya kaynağın bu içeriği destekleyip desteklemediğini kontrol edin.</string>
     <string name="error_state_issue_addon_unreachable">sunucusuna ulaşılamadı</string>
-    <string name="error_state_fix_addon_unreachable">internet bağlantınızı kontrol edin, eklenti linkinin hala çalıştığından emin olup tekrar deneyin.</string>
+    <string name="error_state_fix_addon_unreachable">internet bağlantınızı kontrol edin, kaynak linkinin hala çalıştığından emin olup tekrar deneyin.</string>
     <string name="error_state_issue_addon_connection_failed">bağlantıyı reddetti</string>
-    <string name="error_state_fix_addon_connection_failed">eklenti sunucusunun açık ve ulaşılabilir olduğundan emin olun, sonra tekrar deneyin.</string>
+    <string name="error_state_fix_addon_connection_failed">kaynak sunucusunun açık ve ulaşılabilir olduğundan emin olun, sonra tekrar deneyin.</string>
     <string name="error_state_issue_addon_timeout">yanıt vermesi çok uzun sürdü</string>
-    <string name="error_state_fix_addon_timeout">biraz bekleyip tekrar deneyin veya bu durum sürekli yaşanıyorsa farklı bir eklenti kullanın.</string>
+    <string name="error_state_fix_addon_timeout">biraz bekleyip tekrar deneyin veya bu durum sürekli yaşanıyorsa farklı bir kaynak kullanın.</string>
     <string name="error_state_issue_addon_cleartext">Android\'in engellediği güvenli olmayan bir HTTP bağlantısı kullanıyor</string>
-    <string name="error_state_fix_addon_cleartext">eklentinin linkini HTTPS olarak değiştirin veya eklenti ayarlarını güncelleyin.</string>
-    <string name="error_state_fix_addon_generic">tekrar deneyin, eklentiyi güncelleyin/yeniden yükleyin veya başka bir eklenti kullanın.</string>
+    <string name="error_state_fix_addon_cleartext">kaynağın linkini HTTPS olarak değiştirin veya kaynak ayarlarını güncelleyin.</string>
+    <string name="error_state_fix_addon_generic">tekrar deneyin, kaynağı güncelleyin/yeniden yükleyin veya başka bir kaynak kullanın.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">İçerik bilgisi bulunamadı</string>
-    <string name="error_meta_no_supported_addon">\"%1$s\" hakkında bilgi verecek yüklü bir eklenti yok.</string>
-    <string name="error_meta_no_addon_for_id">Bu içerik için detayları sağlayabilen bir eklenti bulunamadı.</string>
-    <string name="error_meta_tried_none">Şu eklentiler denendi: %1$s. Hiçbiri bu içerik için bilgi sağlamadı.</string>
-    <string name="error_meta_tried_generic">Şu eklentiler denendi: %1$s. Bu içerik için gerekli bilgiler yüklenemedi.</string>
-    <string name="error_meta_tried_issues">Şu eklentiler denendi: %1$s. Bu içerik için gerekli bilgiler yüklenemedi. Karşılaşılan sorunlar: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Yüklü eklentilerin hiçbiri \"%1$s\" için yayın desteği sunmuyor.</string>
+    <string name="error_meta_no_supported_addon">\"%1$s\" hakkında bilgi verecek yüklü bir kaynak yok.</string>
+    <string name="error_meta_no_addon_for_id">Bu içerik için detayları sağlayabilen bir kaynak bulunamadı.</string>
+    <string name="error_meta_tried_none">Şu kaynaklar denendi: %1$s. Hiçbiri bu içerik için bilgi sağlamadı.</string>
+    <string name="error_meta_tried_generic">Şu kaynaklar denendi: %1$s. Bu içerik için gerekli bilgiler yüklenemedi.</string>
+    <string name="error_meta_tried_issues">Şu kaynaklar denendi: %1$s. Bu içerik için gerekli bilgiler yüklenemedi. Karşılaşılan sorunlar: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Yüklü kaynakların hiçbiri \"%1$s\" için yayın desteği sunmuyor.</string>
     <string name="error_stream_tried_none">Şu eklentiler denendi: %1$s. Hiçbiri yayın döndürmedi.</string>
     <string name="error_stream_tried_generic">Şu eklentiler denendi: %1$s. Yayınlar yüklenemedi.</string>
     <string name="error_stream_tried_issues">Şu eklentiler denendi: %1$s. Yayınlar yüklenemedi. Sorunlar: %2$s.</string>
@@ -374,6 +374,7 @@
     <string name="appearance_app_icon_picker_title">Uygulama Simgesi ve Afiş Seçin</string>
     <string name="appearance_app_icon_picker_subtitle">Her stil, uyumlu bir kare simge ve TV afişi içerir</string>
     <string name="appearance_app_icon_confirmation_title">Uygulama Simgesi Değiştirilsin mi?</string>
+    <string name="appearance_app_icon_restart_message">%1$s olarak değiştirmek Fetch’i yeniden başlatır. TV afişi, güncellenmeden önce cihazın yeniden başlatılmasını gerektirebilir.</string>
     <string name="appearance_app_icon_change_failed">Simge ve afiş değiştirilemedi. Lütfen tekrar deneyin.</string>
     <string name="appearance_app_icon_original">Orijinal</string>
     <string name="appearance_app_icon_arctic_blue">Kutup Mavisi</string>
@@ -384,6 +385,7 @@
     <string name="appearance_font_and_language">Yazı Tipi ve Dil</string>
     <string name="appearance_font_and_language_subtitle">Uygulama dilini ve arayüz yazı tipini özelleştirin</string>
     <string name="cd_selected">Seçili</string>
+    <string name="cd_selected_rank">Seçildi, seçenek %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">Hakkında</string>
@@ -525,6 +527,10 @@
     <string name="action_cancel">İptal</string>
     <string name="action_apply">Uygula</string>
     <string name="sub_opacity">Altyazı Opaklığı</string>
+    <string name="sub_color_preview_sample">Örnek altyazı satırı</string>
+    <string name="cd_color_transparent">Şeffaf</string>
+    <string name="cd_color_swatch">Renk %1$s</string>
+    <string name="cd_color_swatch_translucent">Renk %1$s, %%%2$d opaklık</string>
     <string name="action_none">Hiçbiri</string>
     <string name="action_back">Geri</string>
     <string name="action_close">Kapat</string>
@@ -892,6 +898,8 @@
     <string name="layout_custom_poster_title">Özel Poster Kaynağı</string>
     <string name="layout_custom_poster_description">Harici bir servisten poster URL şablonu girin. Belirli bir başlık için yer tutucu değeri yoksa orijinal poster kullanılır.</string>
     <string name="layout_custom_poster_clear">Temizle</string>
+    <string name="layout_custom_poster_clear_confirm_title">Özel afişleri temizle?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Afişin URL deseni ve geçerli olduğu ekranlar kaldırılır. Bu işlem geri alınamaz.</string>
     <string name="layout_custom_poster_active">✓ Özel poster kaynağı etkin</string>
     <string name="layout_custom_poster_qr">Telefon ile Yapılandır</string>
     <string name="custom_poster_qr_instruction">Telefonunuzla QR kodu tarayarak bir poster URL şablonu yapıştırın</string>
@@ -1277,6 +1285,8 @@
     <string name="player_queue_removed">%1$s sıradan kaldırıldı</string>
     <string name="player_queue_undo">Geri al</string>
     <string name="player_live_watched">CANLI  %1$s</string>
+    <string name="player_live_behind">Canlı yayının %1$s gerisinde</string>
+    <string name="player_live_at_edge">Canlı</string>
     <string name="player_via">Sağlayıcı: %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d B%2$d</string>
@@ -1358,6 +1368,11 @@
     <string name="subtitle_dialog_title">Altyazılar</string>
     <string name="subtitle_loading_addon">Altyazılar eklentilerden yükleniyor\u2026</string>
     <string name="subtitle_no_addon">Eklentiler aracılığıyla altyazı bulunamadı</string>
+    <string name="subtitle_addon_load_failed">Eklentinin altyazıları yüklenemedi</string>
+    <string name="subtitle_addon_retry">Tekrar Dene</string>
+    <string name="subtitle_addon_selection_failed">Bu altyazı yüklenemedi. Tekrar denemek için yeniden seçin.</string>
+    <string name="subtitle_all_languages">Tüm diller (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Bu altyazının kendi stili var. Yalnızca Gecikme uygulanır.</string>
     <string name="subtitle_reset_defaults">Varsayılanlara Sıfırla</string>
     <string name="subtitle_tab_languages">Diller</string>
     <string name="subtitle_tab_delay">Gecikme</string>
@@ -1679,6 +1694,11 @@
     <string name="playback_net_fetch_performance_mode">ExoPlayer Native Memory</string>
     <string name="playback_net_fetch_performance_mode_sub">Yerel (off-heap) bellek ayırıcıyı ve oynatma/sarma optimizasyonlarını etkinleştirir.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Bu özellik cihazınız tarafından desteklenmiyor.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">ExoPlayer Native Memory açılsın mı?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">ExoPlayer Native Memory kapatılsın mı?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Arabellek ve ağ ayarlarınız bu modun varsayılan değerleriyle değiştirilir. Bu işlem geri alınamaz.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Aç</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Kapat</string>
     <string name="playback_buffer_custom">Özel Oynatma Arabellekleri</string>
     <string name="playback_buffer_custom_sub">Media3\'ün varsayılan arabelleğini aşağıdaki değerlerle geçersiz kılın. Kapalıyken oynatıcı standart Media3 arabellek sürelerini ve hedef boyutunu kullanır.</string>
     <string name="playback_buffer_header">Arabellek</string>
@@ -1693,6 +1713,7 @@
     <string name="playback_buffer_after_rebuffer">Yeniden Yükleme Sonrası Arabellek</string>
     <string name="playback_buffer_after_rebuffer_sub">Ara bellek tükendiği için oynatma durakladıktan sonra ne kadar içeriğin yükleneceği. Yüksek değerler üst üste takılmaları azaltır.</string>
     <string name="playback_buffer_back">Geriye Dönük Arabellek Süresi</string>
+    <string name="playback_buffer_back_disabled_by_cache">VOD Disk Önbelleği açıkken kapalıdır: disk önbelleği zaten oynatılan içeriği tutar.</string>
     <string name="playback_buffer_back_sub">Oynatılan içeriğin ne kadarının bellekte tutulacağı. Yeniden indirmeden hızlıca geri sarmayı sağlar. Bellek tasarrufu için 0 yapıp kapatabilirsiniz.</string>
     <string name="playback_buffer_back_reserve">Hedef Arabelleğin üzerinde ~%1$d MB yer ayırır. Maksimum Arabellek Süresini artırmak, geriye dönük arabellek süresini kaybetmeden bunu küçültür.</string>
     <string name="playback_buffer_managed">Yönetilen Bellek Bütçesi</string>
@@ -1776,6 +1797,9 @@
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
     <string name="playback_estimated_memory_usage">Tahmini bellek kullanımı: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">Sınır içinde</string>
+    <string name="playback_memory_status_warning">Güvenli sınırın üzerinde</string>
+    <string name="playback_memory_status_danger">Bu cihaz için çok yüksek</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB Koleksiyonu %1$d</string>
@@ -2600,10 +2624,15 @@
     <string name="prefer_next_time_group">%1$s grubu</string>
     <string name="prefer_next_time_language">%1$s ses</string>
     <string name="prefer_next_time_not_now">Şimdi değil</string>
+    <string name="prefer_next_time_hint">Seçmek için Yukarı tuşuna basın</string>
     <string name="prefer_next_time_saved">En iyi eşleşme bunu tercih edecek: %1$s</string>
     <string name="prefer_next_time_size">%1$d GB\'a kadar dosyalar</string>
     <string name="prefer_next_time_title">Bir dahaki sefere bunu tercih et?</string>
     <string name="ranking_any">Tümü</string>
+    <string name="ranking_preferred_codec_sub">İlk seçenek en yüksek önceliğe sahip</string>
+    <string name="ranking_conflict_quality">Tercih edilen kalite maksimum kaliteden yüksek, bu nedenle hiçbir zaman ulaşılmaz.</string>
+    <string name="ranking_conflict_size">Minimum dosya boyutu maksimum boyuttan büyük, bu nedenle hiçbir dosya eşleşmiyor.</string>
+    <string name="ranking_conflict_preferred_size">Tercih edilen dosya boyutu maksimum boyuttan büyük.</string>
     <string name="ranking_drop_undecodable">Bu cihazın çözemediği yayınları atla</string>
     <string name="ranking_drop_undecodable_sub">Bu cihazın bildirdiği kod çözücülere, HDR biçimlerine ve çözünürlüğe göre</string>
     <string name="ranking_excluded_audio">Atlanacak ses biçimleri</string>

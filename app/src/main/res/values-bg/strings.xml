@@ -102,32 +102,32 @@
     <string name="error_state_generic_issue">Нещо се обърка.</string>
     <string name="error_state_possible_fix">Възможно решение: %1$s</string>
     <string name="error_state_fix_retry_soon">опитайте отново след малко.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Този ID не може да зареди детайли, защото нито една от инсталираните добавки не върна метаданни.</string>
-    <string name="error_state_fix_no_metadata_any_addon">опитайте друга добавка, изключете „Предпочитай външна мета добавка“ в настройките на оформлението или проверете дали инсталирана добавка поддържа този ID.</string>
-    <string name="error_state_prefix_no_supported_metadata">Няма инсталирана добавка, която да поддържа метаданни за </string>
-    <string name="error_state_prefix_no_addon_for_id">Няма инсталирана добавка, която да предостави метаданни за id=</string>
-    <string name="error_state_fix_no_supported_metadata">инсталирайте или обновете добавка, която поддържа този тип съдържание, след което опитайте отново.</string>
-    <string name="error_state_prefix_tried_meta_addons">Опитани мета добавки:</string>
-    <string name="error_state_fix_tried_meta_addons">инсталирайте добавка, която поддържа този ID, или преконфигурирайте/обновете добавката и опитайте отново.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Този ID не може да зареди детайли, защото нито един от инсталираните източници не върна метаданни.</string>
+    <string name="error_state_fix_no_metadata_any_addon">опитайте друг източник, изключете „Предпочитай външна мета добавка“ в настройките на оформлението или проверете дали инсталиран източник поддържа този ID.</string>
+    <string name="error_state_prefix_no_supported_metadata">Няма инсталиран източник, който да поддържа метаданни за </string>
+    <string name="error_state_prefix_no_addon_for_id">Няма инсталиран източник, който да предостави метаданни за id=</string>
+    <string name="error_state_fix_no_supported_metadata">инсталирайте или обновете източник, който поддържа този тип съдържание, след което опитайте отново.</string>
+    <string name="error_state_prefix_tried_meta_addons">Опитани мета източници:</string>
+    <string name="error_state_fix_tried_meta_addons">инсталирайте източник, който поддържа този ID, или преконфигурирайте/обновете източника и опитайте отново.</string>
     <string name="error_state_issue_missing_metadata_for_id">няма метаданни за този ID</string>
-    <string name="error_state_fix_missing_metadata_for_id">отворете този ID от друга добавка, изключете „Предпочитай външна мета добавка“ или проверете дали добавката го поддържа.</string>
+    <string name="error_state_fix_missing_metadata_for_id">отворете този ID от друг източник, изключете „Предпочитай външна мета добавка“ или проверете дали източникът го поддържа.</string>
     <string name="error_state_issue_addon_unreachable">не може да бъде достигната</string>
-    <string name="error_state_fix_addon_unreachable">проверете интернет връзката, уверете се че URL адресът на добавката работи и опитайте отново.</string>
+    <string name="error_state_fix_addon_unreachable">проверете интернет връзката, уверете се че URL адресът на източника работи и опитайте отново.</string>
     <string name="error_state_issue_addon_connection_failed">отказа връзката</string>
-    <string name="error_state_fix_addon_connection_failed">уверете се, че сървърът на добавката е онлайн и достъпен, след което опитайте отново.</string>
+    <string name="error_state_fix_addon_connection_failed">уверете се, че сървърът на източника е онлайн и достъпен, след което опитайте отново.</string>
     <string name="error_state_issue_addon_timeout">отне твърде много време за отговор</string>
-    <string name="error_state_fix_addon_timeout">опитайте отново след малко или използвайте друга добавка, ако това продължава.</string>
+    <string name="error_state_fix_addon_timeout">опитайте отново след малко или използвайте друг източник, ако това продължава.</string>
     <string name="error_state_issue_addon_cleartext">използва несигурна HTTP връзка, която Android блокира</string>
-    <string name="error_state_fix_addon_cleartext">сменете URL адреса на добавката на HTTPS или обновете конфигурацията ѝ.</string>
-    <string name="error_state_fix_addon_generic">опитайте отново, обновете или преинсталирайте добавката, или използвайте друга добавка.</string>
+    <string name="error_state_fix_addon_cleartext">сменете URL адреса на източника на HTTPS или обновете конфигурацията му.</string>
+    <string name="error_state_fix_addon_generic">опитайте отново, обновете или преинсталирайте източника, или използвайте друг източник.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Метаданните не са намерени</string>
-    <string name="error_meta_no_supported_addon">Нито една инсталирана добавка не поддържа метаданни за „%1$s“.</string>
-    <string name="error_meta_no_addon_for_id">Нито една инсталирана добавка не може да предостави метаданни за това заглавие.</string>
-    <string name="error_meta_tried_none">Опитани мета добавки: %1$s. Нито една не предостави метаданни.</string>
-    <string name="error_meta_tried_generic">Опитани мета добавки: %1$s. Метаданните не могат да бъдат заредени.</string>
-    <string name="error_meta_tried_issues">Опитани мета добавки: %1$s. Метаданните не могат да бъдат заредени. Проблеми: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Нито една инсталирана добавка не поддържа потоци за „%1$s“.</string>
+    <string name="error_meta_no_supported_addon">Нито един инсталиран източник не поддържа метаданни за „%1$s“.</string>
+    <string name="error_meta_no_addon_for_id">Нито един инсталиран източник не може да предостави метаданни за това заглавие.</string>
+    <string name="error_meta_tried_none">Опитани мета източници: %1$s. Нито един не предостави метаданни.</string>
+    <string name="error_meta_tried_generic">Опитани мета източници: %1$s. Метаданните не могат да бъдат заредени.</string>
+    <string name="error_meta_tried_issues">Опитани мета източници: %1$s. Метаданните не могат да бъдат заредени. Проблеми: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Нито един инсталиран източник не поддържа потоци за „%1$s“.</string>
     <string name="error_stream_tried_none">Опитани стрийм добавки: %1$s. Нито една не върна потоци.</string>
     <string name="error_stream_tried_generic">Опитани стрийм добавки: %1$s. Потокът не може да бъде зареден.</string>
     <string name="error_stream_tried_issues">Опитани стрийм добавки: %1$s. Потокът не може да бъде зареден. Проблеми: %2$s.</string>
@@ -315,9 +315,12 @@
     <string name="appearance_amoled_mode_subtitle">Използвай чисто черно за фоновете на приложението</string>
     <string name="appearance_amoled_surfaces_mode">Чисти черни повърхности</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Направи също картите, панелите и контейнерите чисто черни</string>
+    <string name="appearance_app_icon_confirmation_title">Промяна на иконата на приложението?</string>
+    <string name="appearance_app_icon_restart_message">Смяната с %1$s рестартира Fetch. Банерът на телевизора може да изисква рестартиране на устройството, за да се обнови.</string>
     <string name="appearance_font_and_language">Шрифт и език</string>
     <string name="appearance_font_and_language_subtitle">Избери шрифт и локал, използвани в цялото приложение</string>
     <string name="cd_selected">Избрано</string>
+    <string name="cd_selected_rank">Избрано, избор %1$d</string>
 
     <string name="about_title">Относно</string>
     <string name="about_subtitle">Информация за приложението, актуализации и правни връзки</string>
@@ -409,6 +412,10 @@
     <string name="action_cancel">Отказ</string>
     <string name="action_apply">Приложи</string>
     <string name="sub_opacity">Непрозрачност</string>
+    <string name="sub_color_preview_sample">Примерен ред на субтитрите</string>
+    <string name="cd_color_transparent">Прозрачно</string>
+    <string name="cd_color_swatch">Цвят %1$s</string>
+    <string name="cd_color_swatch_translucent">Цвят %1$s при %2$d%% непрозрачност</string>
     <string name="action_none">Няма</string>
     <string name="action_close">Затвори</string>
 
@@ -681,6 +688,8 @@
     <string name="layout_card_radius">Радиус на ъглите</string>
     <string name="layout_reset_default">Възстанови по подразбиране</string>
     <string name="layout_custom">Персонализиран</string>
+    <string name="layout_custom_poster_clear_confirm_title">Изчистване на персонализираните постери?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Шаблонът на URL адреса на постера и екраните, към които се прилага, се премахват. Не можете да отмените това.</string>
 
 
     <string name="mdblist_title">MDBList рейтинги</string>
@@ -975,6 +984,8 @@
     <string name="player_queue_move_down">Премести надолу</string>
     <string name="player_queue_removed">Премахнато от опашката: %1$s</string>
     <string name="player_queue_undo">Отмени</string>
+    <string name="player_live_behind">%1$s назад от живото</string>
+    <string name="player_live_at_edge">На живо</string>
     <string name="player_via">чрез %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1050,6 +1061,11 @@
     <string name="subtitle_dialog_title">Субтитри</string>
     <string name="subtitle_loading_addon">Зареждане на субтитри от добавки…</string>
     <string name="subtitle_no_addon">Няма субтитри от добавки</string>
+    <string name="subtitle_addon_load_failed">Субтитрите от добавката не можаха да се заредят</string>
+    <string name="subtitle_addon_retry">Опитай отново</string>
+    <string name="subtitle_addon_selection_failed">Този субтитър не се зареди. Изберете го отново, за да опитате пак.</string>
+    <string name="subtitle_all_languages">Всички езици (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Този субтитър има свой собствен стил. Прилага се само Забавяне.</string>
     <string name="subtitle_reset_defaults">Възстанови по подразбиране</string>
     <string name="subtitle_tab_languages">Езици</string>
     <string name="subtitle_tab_delay">Забавяне</string>
@@ -1857,6 +1873,11 @@
     <!-- Playback — Buffer & Network settings -->
     <string name="playback_section_buffer_network">Буфер и мрежа</string>
     <string name="playback_section_buffer_network_desc">Колко съдържание да се държи в паметта и как да се извличат потоците.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Включване на нативната памет на ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Изключване на нативната памет на ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Настройките ви за буфера и мрежата се заменят със стандартните за този режим. Не можете да отмените това.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Включи</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Изключи</string>
     <string name="playback_buffer_custom">Персонализирани буфери за възпроизвеждане</string>
     <string name="playback_buffer_custom_sub">Замени Media3 стандартните буфери със стойностите по-долу. Когато е изключено, плейърът използва стандартните Media3 буферни продължителности и целеви размер.</string>
     <string name="playback_buffer_header">Буфер</string>
@@ -1871,6 +1892,7 @@
     <string name="playback_buffer_after_rebuffer">Буфер след повторно буфериране</string>
     <string name="playback_buffer_after_rebuffer_sub">Колко съдържание да се буферира след спиране на възпроизвеждането поради буфериране. По-високите стойности намаляват повторните прекъсвания от буфериране.</string>
     <string name="playback_buffer_back">Back Buffer продължителност</string>
+    <string name="playback_buffer_back_disabled_by_cache">Изключено, докато VOD дисковият кеш е включен: дисковият кеш пази вече изгледаното съдържание.</string>
     <string name="playback_buffer_back_sub">Колко вече възпроизведено съдържание да се държи в паметта. Позволява бързо връщане назад без повторно изтегляне. Задай 0 за деактивиране и спестяване на памет.</string>
     <string name="playback_buffer_back_reserve">Запазва ~%1$dMB върху Target Buffer. Увеличаването на Max Buffer Duration намалява това без загуба на back-buffer време.</string>
     <string name="playback_buffer_managed">Управляван бюджет на паметта</string>
@@ -1953,6 +1975,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Приблизителна употреба на памет: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">В рамките на лимита</string>
+    <string name="playback_memory_status_warning">Над безопасния лимит</string>
+    <string name="playback_memory_status_danger">Твърде високо за това устройство</string>
     <string name="profile_default_name">Профил %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB колекция %1$d</string>
@@ -2119,10 +2144,15 @@
     <string name="prefer_next_time_group">Група %1$s</string>
     <string name="prefer_next_time_language">Аудио на %1$s</string>
     <string name="prefer_next_time_not_now">Не сега</string>
+    <string name="prefer_next_time_hint">Натиснете Нагоре, за да изберете</string>
     <string name="prefer_next_time_saved">Най-доброто съвпадение ще предпочита: %1$s</string>
     <string name="prefer_next_time_size">Файлове до %1$d GB</string>
     <string name="prefer_next_time_title">Да предпочитам ли това следващия път?</string>
     <string name="ranking_any">Всякакво</string>
+    <string name="ranking_preferred_codec_sub">Първият избор е с най-висок приоритет</string>
+    <string name="ranking_conflict_quality">Предпочитаното качество е над максималното качество, затова никога не се достига.</string>
+    <string name="ranking_conflict_size">Минималният размер на файла е над максималния размер, затова никой файл не съответства.</string>
+    <string name="ranking_conflict_preferred_size">Предпочитаният размер на файла е над максималния размер.</string>
     <string name="ranking_drop_undecodable">Пропускай потоци, които това устройство не може да декодира</string>
     <string name="ranking_drop_undecodable_sub">Според декодерите, HDR форматите и резолюцията, които това устройство отчита</string>
     <string name="ranking_excluded_audio">Пропускай аудио формати</string>

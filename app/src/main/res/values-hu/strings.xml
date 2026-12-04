@@ -102,32 +102,32 @@
     <string name="error_state_generic_issue">Hiba történt.</string>
     <string name="error_state_possible_fix">Lehetséges megoldás: %1$s</string>
     <string name="error_state_fix_retry_soon">próbáld újra egy pillanat múlva.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Nem sikerült betölteni a részleteket ehhez az azonosítóhoz, mert egyik telepített bővítmény sem küldött vissza metaadatot.</string>
-    <string name="error_state_fix_no_metadata_any_addon">próbálj meg egy másik bővítményt, kapcsold ki a \"Külső bővítmény metaadatainak előnyben részesítése\" opciót az Elrendezés beállításokban, vagy győződj meg róla, hogy egy telepített bővítmény támogatja ezt az azonosítót.</string>
-    <string name="error_state_prefix_no_supported_metadata">Nincs olyan telepített bővítmény, amely támogatná a metaadatokat ehhez: </string>
-    <string name="error_state_prefix_no_addon_for_id">Nincs olyan telepített bővítmény, amely metaadatot tudott volna biztosítani a következő azonosítóhoz: id=</string>
-    <string name="error_state_fix_no_supported_metadata">telepíts vagy frissíts egy olyan bővítményt, amely támogatja ezt a tartalomtípust, majd próbáld újra.</string>
-    <string name="error_state_prefix_tried_meta_addons">Kipróbált meta bővítmények:</string>
-    <string name="error_state_fix_tried_meta_addons">telepíts egy olyan bővítményt, amely támogatja ezt az azonosítót, vagy konfiguráld újra/frissítsd a bővítményt, majd próbáld újra.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Nem sikerült betölteni a részleteket ehhez az azonosítóhoz, mert egyik telepített forrás sem küldött vissza metaadatot.</string>
+    <string name="error_state_fix_no_metadata_any_addon">próbálj meg egy másik forrást, kapcsold ki a \"Külső bővítmény metaadatainak előnyben részesítése\" opciót az Elrendezés beállításokban, vagy győződj meg róla, hogy egy telepített forrás támogatja ezt az azonosítót.</string>
+    <string name="error_state_prefix_no_supported_metadata">Nincs olyan telepített forrás, amely támogatná a metaadatokat ehhez: </string>
+    <string name="error_state_prefix_no_addon_for_id">Nincs olyan telepített forrás, amely metaadatot tudott volna biztosítani a következő azonosítóhoz: id=</string>
+    <string name="error_state_fix_no_supported_metadata">telepíts vagy frissíts egy olyan forrást, amely támogatja ezt a tartalomtípust, majd próbáld újra.</string>
+    <string name="error_state_prefix_tried_meta_addons">Kipróbált meta források:</string>
+    <string name="error_state_fix_tried_meta_addons">telepíts egy olyan forrást, amely támogatja ezt az azonosítót, vagy konfiguráld újra/frissítsd a forrást, majd próbáld újra.</string>
     <string name="error_state_issue_missing_metadata_for_id">nem rendelkezik metaadattal ehhez az azonosítóhoz</string>
-    <string name="error_state_fix_missing_metadata_for_id">nyisd meg ezt az azonosítót egy másik bővítményből, kapcsold ki a \"Külső bővítmény metaadatainak előnyben részesítése\" opciót, vagy ellenőrizd, hogy a bővítmény támogatja-e ezt az azonosítót.</string>
+    <string name="error_state_fix_missing_metadata_for_id">nyisd meg ezt az azonosítót egy másik forrásból, kapcsold ki a \"Külső bővítmény metaadatainak előnyben részesítése\" opciót, vagy ellenőrizd, hogy a forrás támogatja-e ezt az azonosítót.</string>
     <string name="error_state_issue_addon_unreachable">nem volt elérhető</string>
-    <string name="error_state_fix_addon_unreachable">ellenőrizd az internetkapcsolatodat, bizonyosodj meg róla, hogy a bővítmény URL-je még mindig működik, majd próbáld újra.</string>
+    <string name="error_state_fix_addon_unreachable">ellenőrizd az internetkapcsolatodat, bizonyosodj meg róla, hogy a forrás URL-je még mindig működik, majd próbáld újra.</string>
     <string name="error_state_issue_addon_connection_failed">elutasította a kapcsolatot</string>
-    <string name="error_state_fix_addon_connection_failed">győződj meg róla, hogy a bővítmény szervere online és elérhető, majd próbáld újra.</string>
+    <string name="error_state_fix_addon_connection_failed">győződj meg róla, hogy a forrás szervere online és elérhető, majd próbáld újra.</string>
     <string name="error_state_issue_addon_timeout">túl lassan válaszolt</string>
-    <string name="error_state_fix_addon_timeout">próbáld újra egy pillanat múlva, vagy próbálj meg egy másik bővítményt, ha ez többször is előfordul.</string>
+    <string name="error_state_fix_addon_timeout">próbáld újra egy pillanat múlva, vagy próbálj meg egy másik forrást, ha ez többször is előfordul.</string>
     <string name="error_state_issue_addon_cleartext">nem biztonságos HTTP kapcsolatot használ, amit az Android blokkolt</string>
-    <string name="error_state_fix_addon_cleartext">változtasd a bővítmény URL-jét HTTPS-re, vagy frissítsd a bővítmény konfigurációját.</string>
-    <string name="error_state_fix_addon_generic">próbáld újra, frissítsd vagy telepítsd újra a bővítményt, esetleg próbálj meg egy másikat.</string>
+    <string name="error_state_fix_addon_cleartext">változtasd a forrás URL-jét HTTPS-re, vagy frissítsd a forrás konfigurációját.</string>
+    <string name="error_state_fix_addon_generic">próbáld újra, frissítsd vagy telepítsd újra a forrást, esetleg próbálj meg egy másikat.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Metaadat nem található</string>
-    <string name="error_meta_no_supported_addon">Egyetlen telepített bővítmény sem támogatja a metaadatokat ehhez: \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Egyetlen telepített bővítmény sem tudott metaadatot biztosítani ehhez a címhez.</string>
-    <string name="error_meta_tried_none">Kipróbált meta bővítmények: %1$s. Egyik sem biztosított metaadatot.</string>
-    <string name="error_meta_tried_generic">Kipróbált meta bővítmények: %1$s. A metaadatok betöltése sikertelen.</string>
-    <string name="error_meta_tried_issues">Kipróbált meta bővítmények: %1$s. A metaadatok betöltése sikertelen. Problémák: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Egyetlen telepített bővítmény sem támogatja a streameket ehhez: \"%1$s\".</string>
+    <string name="error_meta_no_supported_addon">Egyetlen telepített forrás sem támogatja a metaadatokat ehhez: \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Egyetlen telepített forrás sem tudott metaadatot biztosítani ehhez a címhez.</string>
+    <string name="error_meta_tried_none">Kipróbált meta források: %1$s. Egyik sem biztosított metaadatot.</string>
+    <string name="error_meta_tried_generic">Kipróbált meta források: %1$s. A metaadatok betöltése sikertelen.</string>
+    <string name="error_meta_tried_issues">Kipróbált meta források: %1$s. A metaadatok betöltése sikertelen. Problémák: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Egyetlen telepített forrás sem támogatja a streameket ehhez: \"%1$s\".</string>
     <string name="error_stream_tried_none">Kipróbált stream bővítmények: %1$s. Egyik sem adott vissza streameket.</string>
     <string name="error_stream_tried_generic">Kipróbált stream bővítmények: %1$s. A streameket nem sikerült betölteni.</string>
     <string name="error_stream_tried_issues">Kipróbált stream bővítmények: %1$s. A streameket nem sikerült betölteni. Problémák: %2$s.</string>
@@ -369,6 +369,7 @@
     <string name="appearance_app_icon_picker_title">Alkalmazásikon és banner kiválasztása</string>
     <string name="appearance_app_icon_picker_subtitle">Minden stílushoz illő négyzetes ikon és TV-banner tartozik</string>
     <string name="appearance_app_icon_confirmation_title">Módosítod az alkalmazásikont?</string>
+    <string name="appearance_app_icon_restart_message">Váltás a(z) %1$s ikonra újraindítja a Fetch alkalmazást. Előfordulhat, hogy a TV-banner csak az eszköz újraindítása után frissül.</string>
     <string name="appearance_app_icon_change_failed">Nem sikerült módosítani az ikont és a bannert. Próbáld újra.</string>
     <string name="appearance_app_icon_original">Eredeti</string>
     <string name="appearance_app_icon_arctic_blue">Jégkék</string>
@@ -379,6 +380,7 @@
     <string name="appearance_font_and_language">Betűtípus és nyelv</string>
     <string name="appearance_font_and_language_subtitle">Válaszd ki az alkalmazásban használt betűtípust és nyelvet</string>
     <string name="cd_selected">Kiválasztva</string>
+    <string name="cd_selected_rank">Kiválasztva, %1$d. választás</string>
 
     <string name="about_title">Névjegy</string>
     <string name="about_subtitle">Információk, frissítések és jogi nyilatkozatok</string>
@@ -515,6 +517,10 @@
     <string name="action_cancel">Mégse</string>
     <string name="action_apply">Alkalmaz</string>
     <string name="sub_opacity">Átlátszatlanság</string>
+    <string name="sub_color_preview_sample">Minta feliratsor</string>
+    <string name="cd_color_transparent">Átlátszó</string>
+    <string name="cd_color_swatch">Szín: %1$s</string>
+    <string name="cd_color_swatch_translucent">Szín: %1$s, %2$d%% átlátszatlanság</string>
     <string name="action_none">Nincs</string>
     <string name="action_back">Vissza</string>
     <string name="action_close">Bezárás</string>
@@ -861,6 +867,8 @@
     <string name="layout_custom_poster_title">Egyéni poszterforrás</string>
     <string name="layout_custom_poster_description">Adj meg egy külső szolgáltatás posztereihez tartozó URL-mintát. Ha az adott tartalomhoz egy helyőrző értéke nem érhető el, az eredeti poszter jelenik meg.</string>
     <string name="layout_custom_poster_clear">Törlés</string>
+    <string name="layout_custom_poster_clear_confirm_title">Egyéni plakátok törlése?</string>
+    <string name="layout_custom_poster_clear_confirm_message">A plakát URL-mintája és az érintett képernyők törlődnek. Ez nem vonható vissza.</string>
     <string name="layout_custom_poster_active">✓ Egyéni poszterforrás használatban</string>
     <string name="layout_custom_poster_qr">Beállítás telefonon</string>
     <string name="custom_poster_qr_instruction">Olvasd be a QR-kódot a telefonoddal, és illeszd be a poszter-URL-mintát</string>
@@ -1250,6 +1258,8 @@
     <string name="player_queue_removed">Eltávolítva a sorból: %1$s</string>
     <string name="player_queue_undo">Visszavonás</string>
     <string name="player_live_watched">ÉLŐ  %1$s</string>
+    <string name="player_live_behind">%1$s az élő adás mögött</string>
+    <string name="player_live_at_edge">Élő</string>
     <string name="player_via">forrás: %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1328,6 +1338,11 @@
     <string name="subtitle_dialog_title">Feliratok</string>
     <string name="subtitle_loading_addon">Külső feliratok betöltése a bővítményekből\u2026</string>
     <string name="subtitle_no_addon">Nincs elérhető felirat a bővítményekből</string>
+    <string name="subtitle_addon_load_failed">A bővítmény feliratainak betöltése nem sikerült</string>
+    <string name="subtitle_addon_retry">Próbálja újra</string>
+    <string name="subtitle_addon_selection_failed">Ezt a feliratot nem sikerült betölteni. Válassza ki újra, majd próbálja újra.</string>
+    <string name="subtitle_all_languages">Minden nyelv (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Ez a felirat saját stílussal rendelkezik. Csak a Késleltetés érvényes.</string>
     <string name="subtitle_reset_defaults">Alaphelyzet</string>
     <string name="subtitle_tab_languages">Nyelvek</string>
     <string name="subtitle_tab_delay">Késleltetés</string>
@@ -2229,6 +2244,11 @@
     <string name="playback_net_fetch_performance_mode">ExoPlayer natív memória</string>
     <string name="playback_net_fetch_performance_mode_sub">Natív, heap-en kívüli allokátor és tekerési optimalizációk engedélyezése.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Ezt a funkciót az eszközöd nem támogatja.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Bekapcsolja az ExoPlayer natív memóriáját?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Kikapcsolja az ExoPlayer natív memóriáját?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">A puffer- és hálózati beállításai e mód alapértelmezéseire cserélődnek. Ez nem vonható vissza.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Bekapcsolás</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Kikapcsolás</string>
     <string name="playback_buffer_custom">Egyéni lejátszási pufferek</string>
     <string name="playback_buffer_custom_sub">A Media3 alapértelmezett pufferelésének felülbírálása az alábbi értékekkel. Ha ki van kapcsolva, a lejátszó a Media3 gyári puffer időtartamait és célméretét használja.</string>
     <string name="playback_buffer_header">Puffer</string>
@@ -2243,6 +2263,7 @@
     <string name="playback_buffer_after_rebuffer">Lejátszás folytatásához szükséges puffer</string>
     <string name="playback_buffer_after_rebuffer_sub">Mennyi tartalmat kell pufferelni, miután a lejátszás pufferelés miatt megállt. A magasabb értékek csökkentik az ismétlődő pufferelési megszakításokat.</string>
     <string name="playback_buffer_back">Visszatekeréshez megőrzött idő</string>
+    <string name="playback_buffer_back_disabled_by_cache">Kikapcsolva, amíg a VOD lemezcache be van kapcsolva: a lemezcache megtartja a már lejátszott tartalmat.</string>
     <string name="playback_buffer_back_sub">Mennyi már lejátszott tartalom maradjon a memóriában. Lehetővé teszi a gyors visszatekerést az adatok ismételt letöltése nélkül. Állítsd 0-ra a kikapcsoláshoz és memória megtakarításához.</string>
     <string name="playback_buffer_back_reserve">A célpuffer méretén felül kb. %1$d MB memóriát foglal le. A maximális pufferidő növelése csökkenti ezt a memóriaigényt, miközben a visszatekeréshez megőrzött idő változatlan marad.</string>
     <string name="playback_buffer_managed">Automatikus memóriakorlát</string>
@@ -2326,6 +2347,9 @@
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
     <string name="playback_estimated_memory_usage">Becsült memóriahasználat: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">Kereten belül</string>
+    <string name="playback_memory_status_warning">A biztonságos keret fölött</string>
+    <string name="playback_memory_status_danger">Túl magas ehhez az eszközhöz</string>
     <string name="profile_default_name">%1$d. profil</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB gyűjtemény %1$d</string>
@@ -2389,6 +2413,7 @@
     <string name="prefer_next_time_language">%1$s hang</string>
     <string name="prefer_next_time_size">Legfeljebb %1$d GB-os fájlok</string>
     <string name="prefer_next_time_not_now">Most nem</string>
+    <string name="prefer_next_time_hint">A választáshoz nyomja meg a Fel gombot</string>
     <string name="prefer_next_time_saved">A legjobb találat ezt részesíti előnyben: %1$s</string>
     <string name="best_match_excluded">Nincs automatikus lejátszás: %1$s</string>
     <string name="stream_hold_for_options">Tartsd lenyomva az OK gombot a Legjobb találat beállításaihoz</string>
@@ -2539,6 +2564,10 @@
     <string name="ranking_drop_undecodable">Az eszköz által nem dekódolható források kihagyása</string>
     <string name="ranking_drop_undecodable_sub">Az eszköz által jelentett dekóderek, HDR-formátumok és felbontás alapján</string>
     <string name="ranking_any">Bármelyik</string>
+    <string name="ranking_preferred_codec_sub">Az első választásé a legmagasabb prioritás</string>
+    <string name="ranking_conflict_quality">A preferált minőség a maximális minőség fölött van, így soha nem érhető el.</string>
+    <string name="ranking_conflict_size">A minimális fájlméret a maximális méret fölött van, így egyetlen fájl sem felel meg.</string>
+    <string name="ranking_conflict_preferred_size">A preferált fájlméret a maximális méret fölött van.</string>
     <string name="ranking_no_limit">Nincs korlát</string>
     <string name="ranking_size_gb">%1$d GB</string>
     <string name="ranking_min_size">Minimális fájlméret</string>

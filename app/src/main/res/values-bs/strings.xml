@@ -69,32 +69,32 @@
     <string name="error_state_generic_issue">Nešto je pošlo po zlu.</string>
     <string name="error_state_possible_fix">Moguće rješenje: %1$s</string>
     <string name="error_state_fix_retry_soon">pokušajte ponovo za trenutak.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Ovaj ID nije mogao učitati detalje jer nijedan instalirani addon nije vratio metapodatke.</string>
-    <string name="error_state_fix_no_metadata_any_addon">probajte drugi addon, onemogućite \"Preferiraj eksterni meta addon\" u postavkama rasporeda, ili potvrdite da instalirani addon podržava ovaj ID.</string>
-    <string name="error_state_prefix_no_supported_metadata">Nijedan instalirani addon ne podržava metapodatke za </string>
-    <string name="error_state_prefix_no_addon_for_id">Nijedan instalirani addon ne može pružiti metapodatke za ID=</string>
-    <string name="error_state_fix_no_supported_metadata">instalirajte ili ažurirajte addon koji podržava ovaj tip sadržaja, pa pokušajte ponovo.</string>
-    <string name="error_state_prefix_tried_meta_addons">Pokušani meta addoni:</string>
-    <string name="error_state_fix_tried_meta_addons">instalirajte addon koji podržava ovaj ID, ili konfigurirajte/ažurirajte addon i pokušajte ponovo.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Ovaj ID nije mogao učitati detalje jer nijedan instalirani izvor nije vratio metapodatke.</string>
+    <string name="error_state_fix_no_metadata_any_addon">probajte drugi izvor, onemogućite \"Preferiraj eksterni meta addon\" u postavkama rasporeda, ili potvrdite da instalirani izvor podržava ovaj ID.</string>
+    <string name="error_state_prefix_no_supported_metadata">Nijedan instalirani izvor ne podržava metapodatke za </string>
+    <string name="error_state_prefix_no_addon_for_id">Nijedan instalirani izvor ne može pružiti metapodatke za ID=</string>
+    <string name="error_state_fix_no_supported_metadata">instalirajte ili ažurirajte izvor koji podržava ovaj tip sadržaja, pa pokušajte ponovo.</string>
+    <string name="error_state_prefix_tried_meta_addons">Pokušani meta izvori:</string>
+    <string name="error_state_fix_tried_meta_addons">instalirajte izvor koji podržava ovaj ID, ili konfigurirajte/ažurirajte izvor i pokušajte ponovo.</string>
     <string name="error_state_issue_missing_metadata_for_id">nema metapodatke za ovaj ID</string>
-    <string name="error_state_fix_missing_metadata_for_id">otvorite ovaj ID sa drugog addona, onemogućite \"Preferiraj eksterni meta addon\", ili provjerite da li addon podržava ovaj ID.</string>
+    <string name="error_state_fix_missing_metadata_for_id">otvorite ovaj ID sa drugog izvora, onemogućite \"Preferiraj eksterni meta addon\", ili provjerite da li izvor podržava ovaj ID.</string>
     <string name="error_state_issue_addon_unreachable">nije moguće pristupiti</string>
-    <string name="error_state_fix_addon_unreachable">provjerite svoju internet konekciju, potvrdite da URL addona još uvijek radi, pa pokušajte ponovo.</string>
+    <string name="error_state_fix_addon_unreachable">provjerite svoju internet konekciju, potvrdite da URL izvora još uvijek radi, pa pokušajte ponovo.</string>
     <string name="error_state_issue_addon_connection_failed">je odbio vezu</string>
-    <string name="error_state_fix_addon_connection_failed">provjerite da li je addon server na mreži i dostupan, pa pokušajte ponovo.</string>
+    <string name="error_state_fix_addon_connection_failed">provjerite da li je server izvora na mreži i dostupan, pa pokušajte ponovo.</string>
     <string name="error_state_issue_addon_timeout">je predugo odgovarao</string>
-    <string name="error_state_fix_addon_timeout">pokušajte ponovo za trenutak, ili probajte drugi addon ako se ovo nastavi događati.</string>
+    <string name="error_state_fix_addon_timeout">pokušajte ponovo za trenutak, ili probajte drugi izvor ako se ovo nastavi događati.</string>
     <string name="error_state_issue_addon_cleartext">koristi nesigurnu HTTP vezu koju je Android blokirao</string>
-    <string name="error_state_fix_addon_cleartext">promijenite URL addona na HTTPS ili ažurirajte konfiguraciju addona.</string>
-    <string name="error_state_fix_addon_generic">pokušajte ponovo, ažurirajte ili reinstalirajte addon, ili probajte drugi addon.</string>
+    <string name="error_state_fix_addon_cleartext">promijenite URL izvora na HTTPS ili ažurirajte konfiguraciju izvora.</string>
+    <string name="error_state_fix_addon_generic">pokušajte ponovo, ažurirajte ili reinstalirajte izvor, ili probajte drugi izvor.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Metapodaci nisu pronađeni</string>
-    <string name="error_meta_no_supported_addon">Nijedan instalirani addon ne podržava metapodatke za \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Nijedan instalirani addon nije mogao pružiti metapodatke za ovaj naslov.</string>
-    <string name="error_meta_tried_none">Pokušani meta addoni: %1$s. Nijedan od njih nije pružio metapodatke.</string>
-    <string name="error_meta_tried_generic">Pokušani meta addoni: %1$s. Nije bilo moguće učitati metapodatke.</string>
-    <string name="error_meta_tried_issues">Pokušani meta addoni: %1$s. Nije bilo moguće učitati metapodatke. Problemi: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Nijedan instalirani addon ne podržava streamove za \"%1$s\".</string>
+    <string name="error_meta_no_supported_addon">Nijedan instalirani izvor ne podržava metapodatke za \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Nijedan instalirani izvor nije mogao pružiti metapodatke za ovaj naslov.</string>
+    <string name="error_meta_tried_none">Pokušani meta izvori: %1$s. Nijedan od njih nije pružio metapodatke.</string>
+    <string name="error_meta_tried_generic">Pokušani meta izvori: %1$s. Nije bilo moguće učitati metapodatke.</string>
+    <string name="error_meta_tried_issues">Pokušani meta izvori: %1$s. Nije bilo moguće učitati metapodatke. Problemi: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Nijedan instalirani izvor ne podržava streamove za \"%1$s\".</string>
     <string name="error_stream_tried_none">Pokušani stream addoni: %1$s. Nijedan od njih nije vratio streamove.</string>
     <string name="error_stream_tried_generic">Pokušani stream addoni: %1$s. Nije bilo moguće učitati streamove.</string>
     <string name="error_stream_tried_issues">Pokušani stream addoni: %1$s. Nije bilo moguće učitati streamove. Problemi: %2$s.</string>
@@ -243,6 +243,7 @@
     <string name="appearance_title">Izgled</string>
     <string name="appearance_subtitle">Odaberite temu boja, font i jezik</string>
     <string name="cd_selected">Odabrano</string>
+    <string name="cd_selected_rank">Odabrano, izbor %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">O nama</string>
@@ -268,6 +269,10 @@
     <string name="cd_increase_setting">Povećaj %1$s</string>
     <string name="cd_seek_bar">Traka za premotavanje</string>
     <string name="action_cancel">Otkaži</string>
+    <string name="sub_color_preview_sample">Probni red titla</string>
+    <string name="cd_color_transparent">Providno</string>
+    <string name="cd_color_swatch">Boja %1$s</string>
+    <string name="cd_color_swatch_translucent">Boja %1$s sa %2$d%% neprozirnosti</string>
     <string name="action_none">Ništa</string>
     <string name="action_close">Zatvori</string>
 
@@ -468,6 +473,8 @@
     <string name="layout_card_radius">Radius Uglova</string>
     <string name="layout_reset_default">Vrati na Zadano</string>
     <string name="layout_custom">Prilagođeno</string>
+    <string name="layout_custom_poster_clear_confirm_title">Očistiti prilagođene postere?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Uklanja se obrazac URL-a postera i ekrani na koje se primjenjuje. To ne možete opozvati.</string>
 
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">MDBList Ocjene</string>
@@ -686,6 +693,8 @@
     <string name="player_queue_move_down">Pomjeri dolje</string>
     <string name="player_queue_removed">Uklonjeno iz reda: %1$s</string>
     <string name="player_queue_undo">Poništi</string>
+    <string name="player_live_behind">%1$s iza uživo</string>
+    <string name="player_live_at_edge">Uživo</string>
     <string name="player_via">preko %1$s</string>
     <string name="player_subtitle_delay">Odgoda Titlova</string>
     <string name="player_error_choose_source">Izaberi drugi izvor</string>
@@ -753,6 +762,11 @@
     <string name="subtitle_dialog_title">Titlovi</string>
     <string name="subtitle_loading_addon">Učitavanje titlova sa addona…</string>
     <string name="subtitle_no_addon">Nema dostupnih addon titlova</string>
+    <string name="subtitle_addon_load_failed">Nije moguće učitati titlove sa addona</string>
+    <string name="subtitle_addon_retry">Pokušaj ponovo</string>
+    <string name="subtitle_addon_selection_failed">Taj titl se nije učitao. Odaberite ga ponovo da pokušate.</string>
+    <string name="subtitle_all_languages">Svi jezici (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Ovaj titl nosi svoj stil. Primjenjuje se samo Kašnjenje.</string>
     <string name="subtitle_reset_defaults">Vrati na Zadano</string>
     <string name="subtitle_tab_languages">Jezici</string>
     <string name="subtitle_tab_delay">Odgoda</string>
@@ -1165,6 +1179,15 @@
     <string name="source_chip_failed">neuspješno</string>
     <string name="source_chip_loading">učitavanje</string>
     <string name="source_chip_with_status">%1$s · %2$s</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Uključiti nativnu memoriju ExoPlayera?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Isključiti nativnu memoriju ExoPlayera?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Vaše postavke bafera i mreže zamjenjuju se podrazumijevanim vrijednostima ovog načina rada. To ne možete opozvati.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Uključi</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Isključi</string>
+    <string name="playback_buffer_back_disabled_by_cache">Isključeno dok je VOD keš na disku uključen: keš na disku zadržava već odgledani sadržaj.</string>
+    <string name="playback_memory_status_safe">U okviru limita</string>
+    <string name="playback_memory_status_warning">Iznad sigurnosnog limita</string>
+    <string name="playback_memory_status_danger">Previsoko za ovaj uređaj</string>
     <string name="addon_needs_configuration">%1$s se mora podesiti prije instalacije</string>
     <string name="advanced_introdb_api_key">IntroDB API ključ</string>
     <string name="advanced_introdb_api_key_dialog_subtitle">Napravi ključ na introdb.app. Počinje sa idb_.</string>
@@ -1299,10 +1322,15 @@
     <string name="prefer_next_time_group">Grupa %1$s</string>
     <string name="prefer_next_time_language">%1$s zvuk</string>
     <string name="prefer_next_time_not_now">Ne sada</string>
+    <string name="prefer_next_time_hint">Pritisnite Gore da izaberete</string>
     <string name="prefer_next_time_saved">Najbolje podudaranje će davati prednost: %1$s</string>
     <string name="prefer_next_time_size">Fajlovi do %1$d GB</string>
     <string name="prefer_next_time_title">Dati prednost ovome sljedeći put?</string>
     <string name="ranking_any">Bilo koji</string>
+    <string name="ranking_preferred_codec_sub">Prvi izbor ima najviši prioritet</string>
+    <string name="ranking_conflict_quality">Željeni kvalitet je iznad maksimalnog kvaliteta, pa se nikad ne dostiže.</string>
+    <string name="ranking_conflict_size">Minimalna veličina datoteke je iznad maksimalne veličine, pa nijedna datoteka ne odgovara.</string>
+    <string name="ranking_conflict_preferred_size">Željena veličina datoteke je iznad maksimalne veličine.</string>
     <string name="ranking_drop_undecodable">Preskoči streamove koje ovaj uređaj ne može dekodirati</string>
     <string name="ranking_drop_undecodable_sub">Na osnovu dekodera, HDR formata i rezolucije koje ovaj uređaj prijavljuje</string>
     <string name="ranking_excluded_audio">Preskoči audio formate</string>
@@ -1615,4 +1643,6 @@
     <string name="kids_hours_minutes">%1$d h %2$d min</string>
     <string name="playback_parental_guide_sub">Prikazuje upozorenja o sadržaju kada reprodukcija počne. Šalje IMDb ID svakog naslova na api.tiffara.com radi pretrage.</string>
     <string name="custom_theme_low_contrast">Tekst bi se teško čitao na ovim bojama. Odaberite boje sličnije svjetline da biste sačuvali.</string>
+    <string name="appearance_app_icon_confirmation_title">Promijeniti ikonicu aplikacije?</string>
+    <string name="appearance_app_icon_restart_message">Promjena na %1$s ponovo pokreće Fetch. Baner na TV-u će se možda ažurirati tek nakon ponovnog pokretanja uređaja.</string>
 </resources>

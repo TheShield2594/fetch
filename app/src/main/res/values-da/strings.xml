@@ -102,32 +102,32 @@
     <string name="error_state_generic_issue">Noget gik galt.</string>
     <string name="error_state_possible_fix">Mulig løsning: %1$s</string>
     <string name="error_state_fix_retry_soon">prøv igen om et øjeblik.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Dette id kunne ikke indlæse detaljer, fordi ingen af de installerede addons returnerede metadata.</string>
-    <string name="error_state_fix_no_metadata_any_addon">prøv en anden addon, deaktivér \"Foretræk ekstern meta-addon\" i layoutindstillinger, eller bekræft at en installeret addon understøtter dette id.</string>
-    <string name="error_state_prefix_no_supported_metadata">Ingen installeret addon understøtter metadata for </string>
-    <string name="error_state_prefix_no_addon_for_id">Ingen installeret addon kunne levere metadata for id=</string>
-    <string name="error_state_fix_no_supported_metadata">installer eller opdater en addon der understøtter denne indholdstype, og prøv derefter igen.</string>
-    <string name="error_state_prefix_tried_meta_addons">Afprøvede meta-addons:</string>
-    <string name="error_state_fix_tried_meta_addons">installer en addon der understøtter dette id, eller genkonfigurer/opdater addonet og prøv igen.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Dette id kunne ikke indlæse detaljer, fordi ingen af de installerede kilder returnerede metadata.</string>
+    <string name="error_state_fix_no_metadata_any_addon">prøv en anden kilde, deaktivér \"Foretræk ekstern meta-addon\" i layoutindstillinger, eller bekræft at en installeret kilde understøtter dette id.</string>
+    <string name="error_state_prefix_no_supported_metadata">Ingen installeret kilde understøtter metadata for </string>
+    <string name="error_state_prefix_no_addon_for_id">Ingen installeret kilde kunne levere metadata for id=</string>
+    <string name="error_state_fix_no_supported_metadata">installer eller opdater en kilde der understøtter denne indholdstype, og prøv derefter igen.</string>
+    <string name="error_state_prefix_tried_meta_addons">Afprøvede meta-kilder:</string>
+    <string name="error_state_fix_tried_meta_addons">installer en kilde der understøtter dette id, eller genkonfigurer/opdater kilden og prøv igen.</string>
     <string name="error_state_issue_missing_metadata_for_id">har ikke metadata for dette id</string>
-    <string name="error_state_fix_missing_metadata_for_id">åbn dette id fra en anden addon, deaktivér \"Foretræk ekstern meta-addon\", eller kontroller at addonet understøtter dette id.</string>
+    <string name="error_state_fix_missing_metadata_for_id">åbn dette id fra en anden kilde, deaktivér \"Foretræk ekstern meta-addon\", eller kontroller at kilden understøtter dette id.</string>
     <string name="error_state_issue_addon_unreachable">kunne ikke nås</string>
-    <string name="error_state_fix_addon_unreachable">tjek din internetforbindelse, verificer at addon-URL\'en stadig virker, og prøv derefter igen.</string>
+    <string name="error_state_fix_addon_unreachable">tjek din internetforbindelse, verificer at kilde-URL\'en stadig virker, og prøv derefter igen.</string>
     <string name="error_state_issue_addon_connection_failed">afviste forbindelsen</string>
-    <string name="error_state_fix_addon_connection_failed">sørg for at addon-serveren er online og tilgængelig, og prøv derefter igen.</string>
+    <string name="error_state_fix_addon_connection_failed">sørg for at kilde-serveren er online og tilgængelig, og prøv derefter igen.</string>
     <string name="error_state_issue_addon_timeout">tog for lang tid at svare</string>
-    <string name="error_state_fix_addon_timeout">prøv igen om et øjeblik, eller prøv en anden addon hvis dette bliver ved med at ske.</string>
+    <string name="error_state_fix_addon_timeout">prøv igen om et øjeblik, eller prøv en anden kilde hvis dette bliver ved med at ske.</string>
     <string name="error_state_issue_addon_cleartext">bruger en usikker HTTP-forbindelse som Android blokerede</string>
-    <string name="error_state_fix_addon_cleartext">skift addon-URL\'en til HTTPS eller opdater addon-konfigurationen.</string>
-    <string name="error_state_fix_addon_generic">prøv igen, opdater eller geninstaller addonet, eller prøv en anden addon.</string>
+    <string name="error_state_fix_addon_cleartext">skift kilde-URL\'en til HTTPS eller opdater kilde-konfigurationen.</string>
+    <string name="error_state_fix_addon_generic">prøv igen, opdater eller geninstaller kilden, eller prøv en anden kilde.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Meta ikke fundet</string>
-    <string name="error_meta_no_supported_addon">Ingen installeret addon understøtter metadata for \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Ingen installeret addon kunne levere metadata for denne titel.</string>
-    <string name="error_meta_tried_none">Afprøvede meta-addons: %1$s. Ingen af dem leverede metadata.</string>
-    <string name="error_meta_tried_generic">Afprøvede meta-addons: %1$s. Metadata kunne ikke indlæses.</string>
-    <string name="error_meta_tried_issues">Afprøvede meta-addons: %1$s. Metadata kunne ikke indlæses. Problemer: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Ingen installeret addon understøtter streams for \"%1$s\".</string>
+    <string name="error_meta_no_supported_addon">Ingen installeret kilde understøtter metadata for \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Ingen installeret kilde kunne levere metadata for denne titel.</string>
+    <string name="error_meta_tried_none">Afprøvede meta-kilder: %1$s. Ingen af dem leverede metadata.</string>
+    <string name="error_meta_tried_generic">Afprøvede meta-kilder: %1$s. Metadata kunne ikke indlæses.</string>
+    <string name="error_meta_tried_issues">Afprøvede meta-kilder: %1$s. Metadata kunne ikke indlæses. Problemer: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Ingen installeret kilde understøtter streams for \"%1$s\".</string>
     <string name="error_stream_tried_none">Afprøvede stream-addons: %1$s. Ingen af dem returnerede streams.</string>
     <string name="error_stream_tried_generic">Afprøvede stream-addons: %1$s. Streams kunne ikke indlæses.</string>
     <string name="error_stream_tried_issues">Afprøvede stream-addons: %1$s. Streams kunne ikke indlæses. Problemer: %2$s.</string>
@@ -315,9 +315,12 @@
     <string name="appearance_amoled_mode_subtitle">Brug rent sort til app-baggrunde</string>
     <string name="appearance_amoled_surfaces_mode">Rent sorte overflader</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Gør også kort, paneler og containere rent sorte</string>
+    <string name="appearance_app_icon_confirmation_title">Ændr app-ikonet?</string>
+    <string name="appearance_app_icon_restart_message">Skift til %1$s genstarter Fetch. TV-banneren kræver muligvis en genstart af enheden, før den opdateres.</string>
     <string name="appearance_font_and_language">Skrifttype og sprog</string>
     <string name="appearance_font_and_language_subtitle">Vælg skrifttype og lokalitet der bruges i hele appen</string>
     <string name="cd_selected">Valgt</string>
+    <string name="cd_selected_rank">Valgt, valgmulighed %1$d</string>
 
     <string name="about_title">Om</string>
     <string name="about_subtitle">App-information, opdateringer og juridiske links</string>
@@ -411,6 +414,10 @@
     <string name="action_cancel">Annuller</string>
     <string name="action_apply">Anvend</string>
     <string name="sub_opacity">Gennemsigtighed</string>
+    <string name="sub_color_preview_sample">Eksempel på undertekstlinje</string>
+    <string name="cd_color_transparent">Gennemsigtig</string>
+    <string name="cd_color_swatch">Farve %1$s</string>
+    <string name="cd_color_swatch_translucent">Farve %1$s med %2$d%% uigennemsigtighed</string>
     <string name="action_none">Ingen</string>
     <string name="action_close">Luk</string>
 
@@ -677,6 +684,8 @@
     <string name="layout_card_radius">Hjørneradius</string>
     <string name="layout_reset_default">Nulstil til standard</string>
     <string name="layout_custom">Brugerdefineret</string>
+    <string name="layout_custom_poster_clear_confirm_title">Ryd brugerdefinerede plakater?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Plakatens URL-mønster og de skærme, det gælder for, fjernes. Dette kan ikke fortrydes.</string>
 
 
     <string name="mdblist_title">MDBList-bedømmelser</string>
@@ -971,6 +980,8 @@
     <string name="player_queue_move_down">Flyt ned</string>
     <string name="player_queue_removed">%1$s fjernet fra køen</string>
     <string name="player_queue_undo">Fortryd</string>
+    <string name="player_live_behind">%1$s bag live</string>
+    <string name="player_live_at_edge">Live</string>
     <string name="player_via">via %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1046,6 +1057,11 @@
     <string name="subtitle_dialog_title">Undertekster</string>
     <string name="subtitle_loading_addon">Indlæser undertekster fra addons\u2026</string>
     <string name="subtitle_no_addon">Ingen addon-undertekster tilgængelige</string>
+    <string name="subtitle_addon_load_failed">Addon-undertekster kunne ikke indlæses</string>
+    <string name="subtitle_addon_retry">Prøv igen</string>
+    <string name="subtitle_addon_selection_failed">Den undertekst kunne ikke indlæses. Vælg den igen for at prøve en gang til.</string>
+    <string name="subtitle_all_languages">Alle sprog (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Denne undertekst har sin egen stil. Kun Forsinkelse anvendes.</string>
     <string name="subtitle_reset_defaults">Nulstil standarder</string>
     <string name="subtitle_tab_languages">Sprog</string>
     <string name="subtitle_tab_delay">Forsinkelse</string>
@@ -1856,6 +1872,11 @@
     <!-- Playback — Buffer & Network settings -->
     <string name="playback_section_buffer_network">Buffer &amp; netværk</string>
     <string name="playback_section_buffer_network_desc">Hvor meget indhold der holdes i hukommelsen, og hvordan streams hentes.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Slå ExoPlayers native hukommelse til?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Slå ExoPlayers native hukommelse fra?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Dine buffer- og netværksindstillinger erstattes af standardværdierne for denne tilstand. Dette kan ikke fortrydes.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Slå til</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Slå fra</string>
     <string name="playback_buffer_custom">Brugerdefinerede afspilningsbuffere</string>
     <string name="playback_buffer_custom_sub">Tilsidesæt Media3\'s standardbuffering med værdierne nedenfor. Når slået fra, bruger afspilleren Media3\'s standardbuffervarigheder og målstørrelse.</string>
     <string name="playback_buffer_header">Buffer</string>
@@ -1870,6 +1891,7 @@
     <string name="playback_buffer_after_rebuffer">Buffer efter genbuffering</string>
     <string name="playback_buffer_after_rebuffer_sub">Hvor meget indhold der skal bufres, efter afspilningen stopper på grund af buffering. Højere værdier reducerer gentagne bufferingsafbrydelser.</string>
     <string name="playback_buffer_back">Tilbagebuffer-varighed</string>
+    <string name="playback_buffer_back_disabled_by_cache">Deaktiveret, mens VOD-diskcachen er slået til: diskcachen bevarer indhold, der allerede er afspillet.</string>
     <string name="playback_buffer_back_sub">Hvor meget allerede afspillet indhold der holdes i hukommelsen. Muliggør hurtig tilbagesøgning uden gendownload. Sæt til 0 for at deaktivere og spare hukommelse.</string>
     <string name="playback_buffer_back_reserve">Reserverer ~%1$dMB oven i målbufferen. Øgning af maks. buffervarighed reducerer dette uden at miste tilbagebuffertid.</string>
     <string name="playback_buffer_managed">Administreret hukommelsesbudget</string>
@@ -1952,6 +1974,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Estimeret hukommelsesforbrug: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">Inden for grænsen</string>
+    <string name="playback_memory_status_warning">Over den sikre grænse</string>
+    <string name="playback_memory_status_danger">For højt til denne enhed</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB Collection %1$d</string>
@@ -2118,10 +2143,15 @@
     <string name="prefer_next_time_group">Gruppen %1$s</string>
     <string name="prefer_next_time_language">%1$s lyd</string>
     <string name="prefer_next_time_not_now">Ikke nu</string>
+    <string name="prefer_next_time_hint">Tryk på Op for at vælge</string>
     <string name="prefer_next_time_saved">Bedste match vil foretrække: %1$s</string>
     <string name="prefer_next_time_size">Filer op til %1$d GB</string>
     <string name="prefer_next_time_title">Foretræk dette næste gang?</string>
     <string name="ranking_any">Alle</string>
+    <string name="ranking_preferred_codec_sub">Første valg har højeste prioritet</string>
+    <string name="ranking_conflict_quality">Foretrukken kvalitet er over den maksimale kvalitet, så den opnås aldrig.</string>
+    <string name="ranking_conflict_size">Minimumsfilstørrelsen er over den maksimale filstørrelse, så ingen filer matcher.</string>
+    <string name="ranking_conflict_preferred_size">Foretrukken filstørrelse er over den maksimale filstørrelse.</string>
     <string name="ranking_drop_undecodable">Spring streams over, som denne enhed ikke kan afkode</string>
     <string name="ranking_drop_undecodable_sub">Baseret på de dekodere, HDR-formater og den opløsning, som denne enhed rapporterer</string>
     <string name="ranking_excluded_audio">Spring lydformater over</string>

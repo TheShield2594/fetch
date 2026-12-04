@@ -111,6 +111,7 @@
     <string name="appearance_title">Aspect</string>
     <string name="appearance_subtitle">Alege tema de culoare și limba</string>
     <string name="cd_selected">Selectat</string>
+    <string name="cd_selected_rank">Selectat, opțiunea %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">Despre</string>
@@ -134,6 +135,10 @@
     <string name="cd_increase_setting">Crește %1$s</string>
     <string name="cd_seek_bar">Bară de derulare</string>
     <string name="action_cancel">Anulează</string>
+    <string name="sub_color_preview_sample">Linie exemplu de subtitrare</string>
+    <string name="cd_color_transparent">Transparent</string>
+    <string name="cd_color_swatch">Culoare %1$s</string>
+    <string name="cd_color_swatch_translucent">Culoare %1$s cu %2$d%% opacitate</string>
     <string name="action_none">Nimic</string>
 
     <!-- PlaybackSettingsSections -->
@@ -297,6 +302,8 @@
     <string name="layout_card_radius">Rază colț</string>
     <string name="layout_reset_default">Resetează la implicit</string>
     <string name="layout_custom">Personalizat</string>
+    <string name="layout_custom_poster_clear_confirm_title">Ștergeți posterele personalizate?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Tiparul URL al posterului și ecranele la care se aplică vor fi eliminate. Această acțiune nu poate fi anulată.</string>
 
 
     <!-- MDBListSettingsScreen -->
@@ -431,6 +438,8 @@
     <string name="player_queue_move_down">Mută în jos</string>
     <string name="player_queue_removed">Eliminat din coadă: %1$s</string>
     <string name="player_queue_undo">Anulează</string>
+    <string name="player_live_behind">%1$s în spatele transmisiei live</string>
+    <string name="player_live_at_edge">Live</string>
     <string name="player_via">prin %1$s</string>
     <string name="player_subtitle_delay">Întârziere subtitrări</string>
     <string name="player_error_choose_source">Alege altă sursă</string>
@@ -463,6 +472,11 @@
     <string name="subtitle_dialog_title">Subtitrări</string>
     <string name="subtitle_loading_addon">Se încarcă subtitrările din addon-uri\u2026</string>
     <string name="subtitle_no_addon">Nu există subtitrări din addon-uri disponibile</string>
+    <string name="subtitle_addon_load_failed">Subtitrările add-on-ului nu au putut fi încărcate</string>
+    <string name="subtitle_addon_retry">Reîncearcă</string>
+    <string name="subtitle_addon_selection_failed">Aceste subtitrări nu au putut fi încărcate. Selectați-le din nou pentru a reîncerca.</string>
+    <string name="subtitle_all_languages">Toate limbile (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Aceste subtitrări au propriul stil. Se aplică doar Întârzierea.</string>
     <string name="subtitle_reset_defaults">Resetează valorile implicite</string>
     <string name="subtitle_tab_languages">Limbi</string>
     <string name="subtitle_tab_delay">Întârziere</string>
@@ -647,6 +661,15 @@
     <string name="source_chip_failed">eșuat</string>
     <string name="source_chip_loading">se încarcă</string>
     <string name="source_chip_with_status">%1$s · %2$s</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Activați memoria nativă ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Dezactivați memoria nativă ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Setările de buffer și de rețea vor fi înlocuite cu valorile implicite ale acestui mod. Această acțiune nu poate fi anulată.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Activați</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Dezactivați</string>
+    <string name="playback_buffer_back_disabled_by_cache">Dezactivat cât timp cache-ul VOD pe disc este activ: cache-ul de disc păstrează conținutul deja redat.</string>
+    <string name="playback_memory_status_safe">În limită</string>
+    <string name="playback_memory_status_warning">Peste limita sigură</string>
+    <string name="playback_memory_status_danger">Prea ridicat pentru acest dispozitiv</string>
     <string name="addon_needs_configuration">%1$s trebuie configurat înainte de a putea fi instalat</string>
     <string name="advanced_introdb_api_key">Cheie API IntroDB</string>
     <string name="advanced_introdb_api_key_dialog_subtitle">Creează o cheie pe introdb.app. Începe cu idb_.</string>
@@ -800,10 +823,15 @@
     <string name="prefer_next_time_group">Grupul %1$s</string>
     <string name="prefer_next_time_language">Audio %1$s</string>
     <string name="prefer_next_time_not_now">Nu acum</string>
+    <string name="prefer_next_time_hint">Apăsați Sus pentru a alege</string>
     <string name="prefer_next_time_saved">Cea mai bună potrivire va prefera: %1$s</string>
     <string name="prefer_next_time_size">Fișiere de până la %1$d GB</string>
     <string name="prefer_next_time_title">Preferi asta data viitoare?</string>
     <string name="ranking_any">Oricare</string>
+    <string name="ranking_preferred_codec_sub">Prima opțiune are prioritatea cea mai mare</string>
+    <string name="ranking_conflict_quality">Calitatea preferată este peste calitatea maximă, deci nu va fi atinsă niciodată.</string>
+    <string name="ranking_conflict_size">Dimensiunea minimă a fișierului este peste dimensiunea maximă, deci niciun fișier nu se potrivește.</string>
+    <string name="ranking_conflict_preferred_size">Dimensiunea preferată a fișierului este peste dimensiunea maximă.</string>
     <string name="ranking_drop_undecodable">Omite fluxurile pe care acest dispozitiv nu le poate decoda</string>
     <string name="ranking_drop_undecodable_sub">Pe baza decodoarelor, formatelor HDR și rezoluției raportate de acest dispozitiv</string>
     <string name="ranking_excluded_audio">Omite formate audio</string>
@@ -1119,6 +1147,8 @@
     <string name="kids_hours_minutes">%1$d h %2$d min</string>
     <string name="playback_parental_guide_sub">Afișează avertismente despre conținut la pornirea redării. Trimite ID-ul IMDb al fiecărui titlu către api.tiffara.com pentru a le căuta.</string>
     <string name="custom_theme_low_contrast">Textul ar fi greu de citit pe aceste culori. Alege culori cu o luminozitate mai apropiată pentru a salva.</string>
+    <string name="appearance_app_icon_confirmation_title">Schimbați pictograma aplicației?</string>
+    <string name="appearance_app_icon_restart_message">Trecerea la %1$s repornește Fetch. Banerul TV poate necesita o repornire a dispozitivului înainte de actualizare.</string>
     <string name="audio_night_mode">Mod noapte</string>
     <string name="audio_night_mode_sub">Echilibrează scenele zgomotoase și cele liniștite, astfel încât dialogul să rămână clar, iar exploziile să nu fie prea puternice. Disponibil și în panoul Audio al playerului.</string>
     <string name="audio_night_mode_on">Mod noapte: ACTIVAT</string>

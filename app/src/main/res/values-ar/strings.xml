@@ -105,32 +105,32 @@
     <string name="error_state_generic_issue">حدث خطأ ما.</string>
     <string name="error_state_possible_fix">حل محتمل: %1$s</string>
     <string name="error_state_fix_retry_soon">حاول مجدداً بعد قليل.</string>
-    <string name="error_state_issue_no_metadata_any_addon">تعذر تحميل تفاصيل هذا المعرف لأن أياً من الإضافات المثبتة لم توفر بيانات وصفية.</string>
-    <string name="error_state_fix_no_metadata_any_addon">جرب إضافة أخرى، أو عطل \"تفضيل جلب بيانات الإضافات الخارجية\" في إعدادات الواجهة، أو تأكد أن هناك إضافة مثبتة تدعم هذا المعرف.</string>
-    <string name="error_state_prefix_no_supported_metadata">لا توجد إضافة مثبتة تدعم البيانات الوصفية لـ </string>
-    <string name="error_state_prefix_no_addon_for_id">لا توجد إضافة مثبتة قادرة على توفير بيانات وصفية للمعرف=</string>
-    <string name="error_state_fix_no_supported_metadata">ثبت أو حدث إضافة تدعم هذا النوع من المحتوى، ثم أعد المحاولة.</string>
-    <string name="error_state_prefix_tried_meta_addons">تمت تجربة إضافات البيانات الوصفية:</string>
-    <string name="error_state_fix_tried_meta_addons">ثبت إضافة تدعم هذا المعرف، أو أعد تكوين/تحديث الإضافة وأعد المحاولة.</string>
+    <string name="error_state_issue_no_metadata_any_addon">تعذر تحميل تفاصيل هذا المعرف لأن أياً من المصادر المثبتة لم توفر بيانات وصفية.</string>
+    <string name="error_state_fix_no_metadata_any_addon">جرب مصدراً آخر، أو عطل \"تفضيل جلب بيانات الإضافات الخارجية\" في إعدادات الواجهة، أو تأكد أن هناك مصدراً مثبتاً يدعم هذا المعرف.</string>
+    <string name="error_state_prefix_no_supported_metadata">لا يوجد مصدر مثبت يدعم البيانات الوصفية لـ </string>
+    <string name="error_state_prefix_no_addon_for_id">لا يوجد مصدر مثبت قادر على توفير بيانات وصفية للمعرف=</string>
+    <string name="error_state_fix_no_supported_metadata">ثبت أو حدث مصدراً يدعم هذا النوع من المحتوى، ثم أعد المحاولة.</string>
+    <string name="error_state_prefix_tried_meta_addons">تمت تجربة مصادر البيانات الوصفية:</string>
+    <string name="error_state_fix_tried_meta_addons">ثبت مصدراً يدعم هذا المعرف، أو أعد تكوين/تحديث المصدر وأعد المحاولة.</string>
     <string name="error_state_issue_missing_metadata_for_id">لا تملك بيانات وصفية لهذا المعرف</string>
-    <string name="error_state_fix_missing_metadata_for_id">افتح هذا المعرف من إضافة مختلفة، أو عطل \"تفضيل جلب بيانات الإضافات الخارجية\"، أو تأكد من أن الإضافة تدعم هذا المعرف.</string>
+    <string name="error_state_fix_missing_metadata_for_id">افتح هذا المعرف من مصدر مختلف، أو عطل \"تفضيل جلب بيانات الإضافات الخارجية\"، أو تأكد من أن المصدر يدعم هذا المعرف.</string>
     <string name="error_state_issue_addon_unreachable">تعذر الوصول إليها</string>
-    <string name="error_state_fix_addon_unreachable">تحقق من اتصالك بالإنترنت، وتأكد من أن رابط الإضافة لا يزال يعمل، ثم أعد المحاولة.</string>
+    <string name="error_state_fix_addon_unreachable">تحقق من اتصالك بالإنترنت، وتأكد من أن رابط المصدر لا يزال يعمل، ثم أعد المحاولة.</string>
     <string name="error_state_issue_addon_connection_failed">رفضت الاتصال</string>
-    <string name="error_state_fix_addon_connection_failed">تأكد من أن خادم الإضافة متصل ويمكن الوصول إليه، ثم أعد المحاولة.</string>
+    <string name="error_state_fix_addon_connection_failed">تأكد من أن خادم المصدر متصل ويمكن الوصول إليه، ثم أعد المحاولة.</string>
     <string name="error_state_issue_addon_timeout">استغرقت وقتاً طويلاً للاستجابة</string>
-    <string name="error_state_fix_addon_timeout">حاول مجدداً بعد قليل، أو جرب إضافة مختلفة إذا استمرت المشكلة.</string>
+    <string name="error_state_fix_addon_timeout">حاول مجدداً بعد قليل، أو جرب مصدراً مختلفاً إذا استمرت المشكلة.</string>
     <string name="error_state_issue_addon_cleartext">تستخدم اتصال HTTP غير آمن تم حظره بواسطة نظام أندرويد</string>
-    <string name="error_state_fix_addon_cleartext">قم بتغيير رابط الإضافة إلى HTTPS أو حدث إعدادات الإضافة.</string>
-    <string name="error_state_fix_addon_generic">أعد المحاولة، حدث أو أعد تثبيت الإضافة، أو جرب إضافة مختلفة.</string>
+    <string name="error_state_fix_addon_cleartext">قم بتغيير رابط المصدر إلى HTTPS أو حدث إعدادات المصدر.</string>
+    <string name="error_state_fix_addon_generic">أعد المحاولة، حدث أو أعد تثبيت المصدر، أو جرب مصدراً مختلفاً.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">لم يتم العثور على البيانات الوصفية</string>
-    <string name="error_meta_no_supported_addon">لا توجد إضافة مثبتة تدعم البيانات الوصفية لـ \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">لا توجد إضافة مثبتة قادرة على توفير بيانات وصفية لهذا العنوان.</string>
-    <string name="error_meta_tried_none">تمت تجربة إضافات البيانات الوصفية: %1$s. لم توفر أي منها بيانات وصفية.</string>
-    <string name="error_meta_tried_generic">تمت تجربة إضافات البيانات الوصفية: %1$s. تعذر تحميل البيانات الوصفية.</string>
-    <string name="error_meta_tried_issues">تمت تجربة إضافات البيانات الوصفية: %1$s. تعذر تحميل البيانات. المشاكل: %2$s.</string>
-    <string name="error_stream_no_supported_addon">لا توجد إضافة مثبتة تدعم المصادر لـ \"%1$s\".</string>
+    <string name="error_meta_no_supported_addon">لا يوجد مصدر مثبت يدعم البيانات الوصفية لـ \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">لا يوجد مصدر مثبت قادر على توفير بيانات وصفية لهذا العنوان.</string>
+    <string name="error_meta_tried_none">تمت تجربة مصادر البيانات الوصفية: %1$s. لم توفر أي منها بيانات وصفية.</string>
+    <string name="error_meta_tried_generic">تمت تجربة مصادر البيانات الوصفية: %1$s. تعذر تحميل البيانات الوصفية.</string>
+    <string name="error_meta_tried_issues">تمت تجربة مصادر البيانات الوصفية: %1$s. تعذر تحميل البيانات. المشاكل: %2$s.</string>
+    <string name="error_stream_no_supported_addon">لا يوجد مصدر مثبت يدعم البث لـ \"%1$s\".</string>
     <string name="error_stream_tried_none">تمت تجربة إضافات المصادر: %1$s. لم تُرجع أي منها مصادر.</string>
     <string name="error_stream_tried_generic">تمت تجربة إضافات المصادر: %1$s. تعذر تحميل المصادر.</string>
     <string name="error_stream_tried_issues">تمت تجربة إضافات المصادر: %1$s. تعذر تحميل المصادر. المشاكل: %2$s.</string>
@@ -335,9 +335,12 @@
     <string name="appearance_amoled_mode_subtitle">استخدام اللون الأسود الخالص لخلفيات التطبيق</string>
     <string name="appearance_amoled_surfaces_mode">أسطح سوداء حالكة</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">جعل البطاقات، والألواح، والحاويات باللون الأسود الحالك أيضاً</string>
+    <string name="appearance_app_icon_confirmation_title">تغيير أيقونة التطبيق؟</string>
+    <string name="appearance_app_icon_restart_message">التغيير إلى %1$s يعيد تشغيل Fetch. قد يحتاج شريط التلفاز إلى إعادة تشغيل الجهاز حتى يتم تحديثه.</string>
     <string name="appearance_font_and_language">الخط واللغة</string>
     <string name="appearance_font_and_language_subtitle">إختر نوع الخط واللغة المستخدمين في كافة أنحاء التطبيق</string>
     <string name="cd_selected">محدد</string>
+    <string name="cd_selected_rank">محدد، الخيار %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">حول</string>
@@ -428,6 +431,10 @@
     <string name="action_cancel">إلغاء</string>
     <string name="action_apply">تطبيق</string>
     <string name="sub_opacity">الشفافية</string>
+    <string name="sub_color_preview_sample">نموذج سطر الترجمة</string>
+    <string name="cd_color_transparent">شفاف</string>
+    <string name="cd_color_swatch">اللون %1$s</string>
+    <string name="cd_color_swatch_translucent">اللون %1$s مع عتامة %2$d%%</string>
     <string name="action_none">بدون</string>
     <string name="action_close">إغلاق</string>
 
@@ -690,6 +697,8 @@
     <string name="layout_card_radius">نصف قطر الزاوية</string>
     <string name="layout_reset_default">استعادة الافتراضي</string>
     <string name="layout_custom">مخصص</string>
+    <string name="layout_custom_poster_clear_confirm_title">مسح الملصقات المخصصة؟</string>
+    <string name="layout_custom_poster_clear_confirm_message">سيتم إزالة نمط عنوان URL للملصق والشاشات التي ينطبق عليها. لا يمكن التراجع عن هذا الإجراء.</string>
 
 
     <!-- MDBListSettingsScreen -->
@@ -982,6 +991,8 @@
     <string name="player_queue_move_down">نقل لأسفل</string>
     <string name="player_queue_removed">تمت إزالة %1$s من قائمة الانتظار</string>
     <string name="player_queue_undo">تراجع</string>
+    <string name="player_live_behind">%1$s خلف البث المباشر</string>
+    <string name="player_live_at_edge">مباشر</string>
     <string name="player_via">بواسطة %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1061,6 +1072,11 @@
     <string name="subtitle_dialog_title">الترجمة</string>
     <string name="subtitle_loading_addon">جاري تحميل الترجمات من الإضافات\u2026</string>
     <string name="subtitle_no_addon">لا توجد ترجمات متاحة من الإضافات</string>
+    <string name="subtitle_addon_load_failed">تعذر تحميل ترجمات الإضافة</string>
+    <string name="subtitle_addon_retry">إعادة المحاولة</string>
+    <string name="subtitle_addon_selection_failed">تعذر تحميل هذه الترجمة. اخترها مرة أخرى لإعادة المحاولة.</string>
+    <string name="subtitle_all_languages">جميع اللغات (%1$d)</string>
+    <string name="subtitle_style_locked_ass">تحمل هذه الترجمة نمطها الخاص. لا يطبق إلا التأخير.</string>
     <string name="subtitle_reset_defaults">استعادة الافتراضيات</string>
     <string name="subtitle_tab_languages">اللغات</string>
     <string name="subtitle_tab_delay">التأخير</string>
@@ -1966,6 +1982,7 @@
     <string name="playback_buffer_allow_large">السماح بمخزون هدف أكبر</string>
     <string name="playback_buffer_allow_large_sub">يزيل حد ذاكرة الجهاز عن شريط حجم المخزون الهدف، مما يسمح بقيم تصل إلى 2 ج.ب. قد يتعطل على الأجهزة التي فيها أقل من 2 ج.ب ذاكرة عشوائية.</string>
     <string name="playback_buffer_back">مدة المخزون الخلفي</string>
+    <string name="playback_buffer_back_disabled_by_cache">معطل عندما تكون ذاكرة VOD المؤقتة على القرص مفعلة: تحتفظ ذاكرة القرص بالمحتوى المشغل مسبقًا بدلاً منها.</string>
     <string name="playback_buffer_back_reserve">يحجز ~%1$d م.ب فوق المخزون الهدف. رفع مدة المخزون الأقصى يقلل هذا دون فقدان وقت المخزون الخلفي.</string>
     <string name="playback_buffer_back_sub">مقدار المحتوى الذي شُاهد بالفعل للاحتفاظ به في الذاكرة. يتيح التنقل السريع للخلف دون إعادة تنزيل. اضبطه على 0 للتعطيل وتوفير الذاكرة.</string>
     <string name="playback_buffer_custom">مخازن تشغيل مخصصة</string>
@@ -1999,6 +2016,9 @@
     <string name="playback_cache_vod_size_sub">أقصى استخدام للقرص لذاكرة VOD التدريجية المؤقتة (تُزال وفق LRU).</string>
     <string name="playback_cache_vod_sub">حفظ البايتات المنزلة على القرص للبث الحالي. يمدد التنقل الفوري للخلف أبعد من المخزون الخلفي في الذاكرة ويصمد أمام انقطاعات الشبكة القصيرة. ينطبق فقط على البثوث التدريجية (ليس HLS/DASH).</string>
     <string name="playback_estimated_memory_usage">الاستخدام التقديري للذاكرة: %1$s / %2$d م.ب</string>
+    <string name="playback_memory_status_safe">ضمن الحد المسموح</string>
+    <string name="playback_memory_status_warning">فوق الحد الآمن</string>
+    <string name="playback_memory_status_danger">أعلى من اللازم لهذا الجهاز</string>
     <string name="playback_external_forward_subtitles">تمرير الترجمات إلى المشغل الخارجي</string>
     <string name="playback_external_forward_subtitles_sub">جلب الترجمات بلغتك المفضلة من الإضافات وتمريرها إلى المشغل الخارجي.</string>
     <string name="playback_external_send_skip_segments">إرسال طوابع وقت المقدمة والخاتمة</string>
@@ -2012,6 +2032,11 @@
     <string name="playback_net_device_memory_info">ذاكرة الجهاز: %1$s | الحد الآمن الموصى به: %2$d م.ب</string>
     <string name="playback_net_fetch_performance_mode">ذاكرة ExoPlayer الأصلية</string>
     <string name="playback_net_fetch_performance_mode_not_supported">هذه الميزة غير مدعومة على جهازك.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">هل تريد تشغيل ذاكرة ExoPlayer الأصلية؟</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">هل تريد إيقاف تشغيل ذاكرة ExoPlayer الأصلية؟</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">سيتم استبدال إعدادات المخزن المؤقت والشبكة بالقيم الافتراضية لهذا الوضع. لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">تشغيل</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">إيقاف التشغيل</string>
     <string name="playback_net_fetch_performance_mode_sub">تفعيل المخصص الأصلي للذاكرة خارج الكومة وتحسينات التنقل السريع.</string>
     <string name="playback_net_parallel">اتصالات متوازية</string>
     <string name="playback_net_parallel_sub">استخدام اتصالات متعددة بالتوازي لجلب البثوث. فعّلها إذا كنت تعاني تقطعًا رغم أن سرعة تنزيلك كافية تمامًا.</string>
@@ -2303,10 +2328,15 @@
     <string name="prefer_next_time_group">مجموعة %1$s</string>
     <string name="prefer_next_time_language">صوت %1$s</string>
     <string name="prefer_next_time_not_now">ليس الآن</string>
+    <string name="prefer_next_time_hint">اضغط على أعلى للاختيار</string>
     <string name="prefer_next_time_saved">سيفضّل أفضل تطابق: %1$s</string>
     <string name="prefer_next_time_size">ملفات حتى %1$d غيغابايت</string>
     <string name="prefer_next_time_title">تفضيل هذا في المرة القادمة؟</string>
     <string name="ranking_any">أي</string>
+    <string name="ranking_preferred_codec_sub">الخيار الأول هو الأعلى أولوية</string>
+    <string name="ranking_conflict_quality">الجودة المفضلة تتجاوز الحد الأقصى للجودة، لذا لا يمكن الوصول إليها أبدًا.</string>
+    <string name="ranking_conflict_size">الحد الأدنى لحجم الملف يتجاوز الحد الأقصى للحجم، لذا لن يتطابق أي ملف.</string>
+    <string name="ranking_conflict_preferred_size">حجم الملف المفضل يتجاوز الحد الأقصى للحجم.</string>
     <string name="ranking_drop_undecodable">تخطي المصادر التي لا يستطيع هذا الجهاز فك ترميزها</string>
     <string name="ranking_drop_undecodable_sub">بناءً على مفككات الترميز وصيغ HDR والدقة التي يعلنها هذا الجهاز</string>
     <string name="ranking_excluded_audio">تخطي صيغ الصوت</string>

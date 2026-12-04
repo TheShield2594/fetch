@@ -19,32 +19,32 @@
     <string name="error_state_generic_issue">Noe gikk galt.</string>
     <string name="error_state_possible_fix">Mulig løsning: %1$s</string>
     <string name="error_state_fix_retry_soon">Prøv igjen om en stund.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Denne IDen kunne ikke laste detaljer fordi ingen av de installerte tilleggene returnerte metadata.</string>
-    <string name="error_state_fix_no_metadata_any_addon">Prøv et annet tillegg, deaktiver \"Foretrekk eksternt metatillegg\" i Oppsettinnstillinger, eller bekreft at et installert tillegg støtter denne IDen.</string>
-    <string name="error_state_prefix_no_supported_metadata">Ingen installerte tillegg støtter metadata for </string>
-    <string name="error_state_prefix_no_addon_for_id">Ingen installerte tillegg kunne gi metadata for id=</string>
-    <string name="error_state_fix_no_supported_metadata">Installer eller oppdater et tillegg som støtter denne innholdstypen, og prøv igjen.</string>
-    <string name="error_state_prefix_tried_meta_addons">Prøvde metatillegg:</string>
-    <string name="error_state_fix_tried_meta_addons">Installer et tillegg som støtter denne IDen, eller konfigurer/oppdater tillegget og prøv igjen.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Denne IDen kunne ikke laste detaljer fordi ingen av de installerte kildene returnerte metadata.</string>
+    <string name="error_state_fix_no_metadata_any_addon">Prøv en annen kilde, deaktiver \"Foretrekk eksternt metatillegg\" i Oppsettinnstillinger, eller bekreft at en installert kilde støtter denne IDen.</string>
+    <string name="error_state_prefix_no_supported_metadata">Ingen installerte kilder støtter metadata for </string>
+    <string name="error_state_prefix_no_addon_for_id">Ingen installerte kilder kunne gi metadata for id=</string>
+    <string name="error_state_fix_no_supported_metadata">Installer eller oppdater en kilde som støtter denne innholdstypen, og prøv igjen.</string>
+    <string name="error_state_prefix_tried_meta_addons">Prøvde metakilder:</string>
+    <string name="error_state_fix_tried_meta_addons">Installer en kilde som støtter denne IDen, eller konfigurer/oppdater kilden og prøv igjen.</string>
     <string name="error_state_issue_missing_metadata_for_id">har ikke metadata for denne IDen</string>
-    <string name="error_state_fix_missing_metadata_for_id">Åpne denne IDen fra et annet tillegg, deaktiver \"Foretrekk eksternt metatillegg\", eller kontroller at tillegget støtter denne IDen.</string>
+    <string name="error_state_fix_missing_metadata_for_id">Åpne denne IDen fra en annen kilde, deaktiver \"Foretrekk eksternt metatillegg\", eller kontroller at kilden støtter denne IDen.</string>
     <string name="error_state_issue_addon_unreachable">Kunne ikke nåes</string>
-    <string name="error_state_fix_addon_unreachable">Kontroller internettilkoblingen din, bekreft at tillegglenken fortsatt fungerer, og prøv igjen.</string>
+    <string name="error_state_fix_addon_unreachable">Kontroller internettilkoblingen din, bekreft at kildelenken fortsatt fungerer, og prøv igjen.</string>
     <string name="error_state_issue_addon_connection_failed">Tilkoblingen ble avslått</string>
-    <string name="error_state_fix_addon_connection_failed">Kontroller at tilleggsserveren er på nett og tilgjengelig, og prøv igjen.</string>
+    <string name="error_state_fix_addon_connection_failed">Kontroller at kildeserveren er på nett og tilgjengelig, og prøv igjen.</string>
     <string name="error_state_issue_addon_timeout">Tok for lang tid å svare</string>
-    <string name="error_state_fix_addon_timeout">Prøv igjen om en stund, eller prøv et annet tillegg hvis dette fortsetter å skje.</string>
+    <string name="error_state_fix_addon_timeout">Prøv igjen om en stund, eller prøv en annen kilde hvis dette fortsetter å skje.</string>
     <string name="error_state_issue_addon_cleartext">Bruker en usikker HTTP-tilkobling som Android blokkerte</string>
-    <string name="error_state_fix_addon_cleartext">Bytt tilleggslenken til HTTPS eller oppdater tilleggskonfigurasjonen.</string>
-    <string name="error_state_fix_addon_generic">Prøv igjen, oppdater eller reinstaller tillegget, eller prøv et annet tillegg.</string>
+    <string name="error_state_fix_addon_cleartext">Bytt kildelenken til HTTPS eller oppdater kildekonfigurasjonen.</string>
+    <string name="error_state_fix_addon_generic">Prøv igjen, oppdater eller reinstaller kilden, eller prøv en annen kilde.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Metadata ikke funnet</string>
-    <string name="error_meta_no_supported_addon">Ingen installerte tillegg støtter metadata for \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Ingen installerte tillegg kunne gi metadata for denne tittelen.</string>
-    <string name="error_meta_tried_none">Prøvde metatillegg: %1$s. Ingen av dem gav metadata.</string>
-    <string name="error_meta_tried_generic">Prøvde metatillegg: %1$s. Metadata kunne ikke lastes.</string>
-    <string name="error_meta_tried_issues">Prøvde metatillegg: %1$s. Metadata kunne ikke lastes. Problemer: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Ingen installerte tillegg støtter strømmer for \"%1$s\".</string>
+    <string name="error_meta_no_supported_addon">Ingen installerte kilder støtter metadata for \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Ingen installerte kilder kunne gi metadata for denne tittelen.</string>
+    <string name="error_meta_tried_none">Prøvde metakilder: %1$s. Ingen av dem gav metadata.</string>
+    <string name="error_meta_tried_generic">Prøvde metakilder: %1$s. Metadata kunne ikke lastes.</string>
+    <string name="error_meta_tried_issues">Prøvde metakilder: %1$s. Metadata kunne ikke lastes. Problemer: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Ingen installerte kilder støtter strømmer for \"%1$s\".</string>
     <string name="error_stream_tried_none">Prøvde strømmetillegg: %1$s. Ingen av dem returnerte strømmer.</string>
     <string name="error_stream_tried_generic">Prøvde strømmetillegg: %1$s. Strømmer kunne ikke lastes.</string>
     <string name="error_stream_tried_issues">Prøvde strømmetillegg: %1$s. Strømmer kunne ikke lastes. Problemer: %2$s.</string>
@@ -198,6 +198,7 @@
     <string name="appearance_title">Utseende</string>
     <string name="appearance_subtitle">Velg fargetema, skrift og språk</string>
     <string name="cd_selected">Valgt</string>
+    <string name="cd_selected_rank">Valgt, valg %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">Om</string>
@@ -223,6 +224,10 @@
     <string name="cd_increase_setting">Øk %1$s</string>
     <string name="cd_seek_bar">Spolelinje</string>
     <string name="action_cancel">Avbryt</string>
+    <string name="sub_color_preview_sample">Eksempellinje for undertekst</string>
+    <string name="cd_color_transparent">Gjennomsiktig</string>
+    <string name="cd_color_swatch">Farge %1$s</string>
+    <string name="cd_color_swatch_translucent">Farge %1$s med %2$d%% dekkevne</string>
     <string name="action_none">Ingen</string>
     <string name="action_close">Lukk</string>
 
@@ -401,6 +406,8 @@
     <string name="layout_card_radius">Hjørneradius</string>
     <string name="layout_reset_default">Tilbakestill til standardverdier</string>
     <string name="layout_custom">Egendefinert</string>
+    <string name="layout_custom_poster_clear_confirm_title">Fjerne egendefinerte plakater?</string>
+    <string name="layout_custom_poster_clear_confirm_message">URL-mønsteret for plakaten og skjermene det gjelder, fjernes. Dette kan ikke angres.</string>
 
 
     <!-- MDBListSettingsScreen -->
@@ -606,6 +613,8 @@
     <string name="player_queue_move_down">Flytt ned</string>
     <string name="player_queue_removed">Fjernet %1$s fra køen</string>
     <string name="player_queue_undo">Angre</string>
+    <string name="player_live_behind">%1$s bak live</string>
+    <string name="player_live_at_edge">Live</string>
     <string name="player_via">via %1$s</string>
     <string name="player_subtitle_delay">Undertekst forsinkelse</string>
     <string name="player_error_choose_source">Velg en annen kilde</string>
@@ -650,6 +659,11 @@
     <string name="subtitle_dialog_title">Undertekster</string>
     <string name="subtitle_loading_addon">Laster undertekster fra tillegg\u2026</string>
     <string name="subtitle_no_addon">Ingen tilleggs-undertekster tilgjengelig</string>
+    <string name="subtitle_addon_load_failed">Kunne ikke laste inn undertekster fra tillegg</string>
+    <string name="subtitle_addon_retry">Prøv igjen</string>
+    <string name="subtitle_addon_selection_failed">Denne underteksten kunne ikke lastes inn. Velg den på nytt for å prøve igjen.</string>
+    <string name="subtitle_all_languages">Alle språk (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Denne underteksten har sin egen stil. Bare Forsinkelse gjelder.</string>
     <string name="subtitle_reset_defaults">Tilbakestill til standardverdier</string>
     <string name="subtitle_tab_languages">Språk</string>
     <string name="subtitle_tab_delay">Forsinkelse</string>
@@ -856,6 +870,15 @@
     <string name="source_chip_failed">mislyktes</string>
     <string name="source_chip_loading">laster inn</string>
     <string name="source_chip_with_status">%1$s · %2$s</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Slå på nativt minne i ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Slå av nativt minne i ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Buffer- og nettverksinnstillingene dine erstattes med standardverdiene for denne modusen. Dette kan ikke angres.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Slå på</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Slå av</string>
+    <string name="playback_buffer_back_disabled_by_cache">Av så lenge VOD-diskbufferen er på: diskbufferen beholder innhold som allerede er avspilt.</string>
+    <string name="playback_memory_status_safe">Innenfor grensen</string>
+    <string name="playback_memory_status_warning">Over trygg grense</string>
+    <string name="playback_memory_status_danger">For høyt for denne enheten</string>
     <string name="addon_needs_configuration">%1$s må konfigureres før det kan installeres</string>
     <string name="advanced_introdb_api_key">IntroDB API-nøkkel</string>
     <string name="advanced_introdb_api_key_dialog_subtitle">Opprett en nøkkel på introdb.app. Den starter med idb_.</string>
@@ -1007,10 +1030,15 @@
     <string name="prefer_next_time_group">Gruppe %1$s</string>
     <string name="prefer_next_time_language">%1$s lyd</string>
     <string name="prefer_next_time_not_now">Ikke nå</string>
+    <string name="prefer_next_time_hint">Trykk Opp for å velge</string>
     <string name="prefer_next_time_saved">Beste treff vil foretrekke: %1$s</string>
     <string name="prefer_next_time_size">Filer opptil %1$d GB</string>
     <string name="prefer_next_time_title">Foretrekke dette neste gang?</string>
     <string name="ranking_any">Alle</string>
+    <string name="ranking_preferred_codec_sub">Første valg har høyest prioritet</string>
+    <string name="ranking_conflict_quality">Foretrukket kvalitet er over maksimal kvalitet, og oppnås derfor aldri.</string>
+    <string name="ranking_conflict_size">Minimumsstørrelsen er over maksimal størrelse, så ingen filer passer.</string>
+    <string name="ranking_conflict_preferred_size">Foretrukket filstørrelse er over maksimal størrelse.</string>
     <string name="ranking_drop_undecodable">Hopp over strømmer denne enheten ikke kan dekode</string>
     <string name="ranking_drop_undecodable_sub">Basert på dekoderne, HDR-formatene og oppløsningen denne enheten rapporterer</string>
     <string name="ranking_excluded_audio">Hopp over lydformater</string>
@@ -1321,4 +1349,6 @@
     <string name="kids_hours_minutes">%1$d t %2$d min</string>
     <string name="playback_parental_guide_sub">Vis innholdsadvarsler når avspillingen starter. Sender hver tittels IMDb-ID til api.tiffara.com for å slå dem opp.</string>
     <string name="custom_theme_low_contrast">Tekst blir vanskelig å lese på disse fargene. Velg farger med likere lysstyrke for å lagre.</string>
+    <string name="appearance_app_icon_confirmation_title">Endre app-ikonet?</string>
+    <string name="appearance_app_icon_restart_message">Bytte til %1$s starter Fetch på nytt. TV-banneret kan kreve en omstart av enheten før det oppdateres.</string>
 </resources>

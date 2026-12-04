@@ -102,32 +102,32 @@
     <string name="error_state_generic_issue">出错了。</string>
     <string name="error_state_possible_fix">可能的解决方法：%1$s</string>
     <string name="error_state_fix_retry_soon">请稍后重试。</string>
-    <string name="error_state_issue_no_metadata_any_addon">此 ID 无法加载详情，因为所有已安装的扩展均未返回元数据。</string>
-    <string name="error_state_fix_no_metadata_any_addon">请尝试其他扩展，在「布局设置」中关闭「优先使用外部元数据扩展」，或确认已安装的扩展支持此 ID。</string>
-    <string name="error_state_prefix_no_supported_metadata">没有已安装的扩展支持此元数据：</string>
-    <string name="error_state_prefix_no_addon_for_id">没有已安装的扩展可为 ID= 提供元数据：</string>
-    <string name="error_state_fix_no_supported_metadata">请安装或更新支持此内容类型的扩展，然后重试。</string>
-    <string name="error_state_prefix_tried_meta_addons">已尝试的元数据扩展：</string>
-    <string name="error_state_fix_tried_meta_addons">请安装支持此 ID 的扩展，或重新配置/更新该扩展后重试。</string>
+    <string name="error_state_issue_no_metadata_any_addon">此 ID 无法加载详情，因为所有已安装的来源均未返回元数据。</string>
+    <string name="error_state_fix_no_metadata_any_addon">请尝试其他来源，在「布局设置」中关闭「优先使用外部元数据扩展」，或确认已安装的来源支持此 ID。</string>
+    <string name="error_state_prefix_no_supported_metadata">没有已安装的来源支持此元数据：</string>
+    <string name="error_state_prefix_no_addon_for_id">没有已安装的来源可为 ID= 提供元数据：</string>
+    <string name="error_state_fix_no_supported_metadata">请安装或更新支持此内容类型的来源，然后重试。</string>
+    <string name="error_state_prefix_tried_meta_addons">已尝试的元数据来源：</string>
+    <string name="error_state_fix_tried_meta_addons">请安装支持此 ID 的来源，或重新配置/更新该来源后重试。</string>
     <string name="error_state_issue_missing_metadata_for_id">没有此 ID 的元数据</string>
-    <string name="error_state_fix_missing_metadata_for_id">请从其他扩展打开此 ID，关闭「优先使用外部元数据扩展」，或确认该扩展支持此 ID。</string>
+    <string name="error_state_fix_missing_metadata_for_id">请从其他来源打开此 ID，关闭「优先使用外部元数据扩展」，或确认该来源支持此 ID。</string>
     <string name="error_state_issue_addon_unreachable">无法连接</string>
-    <string name="error_state_fix_addon_unreachable">请检查网络连接，确认扩展网址仍有效，然后重试。</string>
+    <string name="error_state_fix_addon_unreachable">请检查网络连接，确认来源网址仍有效，然后重试。</string>
     <string name="error_state_issue_addon_connection_failed">拒绝连接</string>
-    <string name="error_state_fix_addon_connection_failed">请确保扩展服务器在线且可连接，然后重试。</string>
+    <string name="error_state_fix_addon_connection_failed">请确保来源服务器在线且可连接，然后重试。</string>
     <string name="error_state_issue_addon_timeout">响应时间过长</string>
-    <string name="error_state_fix_addon_timeout">请稍后重试，若持续发生请尝试其他扩展。</string>
+    <string name="error_state_fix_addon_timeout">请稍后重试，若持续发生请尝试其他来源。</string>
     <string name="error_state_issue_addon_cleartext">使用了 Android 阻止的不安全 HTTP 连接</string>
-    <string name="error_state_fix_addon_cleartext">请将扩展网址切换为 HTTPS，或更新扩展配置。</string>
-    <string name="error_state_fix_addon_generic">请重试、更新或重新安装扩展，或尝试其他扩展。</string>
+    <string name="error_state_fix_addon_cleartext">请将来源网址切换为 HTTPS，或更新来源配置。</string>
+    <string name="error_state_fix_addon_generic">请重试、更新或重新安装来源，或尝试其他来源。</string>
     <string name="error_state_addon_issue_template">%1$s：%2$s。</string>
     <string name="error_meta_not_found">找不到元数据</string>
-    <string name="error_meta_no_supported_addon">没有已安装的扩展支持「%1$s」的元数据。</string>
-    <string name="error_meta_no_addon_for_id">没有已安装的扩展可为此标题提供元数据。</string>
-    <string name="error_meta_tried_none">已尝试的元数据扩展：%1$s。皆未提供元数据。</string>
-    <string name="error_meta_tried_generic">已尝试的元数据扩展：%1$s。无法加载元数据。</string>
-    <string name="error_meta_tried_issues">已尝试的元数据扩展：%1$s。无法加载元数据。问题：%2$s。</string>
-    <string name="error_stream_no_supported_addon">没有已安装的扩展支持「%1$s」的流。</string>
+    <string name="error_meta_no_supported_addon">没有已安装的来源支持「%1$s」的元数据。</string>
+    <string name="error_meta_no_addon_for_id">没有已安装的来源可为此标题提供元数据。</string>
+    <string name="error_meta_tried_none">已尝试的元数据来源：%1$s。皆未提供元数据。</string>
+    <string name="error_meta_tried_generic">已尝试的元数据来源：%1$s。无法加载元数据。</string>
+    <string name="error_meta_tried_issues">已尝试的元数据来源：%1$s。无法加载元数据。问题：%2$s。</string>
+    <string name="error_stream_no_supported_addon">没有已安装的来源支持「%1$s」的流。</string>
     <string name="error_stream_tried_none">已尝试的流扩展：%1$s。皆未返回流。</string>
     <string name="error_stream_tried_generic">已尝试的流扩展：%1$s。无法加载流。</string>
     <string name="error_stream_tried_issues">已尝试的流扩展：%1$s。无法加载流。问题：%2$s。</string>
@@ -347,6 +347,7 @@
     <string name="appearance_app_icon_picker_title">选择应用图标与横幅</string>
     <string name="appearance_app_icon_picker_subtitle">每种样式都包含匹配的方形图标和电视横幅</string>
     <string name="appearance_app_icon_confirmation_title">更改应用图标？</string>
+    <string name="appearance_app_icon_restart_message">切换到 %1$s 会重启 Fetch。电视横幅可能需要重启设备后才会更新。</string>
     <string name="appearance_app_icon_change_failed">无法更改图标和横幅。请重试。</string>
     <string name="appearance_app_icon_original">原始</string>
     <string name="appearance_app_icon_arctic_blue">极地蓝</string>
@@ -357,6 +358,7 @@
     <string name="appearance_font_and_language">字体与语言</string>
     <string name="appearance_font_and_language_subtitle">选择应用使用的字体和语言</string>
     <string name="cd_selected">已选中</string>
+    <string name="cd_selected_rank">已选中，选项 %1$d</string>
 
     <string name="about_title">关于</string>
     <string name="about_subtitle">应用信息、更新和法律链接</string>
@@ -491,6 +493,10 @@
     <string name="action_cancel">取消</string>
     <string name="action_apply">应用</string>
     <string name="sub_opacity">透明度</string>
+    <string name="sub_color_preview_sample">字幕示例行</string>
+    <string name="cd_color_transparent">透明</string>
+    <string name="cd_color_swatch">颜色 %1$s</string>
+    <string name="cd_color_swatch_translucent">颜色 %1$s，不透明度 %2$d%%</string>
     <string name="action_none">无</string>
     <string name="action_back">返回</string>
     <string name="action_close">关闭</string>
@@ -802,6 +808,8 @@
     <string name="layout_custom_poster_title">自定义海报来源</string>
     <string name="layout_custom_poster_description">提供来自外部服务的海报网址模式。如果某个占位符对于给定标题没有值，则改用原始海报。</string>
     <string name="layout_custom_poster_clear">清除</string>
+    <string name="layout_custom_poster_clear_confirm_title">清除自定义海报？</string>
+    <string name="layout_custom_poster_clear_confirm_message">海报的 URL 模式及其适用的屏幕将被移除。此操作无法撤消。</string>
     <string name="layout_custom_poster_active">✓ 自定义海报来源已启用</string>
     <string name="layout_custom_poster_qr">通过手机配置</string>
     <string name="custom_poster_qr_instruction">用手机扫描 QR 码以粘贴海报网址模式</string>
@@ -1173,6 +1181,8 @@
     <string name="player_queue_removed">已从队列中移除 %1$s</string>
     <string name="player_queue_undo">撤销</string>
     <string name="player_live_watched">直播  %1$s</string>
+    <string name="player_live_behind">落后直播 %1$s</string>
+    <string name="player_live_at_edge">直播</string>
     <string name="player_via">通过 %1$s</string>
     <!-- 播放器 UI 中显示的季/集代码 -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1251,6 +1261,11 @@
     <string name="subtitle_dialog_title">字幕</string>
     <string name="subtitle_loading_addon">正在从扩展加载字幕…</string>
     <string name="subtitle_no_addon">没有可用的扩展字幕</string>
+    <string name="subtitle_addon_load_failed">无法加载插件字幕</string>
+    <string name="subtitle_addon_retry">重试</string>
+    <string name="subtitle_addon_selection_failed">无法加载此字幕。请重新选择以重试。</string>
+    <string name="subtitle_all_languages">所有语言 (%1$d)</string>
+    <string name="subtitle_style_locked_ass">此字幕有自己的样式。仅应用延迟。</string>
     <string name="subtitle_reset_defaults">重置为默认</string>
     <string name="subtitle_tab_languages">语言</string>
     <string name="subtitle_tab_delay">延迟</string>
@@ -2158,6 +2173,11 @@
     <string name="playback_net_fetch_performance_mode">ExoPlayer 原生内存</string>
     <string name="playback_net_fetch_performance_mode_sub">启用原生堆外分配器和快速拖动优化。</string>
     <string name="playback_net_fetch_performance_mode_not_supported">您的设备不支持此功能。</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">要开启 ExoPlayer 原生内存吗？</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">要关闭 ExoPlayer 原生内存吗？</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">您的缓冲区和网络设置将被替换为此模式的默认值。此操作无法撤消。</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">开启</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">关闭</string>
     <string name="playback_buffer_custom">自定义播放缓冲</string>
     <string name="playback_buffer_custom_sub">用下方的值覆盖 Media3 的默认缓冲。关闭时，播放器使用 Media3 的标准缓冲持续时间和目标大小。</string>
     <string name="playback_buffer_header">缓冲</string>
@@ -2172,6 +2192,7 @@
     <string name="playback_buffer_after_rebuffer">重新缓冲后缓冲</string>
     <string name="playback_buffer_after_rebuffer_sub">播放因缓冲而停滞后要缓冲的内存量。较高的值减少重复的缓冲中断。</string>
     <string name="playback_buffer_back">回溯缓冲持续时间</string>
+    <string name="playback_buffer_back_disabled_by_cache">VOD 磁盘缓存开启时处于关闭状态：磁盘缓存会保留已播放的内容。</string>
     <string name="playback_buffer_back_sub">内存中保留的已播放内存量。启用快速向后搜索而无需重新下载。设为 0 以禁用并节省内存。</string>
     <string name="playback_buffer_back_reserve">在目标缓冲之上保留约 %1$dMB。提高最大缓冲持续时间会缩小此值而不会损失回溯缓冲时间。</string>
     <string name="playback_buffer_managed">受管内存预算</string>
@@ -2263,6 +2284,9 @@
 
     <!-- 其他备用文字 -->
     <string name="playback_estimated_memory_usage">预估内存使用量：%1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">在预算内</string>
+    <string name="playback_memory_status_warning">超出安全上限</string>
+    <string name="playback_memory_status_danger">对此设备来说过高</string>
     <string name="profile_default_name">个人资料 %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB 收藏 %1$d</string>
@@ -2448,10 +2472,15 @@
     <string name="prefer_next_time_group">%1$s 组</string>
     <string name="prefer_next_time_language">%1$s 音频</string>
     <string name="prefer_next_time_not_now">以后再说</string>
+    <string name="prefer_next_time_hint">按向上键进行选择</string>
     <string name="prefer_next_time_saved">最佳匹配将优先选择：%1$s</string>
     <string name="prefer_next_time_size">最大 %1$d GB 的文件</string>
     <string name="prefer_next_time_title">下次优先选择这个？</string>
     <string name="ranking_any">任意</string>
+    <string name="ranking_preferred_codec_sub">第一选择的优先级最高</string>
+    <string name="ranking_conflict_quality">首选画质高于最高画质，因此永远无法达到。</string>
+    <string name="ranking_conflict_size">最小文件大小高于最大大小，因此没有文件符合。</string>
+    <string name="ranking_conflict_preferred_size">首选文件大小高于最大大小。</string>
     <string name="ranking_drop_undecodable">跳过此设备无法解码的流</string>
     <string name="ranking_drop_undecodable_sub">根据此设备报告的解码器、HDR 格式和分辨率判断</string>
     <string name="ranking_excluded_audio">跳过的音频格式</string>

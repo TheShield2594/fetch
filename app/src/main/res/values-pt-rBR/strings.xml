@@ -102,32 +102,32 @@
     <string name="error_state_generic_issue">Algo deu errado.</string>
     <string name="error_state_possible_fix">Possível solução: %1$s</string>
     <string name="error_state_fix_retry_soon">tente novamente em instantes.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Este ID não pôde carregar detalhes porque nenhum dos addons instalados retornou metadados.</string>
-    <string name="error_state_fix_no_metadata_any_addon">tente outro addon, desative \"Preferir addon externo de informações\" nas configurações de Layout, ou confirme se um addon instalado suporta este ID.</string>
-    <string name="error_state_prefix_no_supported_metadata">Nenhum addon instalado suporta metadados para </string>
-    <string name="error_state_prefix_no_addon_for_id">Nenhum addon instalado pôde fornecer metadados para id=</string>
-    <string name="error_state_fix_no_supported_metadata">instale ou atualize um addon que suporte este tipo de conteúdo e tente novamente.</string>
-    <string name="error_state_prefix_tried_meta_addons">Addons de metadados testados:</string>
-    <string name="error_state_fix_tried_meta_addons">instale um addon que suporte este ID, ou reconfigure/atualize o addon e tente novamente.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Este ID não pôde carregar detalhes porque nenhuma das fontes instaladas retornou metadados.</string>
+    <string name="error_state_fix_no_metadata_any_addon">tente outra fonte, desative \"Preferir addon externo de informações\" nas configurações de Layout, ou confirme se uma fonte instalada suporta este ID.</string>
+    <string name="error_state_prefix_no_supported_metadata">Nenhuma fonte instalada suporta metadados para </string>
+    <string name="error_state_prefix_no_addon_for_id">Nenhuma fonte instalada pôde fornecer metadados para id=</string>
+    <string name="error_state_fix_no_supported_metadata">instale ou atualize uma fonte que suporte este tipo de conteúdo e tente novamente.</string>
+    <string name="error_state_prefix_tried_meta_addons">Fontes de metadados testadas:</string>
+    <string name="error_state_fix_tried_meta_addons">instale uma fonte que suporte este ID, ou reconfigure/atualize a fonte e tente novamente.</string>
     <string name="error_state_issue_missing_metadata_for_id">não possui metadados para este ID</string>
-    <string name="error_state_fix_missing_metadata_for_id">abra este ID a partir de um addon diferente, desative \"Preferir addon externo de metadados\", ou verifique se o addon suporta este ID.</string>
+    <string name="error_state_fix_missing_metadata_for_id">abra este ID a partir de uma fonte diferente, desative \"Preferir addon externo de metadados\", ou verifique se a fonte suporta este ID.</string>
     <string name="error_state_issue_addon_unreachable">não pôde ser alcançado</string>
-    <string name="error_state_fix_addon_unreachable">verifique sua conexão com a internet, confirme se a URL do addon ainda funciona, então tente novamente.</string>
+    <string name="error_state_fix_addon_unreachable">verifique sua conexão com a internet, confirme se a URL da fonte ainda funciona, então tente novamente.</string>
     <string name="error_state_issue_addon_connection_failed">rejeitou a conexão</string>
-    <string name="error_state_fix_addon_connection_failed">certifique-se de que o servidor do addon está online e acessível, então tente novamente.</string>
+    <string name="error_state_fix_addon_connection_failed">certifique-se de que o servidor da fonte está online e acessível, então tente novamente.</string>
     <string name="error_state_issue_addon_timeout">demorou muito para responder</string>
-    <string name="error_state_fix_addon_timeout">tente novamente em instantes, ou use um addon diferente se isso continuar acontecendo.</string>
+    <string name="error_state_fix_addon_timeout">tente novamente em instantes, ou use uma fonte diferente se isso continuar acontecendo.</string>
     <string name="error_state_issue_addon_cleartext">usa uma conexão HTTP insegura que o Android bloqueou</string>
-    <string name="error_state_fix_addon_cleartext">altere a URL do addon para HTTPS ou atualize a configuração do addon.</string>
-    <string name="error_state_fix_addon_generic">tente novamente, atualize ou reinstale o addon, ou use um addon diferente.</string>
+    <string name="error_state_fix_addon_cleartext">altere a URL da fonte para HTTPS ou atualize a configuração da fonte.</string>
+    <string name="error_state_fix_addon_generic">tente novamente, atualize ou reinstale a fonte, ou use uma fonte diferente.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Metadados não encontrados</string>
-    <string name="error_meta_no_supported_addon">Nenhum addon instalado suporta metadados para \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Nenhum addon instalado pôde fornecer metadados para este título.</string>
-    <string name="error_meta_tried_none">Addons de metadados testados: %1$s. Nenhum deles forneceu metadados.</string>
-    <string name="error_meta_tried_generic">Addons de metadados testados: %1$s. Não foi possível carregar metadados.</string>
-    <string name="error_meta_tried_issues">Addons de metadados testados: %1$s. Não foi possível carregar metadados. Problemas: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Nenhum addon instalado suporta streams para \"%1$s\".</string>
+    <string name="error_meta_no_supported_addon">Nenhuma fonte instalada suporta metadados para \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Nenhuma fonte instalada pôde fornecer metadados para este título.</string>
+    <string name="error_meta_tried_none">Fontes de metadados testadas: %1$s. Nenhuma delas forneceu metadados.</string>
+    <string name="error_meta_tried_generic">Fontes de metadados testadas: %1$s. Não foi possível carregar metadados.</string>
+    <string name="error_meta_tried_issues">Fontes de metadados testadas: %1$s. Não foi possível carregar metadados. Problemas: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Nenhuma fonte instalada suporta streams para \"%1$s\".</string>
     <string name="error_stream_tried_none">Addons de stream testados: %1$s. Nenhum deles retornou streams.</string>
     <string name="error_stream_tried_generic">Addons de stream testados: %1$s. Não foi possível carregar streams.</string>
     <string name="error_stream_tried_issues">Addons de stream testados: %1$s. Não foi possível carregar streams. Problemas: %2$s.</string>
@@ -350,6 +350,7 @@
     <string name="appearance_app_icon_picker_title">Escolher Ícone e Banner</string>
     <string name="appearance_app_icon_picker_subtitle">Cada estilo vem com um ícone quadrado e um banner para TV combinando</string>
     <string name="appearance_app_icon_confirmation_title">Trocar Ícone do App?</string>
+    <string name="appearance_app_icon_restart_message">Mudar para %1$s reinicia o Fetch. O banner do TV pode precisar de uma reinicialização do dispositivo para ser atualizado.</string>
     <string name="appearance_app_icon_change_failed">Não foi possível trocar o ícone e o banner. Tente novamente.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Azul Ártico</string>
@@ -360,6 +361,7 @@
     <string name="appearance_font_and_language">Fonte e Idioma</string>
     <string name="appearance_font_and_language_subtitle">Escolha o tipo de letra e o idioma usado em todo o app</string>
     <string name="cd_selected">Selecionado</string>
+    <string name="cd_selected_rank">Selecionado, opção %1$d</string>
 
     <string name="about_title">Sobre</string>
     <string name="about_subtitle">Informações, atualizações e termos legais</string>
@@ -495,6 +497,10 @@
     <string name="action_cancel">Cancelar</string>
     <string name="action_apply">Aplicar</string>
     <string name="sub_opacity">Opacidade</string>
+    <string name="sub_color_preview_sample">Linha de amostra de legenda</string>
+    <string name="cd_color_transparent">Transparente</string>
+    <string name="cd_color_swatch">Cor %1$s</string>
+    <string name="cd_color_swatch_translucent">Cor %1$s com %2$d%% de opacidade</string>
     <string name="action_none">Nenhum</string>
     <string name="action_close">Fechar</string>
 
@@ -810,6 +816,8 @@
     <string name="layout_card_radius">Arredondamento</string>
     <string name="layout_reset_default">Redefinir para Padrão</string>
     <string name="layout_custom">Personalizado</string>
+    <string name="layout_custom_poster_clear_confirm_title">Limpar os posters personalizados?</string>
+    <string name="layout_custom_poster_clear_confirm_message">O padrão de URL do poster e as telas às quais ele se aplica serão removidos. Não é possível desfazer isso.</string>
 
     
     <string name="mdblist_title">Avaliações do MDBList</string>
@@ -1144,6 +1152,8 @@
     <string name="player_queue_removed">Removido da fila: %1$s</string>
     <string name="player_queue_undo">Desfazer</string>
     <string name="player_live_watched">AO VIVO • %1$s</string>
+    <string name="player_live_behind">%1$s atrás do ao vivo</string>
+    <string name="player_live_at_edge">Ao vivo</string>
     <string name="player_via"> %1$s</string>
     <!-- Código de temporada/episódio mostrado na interface do player (ex.: T01E02). %1$d = temporada, %2$d = episódio. -->
     <string name="season_episode_format">T%1$d:E%2$d</string>
@@ -1222,6 +1232,11 @@
     <string name="subtitle_dialog_title">Legendas</string>
     <string name="subtitle_loading_addon">Carregando legendas dos addons…</string>
     <string name="subtitle_no_addon">Nenhuma legenda de addon disponível</string>
+    <string name="subtitle_addon_load_failed">Não foi possível carregar as legendas do addon</string>
+    <string name="subtitle_addon_retry">Tentar novamente</string>
+    <string name="subtitle_addon_selection_failed">Não foi possível carregar essa legenda. Selecione-a novamente para tentar de novo.</string>
+    <string name="subtitle_all_languages">Todos os idiomas (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Esta legenda tem o próprio estilo. Somente o Atraso se aplica.</string>
     <string name="subtitle_reset_defaults">Redefinir padrões</string>
     <string name="subtitle_tab_languages">Idiomas</string>
     <string name="subtitle_tab_delay">Atraso</string>
@@ -2128,6 +2143,11 @@
     <string name="playback_net_fetch_performance_mode">Memória nativa do ExoPlayer</string>
     <string name="playback_net_fetch_performance_mode_sub">Habilita alocador nativo off-heap e otimizações de busca.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Este recurso não é compatível com seu dispositivo.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Ativar a memória nativa do ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Desativar a memória nativa do ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Suas configurações de buffer e de rede serão substituídas pelos valores padrão deste modo. Não é possível desfazer isso.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Ativar</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Desativar</string>
     <string name="playback_buffer_custom">Buffer de reprodução personalizado</string>
     <string name="playback_buffer_custom_sub">Substitui o buffer padrão do Media3 pelos valores abaixo. Se desativado, o player usa os valores e tamanhos padrão do Media3.</string>
     <string name="playback_buffer_header">Buffer</string>
@@ -2142,6 +2162,7 @@
     <string name="playback_buffer_after_rebuffer">Buffer após travamento</string>
     <string name="playback_buffer_after_rebuffer_sub">Quanto conteúdo carregar após a reprodução travar por falta de buffer. Valores maiores reduzem interrupções repetidas.</string>
     <string name="playback_buffer_back">Duração do buffer de histórico</string>
+    <string name="playback_buffer_back_disabled_by_cache">Desativado enquanto o cache de vídeo (VOD) em disco está ativado: o cache em disco mantém o conteúdo já reproduzido.</string>
     <string name="playback_buffer_back_sub">Quanto conteúdo já reproduzido manter na memória. Permite voltar o vídeo rapidamente sem baixar novamente. Defina como 0 para desativar e economizar memória.</string>
     <string name="playback_buffer_back_reserve">Reserva ~%1$dMB além do Buffer Alvo. Aumentar a Duração Máxima do Buffer reduz isso sem perder o histórico.</string>
     <string name="playback_buffer_managed">Gerenciamento de uso de memória</string>
@@ -2225,6 +2246,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Uso estimado de memória: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">Dentro do limite</string>
+    <string name="playback_memory_status_warning">Acima do limite seguro</string>
+    <string name="playback_memory_status_danger">Muito alto para este dispositivo</string>
     <string name="profile_default_name">Perfil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Coleção TMDB %1$d</string>
@@ -2413,10 +2437,15 @@
     <string name="prefer_next_time_group">Grupo %1$s</string>
     <string name="prefer_next_time_language">Áudio %1$s</string>
     <string name="prefer_next_time_not_now">Agora não</string>
+    <string name="prefer_next_time_hint">Pressione Cima para escolher</string>
     <string name="prefer_next_time_saved">A melhor opção vai preferir: %1$s</string>
     <string name="prefer_next_time_size">Arquivos de até %1$d GB</string>
     <string name="prefer_next_time_title">Preferir isto da próxima vez?</string>
     <string name="ranking_any">Qualquer</string>
+    <string name="ranking_preferred_codec_sub">A primeira escolha tem a prioridade mais alta</string>
+    <string name="ranking_conflict_quality">A qualidade preferida está acima da qualidade máxima, então nunca é alcançada.</string>
+    <string name="ranking_conflict_size">O tamanho mínimo de arquivo está acima do tamanho máximo, então nenhum arquivo corresponde.</string>
+    <string name="ranking_conflict_preferred_size">O tamanho de arquivo preferido está acima do tamanho máximo.</string>
     <string name="ranking_drop_undecodable">Pular streams que este dispositivo não decodifica</string>
     <string name="ranking_drop_undecodable_sub">Com base nos decodificadores, formatos HDR e resolução informados pelo dispositivo</string>
     <string name="ranking_excluded_audio">Pular formatos de áudio</string>

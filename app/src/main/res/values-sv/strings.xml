@@ -18,31 +18,31 @@
     <string name="error_state_generic_issue">Något gick fel.</string>
     <string name="error_state_possible_fix">Möjlig lösning: %1$s</string>
     <string name="error_state_fix_retry_soon">försök igen om en stund.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Det gick inte att ladda detaljer för detta id eftersom inget installerat tillägg returnerade metadata.</string>
-    <string name="error_state_fix_no_metadata_any_addon">prova ett annat tillägg, inaktivera \"Föredra metadata från externt tillägg\" i layoutinställningar, eller bekräfta att ett installerat tillägg stödjer detta id.</string>
-    <string name="error_state_prefix_no_supported_metadata">Inget installerat tillägg stödjer metadata för </string>
-    <string name="error_state_prefix_no_addon_for_id">Inget installerat tillägg kunde tillhandahålla metadata för id=</string>
-    <string name="error_state_fix_no_supported_metadata">installera eller uppdatera ett tillägg som stödjer denna innehållstyp och försök sedan igen.</string>
-    <string name="error_state_prefix_tried_meta_addons">Provade metatillägg:</string>
-    <string name="error_state_fix_tried_meta_addons">installera ett tillägg som stödjer detta id, eller konfigurera om/uppdatera tillägget och försök igen.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Det gick inte att ladda detaljer för detta id eftersom ingen installerad källa returnerade metadata.</string>
+    <string name="error_state_fix_no_metadata_any_addon">prova en annan källa, inaktivera \"Föredra metadata från externt tillägg\" i layoutinställningar, eller bekräfta att en installerad källa stödjer detta id.</string>
+    <string name="error_state_prefix_no_supported_metadata">Ingen installerad källa stödjer metadata för </string>
+    <string name="error_state_prefix_no_addon_for_id">Ingen installerad källa kunde tillhandahålla metadata för id=</string>
+    <string name="error_state_fix_no_supported_metadata">installera eller uppdatera en källa som stödjer denna innehållstyp och försök sedan igen.</string>
+    <string name="error_state_prefix_tried_meta_addons">Provade metakällor:</string>
+    <string name="error_state_fix_tried_meta_addons">installera en källa som stödjer detta id, eller konfigurera om/uppdatera källan och försök igen.</string>
     <string name="error_state_issue_missing_metadata_for_id">har inte metadata för detta id</string>
-    <string name="error_state_fix_missing_metadata_for_id">öppna detta id från ett annat tillägg, inaktivera \"Föredra metadata från externt tillägg\", eller kontrollera att tillägget stödjer detta id.</string>
+    <string name="error_state_fix_missing_metadata_for_id">öppna detta id från en annan källa, inaktivera \"Föredra metadata från externt tillägg\", eller kontrollera att källan stödjer detta id.</string>
     <string name="error_state_issue_addon_unreachable">kunde inte nås</string>
-    <string name="error_state_fix_addon_unreachable">kontrollera din internetanslutning, verifiera att tilläggets URL fortfarande fungerar och försök sedan igen.</string>
+    <string name="error_state_fix_addon_unreachable">kontrollera din internetanslutning, verifiera att källans URL fortfarande fungerar och försök sedan igen.</string>
     <string name="error_state_issue_addon_connection_failed">nekade anslutningen</string>
-    <string name="error_state_fix_addon_connection_failed">kontrollera att tilläggsservern är online och nåbar och försök sedan igen.</string>
+    <string name="error_state_fix_addon_connection_failed">kontrollera att källservern är online och nåbar och försök sedan igen.</string>
     <string name="error_state_issue_addon_timeout">tog för lång tid att svara</string>
-    <string name="error_state_fix_addon_timeout">försök igen om en stund, eller prova ett annat tillägg om detta fortsätter hända.</string>
+    <string name="error_state_fix_addon_timeout">försök igen om en stund, eller prova en annan källa om detta fortsätter hända.</string>
     <string name="error_state_issue_addon_cleartext">använder en osäker HTTP-anslutning som Android blockerade</string>
-    <string name="error_state_fix_addon_cleartext">byt tilläggets URL till HTTPS eller uppdatera tilläggskonfigurationen.</string>
-    <string name="error_state_fix_addon_generic">försök igen, uppdatera eller installera om tillägget, eller prova ett annat tillägg.</string>
+    <string name="error_state_fix_addon_cleartext">byt källans URL till HTTPS eller uppdatera källkonfigurationen.</string>
+    <string name="error_state_fix_addon_generic">försök igen, uppdatera eller installera om källan, eller prova en annan källa.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Metadata hittades inte</string>
-    <string name="error_meta_no_supported_addon">Inget installerat tillägg stödjer metadata för \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Inget installerat tillägg kunde tillhandahålla metadata för den här titeln.</string>
-    <string name="error_meta_tried_none">Provade metatillägg: %1$s. Inget av dem tillhandahöll metadata.</string>
-    <string name="error_meta_tried_generic">Provade metatillägg: %1$s. Metadata kunde inte laddas.</string>
-    <string name="error_meta_tried_issues">Provade metatillägg: %1$s. Metadata kunde inte laddas. Problem: %2$s.</string>
+    <string name="error_meta_no_supported_addon">Ingen installerad källa stödjer metadata för \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Ingen installerad källa kunde tillhandahålla metadata för den här titeln.</string>
+    <string name="error_meta_tried_none">Provade metakällor: %1$s. Ingen av dem tillhandahöll metadata.</string>
+    <string name="error_meta_tried_generic">Provade metakällor: %1$s. Metadata kunde inte laddas.</string>
+    <string name="error_meta_tried_issues">Provade metakällor: %1$s. Metadata kunde inte laddas. Problem: %2$s.</string>
 
     <!-- ContinueWatchingSection -->
     <string name="continue_watching">Fortsätt titta</string>
@@ -176,6 +176,7 @@
     <string name="appearance_title">Utseende</string>
     <string name="appearance_subtitle">Välj ditt färgtema, typsnitt och språk</string>
     <string name="cd_selected">Vald</string>
+    <string name="cd_selected_rank">Vald, val %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">Om appen</string>
@@ -199,6 +200,10 @@
     <string name="cd_increase_setting">Öka %1$s</string>
     <string name="cd_seek_bar">Tidslinje</string>
     <string name="action_cancel">Avbryt</string>
+    <string name="sub_color_preview_sample">Exempelrad för undertext</string>
+    <string name="cd_color_transparent">Genomskinlig</string>
+    <string name="cd_color_swatch">Färg %1$s</string>
+    <string name="cd_color_swatch_translucent">Färg %1$s med %2$d%% opacitet</string>
     <string name="action_none">Ingen</string>
     <string name="action_close">Stäng</string>
 
@@ -373,6 +378,8 @@
     <string name="layout_card_radius">Hörnradie</string>
     <string name="layout_reset_default">Återställ till standard</string>
     <string name="layout_custom">Anpassad</string>
+    <string name="layout_custom_poster_clear_confirm_title">Rensa anpassade affischer?</string>
+    <string name="layout_custom_poster_clear_confirm_message">URL-mönstret för affischen och skärmarna det gäller tas bort. Detta kan inte ångras.</string>
 
 
     <!-- MDBListSettingsScreen -->
@@ -547,6 +554,8 @@
     <string name="player_queue_move_down">Flytta ned</string>
     <string name="player_queue_removed">Tog bort %1$s från kön</string>
     <string name="player_queue_undo">Ångra</string>
+    <string name="player_live_behind">%1$s bakom live</string>
+    <string name="player_live_at_edge">Live</string>
     <string name="player_via">via %1$s</string>
     <string name="player_subtitle_delay">Undertextfördröjning</string>
     <string name="player_error_choose_source">Välj en annan källa</string>
@@ -591,6 +600,11 @@
     <string name="subtitle_dialog_title">Undertexter</string>
     <string name="subtitle_loading_addon">Laddar undertexter från tillägg\u2026</string>
     <string name="subtitle_no_addon">Inga tilläggsundertexter tillgängliga</string>
+    <string name="subtitle_addon_load_failed">Kunde inte läsa in undertexter från tillägget</string>
+    <string name="subtitle_addon_retry">Försök igen</string>
+    <string name="subtitle_addon_selection_failed">Den undertexten kunde inte läsas in. Välj den igen för att försöka en gång till.</string>
+    <string name="subtitle_all_languages">Alla språk (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Den här undertexten har sin egen stil. Endast Fördröjning gäller.</string>
     <string name="subtitle_reset_defaults">Återställ standardvärden</string>
     <string name="subtitle_tab_languages">Språk</string>
     <string name="subtitle_tab_delay">Fördröjning</string>
@@ -778,7 +792,7 @@
     <string name="update_install">Installera</string>
 
     <!-- Missing: ErrorState (streams) -->
-    <string name="error_stream_no_supported_addon">Inget installerat tillägg stödjer strömmar för \"%1$s\".</string>
+    <string name="error_stream_no_supported_addon">Ingen installerad källa stödjer strömmar för \"%1$s\".</string>
     <string name="error_stream_tried_none">Provade strömtillägg: %1$s. Inget av dem returnerade strömmar.</string>
     <string name="error_stream_tried_generic">Provade strömtillägg: %1$s. Strömmar kunde inte laddas.</string>
     <string name="error_stream_tried_issues">Provade strömtillägg: %1$s. Strömmar kunde inte laddas. Problem: %2$s.</string>
@@ -1280,6 +1294,15 @@
     <string name="source_chip_failed">misslyckades</string>
     <string name="source_chip_loading">läses in</string>
     <string name="source_chip_with_status">%1$s · %2$s</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Aktivera nativt minne i ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Inaktivera nativt minne i ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Dina buffert- och nätverksinställningar ersätts med standardvärdena för det här läget. Detta kan inte ångras.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Aktivera</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Inaktivera</string>
+    <string name="playback_buffer_back_disabled_by_cache">Av så länge VOD-diskcachen är på: diskcachen behåller innehåll som redan spelats upp.</string>
+    <string name="playback_memory_status_safe">Inom gränsen</string>
+    <string name="playback_memory_status_warning">Över säker gräns</string>
+    <string name="playback_memory_status_danger">För högt för den här enheten</string>
     <string name="addon_needs_configuration">%1$s måste konfigureras innan det kan installeras</string>
     <string name="advanced_introdb_api_key">API-nyckel för IntroDB</string>
     <string name="advanced_introdb_api_key_dialog_subtitle">Skapa en nyckel på introdb.app. Den börjar med idb_.</string>
@@ -1412,10 +1435,15 @@
     <string name="prefer_next_time_group">Gruppen %1$s</string>
     <string name="prefer_next_time_language">Ljud: %1$s</string>
     <string name="prefer_next_time_not_now">Inte nu</string>
+    <string name="prefer_next_time_hint">Tryck Upp för att välja</string>
     <string name="prefer_next_time_saved">Bästa matchning föredrar: %1$s</string>
     <string name="prefer_next_time_size">Filer upp till %1$d GB</string>
     <string name="prefer_next_time_title">Föredra detta nästa gång?</string>
     <string name="ranking_any">Alla</string>
+    <string name="ranking_preferred_codec_sub">Första valet har högst prioritet</string>
+    <string name="ranking_conflict_quality">Den föredragna kvaliteten ligger över maxkvaliteten och nås därför aldrig.</string>
+    <string name="ranking_conflict_size">Den minsta filstorleken ligger över maxstorleken, så ingen fil matchar.</string>
+    <string name="ranking_conflict_preferred_size">Den föredragna filstorleken ligger över maxstorleken.</string>
     <string name="ranking_drop_undecodable">Hoppa över strömmar som den här enheten inte kan avkoda</string>
     <string name="ranking_drop_undecodable_sub">Baserat på de avkodare, HDR-format och upplösningar som enheten rapporterar</string>
     <string name="ranking_excluded_audio">Hoppa över ljudformat</string>
@@ -1725,4 +1753,6 @@
     <string name="kids_hours_minutes">%1$d h %2$d min</string>
     <string name="playback_parental_guide_sub">Visa innehållsvarningar när uppspelningen startar. Skickar varje titels IMDb-id till api.tiffara.com för att slå upp dem.</string>
     <string name="custom_theme_low_contrast">Text blir svår att läsa på de här färgerna. Välj färger med mer lika ljusstyrka för att spara.</string>
+    <string name="appearance_app_icon_confirmation_title">Ändra appikonen?</string>
+    <string name="appearance_app_icon_restart_message">Byte till %1$s startar om Fetch. TV-bannern kan kräva en omstart av enheten innan den uppdateras.</string>
 </resources>

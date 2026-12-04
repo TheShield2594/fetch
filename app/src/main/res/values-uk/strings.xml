@@ -103,32 +103,32 @@
     <string name="error_state_generic_issue">Щось пішло не так.</string>
     <string name="error_state_possible_fix">Можливе рішення: %1$s</string>
     <string name="error_state_fix_retry_soon">спробуйте знову через хвилину.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Не вдалося завантажити дані для цього ID, оскільки жоден із встановлених адонів не повернув метадані.</string>
-    <string name="error_state_fix_no_metadata_any_addon">спробуйте інший адон, вимкніть «Надавати перевагу зовнішньому адону метаданих» у налаштуваннях інтерфейсу або переконайтеся, що встановлений адон підтримує цей ID.</string>
-    <string name="error_state_prefix_no_supported_metadata">Жоден встановлений адон не підтримує метадані для </string>
-    <string name="error_state_prefix_no_addon_for_id">Жоден встановлений адон не зміг надати метадані для id=</string>
-    <string name="error_state_fix_no_supported_metadata">встановіть або оновіть адон, який підтримує цей тип контенту, і повторіть спробу.</string>
-    <string name="error_state_prefix_tried_meta_addons">Перевірено адони метаданих:</string>
-    <string name="error_state_fix_tried_meta_addons">встановіть адон, що підтримує цей id, або перенастройте/оновіть адон і повторіть спробу.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Не вдалося завантажити дані для цього ID, оскільки жодне із встановлених джерел не повернуло метадані.</string>
+    <string name="error_state_fix_no_metadata_any_addon">спробуйте інше джерело, вимкніть «Надавати перевагу зовнішньому адону метаданих» у налаштуваннях інтерфейсу або переконайтеся, що встановлене джерело підтримує цей ID.</string>
+    <string name="error_state_prefix_no_supported_metadata">Жодне встановлене джерело не підтримує метадані для </string>
+    <string name="error_state_prefix_no_addon_for_id">Жодне встановлене джерело не змогло надати метадані для id=</string>
+    <string name="error_state_fix_no_supported_metadata">встановіть або оновіть джерело, яке підтримує цей тип контенту, і повторіть спробу.</string>
+    <string name="error_state_prefix_tried_meta_addons">Перевірено джерела метаданих:</string>
+    <string name="error_state_fix_tried_meta_addons">встановіть джерело, що підтримує цей id, або перенастройте/оновіть джерело і повторіть спробу.</string>
     <string name="error_state_issue_missing_metadata_for_id">не має метаданих для цього id</string>
-    <string name="error_state_fix_missing_metadata_for_id">відкрийте цей id з іншого адона, вимкніть «Надавати перевагу зовнішньому адону метаданих» або перевірте, чи підтримує адон цей id.</string>
+    <string name="error_state_fix_missing_metadata_for_id">відкрийте цей id з іншого джерела, вимкніть «Надавати перевагу зовнішньому адону метаданих» або перевірте, чи підтримує джерело цей id.</string>
     <string name="error_state_issue_addon_unreachable">недоступний</string>
-    <string name="error_state_fix_addon_unreachable">перевірте підключення до інтернету, переконайтеся, що URL адона працює, і повторіть спробу.</string>
+    <string name="error_state_fix_addon_unreachable">перевірте підключення до інтернету, переконайтеся, що URL джерела працює, і повторіть спробу.</string>
     <string name="error_state_issue_addon_connection_failed">відхилив з\'єднання</string>
-    <string name="error_state_fix_addon_connection_failed">переконайтеся, що сервер адона в мережі та доступний, і повторіть спробу.</string>
+    <string name="error_state_fix_addon_connection_failed">переконайтеся, що сервер джерела в мережі та доступний, і повторіть спробу.</string>
     <string name="error_state_issue_addon_timeout">занадто довго не відповідав</string>
-    <string name="error_state_fix_addon_timeout">спробуйте пізніше або використайте інший адон, якщо це повторюється.</string>
+    <string name="error_state_fix_addon_timeout">спробуйте пізніше або використайте інше джерело, якщо це повторюється.</string>
     <string name="error_state_issue_addon_cleartext">використовує незахищене HTTP-з\'єднання, заблоковане Android</string>
-    <string name="error_state_fix_addon_cleartext">змініть URL адона на HTTPS або оновіть конфігурацію адона.</string>
-    <string name="error_state_fix_addon_generic">повторіть спробу, оновіть або перевстановіть адон, або спробуйте інший адон.</string>
+    <string name="error_state_fix_addon_cleartext">змініть URL джерела на HTTPS або оновіть конфігурацію джерела.</string>
+    <string name="error_state_fix_addon_generic">повторіть спробу, оновіть або перевстановіть джерело, або спробуйте інше джерело.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Метадані не знайдено</string>
-    <string name="error_meta_no_supported_addon">Немає встановлених адонів, що підтримують метадані для \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Жоден встановлений адон не зміг надати метадані для цієї назви.</string>
-    <string name="error_meta_tried_none">Перевірено адони: %1$s. Жоден із них не надав метадані.</string>
-    <string name="error_meta_tried_generic">Перевірено адони: %1$s. Не вдалося завантажити метадані.</string>
-    <string name="error_meta_tried_issues">Перевірено адони: %1$s. Не вдалося завантажити метадані. Проблеми: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Жоден встановлений адон не підтримує потоки для \"%1$s\".</string>
+    <string name="error_meta_no_supported_addon">Немає встановлених джерел, що підтримують метадані для \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Жодне встановлене джерело не змогло надати метадані для цієї назви.</string>
+    <string name="error_meta_tried_none">Перевірено джерела: %1$s. Жодне із них не надало метадані.</string>
+    <string name="error_meta_tried_generic">Перевірено джерела: %1$s. Не вдалося завантажити метадані.</string>
+    <string name="error_meta_tried_issues">Перевірено джерела: %1$s. Не вдалося завантажити метадані. Проблеми: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Жодне встановлене джерело не підтримує потоки для \"%1$s\".</string>
     <string name="error_stream_tried_none">Перевірено адони потоків: %1$s. Жоден із них не повернув потоки.</string>
     <string name="error_stream_tried_generic">Перевірено адони потоків: %1$s. Не вдалося завантажити потоки.</string>
     <string name="error_stream_tried_issues">Перевірено адони потоків: %1$s. Не вдалося завантажити потоки. Проблеми: %2$s.</string>
@@ -320,9 +320,12 @@
     <string name="appearance_amoled_mode_subtitle">Використовувати чисто чорний фон у застосунку</string>
     <string name="appearance_amoled_surfaces_mode">Чисто чорні поверхні</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Також робити картки, панелі та контейнери чисто чорними</string>
+    <string name="appearance_app_icon_confirmation_title">Змінити значок додатка?</string>
+    <string name="appearance_app_icon_restart_message">Перехід на %1$s перезапускає Fetch. Банер на ТВ може оновитися лише після перезапуску пристрою.</string>
     <string name="appearance_font_and_language">Шрифт та мова</string>
     <string name="appearance_font_and_language_subtitle">Оберіть шрифт та локаль для всього застосунку</string>
     <string name="cd_selected">Вибрано</string>
+    <string name="cd_selected_rank">Вибрано, варіант %1$d</string>
 
     <string name="about_title">Про застосунок</string>
     <string name="about_subtitle">Інформація про застосунок, оновлення та посилання</string>
@@ -414,6 +417,10 @@
     <string name="action_cancel">Скасувати</string>
     <string name="action_apply">Застосувати</string>
     <string name="sub_opacity">Прозорість</string>
+    <string name="sub_color_preview_sample">Приклад рядка субтитрів</string>
+    <string name="cd_color_transparent">Прозорий</string>
+    <string name="cd_color_swatch">Колір %1$s</string>
+    <string name="cd_color_swatch_translucent">Колір %1$s, непрозорість %2$d%%</string>
     <string name="action_none">Нічого</string>
     <string name="action_close">Закрити</string>
 
@@ -676,6 +683,8 @@
     <string name="layout_card_radius">Радіус кутів</string>
     <string name="layout_reset_default">Скинути за замовчуванням</string>
     <string name="layout_custom">Користувацький</string>
+    <string name="layout_custom_poster_clear_confirm_title">Очистити користувацькі постери?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Шаблон URL постера та екрани, до яких він застосовується, буде вилучено. Цю дію не можна скасувати.</string>
 
 
     <string name="mdblist_title">Рейтинги MDBList</string>
@@ -967,6 +976,8 @@
     <string name="player_queue_move_down">Перемістити вниз</string>
     <string name="player_queue_removed">%1$s видалено з черги</string>
     <string name="player_queue_undo">Скасувати</string>
+    <string name="player_live_behind">%1$s позаду прямого ефіру</string>
+    <string name="player_live_at_edge">Наживо</string>
     <string name="player_via">через %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">С%1$d Е%2$d</string>
@@ -1042,6 +1053,11 @@
     <string name="subtitle_dialog_title">Субтитри</string>
     <string name="subtitle_loading_addon">Завантаження субтитрів з адонів\u2026</string>
     <string name="subtitle_no_addon">Субтитри адонів недоступні</string>
+    <string name="subtitle_addon_load_failed">Не вдалося завантажити субтитри аддона</string>
+    <string name="subtitle_addon_retry">Повторити</string>
+    <string name="subtitle_addon_selection_failed">Ці субтитри не вдалося завантажити. Виберіть їх знову, щоб повторити спробу.</string>
+    <string name="subtitle_all_languages">Усі мови (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Ці субтитри мають власний стиль. Застосовується лише Затримка.</string>
     <string name="subtitle_reset_defaults">Скинути налаштування</string>
     <string name="subtitle_tab_languages">Мови</string>
     <string name="subtitle_tab_delay">Затримка</string>
@@ -1863,6 +1879,7 @@
     <string name="playback_buffer_after_rebuffer">Буфер після повторної буферизації</string>
     <string name="playback_buffer_after_rebuffer_sub">Скільки контенту буферизувати після зупинки через буферизацію. Вищі значення зменшують повторні переривання буферизації.</string>
     <string name="playback_buffer_back">Зворотній буфер</string>
+    <string name="playback_buffer_back_disabled_by_cache">Вимкнено, поки ввімкнено дисковий кеш VOD: дисковий кеш зберігає вже відтворений вміст.</string>
     <string name="playback_buffer_back_sub">Скільки вже переглянутого контенту зберігати в пам\'яті. Дозволяє швидке перемотування назад без повторного завантаження. Встановіть 0 для вимкнення та економії пам\'яті.</string>
     <string name="playback_buffer_back_reserve">Резервує ~%1$dМБ поверх цільового буфера. Збільшення максимального буфера зменшує це без втрати часу зворотнього буфера.</string>
     <string name="playback_buffer_managed">Керований бюджет пам\'яті</string>
@@ -1911,6 +1928,11 @@
     <string name="playback_net_fetch_performance_mode">Нативна пам’ять ExoPlayer</string>
     <string name="playback_net_fetch_performance_mode_sub">Увімкнути нативний алокатор пам’яті поза купою та оптимізації перемотування.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Ця функція не підтримується вашим пристроєм.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Увімкнути нативну пам’ять ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Вимкнути нативну пам’ять ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Ваші настройки буфера й мережі буде замінено типовими значеннями цього режиму. Цю дію не можна скасувати.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Увімкнути</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Вимкнути</string>
     <string name="playback_buffer_target_danger_warning">Небезпека: вище за ліміт попередження (%1$d МБ). Високий ризик збою.</string>
     <string name="diag_last_playback_title">Діагностика останнього відтворення</string>
     <string name="diag_no_data">Даних відтворення ще немає. Запустіть потік і поверніться сюди, щоб переглянути деталі рішення DV для цього відтворення.</string>
@@ -1955,6 +1977,9 @@
     <string name="unit_size_mb">%1$s МБ</string>
     <string name="unit_size_gb">%1$s ГБ</string>
     <string name="playback_estimated_memory_usage">Орієнтовне використання пам’яті: %1$s / %2$d МБ</string>
+    <string name="playback_memory_status_safe">У межах ліміту</string>
+    <string name="playback_memory_status_warning">Вище безпечного ліміту</string>
+    <string name="playback_memory_status_danger">Занадто високо для цього пристрою</string>
     <string name="profile_default_name">Профіль %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Колекція TMDB %1$d</string>
@@ -2126,10 +2151,15 @@
     <string name="prefer_next_time_group">Група %1$s</string>
     <string name="prefer_next_time_language">Аудіо %1$s</string>
     <string name="prefer_next_time_not_now">Не зараз</string>
+    <string name="prefer_next_time_hint">Натисніть Вгору, щоб вибрати</string>
     <string name="prefer_next_time_saved">Найкращий збіг надаватиме перевагу: %1$s</string>
     <string name="prefer_next_time_size">Файли до %1$d ГБ</string>
     <string name="prefer_next_time_title">Обирати це наступного разу?</string>
     <string name="ranking_any">Будь-яка</string>
+    <string name="ranking_preferred_codec_sub">Перший варіант має найвищий пріоритет</string>
+    <string name="ranking_conflict_quality">Бажана якість перевищує максимальну, тому її ніколи не буде досягнуто.</string>
+    <string name="ranking_conflict_size">Мінімальний розмір файла перевищує максимальний, тому жоден файл не підходить.</string>
+    <string name="ranking_conflict_preferred_size">Бажаний розмір файла перевищує максимальний розмір.</string>
     <string name="ranking_drop_undecodable">Пропускати потоки, які цей пристрій не декодує</string>
     <string name="ranking_drop_undecodable_sub">На основі декодерів, форматів HDR і роздільності, про які повідомляє пристрій</string>
     <string name="ranking_excluded_audio">Пропускати аудіоформати</string>

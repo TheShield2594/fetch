@@ -105,32 +105,32 @@
     <string name="error_state_generic_issue">Niečo sa pokazilo.</string>
     <string name="error_state_possible_fix">Možná oprava: %1$s</string>
     <string name="error_state_fix_retry_soon">skúste to znova o chvíľu.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Toto ID nemohlo načítať detaily, pretože žiadny z nainštalovaných doplnkov nevrátil metadáta.</string>
-    <string name="error_state_fix_no_metadata_any_addon">skúste iný doplnok, zakážte „Preferovať externý meta doplnok\" v nastaveniach rozloženia, alebo potvrďte, že nainštalovaný doplnok podporuje toto ID.</string>
-    <string name="error_state_prefix_no_supported_metadata">Žiadny nainštalovaný doplnok nepodporuje metadáta pre </string>
-    <string name="error_state_prefix_no_addon_for_id">Žiadny nainštalovaný doplnok nemohol poskytnúť metadáta pre id=</string>
-    <string name="error_state_fix_no_supported_metadata">nainštalujte alebo aktualizujte doplnok, ktorý podporuje tento typ obsahu, a skúste znova.</string>
-    <string name="error_state_prefix_tried_meta_addons">Vyskúšané meta doplnky:</string>
-    <string name="error_state_fix_tried_meta_addons">nainštalujte doplnok, ktorý podporuje toto ID, alebo prekonfigurujte/aktualizujte doplnok a skúste znova.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Toto ID nemohlo načítať detaily, pretože žiadny z nainštalovaných zdrojov nevrátil metadáta.</string>
+    <string name="error_state_fix_no_metadata_any_addon">skúste iný zdroj, zakážte „Preferovať externý meta doplnok\" v nastaveniach rozloženia, alebo potvrďte, že nainštalovaný zdroj podporuje toto ID.</string>
+    <string name="error_state_prefix_no_supported_metadata">Žiadny nainštalovaný zdroj nepodporuje metadáta pre </string>
+    <string name="error_state_prefix_no_addon_for_id">Žiadny nainštalovaný zdroj nemohol poskytnúť metadáta pre id=</string>
+    <string name="error_state_fix_no_supported_metadata">nainštalujte alebo aktualizujte zdroj, ktorý podporuje tento typ obsahu, a skúste znova.</string>
+    <string name="error_state_prefix_tried_meta_addons">Vyskúšané meta zdroje:</string>
+    <string name="error_state_fix_tried_meta_addons">nainštalujte zdroj, ktorý podporuje toto ID, alebo prekonfigurujte/aktualizujte zdroj a skúste znova.</string>
     <string name="error_state_issue_missing_metadata_for_id">nemá metadáta pre toto ID</string>
-    <string name="error_state_fix_missing_metadata_for_id">otvorte toto ID z iného doplnku, zakážte „Preferovať externý meta doplnok\", alebo skontrolujte, či doplnok podporuje toto ID.</string>
+    <string name="error_state_fix_missing_metadata_for_id">otvorte toto ID z iného zdroja, zakážte „Preferovať externý meta doplnok\", alebo skontrolujte, či zdroj podporuje toto ID.</string>
     <string name="error_state_issue_addon_unreachable">nebol dostupný</string>
-    <string name="error_state_fix_addon_unreachable">skontrolujte internetové pripojenie, overte, či URL doplnku stále funguje, a skúste znova.</string>
+    <string name="error_state_fix_addon_unreachable">skontrolujte internetové pripojenie, overte, či URL zdroja stále funguje, a skúste znova.</string>
     <string name="error_state_issue_addon_connection_failed">odmietol pripojenie</string>
-    <string name="error_state_fix_addon_connection_failed">uistite sa, že server doplnku je online a dostupný, a skúste znova.</string>
+    <string name="error_state_fix_addon_connection_failed">uistite sa, že server zdroja je online a dostupný, a skúste znova.</string>
     <string name="error_state_issue_addon_timeout">odpovedal príliš dlho</string>
-    <string name="error_state_fix_addon_timeout">skúste to znova o chvíľu, alebo vyskúšajte iný doplnok, ak sa to opakuje.</string>
+    <string name="error_state_fix_addon_timeout">skúste to znova o chvíľu, alebo vyskúšajte iný zdroj, ak sa to opakuje.</string>
     <string name="error_state_issue_addon_cleartext">používa nezabezpečené HTTP pripojenie, ktoré Android zablokoval</string>
-    <string name="error_state_fix_addon_cleartext">prepnite URL doplnku na HTTPS alebo aktualizujte konfiguráciu doplnku.</string>
-    <string name="error_state_fix_addon_generic">skúste znova, aktualizujte alebo preinštalujte doplnok, alebo vyskúšajte iný doplnok.</string>
+    <string name="error_state_fix_addon_cleartext">prepnite URL zdroja na HTTPS alebo aktualizujte konfiguráciu zdroja.</string>
+    <string name="error_state_fix_addon_generic">skúste znova, aktualizujte alebo preinštalujte zdroj, alebo vyskúšajte iný zdroj.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Metadáta nenájdené</string>
-    <string name="error_meta_no_supported_addon">Žiadny nainštalovaný doplnok nepodporuje metadáta pre „%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Žiadny nainštalovaný doplnok nemohol poskytnúť metadáta pre tento titul.</string>
-    <string name="error_meta_tried_none">Vyskúšané meta doplnky: %1$s. Žiadny z nich neposkytol metadáta.</string>
-    <string name="error_meta_tried_generic">Vyskúšané meta doplnky: %1$s. Metadáta sa nepodarilo načítať.</string>
-    <string name="error_meta_tried_issues">Vyskúšané meta doplnky: %1$s. Metadáta sa nepodarilo načítať. Problémy: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Žiadny nainštalovaný doplnok nepodporuje streamy pre „%1$s\".</string>
+    <string name="error_meta_no_supported_addon">Žiadny nainštalovaný zdroj nepodporuje metadáta pre „%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Žiadny nainštalovaný zdroj nemohol poskytnúť metadáta pre tento titul.</string>
+    <string name="error_meta_tried_none">Vyskúšané meta zdroje: %1$s. Žiadny z nich neposkytol metadáta.</string>
+    <string name="error_meta_tried_generic">Vyskúšané meta zdroje: %1$s. Metadáta sa nepodarilo načítať.</string>
+    <string name="error_meta_tried_issues">Vyskúšané meta zdroje: %1$s. Metadáta sa nepodarilo načítať. Problémy: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Žiadny nainštalovaný zdroj nepodporuje streamy pre „%1$s\".</string>
     <string name="error_stream_tried_none">Vyskúšané stream doplnky: %1$s. Žiadny z nich nevrátil streamy.</string>
     <string name="error_stream_tried_generic">Vyskúšané stream doplnky: %1$s. Streamy sa nepodarilo načítať.</string>
     <string name="error_stream_tried_issues">Vyskúšané stream doplnky: %1$s. Streamy sa nepodarilo načítať. Problémy: %2$s.</string>
@@ -333,6 +333,7 @@
     <string name="appearance_font_and_language">Písmo a jazyk</string>
     <string name="appearance_font_and_language_subtitle">Vyberte písmo a miestne nastavenie používané v celej aplikácii</string>
     <string name="cd_selected">Vybrané</string>
+    <string name="cd_selected_rank">Vybraté, voľba %1$d</string>
 
     
     <string name="about_title">O aplikácii</string>
@@ -424,6 +425,10 @@
     <string name="action_cancel">Zrušiť</string>
     <string name="action_apply">Použiť</string>
     <string name="sub_opacity">Nepriehľadnosť</string>
+    <string name="sub_color_preview_sample">Vzorový riadok titulkov</string>
+    <string name="cd_color_transparent">Priehľadná</string>
+    <string name="cd_color_swatch">Farba %1$s</string>
+    <string name="cd_color_swatch_translucent">Farba %1$s s %2$d%% nepriehľadnosti</string>
     <string name="action_none">Žiadne</string>
     <string name="action_close">Zavrieť</string>
 
@@ -1017,6 +1022,11 @@
     <string name="subtitle_dialog_title">Titulky</string>
     <string name="subtitle_loading_addon">Načítavajú sa titulky z doplnkov…</string>
     <string name="subtitle_no_addon">Nie sú dostupné žiadne titulky z doplnkov</string>
+    <string name="subtitle_addon_load_failed">Titulky doplnku sa nepodarilo načítať</string>
+    <string name="subtitle_addon_retry">Skúsiť znova</string>
+    <string name="subtitle_addon_selection_failed">Ten titulok sa nepodarilo načítať. Vyberte ho znova a skúste to ešte raz.</string>
+    <string name="subtitle_all_languages">Všetky jazyky (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Tento titulok má vlastný štýl. Platí iba Oneskorenie.</string>
     <string name="subtitle_reset_defaults">Obnoviť predvolené</string>
     <string name="subtitle_tab_languages">Jazyky</string>
     <string name="subtitle_tab_delay">Oneskorenie</string>
@@ -1935,6 +1945,11 @@
 <string name="playback_net_fetch_performance_mode">Natívna pamäť ExoPlayer</string>
 <string name="playback_net_fetch_performance_mode_sub">Povoľuje natívny alokátor mimo haldy a optimalizácie čistenia pamäte.</string>
 <string name="playback_net_fetch_performance_mode_not_supported">Môže spôsobovať zlyhanie na zariadeniach bez podpory.</string>
+<string name="playback_net_fetch_performance_mode_confirm_on">Zapnúť natívnu pamäť ExoPlayer?</string>
+<string name="playback_net_fetch_performance_mode_confirm_off">Vypnúť natívnu pamäť ExoPlayer?</string>
+<string name="playback_net_fetch_performance_mode_confirm_message">Vaše nastavenia vyrovnávacej pamäte a siete sa nahradia predvolenými hodnotami tohto režimu. Túto akciu nie je možné vrátiť.</string>
+<string name="playback_net_fetch_performance_mode_confirm_on_action">Zapnúť</string>
+<string name="playback_net_fetch_performance_mode_confirm_off_action">Vypnúť</string>
 <string name="playback_buffer_custom">Vlastné vyrovnávacie pamäte prehrávania</string>
 <string name="playback_buffer_custom_sub">Nahradiť predvolené vyrovnávanie pamäte Media3 nižšie uvedenými hodnotami. Pri vypnutí bude prehrávač používať štandardnú veľkosť a trvanie vyrovnávacej pamäte Media3.</string>
 <string name="playback_buffer_header">Vyrovnávacia pamäť</string>
@@ -1949,6 +1964,7 @@
 <string name="playback_buffer_after_rebuffer">Vyrovnávacia pamäť po opätovnom načítaní</string>
 <string name="playback_buffer_after_rebuffer_sub">Množstvo obsahu na načítanie po pozastavení prehrávania z dôvodu vyprázdnenia pamäte. Vyššie hodnoty znižujú riziko opakovaných prerušení.</string>
 <string name="playback_buffer_back">Trvanie spätnej vyrovnávacej pamäte</string>
+<string name="playback_buffer_back_disabled_by_cache">Vypnuté, kým je zapnutá vyrovnávacia pamäť VOD na disku: táto pamäť uchováva už prehraný obsah.</string>
 <string name="playback_buffer_back_sub">Množstvo už prehraného obsahu ponechané v pamäti. Umožňuje rýchle pretáčanie dozadu bez opätovného sťahovania. Nastavením na 0 funkciu vypnete pre úsporu pamäte.</string>
 <string name="playback_buffer_back_reserve">Rezervuje ~%1$d MB nad rámec cieľovej vyrovnávacej pamäte. Zvýšenie maximálnej doby vyrovnávacej pamäte zmenšuje túto rezervu bez straty času spätnej vyrovnávacej pamäte.</string>
 <string name="playback_buffer_managed">Spravovaný rozpočet pamäte</string>
@@ -2024,6 +2040,9 @@
 <string name="unit_size_mb">%1$s MB</string>
 <string name="unit_size_gb">%1$s GB</string>
 <string name="playback_estimated_memory_usage">Odhadované využitie pamäte: %1$s / %2$d MB</string>
+<string name="playback_memory_status_safe">V rámci limitu</string>
+<string name="playback_memory_status_warning">Nad bezpečným limitom</string>
+<string name="playback_memory_status_danger">Príliš vysoké pre toto zariadenie</string>
 <string name="profile_default_name">Profil %1$d</string>
 <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
 <string name="collections_editor_tmdb_collection_fallback">Kolekcia TMDB %1$d</string>
@@ -2192,6 +2211,8 @@
     <string name="autoplay_post_play_movie_threshold">Časovanie odporúčaní pre filmy</string>
     <string name="autoplay_post_play_movie_threshold_sub">Vyberte, kedy sa zobrazia odporúčania pre filmy; epizódy sa riadia nastavením Prahovej hodnoty pre ďalšiu epizódu.</string>
     <string name="player_live_watched">NAŽIVO %1$s</string>
+    <string name="player_live_behind">%1$s za živým vysielaním</string>
+    <string name="player_live_at_edge">Naživo</string>
     <string name="stream_info_bitrate_file">Dátový tok (súbor)</string>
     <string name="stream_info_hud">HUD</string>
     <string name="player_post_play_because">Keďže ste pozerali %1$s</string>
@@ -2211,6 +2232,7 @@
     <string name="appearance_app_icon_picker_title">Vybrať ikonu aplikácie a banner</string>
     <string name="appearance_app_icon_picker_subtitle">Každý štýl obsahuje zodpovedajúcu štvorcovú ikonu a TV banner</string>
     <string name="appearance_app_icon_confirmation_title">Zmeniť ikonu aplikácie?</string>
+    <string name="appearance_app_icon_restart_message">Prepnutie na %1$s reštartuje Fetch. Banner na televízore sa môže aktualizovať až po reštartovaní zariadenia.</string>
     <string name="appearance_app_icon_change_failed">Ikonu a banner sa nepodarilo zmeniť. Skúste to znova.</string>
     <string name="appearance_app_icon_original">Pôvodná</string>
     <string name="appearance_app_icon_arctic_blue">Arktická</string>
@@ -2295,6 +2317,8 @@
     <string name="layout_custom_poster_title">Vlastný zdroj plagátov</string>
     <string name="layout_custom_poster_description">Zadajte vzor URL adresy pre plagát z externej služby. Ak zástupný znak nemá pre daný titul žiadnu hodnotu, použije sa namiesto neho pôvodný plagát.</string>
     <string name="layout_custom_poster_clear">Vymazať</string>
+    <string name="layout_custom_poster_clear_confirm_title">Vymazať vlastné plagáty?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Odstráni sa vzor URL plagátu a obrazovky, na ktoré sa vzťahuje. Túto akciu nie je možné vrátiť.</string>
     <string name="layout_custom_poster_active">✓ Vlastný zdroj plagátov je aktívny</string>
     <string name="layout_custom_poster_qr">Konfigurovať cez telefón</string>
     <string name="custom_poster_qr_instruction">Naskenujte QR kód telefónom pre vloženie vzoru URL adresy plagátu</string>
@@ -2607,10 +2631,15 @@
     <string name="prefer_next_time_group">Skupina %1$s</string>
     <string name="prefer_next_time_language">Zvuk %1$s</string>
     <string name="prefer_next_time_not_now">Teraz nie</string>
+    <string name="prefer_next_time_hint">Stlačte Nahor pre výber</string>
     <string name="prefer_next_time_saved">Najlepšia zhoda bude uprednostňovať: %1$s</string>
     <string name="prefer_next_time_size">Súbory do %1$d GB</string>
     <string name="prefer_next_time_title">Uprednostniť toto nabudúce?</string>
     <string name="ranking_any">Akékoľvek</string>
+    <string name="ranking_preferred_codec_sub">Prvá voľba má najvyššiu prioritu</string>
+    <string name="ranking_conflict_quality">Preferovaná kvalita je nad maximálnou kvalitou, preto sa nikdy nedosiahne.</string>
+    <string name="ranking_conflict_size">Minimálna veľkosť súboru je nad maximálnou veľkosťou, preto nezodpovedá žiadny súbor.</string>
+    <string name="ranking_conflict_preferred_size">Preferovaná veľkosť súboru je nad maximálnou veľkosťou.</string>
     <string name="ranking_drop_undecodable">Preskočiť streamy, ktoré toto zariadenie nedokáže dekódovať</string>
     <string name="ranking_drop_undecodable_sub">Na základe dekodérov, formátov HDR a rozlíšenia, ktoré toto zariadenie hlási</string>
     <string name="ranking_excluded_audio">Preskočiť zvukové formáty</string>

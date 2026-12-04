@@ -131,6 +131,7 @@
     <string name="appearance_font_and_language">Czcionka i język</string>
     <string name="appearance_font_and_language_subtitle">Wybierz krój pisma i ustawienia regionalne używane w aplikacji</string>
     <string name="cd_selected">Zaznaczono</string>
+    <string name="cd_selected_rank">Wybrano, wybór %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">O aplikacji</string>
@@ -285,6 +286,10 @@
     <string name="sub_outline_sub">Dodaj obrys wokół tekstu napisów dla lepszej widoczności</string>
     <string name="sub_outline_color">Kolor obrysu</string>
     <string name="sub_opacity">Krycie</string>
+    <string name="sub_color_preview_sample">Przykładowa linia napisów</string>
+    <string name="cd_color_transparent">Przezroczysty</string>
+    <string name="cd_color_swatch">Kolor %1$s</string>
+    <string name="cd_color_swatch_translucent">Kolor %1$s z %2$d%% nieprzezroczystości</string>
     <string name="sub_advanced_section">Zaawansowane renderowanie napisów</string>
     <string name="sub_libass">Używaj libass dla napisów ASS/SSA</string>
     <string name="sub_libass_sub">Tymczasowo wyłączone z powodu konserwacji</string>
@@ -425,6 +430,8 @@
     <string name="layout_custom_poster_title">Niestandardowe źródło plakatów</string>
     <string name="layout_custom_poster_description">Podaj wzorzec URL z zewnętrznego serwisu. Jeśli symbol zastępczy nie ma wartości dla danego tytułu, zostanie użyty oryginalny plakat.</string>
     <string name="layout_custom_poster_clear">Wyczyść</string>
+    <string name="layout_custom_poster_clear_confirm_title">Wyczyścić niestandardowe plakaty?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Wzorzec adresu URL plakatu oraz ekrany, których dotyczy, zostaną usunięte. Tego nie można cofnąć.</string>
     <string name="layout_custom_poster_active">✓ Niestandardowe źródło plakatów aktywne</string>
     <string name="layout_custom_poster_qr">Skonfiguruj przez telefon</string>
     <string name="custom_poster_qr_instruction">Zeskanuj kod QR telefonem, aby wkleić wzorzec URL plakatów</string>
@@ -721,6 +728,11 @@
     <string name="subtitle_dialog_title">Napisy</string>
     <string name="subtitle_loading_addon">Ładowanie napisów z dodatków\u2026</string>
     <string name="subtitle_no_addon">Brak napisów z dodatków</string>
+    <string name="subtitle_addon_load_failed">Nie udało się wczytać napisów dodatku</string>
+    <string name="subtitle_addon_retry">Spróbuj ponownie</string>
+    <string name="subtitle_addon_selection_failed">Nie udało się wczytać tych napisów. Wybierz je ponownie, aby spróbować jeszcze raz.</string>
+    <string name="subtitle_all_languages">Wszystkie języki (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Te napisy mają własny styl. Stosuje się tylko Opóźnienie.</string>
     <string name="subtitle_reset_defaults">Przywróć domyślne</string>
     <string name="subtitle_tab_languages">Języki</string>
     <string name="subtitle_tab_delay">Opóźnienie</string>
@@ -942,32 +954,32 @@
     <string name="error_state_generic_issue">Coś poszło nie tak.</string>
     <string name="error_state_possible_fix">Możliwe rozwiązanie: %1$s</string>
     <string name="error_state_fix_retry_soon">spróbuj ponownie za chwilę.</string>
-    <string name="error_state_issue_no_metadata_any_addon">Nie można załadować szczegółów, ponieważ żaden z zainstalowanych dodatków nie zwrócił metadanych.</string>
-    <string name="error_state_fix_no_metadata_any_addon">spróbuj innego dodatku, wyłącz \"Preferuj zewnętrzny dodatek meta\" w ustawieniach układu lub sprawdź, czy zainstalowany dodatek obsługuje to id.</string>
-    <string name="error_state_prefix_no_supported_metadata">Żaden zainstalowany dodatek nie obsługuje metadanych dla </string>
-    <string name="error_state_prefix_no_addon_for_id">Żaden zainstalowany dodatek nie może dostarczyć metadanych dla id=</string>
-    <string name="error_state_fix_no_supported_metadata">zainstaluj lub zaktualizuj dodatek obsługujący ten typ treści, a następnie spróbuj ponownie.</string>
-    <string name="error_state_prefix_tried_meta_addons">Wypróbowane dodatki meta:</string>
-    <string name="error_state_fix_tried_meta_addons">zainstaluj dodatek obsługujący to id lub skonfiguruj/zaktualizuj dodatek i spróbuj ponownie.</string>
+    <string name="error_state_issue_no_metadata_any_addon">Nie można załadować szczegółów, ponieważ żadne z zainstalowanych źródeł nie zwrócił metadanych.</string>
+    <string name="error_state_fix_no_metadata_any_addon">spróbuj innego źródła, wyłącz \"Preferuj zewnętrzny dodatek meta\" w ustawieniach układu lub sprawdź, czy zainstalowane źródło obsługuje to id.</string>
+    <string name="error_state_prefix_no_supported_metadata">Żadne zainstalowane źródło nie obsługuje metadanych dla </string>
+    <string name="error_state_prefix_no_addon_for_id">Żadne zainstalowane źródło nie może dostarczyć metadanych dla id=</string>
+    <string name="error_state_fix_no_supported_metadata">zainstaluj lub zaktualizuj źródło obsługujące ten typ treści, a następnie spróbuj ponownie.</string>
+    <string name="error_state_prefix_tried_meta_addons">Wypróbowane źródła meta:</string>
+    <string name="error_state_fix_tried_meta_addons">zainstaluj źródło obsługujące to id lub skonfiguruj/zaktualizuj źródło i spróbuj ponownie.</string>
     <string name="error_state_issue_missing_metadata_for_id">nie ma metadanych dla tego id</string>
-    <string name="error_state_fix_missing_metadata_for_id">otwórz to id z innego dodatku, wyłącz \"Preferuj zewnętrzny dodatek meta\" lub sprawdź, czy dodatek obsługuje to id.</string>
+    <string name="error_state_fix_missing_metadata_for_id">otwórz to id z innego źródła, wyłącz \"Preferuj zewnętrzny dodatek meta\" lub sprawdź, czy źródło obsługuje to id.</string>
     <string name="error_state_issue_addon_unreachable">nie można było osiągnąć</string>
-    <string name="error_state_fix_addon_unreachable">sprawdź połączenie internetowe, zweryfikuj czy URL dodatku nadal działa, a następnie spróbuj ponownie.</string>
+    <string name="error_state_fix_addon_unreachable">sprawdź połączenie internetowe, zweryfikuj czy URL źródła nadal działa, a następnie spróbuj ponownie.</string>
     <string name="error_state_issue_addon_connection_failed">odrzucił połączenie</string>
-    <string name="error_state_fix_addon_connection_failed">upewnij się, że serwer dodatku jest online i dostępny, a następnie spróbuj ponownie.</string>
+    <string name="error_state_fix_addon_connection_failed">upewnij się, że serwer źródła jest online i dostępny, a następnie spróbuj ponownie.</string>
     <string name="error_state_issue_addon_timeout">zbyt długo nie odpowiadał</string>
-    <string name="error_state_fix_addon_timeout">spróbuj ponownie za chwilę lub wypróbuj inny dodatek, jeśli problem się powtarza.</string>
+    <string name="error_state_fix_addon_timeout">spróbuj ponownie za chwilę lub wypróbuj inne źródło, jeśli problem się powtarza.</string>
     <string name="error_state_issue_addon_cleartext">używa niezabezpieczonego połączenia HTTP zablokowanego przez Androida</string>
-    <string name="error_state_fix_addon_cleartext">zmień URL dodatku na HTTPS lub zaktualizuj konfigurację dodatku.</string>
-    <string name="error_state_fix_addon_generic">spróbuj ponownie, zaktualizuj lub zainstaluj ponownie dodatek, lub wypróbuj inny.</string>
+    <string name="error_state_fix_addon_cleartext">zmień URL źródła na HTTPS lub zaktualizuj konfigurację źródła.</string>
+    <string name="error_state_fix_addon_generic">spróbuj ponownie, zaktualizuj lub zainstaluj ponownie źródło, lub wypróbuj inne.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Nie znaleziono metadanych</string>
-    <string name="error_meta_no_supported_addon">Żaden zainstalowany dodatek nie obsługuje metadanych dla \"%1$s\".</string>
-    <string name="error_meta_no_addon_for_id">Żaden zainstalowany dodatek nie może dostarczyć metadanych dla tego tytułu.</string>
-    <string name="error_meta_tried_none">Wypróbowane dodatki meta: %1$s. Żaden nie dostarczył metadanych.</string>
-    <string name="error_meta_tried_generic">Wypróbowane dodatki meta: %1$s. Nie można załadować metadanych.</string>
-    <string name="error_meta_tried_issues">Wypróbowane dodatki meta: %1$s. Nie można załadować metadanych. Problemy: %2$s.</string>
-    <string name="error_stream_no_supported_addon">Żaden zainstalowany dodatek nie obsługuje strumieni dla \"%1$s\".</string>
+    <string name="error_meta_no_supported_addon">Żadne zainstalowane źródło nie obsługuje metadanych dla \"%1$s\".</string>
+    <string name="error_meta_no_addon_for_id">Żadne zainstalowane źródło nie może dostarczyć metadanych dla tego tytułu.</string>
+    <string name="error_meta_tried_none">Wypróbowane źródła meta: %1$s. Żadne nie dostarczyło metadanych.</string>
+    <string name="error_meta_tried_generic">Wypróbowane źródła meta: %1$s. Nie można załadować metadanych.</string>
+    <string name="error_meta_tried_issues">Wypróbowane źródła meta: %1$s. Nie można załadować metadanych. Problemy: %2$s.</string>
+    <string name="error_stream_no_supported_addon">Żadne zainstalowane źródło nie obsługuje strumieni dla \"%1$s\".</string>
     <string name="error_stream_tried_none">Wypróbowane dodatki strumieni: %1$s. Żaden nie zwrócił strumieni.</string>
     <string name="error_stream_tried_generic">Wypróbowane dodatki strumieni: %1$s. Nie można załadować strumieni.</string>
     <string name="error_stream_tried_issues">Wypróbowane dodatki strumieni: %1$s. Nie można załadować strumieni. Problemy: %2$s.</string>
@@ -1392,6 +1404,7 @@
     <string name="appearance_app_icon_arctic_blue">Arctic Blue</string>
     <string name="appearance_app_icon_change_failed">Nie udało się zmienić ikony i baneru. Spróbuj ponownie.</string>
     <string name="appearance_app_icon_confirmation_title">Zmienić ikonę aplikacji?</string>
+    <string name="appearance_app_icon_restart_message">Zmiana na %1$s powoduje ponowne uruchomienie Fetch. Baner na telewizorze może wymagać ponownego uruchomienia urządzenia, aby się zaktualizował.</string>
     <string name="appearance_app_icon_copper">Copper</string>
     <string name="appearance_app_icon_emerald">Emerald</string>
     <string name="appearance_app_icon_graphite">Graphite</string>
@@ -2037,6 +2050,7 @@
     <string name="playback_buffer_allow_large">Pozwól na większy docelowy bufor</string>
     <string name="playback_buffer_allow_large_sub">Usuwa limit pamięci urządzenia dla suwaka docelowego rozmiaru bufora, pozwalając na wartości do 2GB. Może crashować na urządzeniach z mniej niż 2GB RAM.</string>
     <string name="playback_buffer_back">Czas bufora wstecznego</string>
+    <string name="playback_buffer_back_disabled_by_cache">Wyłączone, dopóki włączony jest cache dyskowy VOD: cache dyskowy przechowuje już odtworzoną treść.</string>
     <string name="playback_buffer_back_sub">Ile już odtworzonej treści trzymać w pamięci. Umożliwia szybkie przewijanie wstecz bez ponownego pobierania. Ustaw 0, aby wyłączyć i zaoszczędzić pamięć.</string>
     <string name="playback_buffer_back_reserve">Rezerwuje ~%1$dMB ponad docelowy bufor. Zwiększenie maks. czasu buforowania zmniejsza to bez utraty czasu bufora wstecznego.</string>
     <string name="playback_buffer_value_same_as_min">%1$ds (tak jak min)</string>
@@ -2140,6 +2154,9 @@
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
     <string name="playback_estimated_memory_usage">Szacowane zużycie pamięci: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">W ramach limitu</string>
+    <string name="playback_memory_status_warning">Powyżej bezpiecznego limitu</string>
+    <string name="playback_memory_status_danger">Zbyt wysokie dla tego urządzenia</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Kolekcja TMDB %1$d</string>
@@ -2212,6 +2229,11 @@
     <string name="playback_net_device_memory_info">Pamięć urządzenia: %1$s | Zalecany bezpieczny limit: %2$d MB</string>
     <string name="playback_net_fetch_performance_mode">Pamięć natywna ExoPlayer</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Ta funkcja nie jest obsługiwana przez Twoje urządzenie.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Włączyć pamięć natywną ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Wyłączyć pamięć natywną ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Twoje ustawienia bufora i sieci zostaną zastąpione wartościami domyślnymi tego trybu. Tego nie można cofnąć.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Włącz</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Wyłącz</string>
     <string name="playback_net_fetch_performance_mode_sub">Włącz natywny alokator pamięci poza stertą i optymalizacje przewijania.</string>
 
     <!-- Player report issue -->
@@ -2380,6 +2402,8 @@
 
     <!-- Player -->
     <string name="player_live_watched">NA ŻYWO  %1$s</string>
+    <string name="player_live_behind">%1$s za transmisją na żywo</string>
+    <string name="player_live_at_edge">Na żywo</string>
 
     <!-- Update channel -->
     <string name="about_update_channel_title">Kanał aktualizacji</string>
@@ -2665,10 +2689,15 @@
     <string name="prefer_next_time_group">Grupa %1$s</string>
     <string name="prefer_next_time_language">Dźwięk %1$s</string>
     <string name="prefer_next_time_not_now">Nie teraz</string>
+    <string name="prefer_next_time_hint">Naciśnij W górę, aby wybrać</string>
     <string name="prefer_next_time_saved">Najlepsze dopasowanie będzie preferować: %1$s</string>
     <string name="prefer_next_time_size">Pliki do %1$d GB</string>
     <string name="prefer_next_time_title">Preferować to następnym razem?</string>
     <string name="ranking_any">Dowolna</string>
+    <string name="ranking_preferred_codec_sub">Pierwszy wybór ma najwyższy priorytet</string>
+    <string name="ranking_conflict_quality">Preferowana jakość jest powyżej maksymalnej jakości, więc nigdy nie zostanie osiągnięta.</string>
+    <string name="ranking_conflict_size">Minimalny rozmiar pliku jest powyżej maksymalnego rozmiaru, więc żaden plik nie pasuje.</string>
+    <string name="ranking_conflict_preferred_size">Preferowany rozmiar pliku jest powyżej maksymalnego rozmiaru.</string>
     <string name="ranking_drop_undecodable">Pomijaj streamy, których to urządzenie nie dekoduje</string>
     <string name="ranking_drop_undecodable_sub">Na podstawie dekoderów, formatów HDR i rozdzielczości zgłaszanych przez to urządzenie</string>
     <string name="ranking_excluded_audio">Pomijaj formaty dźwięku</string>

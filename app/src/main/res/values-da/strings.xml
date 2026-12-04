@@ -315,9 +315,12 @@
     <string name="appearance_amoled_mode_subtitle">Brug rent sort til app-baggrunde</string>
     <string name="appearance_amoled_surfaces_mode">Rent sorte overflader</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Gør også kort, paneler og containere rent sorte</string>
+    <string name="appearance_app_icon_confirmation_title">Ændr app-ikonet?</string>
+    <string name="appearance_app_icon_restart_message">Skift til %1$s genstarter Fetch. TV-banneren kræver muligvis en genstart af enheden, før den opdateres.</string>
     <string name="appearance_font_and_language">Skrifttype og sprog</string>
     <string name="appearance_font_and_language_subtitle">Vælg skrifttype og lokalitet der bruges i hele appen</string>
     <string name="cd_selected">Valgt</string>
+    <string name="cd_selected_rank">Valgt, valgmulighed %1$d</string>
 
     <string name="about_title">Om</string>
     <string name="about_subtitle">App-information, opdateringer og juridiske links</string>
@@ -411,6 +414,10 @@
     <string name="action_cancel">Annuller</string>
     <string name="action_apply">Anvend</string>
     <string name="sub_opacity">Gennemsigtighed</string>
+    <string name="sub_color_preview_sample">Eksempel på undertekstlinje</string>
+    <string name="cd_color_transparent">Gennemsigtig</string>
+    <string name="cd_color_swatch">Farve %1$s</string>
+    <string name="cd_color_swatch_translucent">Farve %1$s med %2$d%% uigennemsigtighed</string>
     <string name="action_none">Ingen</string>
     <string name="action_close">Luk</string>
 
@@ -677,6 +684,8 @@
     <string name="layout_card_radius">Hjørneradius</string>
     <string name="layout_reset_default">Nulstil til standard</string>
     <string name="layout_custom">Brugerdefineret</string>
+    <string name="layout_custom_poster_clear_confirm_title">Ryd brugerdefinerede plakater?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Plakatens URL-mønster og de skærme, det gælder for, fjernes. Dette kan ikke fortrydes.</string>
 
 
     <string name="mdblist_title">MDBList-bedømmelser</string>
@@ -971,6 +980,8 @@
     <string name="player_queue_move_down">Flyt ned</string>
     <string name="player_queue_removed">%1$s fjernet fra køen</string>
     <string name="player_queue_undo">Fortryd</string>
+    <string name="player_live_behind">%1$s bag live</string>
+    <string name="player_live_at_edge">Live</string>
     <string name="player_via">via %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1046,6 +1057,11 @@
     <string name="subtitle_dialog_title">Undertekster</string>
     <string name="subtitle_loading_addon">Indlæser undertekster fra addons\u2026</string>
     <string name="subtitle_no_addon">Ingen addon-undertekster tilgængelige</string>
+    <string name="subtitle_addon_load_failed">Addon-undertekster kunne ikke indlæses</string>
+    <string name="subtitle_addon_retry">Prøv igen</string>
+    <string name="subtitle_addon_selection_failed">Den undertekst kunne ikke indlæses. Vælg den igen for at prøve en gang til.</string>
+    <string name="subtitle_all_languages">Alle sprog (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Denne undertekst har sin egen stil. Kun Forsinkelse anvendes.</string>
     <string name="subtitle_reset_defaults">Nulstil standarder</string>
     <string name="subtitle_tab_languages">Sprog</string>
     <string name="subtitle_tab_delay">Forsinkelse</string>
@@ -1856,6 +1872,11 @@
     <!-- Playback — Buffer & Network settings -->
     <string name="playback_section_buffer_network">Buffer &amp; netværk</string>
     <string name="playback_section_buffer_network_desc">Hvor meget indhold der holdes i hukommelsen, og hvordan streams hentes.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Slå ExoPlayers native hukommelse til?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Slå ExoPlayers native hukommelse fra?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Dine buffer- og netværksindstillinger erstattes af standardværdierne for denne tilstand. Dette kan ikke fortrydes.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Slå til</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Slå fra</string>
     <string name="playback_buffer_custom">Brugerdefinerede afspilningsbuffere</string>
     <string name="playback_buffer_custom_sub">Tilsidesæt Media3\'s standardbuffering med værdierne nedenfor. Når slået fra, bruger afspilleren Media3\'s standardbuffervarigheder og målstørrelse.</string>
     <string name="playback_buffer_header">Buffer</string>
@@ -1870,6 +1891,7 @@
     <string name="playback_buffer_after_rebuffer">Buffer efter genbuffering</string>
     <string name="playback_buffer_after_rebuffer_sub">Hvor meget indhold der skal bufres, efter afspilningen stopper på grund af buffering. Højere værdier reducerer gentagne bufferingsafbrydelser.</string>
     <string name="playback_buffer_back">Tilbagebuffer-varighed</string>
+    <string name="playback_buffer_back_disabled_by_cache">Deaktiveret, mens VOD-diskcachen er slået til: diskcachen bevarer indhold, der allerede er afspillet.</string>
     <string name="playback_buffer_back_sub">Hvor meget allerede afspillet indhold der holdes i hukommelsen. Muliggør hurtig tilbagesøgning uden gendownload. Sæt til 0 for at deaktivere og spare hukommelse.</string>
     <string name="playback_buffer_back_reserve">Reserverer ~%1$dMB oven i målbufferen. Øgning af maks. buffervarighed reducerer dette uden at miste tilbagebuffertid.</string>
     <string name="playback_buffer_managed">Administreret hukommelsesbudget</string>
@@ -1952,6 +1974,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Estimeret hukommelsesforbrug: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">Inden for grænsen</string>
+    <string name="playback_memory_status_warning">Over den sikre grænse</string>
+    <string name="playback_memory_status_danger">For højt til denne enhed</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB Collection %1$d</string>
@@ -2118,10 +2143,15 @@
     <string name="prefer_next_time_group">Gruppen %1$s</string>
     <string name="prefer_next_time_language">%1$s lyd</string>
     <string name="prefer_next_time_not_now">Ikke nu</string>
+    <string name="prefer_next_time_hint">Tryk på Op for at vælge</string>
     <string name="prefer_next_time_saved">Bedste match vil foretrække: %1$s</string>
     <string name="prefer_next_time_size">Filer op til %1$d GB</string>
     <string name="prefer_next_time_title">Foretræk dette næste gang?</string>
     <string name="ranking_any">Alle</string>
+    <string name="ranking_preferred_codec_sub">Første valg har højeste prioritet</string>
+    <string name="ranking_conflict_quality">Foretrukken kvalitet er over den maksimale kvalitet, så den opnås aldrig.</string>
+    <string name="ranking_conflict_size">Minimumsfilstørrelsen er over den maksimale filstørrelse, så ingen filer matcher.</string>
+    <string name="ranking_conflict_preferred_size">Foretrukken filstørrelse er over den maksimale filstørrelse.</string>
     <string name="ranking_drop_undecodable">Spring streams over, som denne enhed ikke kan afkode</string>
     <string name="ranking_drop_undecodable_sub">Baseret på de dekodere, HDR-formater og den opløsning, som denne enhed rapporterer</string>
     <string name="ranking_excluded_audio">Spring lydformater over</string>

@@ -321,9 +321,12 @@
     <string name="appearance_amoled_mode_subtitle">Použít čistě černou pro pozadí aplikace</string>
     <string name="appearance_amoled_surfaces_mode">Čistě černé plochy</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Také udělat karty, panely a kontejnery čistě černé</string>
+    <string name="appearance_app_icon_confirmation_title">Změnit ikonu aplikace?</string>
+    <string name="appearance_app_icon_restart_message">Změna na %1$s restartuje Fetch. Banner na televizoru se může aktualizovat až po restartu zařízení.</string>
     <string name="appearance_font_and_language">Písmo a jazyk</string>
     <string name="appearance_font_and_language_subtitle">Vyberte typ písma a lokalitu používanou v celé aplikaci</string>
     <string name="cd_selected">Vybráno</string>
+    <string name="cd_selected_rank">Vybráno, volba %1$d</string>
 
     <string name="about_title">O aplikaci</string>
     <string name="about_subtitle">Informace o aplikaci, aktualizace a právní odkazy</string>
@@ -417,6 +420,10 @@
     <string name="action_cancel">Zrušit</string>
     <string name="action_apply">Použít</string>
     <string name="sub_opacity">Neprůhlednost</string>
+    <string name="sub_color_preview_sample">Ukázkový řádek titulků</string>
+    <string name="cd_color_transparent">Průhledná</string>
+    <string name="cd_color_swatch">Barva %1$s</string>
+    <string name="cd_color_swatch_translucent">Barva %1$s s %2$d%% neprůhlednosti</string>
     <string name="action_none">Žádné</string>
     <string name="action_close">Zavřít</string>
 
@@ -686,6 +693,8 @@
     <string name="layout_card_radius">Poloměr rohů</string>
     <string name="layout_reset_default">Obnovit výchozí</string>
     <string name="layout_custom">Vlastní</string>
+    <string name="layout_custom_poster_clear_confirm_title">Vymazat vlastní plakáty?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Odebere se vzor URL plakátu a obrazovky, na které se vztahuje. Tuto akci nelze vrátit zpět.</string>
 
 
     <string name="mdblist_title">Hodnocení MDBList</string>
@@ -987,6 +996,8 @@
     <string name="player_queue_move_down">Posunout dolů</string>
     <string name="player_queue_removed">%1$s odebráno z fronty</string>
     <string name="player_queue_undo">Zpět</string>
+    <string name="player_live_behind">%1$s za živým vysíláním</string>
+    <string name="player_live_at_edge">Živě</string>
     <string name="player_via">přes %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1062,6 +1073,11 @@
     <string name="subtitle_dialog_title">Titulky</string>
     <string name="subtitle_loading_addon">Načítání titulků z doplňků…</string>
     <string name="subtitle_no_addon">Žádné titulky z doplňků nejsou k dispozici</string>
+    <string name="subtitle_addon_load_failed">Titulky doplňku se nepodařilo načíst</string>
+    <string name="subtitle_addon_retry">Opakovat</string>
+    <string name="subtitle_addon_selection_failed">Ten titulek se nepodařilo načíst. Vyberte jej znovu a zkuste to ještě jednou.</string>
+    <string name="subtitle_all_languages">Všechny jazyky (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Tento titulek má vlastní styl. Platí pouze Zpoždění.</string>
     <string name="subtitle_reset_defaults">Obnovit výchozí</string>
     <string name="subtitle_tab_languages">Jazyky</string>
     <string name="subtitle_tab_delay">Zpoždění</string>
@@ -1877,6 +1893,11 @@
     <string name="playback_net_fetch_performance_mode">Nativní paměť ExoPlayer</string>
     <string name="playback_net_fetch_performance_mode_sub">Zapnout nativní off-heap alokátor a optimalizace scrubování.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Tato funkce není vaším zařízením podporována.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Zapnout nativní paměť ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Vypnout nativní paměť ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Vaše nastavení vyrovnávací paměti a sítě se nahradí výchozími hodnotami tohoto režimu. Tuto akci nelze vrátit zpět.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Zapnout</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Vypnout</string>
     <string name="playback_buffer_custom">Vlastní buffery přehrávání</string>
     <string name="playback_buffer_custom_sub">Přepsat výchozí buferování Media3 níže uvedenými hodnotami. Je-li vypnuto, přehrávač používá výchozí délky bufferu a cílovou velikost Media3.</string>
     <string name="playback_buffer_header">Buffer</string>
@@ -1891,6 +1912,7 @@
     <string name="playback_buffer_after_rebuffer">Buffer po opětovném bufferování</string>
     <string name="playback_buffer_after_rebuffer_sub">Kolik obsahu bufferovat poté, co se přehrávání zastaví kvůli bufferování. Vyšší hodnoty snižují počet opakovaných přerušení bufferováním.</string>
     <string name="playback_buffer_back">Délka zpětného bufferu</string>
+    <string name="playback_buffer_back_disabled_by_cache">Vypnuto, dokud je zapnutá disková cache VOD: disková cache uchovává už přehraný obsah.</string>
     <string name="playback_buffer_back_sub">Kolik již přehraného obsahu udržovat v paměti. Umožňuje rychlé přetáčení zpět bez opětovného stahování. Nastavením na 0 vypnete a ušetříte paměť.</string>
     <string name="playback_buffer_back_reserve">Vyhrazuje ~%1$dMB navíc k cílovému bufferu. Zvýšení max. délky bufferu toto zmenší bez ztráty času zpětného bufferu.</string>
     <string name="playback_buffer_managed">Spravovaný rozpočet paměti</string>
@@ -1974,6 +1996,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Odhadované využití paměti: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">V rámci limitu</string>
+    <string name="playback_memory_status_warning">Nad bezpečným limitem</string>
+    <string name="playback_memory_status_danger">Příliš vysoké pro toto zařízení</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Kolekce TMDB %1$d</string>
@@ -2165,10 +2190,15 @@
     <string name="prefer_next_time_group">Skupina %1$s</string>
     <string name="prefer_next_time_language">Zvuk %1$s</string>
     <string name="prefer_next_time_not_now">Teď ne</string>
+    <string name="prefer_next_time_hint">Stiskněte Nahoru pro výběr</string>
     <string name="prefer_next_time_saved">Nejlepší shoda bude upřednostňovat: %1$s</string>
     <string name="prefer_next_time_size">Soubory do %1$d GB</string>
     <string name="prefer_next_time_title">Upřednostnit to příště?</string>
     <string name="ranking_any">Jakákoli</string>
+    <string name="ranking_preferred_codec_sub">První volba má nejvyšší prioritu</string>
+    <string name="ranking_conflict_quality">Preferovaná kvalita je nad maximální kvalitou, takže ji nikdy nelze dosáhnout.</string>
+    <string name="ranking_conflict_size">Minimální velikost souboru je nad maximální velikostí, takže neodpovídá žádný soubor.</string>
+    <string name="ranking_conflict_preferred_size">Preferovaná velikost souboru je nad maximální velikostí.</string>
     <string name="ranking_drop_undecodable">Přeskočit streamy, které toto zařízení neumí dekódovat</string>
     <string name="ranking_drop_undecodable_sub">Podle dekodérů, formátů HDR a rozlišení, které toto zařízení hlásí</string>
     <string name="ranking_excluded_audio">Přeskočit formáty zvuku</string>

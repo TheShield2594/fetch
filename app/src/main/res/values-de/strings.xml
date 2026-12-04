@@ -329,9 +329,12 @@
     <string name="appearance_amoled_mode_subtitle">Reines Schwarz für App-Hintergründe verwenden</string>
     <string name="appearance_amoled_surfaces_mode">Oberflächen in komplett Schwarz</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Stellen außerdem Karten, Paneele und Behälter komplett schwarz dar</string>
+    <string name="appearance_app_icon_confirmation_title">App-Symbol ändern?</string>
+    <string name="appearance_app_icon_restart_message">Der Wechsel zu %1$s startet Fetch neu. Der TV-Banner benötigt möglicherweise einen Neustart des Geräts, bevor er aktualisiert wird.</string>
     <string name="appearance_font_and_language">Schriftart und Farbe</string>
     <string name="appearance_font_and_language_subtitle">Schriftart für die gesamte App auswählen</string>
     <string name="cd_selected">Ausgewählt</string>
+    <string name="cd_selected_rank">Ausgewählt, Auswahl %1$d</string>
 
     <!-- Über den Bildschirm -->
     <string name="about_title">Über</string>
@@ -436,6 +439,10 @@
     <string name="action_cancel">Abbrechen</string>
     <string name="action_apply">Anwenden</string>
     <string name="sub_opacity">Deckkraft</string>
+    <string name="sub_color_preview_sample">Beispielzeile für Untertitel</string>
+    <string name="cd_color_transparent">Transparent</string>
+    <string name="cd_color_swatch">Farbe %1$s</string>
+    <string name="cd_color_swatch_translucent">Farbe %1$s mit %2$d%% Deckkraft</string>
     <string name="action_none">Keine</string>
     <string name="action_close">Schließen</string>
 
@@ -680,6 +687,8 @@
     <string name="layout_card_radius">Eckenradius</string>
     <string name="layout_reset_default">Auf Standard zurücksetzen</string>
     <string name="layout_custom">Benutzerdefiniert</string>
+    <string name="layout_custom_poster_clear_confirm_title">Benutzerdefinierte Poster löschen?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Das URL-Muster des Posters und die Bildschirme, auf die es zutrifft, werden entfernt. Dies kann nicht rückgängig gemacht werden.</string>
 
 
     <!-- MDBListSettingsScreen -->
@@ -946,6 +955,8 @@
     <string name="player_queue_move_down">Nach unten</string>
     <string name="player_queue_removed">%1$s aus der Warteschlange entfernt</string>
     <string name="player_queue_undo">Rückgängig</string>
+    <string name="player_live_behind">%1$s hinter Live</string>
+    <string name="player_live_at_edge">Live</string>
     <string name="player_via">über %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1018,6 +1029,11 @@
     <string name="subtitle_dialog_title">Untertitel</string>
     <string name="subtitle_loading_addon">Untertitel werden aus Add-ons geladen …</string>
     <string name="subtitle_no_addon">Keine Untertitel aus Add-ons verfügbar</string>
+    <string name="subtitle_addon_load_failed">Untertitel des Add-ons konnten nicht geladen werden</string>
+    <string name="subtitle_addon_retry">Wiederholen</string>
+    <string name="subtitle_addon_selection_failed">Dieser Untertitel konnte nicht geladen werden. Wählen Sie ihn erneut aus, um es noch einmal zu versuchen.</string>
+    <string name="subtitle_all_languages">Alle Sprachen (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Dieser Untertitel bringt seinen eigenen Stil mit. Nur die Verzögerung greift.</string>
     <string name="subtitle_reset_defaults">Standardeinstellungen zurücksetzen</string>
     <string name="subtitle_tab_languages">Sprachen</string>
     <string name="subtitle_tab_delay">Verzögerung</string>
@@ -1815,6 +1831,12 @@
     <string name="trakt_related_error_request_failed">Trakt related request failed</string>
     <string name="trakt_comments_error_request_failed">Trakt comments request failed</string>
     <string name="trakt_library_error_fetch_list_items">Failed to fetch list items</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Nativen Speicher von ExoPlayer einschalten?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Nativen Speicher von ExoPlayer ausschalten?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Ihre Puffer- und Netzwerkeinstellungen werden durch die Standardwerte dieses Modus ersetzt. Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Einschalten</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Ausschalten</string>
+    <string name="playback_buffer_back_disabled_by_cache">Aus, solange der VOD-Disk-Cache aktiviert ist: Der Disk-Cache behält bereits wiedergegebene Inhalte.</string>
 
     <!-- Fetch: new and changed strings -->
     <string name="theme_color_fetch">Fetch</string>
@@ -1829,6 +1851,7 @@
     <string name="prefer_next_time_language">Audio: %1$s</string>
     <string name="prefer_next_time_size">Dateien bis %1$d GB</string>
     <string name="prefer_next_time_not_now">Nicht jetzt</string>
+    <string name="prefer_next_time_hint">Drücken Sie Nach oben, um auszuwählen</string>
     <string name="prefer_next_time_saved">Beste Übereinstimmung bevorzugt: %1$s</string>
     <string name="best_match_excluded">Nicht automatisch abgespielt: %1$s</string>
     <string name="stream_hold_for_options">OK gedrückt halten für Optionen zur besten Übereinstimmung</string>
@@ -1979,6 +2002,10 @@
     <string name="ranking_drop_undecodable">Streams überspringen, die dieses Gerät nicht dekodieren kann</string>
     <string name="ranking_drop_undecodable_sub">Basierend auf den Decodern, HDR-Formaten und der Auflösung, die dieses Gerät meldet</string>
     <string name="ranking_any">Beliebig</string>
+    <string name="ranking_preferred_codec_sub">Erste Auswahl hat die höchste Priorität</string>
+    <string name="ranking_conflict_quality">Die bevorzugte Qualität liegt über der maximalen Qualität und wird daher nie erreicht.</string>
+    <string name="ranking_conflict_size">Die minimale Dateigröße liegt über der maximalen Dateigröße, daher passt keine Datei.</string>
+    <string name="ranking_conflict_preferred_size">Die bevorzugte Dateigröße liegt über der maximalen Dateigröße.</string>
     <string name="ranking_no_limit">Kein Limit</string>
     <string name="ranking_size_gb">%1$d GB</string>
     <string name="ranking_min_size">Minimale Dateigröße</string>
@@ -2378,6 +2405,9 @@
     <string name="youtube_sign_out_confirm_message">Deine Abos und Empfehlungen werden nicht mehr angezeigt. Du kannst dich jederzeit wieder anmelden.</string>
     <string name="advanced_clear_cw_cache_confirm_title">Cache für „Weiterschauen“ leeren?</string>
     <string name="advanced_clear_cw_cache_confirm_message">Bilder und Details werden beim nächsten Laden der Startseite neu geholt. Dein Fortschritt bleibt erhalten.</string>
+    <string name="playback_memory_status_safe">Innerhalb des Limits</string>
+    <string name="playback_memory_status_warning">Über dem sicheren Limit</string>
+    <string name="playback_memory_status_danger">Zu hoch für dieses Gerät</string>
     <string name="hero_more">Mehr</string>
     <string name="catalog_row_films">%1$s: Filme</string>
     <string name="catalog_row_shows">%1$s: Serien</string>

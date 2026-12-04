@@ -334,6 +334,7 @@
     <string name="appearance_app_icon_picker_title">অ্যাপ আইকন এবং ব্যানার বেছে নিন</string>
     <string name="appearance_app_icon_picker_subtitle">প্রতিটি স্টাইলের সাথে একটি মানানসই স্কয়ার আইকন এবং টিভি ব্যানার রয়েছে</string>
     <string name="appearance_app_icon_confirmation_title">অ্যাপ আইকন পরিবর্তন করবেন?</string>
+    <string name="appearance_app_icon_restart_message">%1$s-এ বদলালে Fetch রিস্টার্ট হবে। আপডেট হওয়ার আগে টিভি ব্যানারের ডিভাইস রিস্টার্ট লাগতে পারে।</string>
     <string name="appearance_app_icon_change_failed">আইকন এবং ব্যানার পরিবর্তন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।</string>
     <string name="appearance_app_icon_original">অরিজিনাল</string>
     <string name="appearance_app_icon_arctic_blue">আর্কটিক ব্লু</string>
@@ -344,6 +345,7 @@
     <string name="appearance_font_and_language">ফন্ট এবং ভাষা</string>
     <string name="appearance_font_and_language_subtitle">অ্যাপজুড়ে ব্যবহার করার জন্য টাইপফেস এবং লোকেল বেছে নিন</string>
     <string name="cd_selected">নির্বাচিত</string>
+    <string name="cd_selected_rank">নির্বাচিত, পছন্দ %1$d</string>
     <string name="about_title">সম্পর্কে</string>
     <string name="about_subtitle">অ্যাপের তথ্য, আপডেট এবং লিগ্যাল লিংক</string>
     <string name="about_version">সংস্করণ %1$s</string>
@@ -476,6 +478,10 @@
     <string name="action_cancel">বাতিল</string>
     <string name="action_apply">অ্যাপ্লাই করুন</string>
     <string name="sub_opacity">অপাসিটি</string>
+    <string name="sub_color_preview_sample">নমুনা সাবটাইটেল লাইন</string>
+    <string name="cd_color_transparent">স্বচ্ছ</string>
+    <string name="cd_color_swatch">রং %1$s</string>
+    <string name="cd_color_swatch_translucent">রং %1$s, %2$d%% অস্বচ্ছতা</string>
     <string name="action_none">কোনোটিই নয়</string>
     <string name="action_back">পিছনে</string>
     <string name="action_close">বন্ধ করুন</string>
@@ -818,6 +824,8 @@
     <string name="layout_custom_poster_title">কাস্টম পোস্টার সোর্স</string>
     <string name="layout_custom_poster_description">একটি এক্সটারনাল সার্ভিস থেকে পোস্টার URL প্যাটার্ন দিন। কোনো টাইটেলের জন্য প্লেসহোল্ডারে মান না থাকলে মূল পোস্টার ব্যবহার করা হবে।</string>
     <string name="layout_custom_poster_clear">সরান</string>
+    <string name="layout_custom_poster_clear_confirm_title">কাস্টম পোস্টার মুছে ফেলবেন?</string>
+    <string name="layout_custom_poster_clear_confirm_message">পোস্টার URL প্যাটার্ন এবং যেসব স্ক্রিনে এটি প্রযোজ্য সেগুলো সরিয়ে দেওয়া হয়। এটি আর ফেরানো যাবে না।</string>
     <string name="layout_custom_poster_active">✓ কাস্টম পোস্টার সোর্স অ্যাক্টিভ</string>
     <string name="layout_custom_poster_qr">ফোনের মাধ্যমে কনফিগার করুন</string>
     <string name="custom_poster_qr_instruction">একটি পোস্টার URL প্যাটার্ন পেস্ট করতে আপনার ফোন দিয়ে QR কোডটি স্ক্যান করুন</string>
@@ -1176,6 +1184,8 @@
     <string name="player_queue_removed">কিউ থেকে %1$s সরানো হয়েছে</string>
     <string name="player_queue_undo">আনডু</string>
     <string name="player_live_watched">লাইভ  %1$s</string>
+    <string name="player_live_behind">লাইভ থেকে %1$s পিছিয়ে</string>
+    <string name="player_live_at_edge">লাইভ</string>
     <string name="player_via">%1$s দিয়ে</string>
     <string name="season_episode_format">S%1$d E%2$d</string>
     <string name="player_subtitle_delay">সাবটাইটেল ডিলে</string>
@@ -1247,6 +1257,11 @@
     <string name="subtitle_dialog_title">সাবটাইটেল</string>
     <string name="subtitle_loading_addon">অ্যাডন থেকে সাবটাইটেল লোড করা হচ্ছে…</string>
     <string name="subtitle_no_addon">কোনো অ্যাডন সাবটাইটেল উপলব্ধ নেই</string>
+    <string name="subtitle_addon_load_failed">অ্যাডন সাবটাইটেল লোড করা যায়নি</string>
+    <string name="subtitle_addon_retry">আবার চেষ্টা করুন</string>
+    <string name="subtitle_addon_selection_failed">ওই সাবটাইটেলটি লোড করা যায়নি। আবার চেষ্টা করতে এটি আবার বেছে নিন।</string>
+    <string name="subtitle_all_languages">সব ভাষা (%1$d)</string>
+    <string name="subtitle_style_locked_ass">এই সাবটাইটেলের নিজস্ব স্টাইল আছে। শুধু বিলম্ব প্রযোজ্য।</string>
     <string name="subtitle_reset_defaults">ডিফল্ট রিসেট করুন</string>
     <string name="subtitle_tab_languages">ভাষাসমূহ</string>
     <string name="subtitle_tab_delay">ডিলে</string>
@@ -2018,6 +2033,11 @@
     <string name="playback_net_fetch_performance_mode">ExoPlayer নেটিভ মেমোরি</string>
     <string name="playback_net_fetch_performance_mode_sub">নেটিভ অফ-হিপ অ্যালোকেটর এবং স্ক্রাবিং অপ্টিমাইজেশন এনাবল করুন।</string>
     <string name="playback_net_fetch_performance_mode_not_supported">এই ফিচারটি আপনার ডিভাইসে সাপোর্টেড নয়।</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">ExoPlayer নেটিভ মেমোরি চালু করবেন?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">ExoPlayer নেটিভ মেমোরি বন্ধ করবেন?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">আপনার বাফার এবং নেটওয়ার্ক সেটিংস এই মোডের ডিফল্ট দিয়ে প্রতিস্থাপিত হয়। এটি আর ফেরানো যাবে না।</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">চালু করুন</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">বন্ধ করুন</string>
     <string name="playback_buffer_custom">কাস্টম প্লেব্যাক বাফার</string>
     <string name="playback_buffer_custom_sub">নিচের ভ্যালুগুলো দিয়ে Media3-এর ডিফল্ট বাফারিং ওভাররাইড করুন। অফ থাকলে, প্লেয়ার Media3-এর স্টক বাফার ডিউরেশন এবং টার্গেট সাইজ ব্যবহার করবে।</string>
     <string name="playback_buffer_header">বাফার</string>
@@ -2032,6 +2052,7 @@
     <string name="playback_buffer_after_rebuffer">রিবাফারের পর বাফার</string>
     <string name="playback_buffer_after_rebuffer_sub">বাফারিংয়ের কারণে প্লেব্যাক আটকে যাওয়ার পর কতটুকু কনটেন্ট বাফার করা হবে। বড় ভ্যালু বারবার বাফারিংয়ের বাধা কমায়।</string>
     <string name="playback_buffer_back">ব্যাক বাফার ডিউরেশন</string>
+    <string name="playback_buffer_back_disabled_by_cache">VOD ডিস্ক ক্যাশে চালু থাকলে বন্ধ: ডিস্ক ক্যাশে আগে চালানো কনটেন্টই রাখা হয়।</string>
     <string name="playback_buffer_back_sub">ইতোমধ্যে প্লে হওয়া কতটুকু কনটেন্ট মেমোরিতে রাখা হবে। পুনরায় ডাউনলোড করা ছাড়াই ফাস্ট ব্যাকওয়ার্ড সিকিং এনাবল করে। মেমোরি বাঁচাতে এটি ০ তে সেট করে ডিজেবল করুন।</string>
     <string name="playback_buffer_back_reserve">টার্গেট বাফারের উপরে ~%1$dMB রিজার্ভ করে। ম্যাক্সিমাম বাফার ডিউরেশন বাড়ালে ব্যাক-বাফার টাইম না হারিয়েই এটি কমে যায়।</string>
     <string name="playback_buffer_managed">ম্যানেজড মেমোরি বাজেট</string>
@@ -2115,6 +2136,9 @@
     <string name="unit_size_mb">%1$s MB</string>
     <string name="unit_size_gb">%1$s GB</string>
     <string name="playback_estimated_memory_usage">এস্টিমেটেড মেমোরি ইউসেজ: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">সীমার মধ্যে</string>
+    <string name="playback_memory_status_warning">নিরাপদ সীমার উপরে</string>
+    <string name="playback_memory_status_danger">এই ডিভাইসের জন্য অতিরিক্ত বেশি</string>
     <string name="profile_default_name">প্রোফাইল %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">TMDB কালেকশন %1$d</string>
@@ -2329,10 +2353,15 @@
     <string name="prefer_next_time_group">গ্রুপ %1$s</string>
     <string name="prefer_next_time_language">%1$s অডিও</string>
     <string name="prefer_next_time_not_now">এখন না</string>
+    <string name="prefer_next_time_hint">নির্বাচন করতে উপরে চাপুন</string>
     <string name="prefer_next_time_saved">সেরা মিল অগ্রাধিকার দেবে: %1$s</string>
     <string name="prefer_next_time_size">%1$d GB পর্যন্ত ফাইল</string>
     <string name="prefer_next_time_title">পরের বার এটিকে অগ্রাধিকার দেবেন?</string>
     <string name="ranking_any">যেকোনো</string>
+    <string name="ranking_preferred_codec_sub">প্রথম পছন্দ সর্বোচ্চ</string>
+    <string name="ranking_conflict_quality">পছন্দের কোয়ালিটি সর্বোচ্চ কোয়ালিটির চেয়ে বড়, তাই এটি কখনই পৌঁছানো যায় না।</string>
+    <string name="ranking_conflict_size">সর্বনিম্ন ফাইল সাইজ সর্বোচ্চ সাইজের চেয়ে বড়, তাই কোনো ফাইল মেলে না।</string>
+    <string name="ranking_conflict_preferred_size">পছন্দের ফাইল সাইজ সর্বোচ্চ সাইজের চেয়ে বড়।</string>
     <string name="ranking_drop_undecodable">এই ডিভাইস যে স্ট্রিম ডিকোড করতে পারে না তা স্কিপ করুন</string>
     <string name="ranking_drop_undecodable_sub">এই ডিভাইস যে ডিকোডার, HDR ফরম্যাট ও রেজোলিউশন রিপোর্ট করে তার ভিত্তিতে</string>
     <string name="ranking_excluded_audio">অডিও ফরম্যাট স্কিপ করুন</string>

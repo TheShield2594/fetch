@@ -175,6 +175,7 @@
     <string name="appearance_title">दिखावट</string>
     <string name="appearance_subtitle">अपना रंग थीम, फ़ॉन्ट और भाषा चुनें</string>
     <string name="cd_selected">चयनित</string>
+    <string name="cd_selected_rank">चयनित, विकल्प %1$d</string>
 
     <!-- AboutScreen -->
     <string name="about_title">ऐप के बारे में</string>
@@ -198,6 +199,10 @@
     <string name="cd_increase_setting">%1$s बढ़ाएँ</string>
     <string name="cd_seek_bar">सीक बार</string>
     <string name="action_cancel">रद्द करें</string>
+    <string name="sub_color_preview_sample">सैंपल सबटाइटल लाइन</string>
+    <string name="cd_color_transparent">पारदर्शी</string>
+    <string name="cd_color_swatch">रंग %1$s</string>
+    <string name="cd_color_swatch_translucent">रंग %1$s, %2$d%% अपारदर्शिता</string>
     <string name="action_none">कोई नहीं</string>
     <string name="action_close">बंद करें</string>
 
@@ -372,6 +377,8 @@
     <string name="layout_card_radius">कॉर्नर रेडियस</string>
     <string name="layout_reset_default">डिफ़ॉल्ट पर रीसेट करें</string>
     <string name="layout_custom">कस्टम</string>
+    <string name="layout_custom_poster_clear_confirm_title">कस्टम पोस्टर साफ़ करें?</string>
+    <string name="layout_custom_poster_clear_confirm_message">पोस्टर URL पैटर्न और जिन स्क्रीन पर यह लागू होता है, वे हटा दिए जाएंगे। इसे वापस नहीं किया जा सकता।</string>
 
 
     <!-- MDBListSettingsScreen -->
@@ -542,6 +549,8 @@
     <string name="player_queue_move_down">नीचे ले जाएँ</string>
     <string name="player_queue_removed">%1$s को कतार से हटाया गया</string>
     <string name="player_queue_undo">पहले जैसा करें</string>
+    <string name="player_live_behind">लाइव से %1$s पीछे</string>
+    <string name="player_live_at_edge">लाइव</string>
     <string name="player_via">%1$s के माध्यम से</string>
     <string name="player_subtitle_delay">सबटाइटल देरी</string>
     <string name="player_error_choose_source">कोई दूसरा सोर्स चुनें</string>
@@ -574,6 +583,11 @@
     <string name="subtitle_dialog_title">सबटाइटल</string>
     <string name="subtitle_loading_addon">ऐडऑन से सबटाइटल लोड हो रहे हैं\u2026</string>
     <string name="subtitle_no_addon">कोई ऐडऑन सबटाइटल उपलब्ध नहीं</string>
+    <string name="subtitle_addon_load_failed">ऐडऑन सबटाइटल लोड नहीं हो सके</string>
+    <string name="subtitle_addon_retry">फिर से प्रयास करें</string>
+    <string name="subtitle_addon_selection_failed">वह सबटाइटल लोड नहीं हो सका। फिर से प्रयास करने के लिए इसे दोबारा चुनें।</string>
+    <string name="subtitle_all_languages">सभी भाषाएं (%1$d)</string>
+    <string name="subtitle_style_locked_ass">इस सबटाइटल का अपना स्टाइल है। केवल विलंब लागू होता है।</string>
     <string name="subtitle_reset_defaults">डिफ़ॉल्ट रीसेट करें</string>
     <string name="subtitle_tab_languages">भाषाएँ</string>
     <string name="subtitle_tab_delay">देरी</string>
@@ -753,6 +767,7 @@
     <string name="prefer_next_time_language">%1$s ऑडियो</string>
     <string name="prefer_next_time_size">%1$d GB तक की फ़ाइलें</string>
     <string name="prefer_next_time_not_now">अभी नहीं</string>
+    <string name="prefer_next_time_hint">चुनने के लिए ऊपर दबाएं</string>
     <string name="prefer_next_time_saved">बेस्ट मैच इसे प्राथमिकता देगा: %1$s</string>
     <string name="best_match_excluded">ऑटो-प्ले नहीं हुआ: %1$s</string>
     <string name="stream_hold_for_options">बेस्ट मैच विकल्पों के लिए OK दबाकर रखें</string>
@@ -922,6 +937,10 @@
     <string name="ranking_drop_undecodable">जो स्ट्रीम यह डिवाइस डिकोड नहीं कर सकता उन्हें छोड़ें</string>
     <string name="ranking_drop_undecodable_sub">इस डिवाइस द्वारा बताए गए डिकोडर, HDR फ़ॉर्मेट और रिज़ॉल्यूशन के आधार पर</string>
     <string name="ranking_any">कोई भी</string>
+    <string name="ranking_preferred_codec_sub">पहले विकल्प को सर्वोच्च प्राथमिकता</string>
+    <string name="ranking_conflict_quality">पसंदीदा क्वालिटी अधिकतम क्वालिटी से ऊपर है, इसलिए उस तक कभी नहीं पहुंचा जा सकता।</string>
+    <string name="ranking_conflict_size">न्यूनतम फ़ाइल साइज़ अधिकतम साइज़ से बड़ा है, इसलिए कोई फ़ाइल मेल नहीं खाती।</string>
+    <string name="ranking_conflict_preferred_size">पसंदीदा फ़ाइल साइज़ अधिकतम साइज़ से बड़ा है।</string>
     <string name="ranking_no_limit">कोई सीमा नहीं</string>
     <string name="ranking_size_gb">%1$d GB</string>
     <string name="ranking_min_size">न्यूनतम फ़ाइल साइज़</string>
@@ -955,6 +974,15 @@
     <string name="source_chip_failed">विफल</string>
     <string name="source_chip_loading">लोड हो रहा है</string>
     <string name="source_chip_with_status">%1$s · %2$s</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">ExoPlayer नेटिव मेमोरी चालू करें?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">ExoPlayer नेटिव मेमोरी बंद करें?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">आपकी बफ़र और नेटवर्क सेटिंग इस मोड के डिफ़ॉल्ट से बदल दी जाएंगी। इसे वापस नहीं किया जा सकता।</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">चालू करें</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">बंद करें</string>
+    <string name="playback_buffer_back_disabled_by_cache">VOD डिस्क कैश चालू होने पर बंद: डिस्क कैश पहले चलाया गया कॉन्टेंट ही रखता है।</string>
+    <string name="playback_memory_status_safe">सीमा के भीतर</string>
+    <string name="playback_memory_status_warning">सुरक्षित सीमा से ऊपर</string>
+    <string name="playback_memory_status_danger">इस डिवाइस के लिए बहुत अधिक</string>
     <string name="parental_title_blocked">यह टाइटल इस प्रोफाइल की रेटिंग सीमा से ऊपर है।</string>
     <string name="parental_addons_blocked">यह प्रोफाइल ऐडऑन इंस्टॉल नहीं कर सकता। किसी अभिभावक से कहें।</string>
     <string name="parental_gate_heading">%1$s का PIN डालें</string>
@@ -1242,6 +1270,8 @@
     <string name="kids_hours_minutes">%1$d घंटे %2$d मिनट</string>
     <string name="playback_parental_guide_sub">प्लेबैक शुरू होने पर सामग्री चेतावनियाँ दिखाता है। उन्हें खोजने के लिए हर शीर्षक की IMDb ID api.tiffara.com को भेजता है।</string>
     <string name="custom_theme_low_contrast">इन रंगों पर टेक्स्ट पढ़ना मुश्किल होगा। सेव करने के लिए मिलती-जुलती चमक वाले रंग चुनें।</string>
+    <string name="appearance_app_icon_confirmation_title">ऐप आइकन बदलें?</string>
+    <string name="appearance_app_icon_restart_message">%1$s पर बदलने से Fetch रिस्टार्ट होगा। अपडेट होने से पहले TV बैनर को डिवाइस रिस्टार्ट करना पड़ सकता है।</string>
     <string name="audio_night_mode">नाइट मोड</string>
     <string name="audio_night_mode_sub">तेज़ और धीमे दृश्यों को संतुलित करता है, ताकि संवाद साफ़ रहें और धमाके ज़्यादा तेज़ न हों। प्लेयर के ऑडियो पैनल में भी उपलब्ध है।</string>
     <string name="audio_night_mode_on">नाइट मोड: चालू</string>

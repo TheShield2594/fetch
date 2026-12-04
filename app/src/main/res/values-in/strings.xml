@@ -325,6 +325,8 @@
     <string name="appearance_amoled_mode_subtitle">Gunakan hitam pekat untuk latar belakang aplikasi</string>
     <string name="appearance_amoled_surfaces_mode">Permukaan Hitam Pekat</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Jadikan juga kartu, panel, dan kontainer hitam pekat</string>
+    <string name="appearance_app_icon_confirmation_title">Ubah ikon aplikasi?</string>
+    <string name="appearance_app_icon_restart_message">Beralih ke %1$s memulai ulang Fetch. Banner TV mungkin perlu memulai ulang perangkat sebelum diperbarui.</string>
     <string name="appearance_font_and_language">Font dan Bahasa</string>
     <string name="appearance_font_and_language_subtitle">Pilih jenis huruf dan lokal yang digunakan di seluruh aplikasi</string>
     <string name="cd_selected">Dipilih</string>

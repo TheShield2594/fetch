@@ -374,6 +374,7 @@
     <string name="appearance_app_icon_picker_title">בחירת סמל אפליקציה ובאנר</string>
     <string name="appearance_app_icon_picker_subtitle">כל סגנון כולל סמל ריבועי תואם ובאנר טלוויזיה</string>
     <string name="appearance_app_icon_confirmation_title">לשנות את סמל האפליקציה?</string>
+    <string name="appearance_app_icon_restart_message">המעבר אל %1$s מפעיל מחדש את Fetch. ייתכן שהבאנר בטלוויזיה ידרוש הפעלה מחדש של המכשיר לפני שהוא יתעדכן.</string>
     <string name="appearance_app_icon_change_failed">לא ניתן היה לשנות את הסמל והבאנר. כדאי לנסות שוב.</string>
     <string name="appearance_app_icon_original">מקורי</string>
     <string name="appearance_app_icon_arctic_blue">כחול ארקטי</string>
@@ -384,6 +385,7 @@
     <string name="appearance_font_and_language">גופן ושפה</string>
     <string name="appearance_font_and_language_subtitle">בחירת הגופן והשפה המשמשים בכל האפליקציה</string>
     <string name="cd_selected">נבחר</string>
+    <string name="cd_selected_rank">נבחר, אפשרות %1$d</string>
 
     <string name="about_title">אודות</string>
     <string name="about_subtitle">מידע על האפליקציה, עדכונים וקישורים משפטיים</string>
@@ -521,6 +523,10 @@
     <string name="action_cancel">ביטול</string>
     <string name="action_apply">החלה</string>
     <string name="sub_opacity">שקיפות</string>
+    <string name="sub_color_preview_sample">שורת כתוביות לדוגמה</string>
+    <string name="cd_color_transparent">שקוף</string>
+    <string name="cd_color_swatch">צבע %1$s</string>
+    <string name="cd_color_swatch_translucent">צבע %1$s באטימות %2$d%%</string>
     <string name="action_none">ללא</string>
     <string name="action_back">חזרה</string>
     <string name="action_close">סגירה</string>
@@ -884,6 +890,8 @@
     <string name="layout_custom_poster_title">מקור פוסטרים מותאם אישית</string>
     <string name="layout_custom_poster_description">אפשר לספק תבנית כתובת URL לפוסטרים משירות חיצוני. אם לתבנית אין ערך עבור כותרת מסוימת, נעשה שימוש בפוסטר המקורי במקום.</string>
     <string name="layout_custom_poster_clear">ניקוי</string>
+    <string name="layout_custom_poster_clear_confirm_title">למחוק פוסטרים מותאמים אישית?</string>
+    <string name="layout_custom_poster_clear_confirm_message">תבנית ה-URL של הפוסטר והמסכים שהיא חלה עליהם יוסרו. לא ניתן לבטל פעולה זו.</string>
     <string name="layout_custom_poster_active">✓ מקור פוסטרים מותאם אישית פעיל</string>
     <string name="layout_custom_poster_qr">הגדרה דרך הטלפון</string>
     <string name="custom_poster_qr_instruction">סריקת קוד ה-QR עם הטלפון מאפשרת להדביק תבנית כתובת URL לפוסטר</string>
@@ -1274,6 +1282,8 @@
     <string name="player_queue_removed">%1$s הוסר מהתור</string>
     <string name="player_queue_undo">ביטול</string>
     <string name="player_live_watched">LIVE  %1$s</string>
+    <string name="player_live_behind">%1$s מאחורי השידור החי</string>
+    <string name="player_live_at_edge">בשידור חי</string>
     <string name="player_via">דרך %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1352,6 +1362,11 @@
     <string name="subtitle_dialog_title">כתוביות</string>
     <string name="subtitle_loading_addon">הכתוביות מהתוספים נטענות…</string>
     <string name="subtitle_no_addon">אין כתוביות תוסף זמינות</string>
+    <string name="subtitle_addon_load_failed">טעינת כתוביות מתוסף נכשלה</string>
+    <string name="subtitle_addon_retry">נסה שוב</string>
+    <string name="subtitle_addon_selection_failed">טעינת כתובית זו נכשלה. בחר אותה שוב כדי לנסות שוב.</string>
+    <string name="subtitle_all_languages">כל השפות (%1$d)</string>
+    <string name="subtitle_style_locked_ass">לכתובית זו יש סגנון משלה. חלה רק ההשהיה.</string>
     <string name="subtitle_reset_defaults">איפוס לברירות מחדל</string>
     <string name="subtitle_tab_languages">שפות:</string>
     <string name="subtitle_tab_delay">עיכוב</string>
@@ -2260,6 +2275,11 @@
     <string name="playback_net_fetch_performance_mode">זיכרון מקורי של ExoPlayer</string>
     <string name="playback_net_fetch_performance_mode_sub">הפעלת הקצאת זיכרון מקורית מחוץ לערימה ואופטימיזציות גלילה.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">תכונה זו אינה נתמכת במכשיר.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">להפעיל את הזיכרון הנייטיבי של ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">לכבות את הזיכרון הנייטיבי של ExoPlayer?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">הגדרות המאגר והרשת שלך יוחלפו בברירות המחדל של מצב זה. לא ניתן לבטל פעולה זו.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">הפעלה</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">כיבוי</string>
     <string name="playback_buffer_custom">מאגרי הפעלה מותאמים אישית</string>
     <string name="playback_buffer_custom_sub">דריסת האגירה המובנית של Media3 בערכים שלמטה. כשהאפשרות כבויה, הנגן משתמש במשכי האגירה ובגודל המאגר המובנים של Media3.</string>
     <string name="playback_buffer_header">אגירת נתונים</string>
@@ -2274,6 +2294,7 @@
     <string name="playback_buffer_after_rebuffer">אגירה לאחר עצירה לטעינה</string>
     <string name="playback_buffer_after_rebuffer_sub">כמה תוכן לאגור אחרי שההפעלה נעצרת בגלל טעינה. ערכים גבוהים יותר מפחיתים הפסקות חוזרות.</string>
     <string name="playback_buffer_back">זיכרון לחזרה אחורה</string>
+    <string name="playback_buffer_back_disabled_by_cache">כבוי כשמטמון הדיסק של VOD פועל: מטמון הדיסק שומר תוכן שכבר נוגן.</string>
     <string name="playback_buffer_back_sub">כמה מהתוכן שכבר נצפה נשמר בזיכרון, כדי לאפשר חזרה אחורה בלי לחכות לטעינה מחדש. ניתן להגדיר ל-0 כדי להשבית ולחסוך בזיכרון.</string>
     <string name="playback_buffer_back_reserve">נשמרים כ-%1$dMB מעל למאגר היעד. הגדלת משך המאגר המקסימלי מקטינה זאת בלי לאבד זמן מאגר אחורי.</string>
     <string name="playback_buffer_managed">ניהול זיכרון אוטומטי</string>
@@ -2365,6 +2386,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">שימוש משוער בזיכרון: %1$s / %2$d MB</string>
+    <string name="playback_memory_status_safe">במסגרת</string>
+    <string name="playback_memory_status_warning">מעל המסגרת הבטוחה</string>
+    <string name="playback_memory_status_danger">גבוה מדי למכשיר זה</string>
     <string name="profile_default_name">פרופיל %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">אוסף TMDB %1$d</string>
@@ -2590,10 +2614,15 @@
     <string name="prefer_next_time_group">קבוצה %1$s</string>
     <string name="prefer_next_time_language">שמע %1$s</string>
     <string name="prefer_next_time_not_now">לא עכשיו</string>
+    <string name="prefer_next_time_hint">הקש על למעלה כדי לבחור</string>
     <string name="prefer_next_time_saved">ההתאמה הטובה ביותר תעדיף: %1$s</string>
     <string name="prefer_next_time_size">קבצים עד %1$d GB</string>
     <string name="prefer_next_time_title">להעדיף את זה בפעם הבאה?</string>
     <string name="ranking_any">הכול</string>
+    <string name="ranking_preferred_codec_sub">האפשרות הראשונה היא בעדיפות הגבוהה ביותר</string>
+    <string name="ranking_conflict_quality">האיכות המועדפת גבוהה מהאיכות המקסימלית, ולכן היא לעולם לא מושגת.</string>
+    <string name="ranking_conflict_size">גודל הקובץ המינימלי גדול מהגודל המקסימלי, ולכן אף קובץ אינו מתאים.</string>
+    <string name="ranking_conflict_preferred_size">גודל הקובץ המועדף גדול מהגודל המקסימלי.</string>
     <string name="ranking_drop_undecodable">דילוג על סטרימים שהמכשיר לא יכול לפענח</string>
     <string name="ranking_drop_undecodable_sub">לפי המפענחים, פורמטי ה-HDR והרזולוציה שהמכשיר מדווח</string>
     <string name="ranking_excluded_audio">דילוג על פורמטי שמע</string>

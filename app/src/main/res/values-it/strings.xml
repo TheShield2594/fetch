@@ -326,6 +326,7 @@
 <string name="appearance_app_icon_picker_title">Scegli icona e banner dell\'app</string>
 <string name="appearance_app_icon_picker_subtitle">Ogni stile include un\'icona quadrata e un banner TV coordinati</string>
 <string name="appearance_app_icon_confirmation_title">Cambiare icona dell\'app?</string>
+<string name="appearance_app_icon_restart_message">Il passaggio a %1$s riavvia Fetch. Il banner sul TV potrebbe richiedere un riavvio del dispositivo per aggiornarsi.</string>
 <string name="appearance_app_icon_change_failed">Impossibile cambiare icona e banner. Riprova.</string>
 <string name="appearance_app_icon_original">Originale</string>
 <string name="appearance_app_icon_arctic_blue">Blu artico</string>
@@ -336,6 +337,7 @@
 <string name="appearance_font_and_language">Carattere e Lingua</string>
 <string name="appearance_font_and_language_subtitle">Scegli il font e la lingua locale usati nell\'app</string>
 <string name="cd_selected">Selezionato</string>
+<string name="cd_selected_rank">Selezionato, scelta %1$d</string>
 
 <string name="about_title">Informazioni</string>
 <string name="about_subtitle">Informazioni sull\'app, aggiornamenti e link legali</string>
@@ -470,6 +472,10 @@
 <string name="action_cancel">Annulla</string>
 <string name="action_apply">Applica</string>
 <string name="sub_opacity">Opacità</string>
+<string name="sub_color_preview_sample">Riga di sottotitolo di esempio</string>
+<string name="cd_color_transparent">Trasparente</string>
+<string name="cd_color_swatch">Colore %1$s</string>
+<string name="cd_color_swatch_translucent">Colore %1$s con %2$d%% di opacità</string>
 <string name="action_none">Nessuno</string>
 <string name="action_back">Indietro</string>
 <string name="action_close">Chiudi</string>
@@ -1111,6 +1117,8 @@
     <string name="player_queue_removed">%1$s rimosso dalla coda</string>
     <string name="player_queue_undo">Annulla</string>
 <string name="player_live_watched">LIVE  %1$s</string>
+<string name="player_live_behind">%1$s dietro la diretta</string>
+<string name="player_live_at_edge">In diretta</string>
 <string name="player_via">tramite %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
 <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1188,6 +1196,11 @@
 <string name="subtitle_dialog_title">Sottotitoli</string>
 <string name="subtitle_loading_addon">Caricamento sottotitoli dagli addon\u2026</string>
 <string name="subtitle_no_addon">Nessun sottotitolo da addon disponibile</string>
+<string name="subtitle_addon_load_failed">Impossibile caricare i sottotitoli da addon</string>
+<string name="subtitle_addon_retry">Riprova</string>
+<string name="subtitle_addon_selection_failed">Impossibile caricare quel sottotitolo. Selezionalo di nuovo per riprovare.</string>
+<string name="subtitle_all_languages">Tutte le lingue (%1$d)</string>
+<string name="subtitle_style_locked_ass">Questo sottotitolo ha uno stile proprio. Si applica solo il Ritardo.</string>
 <string name="subtitle_reset_defaults">Ripristina predefiniti</string>
 <string name="subtitle_tab_languages">Lingue</string>
 <string name="subtitle_tab_delay">Ritardo</string>
@@ -2091,6 +2104,11 @@
 <string name="playback_net_fetch_performance_mode">Memoria nativa ExoPlayer</string>
 <string name="playback_net_fetch_performance_mode_sub">Abilita l\'allocatore nativo off-heap e le ottimizzazioni di pulizia.</string>
 <string name="playback_net_fetch_performance_mode_not_supported">Questa funzionalità non è supportata dal tuo dispositivo.</string>
+<string name="playback_net_fetch_performance_mode_confirm_on">Attivare la memoria nativa di ExoPlayer?</string>
+<string name="playback_net_fetch_performance_mode_confirm_off">Disattivare la memoria nativa di ExoPlayer?</string>
+<string name="playback_net_fetch_performance_mode_confirm_message">Le tue impostazioni di buffer e rete vengono sostituite con i valori predefiniti di questa modalità. Impossibile annullare.</string>
+<string name="playback_net_fetch_performance_mode_confirm_on_action">Attiva</string>
+<string name="playback_net_fetch_performance_mode_confirm_off_action">Disattiva</string>
 <string name="playback_buffer_custom">Buffer di riproduzione personalizzati</string>
 <string name="playback_buffer_custom_sub">Sostituisce il buffering predefinito di Media3 con i valori qui sotto. Quando è disattivato, il player usa le durate di buffer e la dimensione target standard di Media3.</string>
 <string name="playback_buffer_header">Buffer</string>
@@ -2105,6 +2123,7 @@
 <string name="playback_buffer_after_rebuffer">Buffer dopo rebuffer</string>
 <string name="playback_buffer_after_rebuffer_sub">Quanto contenuto bufferizzare dopo che la riproduzione si ferma a causa del buffering. Valori più alti riducono le interruzioni ripetute del buffering.</string>
 <string name="playback_buffer_back">Durata back buffer</string>
+<string name="playback_buffer_back_disabled_by_cache">Disattivato mentre la cache su disco VOD è attiva: la cache su disco conserva i contenuti già riprodotti.</string>
 <string name="playback_buffer_back_sub">Quanto contenuto già riprodotto tenere in memoria. Consente di tornare indietro velocemente senza riscaricare. Imposta 0 per disattivarlo e risparmiare memoria.</string>
 <string name="playback_buffer_back_reserve">Riserva ~%1$dMB in aggiunta al buffer target. Aumentare la durata massima del buffer riduce questa riserva senza perdere il tempo di back buffer.</string>
 <string name="playback_buffer_managed">Budget memoria gestito</string>
@@ -2188,6 +2207,9 @@
 
     <!-- Misc fallbacks -->
 <string name="playback_estimated_memory_usage">Uso stimato della memoria: %1$s / %2$d MB</string>
+<string name="playback_memory_status_safe">Entro il limite</string>
+<string name="playback_memory_status_warning">Sopra il limite sicuro</string>
+<string name="playback_memory_status_danger">Troppo alto per questo dispositivo</string>
 <string name="profile_default_name">Profilo %1$d</string>
 <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
 <string name="collections_editor_tmdb_collection_fallback">Collezione TMDB %1$d</string>
@@ -2309,6 +2331,8 @@
     <string name="layout_custom_poster_title">Sorgente locandine personalizzata</string>
     <string name="layout_custom_poster_description">Fornisci uno schema URL per le locandine di un servizio esterno. Se un segnaposto non ha un valore per un titolo, viene usata la locandina originale.</string>
     <string name="layout_custom_poster_clear">Cancella</string>
+    <string name="layout_custom_poster_clear_confirm_title">Cancellare i poster personalizzati?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Vengono rimossi il pattern URL del poster e le schermate a cui si applica. Impossibile annullare.</string>
     <string name="layout_custom_poster_active">✓ Sorgente locandine personalizzata attiva</string>
     <string name="layout_custom_poster_qr">Configura dal telefono</string>
     <string name="custom_poster_qr_instruction">Scansiona il codice QR con il telefono per incollare uno schema URL per le locandine.</string>
@@ -2583,10 +2607,15 @@
     <string name="prefer_next_time_group">Gruppo %1$s</string>
     <string name="prefer_next_time_language">Audio %1$s</string>
     <string name="prefer_next_time_not_now">Non ora</string>
+    <string name="prefer_next_time_hint">Premi Su per scegliere</string>
     <string name="prefer_next_time_saved">Miglior risultato preferirà: %1$s</string>
     <string name="prefer_next_time_size">File fino a %1$d GB</string>
     <string name="prefer_next_time_title">Preferirlo la prossima volta?</string>
     <string name="ranking_any">Qualsiasi</string>
+    <string name="ranking_preferred_codec_sub">La prima scelta ha la priorità più alta</string>
+    <string name="ranking_conflict_quality">La qualità preferita supera la qualità massima, quindi non viene mai raggiunta.</string>
+    <string name="ranking_conflict_size">La dimensione minima del file supera la dimensione massima, quindi nessun file corrisponde.</string>
+    <string name="ranking_conflict_preferred_size">La dimensione preferita del file supera la dimensione massima.</string>
     <string name="ranking_drop_undecodable">Salta gli stream che questo dispositivo non può decodificare</string>
     <string name="ranking_drop_undecodable_sub">In base a decoder, formati HDR e risoluzione dichiarati dal dispositivo</string>
     <string name="ranking_excluded_audio">Escludi formati audio</string>

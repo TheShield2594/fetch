@@ -373,6 +373,7 @@
     <string name="appearance_app_icon_picker_title">Choisir l’icône et la bannière de l’application</string>
     <string name="appearance_app_icon_picker_subtitle">Chaque style comprend une icône carrée et une bannière TV assorties</string>
     <string name="appearance_app_icon_confirmation_title">Changer l’icône de l’application&#160;?</string>
+    <string name="appearance_app_icon_restart_message">Passer à %1$s redémarre Fetch. La bannière du téléviseur peut nécessiter un redémarrage de l’appareil avant de se mettre à jour.</string>
     <string name="appearance_app_icon_change_failed">Impossible de modifier l’icône et la bannière. Veuillez réessayer.</string>
     <string name="appearance_app_icon_original">Original</string>
     <string name="appearance_app_icon_arctic_blue">Bleu arctique</string>
@@ -383,6 +384,7 @@
     <string name="appearance_font_and_language">Police et langue</string>
     <string name="appearance_font_and_language_subtitle">Choisissez la police et la langue utilisées dans toute l’application</string>
     <string name="cd_selected">Sélectionné</string>
+    <string name="cd_selected_rank">Sélectionné, choix %1$d</string>
 
     <string name="about_title">À propos</string>
     <string name="about_subtitle">Informations sur l’application, mises à jour et liens légaux</string>
@@ -520,6 +522,10 @@
     <string name="action_cancel">Annuler</string>
     <string name="action_apply">Appliquer</string>
     <string name="sub_opacity">Opacité</string>
+    <string name="sub_color_preview_sample">Ligne de sous-titre d’exemple</string>
+    <string name="cd_color_transparent">Transparent</string>
+    <string name="cd_color_swatch">Couleur %1$s</string>
+    <string name="cd_color_swatch_translucent">Couleur %1$s à %2$d%% d’opacité</string>
     <string name="action_none">Aucun</string>
     <string name="action_back">Retour</string>
     <string name="action_close">Fermer</string>
@@ -883,6 +889,8 @@
     <string name="layout_custom_poster_title">Source d’affiches personnalisée</string>
     <string name="layout_custom_poster_description">Indiquez un modèle d’URL d’affiche provenant d’un service externe. Si un espace réservé n’a pas de valeur pour un titre donné, l’affiche d’origine est utilisée à la place.</string>
     <string name="layout_custom_poster_clear">Effacer</string>
+    <string name="layout_custom_poster_clear_confirm_title">Effacer les affiches personnalisées&#160;?</string>
+    <string name="layout_custom_poster_clear_confirm_message">Le modèle d’URL de l’affiche et les écrans auxquels il s’applique sont supprimés. Cette action est irréversible.</string>
     <string name="layout_custom_poster_active">✓ Source d’affiches personnalisée active</string>
     <string name="layout_custom_poster_qr">Configurer depuis un téléphone</string>
     <string name="custom_poster_qr_instruction">Scannez le code QR avec votre téléphone pour coller un modèle d’URL d’affiche</string>
@@ -1276,6 +1284,8 @@
     <string name="player_queue_removed">%1$s retiré de la file d’attente</string>
     <string name="player_queue_undo">Annuler</string>
     <string name="player_live_watched">EN DIRECT  %1$s</string>
+    <string name="player_live_behind">%1$s derrière le direct</string>
+    <string name="player_live_at_edge">En direct</string>
     <string name="player_via">via %1$s</string>
     <!-- Season/episode code shown in player UI (e.g. S01E02). %1$d = season, %2$d = episode. -->
     <string name="season_episode_format">S%1$d E%2$d</string>
@@ -1354,6 +1364,11 @@
     <string name="subtitle_dialog_title">Sous-titres</string>
     <string name="subtitle_loading_addon">Chargement des sous-titres depuis les addons…</string>
     <string name="subtitle_no_addon">Aucun sous-titre d’addon disponible</string>
+    <string name="subtitle_addon_load_failed">Impossible de charger les sous-titres de l’addon</string>
+    <string name="subtitle_addon_retry">Réessayer</string>
+    <string name="subtitle_addon_selection_failed">Impossible de charger ce sous-titre. Sélectionnez-le à nouveau pour réessayer.</string>
+    <string name="subtitle_all_languages">Toutes les langues (%1$d)</string>
+    <string name="subtitle_style_locked_ass">Ce sous-titre a son propre style. Seul le Décalage s’applique.</string>
     <string name="subtitle_reset_defaults">Rétablir les valeurs par défaut</string>
     <string name="subtitle_tab_languages">Langues</string>
     <string name="subtitle_tab_delay">Délai</string>
@@ -2262,6 +2277,11 @@
     <string name="playback_net_fetch_performance_mode">Mémoire native ExoPlayer</string>
     <string name="playback_net_fetch_performance_mode_sub">Active l’allocateur natif hors tas et les optimisations de défilement.</string>
     <string name="playback_net_fetch_performance_mode_not_supported">Cette fonctionnalité n’est pas prise en charge par votre appareil.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on">Activer la mémoire native ExoPlayer&#160;?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off">Désactiver la mémoire native ExoPlayer&#160;?</string>
+    <string name="playback_net_fetch_performance_mode_confirm_message">Vos réglages de tampon et de réseau sont remplacés par les valeurs par défaut de ce mode. Cette action est irréversible.</string>
+    <string name="playback_net_fetch_performance_mode_confirm_on_action">Activer</string>
+    <string name="playback_net_fetch_performance_mode_confirm_off_action">Désactiver</string>
     <string name="playback_buffer_custom">Mémoires tampons de lecture personnalisées</string>
     <string name="playback_buffer_custom_sub">Remplace la mise en mémoire tampon par défaut de Media3 par les valeurs ci-dessous. Lorsque cette option est désactivée, le lecteur utilise les durées et la taille cible de mémoire tampon d’origine de Media3.</string>
     <string name="playback_buffer_header">Mémoire tampon</string>
@@ -2276,6 +2296,7 @@
     <string name="playback_buffer_after_rebuffer">Mémoire tampon après interruption</string>
     <string name="playback_buffer_after_rebuffer_sub">Quantité de contenu à mettre en mémoire tampon après une interruption de la lecture due à la mise en mémoire tampon. Des valeurs plus élevées réduisent les interruptions répétées.</string>
     <string name="playback_buffer_back">Durée de la mémoire tampon arrière</string>
+    <string name="playback_buffer_back_disabled_by_cache">Désactivé quand la cache disque VOD est activée&#160;: la cache disque conserve le contenu déjà lu.</string>
     <string name="playback_buffer_back_sub">Quantité de contenu déjà lu à garder en mémoire. Permet un retour arrière rapide sans nouveau téléchargement. Mettez 0 pour désactiver et économiser de la mémoire.</string>
     <string name="playback_buffer_back_reserve">Réserve environ %1$d Mo en plus de la taille de mémoire tampon cible. Augmenter la durée maximale de mémoire tampon réduit cette réserve sans perdre de durée de mémoire tampon arrière.</string>
     <string name="playback_buffer_managed">Budget mémoire géré</string>
@@ -2367,6 +2388,9 @@
 
     <!-- Misc fallbacks -->
     <string name="playback_estimated_memory_usage">Utilisation mémoire estimée&#160;: %1$s / %2$d Mo</string>
+    <string name="playback_memory_status_safe">Dans les limites</string>
+    <string name="playback_memory_status_warning">Au-dessus de la limite sûre</string>
+    <string name="playback_memory_status_danger">Trop élevé pour cet appareil</string>
     <string name="profile_default_name">Profil %1$d</string>
     <string name="detail_tmdb_fallback_title">TMDB %1$d</string>
     <string name="collections_editor_tmdb_collection_fallback">Collection TMDB %1$d</string>
@@ -2435,6 +2459,7 @@
     <string name="prefer_next_time_language">Audio %1$s</string>
     <string name="prefer_next_time_size">Fichiers jusqu’à %1$d Go</string>
     <string name="prefer_next_time_not_now">Pas maintenant</string>
+    <string name="prefer_next_time_hint">Appuyez sur Haut pour choisir</string>
     <string name="prefer_next_time_saved">La meilleure correspondance privilégiera&#160;: %1$s</string>
     <string name="best_match_excluded">Pas de lecture automatique&#160;: %1$s</string>
     <string name="stream_hold_for_options">Maintenez OK pour les options de Meilleure correspondance</string>
@@ -2587,6 +2612,10 @@
     <string name="ranking_drop_undecodable">Ignorer les flux que cet appareil ne peut pas décoder</string>
     <string name="ranking_drop_undecodable_sub">D’après les décodeurs, les formats HDR et la résolution signalés par cet appareil</string>
     <string name="ranking_any">Tous</string>
+    <string name="ranking_preferred_codec_sub">Le premier choix a la priorité la plus élevée</string>
+    <string name="ranking_conflict_quality">La qualité préférée dépasse la qualité maximale, elle n’est donc jamais atteinte.</string>
+    <string name="ranking_conflict_size">La taille de fichier minimale dépasse la taille maximale, aucun fichier ne correspond donc.</string>
+    <string name="ranking_conflict_preferred_size">La taille de fichier préférée dépasse la taille maximale.</string>
     <string name="ranking_no_limit">Aucune limite</string>
     <string name="ranking_size_gb">%1$d Go</string>
     <string name="ranking_min_size">Taille de fichier minimale</string>

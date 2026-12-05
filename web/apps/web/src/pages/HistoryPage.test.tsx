@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, useNavigate } from "react-router";
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router";
 import type { WatchEvent } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { readCache, resetDataCacheForTests } from "../utils/dataCache";
@@ -69,11 +69,38 @@ function BackButton() {
   );
 }
 
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{location.search}</output>;
+}
+
+// Whether the last navigation pushed or replaced: "did this write add an
+// entry to the stack" is the question, and this is its one-word answer.
+function NavigationProbe() {
+  return <output data-testid="nav-type">{useNavigationType()}</output>;
+}
+
+// Where a filter write leaves the history stack's `state`: an open title
+// panel keeps its depth there, and a replace navigation that did not hand it
+// back would drop it (#1131).
+function EntryStateProbe() {
+  const { state } = useLocation();
+  return (
+    <output data-testid="entry-state">
+      {state && typeof state === "object" && "title" in state
+        ? String((state as { title: unknown }).title)
+        : "none"}
+    </output>
+  );
+}
+
 function renderPage(initialEntry = "/history", ...earlier: string[]) {
   return render(
     <MemoryRouter initialEntries={[...earlier, initialEntry]} initialIndex={earlier.length}>
       <ToastProvider>
         <BackButton />
+        <LocationProbe />
+        <NavigationProbe />
         <HistoryPage />
       </ToastProvider>
     </MemoryRouter>
@@ -933,5 +960,82 @@ describe("HistoryPage binges, days and finding things", () => {
     await screen.findByText("Alien");
 
     expect(readCache("history:events:all")).toBeUndefined();
+  });
+
+  // The kind is part of the address (#1131): the page opens on the one the URL
+  // names, writes changes there, and — like `q`, `genre` and the month — moves
+  // within the page instead of piling entries onto the stack.
+  it("opens on the kind the URL names, and asks the server for it", async () => {
+    renderPage("/history?type=movie");
+
+    expect(await screen.findByText("Alien")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Films" })).toHaveAttribute("aria-pressed", "true");
+    expect(getWatchHistory).toHaveBeenLastCalledWith(
+      25,
+      0,
+      expect.objectContaining({ type: "movie" })
+    );
+  });
+
+  it("changes the address when the kind changes, without adding an entry for it", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Films" }));
+
+    // The pill's choice lands in the address, and the write replaced the
+    // entry rather than pushing one: one Back walks out of History instead
+    // of undoing the filter.
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("?type=movie"));
+    await waitFor(() => expect(screen.getByTestId("nav-type")).toHaveTextContent("REPLACE"));
+  });
+
+  it("reads a kind it does not know as All, rather than inventing one", async () => {
+    renderPage("/history?type=series");
+
+    expect(await screen.findByText("Alien")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    // The unknown value is not a filter: it never reaches the call.
+    expect(getWatchHistory.mock.calls.at(-1)?.[2]?.type).toBeUndefined();
+  });
+
+  it("jumps to a month without adding an entry for it", async () => {
+    const user = userEvent.setup();
+    getWatchHistoryMonths.mockResolvedValue([{ month: "2026-11", events: 3 }]);
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Jump to a month" }),
+      "2026-11"
+    );
+
+    // The month is in the address as a replaced entry: one Back from a month
+    // picked here walks out of the page, not back through every month
+    // picked on the way.
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent("?month=2026-11")
+    );
+    await waitFor(() => expect(screen.getByTestId("nav-type")).toHaveTextContent("REPLACE"));
+  });
+
+  it("carries an open panel's depth through a filter write", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/history", state: { title: "tt-alien" } }]}>
+        <ToastProvider>
+          <HistoryPage />
+          <EntryStateProbe />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Films" }));
+
+    // The replace write handed the entry's state back: the panel's place in
+    // the stack survives the filter change.
+    await waitFor(() => expect(screen.getByTestId("entry-state")).toHaveTextContent("tt-alien"));
   });
 });

@@ -93,7 +93,6 @@ export function HistoryPage() {
   // which starts at "All", read it back and painted it as complete, with
   // `hadCachedValue` suppressing even the skeleton that would have hinted more
   // was coming. CalendarPage keys on its day range for the same reason.
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   /*
    * Where in the history the list starts, and which titles it is limited to.
    *
@@ -107,6 +106,17 @@ export function HistoryPage() {
   // A replace navigation drops the entry's state unless it is handed back, and
   // an open title keeps its depth there (see titlePanel).
   const locationState: unknown = useLocation().state;
+  /*
+   * Which kind of watch the list is limited to. It was the one filter still in
+   * component state while `month`, `q` and `genre` lived in the URL (#1131), so
+   * the address said everything about the page except this — a reload or Back
+   * dropped it, and `/history?type=movie` was a link with nowhere to land.
+   * Only the two values the server understands are read; anything else falls
+   * back to "all", the way a malformed `month` reads as no month.
+   */
+  const typeParam = searchParams.get("type");
+  const typeFilter: TypeFilter =
+    typeParam === "movie" || typeParam === "episode" ? typeParam : "all";
   const monthParam = searchParams.get("month");
   const month = monthParam && monthEndIso(monthParam) ? monthParam : null;
   const query = (searchParams.get("q") ?? "").trim();
@@ -205,12 +215,34 @@ export function HistoryPage() {
   }, [queryDraft, query, setSearchParams, locationState]);
 
   const jumpToMonth = (next: string | null) => {
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
-      if (next) params.set("month", next);
-      else params.delete("month");
-      return params;
-    });
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next) params.set("month", next);
+        else params.delete("month");
+        return params;
+      },
+      // A jump moves within the page rather than leaving it, so it replaces
+      // like the other filter writes (#1131): one Back from a month picked
+      // here walks out of History, not back through every month visited on
+      // the way.
+      { replace: true, state: locationState }
+    );
+  };
+
+  // The type filter's URL writer. "All" is the page's plain address, so it
+  // deletes `type` rather than writing a value that means none; and it
+  // replaces for the same reason every other filter write on this page does.
+  const changeTypeFilter = (next: TypeFilter) => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === "all") params.delete("type");
+        else params.set("type", next);
+        return params;
+      },
+      { replace: true, state: locationState }
+    );
   };
 
   // The months there are to jump to. Best-effort: an API older than the route
@@ -754,7 +786,7 @@ export function HistoryPage() {
               label="Show films, episodes or both"
               options={TYPE_OPTIONS}
               value={typeFilter}
-              onChange={setTypeFilter}
+              onChange={changeTypeFilter}
               className="w-60"
             />
           }
@@ -817,11 +849,17 @@ export function HistoryPage() {
             <button
               type="button"
               onClick={() =>
-                setSearchParams((prev) => {
-                  const params = new URLSearchParams(prev);
-                  params.delete("genre");
-                  return params;
-                })
+                setSearchParams(
+                  (prev) => {
+                    const params = new URLSearchParams(prev);
+                    params.delete("genre");
+                    return params;
+                  },
+                  // Clearing is also moving within the page: replace, so Back
+                  // still leaves History, and hand the entry's state back so
+                  // an open panel keeps its depth (#1131).
+                  { replace: true, state: locationState }
+                )
               }
               className="font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
@@ -873,13 +911,19 @@ export function HistoryPage() {
                 type="button"
                 onClick={() => {
                   setQueryDraft("");
-                  setSearchParams((prev) => {
-                    const params = new URLSearchParams(prev);
-                    params.delete("q");
-                    params.delete("genre");
-                    params.delete("month");
-                    return params;
-                  });
+                  setSearchParams(
+                    (prev) => {
+                      const params = new URLSearchParams(prev);
+                      params.delete("q");
+                      params.delete("genre");
+                      params.delete("month");
+                      return params;
+                    },
+                    // A reset within the page, not a new place in it: replace
+                    // with the state handed back, like the single-filter
+                    // clears above (#1131).
+                    { replace: true, state: locationState }
+                  );
                 }}
                 className={EMPTY_STATE_ACTION}
               >

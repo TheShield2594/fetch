@@ -16,6 +16,7 @@ vi.mock("../api", async (importOriginal) => {
       getWatchHistory: vi.fn(),
       getWatchHistoryMonths: vi.fn(),
       deleteWatchEvent: vi.fn(),
+      deleteWatchEvents: vi.fn(),
       updateWatchEventNote: vi.fn(),
       logWatch: vi.fn(),
     },
@@ -40,6 +41,8 @@ const { api } = await import("../api");
 const getWatchHistory = vi.mocked(api.getWatchHistory);
 const getWatchHistoryMonths = vi.mocked(api.getWatchHistoryMonths);
 const deleteWatchEvent = vi.mocked(api.deleteWatchEvent);
+const deleteWatchEvents = vi.mocked(api.deleteWatchEvents);
+const logWatch = vi.mocked(api.logWatch);
 const updateWatchEventNote = vi.mocked(api.updateWatchEventNote);
 
 function watched(name: string, over: Partial<WatchEvent> = {}): WatchEvent {
@@ -267,6 +270,99 @@ describe("HistoryPage", () => {
 
     expect(await screen.findByText("Server said no")).toBeInTheDocument();
     expect(screen.getByText("Alien")).toBeInTheDocument();
+  });
+
+  // The bulk picker (#1132): one request for the lot, the way back for every
+  // row, and a door that closes from either side.
+  it("removes the picked rows with one request and offers the way back", async () => {
+    const user = userEvent.setup();
+    getWatchHistory.mockResolvedValue([ALIEN, SOLARIS, EPISODE]);
+    deleteWatchEvents.mockResolvedValue({ deleted: 3 } as never);
+    // The undo re-logs each row in the order they were picked, and the row
+    // the server hands back is the row restored.
+    const removed = [ALIEN, SOLARIS, EPISODE];
+    logWatch.mockImplementation(async () => ({ watchEvent: removed.shift()! }) as never);
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: /select alien/i }));
+    await user.click(screen.getByRole("checkbox", { name: /select solaris/i }));
+    await user.click(screen.getByRole("checkbox", { name: /select twin peaks/i }));
+    await user.click(screen.getByRole("button", { name: /^Delete$/ }));
+
+    await waitFor(() => expect(screen.queryByText("Alien")).not.toBeInTheDocument());
+    expect(screen.queryByText("Solaris")).not.toBeInTheDocument();
+    expect(screen.queryByText("Twin Peaks")).not.toBeInTheDocument();
+    // One request carried all three; no row-by-row deletes behind it.
+    expect(deleteWatchEvents).toHaveBeenCalledTimes(1);
+    expect(deleteWatchEvents).toHaveBeenCalledWith(["ev-alien", "ev-solaris", "ev-twin peaks"]);
+    expect(deleteWatchEvent).not.toHaveBeenCalled();
+
+    expect(await screen.findByText("Removed 3 watches")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /undo/i }));
+
+    // Back where they were, with the dates they had.
+    expect(await screen.findByText("Alien")).toBeInTheDocument();
+    expect(screen.getByText("Solaris")).toBeInTheDocument();
+    expect(screen.getByText("Twin Peaks")).toBeInTheDocument();
+    expect(logWatch).toHaveBeenCalledTimes(3);
+  });
+
+  it("puts the picked rows back when the bulk remove fails", async () => {
+    const user = userEvent.setup();
+    deleteWatchEvents.mockRejectedValue(new Error("Server said no"));
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: /select alien/i }));
+    await user.click(screen.getByRole("checkbox", { name: /select solaris/i }));
+    await user.click(screen.getByRole("button", { name: /^Delete$/ }));
+
+    expect(await screen.findByText("Server said no")).toBeInTheDocument();
+    expect(screen.getByText("Alien")).toBeInTheDocument();
+    expect(screen.getByText("Solaris")).toBeInTheDocument();
+    expect(deleteWatchEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it("picks every loaded row at once, and drops the picks the same way", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("button", { name: "Select all loaded" }));
+
+    expect(await screen.findByText("2 selected")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /select alien/i })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /select solaris/i })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Deselect all" }));
+    expect(screen.getByText("Select watches")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /select alien/i })).not.toBeChecked();
+  });
+
+  it("leaves select mode on Esc, or with Cancel, without removing anything", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    expect(screen.getByRole("checkbox", { name: /select alien/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /select alien/i }));
+    expect(await screen.findByText("1 selected")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("checkbox", { name: /select alien/i })).not.toBeInTheDocument();
+    expect(deleteWatchEvents).not.toHaveBeenCalled();
+
+    // And by the button, after picking again.
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: /select alien/i }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("checkbox", { name: /select alien/i })).not.toBeInTheDocument();
+    expect(deleteWatchEvents).not.toHaveBeenCalled();
   });
 });
 

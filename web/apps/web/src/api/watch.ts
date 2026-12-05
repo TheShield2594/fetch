@@ -152,6 +152,20 @@ export const watchApi = {
   deleteWatchEvent(eventId: string) {
     return request<void>(`/watch/${encodeURIComponent(eventId)}`, { method: "DELETE" });
   },
+
+  /**
+   * Removes many history rows in one request (#1132). `ids` is capped at 200
+   * per call — the route's limit — and the page chunks anything larger.
+   * `deleted` says how many rows this profile actually lost, which can be
+   * fewer than `ids.length` when the list moved between picking and
+   * pressing.
+   */
+  deleteWatchEvents(ids: string[]) {
+    return request<{ deleted: number }>("/watch/delete", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    });
+  },
   // Sets or clears the note on a watch that already exists — the only way to
   // change one, since the note travels with the event at creation time.
   updateWatchEventNote(eventId: string, note: string | null) {

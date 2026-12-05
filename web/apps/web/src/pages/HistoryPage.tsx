@@ -1,9 +1,10 @@
 import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { ChevronDown, Film, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
+import { CheckSquare, ChevronDown, Film, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
 import { api, type SearchResult, type WatchEvent } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
@@ -40,6 +41,20 @@ const isLastPage = (page: WatchEvent[]) => page.length < PAGE_SIZE;
 
 /** How long typing has to pause before the filter is sent. */
 const QUERY_DEBOUNCE_MS = 300;
+
+/**
+ * The most rows one bulk remove request carries (#1132): the route's own cap.
+ * A loaded page can be longer than one request, so the remove walks chunks.
+ */
+const MAX_BULK_DELETE_IDS = 200;
+
+/**
+ * The round icon buttons in this page's header, cut from the same shape as
+ * the Lists page's.
+ */
+const ICON_BUTTON =
+  "flex h-9 w-9 flex-none items-center justify-center rounded-full border transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)]";
+const ICON_BUTTON_STYLE = { borderColor: "var(--border-strong)", color: "var(--text-dim)" };
 
 const timeOf = (event: WatchEvent): string | null =>
   event.dateUnknown
@@ -175,6 +190,14 @@ export function HistoryPage() {
   const [months, setMonths] = useState<{ month: string; events: number }[]>([]);
   // Which collapsed runs are open, by day and show.
   const [expandedRuns, setExpandedRuns] = useState<ReadonlySet<string>>(() => new Set());
+
+  // Select mode (#1132): which rows are picked for one remove, and whether
+  // the picking is on. `ids` are the row keys the list already uses, so a
+  // selection survives load-more; and a Set, because pressing Select all
+  // twice must not count anything twice.
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [queryDraft, setQueryDraft] = useState(query);
   // The field follows the URL when something other than the field moved it —
   // Back to an earlier search, Forward again, a link. Without this the stale
@@ -492,6 +515,95 @@ export function HistoryPage() {
     }
   };
 
+  // The bulk remove's way back (#1132): re-log every row that left, in order
+  // so one failure leaves the rest of the undo intact, and put each back
+  // where its date says it belongs. A re-log can fold into an existing row,
+  // so the row the server sends back is the row restored.
+  const handleBulkUndoDelete = async (removed: WatchEvent[], removedFrom: string) => {
+    const failed: WatchEvent[] = [];
+    for (const event of removed) {
+      try {
+        restoreEvent(await relogWatchEvent(event), removedFrom);
+      } catch {
+        failed.push(event);
+      }
+    }
+    if (failed.length > 0) {
+      showToast(`Couldn't put back ${failed.length} watches`, "error");
+    }
+  };
+
+  const endSelecting = () => {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  };
+
+  const toggleSelected = (id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  // Selects the rows on screen, not everything the profile has: "loaded" is
+  // what the picker can see, and more rows can still join the page below.
+  const selectAllLoaded = () => {
+    setSelectedIds(new Set(events.map((event) => event.id)));
+  };
+
+  const allLoadedSelected =
+    events.length > 0 && events.every((event) => selectedIds.has(event.id));
+
+  // One bulk remove (#1132): the same optimistic shape as a single delete —
+  // the rows leave first, and the toast carries the way back — with the
+  // offset bookkeeping every departure needs, once for the lot.
+  const handleBulkDelete = async () => {
+    const chosen = events.filter((event) => selectedIds.has(event.id));
+    if (chosen.length === 0) return;
+    setBulkDeleting(true);
+    pendingDeletesRef.current += 1;
+    setPendingDeletes(pendingDeletesRef.current);
+    const removedFrom = listKey;
+    const chosenIds = new Set(chosen.map((event) => event.id));
+    // The rows can be in either list, so both are filtered.
+    setFirstPage((prev) => prev.filter((event) => !chosenIds.has(event.id)));
+    setExtraPages((prev) => prev.filter((event) => !chosenIds.has(event.id)));
+    generation.current++;
+    try {
+      // One request per MAX_BULK_DELETE_IDS rows: the route caps a call
+      // there, and a Select-all of a long page can pick more than that.
+      for (let start = 0; start < chosen.length; start += MAX_BULK_DELETE_IDS) {
+        await api.deleteWatchEvents(
+          chosen.slice(start, start + MAX_BULK_DELETE_IDS).map((event) => event.id)
+        );
+      }
+      endSelecting();
+      const count = chosen.length;
+      showToast(`Removed ${count} ${count === 1 ? "watch" : "watches"}`, "info", {
+        action: { label: "Undo", onAction: () => void handleBulkUndoDelete(chosen, removedFrom) },
+      });
+    } catch (err) {
+      for (const event of chosen) restoreEvent(event, removedFrom);
+      showToast(userMessage(err, "Failed to delete watch events"), "error");
+    } finally {
+      setBulkDeleting(false);
+      pendingDeletesRef.current -= 1;
+      setPendingDeletes(pendingDeletesRef.current);
+    }
+  };
+
+  // Esc leaves select mode (#1132) — the same key that closes the note
+  // editor and the title panel, registered only while picking so an Esc
+  // aimed at this page's other layers is untouched.
+  useEscapeKey(
+    () => {
+      endSelecting();
+    },
+    selecting
+  );
+
   // A note is written when the watch is logged and was unreachable afterwards —
   // there was no way to correct or remove one from the app. Editing here writes
   // through `PATCH /watch/:eventId` and takes the row the server sends back
@@ -656,6 +768,17 @@ export function HistoryPage() {
       <div key={event.id}>
         <div className="group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-[var(--surface-strong)]">
           {openOverlay(event, watchEventLabel(event))}
+          {/* Stacks above the overlay the way the action buttons do, so
+              picking the row never opens the title. */}
+          {selecting && (
+            <input
+              type="checkbox"
+              checked={selectedIds.has(event.id)}
+              onChange={(e) => toggleSelected(event.id, e.target.checked)}
+              aria-label={`Select ${watchEventLabel(event)}`}
+              className="relative z-10 h-5 w-5 flex-none cursor-pointer accent-accent-500"
+            />
+          )}
           {rowPoster(event)}
           <div className="pointer-events-none relative min-w-0 flex-1">
             <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>
@@ -750,6 +873,15 @@ export function HistoryPage() {
                 {/* Indented to the text column, so the episodes read as
                     belonging to the row above rather than as rows of their own. */}
                 <div className="group flex items-center gap-3 py-0.5 pl-[4.5rem] pr-3 sm:pl-20">
+                  {selecting && (
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(event.id)}
+                      onChange={(e) => toggleSelected(event.id, e.target.checked)}
+                      aria-label={`Select ${watchEventLabel(event)}`}
+                      className="h-5 w-5 flex-none cursor-pointer accent-accent-500"
+                    />
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="meta-row flex flex-wrap items-center gap-x-2" style={{ color: "var(--text-dim)" }}>
                       <span className="font-medium" style={{ color: "var(--text)" }}>
@@ -782,13 +914,30 @@ export function HistoryPage() {
           title="History"
           className="mb-0"
           actions={
-            <SegmentedControl
-              label="Show films, episodes or both"
-              options={TYPE_OPTIONS}
-              value={typeFilter}
-              onChange={changeTypeFilter}
-              className="w-60"
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl
+                label="Show films, episodes or both"
+                options={TYPE_OPTIONS}
+                value={typeFilter}
+                onChange={changeTypeFilter}
+                className="w-60"
+              />
+              {/* The bulk picker's door (#1132): off while nothing is on
+                  screen to pick, and the same button closes what it opened. */}
+              {events.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => (selecting ? endSelecting() : setSelecting(true))}
+                  aria-pressed={selecting}
+                  aria-label="Select"
+                  title="Select"
+                  className={`${ICON_BUTTON} ${selecting ? "bg-accent-500/15 text-accent-text" : ""}`}
+                  style={selecting ? { borderColor: "var(--border-strong)" } : ICON_BUTTON_STYLE}
+                >
+                  <CheckSquare className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           }
         />
 
@@ -981,6 +1130,42 @@ export function HistoryPage() {
               </div>
             </section>
           ))}
+        </div>
+      )}
+
+      {/* The picking bar (#1132): what is picked, in one place, with the
+          remove and the way out — sticky over the rows so it stays reachable
+          mid-list on a phone, the same treatment the Lists page gives its
+          bulk bar. */}
+      {selecting && (
+        <div
+          role="toolbar"
+          aria-label="Selected watches"
+          className="glass-surface sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 shadow-e2 sm:bottom-4"
+          style={{ borderColor: "var(--border)", background: "color-mix(in srgb, var(--bg-1) 92%, transparent)" }}
+        >
+          <p className="min-w-0 flex-1 text-sm font-medium" style={{ color: "var(--text)" }} aria-live="polite">
+            {selectedIds.size === 0 ? "Select watches" : `${selectedIds.size} selected`}
+          </p>
+          <button
+            type="button"
+            onClick={() => (allLoadedSelected ? setSelectedIds(new Set()) : selectAllLoaded())}
+            className="btn-secondary btn-sm"
+          >
+            {allLoadedSelected ? "Deselect all" : "Select all loaded"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBulkDelete()}
+            disabled={selectedIds.size === 0 || bulkDeleting}
+            className="btn-danger btn-sm"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete
+          </button>
+          <button type="button" onClick={endSelecting} className="btn-secondary btn-sm">
+            Cancel
+          </button>
         </div>
       )}
 

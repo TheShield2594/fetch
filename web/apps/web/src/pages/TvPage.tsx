@@ -195,12 +195,18 @@ export function TvPage() {
   // was pressed is gone, and the pathname didn't change, so the shell won't
   // move it either.
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const firstRender = useRef(true);
+  // #1052: focus moves only when the open section actually changed. The first
+  // effect run — which StrictMode doubles — records where we are instead, so
+  // the page's title is never focused (and never outlined) on load.
+  const lastSectionId = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
+    const id = current?.id ?? null;
+    if (lastSectionId.current === undefined) {
+      lastSectionId.current = id;
       return;
     }
+    if (lastSectionId.current === id) return;
+    lastSectionId.current = id;
     if (current) {
       headingRef.current?.focus();
     } else {

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { ToastProvider } from "../hooks/useToast";
 import { TvPage } from "./TvPage";
@@ -105,5 +106,32 @@ describe("TvPage", () => {
     renderAt();
 
     expect(screen.queryByText("That section doesn't exist.")).not.toBeInTheDocument();
+  });
+
+  // #1052: the page never focuses its own heading on load, even when
+  // StrictMode re-runs the effects.
+  it("does not focus the heading on load, under StrictMode", () => {
+    render(
+      <StrictMode>
+        <MemoryRouter>
+          <ToastProvider>
+            <TvPage />
+          </ToastProvider>
+        </MemoryRouter>
+      </StrictMode>
+    );
+
+    expect(screen.getByRole("heading", { level: 1, name: "TV" })).not.toHaveFocus();
+  });
+
+  // #1052: coming back from a section focuses the title, without an outline.
+  it("focuses the heading back from a section, with no focus outline", () => {
+    renderAt("/tv?section=home-folders");
+
+    fireEvent.click(screen.getByRole("link", { name: "TV" }));
+
+    const title = screen.getByRole("heading", { level: 1, name: "TV" });
+    expect(title).toHaveFocus();
+    expect(title.className).toContain("focus:outline-none");
   });
 });

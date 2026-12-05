@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { ToastProvider } from "../hooks/useToast";
 import { TvPage } from "./TvPage";
 
@@ -16,9 +16,20 @@ vi.mock("../components/tv/HomeLayoutSettings", () => ({ HomeLayoutSettings: () =
 vi.mock("../components/tv/TvSettingsForm", () => ({ TvSettingsForm: () => <p>tv settings body</p> }));
 vi.mock("../components/tv/HomeFoldersSettings", () => ({ HomeFoldersSettings: () => <p>home folders body</p> }));
 
+// #1051: the address a short name resolves to is asserted, so the tree
+// reports its own location.
+const locations: string[] = [];
+function LocationSpy() {
+  const { pathname, search } = useLocation();
+  locations.push(`${pathname}${search}`);
+  return null;
+}
+const lastLocation = () => locations[locations.length - 1];
+
 const renderAt = (url = "/tv") =>
   render(
     <MemoryRouter initialEntries={[url]}>
+      <LocationSpy />
       <ToastProvider>
         <TvPage />
       </ToastProvider>
@@ -67,5 +78,32 @@ describe("TvPage", () => {
 
     expect(screen.getByRole("region", { name: "Home folders" })).toHaveTextContent("home folders body");
     expect(screen.getByRole("link", { name: "TV" })).toHaveAttribute("href", "/tv");
+  });
+
+  // #1051: a short name or a prefix-less id opens the section, and the
+  // address is replaced with the id.
+  it("resolves short names and prefix-less ids, replacing the address", () => {
+    renderAt("/tv?section=streams");
+    expect(screen.getByRole("region", { name: "Streams" })).toBeInTheDocument();
+    expect(lastLocation()).toBe("/tv?section=tv-streams");
+
+    renderAt("/tv?section=playback");
+    expect(screen.getByRole("region", { name: "Playback" })).toBeInTheDocument();
+    expect(lastLocation()).toBe("/tv?section=tv-settings");
+  });
+
+  // #1051: an unknown section shows the hub with a notice, not silence.
+  it("says when a section doesn't exist, and the notice can be closed", () => {
+    renderAt("/tv?section=nope");
+
+    expect(screen.getByText("That section doesn't exist.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss notice" }));
+    expect(screen.queryByText("That section doesn't exist.")).not.toBeInTheDocument();
+  });
+
+  it("shows no notice on a plain visit", () => {
+    renderAt();
+
+    expect(screen.queryByText("That section doesn't exist.")).not.toBeInTheDocument();
   });
 });

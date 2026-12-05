@@ -116,6 +116,26 @@ describe("TvSetupPage", () => {
     expect(screen.getByLabelText("location")).toHaveTextContent("/tv/setup?step=sources");
   });
 
+  // #1041: the website's media servers are watched-state connections; the
+  // device's own sign-in is a separate thing it does on itself.
+  it("says on the Sources step that its media servers are the website's, and where the device's own live", () => {
+    renderAt("/tv/setup?step=sources");
+
+    expect(screen.getByText(/these are the website's connections/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in on the device" })).toHaveAttribute(
+      "href",
+      "/tv/setup?step=metadata"
+    );
+  });
+
+  it("lists media servers among the sign-ins kept on the device", () => {
+    renderAt("/tv/setup?step=metadata");
+
+    expect(screen.getByText("Media servers")).toBeInTheDocument();
+    expect(screen.getByText("Settings → Sources → Media servers on the device")).toBeInTheDocument();
+    expect(screen.getByText(/The device browses and plays from its own server sign-in/)).toBeInTheDocument();
+  });
+
   it("skips a step, marking it skipped, and finishes on the TV page", async () => {
     const user = userEvent.setup();
     renderAt("/tv/setup?step=metadata");

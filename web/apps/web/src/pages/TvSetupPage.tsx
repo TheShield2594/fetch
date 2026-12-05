@@ -215,7 +215,19 @@ function SourcesStep() {
         <TvAddonsSettings />
       </section>
       <section className="space-y-3 border-t pt-5" style={{ borderColor: "var(--border)" }}>
-        <SubHeading blurb="Plex, Jellyfin or Emby: what you watch there is marked watched here, and the other way round.">
+        <SubHeading
+          blurb={
+            <>
+              Plex, Jellyfin or Emby, signed in here: these are the website&apos;s connections — what you watch
+              there is marked watched here, and the other way round. The device signs in to its own server
+              separately, for browsing and playing there:{" "}
+              <Link to="/tv/setup?step=metadata" className="text-accent-text underline underline-offset-2 hover:decoration-2">
+                Sign in on the device
+              </Link>
+              .
+            </>
+          }
+        >
           Media servers
         </SubHeading>
         <MediaServersSettings />
@@ -235,6 +247,11 @@ const ON_DEVICE_SIGN_INS: { name: string; where: string; why: string }[] = [
     name: "Debrid services",
     where: "Each addon's configure page",
     why: "The key lives in the addon's own address, set up on the addon's site. Sources has a Configure button for each.",
+  },
+  {
+    name: "Media servers",
+    where: "Settings → Sources → Media servers on the device",
+    why: "The device browses and plays from its own server sign-in, which the website does not hand out.",
   },
 ];
 

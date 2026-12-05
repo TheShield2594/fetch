@@ -146,6 +146,68 @@ describe("TvAddonsSettings", () => {
     await waitFor(() => expect(screen.getByRole("switch", { name: "Torrentio enabled" })).not.toBeChecked());
   });
 
+  // #1042: a reconfigured addon gets its new address pasted back, not a remove-and-add round trip.
+  it("reconfigures an addon by pasting the new install link", async () => {
+    getTvAddons.mockResolvedValue({ addons: [addon()], updatedAt: null });
+    updateTvAddon.mockResolvedValue({
+      addon: addon({ manifestUrl: "https://torrentio.example/debrid=NEWKEY/manifest.json" }),
+    });
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
+    await renderAddons();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reconfigure Torrentio" }));
+    expect(openSpy).toHaveBeenCalledWith(
+      "https://torrentio.example/debrid=SECRET/configure",
+      "_blank",
+      "noopener,noreferrer"
+    );
+    const field = screen.getByLabelText("Paste the new install link");
+    expect(field).toBeInTheDocument();
+
+    await userEvent.type(field, "https://torrentio.example/debrid=NEWKEY/manifest.json");
+    await userEvent.click(screen.getByRole("button", { name: /Update address/ }));
+
+    expect(updateTvAddon).toHaveBeenCalledWith(PROFILE.id, "a1", {
+      manifestUrl: "https://torrentio.example/debrid=NEWKEY/manifest.json",
+    });
+    // The row keeps its place and its enabled state, and the pasted link is never shown whole.
+    await waitFor(() => expect(screen.queryByLabelText("Paste the new install link")).not.toBeInTheDocument());
+    expect(screen.getByText("Torrentio")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Torrentio enabled" })).toBeChecked();
+    expect(document.body.textContent).not.toContain("NEWKEY");
+    openSpy.mockRestore();
+  });
+
+  it("keeps the paste field open with the server's reason when the new link is rejected", async () => {
+    getTvAddons.mockResolvedValue({ addons: [addon()], updatedAt: null });
+    updateTvAddon.mockRejectedValue(
+      new ApiError("That doesn't look like an addon manifest address.", 400, "manifest_invalid")
+    );
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
+    await renderAddons();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reconfigure Torrentio" }));
+    await userEvent.type(screen.getByLabelText("Paste the new install link"), "https://nope.example/manifest.json");
+    await userEvent.click(screen.getByRole("button", { name: /Update address/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That doesn't look like an addon manifest address.");
+    expect(screen.getByLabelText("Paste the new install link")).toBeInTheDocument();
+    // A rejected link changes nothing: the addon row still stands as it was.
+    expect(screen.getByText("Torrentio")).toBeInTheDocument();
+    openSpy.mockRestore();
+  });
+
+  it("offers Replace address for an addon without a configure page, opening nothing", async () => {
+    getTvAddons.mockResolvedValue({ addons: [addon({ id: "a2", name: "Cinemeta", configureUrl: null })], updatedAt: null });
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
+    await renderAddons();
+
+    await userEvent.click(screen.getByRole("button", { name: "Replace Cinemeta's address" }));
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Paste the new install link")).toBeInTheDocument();
+    openSpy.mockRestore();
+  });
+
   it("keeps each addon busy until its own save lands", async () => {
     const torrentio = addon();
     const cinemeta = addon({ id: "a2", name: "Cinemeta", addonId: "com.cinemeta", manifestUrl: "https://cinemeta.example/manifest.json" });

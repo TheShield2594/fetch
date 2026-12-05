@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { DetailedWatchStats, WatchStats, YearInReviewStats } from "../api";
 import { StatsPage } from "./StatsPage";
 
@@ -408,5 +408,97 @@ describe("StatsPage tells the truth", () => {
     expect(await screen.findByRole("heading", { name: "Best reviewed" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open details for Pulp Fiction" })).toBeInTheDocument();
     expect(screen.queryByText(/Official Trailer/)).not.toBeInTheDocument();
+  });
+});
+
+describe("StatsPage — the month chart on a phone (#1206)", () => {
+  // A full year, with both counts climbing towards December: a page's
+  // tallest bar is never the year's tallest, so a page-local scale would
+  // give itself away the moment the pager moved.
+  const twelveMonths: DetailedWatchStats["monthly"] = Array.from({ length: 12 }, (_, index) => ({
+    month: `${CURRENT_YEAR}-${String(index + 1).padStart(2, "0")}`,
+    movies: index + 1,
+    episodes: 12 - index,
+  }));
+
+  /** Makes `matchMedia` report a phone-width viewport. */
+  function mockCompactViewport(matches: boolean) {
+    vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
+      matches,
+      media: query,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue(summary);
+    getDetailedStats.mockResolvedValue({ ...detailed, monthly: twelveMonths });
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    // The phone-width mock is per-test; jsdom's matchMedia is the desktop
+    // case the rest of this file runs under.
+    vi.restoreAllMocks();
+  });
+
+  it("still draws all twelve at desktop width, with no pager", async () => {
+    renderPage();
+
+    const chart = await screen.findByRole("list", { name: "Films and episodes watched in each of the last 12 months" });
+    expect(within(chart).getAllByRole("link")).toHaveLength(12);
+    expect(screen.queryByText("Earlier")).not.toBeInTheDocument();
+    expect(screen.queryByText("Later")).not.toBeInTheDocument();
+  });
+
+  it("shows the latest six months on a phone, with the range said and the way back", async () => {
+    mockCompactViewport(true);
+    renderPage();
+
+    const chart = await screen.findByRole("list", { name: "Films and episodes watched in each of the last 12 months" });
+    expect(within(chart).getAllByRole("link")).toHaveLength(6);
+    expect(within(chart).getByRole("link", { name: /^December/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^January/ })).not.toBeInTheDocument();
+
+    // The window as words; the buttons are its tap targets, not tap-toys.
+    expect(screen.getByText(`Jul – Dec ${CURRENT_YEAR}`)).toBeInTheDocument();
+    const later = screen.getByRole("button", { name: "Later" });
+    expect(later).toBeDisabled();
+    const earlier = screen.getByRole("button", { name: `Show Jan–Jun ${CURRENT_YEAR}` });
+    expect(earlier).toBeEnabled();
+    expect(earlier).toHaveTextContent("Earlier");
+    expect(earlier).toHaveClass("min-h-11");
+    expect(later).toHaveClass("min-h-11");
+  });
+
+  it("pages back half a year at a time, and a bar keeps its height on either page", async () => {
+    const user = userEvent.setup();
+    mockCompactViewport(true);
+    renderPage();
+
+    // December's films are the year's tallest, so the scale is 12.
+    const december = await screen.findByRole("link", { name: /^December .*12 films/ });
+    expect((december.querySelector(".bg-chart-film") as HTMLElement).style.height).toBe("100%");
+
+    await user.click(screen.getByRole("button", { name: `Show Jan–Jun ${CURRENT_YEAR}` }));
+
+    // The other half of the year, with its own range said.
+    expect(screen.getByText(`Jan – Jun ${CURRENT_YEAR}`)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Earlier" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: `Show Jul–Dec ${CURRENT_YEAR}` })).toBeEnabled();
+    expect(screen.queryByRole("link", { name: /^December/ })).not.toBeInTheDocument();
+
+    // One film in January, against the year's twelve — the bar is a
+    // twelfth of the band, not a sixth: the scale never pages.
+    const january = screen.getByRole("link", { name: /^January .*1 film/ });
+    expect((january.querySelector(".bg-chart-film") as HTMLElement).style.height).toBe(`${(1 / 12) * 100}%`);
   });
 });

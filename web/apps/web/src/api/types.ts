@@ -450,6 +450,8 @@ export type Device = {
   lastSyncAt?: string | null;
   lastSyncOk?: boolean | null;
   lastSyncError?: string | null;
+  /** Below the server's minimum TV app (#639): it can't sync until it updates. Absent from an older API. */
+  appTooOld?: boolean | null;
   /** The profile the TV last said it was using. */
   currentProfile?: { id: string; name: string } | null;
   /** The profiles on the TV, in its order. */

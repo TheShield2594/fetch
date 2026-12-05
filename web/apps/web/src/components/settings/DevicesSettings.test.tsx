@@ -230,12 +230,17 @@ describe("DevicesSettings", () => {
     await waitFor(() => expect(screen.queryByRole("list", { name: "Signed-in devices" })).not.toBeInTheDocument());
   });
 
-  it("shows each TV's build, its last sync and who is on it", async () => {
+  // #1050: the row shows everything the old Synced data screen showed — build
+  // with flavour, the sync error on its own line, and the too-old warning.
+  it("shows each TV's build, its last sync, who is on it, and flags one too old to sync", async () => {
     getDevices.mockResolvedValue({
+      minTvApp: "1.9.0",
       devices: [
         {
           ...LIVING_ROOM,
           appVersion: "1.4.0",
+          flavor: "playstore",
+          appTooOld: true,
           lastSyncAt: new Date(Date.now() - 5 * 60_000).toISOString(),
           lastSyncOk: false,
           lastSyncError: "Timed out",
@@ -250,8 +255,12 @@ describe("DevicesSettings", () => {
     });
     await renderDevices();
 
-    expect(screen.getByText("Last sync failed 5m ago: Timed out")).toBeInTheDocument();
-    expect(screen.getByText("App 1.4.0 · Using Kids · Profiles: Alex, Kids")).toBeInTheDocument();
+    expect(screen.getByText("Last sync failed 5m ago")).toBeInTheDocument();
+    expect(screen.getByText("Timed out")).toBeInTheDocument();
+    expect(screen.getByText("v1.4.0 · Play Store · Using Kids · Profiles: Alex, Kids")).toBeInTheDocument();
+    expect(
+      screen.getByText("Update Fetch on this TV to 1.9.0 or newer: this server no longer syncs with its version.")
+    ).toBeInTheDocument();
     expect(screen.getByText("Hasn't synced yet")).toBeInTheDocument();
   });
 

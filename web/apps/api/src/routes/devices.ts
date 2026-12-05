@@ -34,6 +34,7 @@ import {
 import { writeProfileGuarded } from "../lib/parental-write.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { recordAccountEvent } from "../lib/account-events.js";
+import { MIN_TV_APP, isTvAppTooOld } from "../lib/version.js";
 import {
   claimThroughHub,
   isLoopbackAddress,
@@ -93,6 +94,9 @@ const toDeviceDetailView = (device: DeviceRow, profileNames: Map<string, string>
   ...toDeviceView(device),
   appVersion: device.appVersion,
   flavor: device.flavor,
+  // #1050: the one device list also warns about a TV too old to sync (#639),
+  // with the minimum from /sync/overview so the copy can say which version.
+  appTooOld: isTvAppTooOld(device.appVersion),
   lastSyncAt: device.lastSyncAt?.toISOString() ?? null,
   lastSyncOk: device.lastSyncOk,
   lastSyncError: device.lastSyncError,
@@ -351,7 +355,9 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       ? await prisma.profile.findMany({ where: { id: { in: currentIds } }, select: { id: true, name: true } })
       : [];
     const profileNames = new Map(named.map((profile) => [profile.id, profile.name]));
-    return { devices: devices.map((device) => toDeviceDetailView(device, profileNames)) };
+    // #1050: minTvApp alongside the rows, as /sync/overview sends it, so the
+    // website's one device list can warn without a second call.
+    return { devices: devices.map((device) => toDeviceDetailView(device, profileNames)), minTvApp: MIN_TV_APP };
   });
 
   // Signs out every TV this account paired (API_TOKEN: every TV).

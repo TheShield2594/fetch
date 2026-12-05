@@ -26,7 +26,8 @@ const pairingAddresses = () => {
 
 export const devicesApi = {
   getDevices() {
-    return request<{ devices: Device[] }>("/devices");
+    // #1050: minTvApp rides along so the row can say what to update to.
+    return request<{ devices: Device[]; minTvApp?: string | undefined }>("/devices");
   },
   confirmPairing(code: string, name?: string) {
     return request<{ deviceName: string }>("/devices/pair/confirm", {

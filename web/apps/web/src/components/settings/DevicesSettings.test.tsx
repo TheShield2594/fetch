@@ -1,7 +1,9 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../../hooks/useToast";
+import { DEVICE_POLL_MS } from "../../hooks/usePolledDevices";
+import type { Device } from "../../api";
 import { DevicesSettings, formatPairingCodeInput } from "./DevicesSettings";
 
 vi.mock("../../api", async (importOriginal) => {
@@ -39,6 +41,10 @@ const renderDevices = async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   getDevices.mockResolvedValue({ devices: [LIVING_ROOM] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("formatPairingCodeInput", () => {
@@ -126,6 +132,71 @@ describe("DevicesSettings", () => {
     await waitFor(() => expect(getDevices).toHaveBeenCalledTimes(2));
   });
 
+  // #1044: the pairing is watched settling in. The row gets the live tick in
+  // place of "Not seen since pairing", the asking stops once the TV has synced
+  // (or the watch's time limit passes), and the row settles back after that.
+  it("ticks the new TV through its first minutes, then stops asking", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    confirmPairing.mockResolvedValue({ deviceName: "Bedroom" });
+    const bedroom = (over: Partial<Device> = {}): Device => ({
+      ...LIVING_ROOM,
+      id: "d2",
+      name: "Bedroom",
+      createdAt: "2026-12-05T00:00:00Z",
+      ...over,
+    });
+    // The mount ask, then the pairing's own ask; the TV checks in on the next
+    // one and finishes syncing on the one after.
+    getDevices
+      .mockResolvedValueOnce({ devices: [LIVING_ROOM] })
+      .mockResolvedValueOnce({ devices: [LIVING_ROOM, bedroom()] })
+      .mockResolvedValueOnce({
+        devices: [LIVING_ROOM, bedroom({ lastSeenAt: new Date().toISOString(), lastSyncOk: null })],
+      })
+      .mockResolvedValue({
+        devices: [
+          LIVING_ROOM,
+          bedroom({ lastSeenAt: new Date().toISOString(), lastSyncAt: new Date().toISOString(), lastSyncOk: true }),
+        ],
+      });
+
+    await renderDevices();
+    await user.type(screen.getByLabelText("Code on the TV"), "abcdefgh");
+    await user.type(screen.getByLabelText(/^Name/i), "Bedroom");
+    await user.click(screen.getByRole("button", { name: "Sign in TV" }));
+
+    // The pairing's own ask brought the new row in, watching for its tick.
+    const row = (await screen.findByText("Bedroom")).closest("li") as HTMLElement;
+    expect(within(row).getByText(/Waiting for it to check in/)).toBeInTheDocument();
+    expect(within(row).queryByText(/Not seen since pairing/)).not.toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DEVICE_POLL_MS);
+    });
+    expect(within(row).getByText(/Seen .*syncing/)).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DEVICE_POLL_MS);
+    });
+    await waitFor(() => expect(within(row).getByText(/Seen and synced/)).toBeInTheDocument());
+
+    // The answer arrived: time passing makes no further asks, and the tick stays.
+    expect(getDevices).toHaveBeenCalledTimes(4);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DEVICE_POLL_MS * 2);
+    });
+    expect(getDevices).toHaveBeenCalledTimes(4);
+    expect(within(row).getByText(/Seen and synced/)).toBeInTheDocument();
+
+    // Past the watch's time limit the row settles back to the usual line.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+    });
+    expect(within(row).queryByText(/Seen and synced/)).not.toBeInTheDocument();
+    expect(within(row).getByText(/Last seen/)).toBeInTheDocument();
+  });
+
   it("says when a code is wrong or expired", async () => {
     const user = userEvent.setup();
     confirmPairing.mockRejectedValue(new ApiError("nope", 404));
@@ -159,12 +230,17 @@ describe("DevicesSettings", () => {
     await waitFor(() => expect(screen.queryByRole("list", { name: "Signed-in devices" })).not.toBeInTheDocument());
   });
 
-  it("shows each TV's build, its last sync and who is on it", async () => {
+  // #1050: the row shows everything the old Synced data screen showed — build
+  // with flavour, the sync error on its own line, and the too-old warning.
+  it("shows each TV's build, its last sync, who is on it, and flags one too old to sync", async () => {
     getDevices.mockResolvedValue({
+      minTvApp: "1.9.0",
       devices: [
         {
           ...LIVING_ROOM,
           appVersion: "1.4.0",
+          flavor: "playstore",
+          appTooOld: true,
           lastSyncAt: new Date(Date.now() - 5 * 60_000).toISOString(),
           lastSyncOk: false,
           lastSyncError: "Timed out",
@@ -179,8 +255,12 @@ describe("DevicesSettings", () => {
     });
     await renderDevices();
 
-    expect(screen.getByText("Last sync failed 5m ago: Timed out")).toBeInTheDocument();
-    expect(screen.getByText("App 1.4.0 · Using Kids · Profiles: Alex, Kids")).toBeInTheDocument();
+    expect(screen.getByText("Last sync failed 5m ago")).toBeInTheDocument();
+    expect(screen.getByText("Timed out")).toBeInTheDocument();
+    expect(screen.getByText("v1.4.0 · Play Store · Using Kids · Profiles: Alex, Kids")).toBeInTheDocument();
+    expect(
+      screen.getByText("Update Fetch on this TV to 1.9.0 or newer: this server no longer syncs with its version.")
+    ).toBeInTheDocument();
     expect(screen.getByText("Hasn't synced yet")).toBeInTheDocument();
   });
 

@@ -1,6 +1,6 @@
-import { type ReactNode, useContext, useEffect, useRef } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, ListFilter, Palette, Puzzle, SlidersHorizontal, Wand2 } from "lucide-react";
+import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, ListFilter, Palette, Puzzle, SlidersHorizontal, Wand2, X } from "lucide-react";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { DevicesSettings } from "../components/settings/DevicesSettings";
 import { HomeLayoutSettings } from "../components/tv/HomeLayoutSettings";
@@ -119,6 +119,42 @@ export const TV_SECTIONS: TvSection[] = [
 
 const HUB_TITLE_ID = "tv-hub-title";
 
+/**
+ * Short names a person (or an old link) might use for a section (#1051). The
+ * ids are the addresses; these resolve to them.
+ */
+const SECTION_ALIASES: Record<string, string> = {
+  home: "tv-home",
+  folders: "home-folders",
+  addons: "tv-addons",
+  appearance: "tv-appearance",
+  layout: "tv-layout",
+  playback: "tv-settings",
+  subtitles: "tv-subtitles",
+  streams: "tv-streams",
+  content: "tv-content",
+  metadata: "tv-content",
+  overview: "tv-overview",
+  synced: "tv-overview",
+};
+
+/**
+ * `?section=` as one of the sections (#1051): the id itself, then one of its
+ * obvious short names, then the id with the `tv-` prefix added. Anything else
+ * is unknown, and the page says so instead of silently showing the hub.
+ */
+function resolveTvSection(
+  param: string | null
+): { section: TvSection | null; canonicalId: string | null; unknown: boolean } {
+  if (param === null) return { section: null, canonicalId: null, unknown: false };
+  const exact = TV_SECTIONS.find((s) => s.id === param);
+  if (exact) return { section: exact, canonicalId: null, unknown: false };
+  const aliasId = SECTION_ALIASES[param] ?? (param.startsWith("tv-") ? null : `tv-${param}`);
+  const aliased = aliasId ? TV_SECTIONS.find((s) => s.id === aliasId) : undefined;
+  if (aliased) return { section: aliased, canonicalId: aliased.id, unknown: false };
+  return { section: null, canonicalId: null, unknown: true };
+}
+
 function SectionTile({ section }: { section: TvSection }) {
   return (
     <li>
@@ -146,9 +182,9 @@ function SectionTile({ section }: { section: TvSection }) {
  * one section, as Settings does.
  */
 export function TvPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const sectionId = searchParams.get("section");
-  const current = TV_SECTIONS.find((s) => s.id === sectionId) ?? null;
+  const { section: current, canonicalId, unknown } = resolveTvSection(sectionId);
   const profileName = useContext(ProfileContext)?.profile?.name;
   const profileSections = TV_SECTIONS.filter((s) => s.scope === "profile");
   const accountSections = TV_SECTIONS.filter((s) => s.scope === "account");
@@ -159,12 +195,18 @@ export function TvPage() {
   // was pressed is gone, and the pathname didn't change, so the shell won't
   // move it either.
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const firstRender = useRef(true);
+  // #1052: focus moves only when the open section actually changed. The first
+  // effect run — which StrictMode doubles — records where we are instead, so
+  // the page's title is never focused (and never outlined) on load.
+  const lastSectionId = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
+    const id = current?.id ?? null;
+    if (lastSectionId.current === undefined) {
+      lastSectionId.current = id;
       return;
     }
+    if (lastSectionId.current === id) return;
+    lastSectionId.current = id;
     if (current) {
       headingRef.current?.focus();
     } else {
@@ -175,6 +217,16 @@ export function TvPage() {
       }
     }
   }, [current]);
+
+  // #1051: a short name or a prefix-less id resolved to a real section; put
+  // its id in the address so links and shares land on it directly.
+  useEffect(() => {
+    if (canonicalId) setSearchParams({ section: canonicalId }, { replace: true });
+  }, [canonicalId, setSearchParams]);
+
+  // #1051: an unknown `?section=` shows the hub with a notice that says so;
+  // a dismissal only counts for the address that caused it.
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
 
   if (current) {
     const headingId = `tv-section-${current.id}`;
@@ -221,6 +273,26 @@ export function TvPage() {
         className=""
         summary={<p>The Fetch app on your TV: which ones are signed in, and what each profile sees there.</p>}
       />
+
+      {/* #1051: an unknown `?section=` lands on the hub; say so, closably. */}
+      {unknown && dismissedFor !== sectionId && (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm"
+          style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }}
+        >
+          <p className="min-w-0">That section doesn't exist.</p>
+          <button
+            type="button"
+            onClick={() => setDismissedFor(sectionId)}
+            aria-label="Dismiss notice"
+            className="tap-target -mr-1 -mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            style={{ color: "var(--text-mute)" }}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* The guided way through, for a new TV or computer (#1045): the tiles
           below are each one part of it, for changing later. */}

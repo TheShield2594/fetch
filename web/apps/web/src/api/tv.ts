@@ -13,6 +13,7 @@
  */
 
 import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
+import type { Device } from "./types";
 import { request } from "./client";
 
 export type TvAddonCatalog = { type: string; id: string; name: string };
@@ -69,19 +70,15 @@ export type SyncOverviewProfile = {
   homeLayoutUpdatedAt: string | null;
 };
 
-/** A paired TV and what it said after its last sync. The `report` fields are null until it first reports. */
-export type SyncOverviewDevice = {
-  id: string;
-  name: string;
-  lastSeenAt: string | null;
-  appVersion: string | null;
-  flavor: string | null;
-  lastSyncAt: string | null;
-  lastSyncOk: boolean | null;
-  lastSyncError: string | null;
-  /** Older than the server's minimum TV app: it can't sync until the app is updated. Absent on older servers. */
-  appTooOld?: boolean | undefined;
-};
+/**
+ * A paired TV and what it said after its last sync. The `report` fields are null
+ * until it first reports. The same shape the device list (#1050) shows, so the
+ * website renders one row per TV, whatever endpoint it came from.
+ */
+export type SyncOverviewDevice = Pick<
+  Device,
+  "id" | "name" | "lastSeenAt" | "appVersion" | "flavor" | "lastSyncAt" | "lastSyncOk" | "lastSyncError" | "appTooOld"
+>;
 
 export type SyncOverview = {
   profiles: SyncOverviewProfile[];

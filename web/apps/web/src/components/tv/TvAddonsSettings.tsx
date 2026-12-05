@@ -1,9 +1,10 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, ExternalLink, Plus, Puzzle, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { AlertCircle, ExternalLink, Plus, Puzzle, RefreshCw, Settings2, Trash2, Wrench } from "lucide-react";
 import { api, type TvAddon } from "../../api";
 import { isOwnAddonManifestUrl, ownAddonManifestUrl } from "../../utils/ownAddon";
 import { useProfile } from "../../hooks/useProfile";
+import { useOptionalToast } from "../../hooks/useToast";
 import { ConfirmReview } from "../ConfirmReview";
 import { StatusBadge } from "../settings/StatusBadge";
 import {
@@ -78,6 +79,9 @@ function AddonLogo({ src }: { src: string | null }) {
 export function TvAddonsSettings() {
   const { profile } = useProfile();
   const profileId = profile?.id ?? null;
+  // Bonus-only toasts (#1042): the row's own state is the real feedback, the
+  // toast just names what happened. Never the address — it can hold secrets.
+  const toast = useOptionalToast();
 
   const [addons, setAddons] = useState<TvAddon[]>([]);
   const [loading, setLoading] = useState(true);
@@ -216,6 +220,44 @@ export function TvAddonsSettings() {
     }
   };
 
+  // Reconfiguring an addon (#1042): its configure page hands out a new install
+  // link, which is pasted back and PATCHed as the new manifest address. The
+  // server fetches the new manifest and answers with the same addon — position
+  // and enabled state kept — so no remove-and-add round trip is needed.
+  const [reconfiguringId, setReconfiguringId] = useState<string | null>(null);
+  const [reconfigureUrl, setReconfigureUrl] = useState("");
+  const [reconfigureError, setReconfigureError] = useState<string | null>(null);
+  const askToReconfigure = (addon: TvAddon | null) => {
+    setReconfiguringId(addon?.id ?? null);
+    setReconfigureUrl("");
+    setReconfigureError(null);
+  };
+
+  const reconfigure = async (addon: TvAddon) => {
+    if (!reconfigureUrl.trim()) return;
+    setBusyIds((current) => new Set(current).add(addon.id));
+    setReconfigureError(null);
+    try {
+      const { addon: updated } = await api.updateTvAddon(profileId!, addon.id, {
+        manifestUrl: reconfigureUrl.trim(),
+      });
+      setAddons((current) => current.map((a) => (a.id === updated.id ? updated : a)));
+      setReconfiguringId(null);
+      setReconfigureUrl("");
+      toast?.showToast(`${addon.name} was updated`, "success");
+    } catch (err) {
+      // The server's own message, not the address: a manifest address can hold
+      // the addon's credentials, so it is never echoed back.
+      setReconfigureError(errorMessage(err, `Couldn't update ${addon.name}.`));
+    } finally {
+      setBusyIds((current) => {
+        const next = new Set(current);
+        next.delete(addon.id);
+        return next;
+      });
+    }
+  };
+
   // No moving while any addon is being saved, by drag as by the arrows: an
   // addon's answer replaces its row, and the order save answers with the
   // whole list, so either could land over a move made meanwhile (#1022).
@@ -340,6 +382,24 @@ export function TvAddonsSettings() {
                   )}
                   <button
                     type="button"
+                    onClick={() => {
+                      if (addon.configureUrl) window.open(addon.configureUrl, "_blank", "noopener,noreferrer");
+                      askToReconfigure(addon);
+                    }}
+                    disabled={isBusy(addon.id) || confirmingRemove === addon.id}
+                    className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] disabled:opacity-50"
+                    style={{ color: "var(--text-dim)" }}
+                    title={
+                      addon.configureUrl
+                        ? "Reconfigure (opens the addon's own page; paste the new install link back here)"
+                        : "Replace this addon's manifest address"
+                    }
+                    aria-label={addon.configureUrl ? `Reconfigure ${addon.name}` : `Replace ${addon.name}'s address`}
+                  >
+                    <Wrench size={16} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void refresh(addon)}
                     disabled={isBusy(addon.id)}
                     className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] disabled:opacity-50"
@@ -377,6 +437,52 @@ export function TvAddonsSettings() {
                   busy={isBusy(addon.id)}
                   error={removeError}
                 />
+              )}
+              {reconfiguringId === addon.id && (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void reconfigure(addon);
+                  }}
+                  className="mt-3 space-y-2 border-t pt-3"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <label htmlFor={`tv-addon-replace-${addon.id}`} className={labelClass} style={labelStyle}>
+                    Paste the new install link
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      id={`tv-addon-replace-${addon.id}`}
+                      type="url"
+                      inputMode="url"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={reconfigureUrl}
+                      onChange={(e) => {
+                        setReconfigureUrl(e.target.value);
+                        setReconfigureError(null);
+                      }}
+                      placeholder="https://addon.example/manifest.json"
+                      className={inputClass}
+                      style={inputStyle}
+                    />
+                    <button
+                      type="submit"
+                      disabled={isBusy(addon.id) || !reconfigureUrl.trim()}
+                      className="btn-primary disabled:opacity-50"
+                    >
+                      {isBusy(addon.id) ? <DotSpinner size={16} /> : <Wrench size={16} />} Update address
+                    </button>
+                    <button type="button" onClick={() => askToReconfigure(null)} className="btn-secondary">
+                      Cancel
+                    </button>
+                  </div>
+                  {reconfigureError && (
+                    <p className="flex items-center gap-2 text-sm text-danger" role="alert">
+                      <AlertCircle size={16} /> {reconfigureError}
+                    </p>
+                  )}
+                </form>
               )}
             </li>
           ))}

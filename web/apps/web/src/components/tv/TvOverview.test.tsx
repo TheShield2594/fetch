@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import { TvOverview } from "./TvOverview";
 import type { SyncOverview } from "../../api";
 
@@ -22,6 +23,7 @@ const OVERVIEW: SyncOverview = {
       homeLayoutUpdatedAt: null,
     },
   ],
+  // #1050: still sent by the API, but the TVs are listed on the TV page.
   devices: [
     {
       id: "d1",
@@ -53,29 +55,26 @@ describe("TvOverview", () => {
     getSyncOverview.mockResolvedValue(OVERVIEW);
   });
 
-  it("shows each TV's build and flags one whose sync is failing, with its error", async () => {
-    render(<TvOverview />);
-    expect(await screen.findByText("Living room")).toBeInTheDocument();
-    expect(screen.getByText("v1.4.0 · Play Store")).toBeInTheDocument();
-    expect(screen.getByText("Last sync failed")).toBeInTheDocument();
-    expect(screen.getByText("The Fetch website answered 500")).toBeInTheDocument();
-    expect(screen.getByText("Hasn't synced yet")).toBeInTheDocument();
-  });
-
-  it("tells the user to update a TV the server no longer syncs with", async () => {
-    getSyncOverview.mockResolvedValue({
-      ...OVERVIEW,
-      minTvApp: "1.9.0",
-      devices: [{ ...OVERVIEW.devices![0]!, appTooOld: true }],
-    });
-    render(<TvOverview />);
-    expect(
-      await screen.findByText("Update Fetch on this TV to 1.9.0 or newer: this server no longer syncs with its version.")
-    ).toBeInTheDocument();
+  // #1050: the overview no longer repeats the device rows the TV page shows.
+  it("no longer lists the TVs, and links to the one device list", async () => {
+    render(
+      <MemoryRouter>
+        <TvOverview />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText("Alex")).toBeInTheDocument();
+    expect(screen.queryByText("Living room")).not.toBeInTheDocument();
+    expect(screen.queryByText("v1.4.0 · Play Store")).not.toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Your TVs" });
+    expect(link).toHaveAttribute("href", "/tv");
   });
 
   it("shows per-profile counts, enabled of installed for addons", async () => {
-    render(<TvOverview />);
+    render(
+      <MemoryRouter>
+        <TvOverview />
+      </MemoryRouter>
+    );
     expect(await screen.findByText("Alex")).toBeInTheDocument();
     expect(screen.getByText("2/3")).toBeInTheDocument();
     expect(screen.getByText("120")).toBeInTheDocument();

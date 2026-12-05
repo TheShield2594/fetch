@@ -432,7 +432,7 @@ describe("device routes", () => {
   });
 
   describe("managing devices", () => {
-    it("lists devices with when each was last seen, its build, its sync and its profiles", async () => {
+    it("lists devices with when each was last seen, its build, its sync, its profiles, and whether it is too old to sync", async () => {
       const otherProfile = "5c0e8a1e-8b0a-4a59-9d1e-2b4f1f6b9c11";
       prismaMock.device.findMany.mockResolvedValue([
         {
@@ -458,6 +458,9 @@ describe("device routes", () => {
       const response = await app.inject({ method: "GET", url: "/devices" });
 
       expect(response.json()).toEqual({
+        // #1050: the row also says whether the server still syncs with this
+        // build, and the minimum version travels with the list.
+        minTvApp: "1.9.0",
         devices: [
           {
             id: DEVICE_ID,
@@ -466,6 +469,7 @@ describe("device routes", () => {
             lastSeenAt: null,
             appVersion: "1.4.0",
             flavor: "release",
+            appTooOld: true,
             lastSyncAt: "2026-10-02T00:00:00.000Z",
             lastSyncOk: false,
             lastSyncError: "Timed out",

@@ -2,10 +2,12 @@ import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
-import { AlertCircle, Check, LogOut, Pencil, Tv, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, LogOut, Pencil, Tv, X } from "lucide-react";
 import { api, ApiError, type Device } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
 import { useToast } from "../../hooks/useToast";
+import { DEVICE_POLL_MS, deviceCheckIn } from "../../hooks/usePolledDevices";
+import { CheckInStatus } from "./CheckInStatus";
 import { timeAgo } from "../../utils/timeAgo";
 
 /**
@@ -135,30 +137,39 @@ export function PairingCodeForm({
 /**
  * What the TV said about itself: the build it runs, how its last sync went,
  * and who is on it. Every field is optional, so an older API (or a TV that has
- * not reported yet) shows only what it has. This used to be on Settings → TV →
- * Synced data, a different screen from the list it describes.
+ * not reported yet) shows only what it has. The one device list (#1050): what
+ * the old Synced data screen showed — the build's flavour, the sync error and
+ * the too-old warning (#639) — lives on this row too.
  */
-function DeviceDetails({ device }: { device: Device }) {
+function DeviceDetails({ device, minTvApp }: { device: Device; minTvApp?: string | undefined }) {
+  const build = [
+    device.appVersion ? `v${device.appVersion}` : null,
+    device.flavor ? (FLAVOR_LABELS[device.flavor] ?? device.flavor) : null,
+  ]
+    .filter((fact): fact is string => Boolean(fact))
+    .join(" · ");
   const sync =
     device.lastSyncOk === true && device.lastSyncAt
       ? { tone: "ok" as const, text: `Synced ${timeAgo(device.lastSyncAt)}` }
       : device.lastSyncOk === false
         ? {
             tone: "fail" as const,
-            text: `Last sync failed${device.lastSyncAt ? ` ${timeAgo(device.lastSyncAt)}` : ""}${
-              device.lastSyncError ? `: ${device.lastSyncError}` : ""
-            }`,
+            // #1050: the error itself gets its own line, as the old overview showed it.
+            text: `Last sync failed${device.lastSyncAt ? ` ${timeAgo(device.lastSyncAt)}` : ""}`,
           }
         : device.lastSyncOk === null
           ? { tone: "none" as const, text: "Hasn't synced yet" }
           : null;
   const others = (device.profiles ?? []).map((p) => p.name);
   const facts = [
-    device.appVersion ? `App ${device.appVersion}` : null,
+    build || null,
     device.currentProfile ? `Using ${device.currentProfile.name}` : null,
     others.length > 0 ? `Profiles: ${others.join(", ")}` : null,
   ].filter((fact): fact is string => Boolean(fact));
-  if (!sync && facts.length === 0) return null;
+  const failing = device.lastSyncOk === false;
+  const warned = device.appTooOld === true;
+  const errored = failing && Boolean(device.lastSyncError);
+  if (!sync && facts.length === 0 && !warned && !errored) return null;
   return (
     <div className="mt-1 space-y-0.5 pl-[30px] text-xs" style={{ color: "var(--text-mute)" }}>
       {sync && (
@@ -167,6 +178,21 @@ function DeviceDetails({ device }: { device: Device }) {
         </p>
       )}
       {facts.length > 0 && <p>{facts.join(" · ")}</p>}
+      {warned && (
+        <p className="flex items-start gap-1.5 text-danger">
+          <AlertTriangle size={13} className="mt-0.5 flex-none" aria-hidden="true" />
+          <span>
+            Update Fetch on this TV{minTvApp ? ` to ${minTvApp} or newer` : ""}: this server no longer syncs with its
+            version.
+          </span>
+        </p>
+      )}
+      {errored && (
+        <p className="flex items-start gap-1.5 text-danger">
+          <AlertTriangle size={13} className="mt-0.5 flex-none" aria-hidden="true" />
+          <span className="break-words font-mono">{device.lastSyncError}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -174,14 +200,42 @@ function DeviceDetails({ device }: { device: Device }) {
 /** The API keeps the first 80 characters of a device name; the field says so up front. */
 const MAX_DEVICE_NAME_LENGTH = 80;
 
+/** How long a pairing is watched settling in: enough for a TV to sign in and sync, no longer. */
+const PAIR_WATCH_MS = 5 * 60 * 1000;
+
+/** How a TV's flavour is said: the app store build reads better than the id. */
+const FLAVOR_LABELS: Record<string, string> = { full: "Full", playstore: "Play Store" };
+
+/** #1044: a pairing being watched settle in, and how far it has got. */
+type DeviceWatch = { pairedName: string; knownIds: Set<string>; deadline: number; settled: boolean };
+
+/**
+ * The device a pairing added: the row whose id wasn't in the list before, or —
+ * if the list was stale — the newest one, falling back to the paired name.
+ */
+function findWatchedDevice(devices: Device[], watch: DeviceWatch): Device | null {
+  const newestOf = (list: Device[]) =>
+    list.reduce<Device | null>(
+      (newest, d) => (!newest || new Date(d.createdAt) > new Date(newest.createdAt) ? d : newest),
+      null
+    );
+  const fresh = devices.filter((d) => !watch.knownIds.has(d.id));
+  return newestOf(fresh) ?? devices.find((d) => d.name === watch.pairedName) ?? newestOf(devices);
+}
+
 function DeviceRow({
   device,
+  minTvApp,
   onRevoked,
   onRenamed,
+  watching = false,
 }: {
   device: Device;
+  /** The oldest TV app this server serves, for the too-old warning. Absent from an older API. */
+  minTvApp?: string | undefined;
   onRevoked: (id: string) => void;
   onRenamed: (device: Device) => void;
+  watching?: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [revoking, setRevoking] = useState(false);
@@ -269,10 +323,15 @@ function DeviceRow({
           <>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>{device.name}</p>
-              <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-                {device.lastSeenAt ? `Last seen ${timeAgo(device.lastSeenAt)}` : "Not seen since pairing"} · paired{" "}
-                {new Date(device.createdAt).toLocaleDateString()}
-              </p>
+              {watching ? (
+                // #1044: the new TV's first minutes, live, in place of the last-seen line.
+                <CheckInStatus device={device} />
+              ) : (
+                <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+                  {device.lastSeenAt ? `Last seen ${timeAgo(device.lastSeenAt)}` : "Not seen since pairing"} · paired{" "}
+                  {new Date(device.createdAt).toLocaleDateString()}
+                </p>
+              )}
             </div>
             <div className="flex flex-none items-center gap-1">
               <button
@@ -300,7 +359,7 @@ function DeviceRow({
           </>
         )}
       </div>
-      {!editing && <DeviceDetails device={device} />}
+      {!editing && <DeviceDetails device={device} minTvApp={minTvApp} />}
       {confirming && !editing ? (
         <ConfirmReview
           label={`Sign out ${device.name}?`}
@@ -339,6 +398,8 @@ const PAIR_HOW_TO = (
  */
 export function DevicesSettings() {
   const [devices, setDevices] = useState<Device[]>([]);
+  /** The oldest TV app this server serves, shown in the too-old warning. */
+  const [minTvApp, setMinTvApp] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
@@ -361,25 +422,69 @@ export function DevicesSettings() {
     }
   };
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (live: () => boolean = () => true) => {
     try {
-      const { devices: fetched } = await api.getDevices();
+      const { devices: fetched, minTvApp: fetchedMinTvApp } = await api.getDevices();
+      if (!live()) return;
       setDevices(fetched);
+      setMinTvApp(fetchedMinTvApp);
       setError(null);
     } catch (err) {
+      if (!live()) return;
       setError(userMessage(err, "Failed to load devices"));
     } finally {
-      setLoading(false);
+      if (live()) setLoading(false);
     }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
 
+  // #1044: watch a pairing settle in. The new TV takes a minute to check in and
+  // sync, so the list keeps asking — while the tab is visible — until it has
+  // (or its sync failed, or five minutes pass), and its row shows the tick.
+  const [watching, setWatching] = useState<DeviceWatch | null>(null);
+  const watchedDevice = watching ? findWatchedDevice(devices, watching) : null;
+
+  useEffect(() => {
+    if (!watching) return;
+    let cancelled = false;
+    const live = () => !cancelled;
+    if (!watching.settled) void load(live);
+    const timer = window.setInterval(() => {
+      if (Date.now() > watching.deadline) {
+        setWatching(null);
+        return;
+      }
+      // Not while the tab is hidden, and not once the answer has arrived.
+      if (!watching.settled && document.visibilityState !== "hidden") void load(live);
+    }, DEVICE_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [watching, load]);
+
+  // The answer arrived: stop asking, keep the row's tick until the time limit ends the watch.
+  useEffect(() => {
+    if (!watching || watching.settled || !watchedDevice) return;
+    if (Date.now() > watching.deadline) {
+      setWatching(null);
+      return;
+    }
+    const state = deviceCheckIn(watchedDevice);
+    if (state === "synced" || state === "failed") setWatching({ ...watching, settled: true });
+  }, [watching, watchedDevice]);
+
   const pairForm = (
     <PairingCodeForm
       onPaired={(deviceName) => {
         showToast(`${deviceName} is signed in`);
-        void load();
+        setWatching({
+          pairedName: deviceName,
+          knownIds: new Set(devices.map((d) => d.id)),
+          deadline: Date.now() + PAIR_WATCH_MS,
+          settled: false,
+        });
       }}
     />
   );
@@ -430,6 +535,8 @@ export function DevicesSettings() {
             <DeviceRow
               key={device.id}
               device={device}
+              minTvApp={minTvApp}
+              watching={watchedDevice?.id === device.id}
               onRevoked={(id) => {
                 setDevices((prev) => prev.filter((d) => d.id !== id));
                 showToast(`${device.name} was signed out`);

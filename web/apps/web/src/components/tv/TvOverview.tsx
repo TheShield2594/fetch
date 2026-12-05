@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { Link } from "react-router";
-import { AlertCircle, AlertTriangle, Tv } from "lucide-react";
-import { api, type SyncOverview, type SyncOverviewDevice } from "../../api";
+import { AlertCircle, AlertTriangle } from "lucide-react";
+import { api, type SyncOverview } from "../../api";
 import { StatusBadge } from "../settings/StatusBadge";
 import { timeAgo } from "../../utils/timeAgo";
 import { errorMessage } from "./reorder";
@@ -14,57 +14,11 @@ const COUNT_LABELS: { key: keyof SyncOverview["profiles"][number]["counts"]; lab
   { key: "watchedItems", label: "Watched" },
 ];
 
-const FLAVOR_LABELS: Record<string, string> = { full: "Full", playstore: "Play Store" };
-
-/** One paired TV: its build, and its last sync, flagged with the error when that sync failed. */
-function DeviceRow({ device, minTvApp }: { device: SyncOverviewDevice; minTvApp?: string | undefined }) {
-  const build = [device.appVersion && `v${device.appVersion}`, device.flavor && (FLAVOR_LABELS[device.flavor] ?? device.flavor)]
-    .filter(Boolean)
-    .join(" · ");
-  const failing = device.lastSyncOk === false;
-  return (
-    <li className="flex items-start gap-3 rounded-xl border p-3" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
-      <Tv size={18} className="mt-0.5 flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
-            {device.name}
-          </span>
-          {build && (
-            <span className="font-mono text-2xs" style={{ color: "var(--text-mute)" }}>
-              {build}
-            </span>
-          )}
-          {device.lastSyncAt && <StatusBadge ok={!failing} label={failing ? "Last sync failed" : "Syncing"} />}
-        </div>
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-          {device.lastSyncAt ? `Last sync ${timeAgo(device.lastSyncAt)}` : "Hasn't synced yet"}
-          {device.lastSeenAt && ` · seen ${timeAgo(device.lastSeenAt)}`}
-        </p>
-        {device.appTooOld && (
-          <p className="mt-1 flex items-start gap-1.5 text-xs text-danger">
-            <AlertTriangle size={14} className="mt-0.5 flex-none" aria-hidden="true" />
-            <span>
-              Update Fetch on this TV{minTvApp ? ` to ${minTvApp} or newer` : ""}: this server no longer syncs with its version.
-            </span>
-          </p>
-        )}
-        {failing && device.lastSyncError && (
-          <p className="mt-1 flex items-start gap-1.5 text-xs text-danger">
-            <AlertTriangle size={14} className="mt-0.5 flex-none" aria-hidden="true" />
-            <span className="break-words font-mono">{device.lastSyncError}</span>
-          </p>
-        )}
-      </div>
-    </li>
-  );
-}
-
 /**
- * A read-only look at what a TV gets from this server: the paired TVs and how
- * their last sync went, per profile how much of each synced thing there is and
- * when its settings and Home layout last changed, and whether the server itself
- * is healthy enough to sync.
+ * A read-only look at what a TV gets from this server: per profile how much of
+ * each synced thing there is and when its settings and Home layout last
+ * changed, and whether the server itself is healthy enough to sync. The paired
+ * TVs are listed once on the TV page (#1050), not here.
  */
 export function TvOverview() {
   const [overview, setOverview] = useState<SyncOverview | null>(null);
@@ -137,28 +91,14 @@ export function TvOverview() {
         </ul>
       )}
 
-      {overview.devices && (
-        <section aria-labelledby="tv-overview-devices" className="space-y-2">
-          <h4 id="tv-overview-devices" className="text-xs font-semibold" style={{ color: "var(--text-mute)" }}>
-            Paired TVs
-          </h4>
-          {overview.devices.length === 0 ? (
-            <p className="text-sm" style={{ color: "var(--text-dim)" }}>
-              No TVs signed in yet.{" "}
-              <Link to="/tv" className="font-medium text-accent-text underline underline-offset-2">
-                Sign one in
-              </Link>
-              .
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {overview.devices.map((device) => (
-                <DeviceRow key={device.id} device={device} minTvApp={overview.minTvApp} />
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+      {/* #1050: the TVs are listed once, on the TV page's device list. */}
+      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        Devices are listed under{" "}
+        <Link to="/tv" className="font-medium text-accent-text underline underline-offset-2">
+          Your TVs
+        </Link>
+        .
+      </p>
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">

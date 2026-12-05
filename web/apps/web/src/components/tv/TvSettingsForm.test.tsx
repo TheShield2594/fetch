@@ -28,9 +28,42 @@ const STORED = {
   },
 };
 
+// #1048: what the TV's HiddenTitlesStore syncs — one `title:<kind>:<id>` key per
+// hidden title. The damaged key is skipped, not shown; the two that parse are
+// newest first.
+const HIDDEN_TITLES = {
+  ...STORED,
+  features: {
+    ...STORED.features,
+    hidden_titles: {
+      "title:movie:tt0111161": {
+        type: "string",
+        value: JSON.stringify({
+          ids: ["tt0111161"],
+          type: "movie",
+          name: "The Shawshank Redemption",
+          hiddenAt: Date.UTC(2026, 10, 20, 12),
+        }),
+      },
+      "title:show:tt2560140": {
+        type: "string",
+        value: JSON.stringify({
+          ids: ["tt2560140"],
+          type: "show",
+          name: "Abbott Elementary",
+          poster: "https://example.test/abbott.jpg",
+          hiddenAt: Date.UTC(2026, 9, 1, 12),
+        }),
+      },
+      "title:movie:damaged": { type: "string", value: "{not json" },
+    },
+  },
+};
+
 async function renderForm(section: TvSettingSectionId = "playback") {
-  render(<TvSettingsForm section={section} />);
+  const result = render(<TvSettingsForm section={section} />);
   await waitFor(() => expect(screen.queryByText("Loading TV settings…")).not.toBeInTheDocument());
+  return result;
 }
 
 describe("TvSettingsForm", () => {
@@ -177,6 +210,47 @@ describe("TvSettingsForm", () => {
     const rules = (saveTvSettings.mock.calls[0]![1].features?.player_settings as Record<string, { value: string }>)
       .stream_ranking_rules!;
     expect(JSON.parse(rules.value).maxSizeGb).toBe(0.5);
+  });
+
+  describe("Not interested titles (#1048)", () => {
+    beforeEach(() => {
+      getTvSettings.mockResolvedValue({ settings: HIDDEN_TITLES, version: 5, updatedAt: null });
+    });
+
+    it("lists them under Content, newest first, with their type, date and poster — a damaged entry is skipped", async () => {
+      const { container } = await renderForm("content");
+      const restores = await screen.findAllByRole("button", { name: /^Restore / });
+      expect(restores.map((button) => button.getAttribute("aria-label"))).toEqual([
+        "Restore The Shawshank Redemption",
+        "Restore Abbott Elementary",
+      ]);
+      expect(container.querySelector('img[src="https://example.test/abbott.jpg"]')).not.toBeNull();
+      expect(container.querySelectorAll("img").length).toBe(1);
+      expect(screen.getByText("movie · hidden 11/20/2026")).toBeInTheDocument();
+      expect(screen.getByText("show · hidden 10/1/2026")).toBeInTheDocument();
+    });
+
+    it("restores one: the entry leaves the draft at once, and after Save the stored document no longer has its key", async () => {
+      await renderForm("content");
+      await userEvent.click(screen.getByRole("button", { name: "Restore The Shawshank Redemption" }));
+      expect(screen.queryByRole("button", { name: "Restore The Shawshank Redemption" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Restore Abbott Elementary" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+      const hidden = saveTvSettings.mock.calls[0]![1].features?.hidden_titles as Record<string, unknown>;
+      expect(hidden["title:movie:tt0111161"]).toBeUndefined();
+      expect(hidden["title:show:tt2560140"]).toBeDefined();
+
+      // Restoring the last one leaves the empty state.
+      await userEvent.click(screen.getByRole("button", { name: "Restore Abbott Elementary" }));
+      expect(screen.getByText("Nothing is marked Not interested on the TV.")).toBeInTheDocument();
+    });
+
+    it("shows the empty state when the profile has none", async () => {
+      getTvSettings.mockResolvedValue({ settings: STORED, version: 5, updatedAt: null });
+      await renderForm("content");
+      expect(screen.getByText("Nothing is marked Not interested on the TV.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Restore / })).not.toBeInTheDocument();
+    });
   });
 
   describe("when the TV saved in between", () => {

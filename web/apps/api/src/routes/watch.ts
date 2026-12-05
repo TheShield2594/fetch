@@ -54,6 +54,13 @@ const MAX_HISTORY_GENRE_LENGTH = 50;
  * inside Postgres's limit on bound parameters.
  */
 const MAX_HISTORY_GENRE_TITLES = 5000;
+/**
+ * How many watch rows one bulk remove may take out (#1132). The history page
+ * asks in chunks of this size, and the cap is still wanted server-side: each
+ * id is one more lookup inside the delete's single transaction, so a request
+ * has to stay a page's worth, not a decade's.
+ */
+const MAX_BULK_DELETE_IDS = 200;
 
 /** Whether `Intl` — and so Postgres, which reads the same tz database — knows this zone. */
 const isTimeZone = (value: string): boolean => {
@@ -261,6 +268,52 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       }
       throw err;
     }
+  });
+
+  // The history page's "remove everything I picked" (#1132): one request for
+  // many rows instead of a delete per row. Scoped like the single delete —
+  // this profile's rows only — and one transaction, so the rows and the
+  // series progress they feed agree afterwards. `deleted` says how many rows
+  // this profile actually lost, which can be fewer than `ids.length` when
+  // the list moved between picking and pressing.
+  app.post<{ Body: unknown }>("/watch/delete", async (request, reply) => {
+    const profileId = request.profileId!;
+    const body = request.body as { ids?: unknown } | null;
+    const ids = body?.ids;
+    if (
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.length > MAX_BULK_DELETE_IDS ||
+      !ids.every((id) => typeof id === "string" && UUID_V4_PATTERN.test(id))
+    ) {
+      return reply.code(400).send({
+        error: `ids must be 1 to ${MAX_BULK_DELETE_IDS} watch event ids`,
+      });
+    }
+    const deleted = await prisma.$transaction(async (tx) => {
+      // Looked up before the delete: which rows went decides which series
+      // need their progress wound back, and after the delete that is no
+      // longer answerable.
+      const rows = await tx.watchEvent.findMany({
+        where: { id: { in: ids }, profileId },
+        select: { type: true, seriesImdbId: true },
+      });
+      const result = await tx.watchEvent.deleteMany({ where: { id: { in: ids }, profileId } });
+      // The single delete's episode rewind, once per series rather than once
+      // per row: a bulk pick can carry every episode of a series, and the
+      // series' last row is whichever of them the list still holds after the
+      // delete — recomputed once, after all the rows are gone.
+      const seriesIds = new Set(
+        rows
+          .filter((row) => row.type === "episode" && row.seriesImdbId != null)
+          .map((row) => row.seriesImdbId!)
+      );
+      for (const seriesImdbId of seriesIds) {
+        await recomputeSeriesProgress(tx, profileId, seriesImdbId);
+      }
+      return result.count;
+    });
+    return { deleted };
   });
 
   // Watches that look like one watch recorded more than once — the same

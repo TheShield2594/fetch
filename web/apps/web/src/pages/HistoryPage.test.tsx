@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, useNavigate } from "react-router";
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router";
 import type { WatchEvent } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { readCache, resetDataCacheForTests } from "../utils/dataCache";
@@ -16,6 +16,7 @@ vi.mock("../api", async (importOriginal) => {
       getWatchHistory: vi.fn(),
       getWatchHistoryMonths: vi.fn(),
       deleteWatchEvent: vi.fn(),
+      deleteWatchEvents: vi.fn(),
       updateWatchEventNote: vi.fn(),
       logWatch: vi.fn(),
     },
@@ -40,6 +41,8 @@ const { api } = await import("../api");
 const getWatchHistory = vi.mocked(api.getWatchHistory);
 const getWatchHistoryMonths = vi.mocked(api.getWatchHistoryMonths);
 const deleteWatchEvent = vi.mocked(api.deleteWatchEvent);
+const deleteWatchEvents = vi.mocked(api.deleteWatchEvents);
+const logWatch = vi.mocked(api.logWatch);
 const updateWatchEventNote = vi.mocked(api.updateWatchEventNote);
 
 function watched(name: string, over: Partial<WatchEvent> = {}): WatchEvent {
@@ -69,11 +72,38 @@ function BackButton() {
   );
 }
 
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{location.search}</output>;
+}
+
+// Whether the last navigation pushed or replaced: "did this write add an
+// entry to the stack" is the question, and this is its one-word answer.
+function NavigationProbe() {
+  return <output data-testid="nav-type">{useNavigationType()}</output>;
+}
+
+// Where a filter write leaves the history stack's `state`: an open title
+// panel keeps its depth there, and a replace navigation that did not hand it
+// back would drop it (#1131).
+function EntryStateProbe() {
+  const { state } = useLocation();
+  return (
+    <output data-testid="entry-state">
+      {state && typeof state === "object" && "title" in state
+        ? String((state as { title: unknown }).title)
+        : "none"}
+    </output>
+  );
+}
+
 function renderPage(initialEntry = "/history", ...earlier: string[]) {
   return render(
     <MemoryRouter initialEntries={[...earlier, initialEntry]} initialIndex={earlier.length}>
       <ToastProvider>
         <BackButton />
+        <LocationProbe />
+        <NavigationProbe />
         <HistoryPage />
       </ToastProvider>
     </MemoryRouter>
@@ -240,6 +270,99 @@ describe("HistoryPage", () => {
 
     expect(await screen.findByText("Server said no")).toBeInTheDocument();
     expect(screen.getByText("Alien")).toBeInTheDocument();
+  });
+
+  // The bulk picker (#1132): one request for the lot, the way back for every
+  // row, and a door that closes from either side.
+  it("removes the picked rows with one request and offers the way back", async () => {
+    const user = userEvent.setup();
+    getWatchHistory.mockResolvedValue([ALIEN, SOLARIS, EPISODE]);
+    deleteWatchEvents.mockResolvedValue({ deleted: 3 } as never);
+    // The undo re-logs each row in the order they were picked, and the row
+    // the server hands back is the row restored.
+    const removed = [ALIEN, SOLARIS, EPISODE];
+    logWatch.mockImplementation(async () => ({ watchEvent: removed.shift()! }) as never);
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: /select alien/i }));
+    await user.click(screen.getByRole("checkbox", { name: /select solaris/i }));
+    await user.click(screen.getByRole("checkbox", { name: /select twin peaks/i }));
+    await user.click(screen.getByRole("button", { name: /^Delete$/ }));
+
+    await waitFor(() => expect(screen.queryByText("Alien")).not.toBeInTheDocument());
+    expect(screen.queryByText("Solaris")).not.toBeInTheDocument();
+    expect(screen.queryByText("Twin Peaks")).not.toBeInTheDocument();
+    // One request carried all three; no row-by-row deletes behind it.
+    expect(deleteWatchEvents).toHaveBeenCalledTimes(1);
+    expect(deleteWatchEvents).toHaveBeenCalledWith(["ev-alien", "ev-solaris", "ev-twin peaks"]);
+    expect(deleteWatchEvent).not.toHaveBeenCalled();
+
+    expect(await screen.findByText("Removed 3 watches")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /undo/i }));
+
+    // Back where they were, with the dates they had.
+    expect(await screen.findByText("Alien")).toBeInTheDocument();
+    expect(screen.getByText("Solaris")).toBeInTheDocument();
+    expect(screen.getByText("Twin Peaks")).toBeInTheDocument();
+    expect(logWatch).toHaveBeenCalledTimes(3);
+  });
+
+  it("puts the picked rows back when the bulk remove fails", async () => {
+    const user = userEvent.setup();
+    deleteWatchEvents.mockRejectedValue(new Error("Server said no"));
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: /select alien/i }));
+    await user.click(screen.getByRole("checkbox", { name: /select solaris/i }));
+    await user.click(screen.getByRole("button", { name: /^Delete$/ }));
+
+    expect(await screen.findByText("Server said no")).toBeInTheDocument();
+    expect(screen.getByText("Alien")).toBeInTheDocument();
+    expect(screen.getByText("Solaris")).toBeInTheDocument();
+    expect(deleteWatchEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it("picks every loaded row at once, and drops the picks the same way", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("button", { name: "Select all loaded" }));
+
+    expect(await screen.findByText("2 selected")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /select alien/i })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /select solaris/i })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Deselect all" }));
+    expect(screen.getByText("Select watches")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /select alien/i })).not.toBeChecked();
+  });
+
+  it("leaves select mode on Esc, or with Cancel, without removing anything", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    expect(screen.getByRole("checkbox", { name: /select alien/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /select alien/i }));
+    expect(await screen.findByText("1 selected")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("checkbox", { name: /select alien/i })).not.toBeInTheDocument();
+    expect(deleteWatchEvents).not.toHaveBeenCalled();
+
+    // And by the button, after picking again.
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: /select alien/i }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("checkbox", { name: /select alien/i })).not.toBeInTheDocument();
+    expect(deleteWatchEvents).not.toHaveBeenCalled();
   });
 });
 
@@ -933,5 +1056,82 @@ describe("HistoryPage binges, days and finding things", () => {
     await screen.findByText("Alien");
 
     expect(readCache("history:events:all")).toBeUndefined();
+  });
+
+  // The kind is part of the address (#1131): the page opens on the one the URL
+  // names, writes changes there, and — like `q`, `genre` and the month — moves
+  // within the page instead of piling entries onto the stack.
+  it("opens on the kind the URL names, and asks the server for it", async () => {
+    renderPage("/history?type=movie");
+
+    expect(await screen.findByText("Alien")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Films" })).toHaveAttribute("aria-pressed", "true");
+    expect(getWatchHistory).toHaveBeenLastCalledWith(
+      25,
+      0,
+      expect.objectContaining({ type: "movie" })
+    );
+  });
+
+  it("changes the address when the kind changes, without adding an entry for it", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Films" }));
+
+    // The pill's choice lands in the address, and the write replaced the
+    // entry rather than pushing one: one Back walks out of History instead
+    // of undoing the filter.
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("?type=movie"));
+    await waitFor(() => expect(screen.getByTestId("nav-type")).toHaveTextContent("REPLACE"));
+  });
+
+  it("reads a kind it does not know as All, rather than inventing one", async () => {
+    renderPage("/history?type=series");
+
+    expect(await screen.findByText("Alien")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    // The unknown value is not a filter: it never reaches the call.
+    expect(getWatchHistory.mock.calls.at(-1)?.[2]?.type).toBeUndefined();
+  });
+
+  it("jumps to a month without adding an entry for it", async () => {
+    const user = userEvent.setup();
+    getWatchHistoryMonths.mockResolvedValue([{ month: "2026-11", events: 3 }]);
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Jump to a month" }),
+      "2026-11"
+    );
+
+    // The month is in the address as a replaced entry: one Back from a month
+    // picked here walks out of the page, not back through every month
+    // picked on the way.
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent("?month=2026-11")
+    );
+    await waitFor(() => expect(screen.getByTestId("nav-type")).toHaveTextContent("REPLACE"));
+  });
+
+  it("carries an open panel's depth through a filter write", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/history", state: { title: "tt-alien" } }]}>
+        <ToastProvider>
+          <HistoryPage />
+          <EntryStateProbe />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "Films" }));
+
+    // The replace write handed the entry's state back: the panel's place in
+    // the stack survives the filter change.
+    await waitFor(() => expect(screen.getByTestId("entry-state")).toHaveTextContent("tt-alien"));
   });
 });

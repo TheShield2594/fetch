@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { Award, BarChart3, Film, Flame } from "lucide-react";
 import { api, type DetailedWatchStats, type SearchResult, type WatchStats, type YearInReviewStats } from "../api";
 import { useCachedState } from "../hooks/useCachedState";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { allFresh } from "../utils/dataCache";
 import { seriesBar, seriesMax } from "../utils/monthlyBars";
 import { SECTION_TITLE, KICKER } from "../components/typography";
@@ -586,6 +587,29 @@ export function StatsPage() {
   );
 }
 
+// Below `sm` the chart pages in half-years (#1206): twelve columns share
+// ~380px there, and each month's link has to clear a 44px tap target.
+const COMPACT_QUERY = "(max-width: 639px)";
+// Months a phone shows at once — six keeps every column's link past 44px
+// wide at 390px. `sm` and up render all twelve, as before.
+const COMPACT_MONTHS = 6;
+
+/**
+ * The pager's months said as words: "Jul – Dec 2026" for the range on
+ * screen, `Show Jan–Jun 2026` for where a button would take you — the
+ * `dash` tells them apart. Years only where they change across the span.
+ */
+function monthSpanLabel(first: string, last: string, dash: string): string {
+  const firstDate = new Date(`${first}-15`);
+  const lastDate = new Date(`${last}-15`);
+  const short = (date: Date) => date.toLocaleDateString(undefined, { month: "short" });
+  if (first === last) return `${short(firstDate)} ${firstDate.getFullYear()}`;
+  if (firstDate.getFullYear() === lastDate.getFullYear()) {
+    return `${short(firstDate)}${dash}${short(lastDate)} ${lastDate.getFullYear()}`;
+  }
+  return `${short(firstDate)} ${firstDate.getFullYear()}${dash}${short(lastDate)} ${lastDate.getFullYear()}`;
+}
+
 /**
  * The last twelve months, as two series on two scales.
  *
@@ -595,13 +619,33 @@ export function StatsPage() {
  * so the chart is its own text alternative: twelve links, each saying what its
  * column shows.
  *
- * Twelve columns have a minimum readable width, so on a narrow screen the
- * overflow scrolls inside the chart rather than being clipped at the page edge
- * — a chart is one of the things SC 1.4.10 allows to scroll sideways.
+ * Below `sm` the chart pages through the year in half-years instead of
+ * scrolling: twelve tap targets cannot share a phone's width (#1206). On
+ * the wider widths the overflow still scrolls inside the chart rather
+ * than being clipped at the page edge — a chart is one of the things
+ * SC 1.4.10 allows to scroll sideways.
  */
 function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
+  // Over every month whichever page is on, so a bar keeps its height when
+  // the phone pager moves it in and out of view (#1206, step 3).
   const episodeMax = seriesMax(monthly.map((m) => m.episodes));
   const filmMax = seriesMax(monthly.map((m) => m.movies));
+
+  const compact = useMediaQuery(COMPACT_QUERY);
+  // `page` counts windows back from the latest, so 0 is always the newest
+  // six months. Counting in whole windows is what keeps the pager from
+  // ever landing mid-window.
+  const [page, setPage] = useState(0);
+  const start = Math.max(0, monthly.length - COMPACT_MONTHS - page * COMPACT_MONTHS);
+  const shown = compact ? monthly.slice(start, start + COMPACT_MONTHS) : monthly;
+  // The window each direction would land on; empty at that end, which is
+  // the disable condition — and, when set, the button's name.
+  const earlier = monthly.slice(Math.max(0, start - COMPACT_MONTHS), start);
+  const later = monthly.slice(start + COMPACT_MONTHS, start + 2 * COMPACT_MONTHS);
+  const earlierLabel =
+    earlier.length > 0 ? `Show ${monthSpanLabel(earlier[0]!.month, earlier.at(-1)!.month, "–")}` : undefined;
+  const laterLabel =
+    later.length > 0 ? `Show ${monthSpanLabel(later[0]!.month, later.at(-1)!.month, "–")}` : undefined;
 
   const band = (value: number, max: number, color: string, heightClass: string) => {
     const bar = seriesBar(value, max);
@@ -642,18 +686,48 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
 
   return (
     <div>
+      {compact && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {/* The window said out loud, and the way either side of it. The
+              buttons clear a 44px touch target: on a phone they are the
+              chart's main controls, so they are not tap-toy-sized. */}
+          <p className="text-xs font-medium" style={{ color: "var(--text-dim)" }} aria-live="polite">
+            {monthSpanLabel(shown[0]!.month, shown.at(-1)!.month, " – ")}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPage(page + 1)}
+              disabled={earlier.length === 0}
+              aria-label={earlierLabel}
+              className="btn-secondary btn-sm min-h-11"
+            >
+              Earlier
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage(page - 1)}
+              disabled={later.length === 0}
+              aria-label={laterLabel}
+              className="btn-secondary btn-sm min-h-11"
+            >
+              Later
+            </button>
+          </div>
+        </div>
+      )}
       <div className="flex">
         {/* The bands' own labels, level with each band (pt-4, then 104px;
-            then the 32px between bands, then 56px), outside the scroll so a
-            phone keeps them while the months slide. Read by sight; each
-            month's link already says both counts in words. */}
+            then the 32px between bands, then 56px), outside the chart so
+            they stay put while the months scroll or page. Read by sight;
+            each month's link already says both counts in words. */}
         <div aria-hidden="true" className="w-14 flex-none pr-1 pt-4">
           <div className="h-[104px]">{scaleLabel("Episodes", episodeMax)}</div>
           <div className="mt-8 h-[56px]">{scaleLabel("Films", filmMax)}</div>
         </div>
-      <div className="-mx-1 min-w-0 flex-1 overflow-x-auto px-1 pb-1">
-        <ol className="flex min-w-[18rem] gap-0.5 sm:gap-1.5" aria-label="Films and episodes watched in each of the last 12 months">
-          {monthly.map((m) => {
+      <div className={compact ? "-mx-1 min-w-0 flex-1 px-1 pb-1" : "-mx-1 min-w-0 flex-1 overflow-x-auto px-1 pb-1"}>
+        <ol className={compact ? "flex gap-0.5" : "flex min-w-[18rem] gap-0.5 sm:gap-1.5"} aria-label="Films and episodes watched in each of the last 12 months">
+          {shown.map((m) => {
             const date = new Date(m.month + "-15");
             const full = date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
             return (

@@ -8,7 +8,7 @@ const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const EVENT_ID = "44444444-4444-4444-8444-444444444444";
 
 const txMock = {
-  watchEvent: { findFirst: vi.fn(), delete: vi.fn() },
+  watchEvent: { findFirst: vi.fn(), delete: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
   seriesProgress: { upsert: vi.fn(), deleteMany: vi.fn() },
 };
 
@@ -460,6 +460,76 @@ describe("watch routes", () => {
       expect(response.statusCode).toBe(400);
       expect(response.json().error).toBe("eventId must be a valid UUID");
       expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("POST /watch/delete", () => {
+    const OTHER_ID = "55555555-5555-4555-8555-555555555555";
+
+    it("rejects ids that are not 1 to 200 UUIDs, before opening a transaction", async () => {
+      const app = await buildApp();
+      const cases: Array<[string, Record<string, unknown>]> = [
+        ["missing", {}],
+        ["empty", { ids: [] }],
+        ["not an array", { ids: EVENT_ID }],
+        ["one bad id", { ids: [EVENT_ID, "we-1"] }],
+        ["too many", { ids: Array.from({ length: 201 }, () => EVENT_ID) }],
+      ];
+      for (const [label, payload] of cases) {
+        const response = await app.inject({ method: "POST", url: "/watch/delete", payload });
+        expect(response.statusCode, label).toBe(400);
+        expect(response.json().error).toBe("ids must be 1 to 200 watch event ids");
+      }
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("deletes this profile's rows in one transaction and says how many went", async () => {
+      txMock.watchEvent.findMany.mockResolvedValue([{ type: "movie", seriesImdbId: null }]);
+      txMock.watchEvent.deleteMany.mockResolvedValue({ count: 1 });
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/watch/delete",
+        payload: { ids: [EVENT_ID, OTHER_ID] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ deleted: 1 });
+      expect(txMock.watchEvent.findMany).toHaveBeenCalledWith({
+        where: { id: { in: [EVENT_ID, OTHER_ID] }, profileId: PROFILE_ID },
+        select: { type: true, seriesImdbId: true },
+      });
+      expect(txMock.watchEvent.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: [EVENT_ID, OTHER_ID] }, profileId: PROFILE_ID },
+      });
+      // Only a film among the rows: no series progress to recompute.
+      expect(txMock.seriesProgress.upsert).not.toHaveBeenCalled();
+      expect(txMock.seriesProgress.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("winds series progress back once per series, not once per row", async () => {
+      txMock.watchEvent.findMany.mockResolvedValue([
+        { type: "episode", seriesImdbId: "tt-series" },
+        { type: "episode", seriesImdbId: "tt-series" },
+        { type: "episode", seriesImdbId: "tt-other" },
+        { type: "movie", seriesImdbId: null },
+      ]);
+      // No episode of either series is left, so both rewinds clear progress
+      // entirely rather than upserting a next-latest episode.
+      txMock.watchEvent.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/watch/delete", payload: { ids: [EVENT_ID] } });
+
+      expect(response.statusCode).toBe(200);
+      // Two rows of the same series share one rewind; the other series has
+      // its own.
+      expect(txMock.seriesProgress.deleteMany).toHaveBeenCalledTimes(2);
+      expect(txMock.seriesProgress.deleteMany).toHaveBeenNthCalledWith(1, {
+        where: { profileId: PROFILE_ID, seriesImdbId: "tt-series" },
+      });
+      expect(txMock.seriesProgress.deleteMany).toHaveBeenNthCalledWith(2, {
+        where: { profileId: PROFILE_ID, seriesImdbId: "tt-other" },
+      });
     });
   });
 

@@ -17,6 +17,7 @@ import {
   readTvValue,
   withField,
   withRankingRules,
+  withRestoredTitle,
   type TvSettingField,
   type TvSettingSectionId,
   type TvSettingsDocument,
@@ -33,6 +34,7 @@ import { useVersionedDocument } from "./useVersionedDocument";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 import { RankingRulesEditor } from "./RankingRulesEditor";
 import { StreamBadgesEditor } from "./StreamBadgesEditor";
+import { HiddenTitlesEditor } from "./HiddenTitlesEditor";
 import { AutoPlayPatternEditor } from "./AutoPlayPatternEditor";
 import { compileAutoPlayPattern } from "@fetch/shared/auto-play-pattern";
 
@@ -458,6 +460,23 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
             </div>
           </section>
         )
+      )}
+
+      {section === "content" && (
+        <section className="space-y-3" aria-labelledby="tv-settings-hidden-titles">
+          <div>
+            <h4 id="tv-settings-hidden-titles" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+              Not interested
+            </h4>
+            <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+              Titles this profile hid with "Not interested" on the TV. Restoring one lets the TV suggest it again.
+            </p>
+          </div>
+          <HiddenTitlesEditor
+            document={document}
+            onRestore={(key) => changeSince(edits, (current) => withRestoredTitle(current, key))}
+          />
+        </section>
       )}
 
       {section === "streams" && (

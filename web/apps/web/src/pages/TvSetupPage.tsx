@@ -1,9 +1,9 @@
-import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronLeft, Monitor, Tv } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronLeft, Monitor, Tv } from "lucide-react";
 import { DotSpinner } from "../components/DotSpinner";
-import { api, type Device } from "../api";
 import { PageFrame, PageHeader } from "../components/PageFrame";
+import { CheckInStatus } from "../components/settings/CheckInStatus";
 import { PairingCodeForm } from "../components/settings/DevicesSettings";
 import { MediaServersSettings } from "../components/settings/MediaServersSettings";
 import { HomeRowsPreview } from "../components/tv/HomeRowsPreview";
@@ -12,7 +12,7 @@ import { TvAddonsSettings } from "../components/tv/TvAddonsSettings";
 import { TvSettingsForm } from "../components/tv/TvSettingsForm";
 import { KICKER, SECTION_TITLE } from "../components/typography";
 import { ProfileContext } from "../hooks/useProfile";
-import { timeAgo } from "../utils/timeAgo";
+import { deviceKind, usePolledDevices } from "../hooks/usePolledDevices";
 
 export type TvSetupStepId = "pair" | "sources" | "metadata" | "experience";
 
@@ -31,91 +31,6 @@ export const TV_SETUP_STEPS: { id: TvSetupStepId; label: string; title: string }
 /** The step a `?step=` names; anything else starts at the beginning. */
 export function setupStepFrom(param: string | null): TvSetupStepId {
   return TV_SETUP_STEPS.find((step) => step.id === param)?.id ?? "pair";
-}
-
-/** How often the Pair step asks whether a device has checked in. */
-export const DEVICE_POLL_MS = 5000;
-
-/**
- * What kind of device it is, from the build it last reported: the desktop app
- * reports `desktop`, the TV app its `full` or `playstore` build. Null until it
- * has reported once.
- */
-export function deviceKind(device: Pick<Device, "flavor">): "tv" | "computer" | null {
-  if (!device.flavor) return null;
-  return device.flavor === "desktop" ? "computer" : "tv";
-}
-
-export type DeviceCheckIn = "waiting" | "seen" | "synced" | "failed";
-
-/** Where a device is in its first minutes: not heard from, heard from, synced, or its sync failed. */
-export function deviceCheckIn(device: Pick<Device, "lastSeenAt" | "lastSyncOk">): DeviceCheckIn {
-  if (device.lastSyncOk === true) return "synced";
-  if (device.lastSyncOk === false) return "failed";
-  return device.lastSeenAt ? "seen" : "waiting";
-}
-
-/** The devices, asked again every few seconds while `active`, so a tick appears when one checks in. */
-function usePolledDevices(active: boolean) {
-  const [devices, setDevices] = useState<Device[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  // Settles into state only while `live()` says the asker still wants it.
-  const load = useCallback((live: () => boolean = () => true) => {
-    return api.getDevices().then(
-      ({ devices: fetched }) => {
-        if (!live()) return;
-        setDevices(fetched);
-        setError(null);
-      },
-      (err: unknown) => {
-        if (live()) setError(err instanceof Error ? err.message : "Couldn't load your devices.");
-      }
-    );
-  }, []);
-
-  useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    const live = () => !cancelled;
-    void load(live);
-    // Modest, and not while the tab is hidden: a TV takes a few seconds to
-    // finish signing in, and nobody is watching for its tick in the background.
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "hidden") void load(live);
-    }, DEVICE_POLL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [active, load]);
-
-  return { devices, error, reload: load };
-}
-
-function CheckInStatus({ device }: { device: Device }) {
-  const state = deviceCheckIn(device);
-  if (state === "synced") {
-    return (
-      <span className="flex items-center gap-1.5 text-xs font-medium text-success">
-        <CheckCircle2 size={14} aria-hidden="true" /> Seen and synced
-        {device.lastSyncAt ? ` ${timeAgo(device.lastSyncAt)}` : ""}
-      </span>
-    );
-  }
-  if (state === "failed") {
-    return (
-      <span className="flex items-center gap-1.5 text-xs text-danger">
-        <AlertCircle size={14} aria-hidden="true" /> Its last sync failed{device.lastSyncError ? `: ${device.lastSyncError}` : ""}
-      </span>
-    );
-  }
-  return (
-    <span className="flex items-center gap-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
-      <DotSpinner size={14} />
-      {state === "seen" && device.lastSeenAt ? `Seen ${timeAgo(device.lastSeenAt)}, syncing…` : "Waiting for it to check in…"}
-    </span>
-  );
 }
 
 const KIND_LABEL = { tv: "TV", computer: "Computer" } as const;

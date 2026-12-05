@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "../hooks/useToast";
 import type { Device } from "../api";
-import { DEVICE_POLL_MS, TvSetupPage, deviceCheckIn, deviceKind, setupStepFrom } from "./TvSetupPage";
+import { DEVICE_POLL_MS, deviceCheckIn, deviceKind } from "../hooks/usePolledDevices";
+import { TvSetupPage, setupStepFrom } from "./TvSetupPage";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();

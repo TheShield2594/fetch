@@ -61,6 +61,8 @@ pnpm build
 
 `apps/api`, `apps/addon` and `apps/web` tests all need `@fetch/shared` built first if you haven't run `pnpm typecheck`/`pnpm build` yet — `pnpm --filter @fetch/shared build` handles that. (`pnpm lint` and `pnpm typecheck` build it themselves, and `pnpm build` and CI reach it in dependency order.)
 
+The three apps' `lint` scripts carry a warning ratchet: `--max-warnings` is the warning count `pnpm lint` shows on `main` today (`apps/api` 47, `apps/web` 140, `apps/addon` 5). They don't have to be fixed to contribute — just don't leave more warnings than the ratchet allows, and when a change removes some, lower the number in that app's `package.json` so the win is kept.
+
 Tests live next to the code they cover as `*.test.ts`/`*.test.tsx`. `apps/api` and `apps/addon` run in a Node environment; `apps/web` runs in jsdom with Testing Library, with shared setup (jest-dom matchers, cleanup, and stubs for the browser APIs jsdom lacks) in `apps/web/src/test/setup.ts`.
 
 ### Integration tests

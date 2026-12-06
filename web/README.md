@@ -678,6 +678,8 @@ A dump is a complete copy of your database — every profile's watch history and
 - `backups/` and `*.sql.gz` are git-ignored, so a `git add -A` from the repo root can't sweep a dump into git history. If you move backups elsewhere within the repo, keep them ignored.
 - Backups you copy off the host (to a NAS, cloud storage, another machine) leave that protection behind — encrypt them, or store them somewhere with equivalent access control.
 
+A step-by-step walkthrough of both scripts — what each does, in which order, what it checks before touching the database, and how to read back how a backup or restore went — is in [docs/backup-restore.md](docs/backup-restore.md).
+
 ### Export / import your data
 
 In addition to full database backups, Settings → Data lets you export your lists, watch history, series progress, and ratings as a single JSON file, and re-import it later (e.g. after a fresh install, or to migrate to a new instance). The API also accepts CSV watch-history imports (columns: `imdbId`, `type`, `watchedAt`, with optional `season`/`episode`) for importing history exported from other tools.

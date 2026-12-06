@@ -117,6 +117,41 @@ describe("metadata routes", () => {
     });
   });
 
+  describe("GET /meta/:type/:imdbId/cast", () => {
+    it("returns the cast and marks the route deprecated with a link to the docs", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/movie/tt1/cast" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ cast: [{ name: "An Actor" }], director: "A Director" });
+      expect(loadCast).toHaveBeenCalledWith("movie", "tt1", expect.anything());
+      expect(res.headers.deprecation).toBe("true");
+      expect(res.headers.link).toBe(
+        '<https://github.com/TheShield2594/fetch/blob/main/web/docs/api.md#deprecated-routes>; rel="deprecation"'
+      );
+    });
+
+    it("answers the deprecation headers on its invalid-type error too", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/episode/tt1/cast" });
+
+      expect(res.statusCode).toBe(400);
+      expect(loadCast).not.toHaveBeenCalled();
+      expect(res.headers.deprecation).toBe("true");
+    });
+
+    it("does not mark the non-deprecated meta route", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/movie/tt1" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers.deprecation).toBeUndefined();
+    });
+  });
+
   describe("GET /meta/series/:imdbId/season/:seasonNumber/episodes", () => {
     it("loads a season's episodes", async () => {
       const app = await buildApp();

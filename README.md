@@ -101,13 +101,20 @@ adb install -r fetch-<version>-universal.apk     # -r keeps your data when updat
 
 After that, Fetch updates itself from this repo's releases (Settings → About).
 
-Google now requires apps installed from outside the Play Store to come from a registered developer
-("developer verification"). So far that's enforced only on phones and tablets, in a few countries,
-going global in 2027; TVs aren't included. If your TV ever refuses to install or update Fetch,
-install it with ADB as above, which Google exempts, or turn on Android's "advanced flow" for
-unverified apps once (developer mode, a restart and a 24-hour wait). Whether Fetch registers, and
-what forks need to do, is in
-[docs/architecture/developer-verification.md](docs/architecture/developer-verification.md).
+As of late 2026, Google requires apps installed from outside the Play Store to come from a
+registered developer ("developer verification"). So far that's enforced only on phones and
+tablets, in a few countries, going global in 2027; TVs aren't included. If your TV ever refuses
+to install or update Fetch, install it with ADB as above, which Google exempts. Or turn on
+Android's "advanced flow" for unverified apps — a one-time setup: developer mode, a restart, a
+24-hour wait. Without it, updates to an unregistered app fail too, including Fetch's in-app
+updater (Settings → About). A fork distributed to other people must change `applicationId` to
+its own package and sign with its own key. Whether Fetch registers, and what that means for
+forks, is in [docs/architecture/developer-verification.md](docs/architecture/developer-verification.md),
+with Google's
+[developer-verification guide](https://developer.android.com/developer-verification/guides), the
+[Android Developers announcement](https://android-developers.googleblog.com/2026/03/android-developer-verification-rolling-out-to-all-developers.html)
+and Cord Cutters News's
+[write-up on the Google TV rules](https://cordcuttersnews.com/google-is-making-it-harder-to-sideload-apps-on-google-tv-android/).
 
 On Fire TV, the Android TV launcher features (the Watch Next row, the Fetch channel on the home
 screen and Fetch results in the system search) use Android TV provider APIs that the Fire OS

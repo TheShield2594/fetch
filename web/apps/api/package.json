@@ -11,7 +11,7 @@
     "start": "prisma migrate deploy && node dist/index.js",
     "build": "prisma generate && tsc -p tsconfig.json",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
-    "lint": "prisma generate && eslint src",
+    "lint": "prisma generate && eslint src --max-warnings 47",
     "test": "prisma generate && vitest run",
     "test:int": "prisma generate && vitest run --config vitest.int.config.ts",
     "prisma:generate": "prisma generate",

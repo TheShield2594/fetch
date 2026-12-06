@@ -1294,6 +1294,21 @@ describe("lists routes", () => {
         expect.anything()
       );
     });
+
+    it("is marked deprecated with a link to the docs", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.listItem.findMany.mockResolvedValue([{ type: "series" }]);
+      prismaMock.listItem.deleteMany.mockResolvedValue({ count: 1 });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}/items/tt1` });
+
+      expect(res.statusCode).toBe(204);
+      expect(res.headers.deprecation).toBe("true");
+      expect(res.headers.link).toBe(
+        '<https://github.com/TheShield2594/fetch/blob/main/web/docs/api.md#deprecated-routes>; rel="deprecation"'
+      );
+    });
   });
 
   describe("DELETE /lists/:listId/items/:type/:imdbId", () => {
@@ -1323,6 +1338,18 @@ describe("lists routes", () => {
       const res = await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}/items/movie/tt1` });
 
       expect(res.statusCode).toBe(404);
+    });
+
+    it("is not marked deprecated", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.listItem.deleteMany.mockResolvedValue({ count: 1 });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}/items/movie/tt1` });
+
+      expect(res.statusCode).toBe(204);
+      expect(res.headers.deprecation).toBeUndefined();
+      expect(res.headers.link).toBeUndefined();
     });
   });
 

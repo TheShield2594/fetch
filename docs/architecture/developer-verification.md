@@ -12,6 +12,7 @@ stale):
 - https://developer.android.com/developer-verification/guides/android-developer-console
 - https://android-developers.googleblog.com/2026/03/android-developer-verification-rolling-out-to-all-developers.html
 - https://android-developers.googleblog.com/2026/03/android-developer-verification.html
+- https://cordcuttersnews.com/google-is-making-it-harder-to-sideload-apps-on-google-tv-android/
 
 ## What Google has said
 
@@ -86,9 +87,7 @@ Pick the paragraph for the path taken.
 > Android devices to come from a registered developer. Fetch is registered, so installing and
 > updating it works as before.
 
-> **Installing from outside the Play Store (path B).** Google now requires apps installed on
-> Android phones and tablets to come from a registered developer, and has said this will widen in
-> 2027. TVs aren't included so far. Fetch isn't registered. If your TV starts refusing to install
-> or update Fetch, install it with ADB as the README describes, which Google exempts, or turn on
-> Android's "advanced flow" for unverified apps once (it involves developer mode, a restart and a
-> 24-hour wait).
+> **Installing from outside the Play Store (path B).** This paragraph is maintained as its own
+> file, [release-notes/sideloading.md](../release-notes/sideloading.md), which the release notes
+> include verbatim. Edit it there, not here, so the README, the design note and the release
+> notes can't drift apart.

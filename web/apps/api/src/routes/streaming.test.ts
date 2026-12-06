@@ -197,6 +197,28 @@ describe("streaming routes", () => {
         expect.arrayContaining([expect.objectContaining({ key: "crunchyroll", name: "Crunchyroll" })])
       );
     });
+
+    it("marks the route deprecated with a link to the docs", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/streaming/providers" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers.deprecation).toBe("true");
+      expect(res.headers.link).toBe(
+        '<https://github.com/TheShield2594/fetch/blob/main/web/docs/api.md#deprecated-routes>; rel="deprecation"'
+      );
+    });
+
+    it("does not mark /streaming itself deprecated", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/streaming?provider=netflix&type=movie" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers.deprecation).toBeUndefined();
+      expect(res.headers.link).toBeUndefined();
+    });
   });
 
   describe("GET /anime", () => {

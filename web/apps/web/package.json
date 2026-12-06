@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0 --port 7002",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "lint": "eslint src",
+    "lint": "eslint src --max-warnings 140",
     "test": "vitest run",
     "preview": "vite preview --host 0.0.0.0 --port 7002"
   },

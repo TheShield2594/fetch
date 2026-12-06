@@ -509,6 +509,8 @@ Restore from a backup and retry, rather than editing the schema by hand:
 
 Take a backup before every update — `./scripts/backup.sh`. See
 [Updating safely](../README.md#updating-safely--if-a-migration-fails).
+What to check before, during and after a restore lives in
+[backup-restore.md](backup-restore.md).
 
 ### Images are on mismatched versions
 

@@ -4,6 +4,7 @@ import { requireAdmin } from "../lib/request-auth.js";
 import { prisma } from "../lib/prisma.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
+import { markDeprecated } from "../lib/deprecation.js";
 import { upsertMetadata, syncMetadata, METADATA_FRESHNESS_MS } from "../lib/metadata.js";
 import { getOmdbApiKey, fetchOmdbRatings, upsertOmdbRatings } from "../lib/omdb.js";
 import { getMetadataType } from "../lib/types.js";
@@ -55,6 +56,10 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
   app.get<{ Params: { type: string; imdbId: string } }>(
     "/meta/:type/:imdbId/cast",
     async (request, reply) => {
+      // The detail panel's bundle route returns the cast with everything else it
+      // needs, so nothing in this repository calls this route any more; api.md
+      // still documents it, so it answers with deprecation headers (lib/deprecation.ts).
+      markDeprecated(reply);
       const type = getMetadataType(request.params.type);
       if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
 

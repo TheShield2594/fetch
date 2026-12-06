@@ -2,6 +2,7 @@ import { STREAMING_PROVIDERS } from "../tmdb.js";
 import type { FastifyPluginAsync } from "fastify";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
+import { markDeprecated } from "../lib/deprecation.js";
 import { getRegionSetting } from "../lib/settings.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
 import { upsertMetadata } from "../lib/metadata.js";
@@ -73,9 +74,14 @@ const streamingRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.get("/streaming/providers", async () => ({
-    providers: Object.entries(STREAMING_PROVIDERS).map(([key, val]) => ({ key, ...val })),
-  }));
+  // No caller in this repository any more, but api.md documents it for third-party
+  // scripts, so the route stays and answers with deprecation headers (lib/deprecation.ts).
+  app.get("/streaming/providers", async (_request, reply) => {
+    markDeprecated(reply);
+    return {
+      providers: Object.entries(STREAMING_PROVIDERS).map(([key, val]) => ({ key, ...val })),
+    };
+  });
 
   app.get<{ Querystring: { type?: string } }>("/anime", async (request, reply) => {
     const rawType = request.query.type ?? "series";

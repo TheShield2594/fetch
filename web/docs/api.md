@@ -275,7 +275,7 @@ row genuinely is not found. Another account's profile is a `404` the same way.
 | `GET` | `/search?q=&type=` | `type` is `movie`, `series` or `all` (default). `query` works as an alias for `q`. Max 20 results, best title match first, each flagged with `inWatchlist` / `inCollection` / `lists`. `q` also takes an IMDb id (`tt0110912`) or a themoviedb.org link, which resolve to that one title. A query matching no title is retried as a person, and answers with what they are known for. |
 | `GET` | `/meta/:type/:imdbId` | Full metadata for one title. |
 | `GET` | `/meta/:type/:imdbId/bundle` | Everything the detail panel needs — meta, cast, providers, recommendations, seasons, dropped state — in one round trip. Optional sections degrade to empty rather than failing the response. |
-| `GET` | `/meta/:type/:imdbId/cast` | Cast and director. |
+| `GET` | `/meta/:type/:imdbId/cast` | **Deprecated**: the cast and director are in the title detail response, `GET /meta/:type/:imdbId/bundle`. |
 | `GET` | `/meta/:type/:imdbId/providers` | Where to stream it, for the configured region. |
 | `GET` | `/meta/series/:imdbId/seasons` | Season list. |
 | `GET` | `/meta/series/:imdbId/season/:seasonNumber/episodes` | Episodes for one season, each `{ episodeNumber, name, airDate, still, runtime, overview }`; `seasonNumber` must be a positive integer. Fetched on demand as a season is expanded. |
@@ -289,8 +289,8 @@ row genuinely is not found. Another account's profile is a `404` the same way.
 | --- | --- | --- |
 | `GET` | `/trending?type=&window=` | `window` is `day` or `week` (default). |
 | `GET` | `/popular?type=` | |
-| `GET` | `/streaming?provider=&type=&region=` | Provider key from `/streaming/providers`. `region` falls back to the stored setting. |
-| `GET` | `/streaming/providers` | The nine supported providers and their TMDB ids. |
+| `GET` | `/streaming?provider=&type=&region=` | Provider key, one of the nine listed under [Deprecated routes](#deprecated-routes). `region` falls back to the stored setting. |
+| `GET` | `/streaming/providers` | **Deprecated**, no replacement: the nine supported provider keys, with their TMDB ids, are listed under [Deprecated routes](#deprecated-routes). |
 | `GET` | `/anime?type=` | Anime discovery, `series` by default. |
 | `GET` | `/recommendations?imdbId=&type=` | Similar titles to one title. |
 | `GET` | `/recommendations/personal?type=&limit=` | Seeded from your recent watches. Uses the AI provider when one is configured, TMDB otherwise. `limit` caps at 40. |
@@ -458,7 +458,7 @@ Trakt.
 | `GET` | `/lists/:listId/items` | Items with metadata joined, in the list's `sortMode`; anything still missing metadata falls back to the title captured when it was added, and a backfill is queued. Each sort ends in the arranged order and then the row's key, so `?limit=` and `?cursor=` page it with nothing repeated or skipped. |
 | `POST` | `/lists/:listId/items` | `{ type, imdbId, title? }`. `409` if already present. |
 | `DELETE` | `/lists/:listId/items/:type/:imdbId` | |
-| `DELETE` | `/lists/:listId/items/:imdbId?type=` | Infers the type when only one item matches; `400` asking for `?type=` when a movie and a series share the id. |
+| `DELETE` | `/lists/:listId/items/:imdbId?type=` | **Deprecated**: use `DELETE /lists/:listId/items/:type/:imdbId`. Infers the type when only one item matches; `400` asking for `?type=` when a movie and a series share the id. |
 | `GET` | `/items/:imdbId/lists?type=` | Which of your lists hold this title. |
 
 ### Tags
@@ -932,3 +932,18 @@ Set `WEBHOOK_ALLOWED_IPS` to also restrict `WEBHOOK_SECRET` by source address;
 it doesn't apply to account keys. See the
 [webhook secret placement](../README.md#webhook-secret-placement) section of the
 README for which field each server can actually send.
+
+## Deprecated routes
+
+These routes still work, but they answer with a `Deprecation: true` header (and a `Link`
+to this section), and they will be removed in a future major version of the API. Nothing
+in this repository calls them any more; the replacement, where there is one, is listed
+with the route.
+
+- `GET /meta/:type/:imdbId/cast` — the cast and director are part of the title detail
+  response, `GET /meta/:type/:imdbId/bundle`.
+- `GET /streaming/providers` — no replacement. The nine provider keys, with their TMDB
+  ids: `netflix` (8), `amazon` (9), `disney` (337), `apple` (350), `hulu` (15), `max`
+  (1899), `paramount` (531), `peacock` (386), `crunchyroll` (283).
+- `DELETE /lists/:listId/items/:imdbId?type=` — use
+  `DELETE /lists/:listId/items/:type/:imdbId`, which says the type instead of inferring it.

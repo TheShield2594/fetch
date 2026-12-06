@@ -4,6 +4,7 @@ import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { backfillMissingMetadata, rememberClientMetadata, syncMetadata } from "../lib/metadata.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
+import { markDeprecated } from "../lib/deprecation.js";
 import { pushTraktWatchlistChange } from "../lib/trakt-client.js";
 import { pushWatchlistAddToTrackers } from "../lib/trackers.js";
 import { resolveProfile } from "../lib/profile.js";
@@ -889,6 +890,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   app.delete<{ Params: { listId: string; imdbId: string }; Querystring: { type?: string } }>(
     "/lists/:listId/items/:imdbId",
     async (request, reply) => {
+      // The typed route above says the type instead of inferring it, and nothing in
+      // this repository calls this untyped form any more; api.md still documents it,
+      // so it answers with deprecation headers (lib/deprecation.ts).
+      markDeprecated(reply);
       if (!UUID_V4_PATTERN.test(request.params.listId)) {
         return reply.code(400).send({ error: "listId must be a valid UUID" });
       }

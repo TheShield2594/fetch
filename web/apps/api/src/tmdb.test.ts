@@ -482,7 +482,7 @@ describe("TmdbClient.browse", () => {
     expect(page.nextPage).toBeNull();
   });
 
-  it("starts an unfiltered query on the ranked search and offers TMDB's page two next", async () => {
+  it("starts an unfiltered query on the ranked search, and offers nothing more when that search read TMDB's only page", async () => {
     const fetchMock = vi.fn(async (input: URL) => {
       if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
       return json({ total_pages: 1, results: [{ id: 9, title: "Dune", release_date: "2021-09-15" }] });
@@ -493,7 +493,30 @@ describe("TmdbClient.browse", () => {
     const page = await TmdbClient.fromKey("key").browse(MetadataType.movie, { query: "dune" });
 
     expect(page.results.map((r) => r.name)).toEqual(["Dune"]);
-    expect(page.nextPage).toBe(2);
+    expect(page.nextPage).toBeNull();
+  });
+
+  it("offers the page after the ones the ranked search read (#1123)", async () => {
+    // The ranked search reads TMDB's pages itself, up to SEARCH_MAX_PAGES: page
+    // two of the answer would be one it has already been through.
+    const titles = ["Night", "Nightfall", "Nightlife"];
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      const asked = Number(input.searchParams.get("page") ?? "1");
+      return json({ total_pages: 5, results: [{ id: asked, title: titles[asked - 1], release_date: "2021-01-01" }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const page = await TmdbClient.fromKey("key").browse(MetadataType.movie, { query: "night" });
+
+    expect(
+      listCalls(fetchMock)
+        .filter((url) => url.pathname === "/3/search/movie")
+        .map((url) => url.searchParams.get("page"))
+    ).toEqual(["1", "2", "3"]);
+    expect(page.results.map((r) => r.name)).toEqual(["Night", "Nightfall", "Nightlife"]);
+    expect(page.nextPage).toBe(4);
   });
 });
 

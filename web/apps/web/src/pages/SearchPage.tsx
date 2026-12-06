@@ -69,10 +69,10 @@ const interleave = (a: SearchResult[], b: SearchResult[]): SearchResult[] => {
 };
 
 /**
- * The order the loaded results are shown in. Relevance is the order they
- * arrived in; anything else is applied over everything loaded so far, so a
- * page appended by "Show more" lands in place rather than in a second sorted
- * run under the first.
+ * The order a batch of loaded results is shown in. Relevance is the order they
+ * arrived in; anything else is applied over what it is given — the whole list
+ * when the sort control itself changed, the newly arrived batch when "Show
+ * more" appended one below rows already read (#1123).
  */
 function sortResults(results: SearchResult[], sort: SortOption): SearchResult[] {
   switch (sort) {
@@ -116,6 +116,12 @@ export function SearchPage() {
   const active = query !== "" || hasActiveFilters;
 
   const [results, setResults] = useState<SearchResult[] | null>(null);
+  // The order the loaded results are shown in (#1123). With a text query and a
+  // sort TMDB cannot apply, each new batch is sorted on its own and lands
+  // below the rows already read — "Show more" must not reshuffle what is on
+  // screen. Null the rest of the time: the whole-list sort below (`shown`)
+  // covers those, and a change of the sort control re-sorts what is loaded.
+  const [rows, setRows] = useState<SearchResult[] | null>(null);
   const [nextPages, setNextPages] = useState<Partial<Record<MediaKey, number | null>>>({});
   const [needsTmdb, setNeedsTmdb] = useState(false);
   // Held as state rather than left to the toast: the toast fades, and the page
@@ -126,9 +132,42 @@ export function SearchPage() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [lists, setLists] = useState<CatalogList[]>([]);
   const [trending, setTrending] = useState<SearchResult[] | null>(null);
+  // #1124: the trending row has an explicit state. Loading shows the heading
+  // with the grid's own skeleton, both calls failing shows a Retry, and one
+  // call failing alone still shows the other type's results.
+  const [trendingStatus, setTrendingStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [recent, setRecent] = useState<string[]>(() => loadRecentSearches());
   const { showToast } = useToast();
   const [filtersOpen, setFiltersOpen] = useState(hasActiveFilters);
+  // (#1124) Years are committed whole: a half-typed year is not yet a
+  // question for TMDB. The drafts hold what the inputs show and commit empty
+  // or once the fourth digit makes a year in 1900-2100 — on blur as well.
+  const [yearMinDraft, setYearMinDraft] = useState(filters.yearMin);
+  const [yearMaxDraft, setYearMaxDraft] = useState(filters.yearMax);
+  // The filters can change from elsewhere — a decade chip, Clear — and the
+  // drafts must show what was committed, not what was last typed. Adjusting
+  // during render (rather than in an effect) keeps the input in step without a
+  // cascading second render.
+  const committedYears = `${filters.yearMin}|${filters.yearMax}`;
+  const [draftYears, setDraftYears] = useState(committedYears);
+  if (draftYears !== committedYears) {
+    setDraftYears(committedYears);
+    setYearMinDraft(filters.yearMin);
+    setYearMaxDraft(filters.yearMax);
+  }
+  /** Commits a year draft: only empty or a 1900-2100 year, and never a From after To. */
+  const commitYear = (field: "yearMin" | "yearMax", draft: string) => {
+    const year = /^\d{4}$/.test(draft) ? Number(draft) : null;
+    if (draft !== "" && (year === null || year < 1900 || year > 2100)) return;
+    const min = field === "yearMin" ? draft : filters.yearMin;
+    const max = field === "yearMax" ? draft : filters.yearMax;
+    if (min !== "" && max !== "" && Number(min) > Number(max)) return;
+    setFilters(field === "yearMin" ? { yearMin: draft } : { yearMax: draft });
+  };
+  // An invalid pair is refused rather than silently clamped, and said so
+  // under the Year field (#1124).
+  const yearsReversed =
+    /^\d{4}$/.test(yearMinDraft) && /^\d{4}$/.test(yearMaxDraft) && Number(yearMinDraft) > Number(yearMaxDraft);
   const advancedFiltersId = useId();
   const sortId = useId();
   const { openTitle } = useTitlePanel();
@@ -192,20 +231,37 @@ export function SearchPage() {
   const membership = useListMembership(showToast);
   const watchlistList = useMemo(() => lists.find((l) => l.kind === "watchlist") ?? null, [lists]);
 
-  // Trending, for the browse state. Asked once, the first time the page has
-  // nothing else to show, and best-effort: a failure leaves the genres and
-  // decades, which are useful on their own.
+  // Trending, for the browse state: asked once, the first time the page has
+  // nothing else to show. Best-effort — one type failing alone still shows
+  // the other, and only both failing leaves a Retry behind (#1124). A Retry
+  // re-asks from scratch.
   const trendingAsked = useRef(false);
-  useEffect(() => {
-    if (active || trendingAsked.current) return;
+  // The setters are stable, so the callback still changes identity never —
+  // they are listed only because the compiler infers them.
+  const askTrending = useCallback(() => {
     trendingAsked.current = true;
+    setTrendingStatus("loading");
     void Promise.all([
-      api.getTrending("movie").catch(() => ({ metas: [] as TrendingMeta[] })),
-      api.getTrending("series").catch(() => ({ metas: [] as TrendingMeta[] })),
+      api
+        .getTrending("movie")
+        .then(
+          (res) => ({ metas: res.metas, failed: false }),
+          () => ({ metas: [] as TrendingMeta[], failed: true })
+        ),
+      api
+        .getTrending("series")
+        .then(
+          (res) => ({ metas: res.metas, failed: false }),
+          () => ({ metas: [] as TrendingMeta[], failed: true })
+        ),
       // Trending rows carry no membership, and without it a title already on
       // the watchlist offers "Add" and no list mark. Best-effort, like the rest.
       api.getAllListItems().catch(() => ({ items: [] as ListItem[] })),
     ]).then(([movies, series, rows]) => {
+      if (movies.failed && series.failed) {
+        setTrendingStatus("failed");
+        return;
+      }
       const memberOf = new Map<string, string[]>();
       for (const row of rows.items) {
         const key = `${row.type}:${row.imdbId}`;
@@ -218,8 +274,13 @@ export function SearchPage() {
       setTrending(
         interleave(movies.metas.map(trendingToResult), series.metas.map(trendingToResult)).slice(0, 21).map(withLists)
       );
+      setTrendingStatus("ready");
     });
-  }, [active]);
+  }, [setTrending, setTrendingStatus]);
+  useEffect(() => {
+    if (active || trendingAsked.current) return;
+    askTrending();
+  }, [active, askTrending]);
 
   const listMap = useMemo(() => {
     const map = new Map<string, CatalogList>();
@@ -278,6 +339,16 @@ export function SearchPage() {
         const merged = query ? mergeByRelevance(movies, series, query) : interleave(movies, series);
 
         setResults((prev) => dedupe(more && prev ? [...prev, ...merged] : merged));
+        // (#1123) A text query sorted by anything but relevance: the batch is
+        // sorted on its own and appended below the rows already shown, not
+        // re-sorted under them. Anything else is shown in arrival order or
+        // sorted whole by `shown`.
+        if (query && filters.sort !== "relevance") {
+          const batch = sortResults(merged, filters.sort);
+          setRows((prev) => dedupe(more && prev ? [...prev, ...batch] : batch));
+        } else {
+          setRows(null);
+        }
         setNextPages((prev) => {
           const next = more ? { ...prev } : {};
           for (const [type, res] of answered) next[type] = res.nextPage;
@@ -294,6 +365,7 @@ export function SearchPage() {
           return;
         }
         setResults([]);
+        setRows(null);
         setNextPages({});
         setNeedsTmdb(/tmdb/i.test(message));
         // Reported in the page body, where the results would have been — a
@@ -320,6 +392,7 @@ export function SearchPage() {
       abortRef.current?.abort();
       loadedKeyRef.current = null;
       setResults(null);
+      setRows(null);
       setNextPages({});
       setSearchError(null);
       setNeedsTmdb(false);
@@ -345,6 +418,7 @@ export function SearchPage() {
       return { ...r, lists: member ? [...r.lists, listId] : r.lists.filter((id) => id !== listId) };
     };
     setResults((prev) => prev?.map(update) ?? null);
+    setRows((prev) => prev?.map(update) ?? null);
     setTrending((prev) => prev?.map(update) ?? null);
     setLists((prev) =>
       prev.map((l) => (l.id === listId ? { ...l, itemCount: Math.max(0, l.itemCount + (member ? 1 : -1)) } : l))
@@ -369,6 +443,7 @@ export function SearchPage() {
           const update = (r: SearchResult) =>
             r.imdbId === title.imdbId && r.type === title.type ? { ...r, lists: ids } : r;
           setResults((prev) => prev?.map(update) ?? null);
+          setRows((prev) => prev?.map(update) ?? null);
           setTrending((prev) => prev?.map(update) ?? null);
         })
         .catch(() => { /* best-effort: the card keeps what it had */ });
@@ -387,7 +462,9 @@ export function SearchPage() {
     { value: "series", label: "Shows" },
   ];
 
-  const shown = useMemo(() => (results ? sortResults(results, filters.sort) : null), [results, filters.sort]);
+  // `rows` holds the order a sorted text query is already shown in (#1123);
+  // without it the whole loaded list is sorted here, as before.
+  const shown = useMemo(() => rows ?? (results ? sortResults(results, filters.sort) : null), [rows, results, filters.sort]);
   const hasMore = Object.values(nextPages).some((page) => typeof page === "number");
   const hasSearched = active && results !== null;
   const noResults = hasSearched && (shown?.length ?? 0) === 0;
@@ -548,8 +625,14 @@ export function SearchPage() {
                   aria-label="Earliest year"
                   min="1900"
                   max="2100"
-                  value={filters.yearMin}
-                  onChange={(e) => setFilters({ yearMin: e.target.value })}
+                  value={yearMinDraft}
+                  onChange={(e) => {
+                    // (#1124) commits empty or once four digits make a year;
+                    // half a year never reaches TMDB.
+                    setYearMinDraft(e.target.value);
+                    commitYear("yearMin", e.target.value);
+                  }}
+                  onBlur={() => commitYear("yearMin", yearMinDraft)}
                   className="w-full min-w-0 rounded-full px-1.5 py-2 text-center text-sm placeholder:text-[var(--text-mute)] field-control"
                   style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
                 />
@@ -559,12 +642,20 @@ export function SearchPage() {
                   aria-label="Latest year"
                   min="1900"
                   max="2100"
-                  value={filters.yearMax}
-                  onChange={(e) => setFilters({ yearMax: e.target.value })}
+                  value={yearMaxDraft}
+                  onChange={(e) => {
+                    setYearMaxDraft(e.target.value);
+                    commitYear("yearMax", e.target.value);
+                  }}
+                  onBlur={() => commitYear("yearMax", yearMaxDraft)}
                   className="w-full min-w-0 rounded-full px-1.5 py-2 text-center text-sm placeholder:text-[var(--text-mute)] field-control"
                   style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
                 />
               </div>
+              {yearsReversed && (
+                // (#1124) refused rather than silently clamped, and said so.
+                <p role="alert" className="text-sm text-danger">From must not be after To.</p>
+              )}
             </div>
 
             <FilterSelect
@@ -611,6 +702,8 @@ export function SearchPage() {
             setFiltersOpen(true);
           }}
           trending={trending}
+          trendingStatus={trendingStatus}
+          onRetryTrending={askTrending}
           renderCard={renderCard}
         />
       )}
@@ -674,7 +767,15 @@ export function SearchPage() {
                   <SelectField
                     id={sortId}
                     value={filters.sort}
-                    onChange={(e) => setFilters({ sort: e.target.value as SortOption })}
+                    onChange={(e) => {
+                      const sort = e.target.value as SortOption;
+                      setFilters({ sort });
+                      // (#1123) A change of the sort itself is a fresh
+                      // ordering the user asked for: re-sort what is already
+                      // on screen. Relevance is the arrival order, which
+                      // `shown` keeps on its own.
+                      setRows((prev) => (prev && sort !== "relevance" ? sortResults(prev, sort) : null));
+                    }}
                     className="rounded-full py-1.5 pl-3 pr-8 text-sm"
                     style={{ color: "var(--text-dim)" }}
                   >
@@ -686,6 +787,13 @@ export function SearchPage() {
                   </SelectField>
                 </div>
               </div>
+              {query && filters.sort !== "relevance" && (
+                // (#1123) TMDB cannot sort a text search, so the sort covers
+                // what has loaded, not everything TMDB could return.
+                <p className="meta-row" style={{ color: "var(--text-mute)" }}>
+                  Sorted within the results loaded so far.
+                </p>
+              )}
               <PosterGrid density="results" className="content-in">{shown.map(renderCard)}</PosterGrid>
               {hasMore && (
                 <div className="flex justify-center pt-2">
@@ -723,6 +831,8 @@ function SearchBrowse({
   onPickGenre,
   onPickDecade,
   trending,
+  trendingStatus,
+  onRetryTrending,
   renderCard,
 }: {
   recent: string[];
@@ -732,6 +842,8 @@ function SearchBrowse({
   onPickGenre: (genre: string) => void;
   onPickDecade: (start: number) => void;
   trending: SearchResult[] | null;
+  trendingStatus: "loading" | "ready" | "failed";
+  onRetryTrending: () => void;
   renderCard: (result: SearchResult, index: number) => React.ReactNode;
 }) {
   const chip =
@@ -807,7 +919,40 @@ function SearchBrowse({
         </ul>
       </section>
 
-      {trending !== null && trending.length > 0 && (
+      {trendingStatus === "loading" && (
+        // (#1124) the section says what is coming rather than appearing with
+        // a jump; the skeleton is the grid's own, so the row lands in place.
+        <section aria-labelledby="search-trending">
+          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+            Trending this week
+          </h2>
+          <div aria-hidden="true" data-testid="trending-skeleton">
+            <PosterGrid density="results">
+              {Array.from({ length: 14 }).map((_, i) => (
+                <PosterCardSkeleton key={i} />
+              ))}
+            </PosterGrid>
+          </div>
+        </section>
+      )}
+      {trendingStatus === "failed" && (
+        // (#1124) both trending calls failed. The genres and decades still
+        // work, so the section offers the one thing it can: asking again.
+        <section aria-labelledby="search-trending">
+          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+            Trending this week
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="meta-row" style={{ color: "var(--text-mute)" }}>
+              Trending could not be loaded.
+            </p>
+            <button type="button" onClick={onRetryTrending} className="btn-secondary btn-sm">
+              Retry
+            </button>
+          </div>
+        </section>
+      )}
+      {trendingStatus === "ready" && trending !== null && trending.length > 0 && (
         <section aria-labelledby="search-trending">
           <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
             Trending this week

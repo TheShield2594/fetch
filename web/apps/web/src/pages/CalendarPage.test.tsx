@@ -522,6 +522,23 @@ describe("CalendarPage on a phone", () => {
   });
 });
 
+describe("CalendarPage subscribe link (#1128)", () => {
+  it("links to the Calendar feed setting from the agenda header", async () => {
+    renderPage();
+
+    const subscribe = await screen.findByRole("link", { name: "Subscribe" });
+    expect(subscribe).toHaveAttribute("href", "/settings?section=calendar-feed");
+  });
+
+  it("links to the Calendar feed setting from the month header too", async () => {
+    const user = userEvent.setup();
+    await renderMonthView(user);
+
+    const subscribe = screen.getByRole("link", { name: "Subscribe" });
+    expect(subscribe).toHaveAttribute("href", "/settings?section=calendar-feed");
+  });
+});
+
 describe("CalendarPage week start (#1127)", () => {
   it("lays the month out from Monday when the reader chose Monday", async () => {
     setWeekStartOverride("monday");

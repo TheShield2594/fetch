@@ -2,7 +2,7 @@ import { userMessage } from "../utils/userMessage";
 import { DotNumber } from "../components/DotNumber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarPlus, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { api, type CalendarEntry, type SearchResult } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { Poster } from "../components/Poster";
@@ -601,7 +601,19 @@ export function CalendarPage() {
     <PageFrame className="space-y-6">
       <PageHeader
         title="Calendar"
-        actions={<SegmentedControl label="Calendar view" options={VIEW_OPTIONS} value={view} onChange={setView} className="w-44" />}
+        actions={
+          <>
+            {/* The view control is the page's own tool; the Subscribe link is
+                the way to the iCal feed from the calendar itself, which used
+                to require knowing it lived in Settings (#1128). The feed's
+                address is per-profile, so the link goes to its settings
+                section rather than copying the address here. */}
+            <SegmentedControl label="Calendar view" options={VIEW_OPTIONS} value={view} onChange={setView} className="w-44" />
+            <Link to="/settings?section=calendar-feed" className="btn-secondary btn-sm">
+              <CalendarPlus size={14} /> Subscribe
+            </Link>
+          </>
+        }
       />
 
       {/* A failure over entries still on screen (the cache, or a month that

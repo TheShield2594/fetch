@@ -117,3 +117,10 @@ A fork distributed to other people should use its own package: change `applicati
 `app/build.gradle.kts`. A build signed with another key can't update an official install anyway,
 and under Android developer verification it can't register `com.fetch.tv` once the official key
 holds it. See [architecture/developer-verification.md](architecture/developer-verification.md).
+
+## Release notes
+
+The release notes include the sideloading paragraph from
+[release-notes/sideloading.md](release-notes/sideloading.md), appended by the "Write the release
+notes" step in `.github/workflows/release.yml`. If the registration decision in #661 changes,
+that file is the one to edit.

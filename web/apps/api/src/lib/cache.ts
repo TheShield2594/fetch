@@ -62,7 +62,16 @@ export const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
 // or the language setting that caused it has been fixed.
 export const SEARCH_MISS_CACHE_TTL_MS = 30 * 1000;
 
-export const searchCache = new LRUCache<string, MetadataPayload[]>({
+// A search answer, with how deep into TMDB's pages it read (#1123): the
+// ranked search pages internally, so the next page to offer is the one after
+// the last one read, not page two, which it has already been through.
+export type SearchOutcome = {
+  results: MetadataPayload[];
+  lastPage: number;
+  totalPages: number;
+};
+
+export const searchCache = new LRUCache<string, SearchOutcome>({
   max: 300,
   ttl: SEARCH_CACHE_TTL_MS,
 });
@@ -70,7 +79,7 @@ export const searchCache = new LRUCache<string, MetadataPayload[]>({
 // Identical searches in flight together share one, rather than each starting
 // its own fan-out: a debounced search box that has already aborted its previous
 // request in the browser has not stopped the work it started here.
-export const searchLookups = new Map<string, Promise<MetadataPayload[]>>();
+export const searchLookups = new Map<string, Promise<SearchOutcome>>();
 
 // Every profile-scoped request resolves its profile before doing anything else, so
 // one dashboard load — around a dozen requests fired in parallel — pays a dozen

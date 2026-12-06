@@ -69,10 +69,10 @@ const interleave = (a: SearchResult[], b: SearchResult[]): SearchResult[] => {
 };
 
 /**
- * The order the loaded results are shown in. Relevance is the order they
- * arrived in; anything else is applied over everything loaded so far, so a
- * page appended by "Show more" lands in place rather than in a second sorted
- * run under the first.
+ * The order a batch of loaded results is shown in. Relevance is the order they
+ * arrived in; anything else is applied over what it is given — the whole list
+ * when the sort control itself changed, the newly arrived batch when "Show
+ * more" appended one below rows already read (#1123).
  */
 function sortResults(results: SearchResult[], sort: SortOption): SearchResult[] {
   switch (sort) {
@@ -116,6 +116,12 @@ export function SearchPage() {
   const active = query !== "" || hasActiveFilters;
 
   const [results, setResults] = useState<SearchResult[] | null>(null);
+  // The order the loaded results are shown in (#1123). With a text query and a
+  // sort TMDB cannot apply, each new batch is sorted on its own and lands
+  // below the rows already read — "Show more" must not reshuffle what is on
+  // screen. Null the rest of the time: the whole-list sort below (`shown`)
+  // covers those, and a change of the sort control re-sorts what is loaded.
+  const [rows, setRows] = useState<SearchResult[] | null>(null);
   const [nextPages, setNextPages] = useState<Partial<Record<MediaKey, number | null>>>({});
   const [needsTmdb, setNeedsTmdb] = useState(false);
   // Held as state rather than left to the toast: the toast fades, and the page
@@ -278,6 +284,16 @@ export function SearchPage() {
         const merged = query ? mergeByRelevance(movies, series, query) : interleave(movies, series);
 
         setResults((prev) => dedupe(more && prev ? [...prev, ...merged] : merged));
+        // (#1123) A text query sorted by anything but relevance: the batch is
+        // sorted on its own and appended below the rows already shown, not
+        // re-sorted under them. Anything else is shown in arrival order or
+        // sorted whole by `shown`.
+        if (query && filters.sort !== "relevance") {
+          const batch = sortResults(merged, filters.sort);
+          setRows((prev) => dedupe(more && prev ? [...prev, ...batch] : batch));
+        } else {
+          setRows(null);
+        }
         setNextPages((prev) => {
           const next = more ? { ...prev } : {};
           for (const [type, res] of answered) next[type] = res.nextPage;
@@ -294,6 +310,7 @@ export function SearchPage() {
           return;
         }
         setResults([]);
+        setRows(null);
         setNextPages({});
         setNeedsTmdb(/tmdb/i.test(message));
         // Reported in the page body, where the results would have been — a
@@ -320,6 +337,7 @@ export function SearchPage() {
       abortRef.current?.abort();
       loadedKeyRef.current = null;
       setResults(null);
+      setRows(null);
       setNextPages({});
       setSearchError(null);
       setNeedsTmdb(false);
@@ -345,6 +363,7 @@ export function SearchPage() {
       return { ...r, lists: member ? [...r.lists, listId] : r.lists.filter((id) => id !== listId) };
     };
     setResults((prev) => prev?.map(update) ?? null);
+    setRows((prev) => prev?.map(update) ?? null);
     setTrending((prev) => prev?.map(update) ?? null);
     setLists((prev) =>
       prev.map((l) => (l.id === listId ? { ...l, itemCount: Math.max(0, l.itemCount + (member ? 1 : -1)) } : l))
@@ -369,6 +388,7 @@ export function SearchPage() {
           const update = (r: SearchResult) =>
             r.imdbId === title.imdbId && r.type === title.type ? { ...r, lists: ids } : r;
           setResults((prev) => prev?.map(update) ?? null);
+          setRows((prev) => prev?.map(update) ?? null);
           setTrending((prev) => prev?.map(update) ?? null);
         })
         .catch(() => { /* best-effort: the card keeps what it had */ });
@@ -387,7 +407,9 @@ export function SearchPage() {
     { value: "series", label: "Shows" },
   ];
 
-  const shown = useMemo(() => (results ? sortResults(results, filters.sort) : null), [results, filters.sort]);
+  // `rows` holds the order a sorted text query is already shown in (#1123);
+  // without it the whole loaded list is sorted here, as before.
+  const shown = useMemo(() => rows ?? (results ? sortResults(results, filters.sort) : null), [rows, results, filters.sort]);
   const hasMore = Object.values(nextPages).some((page) => typeof page === "number");
   const hasSearched = active && results !== null;
   const noResults = hasSearched && (shown?.length ?? 0) === 0;
@@ -674,7 +696,15 @@ export function SearchPage() {
                   <SelectField
                     id={sortId}
                     value={filters.sort}
-                    onChange={(e) => setFilters({ sort: e.target.value as SortOption })}
+                    onChange={(e) => {
+                      const sort = e.target.value as SortOption;
+                      setFilters({ sort });
+                      // (#1123) A change of the sort itself is a fresh
+                      // ordering the user asked for: re-sort what is already
+                      // on screen. Relevance is the arrival order, which
+                      // `shown` keeps on its own.
+                      setRows((prev) => (prev && sort !== "relevance" ? sortResults(prev, sort) : null));
+                    }}
                     className="rounded-full py-1.5 pl-3 pr-8 text-sm"
                     style={{ color: "var(--text-dim)" }}
                   >
@@ -686,6 +716,13 @@ export function SearchPage() {
                   </SelectField>
                 </div>
               </div>
+              {query && filters.sort !== "relevance" && (
+                // (#1123) TMDB cannot sort a text search, so the sort covers
+                // what has loaded, not everything TMDB could return.
+                <p className="meta-row" style={{ color: "var(--text-mute)" }}>
+                  Sorted within the results loaded so far.
+                </p>
+              )}
               <PosterGrid density="results" className="content-in">{shown.map(renderCard)}</PosterGrid>
               {hasMore && (
                 <div className="flex justify-center pt-2">

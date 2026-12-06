@@ -3,6 +3,7 @@ import {
   externalIdsCache,
   searchCache,
   searchLookups,
+  type SearchOutcome,
   EXTERNAL_IDS_MISS_CACHE_TTL_MS,
   SEARCH_MISS_CACHE_TTL_MS,
 } from "./lib/cache.js";
@@ -548,20 +549,32 @@ export class TmdbClient {
     return () => ({ mediaType, type });
   }
 
-  async search(type: MetadataType, query: string): Promise<MetadataPayload[]> {
+  /**
+   * The ranked search, plus how deep into TMDB it read (#1123). `lastPage` is
+   * the last TMDB search page it actually asked for and `totalPages` the last
+   * one TMDB has, so the page to offer next is `lastPage + 1` — never page
+   * two, which the search has already been through.
+   */
+  private async searchWithPages(type: MetadataType, query: string): Promise<SearchOutcome> {
     const mediaType = this.toMediaType(type);
     return this.cachedSearch(`${mediaType}:${normaliseTitle(query)}`, async () => {
       const direct = await this.lookupByReference(query, [type]);
-      if (direct) return direct;
+      // A direct answer resolves without paging: nothing follows it.
+      if (direct) return { results: direct, lastPage: 1, totalPages: 1 };
 
       return this.runSearch(`/search/${mediaType}`, query, [mediaType], this.asType(type));
     });
   }
 
+  async search(type: MetadataType, query: string): Promise<MetadataPayload[]> {
+    return (await this.searchWithPages(type, query)).results;
+  }
+
   async searchMulti(query: string): Promise<MetadataPayload[]> {
-    return this.cachedSearch(`multi:${normaliseTitle(query)}`, async () => {
+    const outcome = await this.cachedSearch(`multi:${normaliseTitle(query)}`, async () => {
       const direct = await this.lookupByReference(query, [MetadataType.movie, MetadataType.series]);
-      if (direct) return direct;
+      // As in `searchWithPages`: a direct answer resolves without paging.
+      if (direct) return { results: direct, lastPage: 1, totalPages: 1 };
 
       return this.runSearch("/search/multi", query, ["movie", "tv"], (result) => {
         if (result.media_type !== "movie" && result.media_type !== "tv") return null;
@@ -569,6 +582,7 @@ export class TmdbClient {
         return { mediaType, type: mediaType === "movie" ? MetadataType.movie : MetadataType.series };
       });
     });
+    return outcome.results;
   }
 
   /**
@@ -594,12 +608,16 @@ export class TmdbClient {
     query: string,
     mediaTypes: TmdbMediaType[],
     classify: (result: TmdbSearchResult) => { mediaType: TmdbMediaType; type: MetadataType } | null
-  ): Promise<MetadataPayload[]> {
+  ): Promise<SearchOutcome> {
     const normalisedQuery = normaliseTitle(query);
     const seen = new Set<number>();
     const attempted = new Set<number>();
     const candidates: TmdbSearchResult[] = [];
     const found: MetadataPayload[] = [];
+    // How far the scan reached (#1123), reported with the results so `browse`
+    // can offer the page after the last one read.
+    let lastPage = 1;
+    let totalPages = 1;
 
     const collect = (results: TmdbSearchResult[] | undefined) => {
       for (const result of results ?? []) {
@@ -637,6 +655,8 @@ export class TmdbClient {
 
     for (let page = 1; page <= SEARCH_MAX_PAGES; page++) {
       const response = await this.request<TmdbSearchResponse>(path, { query, page: String(page) });
+      lastPage = page;
+      totalPages = Math.min(response.total_pages ?? 1, TMDB_MAX_PAGE);
       collect(response.results);
       await resolveBest();
 
@@ -658,10 +678,14 @@ export class TmdbClient {
     // Ranked once more at the end: a page-two exact match was resolved after a
     // page-one near-miss, and the order results are found in is not the order
     // they should be read in.
-    return found
-      .map((result, index) => ({ result, index, score: titleMatchScore(result.name, normalisedQuery) }))
-      .sort((a, b) => b.score - a.score || a.index - b.index)
-      .map((entry) => entry.result);
+    return {
+      results: found
+        .map((result, index) => ({ result, index, score: titleMatchScore(result.name, normalisedQuery) }))
+        .sort((a, b) => b.score - a.score || a.index - b.index)
+        .map((entry) => entry.result),
+      lastPage,
+      totalPages,
+    };
   }
 
   /**
@@ -766,7 +790,7 @@ export class TmdbClient {
    * something: "no results" is the answer most worth being wrong about, and the
    * fix for it is often a key or a setting that has just been corrected.
    */
-  private async cachedSearch(key: string, run: () => Promise<MetadataPayload[]>): Promise<MetadataPayload[]> {
+  private async cachedSearch(key: string, run: () => Promise<SearchOutcome>): Promise<SearchOutcome> {
     const cacheKey = `${this.language}:${key}`;
 
     const cached = searchCache.get(cacheKey);
@@ -776,9 +800,9 @@ export class TmdbClient {
     if (inFlight) return inFlight;
 
     const lookup = run()
-      .then((results) => {
-        searchCache.set(cacheKey, results, results.length === 0 ? { ttl: SEARCH_MISS_CACHE_TTL_MS } : undefined);
-        return results;
+      .then((outcome) => {
+        searchCache.set(cacheKey, outcome, outcome.results.length === 0 ? { ttl: SEARCH_MISS_CACHE_TTL_MS } : undefined);
+        return outcome;
       })
       .finally(() => {
         searchLookups.delete(cacheKey);
@@ -976,8 +1000,16 @@ export class TmdbClient {
     }
 
     if (!filtered && page === 1) {
-      const results = await this.search(type, query);
-      return { results, page, nextPage: results.length > 0 ? 2 : null };
+      // Page one is the ranked, cached `search()` everything else uses, and
+      // that search reads as deep as `SEARCH_MAX_PAGES` allows (#1123): the
+      // page to offer next is the one after the last one it read, not page
+      // two, which it has already been through.
+      const outcome = await this.searchWithPages(type, query);
+      return {
+        results: outcome.results,
+        page,
+        nextPage: outcome.lastPage < outcome.totalPages ? outcome.lastPage + 1 : null,
+      };
     }
 
     const matches = (result: TmdbSearchResult): boolean => {

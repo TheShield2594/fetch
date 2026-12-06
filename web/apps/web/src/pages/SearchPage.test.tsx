@@ -410,6 +410,19 @@ describe("SearchPage filters", () => {
     });
   });
 
+  // #1123: a text query is sorted over what has loaded, and the page says so —
+  // never a browse, which the server sorts.
+  it("says the sort covers the results loaded so far, for a sorted text query only", async () => {
+    const user = userEvent.setup();
+    renderPage("/search?q=sci");
+    expect(await screen.findByText("Alien")).toBeInTheDocument();
+    expect(screen.queryByText("Sorted within the results loaded so far.")).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: /sort/i }), "rating");
+
+    expect(await screen.findByText("Sorted within the results loaded so far.")).toBeInTheDocument();
+  });
+
   it("clears the filters without clearing the search", async () => {
     const user = userEvent.setup();
     renderPage("/search?q=sci&genre=Horror");
@@ -455,6 +468,36 @@ describe("SearchPage paging", () => {
     expect(browseSearch).toHaveBeenLastCalledWith("movie", expect.objectContaining({ page: 4 }), expect.any(AbortSignal));
     // TMDB said there is nothing after that.
     expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  });
+
+  // #1123: TMDB cannot sort a text search, so each page loaded is sorted on
+  // its own and lands below the rows already read — "Show more" must not
+  // reshuffle what is on screen.
+  it("appends a sorted page below the rows already shown, without reshuffling them", async () => {
+    const user = userEvent.setup();
+    browseSearch.mockImplementation(async (type, params) => {
+      const page = params.page ?? 1;
+      if (type === "series") return { results: [], page, nextPage: null };
+      return page === 1
+        ? { results: [result("Solaris", { rating: 8.1 }), result("Sunshine", { rating: 7.2 })], page: 1, nextPage: 4 }
+        : { results: [result("Alien", { rating: 8.5 })], page, nextPage: null };
+    });
+    renderPage("/search?q=sci&filter=movie&sort=rating");
+
+    expect(await screen.findByText("Sunshine")).toBeInTheDocument();
+    const order = () =>
+      screen.getAllByRole("button", { name: /^Open details for/ }).map((el) =>
+        el.getAttribute("aria-label")?.replace("Open details for ", "")
+      );
+    // The first batch is sorted on its own.
+    expect(order()).toEqual(["Solaris", "Sunshine"]);
+
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+
+    // The new page lands below, itself sorted, even though Alien outrates
+    // both rows already read.
+    await waitFor(() => expect(order()).toEqual(["Solaris", "Sunshine", "Alien"]));
+    expect(screen.getByText("Sorted within the results loaded so far.")).toBeInTheDocument();
   });
 });
 

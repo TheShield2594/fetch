@@ -22,6 +22,7 @@ import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
 import { calendarAgendaCacheKey } from "../utils/routePrefetch";
 import { agendaWindow } from "../utils/calendarDate";
+import { firstDayOfWeek, useWeekStartOverride } from "../utils/weekStart";
 import { SECTION_TITLE, KICKER, MICRO_LABEL } from "../components/typography";
 import {
   calendarEntryBadge,
@@ -135,6 +136,20 @@ const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // column header's accessible name doesn't have that constraint, and "Sun" read
 // aloud is a different word.
 const WEEKDAY_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/**
+ * The weekday headers in display order for a week starting on `weekStart`
+ * (0 = Sunday … 6 = Saturday, as `Date#getDay()` counts), each with its full
+ * name for the accessible label. The grid's cells are built by `monthWeeks`
+ * from the same number, so header order and cell order cannot drift apart
+ * (#1127).
+ */
+function weekdayHeaders(weekStart: number): { label: string; full: string }[] {
+  const rotate = <T,>(items: T[]): T[] => [...items.slice(weekStart), ...items.slice(0, weekStart)];
+  const labels = rotate(WEEKDAY_LABELS);
+  const fulls = rotate(WEEKDAY_FULL);
+  return labels.map((label, i) => ({ label, full: fulls[i] ?? label }));
+}
 
 /** "4 episodes", or "4 releases" once a film is among them. */
 function countLabel(entries: CalendarEntry[]): string {
@@ -362,6 +377,11 @@ export function CalendarPage() {
   const today = useMemo(() => startOfDay(now), [now]);
   const compact = useMediaQuery(COMPACT_QUERY);
 
+  // Weeks begin where the reader's locale says — or where they chose in
+  // Settings → Appearance, which is device-local and read here live, so
+  // changing it re-renders the grid without a reload (#1127).
+  const weekStart = firstDayOfWeek(useWeekStartOverride());
+
   // The month grid pages a year either way — as far as the API will answer —
   // and a URL naming a month outside that opens on the nearest one inside it.
   const earliestMonth = addMonths(startOfMonth(today), -MONTHS_EACH_WAY);
@@ -546,11 +566,14 @@ export function CalendarPage() {
 
   const monthWeeks = useMemo(() => {
     const first = monthCursor;
+    // The grid begins on the week-start day on or before the 1st, and ends on
+    // the week-start day on or after the month's last day — wherever that
+    // day falls, per the locale or the reader's choice (#1127).
     const gridStart = new Date(first);
-    gridStart.setDate(gridStart.getDate() - gridStart.getDay());
+    gridStart.setDate(gridStart.getDate() - ((gridStart.getDay() - weekStart + 7) % 7));
     const lastDayOfMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0);
     const gridEnd = new Date(lastDayOfMonth);
-    gridEnd.setDate(gridEnd.getDate() + (6 - gridEnd.getDay()));
+    gridEnd.setDate(gridEnd.getDate() + ((weekStart - gridEnd.getDay() + 7) % 7));
 
     const weeks: Date[][] = [];
     const cursor = new Date(gridStart);
@@ -566,7 +589,7 @@ export function CalendarPage() {
     // Keyed on the month's string so a fresh Date for the same month (one per
     // render, from the URL) doesn't rebuild the grid.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monthKey]);
+  }, [monthKey, weekStart]);
 
   const handleSelect = (entry: CalendarEntry) => openTitle(toSearchResult(entry));
   const retry = () => void load(queryDays, queryStart);
@@ -723,11 +746,11 @@ export function CalendarPage() {
             >
               <div role={loading ? undefined : "rowgroup"} style={{ borderBottom: "1px solid var(--border)" }}>
                 <div className="grid grid-cols-7" role={loading ? undefined : "row"}>
-                  {WEEKDAY_LABELS.map((label, i) => (
+                  {weekdayHeaders(weekStart).map(({ label, full }) => (
                     <div
                       key={label}
                       role={loading ? undefined : "columnheader"}
-                      aria-label={WEEKDAY_FULL[i]}
+                      aria-label={full}
                       className={`px-1 py-2 text-center ${MICRO_LABEL}`}
                       style={{ color: "var(--text-mute)" }}
                     >

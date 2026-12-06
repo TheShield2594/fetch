@@ -202,8 +202,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     group: "profile",
     scope: "profile",
     title: "Appearance",
-    keywords: "theme themes dark light colour color glass midnight matinee install app pwa home screen",
-    settings: ["Theme", "Install the app"],
+    keywords: "theme themes dark light colour color glass midnight matinee install app pwa home screen week starts day sunday monday saturday calendar grid",
+    settings: ["Theme", "Week starts on", "Install the app"],
   },
   {
     id: "notifications",

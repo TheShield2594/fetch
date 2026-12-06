@@ -6,6 +6,7 @@ import type { CalendarEntry } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { CalendarPage } from "./CalendarPage";
 import { agendaWindow } from "../utils/calendarDate";
+import { setWeekStartOverride } from "../utils/weekStart";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -518,5 +519,45 @@ describe("CalendarPage on a phone", () => {
     await user.click(await screen.findByRole("button", { name: /^month$/i }));
     const day = await screen.findByRole("button", { name: /5 episodes/i });
     expect(day).toHaveTextContent("+4");
+  });
+});
+
+describe("CalendarPage week start (#1127)", () => {
+  it("lays the month out from Monday when the reader chose Monday", async () => {
+    setWeekStartOverride("monday");
+    const user = userEvent.setup();
+    await renderMonthView(user);
+
+    const headers = await screen.findAllByRole("columnheader");
+    expect(headers[0]).toHaveAccessibleName("Monday");
+    expect(headers[0]).toHaveTextContent(/^Mon$/);
+
+    // Every cell names its weekday, so the first cell proves the grid itself
+    // began on a Monday, not just the header row above it.
+    const cells = screen.getAllByRole("cell");
+    expect(cells[0]).toHaveTextContent(/^Monday/);
+    const numbers = cells.map((cell) => cell.textContent ?? "");
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+
+  it("keeps the locale's Sunday-first grid by default", async () => {
+    const user = userEvent.setup();
+    await renderMonthView(user);
+
+    const headers = await screen.findAllByRole("columnheader");
+    expect(headers[0]).toHaveAccessibleName("Sunday");
+    expect(headers[0]).toHaveTextContent(/^Sun$/);
+    expect(screen.getAllByRole("cell")[0]).toHaveTextContent(/^Sunday/);
+  });
+
+  it("re-lays the grid without a reload when the setting changes", async () => {
+    const user = userEvent.setup();
+    await renderMonthView(user);
+
+    await screen.findAllByRole("columnheader");
+    act(() => setWeekStartOverride("saturday"));
+    const headers = await screen.findAllByRole("columnheader");
+    expect(headers[0]).toHaveAccessibleName("Saturday");
+    expect(screen.getAllByRole("cell")[0]).toHaveTextContent(/^Saturday/);
   });
 });

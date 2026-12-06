@@ -46,8 +46,9 @@ vi.mock("../lib/dropped-shows.js", () => droppedMock);
 const buildApp = (): Promise<FastifyInstance> =>
   buildRouteApp(() => import("./watch.js"));
 
-// /watch/stats/detailed runs two aggregate queries against the same mock, so the
-// fixtures are dispatched on the SQL text rather than on call order.
+// /watch/stats and /watch/stats/detailed run several raw aggregate queries
+// against the same mock, so the fixtures are dispatched on the SQL text
+// rather than on call order.
 const rawQueryText = (query: unknown): string => {
   const strings = (query as { strings?: string[] } | undefined)?.strings;
   return Array.isArray(strings) ? strings.join(" ") : String(query);
@@ -62,19 +63,25 @@ type MetadataStatsRow = {
   genres: { genre: string; count: number }[];
   top_rated: { imdbId: string; name: string; type: string; rating: number | null; poster: string | null }[];
 };
+type RuntimeStatsRow = {
+  total_runtime_minutes: bigint;
+};
 
 let eventStatsRows: EventStatsRow[] = [];
 let metadataStatsRows: MetadataStatsRow[] = [];
+let runtimeStatsRows: RuntimeStatsRow[] = [];
 
 const resetMocks = () => {
   vi.clearAllMocks();
   prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof txMock) => unknown) => callback(txMock));
   eventStatsRows = [{ longest_streak: 0n, current_streak: 0n, monthly: [] }];
   metadataStatsRows = [{ genres: [], top_rated: [] }];
+  runtimeStatsRows = [{ total_runtime_minutes: 0n }];
   prismaMock.$queryRaw.mockImplementation(async (query: unknown) => {
     const text = rawQueryText(query);
     if (text.includes("watched_metadata")) return metadataStatsRows;
     if (text.includes("run_lengths")) return eventStatsRows;
+    if (text.includes("total_runtime_minutes")) return runtimeStatsRows;
     return [];
   });
   prismaMock.metadata.findMany.mockResolvedValue([]);
@@ -838,7 +845,44 @@ describe("watch routes", () => {
         totalEpisodes: 20,
         totalPlays: 45,
         playsThisWeek: 3,
+        totalRuntimeMinutes: 0,
       });
+    });
+
+    it("totals runtime × plays for all history in Postgres (#1316)", async () => {
+      // What the database would total for a movie watched twice (120 minutes
+      // each) and two single-play episodes of a 30-minute show: 240 + 30 + 30.
+      runtimeStatsRows = [{ total_runtime_minutes: 300n }];
+      prismaMock.watchEvent.aggregate
+        .mockResolvedValueOnce({ _count: 1, _sum: { plays: 2 } })
+        .mockResolvedValueOnce({ _count: 2, _sum: { plays: 2 } });
+      prismaMock.watchEvent.count.mockResolvedValue(0);
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats" });
+
+      expect(response.json()).toEqual({
+        totalMovies: 1,
+        totalEpisodes: 2,
+        totalPlays: 4,
+        playsThisWeek: 0,
+        totalRuntimeMinutes: 300,
+      });
+
+      // The route asks the database for the sum rather than loading every
+      // event, and each event joins the one metadata row for the thing
+      // watched — a movie to its movie row, an episode to its series row —
+      // so a title with both rows is not counted twice and an event whose
+      // row has no runtime adds nothing.
+      const runtimeQuery = prismaMock.$queryRaw.mock.calls
+        .map((call) => rawQueryText(call[0]))
+        .find((text) => text.includes("total_runtime_minutes"));
+      expect(runtimeQuery).toContain("SUM(m.runtime * e.plays)");
+      expect(runtimeQuery).toContain('m."imdbId" = CASE WHEN e.type = \'episode\' THEN e."seriesImdbId" ELSE e."imdbId" END');
+      expect(runtimeQuery).toContain(
+        'm.type = CASE WHEN e.type = \'episode\' THEN \'series\'::"MetadataType" ELSE \'movie\'::"MetadataType" END',
+      );
+      expect(runtimeQuery).toContain('WHERE e."profileId" = ');
     });
   });
 

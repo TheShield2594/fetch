@@ -411,6 +411,53 @@ describe("StatsPage tells the truth", () => {
   });
 });
 
+// The all-time row gains the hours watched (#1316) — but only when the API
+// reports them: an older deployment's answer has no field to show.
+describe("StatsPage — all-time hours watched (#1316)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue(summary);
+    getDetailedStats.mockResolvedValue(detailed);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+  });
+
+  /** The ruled cell holding the "Hours watched" figure. */
+  const hoursFigure = async () => {
+    const label = await screen.findByText("Hours watched");
+    return label.closest("div") as HTMLElement;
+  };
+
+  it("shows the hours watched, rounded to the hour", async () => {
+    // 300 minutes is five hours.
+    getWatchStats.mockResolvedValue({ ...summary, totalRuntimeMinutes: 300 });
+
+    renderPage();
+
+    const figure = await hoursFigure();
+    expect(within(figure).getByText("5")).toBeInTheDocument();
+    expect(within(figure).getByText("hours")).toBeInTheDocument();
+  });
+
+  it("says one hour in the singular", async () => {
+    getWatchStats.mockResolvedValue({ ...summary, totalRuntimeMinutes: 60 });
+
+    renderPage();
+
+    const figure = await hoursFigure();
+    expect(within(figure).getByText("1")).toBeInTheDocument();
+    expect(within(figure).getByText("hour")).toBeInTheDocument();
+  });
+
+  it("hides the figure from an API older than the field", async () => {
+    renderPage();
+
+    await screen.findByText("Films");
+    expect(screen.queryByText("Hours watched")).not.toBeInTheDocument();
+  });
+});
+
 describe("StatsPage — the month chart on a phone (#1206)", () => {
   // A full year, with both counts climbing towards December: a page's
   // tallest bar is never the year's tallest, so a page-local scale would

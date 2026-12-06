@@ -39,6 +39,7 @@ afterEach(() => {
   runtimeConfig.setLegacyBearer("");
   runtimeConfig.setLegacyApiToken("");
   window.localStorage.clear();
+  window.sessionStorage.clear();
 });
 
 const lastRequestInit = () => first(fetchMock.mock.calls, "fetch call")[1] as RequestInit;
@@ -121,6 +122,34 @@ describe("request 401 handling", () => {
     expect(runtimeConfig.hasSession()).toBe(false);
     expect(onUnauthorized).toHaveBeenCalledOnce();
     window.removeEventListener("fetch:unauthorized", onUnauthorized);
+  });
+
+  it("says why the app opened, and notes what the session had picked (#1142)", async () => {
+    const onUnauthorized = vi.fn();
+    window.addEventListener("fetch:unauthorized", onUnauthorized);
+    runtimeConfig.noteAccount("account-1");
+    runtimeConfig.setProfileId("profile-7");
+    fetchMock.mockResolvedValue(unauthorized());
+
+    await expect(api.getLists()).rejects.toThrow(ApiError);
+
+    // The event carries its reason, for App to tell the sign-in card.
+    const event = onUnauthorized.mock.calls[0]?.[0] as Event | undefined;
+    expect(event).toBeInstanceOf(CustomEvent);
+    expect((event as CustomEvent).detail).toEqual({ reason: "expired" });
+    // The note names the account and the profile it had picked, once.
+    expect(runtimeConfig.takeSessionEnded()).toEqual({ accountId: "account-1", profileId: "profile-7" });
+    expect(runtimeConfig.takeSessionEnded()).toBeNull();
+    window.removeEventListener("fetch:unauthorized", onUnauthorized);
+  });
+
+  it("leaves no note when the tab never learned whose session it was", async () => {
+    runtimeConfig.noteAccount(null);
+    fetchMock.mockResolvedValue(unauthorized());
+
+    await expect(api.getLists()).rejects.toThrow(ApiError);
+
+    expect(runtimeConfig.takeSessionEnded()).toBeNull();
   });
 
   it("keeps the session on a route-level 401 that carries no WWW-Authenticate header", async () => {
@@ -412,6 +441,39 @@ describe("signing in", () => {
     expect(runtimeConfig.getSessionId()).toBe("session-2");
     expect(runtimeConfig.hasSession()).toBe(true);
     expect(window.localStorage.getItem("fetch_token")).toBeNull();
+  });
+
+  it("gives the same account its profile back after a session expired (#1142)", async () => {
+    runtimeConfig.clearSession();
+    // What the 401 that ended the last session left behind: a note of the
+    // account and the profile it had picked. `clearSession` is all the 401
+    // itself cleared — the profile id survives it.
+    runtimeConfig.noteAccount("a1");
+    runtimeConfig.setProfileId("profile-7");
+    runtimeConfig.rememberSessionEnded();
+    runtimeConfig.clearSession();
+    fetchMock.mockResolvedValue(json({ account: { id: "a1", username: "ben", isAdmin: false }, sessionId: "session-3" }));
+
+    await api.login("ben", "hunter22");
+
+    expect(runtimeConfig.getSessionId()).toBe("session-3");
+    expect(runtimeConfig.getProfileId()).toBe("profile-7");
+    // The note is spent; the next sign-in decides on its own again.
+    expect(runtimeConfig.takeSessionEnded()).toBeNull();
+  });
+
+  it("clears the profile a different account signs back in to", async () => {
+    runtimeConfig.clearSession();
+    runtimeConfig.noteAccount("a1");
+    runtimeConfig.setProfileId("profile-7");
+    runtimeConfig.rememberSessionEnded();
+    runtimeConfig.clearSession();
+    fetchMock.mockResolvedValue(json({ account: { id: "a2", username: "sam", isAdmin: false }, sessionId: "session-3" }));
+
+    await api.login("sam", "hunter22");
+
+    expect(runtimeConfig.getSessionId()).toBe("session-3");
+    expect(runtimeConfig.getProfileId()).toBe("");
   });
 
   it("forgets the session on sign-out even when the API can't be reached", async () => {

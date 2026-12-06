@@ -93,11 +93,20 @@ export type AccountSummary = Account & { createdAt: string; profileCount: number
 type SignedIn = { account: Account; sessionId: string };
 
 /**
- * Records the session the API just set a cookie for. The profile picked on this
- * device belonged to whoever was signed in before, so it goes too.
+ * Records the session the API just set a cookie for. The profile picked on
+ * this device belonged to whoever was signed in before, so it goes — unless
+ * the same person is coming straight back after their session expired, when
+ * the profile they had comes with them (#1142).
  */
 const signIn = (result: SignedIn) => {
-  runtimeConfig.clearProfileId();
+  // The session's expiry may have left a note (#1142): the same person
+  // signing straight back in gets the profile they had picked back, anyone
+  // else starts at the picker as before.
+  const ended = runtimeConfig.takeSessionEnded();
+  if (ended?.accountId === result.account.id && ended.profileId)
+    runtimeConfig.setProfileId(ended.profileId);
+  else runtimeConfig.clearProfileId();
+  runtimeConfig.noteAccount(result.account.id);
   runtimeConfig.setSessionId(result.sessionId);
   return result.account;
 };
@@ -304,8 +313,12 @@ export const authApi = {
       runtimeConfig.clearSession();
     }
   },
-  getMe() {
-    return request<{ account: Account | null; isAdmin: boolean; sessionId?: string | null | undefined }>("/auth/me");
+  async getMe() {
+    const me = await request<{ account: Account | null; isAdmin: boolean; sessionId?: string | null | undefined }>("/auth/me");
+    // The tab now knows whose session this is; a 401 later will want the name
+    // for its note (#1142).
+    runtimeConfig.noteAccount(me.account?.id ?? null);
+    return me;
   },
   /** Signs every other browser out; with `signOutTvs`, every TV too. */
   changePassword(currentPassword: string, newPassword: string, options: { signOutTvs?: boolean } = {}) {

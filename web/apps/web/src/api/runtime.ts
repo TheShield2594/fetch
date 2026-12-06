@@ -58,6 +58,16 @@ export const LEGACY_PROFILE_TOKEN_KEY = "fetch_profile_token";
 /** The API's SESSION_TOKEN_PREFIX. */
 export const SESSION_TOKEN_PREFIX = "fs1_";
 
+/**
+ * Notes for when a live session ends in a 401 (#1142): which account the
+ * session on this tab belonged to, and which profile it had picked. The
+ * account half is written whenever the tab learns it (`api/auth.ts`); both
+ * halves are written by the 401 itself, and taken once by the next sign-in.
+ */
+const SESSION_ACCOUNT_KEY = "fetch_session_account";
+const ENDED_ACCOUNT_KEY = "fetch_ended_account";
+const ENDED_PROFILE_KEY = "fetch_ended_profile";
+
 // Identity of whoever the in-memory cache's entries belong to. Bumped rather
 // than derived from the session: the counter is enough to make every old key
 // unreachable after a sign-in or sign-out.
@@ -102,6 +112,30 @@ const writeStorage = (key: string, value: string) => {
     window.localStorage.setItem(key, value);
   } catch {
     // Storage unavailable — the write is lost, not the caller.
+  }
+};
+
+// The same trade for sessionStorage, where a note about this tab's session
+// belongs (#1142): it is not a preference, and it goes when the tab does.
+const readSession = (key: string): string => {
+  try {
+    return window.sessionStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+};
+const writeSession = (key: string, value: string) => {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable — the write is lost, not the caller.
+  }
+};
+const removeSession = (key: string) => {
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Storage unavailable — nothing was stored either.
   }
 };
 
@@ -228,6 +262,36 @@ export const runtimeConfig = {
     void purgeApiCache();
     removeStorage(PROFILE_ID_KEY);
     applyCacheScope();
+  },
+  /**
+   * Notes which account the session on this tab belongs to, whenever the tab
+   * learns it — a sign-in, or the app's own `getMe` at start.
+   */
+  noteAccount(accountId: string | null) {
+    if (accountId) writeSession(SESSION_ACCOUNT_KEY, accountId);
+    else removeSession(SESSION_ACCOUNT_KEY);
+  },
+  /**
+   * When a 401 ends a live session: notes the account and the profile it had
+   * picked, for `signIn` to hand back if the same person returns (#1142).
+   */
+  rememberSessionEnded() {
+    const accountId = readSession(SESSION_ACCOUNT_KEY);
+    if (!accountId) return;
+    writeSession(ENDED_ACCOUNT_KEY, accountId);
+    writeSession(ENDED_PROFILE_KEY, runtimeConfig.getProfileId());
+  },
+  /**
+   * Takes the note a session's end left, once: the next sign-in decides what
+   * it means — the same account gets the profile back, anyone else does not.
+   */
+  takeSessionEnded(): { accountId: string; profileId: string } | null {
+    const accountId = readSession(ENDED_ACCOUNT_KEY);
+    if (!accountId) return null;
+    removeSession(ENDED_ACCOUNT_KEY);
+    const profileId = readSession(ENDED_PROFILE_KEY);
+    removeSession(ENDED_PROFILE_KEY);
+    return { accountId, profileId };
   },
 };
 

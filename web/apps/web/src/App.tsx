@@ -183,6 +183,9 @@ export function App() {
     () => !runtimeConfig.hasSession() || inviteCodeFromPath(location.pathname) !== null || shouldResumeSetup()
   );
   const [needsProfile, setNeedsProfile] = useState(() => !runtimeConfig.getProfileId());
+  // Why the wizard opened, when a 401 ended a live session rather than the
+  // browser simply having no session yet (#1142); the wizard says it.
+  const [unauthorizedReason, setUnauthorizedReason] = useState<"expired" | null>(null);
   // index.html paints the front page's first screen for a signed-out visitor
   // at `/` before this runs; anything other than the front page clears it.
   const showsLanding =
@@ -206,7 +209,13 @@ export function App() {
     : "sm:pl-[calc(4rem_+_env(safe-area-inset-left))]";
 
   useEffect(() => {
-    const handleUnauthorized = () => setNeedsSetup(true);
+    // Only the session's own death says why (#1142); the wizard's other
+    // openings — a first run, the Shelf's "Finish setting up", a password to
+    // change — are self-explanatory.
+    const handleUnauthorized = (event?: Event) => {
+      if (event instanceof CustomEvent && event.detail?.reason === "expired") setUnauthorizedReason("expired");
+      setNeedsSetup(true);
+    };
     window.addEventListener("fetch:unauthorized", handleUnauthorized);
     // The Shelf's "Finish setting up" card.
     window.addEventListener(RESUME_SETUP_EVENT, handleUnauthorized);
@@ -291,6 +300,7 @@ export function App() {
         navigate("/", { replace: true });
       }
       setNeedsSetup(false);
+      setUnauthorizedReason(null);
       setNeedsProfile(!runtimeConfig.getProfileId());
     };
 
@@ -313,7 +323,7 @@ export function App() {
 
     return (
       <Suspense fallback={<LoadingFallback />}>
-        <SetupWizard onComplete={setupDone} />
+        <SetupWizard onComplete={setupDone} reason={unauthorizedReason} />
       </Suspense>
     );
   }

@@ -288,6 +288,7 @@ function AccountStep({
   onSwitchMode,
   ssoProvider = null,
   ssoOutcome = null,
+  sessionExpired = false,
 }: {
   mode: AccountMode;
   inviteCode: string | null;
@@ -301,6 +302,8 @@ function AccountStep({
   ssoProvider?: string | null;
   /** How a single sign-on that just came back ended: a code to ask for, or why it failed. */
   ssoOutcome?: SsoOutcome | null;
+  /** Set when a live session's 401 opened this wizard (#1142); the sign-in card says so. */
+  sessionExpired?: boolean;
 }) {
   // A token already on this device from before accounts existed is the API
   // token, so it fills in the first-run form rather than being asked for again.
@@ -433,6 +436,11 @@ function AccountStep({
           {copy.body}
         </p>
       </div>
+      {mode === "login" && sessionExpired && (
+        <p role="status" className="text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-mute)" }}>
+          Your session expired. Sign in again to pick up where you left off.
+        </p>
+      )}
       {mode === "bootstrap" && (
         <PasswordField
           label="API token"
@@ -1097,7 +1105,18 @@ function DoneStep({ tmdbConfigured, onFinish, onBack }: { tmdbConfigured: boolea
 export const TV_SETUP_AFTER_WIZARD = "/tv/setup?step=sources";
 
 /** `onComplete` is told where to go next when that isn't the Shelf. */
-export function SetupWizard({ onComplete }: { onComplete: (next?: string) => void }) {
+export function SetupWizard({
+  onComplete,
+  reason = null,
+}: {
+  onComplete: (next?: string) => void;
+  /**
+   * Why the wizard opened, when it was not the browser's own first run:
+   * `App` sets it when a 401 ended a live session (#1142), and the sign-in
+   * card says so instead of opening bare.
+   */
+  reason?: "expired" | null;
+}) {
   const [inviteCode] = useState(() => inviteCodeFromPath(window.location.pathname));
   // A first run left part-way (a reload, a crash, a closed tab, "Finish
   // later") picks up at the step it reached rather than being lost (#979).
@@ -1315,6 +1334,9 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
           onSwitchMode={inviteCode ? setMode : null}
           ssoProvider={ssoProvider}
           ssoOutcome={mode === "login" ? ssoOutcome : null}
+          // A 401 that ended a live session, not a browser without one
+          // (#1142): the sign-in card explains itself.
+          sessionExpired={reason === "expired"}
         />
       )}
       {step === "account" && !account && !mode && (

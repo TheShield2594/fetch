@@ -10,7 +10,16 @@ import { setWeekStartOverride } from "../utils/weekStart";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
-  return { ...actual, api: { getCalendar: vi.fn() } };
+  return {
+    ...actual,
+    api: {
+      getCalendar: vi.fn(),
+      markEpisodeWatched: vi.fn(),
+      unmarkEpisodeWatched: vi.fn(),
+      logWatch: vi.fn(),
+      deleteWatchEvent: vi.fn(),
+    },
+  };
 });
 
 vi.mock("../components/MediaDetailPanel", () => ({
@@ -36,6 +45,10 @@ vi.mock("../components/media-detail/titlePanel", async (importOriginal) => ({
 
 const { api } = await import("../api");
 const getCalendar = vi.mocked(api.getCalendar);
+const markEpisodeWatched = vi.mocked(api.markEpisodeWatched);
+const unmarkEpisodeWatched = vi.mocked(api.unmarkEpisodeWatched);
+const logWatch = vi.mocked(api.logWatch);
+const deleteWatchEvent = vi.mocked(api.deleteWatchEvent);
 
 // The 15th is inside whichever month the grid opens on, whatever today is.
 const MID_MONTH = (() => {
@@ -576,5 +589,119 @@ describe("CalendarPage week start (#1127)", () => {
     const headers = await screen.findAllByRole("columnheader");
     expect(headers[0]).toHaveAccessibleName("Saturday");
     expect(screen.getAllByRole("cell")[0]).toHaveTextContent(/^Saturday/);
+  });
+});
+
+describe("CalendarPage quick mark watched (#1129)", () => {
+  beforeEach(() => {
+    markEpisodeWatched.mockResolvedValue(undefined);
+    unmarkEpisodeWatched.mockResolvedValue(undefined);
+    logWatch.mockResolvedValue({ watchEvent: { id: "w-9" } });
+    deleteWatchEvent.mockResolvedValue(undefined);
+  });
+
+  it("marks an aired episode from its card, and the toast's Undo unmarks it", async () => {
+    const user = userEvent.setup();
+    const base = episode("Severance", 2, daysFromToday(0));
+    // The fetch answers with the state the writes have reached: unwatched
+    // until the mark, watched until the unmark.
+    getCalendar.mockImplementation(async () => ({
+      calendar:
+        unmarkEpisodeWatched.mock.calls.length > 0
+          ? [base]
+          : markEpisodeWatched.mock.calls.length > 0
+            ? [{ ...base, watched: true }]
+            : [base],
+    }));
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Mark watched: Severance S2 E2" }));
+    expect(markEpisodeWatched).toHaveBeenCalledWith("tt-severance", 2, 2);
+    // The card flipped without waiting for the server, and its tick is gone.
+    expect(await screen.findByRole("button", { name: /^Severance, Watched · S2 E2/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark watched: Severance S2 E2" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Marked S2 E2 of Severance")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(unmarkEpisodeWatched).toHaveBeenCalledWith("tt-severance", 2, 2));
+    // The refreshed window puts the tick back.
+    expect(await screen.findByRole("button", { name: "Mark watched: Severance S2 E2" })).toBeInTheDocument();
+  });
+
+  it("offers no tick on a future airing or an already-watched entry", async () => {
+    getCalendar.mockResolvedValue({
+      calendar: [
+        episode("Silo", 5, daysFromToday(2)),
+        { ...episode("Andor", 4, daysFromToday(0)), watched: true },
+      ],
+    });
+    renderPage();
+
+    await screen.findByRole("button", { name: /^Silo, S2 E5/ });
+    await screen.findByRole("button", { name: /^Andor, Watched · S2 E4/ });
+    expect(screen.queryByRole("button", { name: /^Mark watched:/ })).not.toBeInTheDocument();
+    expect(markEpisodeWatched).not.toHaveBeenCalled();
+  });
+
+  it("marks from the month day list, tick beside the row", async () => {
+    const user = userEvent.setup();
+    const base = episode("Andor", 2, daysFromToday(0));
+    // The month view fetches its own month-long window after the agenda's,
+    // so the fetch answers by the writes' state rather than by call order.
+    getCalendar.mockImplementation(async () => ({
+      calendar:
+        unmarkEpisodeWatched.mock.calls.length > 0
+          ? [base]
+          : markEpisodeWatched.mock.calls.length > 0
+            ? [{ ...base, watched: true }]
+            : [base],
+    }));
+    await renderMonthView(user);
+
+    const day = await screen.findByRole("button", { name: /: 1 episode$/ });
+    await user.click(day);
+    const dialog = screen.getByRole("dialog");
+    // The row stays one whole-row button; the tick sits beside it.
+    expect(within(dialog).getByRole("button", { name: /^Andor S2 E2/ })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Mark watched: Andor S2 E2" }));
+
+    expect(markEpisodeWatched).toHaveBeenCalledWith("tt-andor", 2, 2);
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(unmarkEpisodeWatched).toHaveBeenCalledWith("tt-andor", 2, 2));
+    // The refreshed window puts the tick back in the still-open day list.
+    expect(await within(dialog).findByRole("button", { name: "Mark watched: Andor S2 E2" })).toBeInTheDocument();
+  });
+
+  it("logs a film watch, and the Undo deletes the event", async () => {
+    const user = userEvent.setup();
+    const base = film("Dune", daysFromToday(0));
+    // The fetch answers with the state the writes have reached: unwatched
+    // until the watch is logged, watched until the event is deleted.
+    getCalendar.mockImplementation(async () => ({
+      calendar: deleteWatchEvent.mock.calls.length > 0 ? [base] : logWatch.mock.calls.length > 0 ? [{ ...base, watched: true }] : [base],
+    }));
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Mark watched: Dune" }));
+    expect(logWatch).toHaveBeenCalledWith({ type: "movie", imdbId: "tt-dune", watchedAt: expect.any(String) });
+    expect(await screen.findByRole("button", { name: /^Dune, Watched ·/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark watched: Dune" })).not.toBeInTheDocument();
+    expect(screen.getByText("Marked Dune watched")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(deleteWatchEvent).toHaveBeenCalledWith("w-9"));
+  });
+
+  it("restores the entry and says so when the write fails", async () => {
+    const user = userEvent.setup();
+    getCalendar.mockResolvedValue({ calendar: [episode("Foundation", 1, daysFromToday(0))] });
+    markEpisodeWatched.mockRejectedValueOnce(new TypeError("network down"));
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Mark watched: Foundation S2 E1" }));
+    expect(await screen.findByText("Couldn't mark that watched")).toBeInTheDocument();
+    // The optimistic flip came back off, so the tick is there to try again.
+    expect(await screen.findByRole("button", { name: "Mark watched: Foundation S2 E1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Foundation, Watched ·/ })).not.toBeInTheDocument();
+    expect(markEpisodeWatched).toHaveBeenCalledTimes(1);
   });
 });

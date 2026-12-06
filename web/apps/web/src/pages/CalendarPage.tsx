@@ -3,7 +3,7 @@ import { DotNumber } from "../components/DotNumber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { CalendarPlus, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { api, type CalendarEntry, type SearchResult } from "../api";
+import { api, markWatchStateStale, runtimeConfig, type CalendarEntry, type SearchResult } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { Poster } from "../components/Poster";
 import { LandscapeCard } from "../components/LandscapeCard";
@@ -20,6 +20,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
+import { useToast } from "../hooks/useToast";
 import { calendarAgendaCacheKey } from "../utils/routePrefetch";
 import { agendaWindow } from "../utils/calendarDate";
 import { firstDayOfWeek, useWeekStartOverride } from "../utils/weekStart";
@@ -204,6 +205,31 @@ function entrySpokenLabel(entry: CalendarEntry): string {
 }
 
 /**
+ * Whether an entry can be marked watched right where it sits (#1129): it has
+ * aired — its local day is today or past, and where an instant is known, that
+ * instant has passed too — and it is not already watched. The tick never
+ * offers to mark a future airing, nor something the server already recorded.
+ */
+function entryCanMarkWatched(entry: CalendarEntry, today: Date, now: Date): boolean {
+  if (entry.watched) return false;
+  const day = calendarEntryDay(entry);
+  if (Number.isNaN(day.getTime()) || day.getTime() > today.getTime()) return false;
+  if (entry.airsAt) {
+    const at = new Date(entry.airsAt);
+    if (!Number.isNaN(at.getTime()) && at.getTime() > now.getTime()) return false;
+  }
+  // A series needs an episode to name; a film has none. Anything dated but
+  // numberless — a bare premiere note — offers no tick.
+  return entry.kind === "movie" || (entry.season != null && entry.episode != null);
+}
+
+/** The tick's name: "Mark watched: Severance S2 E3"; a film's is its title. */
+function markWatchedLabel(entry: CalendarEntry): string {
+  const number = entry.season != null && entry.episode != null ? ` S${entry.season} E${entry.episode}` : "";
+  return `Mark watched: ${entry.seriesName}${number}`;
+}
+
+/**
  * The caption on a card, with the clock drawn in the wordmark's dots: a time
  * is a working number, like a set-top box's. Only the figures and the colon
  * are dots ("9:00"); "PM" and the rest stay type. The whole caption is there
@@ -230,7 +256,19 @@ function EntryCaption({ entry }: { entry: CalendarEntry }) {
   );
 }
 
-function EntryCard({ entry, onSelect, eager }: { entry: CalendarEntry; onSelect: (entry: CalendarEntry) => void; eager: boolean }) {
+function EntryCard({
+  entry,
+  onSelect,
+  canMarkWatched,
+  onMarkWatched,
+  eager,
+}: {
+  entry: CalendarEntry;
+  onSelect: (entry: CalendarEntry) => void;
+  canMarkWatched: boolean;
+  onMarkWatched: (entry: CalendarEntry) => void;
+  eager: boolean;
+}) {
   const { art, isBackdrop } = entryArt(entry);
   return (
     <LandscapeCard
@@ -241,6 +279,15 @@ function EntryCard({ entry, onSelect, eager }: { entry: CalendarEntry; onSelect:
       badge={calendarEntryBadge(entry)}
       onOpen={() => onSelect(entry)}
       openLabel={`${entry.seriesName}, ${entrySpokenLabel(entry)}`}
+      // The card's second action: mark this watched without opening the
+      // title panel (#1129). LandscapeCard draws it as a check tick, named
+      // in full for the screen reader, and folds it into the card's action
+      // sheet on touch.
+      action={
+        canMarkWatched
+          ? { label: markWatchedLabel(entry), onClick: () => onMarkWatched(entry), icon: "check" }
+          : undefined
+      }
       eager={eager}
       className="w-full"
     />
@@ -289,11 +336,15 @@ function DayEntriesModal({
   date,
   entries,
   onSelect,
+  canMarkWatched,
+  onMarkWatched,
   onClose,
 }: {
   date: Date;
   entries: CalendarEntry[];
   onSelect: (entry: CalendarEntry) => void;
+  canMarkWatched: (entry: CalendarEntry) => boolean;
+  onMarkWatched: (entry: CalendarEntry) => void;
   onClose: () => void;
 }) {
   const dialogRef = useFocusTrap<HTMLDivElement>();
@@ -337,7 +388,24 @@ function DayEntriesModal({
         </div>
         <div className="min-h-0 flex-auto space-y-1 overflow-y-auto px-3 py-3 sm:max-h-[60vh]">
           {entries.map((entry) => (
-            <EntryRow key={entryKey(entry)} entry={entry} onSelect={onSelect} />
+            // The tick is the row's sibling, not inside it: EntryRow is one
+            // whole-row button, and a button cannot nest a button (#1129).
+            <div key={entryKey(entry)} className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">
+                <EntryRow entry={entry} onSelect={onSelect} />
+              </div>
+              {canMarkWatched(entry) && (
+                <button
+                  type="button"
+                  onClick={() => onMarkWatched(entry)}
+                  aria-label={markWatchedLabel(entry)}
+                  className="tap-target flex flex-none items-center justify-center rounded-full hover:bg-[var(--surface)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+                  style={{ color: "var(--text-mute)" }}
+                >
+                  <Check className="h-5 w-5" />
+                </button>
+              )}
+            </div>
           ))}
         </div>
       </div>
@@ -376,6 +444,7 @@ export function CalendarPage() {
   const now = useClockBoundary();
   const today = useMemo(() => startOfDay(now), [now]);
   const compact = useMediaQuery(COMPACT_QUERY);
+  const { showToast } = useToast();
 
   // Weeks begin where the reader's locale says — or where they chose in
   // Settings → Appearance, which is device-local and read here live, so
@@ -485,6 +554,91 @@ export function CalendarPage() {
     // be a dependency — capturing the first range's setter would file every
     // later range's results under the wrong key.
   }, [setEntries]);
+
+  // Whether an entry can be marked watched where it sits (#1129): aired, not
+  // already watched. Bound to the live clock, so a tick that midnight turns
+  // future falls away without a reload.
+  const canMarkWatched = useCallback(
+    (entry: CalendarEntry) => entryCanMarkWatched(entry, today, now),
+    [today, now]
+  );
+
+  /**
+   * The tick's press (#1129). The entry flips on screen first — the reader
+   * pressed it; the round trip is not the point — and reverts with a word if
+   * the write fails. The toast's Undo is the one from "mark next episode":
+   * bound to the profile the mark was made on, because the toast outlives the
+   * page and a DELETE sent under whichever profile is active when it is
+   * pressed would take the wrong watch away. A quiet refresh follows every
+   * landed write, so the badges and the rest of the window agree with the
+   * server; `markWatchStateStale` tells the other surfaces — the Shelf, a
+   * season list — to re-read too.
+   */
+  const handleMarkWatched = (entry: CalendarEntry) => {
+    const key = entryKey(entry);
+    const { seriesImdbId: imdbId, seriesName: name, kind, season, episode: episodeNumber } = entry;
+    const watched = (value: boolean) => (prev: CalendarEntry[]) =>
+      prev.map((candidate) => (entryKey(candidate) === key ? { ...candidate, watched: value } : candidate));
+    const profileId = runtimeConfig.getProfileId();
+    const settled = () => {
+      markWatchStateStale();
+      void load(queryDays, queryStart, true);
+    };
+    const revert = (err: unknown) => {
+      setEntries(watched(false));
+      showToast(userMessage(err, "Couldn't mark that watched"), "error");
+    };
+    setEntries(watched(true));
+
+    if (kind === "movie") {
+      const undo = (eventId: string) => () => {
+        if (runtimeConfig.getProfileId() !== profileId) {
+          showToast(`Couldn't undo: ${name} was marked on another profile`, "error");
+          return;
+        }
+        setEntries(watched(false));
+        void api
+          .deleteWatchEvent(eventId)
+          .then(settled)
+          .catch((err: unknown) => {
+            showToast(userMessage(err, `Couldn't unmark ${name}`), "error");
+            settled();
+          });
+      };
+      void api
+        .logWatch({ type: "movie", imdbId, watchedAt: now.toISOString() })
+        .then(({ watchEvent }) => {
+          showToast(`Marked ${name} watched`, "success", { action: { label: "Undo", onAction: undo(watchEvent.id) } });
+          settled();
+        })
+        .catch(revert);
+    } else if (season != null && episodeNumber != null) {
+      // "S2 E2", not "S2 E2 · The Name" — the toast names what was marked in
+      // the same words the mark-next-episode toast does.
+      const label = entryLabel(entry, { withName: false });
+      const undo = () => {
+        if (runtimeConfig.getProfileId() !== profileId) {
+          showToast(`Couldn't undo: ${label} of ${name} was marked on another profile`, "error");
+          return;
+        }
+        setEntries(watched(false));
+        void api
+          .unmarkEpisodeWatched(imdbId, season, episodeNumber)
+          .then(settled)
+          .catch((err: unknown) => {
+            showToast(userMessage(err, `Couldn't unmark ${label}`), "error");
+            settled();
+          });
+      };
+      void api
+        .markEpisodeWatched(imdbId, season, episodeNumber)
+        .then(() => {
+          showToast(`Marked ${label} of ${name}`, "success", { action: { label: "Undo", onAction: undo } });
+          settled();
+        })
+        .catch(revert);
+    }
+  };
 
   // `today` is a dependency for the agenda, whose window starts today and so
   // moves at midnight without the range changing.
@@ -685,7 +839,14 @@ export function CalendarPage() {
                             }
                           >
                             {day.entries.map((entry) => (
-                              <EntryCard key={entryKey(entry)} entry={entry} onSelect={handleSelect} eager={cardIndex++ < 4} />
+                              <EntryCard
+                                key={entryKey(entry)}
+                                entry={entry}
+                                onSelect={handleSelect}
+                                canMarkWatched={canMarkWatched(entry)}
+                                onMarkWatched={handleMarkWatched}
+                                eager={cardIndex++ < 4}
+                              />
                             ))}
                           </div>
                         </div>
@@ -883,6 +1044,8 @@ export function CalendarPage() {
         <DayEntriesModal
           date={openDay}
           entries={entriesByDate.get(dateKey(openDay)) ?? []}
+          canMarkWatched={canMarkWatched}
+          onMarkWatched={handleMarkWatched}
           // One overlay at a time: the detail panel replaces the day list
           // rather than stacking on top of it.
           onSelect={(entry) => { setOpenDay(null); handleSelect(entry); }}

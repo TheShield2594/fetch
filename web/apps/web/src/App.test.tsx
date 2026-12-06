@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
@@ -14,6 +14,9 @@ vi.mock("./api", async (importOriginal) => {
       ...actual.api,
       getProfiles: vi.fn().mockResolvedValue({ profiles: [] }),
       updateProfile: vi.fn().mockResolvedValue({ profile: {} }),
+      // The wizard asks the server which card to open. The shell suite never
+      // stands up a server, so it always says "there is one to sign in to".
+      getAuthStatus: vi.fn().mockResolvedValue({ setupRequired: false, sso: null }),
     },
   };
 });
@@ -358,5 +361,48 @@ describe("the tab title", () => {
     renderAt("/pair");
 
     await waitFor(() => expect(document.title).toBe("Sign in a TV · Fetch"));
+  });
+});
+
+describe("when a live session expires (#1142)", () => {
+  it("opens the sign-in card with the reason, then gives the same account its page and profile back", async () => {
+    const user = userEvent.setup();
+    renderAt("/search");
+
+    expect(await screen.findByText("search page")).toBeInTheDocument();
+    // The 401's own moves, before it announced itself: note whose session
+    // died and what it had picked, then drop the session (`api.test.ts` pins
+    // the client making these moves).
+    runtimeConfig.noteAccount("a1");
+    runtimeConfig.rememberSessionEnded();
+    window.localStorage.removeItem(runtimeConfig.sessionIdKey);
+    // The next sign-in: the API's answer, through the real `api.login`.
+    const signedIn = new Response(JSON.stringify({ account: { id: "a1", username: "ben", isAdmin: false }, sessionId: "session-2" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(signedIn));
+    act(() => {
+      window.dispatchEvent(new CustomEvent("fetch:unauthorized", { detail: { reason: "expired" } }));
+    });
+
+    expect(await screen.findByText("Your session expired. Sign in again to pick up where you left off.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Username"), "ben");
+    await user.type(screen.getByLabelText("Password"), "hunter22");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    // The same person, straight back where they were — no profile picker.
+    expect(await screen.findByText("search page")).toBeInTheDocument();
+    expect(runtimeConfig.getSessionId()).toBe("session-2");
+    expect(runtimeConfig.getProfileId()).toBe("profile-1");
+    vi.unstubAllGlobals();
+  });
+
+  it("opens the sign-in card bare when no session ever expired", async () => {
+    window.localStorage.removeItem(runtimeConfig.sessionIdKey);
+    renderAt("/search");
+
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+    expect(screen.queryByText("Your session expired. Sign in again to pick up where you left off.")).not.toBeInTheDocument();
   });
 });

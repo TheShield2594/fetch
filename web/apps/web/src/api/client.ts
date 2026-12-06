@@ -220,7 +220,7 @@ export function statusMessage(
 ): string {
   if (status === 429) return rateLimitedMessage(retryAfterSec);
   if (serverMessage) return serverMessage;
-  if (status === 401) return "You're not signed in to this server. Reconnect in Settings.";
+  if (status === 401) return "You're signed out. Sign in again to continue.";
   if (status === 403) return "You don't have access to that.";
   if (status === 404) return "That isn't on the server.";
   if (status === 408 || status === 504) return "The server took too long to answer. Try again in a moment.";
@@ -407,8 +407,12 @@ async function performRequest<T>(path: string, init?: RequestOptions): Promise<T
     // to fall back to the setup wizard instead of leaving every page stuck on a
     // generic "Unable to connect" error for the rest of the session.
     if (response.status === 401 && response.headers.get("www-authenticate")) {
+      // The session itself died — a live one ending, not a page opened
+      // without one. Note what it had picked before it goes (#1142), and say
+      // why the app is about to open its sign-in screen.
+      runtimeConfig.rememberSessionEnded();
       runtimeConfig.clearSession();
-      window.dispatchEvent(new Event("fetch:unauthorized"));
+      window.dispatchEvent(new CustomEvent("fetch:unauthorized", { detail: { reason: "expired" } }));
     }
     // The session is real but its password was set by someone else; only
     // choosing a new one is allowed until then (lib/auth.ts on the API).

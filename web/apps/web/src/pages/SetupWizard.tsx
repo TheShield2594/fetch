@@ -35,8 +35,8 @@ type Step = "account" | "profile" | "tmdb" | "history" | "tv" | "done";
 
 /**
  * The admin's first run: the account, who is watching, the metadata key, where
- * history comes from, and the TV. Signing in or joining by invite stops after
- * "account".
+ * history comes from, and the TV. Signing in stops after "account"; joining
+ * by invite ends at the profile the invite made (#1141).
  */
 export const WIZARD_STEPS: Step[] = ["account", "profile", "tmdb", "history", "tv", "done"];
 
@@ -285,16 +285,25 @@ function AccountStep({
   mode,
   inviteCode,
   onSignedIn,
+  onSwitchMode,
   ssoProvider = null,
   ssoOutcome = null,
+  sessionExpired = false,
 }: {
   mode: AccountMode;
   inviteCode: string | null;
   onSignedIn: (account: Account, password: string) => void;
+  /**
+   * Between the invite's two cards: the person may already have an account
+   * (#1141). Only offered when the link is an invite.
+   */
+  onSwitchMode?: ((next: AccountMode) => void) | null;
   /** The single sign-on provider's name, when the server has one. */
   ssoProvider?: string | null;
   /** How a single sign-on that just came back ended: a code to ask for, or why it failed. */
   ssoOutcome?: SsoOutcome | null;
+  /** Set when a live session's 401 opened this wizard (#1142); the sign-in card says so. */
+  sessionExpired?: boolean;
 }) {
   // A token already on this device from before accounts existed is the API
   // token, so it fills in the first-run form rather than being asked for again.
@@ -317,6 +326,14 @@ function AccountStep({
   );
   const inviteState = useInviteCheck(mode === "register" ? inviteCode : null);
   const copy = ACCOUNT_COPY[mode];
+
+  // Switching cards is not a failure: the last attempt's verdict does not
+  // follow the person to the other one.
+  const switchMode = (next: AccountMode) => {
+    setError(null);
+    setFieldErrors({});
+    onSwitchMode?.(next);
+  };
   const creating = mode !== "login";
   const apiTokenRef = useRef<HTMLInputElement>(null);
   const usernameRef = useRef<HTMLInputElement>(null);
@@ -419,6 +436,11 @@ function AccountStep({
           {copy.body}
         </p>
       </div>
+      {mode === "login" && sessionExpired && (
+        <p role="status" className="text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-mute)" }}>
+          Your session expired. Sign in again to pick up where you left off.
+        </p>
+      )}
       {mode === "bootstrap" && (
         <PasswordField
           label="API token"
@@ -472,6 +494,16 @@ function AccountStep({
       <button type="submit" disabled={submitting || lockedUntil !== null} className="btn-primary btn-lg w-full">
         {submitting ? <><DotSpinner size={16} /> Working…</> : <>{copy.submit} <ArrowRight size={16} /></>}
       </button>
+      {mode === "register" && onSwitchMode && (
+        <button type="button" onClick={() => switchMode("login")} className="btn-secondary btn-lg w-full">
+          Already have an account? Sign in
+        </button>
+      )}
+      {mode === "login" && inviteCode && onSwitchMode && (
+        <button type="button" onClick={() => switchMode("register")} className="btn-secondary btn-lg w-full">
+          Use invite
+        </button>
+      )}
       {mode === "login" && ssoProvider && <SsoSignInButton providerName={ssoProvider} />}
       {/* Behind a disclosure: the admin's recovery guide is for one person,
           and every friend signing in would otherwise read it. */}
@@ -622,11 +654,14 @@ function StepHeading({ title, children }: { title: string; children: ReactNode }
 /**
  * Who is watching: the first profile's name and picture.
  *
- * The server makes that profile as "Default" (initials "DE") and nobody was
- * ever asked their name; it was the first thing on the profile picker after
- * setup. This renames it, and opens it, so setup ends on the Shelf rather than
- * on a picker of one. An install that already has several profiles (from
- * before accounts) keeps them as they are and picks one after setup.
+ * The server makes that profile when it makes the account — "Default"
+ * (initials "DE") for the first run, the username for an invited one — and
+ * nobody was ever asked their name; it was the first thing on the profile
+ * picker after setup. This renames it, and opens it, so setup ends on the
+ * Shelf rather than on a picker of one. For an invited account this step is
+ * the whole setup: there is no account step behind it to go back to (#1141).
+ * An install that already has several profiles (from before accounts) keeps
+ * them as they are and picks one after setup.
  */
 function ProfileStep({
   suggestedName,
@@ -635,7 +670,8 @@ function ProfileStep({
 }: {
   suggestedName: string;
   onContinue: () => void;
-  onBack: () => void;
+  /** Absent when no account step is behind this one — an invited account (#1141). */
+  onBack?: (() => void) | null;
 }) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -733,7 +769,7 @@ function ProfileStep({
         <button type="button" onClick={onContinue} className="btn-primary btn-lg w-full">
           Continue <ArrowRight size={16} />
         </button>
-        <BackButton onBack={onBack} />
+        {onBack && <BackButton onBack={onBack} />}
       </div>
     );
   }
@@ -748,7 +784,7 @@ function ProfileStep({
         <button type="button" onClick={onContinue} className="btn-primary btn-lg w-full">
           Continue <ArrowRight size={16} />
         </button>
-        <BackButton onBack={onBack} />
+        {onBack && <BackButton onBack={onBack} />}
       </div>
     );
   }
@@ -777,7 +813,7 @@ function ProfileStep({
       <button type="submit" disabled={saving} className="btn-primary btn-lg w-full">
         {saving ? <><DotSpinner size={16} /> Saving…</> : <>Continue <ArrowRight size={16} /></>}
       </button>
-      <BackButton onBack={onBack} />
+      {onBack && <BackButton onBack={onBack} />}
     </form>
   );
 }
@@ -1069,7 +1105,18 @@ function DoneStep({ tmdbConfigured, onFinish, onBack }: { tmdbConfigured: boolea
 export const TV_SETUP_AFTER_WIZARD = "/tv/setup?step=sources";
 
 /** `onComplete` is told where to go next when that isn't the Shelf. */
-export function SetupWizard({ onComplete }: { onComplete: (next?: string) => void }) {
+export function SetupWizard({
+  onComplete,
+  reason = null,
+}: {
+  onComplete: (next?: string) => void;
+  /**
+   * Why the wizard opened, when it was not the browser's own first run:
+   * `App` sets it when a 401 ended a live session (#1142), and the sign-in
+   * card says so instead of opening bare.
+   */
+  reason?: "expired" | null;
+}) {
   const [inviteCode] = useState(() => inviteCodeFromPath(window.location.pathname));
   // A first run left part-way (a reload, a crash, a closed tab, "Finish
   // later") picks up at the step it reached rather than being lost (#979).
@@ -1217,9 +1264,10 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
       return;
     }
     setTemporaryPassword(null);
-    // Only the admin's first run goes on to the server's integrations; anyone
-    // signing in to an install that is already set up goes straight in.
-    if (mode === "bootstrap") setStep("profile");
+    // Only the admin's first run goes on to the server's integrations; an
+    // invited account has the profile the invite made to name first (#1141);
+    // anyone signing in to an install that is already set up goes straight in.
+    if (mode === "bootstrap" || mode === "register") setStep("profile");
     // A resumed first run that had to change its password first goes back to
     // the step it was on, rather than ending setup.
     else if (resumedFrom) setStep(resumedFrom);
@@ -1281,8 +1329,14 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
           mode={mode}
           inviteCode={inviteCode}
           onSignedIn={signedIn}
+          // The two cards of an invite: joining, or signing in with the
+          // account that is already there (#1141).
+          onSwitchMode={inviteCode ? setMode : null}
           ssoProvider={ssoProvider}
           ssoOutcome={mode === "login" ? ssoOutcome : null}
+          // A 401 that ended a live session, not a browser without one
+          // (#1142): the sign-in card explains itself.
+          sessionExpired={reason === "expired"}
         />
       )}
       {step === "account" && !account && !mode && (
@@ -1309,7 +1363,13 @@ export function SetupWizard({ onComplete }: { onComplete: (next?: string) => voi
         </div>
       )}
       {step === "profile" && (
-        <ProfileStep suggestedName={account?.username ?? ""} onContinue={() => setStep("tmdb")} onBack={goBack} />
+        <ProfileStep
+          suggestedName={account?.username ?? ""}
+          // An invited account ends here: the server's integrations behind it
+          // are not its setup, and it has no account step to go back to (#1141).
+          onContinue={mode === "register" ? finish : () => setStep("tmdb")}
+          onBack={mode === "register" ? null : goBack}
+        />
       )}
       {step === "tmdb" && (
         <TmdbStep

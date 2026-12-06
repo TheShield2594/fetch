@@ -709,10 +709,45 @@ describe("SetupWizard, an invite link", () => {
     await fillNewAccount(user);
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
+    // #1141: the invite made a profile named for the account; naming it is the
+    // invited user's whole setup, and there is no account step behind it.
+    expect(await screen.findByRole("heading", { name: "Who's watching?" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toHaveValue("friend"));
+    expect(screen.queryByRole("button", { name: /back/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
     expect(register).toHaveBeenCalledWith("abc_DEF-123", "Owner", "a-good-password");
     expect(checkInvite).toHaveBeenCalledWith("abc_DEF-123");
+    expect(updateProfile).toHaveBeenCalledWith("p1", { name: "friend", avatarId: null, avatarColorHex: null });
+    expect(verifyProfile).toHaveBeenCalledWith("p1");
     // Leaving the link is App's job, through the router (App.test.tsx).
+  });
+
+  // #1141: the invite's card has the other one behind it, and the link is not
+  // consumed by looking at it.
+  it("offers the sign-in card on the invite, and the way back", async () => {
+    window.history.replaceState(null, "", "/invite/abc_DEF-123");
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={onComplete} />);
+
+    expect(await screen.findByText(/you've been invited/i)).toBeInTheDocument();
+    await fillNewAccount(user);
+    await user.click(screen.getByRole("button", { name: /already have an account\? sign in/i }));
+
+    // The login card: no confirm field, no invite copy, and the typed username
+    // carried over.
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+    expect(screen.getByLabelText("Username")).toHaveValue("Owner");
+    expect(screen.queryByLabelText("Confirm password")).not.toBeInTheDocument();
+    expect(screen.queryByText(/you've been invited/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^use invite$/i }));
+
+    expect(await screen.findByLabelText("Confirm password")).toBeInTheDocument();
+    expect(screen.getByLabelText("Username")).toHaveValue("Owner");
+    expect(register).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
   });
 
   // #1140: a dead link is said before a username and two passwords are typed.

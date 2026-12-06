@@ -132,9 +132,42 @@ export function SearchPage() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [lists, setLists] = useState<CatalogList[]>([]);
   const [trending, setTrending] = useState<SearchResult[] | null>(null);
+  // #1124: the trending row has an explicit state. Loading shows the heading
+  // with the grid's own skeleton, both calls failing shows a Retry, and one
+  // call failing alone still shows the other type's results.
+  const [trendingStatus, setTrendingStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [recent, setRecent] = useState<string[]>(() => loadRecentSearches());
   const { showToast } = useToast();
   const [filtersOpen, setFiltersOpen] = useState(hasActiveFilters);
+  // (#1124) Years are committed whole: a half-typed year is not yet a
+  // question for TMDB. The drafts hold what the inputs show and commit empty
+  // or once the fourth digit makes a year in 1900-2100 — on blur as well.
+  const [yearMinDraft, setYearMinDraft] = useState(filters.yearMin);
+  const [yearMaxDraft, setYearMaxDraft] = useState(filters.yearMax);
+  // The filters can change from elsewhere — a decade chip, Clear — and the
+  // drafts must show what was committed, not what was last typed. Adjusting
+  // during render (rather than in an effect) keeps the input in step without a
+  // cascading second render.
+  const committedYears = `${filters.yearMin}|${filters.yearMax}`;
+  const [draftYears, setDraftYears] = useState(committedYears);
+  if (draftYears !== committedYears) {
+    setDraftYears(committedYears);
+    setYearMinDraft(filters.yearMin);
+    setYearMaxDraft(filters.yearMax);
+  }
+  /** Commits a year draft: only empty or a 1900-2100 year, and never a From after To. */
+  const commitYear = (field: "yearMin" | "yearMax", draft: string) => {
+    const year = /^\d{4}$/.test(draft) ? Number(draft) : null;
+    if (draft !== "" && (year === null || year < 1900 || year > 2100)) return;
+    const min = field === "yearMin" ? draft : filters.yearMin;
+    const max = field === "yearMax" ? draft : filters.yearMax;
+    if (min !== "" && max !== "" && Number(min) > Number(max)) return;
+    setFilters(field === "yearMin" ? { yearMin: draft } : { yearMax: draft });
+  };
+  // An invalid pair is refused rather than silently clamped, and said so
+  // under the Year field (#1124).
+  const yearsReversed =
+    /^\d{4}$/.test(yearMinDraft) && /^\d{4}$/.test(yearMaxDraft) && Number(yearMinDraft) > Number(yearMaxDraft);
   const advancedFiltersId = useId();
   const sortId = useId();
   const { openTitle } = useTitlePanel();
@@ -198,20 +231,37 @@ export function SearchPage() {
   const membership = useListMembership(showToast);
   const watchlistList = useMemo(() => lists.find((l) => l.kind === "watchlist") ?? null, [lists]);
 
-  // Trending, for the browse state. Asked once, the first time the page has
-  // nothing else to show, and best-effort: a failure leaves the genres and
-  // decades, which are useful on their own.
+  // Trending, for the browse state: asked once, the first time the page has
+  // nothing else to show. Best-effort — one type failing alone still shows
+  // the other, and only both failing leaves a Retry behind (#1124). A Retry
+  // re-asks from scratch.
   const trendingAsked = useRef(false);
-  useEffect(() => {
-    if (active || trendingAsked.current) return;
+  // The setters are stable, so the callback still changes identity never —
+  // they are listed only because the compiler infers them.
+  const askTrending = useCallback(() => {
     trendingAsked.current = true;
+    setTrendingStatus("loading");
     void Promise.all([
-      api.getTrending("movie").catch(() => ({ metas: [] as TrendingMeta[] })),
-      api.getTrending("series").catch(() => ({ metas: [] as TrendingMeta[] })),
+      api
+        .getTrending("movie")
+        .then(
+          (res) => ({ metas: res.metas, failed: false }),
+          () => ({ metas: [] as TrendingMeta[], failed: true })
+        ),
+      api
+        .getTrending("series")
+        .then(
+          (res) => ({ metas: res.metas, failed: false }),
+          () => ({ metas: [] as TrendingMeta[], failed: true })
+        ),
       // Trending rows carry no membership, and without it a title already on
       // the watchlist offers "Add" and no list mark. Best-effort, like the rest.
       api.getAllListItems().catch(() => ({ items: [] as ListItem[] })),
     ]).then(([movies, series, rows]) => {
+      if (movies.failed && series.failed) {
+        setTrendingStatus("failed");
+        return;
+      }
       const memberOf = new Map<string, string[]>();
       for (const row of rows.items) {
         const key = `${row.type}:${row.imdbId}`;
@@ -224,8 +274,13 @@ export function SearchPage() {
       setTrending(
         interleave(movies.metas.map(trendingToResult), series.metas.map(trendingToResult)).slice(0, 21).map(withLists)
       );
+      setTrendingStatus("ready");
     });
-  }, [active]);
+  }, [setTrending, setTrendingStatus]);
+  useEffect(() => {
+    if (active || trendingAsked.current) return;
+    askTrending();
+  }, [active, askTrending]);
 
   const listMap = useMemo(() => {
     const map = new Map<string, CatalogList>();
@@ -570,8 +625,14 @@ export function SearchPage() {
                   aria-label="Earliest year"
                   min="1900"
                   max="2100"
-                  value={filters.yearMin}
-                  onChange={(e) => setFilters({ yearMin: e.target.value })}
+                  value={yearMinDraft}
+                  onChange={(e) => {
+                    // (#1124) commits empty or once four digits make a year;
+                    // half a year never reaches TMDB.
+                    setYearMinDraft(e.target.value);
+                    commitYear("yearMin", e.target.value);
+                  }}
+                  onBlur={() => commitYear("yearMin", yearMinDraft)}
                   className="w-full min-w-0 rounded-full px-1.5 py-2 text-center text-sm placeholder:text-[var(--text-mute)] field-control"
                   style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
                 />
@@ -581,12 +642,20 @@ export function SearchPage() {
                   aria-label="Latest year"
                   min="1900"
                   max="2100"
-                  value={filters.yearMax}
-                  onChange={(e) => setFilters({ yearMax: e.target.value })}
+                  value={yearMaxDraft}
+                  onChange={(e) => {
+                    setYearMaxDraft(e.target.value);
+                    commitYear("yearMax", e.target.value);
+                  }}
+                  onBlur={() => commitYear("yearMax", yearMaxDraft)}
                   className="w-full min-w-0 rounded-full px-1.5 py-2 text-center text-sm placeholder:text-[var(--text-mute)] field-control"
                   style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
                 />
               </div>
+              {yearsReversed && (
+                // (#1124) refused rather than silently clamped, and said so.
+                <p role="alert" className="text-sm text-danger">From must not be after To.</p>
+              )}
             </div>
 
             <FilterSelect
@@ -633,6 +702,8 @@ export function SearchPage() {
             setFiltersOpen(true);
           }}
           trending={trending}
+          trendingStatus={trendingStatus}
+          onRetryTrending={askTrending}
           renderCard={renderCard}
         />
       )}
@@ -760,6 +831,8 @@ function SearchBrowse({
   onPickGenre,
   onPickDecade,
   trending,
+  trendingStatus,
+  onRetryTrending,
   renderCard,
 }: {
   recent: string[];
@@ -769,6 +842,8 @@ function SearchBrowse({
   onPickGenre: (genre: string) => void;
   onPickDecade: (start: number) => void;
   trending: SearchResult[] | null;
+  trendingStatus: "loading" | "ready" | "failed";
+  onRetryTrending: () => void;
   renderCard: (result: SearchResult, index: number) => React.ReactNode;
 }) {
   const chip =
@@ -844,7 +919,40 @@ function SearchBrowse({
         </ul>
       </section>
 
-      {trending !== null && trending.length > 0 && (
+      {trendingStatus === "loading" && (
+        // (#1124) the section says what is coming rather than appearing with
+        // a jump; the skeleton is the grid's own, so the row lands in place.
+        <section aria-labelledby="search-trending">
+          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+            Trending this week
+          </h2>
+          <div aria-hidden="true" data-testid="trending-skeleton">
+            <PosterGrid density="results">
+              {Array.from({ length: 14 }).map((_, i) => (
+                <PosterCardSkeleton key={i} />
+              ))}
+            </PosterGrid>
+          </div>
+        </section>
+      )}
+      {trendingStatus === "failed" && (
+        // (#1124) both trending calls failed. The genres and decades still
+        // work, so the section offers the one thing it can: asking again.
+        <section aria-labelledby="search-trending">
+          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+            Trending this week
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="meta-row" style={{ color: "var(--text-mute)" }}>
+              Trending could not be loaded.
+            </p>
+            <button type="button" onClick={onRetryTrending} className="btn-secondary btn-sm">
+              Retry
+            </button>
+          </div>
+        </section>
+      )}
+      {trendingStatus === "ready" && trending !== null && trending.length > 0 && (
         <section aria-labelledby="search-trending">
           <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
             Trending this week

@@ -367,6 +367,57 @@ describe("SearchPage filters", () => {
     );
   });
 
+  // #1124: a half-typed year is not yet a question for TMDB — the filter
+  // commits empty or once four digits make a whole year.
+  it("asks nothing for '1', '19' or '199', and searches once the year is whole", async () => {
+    const user = userEvent.setup();
+    renderPage("/search?q=night");
+    await screen.findByText("Alien");
+    browseSearch.mockClear();
+
+    await user.click(screen.getByRole("button", { name: /filters/i }));
+    await user.type(screen.getByLabelText("Earliest year"), "1999");
+
+    // One browse for the whole year, none for the prefixes on the way.
+    await waitFor(() => expect(lastAsk("movie")).toMatchObject({ query: "night", yearMin: "1999" }));
+    expect(browseSearch.mock.calls.filter(([t]) => t === "movie")).toHaveLength(1);
+  });
+
+  // #1124: a reversed range is refused out loud, not searched.
+  it("refuses a From after To, with an inline error, and does not search the pair", async () => {
+    const user = userEvent.setup();
+    renderPage("/search?q=night");
+    await screen.findByText("Alien");
+    await user.click(screen.getByRole("button", { name: /filters/i }));
+    await user.type(screen.getByLabelText("Earliest year"), "2010");
+    // From commits on its own while To is still empty.
+    await waitFor(() => expect(lastAsk("movie")).toMatchObject({ yearMin: "2010" }));
+    browseSearch.mockClear();
+
+    await user.type(screen.getByLabelText("Latest year"), "2000");
+
+    const error = await screen.findByText("From must not be after To.");
+    expect(error).toHaveAttribute("role", "alert");
+    expect(browseSearch).not.toHaveBeenCalled();
+  });
+
+  // The drafts follow the filters, not just the keyboard: a Clear made
+  // elsewhere must leave the inputs empty, not holding the old year.
+  it("empties the year inputs when the filters are cleared elsewhere", async () => {
+    const user = userEvent.setup();
+    renderPage("/search?q=sci");
+    await screen.findByText("Alien");
+    await user.click(screen.getByRole("button", { name: /filters/i }));
+    await user.type(screen.getByLabelText("Earliest year"), "1999");
+    expect((screen.getByLabelText("Earliest year") as HTMLInputElement).value).toBe("1999");
+
+    await user.click(screen.getByRole("button", { name: /^clear filters$/i }));
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("Earliest year") as HTMLInputElement).value).toBe("")
+    );
+  });
+
   it("browses on filters alone, with nothing typed", async () => {
     renderPage("/search?genre=Horror&yearMin=1980&yearMax=1989");
 
@@ -521,8 +572,11 @@ describe("SearchPage browse state", () => {
     }));
     renderPage();
 
-    expect(await screen.findByRole("heading", { name: "Trending this week" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open details for Dune" })).toBeInTheDocument();
+    // #1124: the section passes through a skeleton on the way to the row,
+    // so wait for the row itself, then check the heading of the section
+    // it landed in.
+    expect(await screen.findByRole("button", { name: "Open details for Dune" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Trending this week" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Dune to a list" })).toBeInTheDocument();
   });
 
@@ -545,6 +599,49 @@ describe("SearchPage browse state", () => {
     expect(screen.queryByText(/Sci-Fi Night/)).not.toBeInTheDocument();
     const actions = screen.getByRole("group", { name: "Quick actions for Dune" });
     expect(within(actions).getByRole("button", { name: "Remove Dune from Watchlist" })).toBeInTheDocument();
+  });
+
+  // #1124: the section promises what is coming rather than appearing with a
+  // jump, and both calls failing is the only dead end — a Retry.
+  it("shows trending skeletons under the heading until trending loads", async () => {
+    const resolvers: ((value: { metas: [] }) => void)[] = [];
+    getTrending.mockImplementation(() => new Promise<{ metas: [] }>((resolve) => { resolvers.push(resolve); }));
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Trending this week" })).toBeInTheDocument();
+    expect(screen.getByTestId("trending-skeleton")).toBeInTheDocument();
+
+    resolvers.forEach((resolve) => resolve({ metas: [] }));
+    await waitFor(() => expect(screen.queryByTestId("trending-skeleton")).not.toBeInTheDocument());
+  });
+
+  it("offers a Retry when both trending calls fail, and a successful retry shows the row", async () => {
+    const user = userEvent.setup();
+    getTrending.mockRejectedValue(new Error("TMDB down"));
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByText("Trending could not be loaded.")).toBeInTheDocument();
+
+    getTrending.mockImplementation(async (type) => ({
+      metas: type === "movie" ? [{ id: "tt1", type: "movie", name: "Dune", year: 2021, rating: 8 }] : [],
+    }));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByRole("button", { name: "Open details for Dune" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  // One type failing alone is not a failure: the other still shows.
+  it("still shows the movies when only the series trending call fails", async () => {
+    getTrending.mockImplementation(async (type) => {
+      if (type === "series") throw new Error("TMDB down");
+      return { metas: [{ id: "tt1", type: "movie", name: "Dune", year: 2021, rating: 8 }] };
+    });
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: "Open details for Dune" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });
 

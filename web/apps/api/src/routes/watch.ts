@@ -95,6 +95,13 @@ type MetadataStatsRow = {
   }[] | null;
 };
 
+// The one number /watch/stats asks Postgres to total: each event's run
+// time — the series row's for an episode — times its plays, summed over all
+// history. A bigint, like the streaks, so it is Number()ed on the way out.
+type RuntimeStatsRow = {
+  total_runtime_minutes: bigint;
+};
+
 const watchRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -677,7 +684,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   app.get("/watch/stats", async (request) => {
     const profileId = request.profileId!;
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const [movieAgg, episodeAgg, playsThisWeek] = await Promise.all([
+    const [movieAgg, episodeAgg, playsThisWeek, runtimeStats] = await Promise.all([
       prisma.watchEvent.aggregate({
         where: { profileId, type: "movie" },
         _count: true,
@@ -691,6 +698,21 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       prisma.watchEvent.count({
         where: { profileId, dateUnknown: false, watchedAt: { gte: weekAgo } },
       }),
+      // Totalled in Postgres (#1316): the events stay in the database rather
+      // than loading every one of them to add run times up in Node. Each
+      // event joins the one metadata row for the thing watched — a movie to
+      // its movie row, an episode to its series row, whose runtime is the
+      // show's usual episode length — so a title with both a movie and a
+      // series row is not counted twice, and an event whose row has no
+      // runtime adds nothing.
+      prisma.$queryRaw<RuntimeStatsRow[]>(Prisma.sql`
+        SELECT COALESCE(SUM(m.runtime * e.plays), 0) AS total_runtime_minutes
+        FROM "WatchEvent" e
+        JOIN "Metadata" m
+          ON m."imdbId" = CASE WHEN e.type = 'episode' THEN e."seriesImdbId" ELSE e."imdbId" END
+         AND m.type = CASE WHEN e.type = 'episode' THEN 'series'::"MetadataType" ELSE 'movie'::"MetadataType" END
+        WHERE e."profileId" = ${profileId}::uuid
+      `),
     ]);
 
     return {
@@ -698,6 +720,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       totalEpisodes: episodeAgg._count,
       totalPlays: (movieAgg._sum.plays ?? 0) + (episodeAgg._sum.plays ?? 0),
       playsThisWeek,
+      totalRuntimeMinutes: Number(runtimeStats[0]?.total_runtime_minutes ?? 0),
     };
   });
 

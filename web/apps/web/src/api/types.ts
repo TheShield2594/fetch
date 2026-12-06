@@ -149,6 +149,11 @@ export type WatchStats = {
   totalEpisodes: number;
   totalPlays: number;
   playsThisWeek: number;
+  /**
+   * Minutes of watching over all history — each event's runtime times its
+   * plays, summed. Absent from an API older than the field.
+   */
+  totalRuntimeMinutes?: number | undefined;
 };
 
 export type DetailedWatchStats = {

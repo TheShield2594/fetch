@@ -549,11 +549,29 @@ export function StatsPage() {
       {stats && (
         <section aria-labelledby="stats-all-time" className="space-y-4">
           <h2 id="stats-all-time" className={SECTION_TITLE} style={{ color: "var(--text)" }}>All time</h2>
-          {/* One ruled row of figures rather than four bordered tiles. */}
-          <dl className={`${PANEL} grid grid-cols-2 gap-y-4 sm:grid-cols-4`} style={PANEL_STYLE}>
+          {/* One ruled row of figures rather than four bordered tiles. The
+              row only has an hours figure when the API reports one (#1316),
+              and widens to fit it rather than reserving a column an older
+              API leaves empty. */}
+          <dl
+            className={`${PANEL} grid grid-cols-2 gap-y-4 ${stats.totalRuntimeMinutes !== undefined ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}
+            style={PANEL_STYLE}
+          >
             {[
               { label: "Films", value: stats.totalMovies, unit: null },
               { label: "Episodes", value: stats.totalEpisodes, unit: null },
+              // Rounded to whole hours: a minute-precise figure would claim
+              // a precision the run times — a show's usual episode length —
+              // never had.
+              ...(stats.totalRuntimeMinutes !== undefined
+                ? [
+                    {
+                      label: "Hours watched",
+                      value: Math.round(stats.totalRuntimeMinutes / 60),
+                      unit: ["hour", "hours"] as const,
+                    },
+                  ]
+                : []),
               { label: "Current streak", value: detailed?.currentStreak ?? 0, unit: ["day", "days"] as const },
               { label: "Longest streak", value: detailed?.longestStreak ?? 0, unit: ["day", "days"] as const },
             ].map((figure, i) => (

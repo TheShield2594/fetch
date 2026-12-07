@@ -397,6 +397,23 @@ describe("the wider settings catalogue", () => {
     expect(withField(TV_DOCUMENT, pattern, "")).toBe(TV_DOCUMENT);
   });
 
+  it("writes Discover's desktop location as a string, and nothing legacy", () => {
+    const discover = settingsField("layout_settings", "discover_location");
+    expect(readField({}, discover)).toBe("IN_SEARCH");
+    const next = withField({}, discover, "IN_SIDEBAR");
+    expect(next.features?.layout_settings).toEqual({ discover_location: { type: "string", value: "IN_SIDEBAR" } });
+    expect(JSON.stringify(next)).not.toContain("search_discover_enabled");
+    expect(TV_SETTING_FIELDS.some((f) => f.key === "search_discover_enabled")).toBe(false);
+  });
+
+  it("shows a stored Discover location it doesn't offer as the default, and leaves it stored", () => {
+    const discover = settingsField("layout_settings", "discover_location");
+    const off: TvSettingsDocument = { features: { layout_settings: { discover_location: { type: "string", value: "OFF" } } } };
+    expect(readField(off, discover)).toBe("IN_SEARCH");
+    const edited = withField(off, settingsField("layout_settings", "search_system_keyboard"), true);
+    expect(edited.features?.layout_settings?.discover_location).toEqual({ type: "string", value: "OFF" });
+  });
+
   it("offers Anime Skip in its own feature, off by default", () => {
     const animeSkip = settingsField("animeskip_settings", "animeskip_enabled");
     expect(readField({}, animeSkip)).toBe(false);

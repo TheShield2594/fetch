@@ -92,6 +92,11 @@ export type TvSettingField =
       defaultValue: string;
       /** The option that removes the key instead of storing a value: the TV's "none" for a nullable setting. */
       unsetValue?: string;
+      /**
+       * A stored value the options don't list shows as the default, rather than
+       * as itself; it stays stored until the person picks something.
+       */
+      unlistedShowsDefault?: boolean;
     })
   /** A fixed list of numbers, stored as an int. */
   | (FieldBase & {
@@ -577,6 +582,22 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "fast_horizontal_navigation_enabled", label: "Fast horizontal navigation", help: "Quicker D-pad repeat along rows.", defaultValue: false, advanced: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "smooth_bring_into_view_enabled", label: "Smooth scrolling to the focused item", defaultValue: true, advanced: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "follow_addons_order", label: "Order Home rows by addon order", defaultValue: false, advanced: true },
+      // The TV no longer reads this (Discover is always in its sidebar); the
+      // desktop app does, and ignores anything but these two (`SyncMapping.kt`).
+      // Only this key is written, never the legacy `search_discover_enabled`.
+      {
+        kind: "select",
+        feature: LAYOUT_FEATURE,
+        key: "discover_location",
+        label: "Discover on the desktop app",
+        help: "The TV always shows Discover in its sidebar.",
+        options: [
+          { value: "IN_SEARCH", label: "In Search" },
+          { value: "IN_SIDEBAR", label: "In the sidebar" },
+        ],
+        defaultValue: "IN_SEARCH",
+        unlistedShowsDefault: true,
+      },
     ],
   },
 
@@ -1121,6 +1142,9 @@ export const readField = <F extends TvSettingField>(document: TvSettingsDocument
   const value = readTvValue(document, field.feature, field.key);
   if (field.kind === "multi") {
     return (Array.isArray(value) && value.every((entry) => typeof entry === "string") ? value : field.defaultValue) as F["defaultValue"];
+  }
+  if (field.kind === "select" && field.unlistedShowsDefault && !field.options.some((option) => option.value === value)) {
+    return field.defaultValue;
   }
   if (typeof value === typeof field.defaultValue) return value as F["defaultValue"];
   if (field.kind === "number" && field.legacyKey) {

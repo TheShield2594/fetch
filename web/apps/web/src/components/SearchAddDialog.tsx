@@ -54,7 +54,7 @@ export function SearchAddDialog({
 
   return (
     <div
-      className={`overlay-scrim overlay-fade fixed inset-0 z-50 flex items-start justify-center p-4 sm:pt-[10vh] ${exiting ? "overlay-exit" : ""}`}
+      className={`overlay-scrim overlay-fade fixed inset-0 z-overlay flex items-start justify-center p-4 sm:pt-[10vh] ${exiting ? "overlay-exit" : ""}`}
       style={viewportStyle}
       onClick={requestClose}
     >

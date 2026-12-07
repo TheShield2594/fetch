@@ -40,7 +40,7 @@ export function OfflineBanner() {
     // lives in a single place and the message stays pure content. The offset
     // is the bar's own height — `--header-h` in index.css — rather than a
     // number of its own that could drift from the bar it clears (#1058).
-    <div role="status" aria-live="polite" className="sticky top-[var(--header-h)] z-20">
+    <div role="status" aria-live="polite" className="sticky top-[var(--header-h)] z-sticky">
       {!online && (
         <div
           // `.overlay-fade`, not `.overlay-dialog`: the pop is the modal tier's

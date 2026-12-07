@@ -2204,7 +2204,9 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
  * of the five themes is live.
  */
 /* CardFocusRing (components/CardFocusRing.tsx): one ring that travels from
-   card to card. While it runs, a card's hit area draws no ring of its own. */
+   card to card. While it runs, a card's hit area draws no ring of its own.
+   z-index 40 is the `rail` layer of tailwind.config.ts: over sticky page bars
+   and the top bar, under anything over a scrim. */
 .card-focus-ring {
   position: fixed;
   top: 0;
@@ -2302,6 +2304,8 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
  * landing on it covered the sheet's middle rows. While a modal is open the
  * stack moves to the top of the screen instead; toasts stay above everything
  * either way, since an Undo raised from inside a dialog has to be reachable.
+ * That is the `toast` layer in tailwind.config.ts: above every sheet, the
+ * profile sheet included, and below only the update prompt and what blocks.
  */
 @media (max-width: 639.98px) {
   body:has([aria-modal="true"]) .toast-stack {

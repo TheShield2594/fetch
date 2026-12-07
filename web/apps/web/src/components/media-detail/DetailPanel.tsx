@@ -446,7 +446,7 @@ export function DetailPanel({
   return (
     <>
       <div
-        className={`overlay-scrim fixed inset-0 z-50 flex items-center justify-center overflow-hidden sm:p-6 lg:p-0 ${staticScrim ? "" : "overlay-fade"} ${exiting ? "overlay-exit" : ""}`}
+        className={`overlay-scrim fixed inset-0 z-overlay flex items-center justify-center overflow-hidden sm:p-6 lg:p-0 ${staticScrim ? "" : "overlay-fade"} ${exiting ? "overlay-exit" : ""}`}
         onClick={requestClose}
       >
         {item.background && (

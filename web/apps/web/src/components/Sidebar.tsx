@@ -359,7 +359,7 @@ export function Sidebar({
       // Named because the Lists page has a complementary landmark of its own,
       // and two unnamed ones are indistinguishable in a landmark list.
       aria-label="Sidebar"
-      className="fixed inset-y-0 left-0 z-40 hidden sm:flex"
+      className="fixed inset-y-0 left-0 z-rail hidden sm:flex"
       onFocus={handleFocus}
       onBlur={handleBlur}
     >

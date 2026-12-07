@@ -93,6 +93,6 @@ describe("OfflineBanner", () => {
     setOnLine(true);
     render(<OfflineBanner />);
 
-    expect(screen.getByRole("status")).toHaveClass("sticky", "top-[var(--header-h)]", "z-20");
+    expect(screen.getByRole("status")).toHaveClass("sticky", "top-[var(--header-h)]", "z-sticky");
   });
 });

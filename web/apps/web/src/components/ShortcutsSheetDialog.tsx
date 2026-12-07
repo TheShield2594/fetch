@@ -25,7 +25,7 @@ export function ShortcutsSheetDialog({ onClose }: { onClose: () => void }) {
   useEscapeKey(onClose);
 
   return (
-    <div className="overlay-scrim overlay-fade fixed inset-0 z-[60] flex items-center justify-center p-4" onClick={onClose}>
+    <div className="overlay-scrim overlay-fade fixed inset-0 z-overlay-nested flex items-center justify-center p-4" onClick={onClose}>
       <div
         ref={dialogRef}
         role="dialog"

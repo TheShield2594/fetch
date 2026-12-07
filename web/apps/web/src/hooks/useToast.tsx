@@ -101,7 +101,7 @@ function ToastContainer({
       // the prompt rather than under it (#1062). Desktop never sees it — the
       // prompt is centred, the stack is right-aligned, so below `sm` is the
       // only width at which they overlap.
-      className="toast-stack fixed bottom-6 right-6 z-[100] flex flex-col gap-3 sm:bottom-6 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--update-prompt-h,0px))] max-sm:right-4"
+      className="toast-stack fixed bottom-6 right-6 z-toast flex flex-col gap-3 sm:bottom-6 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--update-prompt-h,0px))] max-sm:right-4"
       // Holding the pointer over the stack — or tabbing into it — stops the
       // clock on every toast in it. Reaching for Undo or the close button was
       // otherwise a race against a timer that could pull the button out from

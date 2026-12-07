@@ -156,7 +156,7 @@ export function WatchDateModal({
    */
   return (
     <div
-      className={`overlay-scrim overlay-fade fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4 sm:items-center ${exiting ? "overlay-exit" : ""}`}
+      className={`overlay-scrim overlay-fade fixed inset-0 z-overlay-nested flex items-start justify-center overflow-y-auto p-4 sm:items-center ${exiting ? "overlay-exit" : ""}`}
       style={viewportStyle}
       onClick={requestClose}
     >

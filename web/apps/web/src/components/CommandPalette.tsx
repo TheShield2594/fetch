@@ -286,7 +286,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center p-4 sm:pt-[12vh]"
+      className="fixed inset-0 z-palette flex items-start justify-center p-4 sm:pt-[12vh]"
       style={viewportStyle}
       onClick={requestClose}
       role="dialog"

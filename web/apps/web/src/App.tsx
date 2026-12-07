@@ -164,7 +164,7 @@ function preShellTitleFor(
 // screen between the click and the chunk arriving. Hold the overlay instead.
 const ProfileSwitcherFallback = () => (
   <div
-    className="overlay-scrim overlay-fade fixed inset-0 z-50 flex items-center justify-center"
+    className="overlay-scrim overlay-fade fixed inset-0 z-overlay flex items-center justify-center"
     aria-busy="true"
   >
     <LoadingFallback label="Loading profiles…" />
@@ -545,7 +545,7 @@ function AppShell({
         // `not-sr-only` zeroes the padding it restores, so the box has to be
         // rebuilt under the same variant rather than set unconditionally.
         // `focus-visible`, so it shows for the keyboard only (#1099).
-        className="sr-only rounded-xl text-sm font-semibold shadow-e2 focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-[200] focus-visible:px-4 focus-visible:py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="sr-only rounded-xl text-sm font-semibold shadow-e2 focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-blocking focus-visible:px-4 focus-visible:py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         style={{ background: "var(--bg-1)", color: "var(--text)", border: "1px solid var(--border-strong)" }}
       >
         Skip to main content
@@ -601,7 +601,7 @@ function AppShell({
        * nothing while the bar is transparent.
        */}
       <header
-        className={`app-header fixed top-0 left-0 right-0 z-30 backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ease-settle ${sidebarPad}`}
+        className={`app-header fixed top-0 left-0 right-0 z-header backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ease-settle ${sidebarPad}`}
         // The glass theme tints the bar from a rule in index.css keyed to
         // this attribute rather than joining the inline style: its tint has
         // to win over the transparent-at-rest value below, which an inline

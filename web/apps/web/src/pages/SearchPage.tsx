@@ -518,7 +518,7 @@ export function SearchPage() {
         // Sticks under the app bar at the bar's own height (`--header-h` in
         // index.css) — a number of its own here drifted to a stale 76px and
         // left a see-through gap between the bar and the panel (#1058).
-        className="glass-surface sticky top-[var(--header-h)] z-40 rounded-2xl p-4 backdrop-blur-xl shadow-e1"
+        className="glass-surface sticky top-[var(--header-h)] z-sticky rounded-2xl p-4 backdrop-blur-xl shadow-e1"
         style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)", background: "color-mix(in srgb, var(--bg-1) 90%, transparent)" }}
       >
         <div className="relative">

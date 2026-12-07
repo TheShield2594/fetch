@@ -60,7 +60,7 @@ function Shell({
   if (onClose) {
     return (
       <div
-        className={`overlay-fade fixed inset-0 z-[200] overflow-y-auto ${exiting ? "overlay-exit" : ""}`}
+        className={`overlay-fade fixed inset-0 z-blocking overflow-y-auto ${exiting ? "overlay-exit" : ""}`}
         style={{ background: "var(--bg-0)" }}
         role="dialog"
         aria-modal="true"

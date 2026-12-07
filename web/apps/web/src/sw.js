@@ -550,16 +550,43 @@ self.addEventListener("push", (event) => {
   );
 });
 
+/**
+ * Opens a notification's page in the app window that is already open, rather
+ * than a second one (#1065).
+ *
+ * This used to focus a window only if `client.url.includes(url)`, which got
+ * both cases wrong: a push for /calendar with the app open on / matched
+ * nothing and opened a second window, and a push for / matched every window
+ * and focused one without navigating it.
+ */
+async function openNotificationTarget(url) {
+  const target = new URL(url, self.location.origin);
+  const windows = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).filter(
+    (client) => new URL(client.url).origin === target.origin
+  );
+
+  // Already showing the page: just bring it forward.
+  const showing = windows.find((client) => {
+    const at = new URL(client.url);
+    return at.pathname + at.search === target.pathname + target.search;
+  });
+  if (showing) return showing.focus();
+
+  const [client] = windows;
+  if (client) {
+    try {
+      await client.focus();
+      // `navigate` rejects for a window this worker does not control (one
+      // opened before it was installed); a new window is the fallback.
+      return await client.navigate(target.href);
+    } catch {
+      // Fall through to a window of its own.
+    }
+  }
+  if (self.clients.openWindow) return self.clients.openWindow(target.href);
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || "/";
-
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-      for (const client of clients) {
-        if (client.url.includes(url) && "focus" in client) return client.focus();
-      }
-      if (self.clients.openWindow) return self.clients.openWindow(url);
-    })
-  );
+  event.waitUntil(openNotificationTarget(event.notification.data?.url || "/"));
 });

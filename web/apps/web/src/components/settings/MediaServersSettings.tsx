@@ -320,7 +320,7 @@ export function MediaServersSettings() {
       <p className="leading-relaxed">
         Sign this profile in to your media servers, as on the TV. What you watch on them comes into Fetch, with
         where you stopped, and what you mark watched here is marked played there. This is separate from the
-        TV's sign-ins. A server on your home network can only be used by the server admin's profiles.
+        TV's sign-ins. Only the admin's profiles can use a server on a private (home) network address; other people's profiles need one reachable over the internet.
       </p>
 
       {servers && servers.length > 0 && (

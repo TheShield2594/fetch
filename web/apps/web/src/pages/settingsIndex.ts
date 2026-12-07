@@ -318,7 +318,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     scope: "server",
     title: "Sync status",
     keywords: "background jobs scheduled sync failures errors trakt scrobble refresh metadata tmdb posters re-fetch",
-    settings: ["Scheduled jobs", "Sync all metadata"],
+    settings: ["Scheduled jobs", "Refresh stalest metadata"],
   },
   {
     id: "invites",

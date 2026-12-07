@@ -76,6 +76,42 @@ describe("InvitesSettings", () => {
     await waitFor(() => expect(api.revokeInvite).toHaveBeenCalledWith("i9"));
   });
 
+  it("clears used and expired invites after confirming, leaving open ones (#1172)", async () => {
+    const user = userEvent.setup();
+    const PAST = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    vi.mocked(api.getInvites).mockResolvedValue({
+      invites: [
+        { id: "i9", createdAt: "2026-11-01T00:00:00Z", expiresAt: FUTURE, usedAt: null, usedBy: null },
+        { id: "used", createdAt: "2026-11-01T00:00:00Z", expiresAt: FUTURE, usedAt: "2026-11-02T00:00:00Z", usedBy: "a2" },
+        { id: "old", createdAt: "2026-10-01T00:00:00Z", expiresAt: PAST, usedAt: null, usedBy: null },
+      ],
+    });
+    render(<InvitesSettings />);
+
+    await user.click(await screen.findByRole("button", { name: "Clear used and expired" }));
+    expect(api.revokeInvite).not.toHaveBeenCalled();
+    const review = screen.getByRole("alertdialog", { name: "Clear used and expired invites?" });
+    expect(review).toHaveTextContent("Clear 2 used and expired invites");
+    await user.click(within(review).getByRole("button", { name: "Clear" }));
+
+    await waitFor(() => expect(api.revokeInvite).toHaveBeenCalledTimes(2));
+    expect(api.revokeInvite).toHaveBeenCalledWith("used");
+    expect(api.revokeInvite).toHaveBeenCalledWith("old");
+    expect(api.revokeInvite).not.toHaveBeenCalledWith("i9");
+  });
+
+  it("offers no clean-up when every invite is still open (#1172)", async () => {
+    render(<InvitesSettings />);
+    await screen.findByRole("button", { name: "Revoke invite" });
+    expect(screen.queryByRole("button", { name: "Clear used and expired" })).not.toBeInTheDocument();
+  });
+
+  it("doesn't say only the admin sets up the AI provider (#1172)", async () => {
+    render(<InvitesSettings />);
+    expect(await screen.findByText(/Each person sets up their own AI provider/)).toBeInTheDocument();
+    expect(screen.queryByText(/the AI provider\)/)).not.toBeInTheDocument();
+  });
+
   it("removes an account after an inline review, never the admin", async () => {
     const user = userEvent.setup();
     render(<InvitesSettings />);

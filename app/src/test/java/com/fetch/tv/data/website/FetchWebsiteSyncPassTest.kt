@@ -106,6 +106,22 @@ class FetchWebsiteSyncPassTest {
     }
 
     @Test
+    fun `the report names the profile the pass pulled, not one switched to after it`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
+        // Switched to profile 2 once profile 1's settings are pulled; its own pull waits for this pass.
+        coEvery { settingsSync.pullCurrentProfileFromRemote() } coAnswers {
+            active.value = 2
+            Result.success(true)
+        }
+
+        assertTrue(service().syncNow().isSuccess)
+
+        coVerify(exactly = 1) { client.reportSync(any(), "full", true, null, "website-1") }
+        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any(), "website-2") }
+    }
+
+    @Test
     fun `until this TV's profiles are on the website, its list isn't pulled over them`() = runBlocking {
         // Profile 2 exists only here, and adding it to the website fails.
         coEvery { client.profiles() } returns listOf(remote(1))

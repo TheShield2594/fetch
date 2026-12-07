@@ -62,6 +62,8 @@ type EventStatsRow = {
 type MetadataStatsRow = {
   genres: { genre: string; count: number }[];
   top_rated: { imdbId: string; name: string; type: string; rating: number | null; poster: string | null }[];
+  top_networks?: { network: string; shows: number; episodes: number }[];
+  network_coverage?: { known: number; total: number };
 };
 type RuntimeStatsRow = {
   total_runtime_minutes: bigint;
@@ -991,6 +993,48 @@ describe("watch routes", () => {
   });
 
   describe("GET /watch/stats/detailed", () => {
+    it("returns the top networks and how many watched shows they are based on (#1317)", async () => {
+      metadataStatsRows = [
+        {
+          genres: [],
+          top_rated: [],
+          top_networks: [
+            { network: "HBO", shows: 2, episodes: 30 },
+            { network: "BBC One", shows: 1, episodes: 6 },
+          ],
+          network_coverage: { known: 3, total: 4 },
+        },
+      ];
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/detailed" });
+      const body = response.json();
+
+      expect(body.topNetworks).toEqual([
+        { network: "HBO", shows: 2, episodes: 30 },
+        { network: "BBC One", shows: 1, episodes: 6 },
+      ]);
+      expect(body.networkCoverage).toEqual({ known: 3, total: 4 });
+
+      // Still in Postgres, in the metadata round trip: a network is the
+      // series row's, and the list is capped there.
+      const metadataQuery = prismaMock.$queryRaw.mock.calls
+        .map((call) => rawQueryText(call[0]))
+        .find((text) => text.includes("watched_metadata"));
+      expect(metadataQuery).toContain(`m.type = 'series'`);
+      expect(metadataQuery).toContain("ORDER BY episodes DESC, network ASC");
+      expect(metadataQuery).toContain("LIMIT 10");
+    });
+
+    it("answers no networks, and no coverage, for a profile with nothing known", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/detailed" });
+
+      expect(response.json()).toEqual(
+        expect.objectContaining({ topNetworks: [], networkCoverage: { known: 0, total: 0 } })
+      );
+    });
+
     it("surfaces the current/longest streak from the raw SQL query", async () => {
       eventStatsRows = [{ longest_streak: 12n, current_streak: 3n, monthly: [] }];
 

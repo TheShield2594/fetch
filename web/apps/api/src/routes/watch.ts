@@ -110,6 +110,9 @@ type MetadataStatsRow = {
     rating: number | null;
     poster: string | null;
   }[] | null;
+  // json_build_object's numbers arrive as JS numbers, not bigints.
+  top_networks: { network: string; shows: number; episodes: number }[] | null;
+  network_coverage: { known: number; total: number } | null;
 };
 
 // The one number /watch/stats asks Postgres to total: each event's run
@@ -797,7 +800,9 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     // Everything here is aggregated in Postgres rather than in Node: the inputs
     // (every event in the window, every distinct title ever watched) grow without
     // bound with watch history, but the outputs are fixed-size — 12 monthly
-    // buckets, 15 genres, 10 titles. Two round trips, one per source table.
+    // buckets, 15 genres, 10 titles, 10 networks. Two round trips: the
+    // streaks and months from the events, everything that needs a metadata
+    // row in the second.
     const [eventStats, metadataStats] = await Promise.all([
       prisma.$queryRaw<EventStatsRow[]>(Prisma.sql`
         WITH distinct_days AS (
@@ -831,6 +836,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       // Joined on imdbId alone (not imdbId + type) to match the historical
       // behaviour: a title with both a movie and a series metadata row
       // contributes both to the genre histogram and to the top-rated list.
+      // The networks join the series row only: a network is a show's.
       prisma.$queryRaw<MetadataStatsRow[]>(Prisma.sql`
         WITH watched AS (
           SELECT DISTINCT "imdbId" AS imdb_id
@@ -859,8 +865,47 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
           WHERE rating IS NOT NULL
           ORDER BY rating DESC, "imdbId" ASC
           LIMIT 10
+        ),
+        -- Top networks (#1317): every watched show, its episode plays, and
+        -- the network on its series row. A show whose row has no network yet
+        -- (filled only once its details have been fetched) is still a
+        -- watched show: it counts towards the coverage total.
+        watched_shows AS (
+          SELECT
+            s.series_id,
+            s.episodes,
+            NULLIF(BTRIM(m.network), '') AS network
+          FROM (
+            SELECT "seriesImdbId" AS series_id, SUM(plays) AS episodes
+            FROM "WatchEvent"
+            WHERE "profileId" = ${profileId}::uuid AND type = 'episode' AND "seriesImdbId" IS NOT NULL
+            GROUP BY "seriesImdbId"
+          ) s
+          LEFT JOIN "Metadata" m ON m."imdbId" = s.series_id AND m.type = 'series'
+        ),
+        network_counts AS (
+          SELECT network, COUNT(*)::int AS shows, SUM(episodes)::int AS episodes
+          FROM watched_shows
+          WHERE network IS NOT NULL
+          GROUP BY network
+          ORDER BY episodes DESC, network ASC
+          LIMIT 10
         )
         SELECT
+          COALESCE((
+            SELECT json_agg(
+              json_build_object('network', network, 'shows', shows, 'episodes', episodes)
+              ORDER BY episodes DESC, network ASC
+            )
+            FROM network_counts
+          ), '[]'::json) AS top_networks,
+          (
+            SELECT json_build_object(
+              'known', COUNT(*) FILTER (WHERE network IS NOT NULL),
+              'total', COUNT(*)
+            )
+            FROM watched_shows
+          ) AS network_coverage,
           COALESCE((
             SELECT json_agg(json_build_object('genre', genre, 'count', count) ORDER BY count DESC, genre ASC)
             FROM genre_counts
@@ -897,6 +942,11 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       currentStreak: Number(eventStats[0]?.current_streak ?? 0),
       longestStreak: Number(eventStats[0]?.longest_streak ?? 0),
       topRated: metadataStats[0]?.top_rated ?? [],
+      topNetworks: metadataStats[0]?.top_networks ?? [],
+      networkCoverage: {
+        known: Number(metadataStats[0]?.network_coverage?.known ?? 0),
+        total: Number(metadataStats[0]?.network_coverage?.total ?? 0),
+      },
     };
   });
 

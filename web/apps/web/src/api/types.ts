@@ -172,6 +172,16 @@ export type DetailedWatchStats = {
   currentStreak: number;
   longestStreak: number;
   topRated: { imdbId: string; name: string; type: string; rating: number | null; poster: string | null }[];
+  /**
+   * The networks of the shows watched, most episode plays first, at most ten.
+   * Absent from an API older than the field.
+   */
+  topNetworks?: { network: string; shows: number; episodes: number }[] | undefined;
+  /**
+   * How many watched shows have a known network (`known`) out of all of them
+   * (`total`): a network is only filled in once a show's details are fetched.
+   */
+  networkCoverage?: { known: number; total: number } | undefined;
 };
 
 export type YearInReviewStats = {

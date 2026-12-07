@@ -362,6 +362,9 @@ export function StatsPage() {
   const yearTopRated = (review?.topRated ?? []).filter(isReviewedTitle);
 
   const maxGenreCount = genres[0]?.count ?? 1;
+  const networks = detailed?.topNetworks ?? [];
+  const networkCoverage = detailed?.networkCoverage;
+  const maxNetworkEpisodes = Math.max(1, ...networks.map((n) => n.episodes));
   const mostWatched = review?.mostWatched ?? [];
   const yearIsEmpty = review !== null && review.totalMovies === 0 && review.totalEpisodes === 0;
   const busiestMonth =
@@ -580,6 +583,38 @@ export function StatsPage() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {/* ── Top networks ── */}
+      {networks.length > 0 && (
+        <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-networks">
+          <h2 id="stats-networks" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>Top networks</h2>
+          <ul>
+            {networks.map((n) => (
+              <li key={n.network} className="flex items-center gap-3 py-1.5">
+                <span className="w-28 shrink-0 truncate text-sm" style={{ color: "var(--text)" }}>{n.network}</span>
+                {/* The bar repeats the episode count beside it, for the eye. */}
+                <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
+                  <span
+                    className="block h-full rounded-full bg-chart-episode transition-[width] duration-slow"
+                    style={{ width: `${(n.episodes / maxNetworkEpisodes) * 100}%` }}
+                  />
+                </span>
+                <span className="meta shrink-0 text-right" style={{ color: "var(--text-mute)" }}>
+                  {plural(n.episodes, "episode", "episodes")} · {plural(n.shows, "show", "shows")}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {/* A network is only known once a show's details have been
+              fetched, so the list can stand on part of what was watched. */}
+          {networkCoverage && networkCoverage.known < networkCoverage.total && (
+            <p className="mt-3 text-xs" style={{ color: "var(--text-mute)" }}>
+              Based on {networkCoverage.known.toLocaleString()} of {plural(networkCoverage.total, "show", "shows")}. The others have
+              no known network yet.
+            </p>
+          )}
         </section>
       )}
 

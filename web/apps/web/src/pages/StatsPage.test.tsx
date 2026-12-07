@@ -594,6 +594,60 @@ describe("StatsPage — the month chart on a phone (#1206)", () => {
   });
 });
 
+describe("StatsPage — top networks (#1317)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue(summary);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+  });
+
+  const withNetworks = (coverage: { known: number; total: number }): DetailedWatchStats => ({
+    ...detailed,
+    topNetworks: [
+      { network: "HBO", shows: 2, episodes: 30 },
+      { network: "BBC One", shows: 1, episodes: 1 },
+    ],
+    networkCoverage: coverage,
+  });
+
+  it("lists the networks with their episodes and shows, and says what the list is based on", async () => {
+    getDetailedStats.mockResolvedValue(withNetworks({ known: 3, total: 5 }));
+    renderPage();
+
+    const section = (await screen.findByRole("heading", { name: "Top networks" })).closest("section") as HTMLElement;
+    const rows = within(section).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "HBO30 episodes · 2 shows",
+      "BBC One1 episode · 1 show",
+    ]);
+    expect(within(section).getByText(/Based on 3 of 5 shows\./)).toBeInTheDocument();
+  });
+
+  it("has no footnote when every watched show's network is known", async () => {
+    getDetailedStats.mockResolvedValue(withNetworks({ known: 3, total: 3 }));
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Top networks" });
+    expect(screen.queryByText(/Based on/)).not.toBeInTheDocument();
+  });
+
+  it("draws nothing for a profile with no network data, or an API older than the field", async () => {
+    getDetailedStats.mockResolvedValue({ ...detailed, topNetworks: [], networkCoverage: { known: 0, total: 4 } });
+    const { unmount } = renderPage();
+    await screen.findByText("Films");
+    expect(screen.queryByRole("heading", { name: "Top networks" })).not.toBeInTheDocument();
+    unmount();
+
+    window.localStorage.clear();
+    getDetailedStats.mockResolvedValue(detailed);
+    renderPage();
+    await screen.findByText("Films");
+    expect(screen.queryByRole("heading", { name: "Top networks" })).not.toBeInTheDocument();
+  });
+});
+
 describe("StatsPage — when you watch (#1318)", () => {
   const weekdays = [0, 14, 0, 0, 0, 3, 1];
   const hours = Array.from({ length: 24 }, (_, h) => (h === 21 ? 12 : h === 0 ? 6 : 0));

@@ -58,7 +58,7 @@ const isItemActive = (item: NavItem, pathname: string) =>
 // `px-1` on each tab is the gap between two labels: without it, a label as wide
 // as its slot sat flush against its neighbour's.
 const TAB_CLASSES =
-  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[1.75rem] px-1 py-2 text-2xs leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full px-1 py-2 text-2xs leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 /**
  * The floating tab bar.
@@ -138,7 +138,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
           right: "max(0.75rem, env(safe-area-inset-right))",
         }}
       >
-        <div className="bar-glass flex h-16 min-w-0 flex-1 items-stretch rounded-[2rem] px-1.5">
+        <div className="bar-glass flex h-16 min-w-0 flex-1 items-stretch rounded-full px-1.5">
           {PRIMARY_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = isItemActive(item, pathname);

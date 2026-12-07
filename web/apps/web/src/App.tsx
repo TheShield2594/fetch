@@ -616,7 +616,7 @@ function AppShell({
           <Link
             to="/"
             aria-label="Fetch, back to the Shelf"
-            className="tap-target -ml-0.5 flex flex-none rounded-[0.6rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
+            className="tap-target -ml-0.5 flex flex-none rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
           >
             <BrandMark className="h-8 w-8" />
           </Link>

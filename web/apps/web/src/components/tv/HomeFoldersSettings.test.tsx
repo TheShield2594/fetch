@@ -257,6 +257,150 @@ describe("HomeFoldersSettings", () => {
     fetchMock.mockRestore();
   });
 
+  describe("Discover filters", () => {
+    const addedSource = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(saveCollections).toHaveBeenCalled());
+      return saveCollections.mock.calls[0]![0][0]!.folders[0]!.sources![0]!;
+    };
+
+    it("writes each new control into the source it adds", async () => {
+      const user = userEvent.setup();
+      searchTmdbEntities.mockImplementation(async (_kind, q) => ({
+        results: q.startsWith("a24") ? [{ id: 41077, name: "A24", image: null, detail: null }] : [{ id: 2, name: "Walt Disney Pictures", image: null, detail: null }],
+      }));
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: "Add source" }));
+      await user.click(screen.getByRole("button", { name: "TMDB" }));
+      await user.click(screen.getByRole("button", { name: "Shows" }));
+      await user.click(screen.getByRole("button", { name: "Drama" }));
+      await user.click(screen.getByRole("button", { name: "Comedy" }));
+      // A second press leaves the genre out.
+      await user.click(screen.getByRole("button", { name: "Comedy, included" }));
+      expect(screen.getByRole("button", { name: "Comedy, left out" })).toBeInTheDocument();
+      await user.selectOptions(screen.getByRole("combobox", { name: "Rated at least" }), "6");
+
+      await user.click(screen.getByText("More filters"));
+      fireEvent.change(screen.getByLabelText("Released from"), { target: { value: "2015-01-01" } });
+      fireEvent.change(screen.getByLabelText("Released to"), { target: { value: "2019-12-31" } });
+      await user.selectOptions(screen.getByRole("combobox", { name: "Rated at most" }), "9");
+      await user.type(screen.getByLabelText("At least this many votes"), "200");
+      await user.selectOptions(screen.getByRole("combobox", { name: "Original language" }), "ko");
+      await user.selectOptions(screen.getByRole("combobox", { name: "Country of origin" }), "KR");
+      await user.type(screen.getByLabelText("Search for a studio: from studios"), "a24");
+      await user.click(await screen.findByRole("button", { name: /A24/ }));
+      await user.type(screen.getByLabelText("Search for a studio: not from studios"), "disney");
+      await user.click(await screen.findByRole("button", { name: /Walt Disney Pictures/ }));
+      await user.click(screen.getByRole("button", { name: "Netflix" }));
+      await user.click(screen.getByRole("button", { name: "HBO" }));
+      await user.click(screen.getAllByRole("button", { name: "Add source" })[0]!);
+
+      expect(await addedSource(user)).toEqual({
+        provider: "tmdb",
+        tmdbSourceType: "DISCOVER",
+        title: "Discover",
+        mediaType: "TV",
+        sortBy: "popularity.desc",
+        filters: {
+          withGenres: "18",
+          withoutGenres: "35",
+          releaseDateGte: "2015-01-01",
+          releaseDateLte: "2019-12-31",
+          voteAverageGte: 6,
+          voteAverageLte: 9,
+          voteCountGte: 200,
+          withOriginalLanguage: "ko",
+          withOriginCountry: "KR",
+          withCompanies: "41077",
+          withoutCompanies: "2",
+          withNetworks: "213,49",
+        },
+      });
+    });
+
+    it("keeps the 50-vote floor under a minimum rating when no vote count is given, and offers networks for shows only", async () => {
+      const user = userEvent.setup();
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: "Add source" }));
+      await user.click(screen.getByRole("button", { name: "TMDB" }));
+      await user.click(screen.getByText("More filters"));
+      expect(screen.queryByRole("group", { name: "Networks" })).not.toBeInTheDocument();
+      await user.selectOptions(screen.getByRole("combobox", { name: "Rated at least" }), "7");
+      await user.click(screen.getAllByRole("button", { name: "Add source" })[0]!);
+
+      expect((await addedSource(user)).filters).toEqual({ voteAverageGte: 7, voteCountGte: 50 });
+    });
+
+    it("shows a TV-made source's filters when editing it, and keeps keywords and providers on save", async () => {
+      const user = userEvent.setup();
+      const fromTv = {
+        provider: "tmdb" as const,
+        tmdbSourceType: "DISCOVER" as const,
+        title: "Korean thrillers",
+        mediaType: "TV" as const,
+        sortBy: "first_air_date.desc",
+        tvOnlySourceField: "kept",
+        filters: {
+          withGenres: "80|9648",
+          withoutGenres: "16",
+          releaseDateGte: "2010-01-01",
+          releaseDateLte: null,
+          voteAverageGte: 6.5,
+          voteAverageLte: 9,
+          voteCountGte: 100,
+          withOriginalLanguage: "ko",
+          withOriginCountry: "KR",
+          withKeywords: "9715,818",
+          withoutKeywords: "210024",
+          withCompanies: "420",
+          withoutCompanies: "2",
+          withNetworks: "213,9999",
+          year: null,
+          watchRegion: "US",
+          withWatchProviders: "8|119",
+          withoutWatchProviders: "337",
+        },
+      };
+      getCollections.mockResolvedValue({
+        collections: [{ ...FROM_TV, folders: [{ ...FROM_TV.folders[0]!, sources: [fromTv] }] }],
+        updatedAt: "2026-10-26T10:00:00.000Z",
+        version: 3,
+      });
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: /^Edit TMDB series/ }));
+      expect(screen.getByLabelText("Row title")).toHaveValue("Korean thrillers");
+      expect(screen.getByRole("button", { name: "Crime, included" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mystery, included" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Animation, left out" })).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Rated at least" })).toHaveValue("6.5");
+      expect(screen.getByRole("combobox", { name: "Sort" })).toHaveValue("first_air_date.desc");
+      // Open already, since the TV set filters in it.
+      expect(screen.getByText("More filters").closest("details")).toHaveAttribute("open");
+      expect(screen.getByLabelText("Released from")).toHaveValue("2010-01-01");
+      expect(screen.getByRole("combobox", { name: "Rated at most" })).toHaveValue("9");
+      expect(screen.getByLabelText("At least this many votes")).toHaveValue("100");
+      expect(screen.getByRole("combobox", { name: "Original language" })).toHaveValue("ko");
+      expect(screen.getByRole("combobox", { name: "Country of origin" })).toHaveValue("KR");
+      expect(screen.getByRole("list", { name: "From studios" })).toHaveTextContent("Studio 420");
+      expect(screen.getByRole("list", { name: "Not from studios" })).toHaveTextContent("Studio 2");
+      expect(screen.getByRole("button", { name: "Netflix" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Network 9999" })).toHaveAttribute("aria-pressed", "true");
+
+      await user.selectOptions(screen.getByRole("combobox", { name: "Original language" }), "ja");
+      await user.click(screen.getByRole("button", { name: "Update source" }));
+
+      expect(screen.getByRole("list", { name: "Sources in Picks" }).querySelectorAll("li")).toHaveLength(1);
+      // Filters the TV left null are dropped, which the TV reads the same way.
+      const filters: Record<string, unknown> = { ...fromTv.filters, withOriginalLanguage: "ja" };
+      delete filters.releaseDateLte;
+      delete filters.year;
+      expect(await addedSource(user)).toEqual({ ...fromTv, filters });
+    });
+  });
+
   describe("artwork", () => {
     const WITH_ART: Collection = {
       ...FROM_TV,

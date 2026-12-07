@@ -495,14 +495,26 @@ export type CollectionSource = {
 
 export type TmdbSourceType = "LIST" | "COLLECTION" | "COMPANY" | "NETWORK" | "DISCOVER" | "PERSON" | "DIRECTOR";
 
+/** The TV's `TmdbCollectionFilters`; id lists are comma-separated strings, as TMDB takes them. */
 export type TmdbCollectionFilters = {
   withGenres?: string | null | undefined;
+  withoutGenres?: string | null | undefined;
   releaseDateGte?: string | null | undefined;
   releaseDateLte?: string | null | undefined;
   voteAverageGte?: number | null | undefined;
+  voteAverageLte?: number | null | undefined;
   voteCountGte?: number | null | undefined;
   withOriginalLanguage?: string | null | undefined;
+  withOriginCountry?: string | null | undefined;
+  withKeywords?: string | null | undefined;
+  withoutKeywords?: string | null | undefined;
+  withCompanies?: string | null | undefined;
+  withoutCompanies?: string | null | undefined;
+  withNetworks?: string | null | undefined;
   year?: number | null | undefined;
+  watchRegion?: string | null | undefined;
+  withWatchProviders?: string | null | undefined;
+  withoutWatchProviders?: string | null | undefined;
   [key: string]: unknown;
 };
 

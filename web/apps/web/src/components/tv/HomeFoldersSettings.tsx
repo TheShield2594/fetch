@@ -1,7 +1,7 @@
 import { userMessage } from "../../utils/userMessage";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, ChevronRight, Eye, FolderPlus, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { AlertCircle, Check, ChevronRight, Eye, Pencil, FolderPlus, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
 import {
   api,
   type CatalogList,
@@ -10,6 +10,7 @@ import {
   type CollectionFolder,
   type CollectionSource,
   type CollectionViewMode,
+  type TmdbCollectionFilters,
   type TmdbSourceType,
 } from "../../api";
 import type { AddonManifestSummary, TmdbEntity, TmdbEntityKind } from "../../api/collections";
@@ -30,6 +31,7 @@ import {
   TMDB_NETWORKS,
   TMDB_SOURCE_LABELS,
 } from "../../utils/collections";
+import { languageLabel, regionOptions } from "../../utils/locales";
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeCollections } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
@@ -283,10 +285,13 @@ function EntityPicker({
   kind,
   value,
   onPick,
+  label,
 }: {
   kind: TmdbEntityKind;
   value: { id: number; name: string } | null;
   onPick: (entity: { id: number; name: string } | null) => void;
+  /** The search field's name, where more than one picker is on screen. */
+  label?: string;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TmdbEntity[]>([]);
@@ -334,7 +339,7 @@ function EntityPicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`Search for a ${noun}…`}
-          aria-label={`Search TMDB for a ${noun}`}
+          aria-label={label ?? `Search TMDB for a ${noun}`}
           aria-controls={listId}
           className={`${inputClass} pl-9`}
           style={inputStyle}
@@ -370,19 +375,101 @@ function EntityPicker({
   );
 }
 
+// ─── Discover filters ───
+
+/** The Discover filters this page has controls for; the rest (keywords, watch providers) are kept as given. */
+const EDITED_FILTERS = [
+  "withGenres", "withoutGenres", "releaseDateGte", "releaseDateLte", "voteAverageGte", "voteAverageLte",
+  "voteCountGte", "withOriginalLanguage", "withOriginCountry", "withCompanies", "withoutCompanies", "withNetworks", "year",
+] as const satisfies readonly (keyof TmdbCollectionFilters)[];
+
+/** Original languages people build rows from, as ISO 639-1 codes. */
+const COMMON_LANGUAGES = ["en", "es", "fr", "de", "it", "pt", "ja", "ko", "zh", "hi", "ta", "te", "ru", "sv", "da", "no", "fi", "nl", "pl", "tr", "th", "id", "ar", "he"];
+
+const NO_FILTERS: TmdbCollectionFilters = {};
+
+const isDiscover = (source: CollectionSource) => source.provider === "tmdb" && (source.tmdbSourceType ?? "DISCOVER") === "DISCOVER";
+
+/** TMDB ids from the TV's `"12,34"` (all of) or `"12|34"` (any of). */
+const splitIds = (value: string | null | undefined): number[] =>
+  (value ?? "").split(/[,|]/).map((id) => Number(id.trim())).filter((id) => Number.isInteger(id) && id > 0);
+
+/** Joined the way the value being replaced was, so an "any of" set on the TV stays one. */
+const joinIds = (ids: number[], was: string | null | undefined) => ids.join(was?.includes("|") ? "|" : ",");
+
+const numberOrNull = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+/** A select's options with the saved value kept, so a value set on the TV shows as itself. */
+const withSaved = (options: { value: string; label: string }[], saved: string, label = saved) =>
+  saved === "" || options.some((o) => o.value === saved) ? options : [...options, { value: saved, label }];
+
+const chipClass = (on: boolean) =>
+  `rounded-full border px-2.5 py-1 text-xs transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${on ? "bg-accent-500/15 text-accent-text" : "hover:bg-[var(--surface-strong)]"}`;
+const chipStyle = (on: boolean) => ({ borderColor: on ? "rgb(var(--accent-rgb) / 0.4)" : "var(--border)", ...(on ? {} : { color: "var(--text-dim)" }) });
+
+/** Studios picked by search, each removable: Discover's "from" and "not from" companies. */
+function CompanyPicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: { id: number; name: string }[];
+  onChange: (value: { id: number; name: string }[]) => void;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className={labelClass} style={labelStyle}>{label}</legend>
+      {value.length > 0 && (
+        <ul aria-label={label} className="mb-1.5 flex flex-wrap gap-1.5">
+          {value.map((company) => (
+            <li key={company.id} className="flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1 text-xs" style={{ borderColor: "var(--border)", color: "var(--text)" }}>
+              {company.name}
+              <button
+                type="button"
+                onClick={() => onChange(value.filter((c) => c.id !== company.id))}
+                aria-label={`Remove ${company.name} from ${label.toLowerCase()}`}
+                className={`${iconButton} p-0.5`}
+                style={{ color: "var(--text-mute)" }}
+              >
+                <X size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* Keyed on what is picked, so a pick clears the search for the next one. */}
+      <EntityPicker
+        key={value.map((c) => c.id).join(",")}
+        kind="company"
+        value={null}
+        label={`Search for a studio: ${label.toLowerCase()}`}
+        onPick={(company) => {
+          if (company && !value.some((c) => c.id === company.id)) onChange([...value, company]);
+        }}
+      />
+    </fieldset>
+  );
+}
+
 // ─── Adding a source ───
 
 function SourceBuilder({
   lists,
+  initial,
   onAdd,
   onCancel,
 }: {
   lists: CatalogList[];
+  /** A Discover source being edited: its filters fill the controls, and what they don't cover is kept. */
+  initial?: CollectionSource | undefined;
   onAdd: (source: CollectionSource) => void;
   onCancel: () => void;
 }) {
-  const [provider, setProvider] = useState<Provider>(lists.length > 0 ? "fetch" : "tmdb");
-  const [mediaType, setMediaType] = useState<"MOVIE" | "TV">("MOVIE");
+  const editing = initial !== undefined;
+  const was: TmdbCollectionFilters = initial?.filters ?? NO_FILTERS;
+  const [provider, setProvider] = useState<Provider>(editing ? "tmdb" : lists.length > 0 ? "fetch" : "tmdb");
+  const [mediaType, setMediaType] = useState<"MOVIE" | "TV">(initial?.mediaType ?? "MOVIE");
   const [previewing, setPreviewing] = useState(false);
 
   // Your list
@@ -394,11 +481,30 @@ function SourceBuilder({
   const [entity, setEntity] = useState<{ id: number; name: string } | null>(null);
   const [networkId, setNetworkId] = useState(String(TMDB_NETWORKS[0]!.id));
   const [pastedId, setPastedId] = useState("");
-  const [rowTitle, setRowTitle] = useState("");
-  const [genres, setGenres] = useState<number[]>([]);
-  const [year, setYear] = useState("");
-  const [minRating, setMinRating] = useState("");
-  const [sortBy, setSortBy] = useState("popularity.desc");
+  const [rowTitle, setRowTitle] = useState(initial?.title ?? "");
+  const [genres, setGenres] = useState<number[]>(() => splitIds(was.withGenres));
+  const [withoutGenres, setWithoutGenres] = useState<number[]>(() => splitIds(was.withoutGenres));
+  const [year, setYear] = useState(was.year ? String(was.year) : "");
+  const [minRating, setMinRating] = useState(numberOrNull(was.voteAverageGte)?.toString() ?? "");
+  const [maxRating, setMaxRating] = useState(numberOrNull(was.voteAverageLte)?.toString() ?? "");
+  const [minVotes, setMinVotes] = useState(numberOrNull(was.voteCountGte)?.toString() ?? "");
+  const [releasedFrom, setReleasedFrom] = useState(was.releaseDateGte ?? "");
+  const [releasedTo, setReleasedTo] = useState(was.releaseDateLte ?? "");
+  const [language, setLanguage] = useState(was.withOriginalLanguage ?? "");
+  const [country, setCountry] = useState(was.withOriginCountry ?? "");
+  const [companies, setCompanies] = useState(() => splitIds(was.withCompanies).map((id) => ({ id, name: `Studio ${id}` })));
+  const [withoutCompanies, setWithoutCompanies] = useState(() => splitIds(was.withoutCompanies).map((id) => ({ id, name: `Studio ${id}` })));
+  const [networks, setNetworks] = useState<number[]>(() => splitIds(was.withNetworks));
+  const [sortBy, setSortBy] = useState(initial?.sortBy ?? "popularity.desc");
+  const languageChoices = useMemo(
+    () => withSaved(
+      COMMON_LANGUAGES.map((code) => ({ value: code, label: languageLabel(code) })).sort((a, b) => a.label.localeCompare(b.label)),
+      language,
+      languageLabel(language)
+    ),
+    [language]
+  );
+  const countryChoices = useMemo(() => withSaved(regionOptions().map((o) => ({ value: o.code, label: o.label })), country), [country]);
 
   // Trakt
   const [traktId, setTraktId] = useState("");
@@ -419,12 +525,26 @@ function SourceBuilder({
       }
       case "tmdb": {
         if (tmdbType === "DISCOVER") {
-          const filters = {
-            ...(genres.length ? { withGenres: genres.join(",") } : {}),
+          // What this page doesn't edit (keywords, watch providers, anything newer) goes back as it came.
+          const kept = Object.fromEntries(Object.entries(was).filter(([key]) => !(EDITED_FILTERS as readonly string[]).includes(key)));
+          const votes = /^\d+$/.test(minVotes) ? Number(minVotes) : minRating ? 50 : null;
+          const filters: TmdbCollectionFilters = {
+            ...kept,
+            ...(genres.length ? { withGenres: joinIds(genres, was.withGenres) } : {}),
+            ...(withoutGenres.length ? { withoutGenres: joinIds(withoutGenres, was.withoutGenres) } : {}),
             ...(/^\d{4}$/.test(year) ? { year: Number(year) } : {}),
-            ...(minRating ? { voteAverageGte: Number(minRating), voteCountGte: 50 } : {}),
+            ...(releasedFrom ? { releaseDateGte: releasedFrom } : {}),
+            ...(releasedTo ? { releaseDateLte: releasedTo } : {}),
+            ...(minRating ? { voteAverageGte: Number(minRating) } : {}),
+            ...(maxRating ? { voteAverageLte: Number(maxRating) } : {}),
+            ...(votes !== null ? { voteCountGte: votes } : {}),
+            ...(language ? { withOriginalLanguage: language } : {}),
+            ...(country ? { withOriginCountry: country } : {}),
+            ...(companies.length ? { withCompanies: joinIds(companies.map((c) => c.id), was.withCompanies) } : {}),
+            ...(withoutCompanies.length ? { withoutCompanies: joinIds(withoutCompanies.map((c) => c.id), was.withoutCompanies) } : {}),
+            ...(mediaType === "TV" && networks.length ? { withNetworks: joinIds(networks, was.withNetworks) } : {}),
           };
-          return { provider: "tmdb", tmdbSourceType: "DISCOVER", title: rowTitle.trim() || "Discover", mediaType, sortBy, filters };
+          return { ...initial, provider: "tmdb", tmdbSourceType: "DISCOVER", title: rowTitle.trim() || "Discover", mediaType, sortBy, filters };
         }
         let picked: { id: number; name: string } | null;
         if (ENTITY_KIND[tmdbType]) picked = entity;
@@ -472,7 +592,11 @@ function SourceBuilder({
         };
       }
     }
-  }, [provider, lists, listId, listMedia, tmdbType, entity, networkId, pastedId, rowTitle, genres, year, minRating, sortBy, mediaType, traktId, manifest, catalogKey]);
+  }, [
+    provider, lists, listId, listMedia, tmdbType, entity, networkId, pastedId, rowTitle, initial, was, genres, withoutGenres, year,
+    releasedFrom, releasedTo, minRating, maxRating, minVotes, language, country, companies, withoutCompanies, networks, sortBy,
+    mediaType, traktId, manifest, catalogKey,
+  ]);
 
   const loadManifest = async () => {
     setLoadingManifest(true);
@@ -491,6 +615,12 @@ function SourceBuilder({
     }
   };
 
+  // Open on a source whose filters are already in there, so nothing set on the TV is out of sight.
+  const [moreFiltersSet] = useState(() =>
+    (["withoutGenres", "releaseDateGte", "releaseDateLte", "voteAverageLte", "voteCountGte", "withOriginalLanguage", "withOriginCountry", "withCompanies", "withoutCompanies", "withNetworks"] as const)
+      .some((key) => was[key] !== null && was[key] !== undefined && was[key] !== "")
+  );
+
   const mediaPicker = <SegmentedControl label="Type" options={MEDIA} value={mediaType} onChange={setMediaType} className="max-w-[12rem]" />;
   const titleField = (
     <Field label="Row title">
@@ -500,7 +630,10 @@ function SourceBuilder({
 
   return (
     <div className="mt-3 space-y-3 rounded-xl border p-3" style={{ borderColor: "var(--border-strong)" }}>
-      <SegmentedControl label="Source" options={PROVIDERS} value={provider} onChange={(next) => { setProvider(next); setPreviewing(false); }} />
+      {/* An edited source stays a Discover source; a different kind is a new source. */}
+      {!editing && (
+        <SegmentedControl label="Source" options={PROVIDERS} value={provider} onChange={(next) => { setProvider(next); setPreviewing(false); }} />
+      )}
 
       {provider === "fetch" && (
         lists.length === 0 ? (
@@ -530,7 +663,7 @@ function SourceBuilder({
       {provider === "tmdb" && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="From" className="min-w-[12rem] flex-1">
+            {!editing && <Field label="From" className="min-w-[12rem] flex-1">
               <SelectField
                 value={tmdbType}
                 onChange={(e) => { setTmdbType(e.target.value as TmdbSourceType); setEntity(null); setPastedId(""); }}
@@ -542,26 +675,33 @@ function SourceBuilder({
                   <option key={type} value={type}>{TMDB_SOURCE_LABELS[type]}</option>
                 ))}
               </SelectField>
-            </Field>
+            </Field>}
             {tmdbType !== "COLLECTION" && tmdbType !== "NETWORK" && tmdbType !== "LIST" && mediaPicker}
           </div>
           {tmdbType === "DISCOVER" ? (
             <>
               <fieldset>
                 <legend className={labelClass} style={labelStyle}>Genres</legend>
+                <p className="mb-1.5 text-xs" style={{ color: "var(--text-mute)" }}>Select a genre once to include it, again to leave it out.</p>
                 <div className="flex flex-wrap gap-1.5">
                   {TMDB_GENRES[mediaType].map((genre) => {
-                    const on = genres.includes(genre.id);
+                    const included = genres.includes(genre.id);
+                    const excluded = withoutGenres.includes(genre.id);
                     return (
                       <button
                         key={genre.id}
                         type="button"
-                        aria-pressed={on}
-                        onClick={() => setGenres((g) => (on ? g.filter((id) => id !== genre.id) : [...g, genre.id]))}
-                        className={`rounded-full border px-2.5 py-1 text-xs transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${on ? "bg-accent-500/15 text-accent-text" : "hover:bg-[var(--surface-strong)]"}`}
-                        style={{ borderColor: on ? "rgb(var(--accent-rgb) / 0.4)" : "var(--border)", ...(on ? {} : { color: "var(--text-dim)" }) }}
+                        onClick={() => {
+                          // Off, then included, then left out, then off again.
+                          setGenres((g) => (included ? g.filter((id) => id !== genre.id) : excluded ? g : [...g, genre.id]));
+                          setWithoutGenres((g) => (excluded ? g.filter((id) => id !== genre.id) : included ? [...g, genre.id] : g));
+                        }}
+                        className={`${chipClass(included)} ${excluded ? "line-through" : ""}`}
+                        style={excluded ? { borderColor: "var(--border-strong)", color: "var(--text-mute)" } : chipStyle(included)}
                       >
                         {genre.name}
+                        {included && <span className="sr-only">, included</span>}
+                        {excluded && <span className="sr-only">, left out</span>}
                       </button>
                     );
                   })}
@@ -574,18 +714,103 @@ function SourceBuilder({
                 <Field label="Rated at least">
                   <SelectField value={minRating} onChange={(e) => setMinRating(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
                     <option value="">Any rating</option>
-                    {[5, 6, 7, 8].map((r) => <option key={r} value={r}>{r}+</option>)}
+                    {withSaved([5, 6, 7, 8].map((r) => ({ value: String(r), label: `${r}+` })), minRating, `${minRating}+`).map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
                   </SelectField>
                 </Field>
                 <Field label="Sort">
                   <SelectField value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
-                    <option value="popularity.desc">Most popular</option>
-                    <option value="vote_average.desc">Highest rated</option>
-                    <option value="vote_count.desc">Most voted</option>
-                    <option value={mediaType === "TV" ? "first_air_date.desc" : "primary_release_date.desc"}>Newest</option>
+                    {withSaved(
+                      [
+                        { value: "popularity.desc", label: "Most popular" },
+                        { value: "vote_average.desc", label: "Highest rated" },
+                        { value: "vote_count.desc", label: "Most voted" },
+                        { value: mediaType === "TV" ? "first_air_date.desc" : "primary_release_date.desc", label: "Newest" },
+                      ],
+                      sortBy
+                    ).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </SelectField>
                 </Field>
               </div>
+              <details className="group" open={moreFiltersSet || undefined}>
+                <summary
+                  className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden"
+                  style={{ color: "var(--text-dim)" }}
+                >
+                  <ChevronRight aria-hidden="true" size={14} className="transition-transform duration-fast group-open:rotate-90" />
+                  More filters
+                </summary>
+                <div className="mt-2 space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="Released from">
+                      <input type="date" value={releasedFrom} onChange={(e) => setReleasedFrom(e.target.value)} className={inputClass} style={inputStyle} />
+                    </Field>
+                    <Field label="Released to">
+                      <input type="date" value={releasedTo} onChange={(e) => setReleasedTo(e.target.value)} className={inputClass} style={inputStyle} />
+                    </Field>
+                    <Field label="Rated at most">
+                      <SelectField value={maxRating} onChange={(e) => setMaxRating(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+                        <option value="">Any rating</option>
+                        {withSaved([5, 6, 7, 8, 9].map((r) => ({ value: String(r), label: `Up to ${r}` })), maxRating, `Up to ${maxRating}`).map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                      </SelectField>
+                    </Field>
+                    <Field label="At least this many votes">
+                      <input
+                        value={minVotes}
+                        onChange={(e) => setMinVotes(e.target.value.replace(/\D/g, "").slice(0, 7))}
+                        inputMode="numeric"
+                        placeholder={minRating ? "50" : "Any"}
+                        className={inputClass}
+                        style={inputStyle}
+                      />
+                    </Field>
+                    <Field label="Original language">
+                      <SelectField value={language} onChange={(e) => setLanguage(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+                        <option value="">Any language</option>
+                        {languageChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </SelectField>
+                    </Field>
+                    <Field label="Country of origin">
+                      <SelectField value={country} onChange={(e) => setCountry(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+                        <option value="">Any country</option>
+                        {countryChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </SelectField>
+                    </Field>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <CompanyPicker label="From studios" value={companies} onChange={setCompanies} />
+                    <CompanyPicker label="Not from studios" value={withoutCompanies} onChange={setWithoutCompanies} />
+                  </div>
+                  {mediaType === "TV" && (
+                    <fieldset>
+                      <legend className={labelClass} style={labelStyle}>Networks</legend>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          ...TMDB_NETWORKS,
+                          ...networks.filter((id) => !TMDB_NETWORKS.some((n) => n.id === id)).map((id) => ({ id, name: `Network ${id}` })),
+                        ].map((network) => {
+                          const on = networks.includes(network.id);
+                          return (
+                            <button
+                              key={network.id}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => setNetworks((n) => (on ? n.filter((id) => id !== network.id) : [...n, network.id]))}
+                              className={chipClass(on)}
+                              style={chipStyle(on)}
+                            >
+                              {network.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  )}
+                </div>
+              </details>
               {titleField}
             </>
           ) : ENTITY_KIND[tmdbType] ? (
@@ -671,7 +896,7 @@ function SourceBuilder({
 
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={!source} onClick={() => source && onAdd(source)} className="btn-primary btn-sm">
-          <Plus size={14} /> Add source
+          {editing ? <><Check size={14} /> Update source</> : <><Plus size={14} /> Add source</>}
         </button>
         <button type="button" disabled={!source} onClick={() => setPreviewing((on) => !on)} aria-pressed={previewing} className="btn-secondary btn-sm">
           <Eye size={14} /> Preview
@@ -708,7 +933,10 @@ function FolderEditor({
   onRemoveSource: (sourceIndex: number) => void;
 }) {
   const [adding, setAdding] = useState(false);
+  // The Discover source open for editing, by its place in the list.
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const sources = folder.sources ?? [];
+  const editingSource = editingIndex === null ? undefined : sources[editingIndex];
   const label = folder.title || "Untitled folder";
   const firstPreviewable = sources.find((s) => s.provider !== "local");
 
@@ -790,9 +1018,21 @@ function FolderEditor({
         {sources.map((source, sourceIndex) => (
           <li key={sourceIndex} className="flex items-center gap-2 rounded-lg px-2.5 py-1.5" style={{ background: "var(--surface)" }}>
             <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{describeSource(source)}</span>
+            {isDiscover(source) && (
+              <button
+                type="button"
+                onClick={() => { setAdding(false); setEditingIndex(sourceIndex); }}
+                aria-label={`Edit ${describeSource(source)}`}
+                aria-expanded={editingIndex === sourceIndex}
+                className={`${iconButton} p-1`}
+                style={{ color: "var(--text-mute)" }}
+              >
+                <Pencil size={14} />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => onRemoveSource(sourceIndex)}
+              onClick={() => { setEditingIndex(null); onRemoveSource(sourceIndex); }}
               aria-label={`Remove ${describeSource(source)}`}
               className={`${iconButton} p-1 hover:text-danger`}
               style={{ color: "var(--text-mute)" }}
@@ -812,7 +1052,18 @@ function FolderEditor({
         </div>
       )}
 
-      {adding ? (
+      {editingSource ? (
+        <SourceBuilder
+          key={editingIndex}
+          lists={lists}
+          initial={editingSource}
+          onCancel={() => setEditingIndex(null)}
+          onAdd={(source) => {
+            onChange({ ...folder, sources: sources.map((s, i) => (i === editingIndex ? source : s)) });
+            setEditingIndex(null);
+          }}
+        />
+      ) : adding ? (
         <SourceBuilder
           lists={lists}
           onCancel={() => setAdding(false)}

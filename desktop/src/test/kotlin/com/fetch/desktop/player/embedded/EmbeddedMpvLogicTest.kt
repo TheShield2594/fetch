@@ -1,6 +1,8 @@
 package com.fetch.desktop.player.embedded
 
+import com.fetch.desktop.player.AudioExtras
 import com.fetch.desktop.player.YtDlp
+import com.fetch.tv.core.player.MpvAudioDynamicsFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -65,6 +67,22 @@ class EmbeddedMpvLogicTest {
         assertTrue(EmbeddedMpv.hasVideoTrack(video))
         assertFalse(EmbeddedMpv.hasVideoTrack(null))
         assertFalse(EmbeddedMpv.hasVideoTrack("not json"))
+    }
+
+    @Test
+    fun `the volume property pins to unity only while the dynamics entry carries the above-100% part (#967)`() {
+        // No entry, or a volume at or below 100%: the property is the requested volume.
+        assertFalse(EmbeddedMpv.volumePinned(null, 150.0))
+        assertFalse(EmbeddedMpv.volumePinned(null, 100.0))
+        val boost = MpvAudioDynamicsFilter.graph(6, nightMode = false, maxDb = AudioExtras.BOOST_MAX_DB)!!
+        assertFalse(EmbeddedMpv.volumePinned(boost, 100.0))
+        // An entry carrying a boost carries the above-100% part too.
+        assertTrue(EmbeddedMpv.volumePinned(boost, 150.0))
+        // Past 100% alone makes an entry exist, so 200% cannot clip either.
+        val fold = MpvAudioDynamicsFilter.graph(0, nightMode = false, maxDb = AudioExtras.BOOST_MAX_DB, volumePercent = 200.0)!!
+        assertTrue(EmbeddedMpv.volumePinned(fold, 200.0))
+        // Below 100% and no boost, nothing applies: the volume is mpv's own property.
+        assertNull(MpvAudioDynamicsFilter.graph(0, nightMode = false, maxDb = AudioExtras.BOOST_MAX_DB, volumePercent = 90.0))
     }
 
     @Test

@@ -158,6 +158,11 @@ fun AudioExtrasSettings(state: AppState) {
             e.centerMixLevelDb,
             listOf(-6, -3, 0, 3, 6, 9, 12, 18, 24, 30).map { DropdownOption(it, if (it == 0) "Off" else "%+d dB".format(it)) }.withCurrentInt(e.centerMixLevelDb)
         ) { v -> state.updateExtras { it.copy(centerMixLevelDb = v) } }
+        SettingsToggle(
+            "Night mode",
+            "Compress loud scenes and lift quiet ones, for late viewing. Also in the player's Audio panel; not applied to passthrough audio.",
+            e.nightMode
+        ) { v -> state.updateExtras { it.copy(nightMode = v) } }
     }
 }
 

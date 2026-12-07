@@ -35,18 +35,11 @@ object AudioExtras {
 
     // --- Volume boost ---
 
-    /** The label of the volume boost filter, so the player can change it while playing (#764). */
-    const val BOOST_FILTER_LABEL = "fetch-boost"
-
-    /** The loudest boost, in dB. */
+    /** The loudest boost, in dB. The limiter that carries it is the TV's, shared (#967). */
     const val BOOST_MAX_DB = 20
 
     /** The boosts the player and Settings offer, in dB. */
     val BoostSteps = listOf(0, 3, 6, 9, 12)
-
-    /** mpv's labelled volume filter for [db], or null for none. */
-    fun boostFilter(db: Int): String? =
-        db.coerceAtMost(BOOST_MAX_DB).takeIf { it > 0 }?.let { "@$BOOST_FILTER_LABEL:lavfi=[volume=${it}dB]" }
 
     /** The next boost step up or down from [db], kept within [BoostSteps]. */
     fun nextBoost(db: Int, up: Boolean): Int =

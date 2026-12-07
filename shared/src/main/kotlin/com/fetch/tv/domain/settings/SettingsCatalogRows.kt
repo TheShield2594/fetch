@@ -166,7 +166,7 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     both(AUDIO, "audio_secondary_lang", "fallback", "language"),
     both(AUDIO, "audio_skip_silence", "silence", "silent", "speed up", section = "playback"),
     both(AUDIO, "audio_remember_delay_per_device", "audio delay", "sync", "lip sync", "output", section = "playback"),
-    tv(AUDIO, "audio_night_mode", "dynamic range", "quiet", "loudness"),
+    both(AUDIO, "audio_night_mode", "night", "compressor", "dynamic range", "loud", "quiet", "loudness", section = "playback"),
     tv(AUDIO, "audio_decoder_priority", "ffmpeg", "decoder", "dolby", "dts"),
     tv(AUDIO, "audio_enable_downmix_title", "downmix", "stereo", "surround"),
     both(AUDIO, "audio_number_of_channels", "downmix", "stereo", "5.1", "7.1", "surround", section = "mixing"),

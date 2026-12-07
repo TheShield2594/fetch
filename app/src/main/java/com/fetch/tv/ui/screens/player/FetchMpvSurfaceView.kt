@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AttributeSet
 import android.util.Log
 import android.view.SurfaceHolder
+import com.fetch.tv.core.player.MpvAudioDynamicsFilter
 import com.fetch.tv.data.local.MpvHardwareDecodeMode
 import com.fetch.tv.data.local.SubtitleStyleSettings
 import `is`.xyz.mpv.BaseMPVView

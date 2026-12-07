@@ -28,7 +28,7 @@ import {
   PasswordField,
 } from "../components/PasswordField";
 import { ssoApi, ssoErrorMessage, type SsoOutcome, takeSsoOutcome } from "../api/sso";
-import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
+import { lockoutEnd, CopyableCommand, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
 import { clearSetupProgress, readSetupProgress, writeSetupProgress } from "../utils/setupProgress";
 import { USERNAME_PATTERN, USERNAME_RULE } from "../utils/username";
 
@@ -558,11 +558,15 @@ function AccountStep({
             Forgot password?
           </summary>
           <p className="[text-wrap:pretty]">
-            Ask whoever invited you to set a temporary one. Running this Fetch yourself? The{" "}
+            Ask whoever invited you to set a temporary one. Running this Fetch yourself?{" "}
+            <CopyableCommand
+              command={`docker compose exec api fetch reset-password ${username.trim() || "<username>"}`}
+            />{" "}
+            on the server prints a temporary password for the next sign-in. The{" "}
             <a href={RECOVERY_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">
               recovery guide
             </a>{" "}
-            covers it.
+            covers what it does.
           </p>
         </details>
       )}

@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvitesSettings } from "./InvitesSettings";
+import { newPasswordProblem } from "../PasswordField";
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
@@ -105,6 +106,28 @@ describe("InvitesSettings", () => {
 
     await waitFor(() => expect(api.setMemberPassword).toHaveBeenCalledWith("a2", "short-but-longer", "owner-password"));
     expect(await screen.findByRole("status")).toHaveTextContent(/pass it on/i);
+  });
+
+  it("generates a temporary password instead of asking for one by hand", async () => {
+    const user = userEvent.setup();
+    render(<InvitesSettings />);
+
+    await user.click(await screen.findByRole("button", { name: "Set a temporary password for friend" }));
+    await user.click(screen.getByRole("button", { name: "Generate" }));
+
+    const field = screen.getByLabelText("Temporary password") as HTMLInputElement;
+    const value = field.value;
+    expect(value).toHaveLength(16);
+    // No characters that read as another at a glance or over the phone, and
+    // long enough that the field accepts it without the length complaint.
+    expect(value).toMatch(/^[A-HJ-NP-Za-kmnp-z2-9]+$/);
+    expect(newPasswordProblem(value)).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy temporary password" })).toBeInTheDocument();
+
+    // It goes straight into the save, without typing anything by hand.
+    await user.type(screen.getByLabelText("Your password"), "owner-password");
+    await user.click(screen.getByRole("button", { name: "Set temporary password" }));
+    await waitFor(() => expect(api.setMemberPassword).toHaveBeenCalledWith("a2", value, "owner-password"));
   });
 
   it("hands admin on with the admin's password, and says when it's wrong", async () => {

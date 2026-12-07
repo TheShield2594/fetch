@@ -1,7 +1,7 @@
 import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, Check, Copy, KeyRound, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
+import { AlertCircle, Check, Copy, Dices, KeyRound, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
 import { type AccountSummary, api, ApiError, type Invite } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
@@ -72,9 +72,26 @@ function NewInvite({ url }: { url: string }) {
   );
 }
 
+/** A generated temporary password is read out and retyped: no look-alike characters in it. */
+const TEMP_PASSWORD_ALPHABET="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+
+/** 16 is comfortably over the server's 8-character minimum for a new password. */
+const TEMP_PASSWORD_LENGTH=16;
+
+function generateTemporaryPassword(): string {
+  const values = crypto.getRandomValues(new Uint32Array(TEMP_PASSWORD_LENGTH));
+  let out = "";
+  for (let i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
+    const char = TEMP_PASSWORD_ALPHABET[(values[i] ?? 0) % TEMP_PASSWORD_ALPHABET.length];
+    if (char) out += char;
+  }
+  return out;
+}
+
 /**
- * A temporary password for a member who forgot theirs. The admin types it,
- * passes it on, and the member chooses their own at their next sign-in.
+ * A temporary password for a member who forgot theirs. The admin types or
+ * generates one, passes it on, and the member chooses their own at their
+ * next sign-in.
  */
 function TemporaryPasswordForm({
   account,
@@ -90,6 +107,17 @@ function TemporaryPasswordForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | undefined>();
+  const [copied, setCopied] = useTransientFlag(3000);
+  const [copyError, setCopyError] = useTransientFlag(3000);
+
+  const generate = () => {
+    setPassword(generateTemporaryPassword());
+    setFieldError(undefined);
+  };
+
+  const copy = () => {
+    copyText(password).then(() => setCopied(true)).catch(() => setCopyError(true));
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -129,6 +157,15 @@ function TemporaryPasswordForm({
         // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by the Temporary password button, so focus belongs here
         autoFocus
       />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn-secondary btn-sm" onClick={generate}>
+          <Dices size={14} /> Generate
+        </button>
+        <button type="button" className="btn-secondary btn-sm" onClick={copy} disabled={!password} aria-label="Copy temporary password">
+          {copied ? <Check size={14} /> : <Copy size={14} />} Copy
+        </button>
+        {copyError && <p role="alert" className="text-xs text-danger">Couldn't copy. Select the field and copy it by hand.</p>}
+      </div>
       <PasswordField label="Your password" value={adminPassword} onChange={setAdminPassword} autoComplete="current-password" />
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">

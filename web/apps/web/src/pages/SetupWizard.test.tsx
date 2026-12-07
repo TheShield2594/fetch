@@ -706,6 +706,12 @@ describe("SetupWizard, an install that is already set up", () => {
     await user.type(screen.getByLabelText("Password"), "friend-password");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
     await user.click(await screen.findByRole("button", { name: /use a recovery code/i }));
+
+    // #1144: with no codes left, the reset-2fa command is right there.
+    expect(screen.getByText(/^docker compose exec api fetch reset-2fa <username>$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^copy "docker compose exec api fetch reset-2fa/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /recovery guide/i })).toBeInTheDocument();
+
     await user.type(screen.getByLabelText("Recovery code"), "abcde-fghjk");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
@@ -741,6 +747,12 @@ describe("SetupWizard, an install that is already set up", () => {
     await user.click(summary);
     expect(summary.closest("details")).toHaveAttribute("open");
     expect(screen.getByText(/ask whoever invited you/i)).toBeInTheDocument();
+
+    // #1144: the command itself, with the typed username, ready to copy.
+    expect(screen.getByText(/^docker compose exec api fetch reset-password <username>$/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Username"), "owner");
+    expect(screen.getByText(/^docker compose exec api fetch reset-password owner$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^copy "docker compose exec api fetch reset-password owner"$/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /recovery guide/i })).toHaveAttribute(
       "href",
       expect.stringContaining("troubleshooting.md")

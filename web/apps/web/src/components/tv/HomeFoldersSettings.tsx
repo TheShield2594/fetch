@@ -101,7 +101,16 @@ function Field({ label, children, className = "" }: { label: string; children: R
   );
 }
 
-const isHttpUrl = (value: string) => /^https?:\/\/\S+$/i.test(value);
+/** An absolute http(s) address with a host; `https://?` and the like are not. */
+const isHttpUrl = (value: string) => {
+  if (/\s/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname !== "";
+  } catch {
+    return false;
+  }
+};
 
 /**
  * One artwork address. What is typed stays in the field, but only an empty
@@ -933,10 +942,14 @@ function FolderEditor({
   onRemoveSource: (sourceIndex: number) => void;
 }) {
   const [adding, setAdding] = useState(false);
-  // The Discover source open for editing, by its place in the list.
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  // The Discover source open for editing, held by identity rather than by its
+  // place: an Undo that puts a removed source back shifts the places, and the
+  // edit must still land on the source that was opened (or close if it's gone).
+  const [editing, setEditing] = useState<CollectionSource | null>(null);
+  const [editCount, setEditCount] = useState(0);
   const sources = folder.sources ?? [];
-  const editingSource = editingIndex === null ? undefined : sources[editingIndex];
+  const editingIndex = editing === null ? -1 : sources.indexOf(editing);
+  const editingSource = editingIndex === -1 ? undefined : sources[editingIndex];
   const label = folder.title || "Untitled folder";
   const firstPreviewable = sources.find((s) => s.provider !== "local");
 
@@ -1021,7 +1034,7 @@ function FolderEditor({
             {isDiscover(source) && (
               <button
                 type="button"
-                onClick={() => { setAdding(false); setEditingIndex(sourceIndex); }}
+                onClick={() => { setAdding(false); setEditing(source); setEditCount((n) => n + 1); }}
                 aria-label={`Edit ${describeSource(source)}`}
                 aria-expanded={editingIndex === sourceIndex}
                 className={`${iconButton} p-1`}
@@ -1032,7 +1045,7 @@ function FolderEditor({
             )}
             <button
               type="button"
-              onClick={() => { setEditingIndex(null); onRemoveSource(sourceIndex); }}
+              onClick={() => { if (source === editing) setEditing(null); onRemoveSource(sourceIndex); }}
               aria-label={`Remove ${describeSource(source)}`}
               className={`${iconButton} p-1 hover:text-danger`}
               style={{ color: "var(--text-mute)" }}
@@ -1054,13 +1067,14 @@ function FolderEditor({
 
       {editingSource ? (
         <SourceBuilder
-          key={editingIndex}
+          // A fresh form for each opening, even of the same source.
+          key={editCount}
           lists={lists}
           initial={editingSource}
-          onCancel={() => setEditingIndex(null)}
+          onCancel={() => setEditing(null)}
           onAdd={(source) => {
-            onChange({ ...folder, sources: sources.map((s, i) => (i === editingIndex ? source : s)) });
-            setEditingIndex(null);
+            onChange({ ...folder, sources: sources.map((s) => (s === editingSource ? source : s)) });
+            setEditing(null);
           }}
         />
       ) : adding ? (
@@ -1237,6 +1251,7 @@ export function HomeFoldersSettings() {
     reload,
     discard,
     resolveConflict,
+    loadedAt,
   } = useVersionedDocument<Collection[]>({
     // Per profile: switching profile is switching whose Home this is.
     resetKey: profileId,
@@ -1361,8 +1376,11 @@ export function HomeFoldersSettings() {
 
         {selected ? (
           <div className="border-t pt-4" style={{ borderColor: "var(--border)" }}>
+            {/* Keyed on loadedAt too: a Discard or reload starts the editor again
+                from the document, so text an artwork field held back (an invalid
+                address) and an open source form don't outlive the edits they belonged to. */}
             <FolderRowEditor
-              key={selected.id}
+              key={`${selected.id}:${loadedAt}`}
               collection={selected}
               lists={lists}
               onChange={(next) => setDraft((d) => d.map((c) => (c.id === next.id ? next : c)))}

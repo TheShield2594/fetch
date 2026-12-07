@@ -399,6 +399,30 @@ describe("HomeFoldersSettings", () => {
       delete filters.year;
       expect(await addedSource(user)).toEqual({ ...fromTv, filters });
     });
+    it("updates the source that was opened even when an Undo shifts it to another place", async () => {
+      const user = userEvent.setup();
+      const discover = (title: string) => ({ provider: "tmdb" as const, tmdbSourceType: "DISCOVER" as const, title, mediaType: "MOVIE" as const, sortBy: "popularity.desc", filters: {} });
+      getCollections.mockResolvedValue({
+        collections: [{ ...FROM_TV, folders: [{ ...FROM_TV.folders[0]!, sources: [discover("First"), discover("Second")] }] }],
+        updatedAt: "2026-10-26T10:00:00.000Z",
+        version: 3,
+      });
+      await renderSection();
+
+      await user.click(screen.getAllByRole("button", { name: /^Remove TMDB/ })[0]!);
+      await user.click(screen.getByRole("button", { name: /^Edit TMDB/ }));
+      expect(screen.getByLabelText("Row title")).toHaveValue("Second");
+      // Puts First back in front of the source being edited.
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      await user.clear(screen.getByLabelText("Row title"));
+      await user.type(screen.getByLabelText("Row title"), "Second, edited");
+      await user.click(screen.getByRole("button", { name: "Update source" }));
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(saveCollections).toHaveBeenCalled());
+      const titles = (saveCollections.mock.calls[0]![0][0]!.folders[0]!.sources ?? []).map((source) => source.title);
+      expect(titles).toEqual(["First", "Second, edited"]);
+    });
   });
 
   describe("artwork", () => {
@@ -487,6 +511,33 @@ describe("HomeFoldersSettings", () => {
       // The TV's logo stays; the edit made alongside it saves.
       const saved = await saveAndRead(user);
       expect(saved[0]!.folders[0]).toEqual({ ...WITH_ART.folders[0], title: "Picks!" });
+    });
+
+    it("takes only an address with a host", async () => {
+      await renderSection();
+
+      fireEvent.click(screen.getByText("Artwork"));
+      const field = screen.getByLabelText("Cover image");
+      fireEvent.change(field, { target: { value: "https://?" } });
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      fireEvent.change(field, { target: { value: "https://img.example/a.jpg" } });
+      expect(field).not.toHaveAttribute("aria-invalid");
+    });
+
+    it("drops a held-back invalid address on Discard", async () => {
+      const user = userEvent.setup();
+      loadWithArt();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      fireEvent.change(screen.getByLabelText("Title logo"), { target: { value: "ftp://img.example/other.png" } });
+      await user.type(screen.getByLabelText("Folder title"), "!");
+      await user.click(screen.getByRole("button", { name: "Discard" }));
+
+      await user.click(screen.getByText("Artwork"));
+      const field = screen.getByLabelText("Title logo");
+      expect(field).toHaveValue("https://img.example/logo.png");
+      expect(field).not.toHaveAttribute("aria-invalid");
     });
 
     it("carries the TV's artwork through an unrelated edit untouched", async () => {

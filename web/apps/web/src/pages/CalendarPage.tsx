@@ -47,7 +47,8 @@ import {
  * episode you have not seen, and the title panel is one click away for anyone
  * who wants to read ahead.
  *
- * The view, the agenda's range and the month on screen are all in the URL, so
+ * The view, the kind of entry on show, the agenda's range and the month on
+ * screen are all in the URL, so
  * a reload, a shared link and Back all land where you were.
  */
 
@@ -72,6 +73,19 @@ const RANGE_OPTIONS: SegmentedOption<`${AgendaRange}`>[] = AGENDA_RANGES.map((d)
   value: `${d}`,
   label: `${d} days`,
 }));
+
+/**
+ * What the kind filter leaves on screen: both kinds, films only, or shows
+ * only. `movie` and `series` are the URL's words, as they are on Search; a
+ * film is a `movie`, and a series' episodes and premieres are `series`.
+ */
+type EntryFilter = "all" | "movie" | "series";
+
+const TYPE_OPTIONS: SegmentedOption<EntryFilter>[] = [
+  { value: "all", label: "All" },
+  { value: "movie", label: "Films" },
+  { value: "series", label: "Shows" },
+];
 
 function toSearchResult(entry: CalendarEntry): SearchResult {
   return {
@@ -435,6 +449,11 @@ export function CalendarPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view: ViewMode = searchParams.get("view") === "month" ? "month" : "agenda";
   const agendaDays = parseRange(searchParams.get("days"));
+  // `?type=movie` / `?type=series` narrow both views to one kind of entry.
+  // Only the two values the filter knows are read; anything else is All, the
+  // way a `days` the ranges do not include reads as the default one.
+  const typeParam = searchParams.get("type");
+  const entryFilter: EntryFilter = typeParam === "movie" || typeParam === "series" ? typeParam : "all";
   const [openDay, setOpenDay] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { openTitle } = useTitlePanel();
@@ -483,6 +502,7 @@ export function CalendarPage() {
 
   const setView = (next: ViewMode) => setParams({ view: next === "agenda" ? null : next });
   const setRange = (next: AgendaRange) => setParams({ days: next === DEFAULT_RANGE ? null : `${next}` });
+  const setType = (next: EntryFilter) => setParams({ type: next === "all" ? null : next });
   const setMonth = (next: Date) =>
     setParams({ month: next.getTime() === startOfMonth(today).getTime() ? null : monthParam(next) });
 
@@ -678,22 +698,37 @@ export function CalendarPage() {
     setOpenDay(null);
   }, [view, monthKey]);
 
+  // What the kind filter leaves, ahead of both views: the agenda's buckets
+  // and the month's per-day map read this one list, so the cards, the day
+  // lists and the counts follow the choice together. The window's answer
+  // already holds both kinds — the question was asked without regard to
+  // type — so the choice asks nothing further of the API (#1314).
+  const filteredEntries = useMemo(
+    () =>
+      entryFilter === "all"
+        ? entries
+        : entries.filter((entry) =>
+            entryFilter === "movie" ? entry.kind === "movie" : entry.kind !== "movie"
+          ),
+    [entries, entryFilter]
+  );
+
   const entriesByDate = useMemo(() => {
     const map = new Map<string, CalendarEntry[]>();
-    for (const entry of entries) {
+    for (const entry of filteredEntries) {
       const key = dateKey(calendarEntryDay(entry));
       const list = map.get(key);
       if (list) list.push(entry);
       else map.set(key, [entry]);
     }
     return map;
-  }, [entries]);
+  }, [filteredEntries]);
 
   const lastAgendaDay = agendaDays - 1;
   const buckets = useMemo(() => {
     // By local day, then by time within it: the order the API sent is by
     // dated day, and an instant can move an entry across midnight.
-    const sorted = [...entries]
+    const sorted = [...filteredEntries]
       .map((entry) => ({ entry, date: calendarEntryDay(entry) }))
       .sort((a, b) => a.date.getTime() - b.date.getTime() || (a.entry.airsAt ?? "").localeCompare(b.entry.airsAt ?? ""));
     const result: Bucket[] = [];
@@ -716,7 +751,7 @@ export function CalendarPage() {
       else bucket.days.push({ date, label: longDate(date), entries: [entry] });
     }
     return result;
-  }, [entries, today, lastAgendaDay]);
+  }, [filteredEntries, today, lastAgendaDay]);
 
   const monthWeeks = useMemo(() => {
     const first = monthCursor;
@@ -778,16 +813,31 @@ export function CalendarPage() {
         <LoadErrorBanner className="" message={error} onRetry={retry} />
       )}
 
-      {view === "agenda" ? (
-        <>
+      {/* Which entries are on screen, over both views: beside the agenda's
+          range control, above the month grid. It narrows the one answer the
+          window already holds — the question was asked without regard to
+          kind — so flicking between them asks nothing further (#1314). */}
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedControl
+          label="Show"
+          options={TYPE_OPTIONS}
+          value={entryFilter}
+          onChange={setType}
+          className="w-full sm:w-56"
+        />
+        {view === "agenda" && (
           <SegmentedControl
             label="How far ahead"
             options={RANGE_OPTIONS}
             value={`${agendaDays}`}
             onChange={(next) => setRange(parseRange(next))}
-            className="w-full max-w-sm"
+            className="w-full sm:w-60"
           />
+        )}
+      </div>
 
+      {view === "agenda" ? (
+        <>
           {loading ? (
             <div aria-busy="true" className="space-y-3">
               <div className="skeleton h-6 w-24 rounded" aria-hidden="true" />
@@ -800,12 +850,28 @@ export function CalendarPage() {
           ) : buckets.length === 0 && error ? (
             <SectionError variant="page" message={error} onRetry={retry} />
           ) : buckets.length === 0 ? (
+            // A filter that empties the agenda names the kind that is missing
+            // rather than claiming nothing is coming: the other kind's
+            // entries are one click back to All away (#1314).
             <EmptyState
-              title="Nothing coming up"
-              action={<Link to="/search" className={EMPTY_STATE_ACTION}>Find something to follow &rarr;</Link>}
+              title={
+                entryFilter === "movie"
+                  ? "No films in this range"
+                  : entryFilter === "series"
+                    ? "No shows in this range"
+                    : "Nothing coming up"
+              }
+              action={
+                entryFilter === "all" ? (
+                  <Link to="/search" className={EMPTY_STATE_ACTION}>Find something to follow &rarr;</Link>
+                ) : undefined
+              }
             >
-              Nothing in the next {agendaDays} days. The calendar follows the series you are watching, and the
-              films and shows on your watchlist.
+              {entryFilter === "movie"
+                ? `No film on your watchlist is released in the next ${agendaDays} days.`
+                : entryFilter === "series"
+                  ? `Nothing from the series you are watching, or the shows on your watchlist, airs in the next ${agendaDays} days.`
+                  : `Nothing in the next ${agendaDays} days. The calendar follows the series you are watching, and the films and shows on your watchlist.`}
             </EmptyState>
           ) : (
             <div className="space-y-8">

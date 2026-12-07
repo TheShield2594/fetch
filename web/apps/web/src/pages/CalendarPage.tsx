@@ -18,6 +18,7 @@ import { useVisualViewport } from "../hooks/useVisualViewport";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useScrollLock } from "../hooks/useScrollLock";
+import { useHistoryParam } from "../hooks/useHistoryParam";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
 import { useToast } from "../hooks/useToast";
@@ -124,6 +125,17 @@ function sameMonth(a: Date, b: Date): boolean {
 
 function monthParam(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** The day list's search parameter: `?day=YYYY-MM-DD`. */
+const DAY_PARAM = "day";
+
+/** `YYYY-MM-DD` from the URL, or null for anything else. */
+function parseDayParam(value: string | null): Date | null {
+  const match = value ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return dateKey(date) === value ? date : null;
 }
 
 /** `YYYY-MM` from the URL, or null for anything else. */
@@ -454,9 +466,12 @@ export function CalendarPage() {
   // way a `days` the ranges do not include reads as the default one.
   const typeParam = searchParams.get("type");
   const entryFilter: EntryFilter = typeParam === "movie" || typeParam === "series" ? typeParam : "all";
-  const [openDay, setOpenDay] = useState<Date | null>(null);
+  // The day list is `?day=YYYY-MM-DD`, pushed on open, so Back closes it, a
+  // reload reopens it, and a title opened from it returns to it (#1075).
+  const dayParam = useHistoryParam(DAY_PARAM);
+  const openDay = parseDayParam(dayParam.value);
   const [error, setError] = useState<string | null>(null);
-  const { openTitle } = useTitlePanel();
+  const { openTitle, current: openTitleRef } = useTitlePanel();
 
   // Re-read at midnight rather than frozen at mount: a tab left open overnight
   // labelled tomorrow's episodes "Today" and highlighted the wrong grid cell.
@@ -500,11 +515,13 @@ export function CalendarPage() {
     [setSearchParams]
   );
 
-  const setView = (next: ViewMode) => setParams({ view: next === "agenda" ? null : next });
+  // The day list belongs to one month cell; leaving that grid — by paging
+  // months or switching view — leaves it behind too.
+  const setView = (next: ViewMode) => setParams({ view: next === "agenda" ? null : next, [DAY_PARAM]: null });
   const setRange = (next: AgendaRange) => setParams({ days: next === DEFAULT_RANGE ? null : `${next}` });
   const setType = (next: EntryFilter) => setParams({ type: next === "all" ? null : next });
   const setMonth = (next: Date) =>
-    setParams({ month: next.getTime() === startOfMonth(today).getTime() ? null : monthParam(next) });
+    setParams({ month: next.getTime() === startOfMonth(today).getTime() ? null : monthParam(next), [DAY_PARAM]: null });
 
   // The question asked of the API. The agenda is the selected range from
   // today. A month is that month with a day of margin either side: the API
@@ -691,12 +708,6 @@ export function CalendarPage() {
   useOnTitleClose(({ wrote }) => {
     if (wrote) void load(queryDays, queryStart, true);
   });
-
-  // The day list belongs to one month cell; leaving that grid — by paging
-  // months or switching view — leaves it behind too.
-  useEffect(() => {
-    setOpenDay(null);
-  }, [view, monthKey]);
 
   // What the kind filter leaves, ahead of both views: the agenda's buckets
   // and the month's per-day map read this one list, so the cards, the day
@@ -1050,7 +1061,7 @@ export function CalendarPage() {
                                  not a row of buttons. */
                               <button
                                 type="button"
-                                onClick={() => setOpenDay(day)}
+                                onClick={() => dayParam.open(dateKey(day))}
                                 aria-label={`${dateLabel}${isToday ? " (today)" : ""}: ${countLabel(dayEntries)}${watchedNote(dayEntries)}${badgeNote(dayEntries)}`}
                                 className="flex h-full w-full flex-col items-start p-1.5 text-left transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
                               >
@@ -1106,16 +1117,20 @@ export function CalendarPage() {
         </>
       )}
 
-      {openDay && (
+      {/* Under a title opened from it, which takes the screen; closing the
+          title, or Back, brings the list back with it. */}
+      {openDay && !openTitleRef && (
         <DayEntriesModal
+          key={dateKey(openDay)}
           date={openDay}
           entries={entriesByDate.get(dateKey(openDay)) ?? []}
           canMarkWatched={canMarkWatched}
           onMarkWatched={handleMarkWatched}
-          // One overlay at a time: the detail panel replaces the day list
-          // rather than stacking on top of it.
-          onSelect={(entry) => { setOpenDay(null); handleSelect(entry); }}
-          onClose={() => setOpenDay(null)}
+          // One overlay at a time: the detail panel takes the day list's
+          // place rather than stacking on top of it. `?day=` stays in the
+          // address under `?title=`, so the list is there again behind it.
+          onSelect={handleSelect}
+          onClose={dayParam.close}
         />
       )}
     </PageFrame>

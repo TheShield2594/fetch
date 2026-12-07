@@ -391,6 +391,14 @@
   --ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
 
   /*
+   * The way out: the settle curve's mirror. A surface leaving accelerates
+   * away rather than coasting to a stop it never reaches, so every exit —
+   * overlay or toast — uses this one curve (#1097). Exits are also the
+   * faster tier, so the eye is already on what is underneath.
+   */
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+
+  /*
    * The second curve, for the few moments that are the point of a screen:
    * a row arriving, the focus ring travelling between tiles, a page handing
    * over to the next. It leaves sooner and lands as softly as --ease-settle.
@@ -1677,10 +1685,13 @@ body {
  *
  * Three motions, as keyframe pairs:
  *
- *   fade   150ms  the scrim (and anything that should only fade)
- *   pop    200ms  centered dialogs — fade + scale from 0.97
- *   sheet  260ms  bottom sheets and full-screen mobile panels, on the
- *                 settle curve
+ *   fade   --duration-fast  the scrim (and anything that should only fade)
+ *   pop    --duration-base  centered dialogs — fade + scale from 0.97
+ *   sheet  --duration-base  bottom sheets and full-screen mobile panels, on
+ *                           the settle curve
+ *
+ * (fast is 120ms, base 240ms.) Entrances settle on --ease-settle; every exit
+ * runs at --duration-fast on --ease-exit.
  *
  * `.overlay-scrim` is the scrim's *paint* — every backdrop shares one darkness
  * and blur, so stacked or swapped overlays (command palette → detail panel)
@@ -1782,7 +1793,7 @@ body {
 }
 
 .overlay-side-sheet.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) ease-in forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 @media (min-width: 640px) {
@@ -1843,19 +1854,19 @@ body {
 }
 
 .overlay-fade.overlay-exit {
-  animation: overlay-fade-out var(--duration-fast) ease-in forwards;
+  animation: overlay-fade-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 .overlay-dialog.overlay-exit {
-  animation: overlay-pop-out var(--duration-fast) ease-in forwards;
+  animation: overlay-pop-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 .overlay-sheet.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) var(--ease-settle) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 .overlay-panel.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) var(--ease-settle) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 @media (min-width: 640px) {
@@ -1864,7 +1875,7 @@ body {
   }
 
   .overlay-panel.overlay-exit {
-    animation: overlay-pop-out var(--duration-fast) ease-in forwards;
+    animation: overlay-pop-out var(--duration-fast) var(--ease-exit) forwards;
   }
 }
 
@@ -1892,15 +1903,15 @@ body {
 }
 
 /* Enter decelerates (the arrival is the moment watched most), exit accelerates
-   away — the same ease-out/ease-in asymmetry the overlay choreography uses. A
-   bare `ease` on the entrance started the 100px slide slowly and read as the
-   toast being late rather than as it landing. */
+   away — the same settle/exit pair, and the same tokens, the overlay
+   choreography uses (#1097). A bare `ease` on the entrance started the 100px
+   slide slowly and read as the toast being late rather than as it landing. */
 .toast-enter {
-  animation: toast-in 0.3s ease-out forwards;
+  animation: toast-in var(--duration-base) var(--ease-settle) forwards;
 }
 
 .toast-exit {
-  animation: toast-out 0.3s ease-in forwards;
+  animation: toast-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 @media (max-width: 640px) {

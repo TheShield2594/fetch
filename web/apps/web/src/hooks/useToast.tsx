@@ -34,10 +34,10 @@ const ACTION_DURATION_MS = 8000;
 // couldn't add "Y" (reason)` and the like — and a sentence that long can't be
 // read in the three seconds a "Saved" confirmation deserves.
 const ERROR_DURATION_MS = 10000;
-// Kept in step with the `.toast-exit` animation in index.css. The unmount is
-// driven by animationend; this only backstops the cases where that event never
-// arrives — a toast pushed out of the visible slice mid-exit, say, or a browser
-// that skips the animation entirely.
+// At least the `.toast-exit` animation in index.css (--duration-fast, 120ms).
+// The unmount is driven by animationend; this only backstops the cases where
+// that event never arrives — a toast pushed out of the visible slice mid-exit,
+// say, or a browser that skips the animation entirely.
 const EXIT_ANIMATION_MS = 300;
 const EXIT_FALLBACK_MS = EXIT_ANIMATION_MS + 200;
 

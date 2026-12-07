@@ -528,6 +528,8 @@ export function SearchPage() {
             onChange={(e) => setFilters({ query: e.target.value })}
             placeholder="Search films & shows…"
             aria-label="Search films and shows"
+            // Where "/" puts the cursor on this page (useGlobalShortcuts).
+            data-search-input=""
             className="w-full rounded-full py-3.5 pl-14 pr-12 text-base placeholder:text-[var(--text-mute)] field-control transition-[border-color,box-shadow] duration-base"
             style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
             // Arriving at Search is asking to type, on a phone too (the Search

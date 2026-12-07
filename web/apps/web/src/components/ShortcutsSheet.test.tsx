@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ShortcutsSheet } from "./ShortcutsSheet";
@@ -13,6 +13,19 @@ describe("ShortcutsSheet", () => {
     expect(screen.getByText("Mark watched")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // #1074: "/" and the go-to keys are listed with the rest.
+  it("lists / and the G sequences", async () => {
+    const user = userEvent.setup();
+    render(<ShortcutsSheet />);
+    await user.keyboard("?");
+    const sheet = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
+
+    expect(within(sheet).getByText("/")).toBeInTheDocument();
+    expect(within(sheet).getByRole("heading", { name: "Go to (G, then a letter)" })).toBeInTheDocument();
+    expect(within(sheet).getByText("G L")).toBeInTheDocument();
+    expect(within(sheet).getByText("Lists")).toBeInTheDocument();
   });
 
   it("leaves ? alone while typing", async () => {

@@ -2,19 +2,25 @@ import { X } from "lucide-react";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { CARD_SHORTCUTS } from "../utils/cardShortcuts";
+import { GO_TO_SHORTCUTS } from "../utils/shortcut";
 import { SECTION_TITLE } from "./typography";
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-/** Everywhere in the app, then on a focused card. */
+/** Everywhere in the app, the pages to go to, then on a focused card. */
 const GROUPS: { title: string; rows: readonly { keys: string; does: string }[] }[] = [
   {
     title: "Anywhere",
     rows: [
       { keys: IS_MAC ? "⌘ K" : "Ctrl K", does: "Search and go to anything" },
+      { keys: "/", does: "Search" },
       { keys: "?", does: "Show these shortcuts" },
       { keys: "Esc", does: "Close a panel or dialog" },
     ],
+  },
+  {
+    title: "Go to (G, then a letter)",
+    rows: GO_TO_SHORTCUTS.map((shortcut) => ({ keys: `G ${shortcut.key.toUpperCase()}`, does: shortcut.label })),
   },
   { title: "On a focused card", rows: CARD_SHORTCUTS },
 ];

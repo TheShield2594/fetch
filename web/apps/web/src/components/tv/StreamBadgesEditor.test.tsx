@@ -132,4 +132,94 @@ describe("StreamBadgesEditor", () => {
     const chip = within(card).getByText("4K");
     expect(chip.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  describe("badges of your own (#1037)", () => {
+    const addOwn = async (name: string, pattern: string) => {
+      const form = screen.getByRole("form", { name: "Add a badge" });
+      await userEvent.type(within(form).getByLabelText("Badge name"), name);
+      await userEvent.type(within(form).getByLabelText("Pattern"), pattern);
+      return form;
+    };
+
+    it("makes a Custom badges pack from the first badge, tried on a release name as it's typed", async () => {
+      render(<Harness />);
+      await userEvent.click(screen.getByRole("button", { name: /Make your own badges/ }));
+      const form = await addOwn("Remux", "REMUX");
+      expect(within(form).getByText("This badge matches.")).toBeInTheDocument();
+      await userEvent.click(within(form).getByRole("button", { name: /Add badge/ }));
+
+      expect(latest.imports).toHaveLength(1);
+      expect(latest.imports[0]).toMatchObject({ sourceUrl: "fetch://custom", isActive: true });
+      expect(latest.imports[0]!.filters).toEqual([expect.objectContaining({ name: "Remux", pattern: "REMUX" })]);
+      expect(screen.getAllByText("Custom badges").length).toBeGreaterThan(0);
+      expect(within(preview()).getByText("Badges: Remux", { exact: false })).toBeInTheDocument();
+    });
+
+    it("won't add a pattern the TV can't compile, and says why", async () => {
+      render(<Harness />);
+      await userEvent.click(screen.getByRole("button", { name: /Make your own badges/ }));
+      const form = await addOwn("Broken", "(remux");
+      expect(within(form).getByLabelText("Pattern")).toHaveAttribute("aria-invalid", "true");
+      expect(within(form).getByText(/The TV can't use that pattern/)).toBeInTheDocument();
+      expect(within(form).getByRole("button", { name: /Add badge/ })).toBeDisabled();
+      expect(latest.imports).toEqual([]);
+    });
+
+    it("edits and deletes a badge of your own", async () => {
+      render(<Harness />);
+      await userEvent.click(screen.getByRole("button", { name: /Make your own badges/ }));
+      await userEvent.click(within(await addOwn("Remux", "REMUX")).getByRole("button", { name: /Add badge/ }));
+      await userEvent.click(within(await addOwn("Atmos", "(?i)atmos")).getByRole("button", { name: /Add badge/ }));
+      expect(latest.imports[0]!.filters).toHaveLength(2);
+
+      await userEvent.click(screen.getByRole("button", { name: "Edit Remux" }));
+      const edit = screen.getByRole("form", { name: "Edit Remux" });
+      const name = within(edit).getByLabelText("Badge name");
+      await userEvent.clear(name);
+      await userEvent.type(name, "REMUX");
+      await userEvent.click(within(edit).getByRole("button", { name: /Keep changes/ }));
+      expect(latest.imports[0]!.filters.map((f) => f.name)).toEqual(["REMUX", "Atmos"]);
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete Atmos" }));
+      expect(latest.imports[0]!.filters.map((f) => f.name)).toEqual(["REMUX"]);
+    });
+
+    it("says the TV keeps three packs when your own would be a fourth", async () => {
+      render(<Harness />);
+      await userEvent.click(screen.getByLabelText("Pasted JSON"));
+      for (let i = 0; i < 3; i++) {
+        await userEvent.click(screen.getByLabelText("Badge pack JSON"));
+        await userEvent.paste(PACK);
+        await userEvent.click(screen.getByRole("button", { name: "Add pasted pack" }));
+      }
+      await userEvent.click(screen.getByRole("button", { name: /Make your own badges/ }));
+      await userEvent.click(within(await addOwn("Remux", "REMUX")).getByRole("button", { name: /Add badge/ }));
+      expect(screen.getByRole("alert")).toHaveTextContent("The TV keeps 3 packs. Delete one first.");
+      expect(latest.imports).toHaveLength(3);
+    });
+
+    it("starts your own badges from a copy of a pack, without putting them in use", async () => {
+      render(<Harness />);
+      await userEvent.click(screen.getByLabelText("Pasted JSON"));
+      await userEvent.click(screen.getByLabelText("Badge pack JSON"));
+      await userEvent.paste(PACK);
+      await userEvent.click(screen.getByRole("button", { name: "Add pasted pack" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Pasted pack 1/ }));
+      await userEvent.click(screen.getByRole("button", { name: /Start my own badges from a copy/ }));
+      expect(latest.imports.map((pack) => [pack.sourceUrl, pack.isActive])).toEqual([
+        ["pasted:pack-1", true],
+        ["fetch://custom", false],
+      ]);
+      expect(latest.imports[1]!.filters.map((f) => f.name)).toEqual(["4K", "Atmos", "Remux"]);
+      expect(screen.getByRole("list", { name: "Your badges" })).toBeInTheDocument();
+    });
+
+    it("refuses to import from a fetch:// address", async () => {
+      render(<Harness />);
+      await userEvent.type(screen.getByLabelText("Badge pack address"), "fetch://custom");
+      await userEvent.click(screen.getByRole("button", { name: /Add pack/ }));
+      expect(readBadgePack).not.toHaveBeenCalled();
+      expect(screen.getByText(/Addresses starting with fetch:\/\/ are kept/)).toBeInTheDocument();
+    });
+  });
 });

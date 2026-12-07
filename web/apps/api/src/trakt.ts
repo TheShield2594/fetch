@@ -175,6 +175,9 @@ export type TraktLastActivities = {
   episodes?: { watched_at?: string | null } | null;
 };
 
+/** Total plays on the account (`/users/me/stats`), by kind. */
+export type TraktPlayCounts = { movies: number | null; episodes: number | null };
+
 /** A `/sync/history` add: plays with the time each was watched. */
 export type TraktHistoryAddPayload = {
   movies?: { ids: TraktMediaIds; watched_at: string }[];
@@ -533,6 +536,26 @@ export class TraktClient {
     } catch {
       throw new Error(`Trakt API returned non-JSON response for /sync/last_activities (status ${response.status})`);
     }
+  }
+
+  /**
+   * The account's total plays by kind, from `/users/me/stats`. What tells a
+   * backdated add apart from a live play when both land between two polls.
+   */
+  async fetchPlayCounts(logger: FastifyBaseLogger): Promise<TraktPlayCounts> {
+    const response = await this.request("/users/me/stats", {
+      method: "GET",
+      headers: this.jsonHeaders(),
+      logger
+    });
+    let body: { movies?: { plays?: unknown } | null; episodes?: { plays?: unknown } | null };
+    try {
+      body = (await response.json()) as typeof body;
+    } catch {
+      throw new Error(`Trakt API returned non-JSON response for /users/me/stats (status ${response.status})`);
+    }
+    const plays = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
+    return { movies: plays(body?.movies?.plays), episodes: plays(body?.episodes?.plays) };
   }
 
   /** Adds plays to history at the times given, unlike a scrobble, which Trakt dates to now. */

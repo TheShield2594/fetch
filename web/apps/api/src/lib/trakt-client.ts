@@ -5,6 +5,7 @@ import {
   computeTokenExpiresAt,
   setTraktRefreshListener,
   type TraktLastActivities,
+  type TraktPlayCounts,
   type TraktPlaybackPayload,
   type TraktScrobblePayload,
   type TraktWatchlistMutationPayload,
@@ -564,7 +565,13 @@ const readPartialBackfill = (value: string): PartialBackfill | null => {
  * its `watched_at` is older than any watermark — which is how the poll knows
  * there is something its window can't see.
  */
-type HistoryActivities = { movies: string | null; episodes: string | null };
+type HistoryActivities = {
+  movies: string | null;
+  episodes: string | null;
+  /** The account's total plays when these were read (`/users/me/stats`), when known. */
+  moviePlays?: number | null;
+  episodePlays?: number | null;
+};
 
 const toHistoryActivities = (raw: TraktLastActivities | null | undefined): HistoryActivities | null => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -573,15 +580,26 @@ const toHistoryActivities = (raw: TraktLastActivities | null | undefined): Histo
   return activities.movies || activities.episodes ? activities : null;
 };
 
+const storedPlays = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+
 const readStoredActivities = async (owner: string): Promise<HistoryActivities | null> => {
   const row = await prisma.kV.findUnique({ where: { key: connectionKvKey(TRAKT_LAST_ACTIVITIES_KEY, owner) } });
   if (!row) return null;
   try {
-    const parsed = JSON.parse(row.value) as { movies?: unknown; episodes?: unknown };
-    return toHistoryActivities({
+    const parsed = JSON.parse(row.value) as {
+      movies?: unknown;
+      episodes?: unknown;
+      moviePlays?: unknown;
+      episodePlays?: unknown;
+    };
+    const activities = toHistoryActivities({
       movies: { watched_at: parsed?.movies as string | null },
       episodes: { watched_at: parsed?.episodes as string | null },
     });
+    return activities
+      ? { ...activities, moviePlays: storedPlays(parsed?.moviePlays), episodePlays: storedPlays(parsed?.episodePlays) }
+      : null;
   } catch {
     return null;
   }
@@ -606,6 +624,27 @@ const changedOutsideWindow = (
   const since = Date.parse(previous!);
   return !entries.some((entry) => entry.watched_at !== undefined && Date.parse(entry.watched_at) > since);
 };
+
+/** The entries watched after `previous` — plays the last poll can't have seen. */
+const playsSince = (previous: string | null, entries: { watched_at?: string }[]): number => {
+  if (!previous) return 0;
+  const since = Date.parse(previous);
+  return entries.filter((entry) => entry.watched_at !== undefined && Date.parse(entry.watched_at) > since).length;
+};
+
+/**
+ * Whether the account gained more plays than the window shows as new: a play
+ * added with a past date landed beside a live one, which explained the
+ * activity change on its own. Only growth counts — the walk it triggers can
+ * only bring plays in — and a play count that lags (Trakt caches stats) reads
+ * low, so it never triggers one by mistake.
+ */
+export const gainedUnseenPlays = (
+  previousPlays: number | null | undefined,
+  currentPlays: number | null | undefined,
+  newInWindow: number
+): boolean =>
+  typeof previousPlays === "number" && typeof currentPlays === "number" && currentPlays - previousPlays > newInWindow;
 
 /**
  * Where the next history poll starts, or `null` for "no lower bound — import
@@ -700,9 +739,45 @@ export const pollTraktHistory = async (
   // kind (under the backfill cap) and let the history-id dedup below skip what
   // is already here. Only then, so a quiet account costs one extra request a
   // poll and a live play costs none.
+  //
+  // A live play beside a backdated one explains the activity change by itself,
+  // so when the activity moved the account's play totals are read too: more
+  // new plays than the window shows means one landed outside it.
+  const historyMoved =
+    !!activities &&
+    (!previousActivities ||
+      activityAdvanced(previousActivities.movies, activities.movies) ||
+      activityAdvanced(previousActivities.episodes, activities.episodes) ||
+      previousActivities.moviePlays == null ||
+      previousActivities.episodePlays == null);
+  const playCounts: TraktPlayCounts | null = historyMoved
+    ? await client.fetchPlayCounts(logger).catch((error: unknown) => {
+        logger.warn({ error }, "Trakt stats unavailable; judging history changes by activity times only");
+        return null;
+      })
+    : null;
+  if (activities) {
+    activities.moviePlays = playCounts?.movies ?? previousActivities?.moviePlays ?? null;
+    activities.episodePlays = playCounts?.episodes ?? previousActivities?.episodePlays ?? null;
+  }
+
   if (!isBackfill && !truncated && previousActivities && activities) {
-    const widenMovies = changedOutsideWindow(previousActivities.movies, activities.movies, movieHistory);
-    const widenEpisodes = changedOutsideWindow(previousActivities.episodes, activities.episodes, episodeHistory);
+    const widenMovies =
+      changedOutsideWindow(previousActivities.movies, activities.movies, movieHistory) ||
+      (activityAdvanced(previousActivities.movies, activities.movies) &&
+        gainedUnseenPlays(
+          previousActivities.moviePlays,
+          playCounts?.movies,
+          playsSince(previousActivities.movies, movieHistory)
+        ));
+    const widenEpisodes =
+      changedOutsideWindow(previousActivities.episodes, activities.episodes, episodeHistory) ||
+      (activityAdvanced(previousActivities.episodes, activities.episodes) &&
+        gainedUnseenPlays(
+          previousActivities.episodePlays,
+          playCounts?.episodes,
+          playsSince(previousActivities.episodes, episodeHistory)
+        ));
     if (widenMovies || widenEpisodes) {
       logger.info(
         { movies: widenMovies, episodes: widenEpisodes },

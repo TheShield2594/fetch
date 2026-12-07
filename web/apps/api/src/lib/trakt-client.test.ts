@@ -1494,7 +1494,12 @@ describe("trakt-client", () => {
 
   describe("pollTraktHistory — backdated plays (last_activities)", () => {
     const WATERMARK = "2026-03-01T00:00:00.000Z";
-    const stubKv = (activities?: { movies: string | null; episodes: string | null }) => {
+    const stubKv = (activities?: {
+      movies: string | null;
+      episodes: string | null;
+      moviePlays?: number;
+      episodePlays?: number;
+    }) => {
       prismaMock.kV.findUnique.mockImplementation(async ({ where }: { where: { key: string } }) => {
         if (where.key === "trakt:lastPolledAt:profile-1" || where.key === "trakt:historyBackfilledAt:profile-1") {
           return { value: WATERMARK };
@@ -1507,11 +1512,16 @@ describe("trakt-client", () => {
       activities: { movies: string; episodes: string };
       windowMovies?: unknown[];
       allMovies?: unknown[];
+      plays?: { movies: number; episodes: number };
     }) => {
       const fetchMock = vi.fn().mockImplementation(async (url: URL) => {
         const href = String(url);
         const body = href.includes("/sync/last_activities")
           ? { movies: { watched_at: options.activities.movies }, episodes: { watched_at: options.activities.episodes } }
+          : href.includes("/users/me/stats")
+            ? options.plays
+              ? { movies: { plays: options.plays.movies }, episodes: { plays: options.plays.episodes } }
+              : {}
           : href.includes("/sync/history/movies")
             ? href.includes("start_at=")
               ? (options.windowMovies ?? [])
@@ -1553,7 +1563,12 @@ describe("trakt-client", () => {
         expect.objectContaining({
           where: { key: "trakt:lastActivities:profile-1" },
           create: expect.objectContaining({
-            value: JSON.stringify({ movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" }),
+            value: JSON.stringify({
+              movies: "2026-03-02T00:00:00.000Z",
+              episodes: "2026-03-01T00:00:00.000Z",
+              moviePlays: null,
+              episodePlays: null,
+            }),
           }),
         })
       );
@@ -1564,6 +1579,45 @@ describe("trakt-client", () => {
       const fetchMock = stubTrakt({
         activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" },
         windowMovies: [{ id: 80, watched_at: "2026-03-02T00:00:00.000Z", movie: { ids: { imdb: "tt80" } } }],
+      });
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(wideHistoryCalls(fetchMock)).toEqual([]);
+    });
+
+    it("walks the history when a backdated play lands beside a live one (more plays than the window shows)", async () => {
+      stubKv({ movies: "2026-03-01T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z", moviePlays: 10, episodePlays: 50 });
+      const live = { id: 80, watched_at: "2026-03-02T00:00:00.000Z", movie: { ids: { imdb: "tt80" } } };
+      const fetchMock = stubTrakt({
+        activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" },
+        windowMovies: [live],
+        allMovies: [live, backdated],
+        // Two new plays; the window shows one.
+        plays: { movies: 12, episodes: 50 },
+      });
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      const result = await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(wideHistoryCalls(fetchMock)).toEqual([expect.stringContaining("/sync/history/movies")]);
+      expect(result.importedWatchEvents.movies).toBe(2);
+      expect(prismaMock.kV.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { key: "trakt:lastActivities:profile-1" },
+          create: expect.objectContaining({ value: expect.stringContaining('"moviePlays":12') }),
+        })
+      );
+    });
+
+    it("stays in the window when the play totals match the new plays it shows, or lag behind them", async () => {
+      stubKv({ movies: "2026-03-01T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z", moviePlays: 10, episodePlays: 50 });
+      const fetchMock = stubTrakt({
+        activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" },
+        windowMovies: [{ id: 80, watched_at: "2026-03-02T00:00:00.000Z", movie: { ids: { imdb: "tt80" } } }],
+        // Stats cached by Trakt: not yet counting the live play.
+        plays: { movies: 10, episodes: 50 },
       });
 
       const { pollTraktHistory } = await import("./trakt-client.js");

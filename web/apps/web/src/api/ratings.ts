@@ -28,6 +28,11 @@ const ratingQuery = (type: RatingType, target?: RatingTarget) => {
   return query ? `?${query}` : "";
 };
 
+/** The most `GET /ratings` answers in one page. */
+const RATINGS_PAGE = 200;
+/** 10,000 ratings of one kind: well past any real profile. */
+const RATINGS_MAX_PAGES = 50;
+
 export const ratingsApi = {
   // Ratings
   setRating(imdbId: string, type: RatingType, rating: number, target?: RatingTarget) {
@@ -46,11 +51,28 @@ export const ratingsApi = {
       method: "DELETE",
     });
   },
-  getAllRatings(type?: RatingType | undefined, limit = 50) {
+  getAllRatings(type?: RatingType | undefined, limit = 50, offset = 0) {
     const params = new URLSearchParams();
     if (type) params.set("type", type);
     params.set("limit", String(limit));
+    if (offset > 0) params.set("offset", String(offset));
     return request<{ ratings: UserRating[] }>(`/ratings?${params}`);
+  },
+  /**
+   * Every rating of one kind, a page at a time: the API answers at most
+   * `RATINGS_PAGE` per request, newest first, and a library sorted by rating
+   * needs the oldest too (#1103). Stops at the first short page, or after
+   * `RATINGS_MAX_PAGES` should an API that ignores `offset` keep answering
+   * full ones.
+   */
+  async getEveryRating(type: RatingType) {
+    const ratings: UserRating[] = [];
+    for (let page = 0; page < RATINGS_MAX_PAGES; page++) {
+      const res = await ratingsApi.getAllRatings(type, RATINGS_PAGE, page * RATINGS_PAGE);
+      ratings.push(...res.ratings);
+      if (res.ratings.length < RATINGS_PAGE) break;
+    }
+    return { ratings };
   },
   /**
    * Every rating recorded against one title — the series itself, its seasons

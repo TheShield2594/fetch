@@ -462,10 +462,11 @@ export function ShelfPage() {
     if (sort !== "rating" || ratings !== null) return;
     let cancelled = false;
     // The two kinds a list row can be. Season and episode ratings don't place
-    // a title in the Library, so they are not asked for.
+    // a title in the Library, so they are not asked for. All of each, a page
+    // at a time: the newest 200 left older ratings sorting as unrated (#1103).
     void Promise.all([
-      api.getAllRatings("movie", 200).catch(() => ({ ratings: [] })),
-      api.getAllRatings("series", 200).catch(() => ({ ratings: [] })),
+      api.getEveryRating("movie").catch(() => ({ ratings: [] })),
+      api.getEveryRating("series").catch(() => ({ ratings: [] })),
     ]).then(([movies, series]) => {
       if (cancelled) return;
       setRatings(new Map([...movies.ratings, ...series.ratings].map((r) => [ratingKey(r.type, r.imdbId), r.rating])));

@@ -23,7 +23,7 @@ vi.mock("../api", async (importOriginal) => {
       deletePlayback: vi.fn(),
       savePlayback: vi.fn(),
       logWatch: vi.fn(),
-      getAllRatings: vi.fn(),
+      getEveryRating: vi.fn(),
       getTrending: vi.fn(),
       addToList: vi.fn(),
       removeFromList: vi.fn(),
@@ -65,7 +65,7 @@ const getPlayback = vi.mocked(api.getPlayback);
 const deletePlayback = vi.mocked(api.deletePlayback);
 const savePlayback = vi.mocked(api.savePlayback);
 const logWatch = vi.mocked(api.logWatch);
-const getAllRatings = vi.mocked(api.getAllRatings);
+const getEveryRating = vi.mocked(api.getEveryRating);
 const getTrending = vi.mocked(api.getTrending);
 const addToList = vi.mocked(api.addToList);
 const removeFromList = vi.mocked(api.removeFromList);
@@ -138,7 +138,7 @@ beforeEach(() => {
   getPlayback.mockResolvedValue({ playback: [] });
   deletePlayback.mockResolvedValue(undefined);
   logWatch.mockResolvedValue({ watchEvent: { id: "we-1" } });
-  getAllRatings.mockResolvedValue({ ratings: [] });
+  getEveryRating.mockResolvedValue({ ratings: [] });
   // No artwork by default: the plain empty state, as without a TMDB key.
   getTrending.mockResolvedValue({ metas: [] });
   addToList.mockResolvedValue(undefined);
@@ -817,20 +817,22 @@ describe("ShelfPage", () => {
     });
 
     it("sorts by the profile's own ratings, fetched only when asked for, and shows them", async () => {
-      getAllRatings.mockImplementation(async (type) => ({
+      getEveryRating.mockImplementation(async (type) => ({
         ratings: type === "movie" ? [{ imdbId: "tt1", type: "movie", rating: 9, ratedAt: "2026-01-01T00:00:00.000Z" }] : [],
       }));
       renderShelf("/?sort=rating");
 
       await waitFor(() => expect(libraryOrder()[0]).toBe("Bravo"));
-      expect(getAllRatings).toHaveBeenCalledWith("movie", 200);
+      // Every rating of each kind, not the newest 200 (#1103).
+      expect(getEveryRating).toHaveBeenCalledWith("movie");
+      expect(getEveryRating).toHaveBeenCalledWith("series");
       expect(screen.getByRole("img", { name: /your rating: 4\.5/i })).toBeInTheDocument();
     });
 
     it("doesn't fetch ratings for the default order", async () => {
       renderShelf();
       await screen.findByText("Alpha");
-      expect(getAllRatings).not.toHaveBeenCalled();
+      expect(getEveryRating).not.toHaveBeenCalled();
     });
 
     it("narrows the library to one list", async () => {

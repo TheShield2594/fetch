@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CheckIn } from "../../api";
 import { NowWatchingHero } from "./NowWatchingHero";
@@ -51,5 +51,40 @@ describe("NowWatchingHero", () => {
 
     expect(screen.getByRole("button", { name: "Logging…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Check out without logging" })).toBeDisabled();
+  });
+
+  // #1110: the hero opens its title, and says how far in you are.
+  it("opens the title from the card, and not from the check-out buttons", () => {
+    const onOpen = vi.fn();
+    const onCheckout = vi.fn();
+    render(<NowWatchingHero checkin={checkin} onCheckout={onCheckout} onOpen={onOpen} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Finished" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check out without logging" }));
+    expect(onCheckout).toHaveBeenCalledTimes(2);
+    expect(onOpen).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open details for Breaking Bad" }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows how far in and the minutes left when the check-in has a runtime", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-21T00:15:00Z"));
+    try {
+      const { container } = renderHero({ startedAt: "2026-09-21T00:00:00Z", expiresAt: "2026-09-21T01:00:00Z" });
+
+      expect(screen.getByText("45 min left")).toBeInTheDocument();
+      // A quarter of the hour gone; the words carry it for a screen reader.
+      expect(container.querySelector('[aria-hidden="true"] > div[style*="width: 25%"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("draws no progress when the check-in has no runtime", () => {
+    renderHero({ expiresAt: undefined });
+
+    expect(screen.queryByText(/min left/)).toBeNull();
   });
 });

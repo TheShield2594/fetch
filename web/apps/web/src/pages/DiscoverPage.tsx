@@ -342,6 +342,23 @@ export function DiscoverPage() {
     [openTitle, toSearchResult]
   );
 
+  // What is playing — the check-in, a media server's session — opens the
+  // title it belongs to (#1110): the show for an episode, else the film —
+  // the same rule as the Shelf's `checkinTitleId`.
+  const openPlaying = useCallback(
+    (
+      type: "movie" | "episode",
+      seriesImdbId: string | null,
+      imdbId: string,
+      name: string,
+      art: { poster?: string | null | undefined; background?: string | null | undefined }
+    ) =>
+      openTitle(
+        toSearchResult(type === "episode" ? (seriesImdbId ?? imdbId) : imdbId, type === "episode" ? "series" : "movie", name, art)
+      ),
+    [openTitle, toSearchResult]
+  );
+
   // Takes the signal the mount effect cancels on unmount: requests that outlive
   // the page are answers arriving for a profile that may no longer be the one
   // on screen.
@@ -842,8 +859,23 @@ export function DiscoverPage() {
 
       {/* ── Yours, briefly: what's playing now. Where you left off is the
           Shelf's Up next, and only the Shelf's. ── */}
-      {activeCheckin && <NowWatchingHero checkin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} busy={checkoutBusy.busy} />}
-      <NowPlayingList sessions={nowPlaying} />
+      {activeCheckin && (
+        <NowWatchingHero
+          checkin={activeCheckin}
+          onCheckout={(logWatch) => void handleCheckout(logWatch)}
+          busy={checkoutBusy.busy}
+          onOpen={() => openPlaying(activeCheckin.type, activeCheckin.seriesImdbId ?? null, activeCheckin.imdbId, activeCheckin.name, {
+            poster: activeCheckin.poster,
+            background: activeCheckin.background,
+          })}
+        />
+      )}
+      <NowPlayingList
+        sessions={nowPlaying}
+        onOpen={(session) =>
+          openPlaying(session.type, session.seriesImdbId, session.imdbId, session.name ?? session.imdbId, { poster: session.poster })
+        }
+      />
 
       {/* ── Rails, each with its reason ── */}
       {!trendingNeedsTmdb && (

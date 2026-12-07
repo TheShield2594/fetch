@@ -502,6 +502,30 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: /Got it/ })).toBeInTheDocument();
   });
 
+  // #1076: nothing on a touch screen can point at an icon.
+  it("tells a touch screen to tap the pin instead of pointing", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(min-width: 640px)" || query === "(pointer: coarse)",
+      media: query,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    }));
+    renderSidebar();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Quick tip: Tap the pin to keep the labels open.");
+    expect(screen.queryByText(/Point at an icon/)).not.toBeInTheDocument();
+  });
+
+  it("gives every rail row the touch-height class", () => {
+    renderSidebar();
+    for (const link of screen.getAllByRole("link")) expect(link).toHaveClass("rail-row");
+    expect(screen.getByRole("button", { name: "Pin sidebar open" })).toHaveClass("rail-row");
+  });
+
   // #1068: someone who loads with the rail pinned never gets the tip (it
   // isn't offered to a pinned rail), so their unpin used to leave the
   // one-time key unwritten — and the tip appeared on the next load to
@@ -536,9 +560,32 @@ describe("Sidebar", () => {
 });
 
 describe("initialPinned", () => {
-  const widthIs = (wide: boolean) =>
+  // A mouse at desktop width, or at a width under `lg`.
+  const widthIs = (wide: boolean) => screenIs(wide ? 1280 : 800, "fine");
+
+  beforeEach(() => localStorage.removeItem(PIN_KEY));
+
+  it("opens pinned from lg up when nobody has chosen", () => {
+    widthIs(true);
+    expect(initialPinned()).toBe(true);
+    widthIs(false);
+    expect(initialPinned()).toBe(false);
+  });
+
+  /**
+   * A small media-query evaluator for one screen: each comma-separated branch
+   * matches when all its `(min-width)` and `(pointer)` features do.
+   */
+  const screenIs = (width: number, pointer: "fine" | "coarse") =>
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: wide && query === "(min-width: 1024px)",
+      matches: query.split(",").some((branch) =>
+        [...branch.matchAll(/\(([^)]+)\)/g)].every(([, feature = ""]) => {
+          const [name, value = ""] = feature.split(":").map((part) => part.trim());
+          if (name === "min-width") return width >= parseInt(value, 10);
+          if (name === "pointer") return pointer === value;
+          return false;
+        })
+      ),
       media: query,
       onchange: null,
       addListener() {},
@@ -548,12 +595,21 @@ describe("initialPinned", () => {
       dispatchEvent: () => false,
     }));
 
-  beforeEach(() => localStorage.removeItem(PIN_KEY));
-
-  it("opens pinned from lg up when nobody has chosen", () => {
-    widthIs(true);
+  // #1076: a collapsed rail names its icons only on hover, which a finger
+  // can't do — so a touch tablet opens pinned, with labels, from md up.
+  it("opens pinned on an 800px touch screen, and collapsed for an 800px mouse", () => {
+    screenIs(800, "coarse");
     expect(initialPinned()).toBe(true);
-    widthIs(false);
+    screenIs(800, "fine");
+    expect(initialPinned()).toBe(false);
+    // Below md, a touch screen keeps the collapsed rail.
+    screenIs(700, "coarse");
+    expect(initialPinned()).toBe(false);
+  });
+
+  it("keeps a saved choice on a touch tablet", () => {
+    screenIs(800, "coarse");
+    localStorage.setItem(PIN_KEY, "0");
     expect(initialPinned()).toBe(false);
   });
 

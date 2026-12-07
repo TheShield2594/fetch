@@ -28,7 +28,12 @@ const BUDGET_KB = {
   // top bar, the rail and the update prompt, and 146.5 had no slack left — main
   // measures 146.5 to the byte, so the next honest shell change tripped it by
   // tens of bytes. Raised on purpose, with room for one more shell-sized change.
-  initial: 148,
+  // 150: batch nav-2 (#1070/#1076/#1080) spent that room and 248 bytes more —
+  // main measured 147.99 — on the touch tablet's rail (its pin query, the touch
+  // copy of the tip) and the banners' height reveal, both in the entry chunk
+  // because the rail and the offline banner are shell. Raised with room for one
+  // more shell-sized change, for the same reason as last time.
+  initial: 150,
 };
 
 // Chunk names that must never be on the cold-start path. A chunk is named after

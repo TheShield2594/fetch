@@ -237,7 +237,7 @@ describe("TvSettingsForm", () => {
 
   it("saves the seek steps as ints and the auto-skip segments as a set", async () => {
     await renderForm();
-    await userEvent.selectOptions(screen.getByLabelText("Skip forward"), "60");
+    await userEvent.selectOptions(screen.getByLabelText(/^Skip forward/), "60");
     await userEvent.click(screen.getByRole("checkbox", { name: "Recap" }));
     await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
     const player = saveTvSettings.mock.calls[0]![1].features?.player_settings as Record<string, { value: unknown }>;
@@ -278,7 +278,7 @@ describe("TvSettingsForm", () => {
     fireEvent.change(screen.getByLabelText("Text colour"), { target: { value: "#ffff00" } });
     expect(screen.getByTestId("subtitle-sample").style.color).toBe("rgb(255, 255, 0)");
 
-    await userEvent.click(screen.getByRole("switch", { name: "Bold" }));
+    await userEvent.click(screen.getByRole("switch", { name: /^Bold/ }));
     expect(screen.getByTestId("subtitle-sample").style.fontWeight).toBe("700");
     expect(saveTvSettings).not.toHaveBeenCalled();
   });
@@ -397,6 +397,12 @@ describe("TvSettingsForm", () => {
       expect(screen.getByText("Nothing is marked Not interested on the TV.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Restore / })).not.toBeInTheDocument();
     });
+  });
+
+  it("tags settings only one app applies, and leaves the rest untagged (#1043)", async () => {
+    await renderForm();
+    expect(screen.getByLabelText("Skip forward TV only")).toBeInTheDocument();
+    expect(screen.getByLabelText("When you pick a title")).toBeInTheDocument();
   });
 
   describe("reset to default (#1047)", () => {

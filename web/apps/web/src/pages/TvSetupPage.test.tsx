@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "../hooks/useToast";
 import type { Device } from "../api";
-import { DEVICE_POLL_MS, deviceCheckIn, deviceKind } from "../hooks/usePolledDevices";
+import { DEVICE_POLL_MS, deviceCheckIn } from "../hooks/usePolledDevices";
 import { TvSetupPage, setupStepFrom } from "./TvSetupPage";
 
 vi.mock("../api", async (importOriginal) => {
@@ -75,7 +75,7 @@ describe("TvSetupPage", () => {
     const steps = within(screen.getByRole("navigation", { name: "Setup steps" })).getAllByRole("link");
     expect(steps.map((link) => link.textContent)).toEqual(["Pair", "Sources", "Metadata", "Experience"]);
     expect(steps[0]).toHaveAttribute("aria-current", "step");
-    expect(screen.getByLabelText("Code on the TV")).toBeInTheDocument();
+    expect(screen.getByLabelText("Code on the device")).toBeInTheDocument();
     expect(await screen.findByText(/None yet/)).toBeInTheDocument();
   });
 
@@ -189,10 +189,7 @@ describe("TvSetupPage", () => {
     expect(getDevices).toHaveBeenCalledTimes(2);
   });
 
-  it("reads a device's kind and check-in from what it reported", () => {
-    expect(deviceKind({ flavor: "desktop" })).toBe("computer");
-    expect(deviceKind({ flavor: "playstore" })).toBe("tv");
-    expect(deviceKind({ flavor: null })).toBeNull();
+  it("reads a device's check-in from what it reported", () => {
     expect(deviceCheckIn({ lastSeenAt: null, lastSyncOk: null })).toBe("waiting");
     expect(deviceCheckIn({ lastSeenAt: "2026-12-01T10:00:00Z", lastSyncOk: null })).toBe("seen");
     expect(deviceCheckIn({ lastSeenAt: "2026-12-01T10:00:00Z", lastSyncOk: true })).toBe("synced");

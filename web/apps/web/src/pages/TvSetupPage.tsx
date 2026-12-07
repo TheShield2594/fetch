@@ -4,7 +4,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronLeft, Monitor, Tv } f
 import { DotSpinner } from "../components/DotSpinner";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { CheckInStatus } from "../components/settings/CheckInStatus";
-import { PairingCodeForm } from "../components/settings/DevicesSettings";
+import { PAIR_HOW_TO, PairingCodeForm } from "../components/settings/DevicesSettings";
 import { MediaServersSettings } from "../components/settings/MediaServersSettings";
 import { HomeRowsPreview } from "../components/tv/HomeRowsPreview";
 import { ProviderKeysSettings } from "../components/tv/ProviderKeysSettings";
@@ -12,7 +12,8 @@ import { TvAddonsSettings } from "../components/tv/TvAddonsSettings";
 import { TvSettingsForm } from "../components/tv/TvSettingsForm";
 import { KICKER, SECTION_TITLE } from "../components/typography";
 import { ProfileContext } from "../hooks/useProfile";
-import { deviceKind, usePolledDevices } from "../hooks/usePolledDevices";
+import { usePolledDevices } from "../hooks/usePolledDevices";
+import { DEVICE_KIND_LABEL, deviceKind } from "../utils/deviceKind";
 
 export type TvSetupStepId = "pair" | "sources" | "metadata" | "experience";
 
@@ -33,8 +34,6 @@ export function setupStepFrom(param: string | null): TvSetupStepId {
   return TV_SETUP_STEPS.find((step) => step.id === param)?.id ?? "pair";
 }
 
-const KIND_LABEL = { tv: "TV", computer: "Computer" } as const;
-
 function PairStep({ active }: { active: boolean }) {
   const { devices, error, reload } = usePolledDevices(active);
   const [justPaired, setJustPaired] = useState<string | null>(null);
@@ -42,8 +41,7 @@ function PairStep({ active }: { active: boolean }) {
   return (
     <div className="space-y-5">
       <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
-        On the TV or computer, open <strong>Settings → Account → Fetch website</strong>. It shows a code: type it here,
-        or scan its QR code with your phone. Each device gets its own sign-in.
+        {PAIR_HOW_TO}
       </p>
       <PairingCodeForm
         onPaired={(name) => {
@@ -86,7 +84,7 @@ function PairStep({ active }: { active: boolean }) {
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>{device.name}</p>
                       <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-                        {[kind ? KIND_LABEL[kind] : "TV or computer", device.appVersion ? `App ${device.appVersion}` : null]
+                        {[kind ? DEVICE_KIND_LABEL[kind] : "TV or computer", device.appVersion ? `App ${device.appVersion}` : null]
                           .filter(Boolean)
                           .join(" · ")}
                       </p>

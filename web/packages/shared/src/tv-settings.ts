@@ -85,6 +85,26 @@ type FieldBase = {
    * (its stored value, or its field's default). That key must be a field here.
    */
   visibleWhen?: { key: string; oneOf: readonly (string | boolean | number)[] };
+  /**
+   * The apps that apply it from the website, when not every one does (#1043);
+   * absent means the TV and the desktop app both do. Taken from what each app
+   * reads out of the synced document: TV-only keys are ones the desktop's
+   * sync (`desktop/…/sync/`) never reads, desktop-only ones the TV ignores.
+   */
+  platforms?: readonly TvSettingPlatform[];
+};
+
+/** An app that applies synced TV settings: the TV app, or the Fetch desktop app. */
+export type TvSettingPlatform = "tv" | "desktop";
+
+const TV_ONLY: readonly TvSettingPlatform[] = ["tv"];
+const DESKTOP_ONLY: readonly TvSettingPlatform[] = ["desktop"];
+
+/** The tag a field with `platforms` shows by its label, or null for one every app applies. */
+export const platformTag = (field: Pick<FieldBase, "platforms">): string | null => {
+  const platforms = field.platforms;
+  if (!platforms || platforms.length === 0 || (platforms.includes("tv") && platforms.includes("desktop"))) return null;
+  return platforms.includes("tv") ? "TV only" : "Desktop only";
 };
 
 export type TvSettingField =
@@ -370,6 +390,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "toggle",
         feature: THEME_FEATURE,
         key: "reduce_motion",
+        platforms: TV_ONLY,
         label: "Reduce motion",
         help: "Holds shimmers, slides and the rotating hero still.",
         defaultValue: false,
@@ -385,8 +406,8 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     fields: [
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "hero_section_enabled", label: "Show the hero", help: "The large featured title at the top of Home.", defaultValue: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "modern_hero_full_screen_backdrop", label: "Full-screen hero backdrop", defaultValue: true, visibleWhen: { key: "hero_section_enabled", oneOf: [true] } },
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "sidebar_collapsed_by_default", label: "Collapse the sidebar", help: "Hidden until it has focus.", defaultValue: false },
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "startup_splash_enabled", label: "Startup splash", help: "The logo and a loading indicator after picking a profile.", defaultValue: true },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "sidebar_collapsed_by_default", platforms: TV_ONLY, label: "Collapse the sidebar", help: "Hidden until it has focus.", defaultValue: false },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "startup_splash_enabled", platforms: TV_ONLY, label: "Startup splash", help: "The logo and a loading indicator after picking a profile.", defaultValue: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "hide_unreleased_content", label: "Hide unreleased titles", defaultValue: false },
       {
         kind: "select",
@@ -403,6 +424,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "select",
         feature: LAYOUT_FEATURE,
         key: "home_content_filter",
+        platforms: TV_ONLY,
         label: "Show on Home",
         help: "The filter above the rows. The TV offers only the filters that would leave something on Home.",
         options: [
@@ -578,8 +600,8 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     fields: [
       { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_enabled", label: "Auto-play trailers", help: "On detail and post-play screens.", defaultValue: true },
       { kind: "number", feature: TRAILER_FEATURE, key: "trailer_delay_seconds", label: "Start after", unit: "s", min: 3, max: 15, step: 1, defaultValue: 7, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
-      { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_play_in_background", label: "Play in place of the backdrop", defaultValue: false, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
-      { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_pause_on_scroll", label: "Pause when scrolling down", defaultValue: true, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_play_in_background", platforms: TV_ONLY, label: "Play in place of the backdrop", defaultValue: false, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_pause_on_scroll", platforms: TV_ONLY, label: "Pause when scrolling down", defaultValue: true, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
     ],
   },
   {
@@ -587,9 +609,9 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     section: "layout",
     title: "Navigation",
     fields: [
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "search_system_keyboard", label: "Use the TV's keyboard in Search", help: "It may cover the results while you type.", defaultValue: false },
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "fast_horizontal_navigation_enabled", label: "Fast horizontal navigation", help: "Quicker D-pad repeat along rows.", defaultValue: false, advanced: true },
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "smooth_bring_into_view_enabled", label: "Smooth scrolling to the focused item", defaultValue: true, advanced: true },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "search_system_keyboard", platforms: TV_ONLY, label: "Use the TV's keyboard in Search", help: "It may cover the results while you type.", defaultValue: false },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "fast_horizontal_navigation_enabled", platforms: TV_ONLY, label: "Fast horizontal navigation", help: "Quicker D-pad repeat along rows.", defaultValue: false, advanced: true },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "smooth_bring_into_view_enabled", platforms: TV_ONLY, label: "Smooth scrolling to the focused item", defaultValue: true, advanced: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "follow_addons_order", label: "Order Home rows by addon order", defaultValue: false, advanced: true },
       // The TV no longer reads this (Discover is always in its sidebar); the
       // desktop app does, and ignores anything but these two (`SyncMapping.kt`).
@@ -598,7 +620,8 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "select",
         feature: LAYOUT_FEATURE,
         key: "discover_location",
-        label: "Discover on the desktop app",
+        platforms: DESKTOP_ONLY,
+        label: "Where Discover goes",
         help: "The TV always shows Discover in its sidebar.",
         options: [
           { value: "IN_SEARCH", label: "In Search" },
@@ -723,7 +746,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     title: "Next episode",
     fields: [
       { kind: "toggle", feature: PLAYER_FEATURE, key: "stream_auto_play_next_episode_enabled", label: "Play the next episode automatically", defaultValue: true },
-      { kind: "number", feature: PLAYER_FEATURE, key: "auto_play_countdown_seconds", label: "Countdown", unit: "s", min: 3, max: 15, step: 1, defaultValue: 8, visibleWhen: { key: "stream_auto_play_next_episode_enabled", oneOf: [true] } },
+      { kind: "number", feature: PLAYER_FEATURE, key: "auto_play_countdown_seconds", platforms: TV_ONLY, label: "Countdown", unit: "s", min: 3, max: 15, step: 1, defaultValue: 8, visibleWhen: { key: "stream_auto_play_next_episode_enabled", oneOf: [true] } },
       {
         kind: "select",
         feature: PLAYER_FEATURE,
@@ -778,26 +801,27 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     section: "playback",
     title: "Player",
     fields: [
-      { kind: "choice", feature: PLAYER_FEATURE, key: "seek_back_seconds", label: "Skip back", options: seconds([5, 10, 15, 20, 30, 45, 60]), defaultValue: 10 },
-      { kind: "choice", feature: PLAYER_FEATURE, key: "seek_forward_seconds", label: "Skip forward", options: seconds([5, 10, 15, 20, 30, 45, 60, 90, 120]), defaultValue: 30 },
-      { kind: "choice", feature: PLAYER_FEATURE, key: "controls_auto_hide_seconds", label: "Hide controls after", options: seconds([2, 3, 4, 5, 6, 8, 10, 15, 20, 30]), defaultValue: 4 },
+      { kind: "choice", feature: PLAYER_FEATURE, key: "seek_back_seconds", platforms: TV_ONLY, label: "Skip back", options: seconds([5, 10, 15, 20, 30, 45, 60]), defaultValue: 10 },
+      { kind: "choice", feature: PLAYER_FEATURE, key: "seek_forward_seconds", platforms: TV_ONLY, label: "Skip forward", options: seconds([5, 10, 15, 20, 30, 45, 60, 90, 120]), defaultValue: 30 },
+      { kind: "choice", feature: PLAYER_FEATURE, key: "controls_auto_hide_seconds", platforms: TV_ONLY, label: "Hide controls after", options: seconds([2, 3, 4, 5, 6, 8, 10, 15, 20, 30]), defaultValue: 4 },
       {
         kind: "choice",
         feature: PLAYER_FEATURE,
         key: "seek_feedback_linger_ms",
+        platforms: TV_ONLY,
         label: "Keep the seek time up for",
         help: "How long the time bubble stays after a seek lands.",
         options: [500, 1000, 1500, 2000, 3000, 5000].map((value) => ({ value, label: `${value / 1000} s` })),
         defaultValue: 1500,
         advanced: true,
       },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "show_time_remaining", label: "Show time left", help: "The right-hand time shows time remaining instead of the length.", defaultValue: false },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "osd_clock_enabled", label: "Clock on the controls", defaultValue: true },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "seek_thumbnails_enabled", label: "Seek thumbnails", help: "A frame of the video above the seek time. Not over metered connections or for live streams.", defaultValue: true },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "loading_overlay_enabled", label: "Loading screen", help: "Until the first frame appears.", defaultValue: true },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "show_player_loading_status", label: "Show loading steps", defaultValue: true, advanced: true, visibleWhen: { key: "loading_overlay_enabled", oneOf: [true] } },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "pause_overlay_enabled", label: "Details while paused", defaultValue: true },
-      { kind: "choice", feature: PLAYER_FEATURE, key: "pause_overlay_delay_seconds", label: "Show the pause screen after", options: seconds([2, 3, 5, 8, 10, 15, 30, 60]), defaultValue: 5, visibleWhen: { key: "pause_overlay_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "show_time_remaining", platforms: TV_ONLY, label: "Show time left", help: "The right-hand time shows time remaining instead of the length.", defaultValue: false },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "osd_clock_enabled", platforms: TV_ONLY, label: "Clock on the controls", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "seek_thumbnails_enabled", platforms: TV_ONLY, label: "Seek thumbnails", help: "A frame of the video above the seek time. Not over metered connections or for live streams.", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "loading_overlay_enabled", platforms: TV_ONLY, label: "Loading screen", help: "Until the first frame appears.", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "show_player_loading_status", platforms: TV_ONLY, label: "Show loading steps", defaultValue: true, advanced: true, visibleWhen: { key: "loading_overlay_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "pause_overlay_enabled", platforms: TV_ONLY, label: "Details while paused", defaultValue: true },
+      { kind: "choice", feature: PLAYER_FEATURE, key: "pause_overlay_delay_seconds", platforms: TV_ONLY, label: "Show the pause screen after", options: seconds([2, 3, 5, 8, 10, 15, 30, 60]), defaultValue: 5, visibleWhen: { key: "pause_overlay_enabled", oneOf: [true] } },
       { kind: "toggle", feature: PLAYER_FEATURE, key: "parental_guide_enabled", label: "Content warnings", help: "Shown as playback starts. Sends each title's IMDb ID to api.tiffara.com.", defaultValue: false },
       { kind: "toggle", feature: PLAYER_FEATURE, key: "skip_silence", label: "Skip silence", defaultValue: false, advanced: true },
     ],
@@ -807,7 +831,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     section: "playback",
     title: "Skipping",
     fields: [
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "skip_intro_enabled", label: "Skip intro button", help: "Finds intros and recaps with introdb.app and community markers.", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "skip_intro_enabled", platforms: TV_ONLY, label: "Skip intro button", help: "Finds intros and recaps with introdb.app and community markers.", defaultValue: true },
       {
         kind: "multi",
         feature: PLAYER_FEATURE,
@@ -863,6 +887,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "select",
         feature: PLAYER_FEATURE,
         key: "secondary_preferred_audio_language",
+        platforms: TV_ONLY,
         label: "Second choice",
         options: [{ value: "", label: "None" }, ...languageOptions],
         defaultValue: "",
@@ -894,16 +919,18 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "select",
         feature: PLAYER_FEATURE,
         key: "subtitle_secondary_language",
+        platforms: TV_ONLY,
         label: "Second choice",
         options: [{ value: "", label: "None" }, ...languageOptions],
         defaultValue: "",
         unsetValue: "",
       },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_use_forced_subtitles", label: "Use forced subtitles", help: "For foreign-language parts of a title.", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_use_forced_subtitles", platforms: TV_ONLY, label: "Use forced subtitles", help: "For foreign-language parts of a title.", defaultValue: true },
       {
         kind: "select",
         feature: PLAYER_FEATURE,
         key: "subtitle_mode",
+        platforms: TV_ONLY,
         label: "Subtitles turn on",
         help: "Auto shows only forced subtitles when the audio is in your language.",
         options: [
@@ -914,14 +941,15 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         defaultValue: "AUTO",
       },
       { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_show_only_preferred_languages", label: "List only these languages", defaultValue: false, advanced: true },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_strip_sdh", label: "Strip SDH", help: "Drops sound descriptions like [door slams].", defaultValue: false, advanced: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_strip_sdh", platforms: TV_ONLY, label: "Strip SDH", help: "Drops sound descriptions like [door slams].", defaultValue: false, advanced: true },
       // The TV dropped this setting (#780) and leaves it out of what it reads;
       // only the desktop app still groups its list by it (#1026).
       {
         kind: "select",
         feature: PLAYER_FEATURE,
         key: "subtitle_organization_mode",
-        label: "Group the subtitle list (desktop only)",
+        platforms: DESKTOP_ONLY,
+        label: "Group the subtitle list",
         help: "How the Fetch desktop app groups its subtitle list. The TV doesn't group it.",
         options: [
           { value: "NONE", label: "Don't group" },
@@ -942,6 +970,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "toggle",
         feature: PLAYER_FEATURE,
         key: "subtitle_use_system_caption_style",
+        platforms: TV_ONLY,
         label: "Use the TV's caption style",
         help: "Size, colours and font from the TV's caption settings when captions are on there. Position still follows the setting below.",
         defaultValue: false,
@@ -952,23 +981,25 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "number",
         feature: PLAYER_FEATURE,
         key: "subtitle_vertical_offset",
+        platforms: TV_ONLY,
         label: "Distance from the bottom",
         min: -20,
         max: 50,
         step: 1,
         defaultValue: 5,
       },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_bold", label: "Bold", defaultValue: false },
-      { kind: "color", feature: PLAYER_FEATURE, key: "subtitle_text_color", label: "Text colour", defaultValue: ARGB_WHITE },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_bold", platforms: TV_ONLY, label: "Bold", defaultValue: false },
+      { kind: "color", feature: PLAYER_FEATURE, key: "subtitle_text_color", platforms: TV_ONLY, label: "Text colour", defaultValue: ARGB_WHITE },
       {
         kind: "color",
         feature: PLAYER_FEATURE,
         key: "subtitle_background_color",
+        platforms: TV_ONLY,
         label: "Background colour",
         defaultValue: ARGB_TRANSPARENT,
       },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_outline_enabled", label: "Outline", defaultValue: true },
-      { kind: "color", feature: PLAYER_FEATURE, key: "subtitle_outline_color", label: "Outline colour", defaultValue: ARGB_BLACK, visibleWhen: { key: "subtitle_outline_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_outline_enabled", platforms: TV_ONLY, label: "Outline", defaultValue: true },
+      { kind: "color", feature: PLAYER_FEATURE, key: "subtitle_outline_color", platforms: TV_ONLY, label: "Outline colour", defaultValue: ARGB_BLACK, visibleWhen: { key: "subtitle_outline_enabled", oneOf: [true] } },
       // No "Outline width": the TV removed it (#780) and nothing else reads it (#1026).
     ],
   },
@@ -1127,6 +1158,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "toggle",
         feature: HIDDEN_TITLES_FEATURE,
         key: "hide_watched",
+        platforms: TV_ONLY,
         label: "Hide watched titles",
         help: "Leaves watched movies and finished shows out of Home rows and See all. Continue Watching, the library and lists keep them.",
         defaultValue: false,

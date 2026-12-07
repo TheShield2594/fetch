@@ -180,7 +180,7 @@ describe("the profile gate", () => {
     renderAt("/pair?code=ABCD-EFGH");
 
     expect(await screen.findByRole("heading", { name: "Sign in a TV" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Code on the TV")).toHaveValue("ABCD-EFGH");
+    expect(screen.getByLabelText("Code on the device")).toHaveValue("ABCD-EFGH");
     expect(screen.queryByText(/who's watching/i)).not.toBeInTheDocument();
   });
 

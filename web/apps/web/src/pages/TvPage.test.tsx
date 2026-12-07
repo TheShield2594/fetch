@@ -43,8 +43,8 @@ describe("TvPage", () => {
     renderAt();
 
     expect(screen.getByRole("heading", { level: 1, name: "TV" })).toBeInTheDocument();
-    expect(await screen.findByText("No TV is signed in yet")).toBeInTheDocument();
-    expect(screen.getByLabelText("Code on the TV")).toBeInTheDocument();
+    expect(await screen.findByText("No TV or computer is signed in yet")).toBeInTheDocument();
+    expect(screen.getByLabelText("Code on the device")).toBeInTheDocument();
   });
 
   it("gathers every TV setting under one destination", () => {

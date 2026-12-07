@@ -2,13 +2,14 @@ import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
-import { AlertCircle, AlertTriangle, Check, LogOut, Pencil, Tv, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, LogOut, Monitor, Pencil, Tv, X } from "lucide-react";
 import { api, ApiError, type Device } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
 import { useToast } from "../../hooks/useToast";
 import { DEVICE_POLL_MS, deviceCheckIn } from "../../hooks/usePolledDevices";
 import { CheckInStatus } from "./CheckInStatus";
 import { timeAgo } from "../../utils/timeAgo";
+import { deviceKind, deviceNoun, flavorLabel } from "../../utils/deviceKind";
 
 /**
  * What a person types: letters and digits, uppercased, with the dash put back
@@ -49,7 +50,7 @@ export function PairingCodeForm({
     if (!isCompleteCode(code)) {
       // Said, rather than a button that silently does nothing.
       const typed = code.replace("-", "").length;
-      setError(typed === 0 ? "Type the code the TV shows." : `The code has 8 characters; this has ${typed}.`);
+      setError(typed === 0 ? "Type the code the TV or computer shows." : `The code has 8 characters; this has ${typed}.`);
       return;
     }
     setSaving(true);
@@ -58,13 +59,13 @@ export function PairingCodeForm({
       const { deviceName } = await api.confirmPairing(code, name.trim() || undefined);
       setCode("");
       setName("");
-      // An answer with no name still signed a TV in: say so rather than
+      // An answer with no name still signed a device in: say so rather than
       // clearing the form in silence.
-      onPaired(deviceName?.trim() || name.trim() || "Your TV");
+      onPaired(deviceName?.trim() || name.trim() || "Your device");
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 404
-          ? "That code is wrong or has expired. Check the TV for the current one."
+          ? "That code is wrong or has expired. Check the TV or computer for the current one."
           : userMessage(err, "Couldn't confirm the code. Try again in a moment.")
       );
     } finally {
@@ -84,7 +85,7 @@ export function PairingCodeForm({
         {/* Labels that stay once typing starts: a placeholder alone was the
             only thing saying what each field was for. */}
         <label className="order-1 flex flex-col gap-1 sm:w-44 sm:flex-none">
-          <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>Code on the TV</span>
+          <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>Code on the device</span>
           <input
             type="text"
             value={code}
@@ -119,11 +120,11 @@ export function PairingCodeForm({
           // The fields' height, so the row reads as one control.
           className={`btn-primary order-5 h-9 w-full px-4 py-0 text-sm sm:w-auto sm:flex-none ${COARSE_TARGET}`}
         >
-          {saving ? <DotSpinner size={14} /> : <Check size={14} />} Sign in TV
+          {saving ? <DotSpinner size={14} /> : <Check size={14} />} Sign in device
         </button>
       </div>
       <p id="pairing-code-hint" className="order-2 text-xs" style={{ color: "var(--text-mute)" }}>
-        Eight letters and numbers, as the TV shows them. The dash fills itself in.
+        Eight letters and numbers, as the TV or computer shows them. The dash fills itself in.
       </p>
       {error && (
         <p id="pairing-code-error" role="alert" className="order-3 flex items-center gap-1.5 text-xs text-danger">
@@ -144,7 +145,7 @@ export function PairingCodeForm({
 function DeviceDetails({ device, minTvApp }: { device: Device; minTvApp?: string | undefined }) {
   const build = [
     device.appVersion ? `v${device.appVersion}` : null,
-    device.flavor ? (FLAVOR_LABELS[device.flavor] ?? device.flavor) : null,
+    device.flavor ? flavorLabel(device.flavor) : null,
   ]
     .filter((fact): fact is string => Boolean(fact))
     .join(" · ");
@@ -182,7 +183,7 @@ function DeviceDetails({ device, minTvApp }: { device: Device; minTvApp?: string
         <p className="flex items-start gap-1.5 text-danger">
           <AlertTriangle size={13} className="mt-0.5 flex-none" aria-hidden="true" />
           <span>
-            Update Fetch on this TV{minTvApp ? ` to ${minTvApp} or newer` : ""}: this server no longer syncs with its
+            Update Fetch on this {deviceNoun(device)}{minTvApp ? ` to ${minTvApp} or newer` : ""}: this server no longer syncs with its
             version.
           </span>
         </p>
@@ -202,9 +203,6 @@ const MAX_DEVICE_NAME_LENGTH = 80;
 
 /** How long a pairing is watched settling in: enough for a TV to sign in and sync, no longer. */
 const PAIR_WATCH_MS = 5 * 60 * 1000;
-
-/** How a TV's flavour is said: the app store build reads better than the id. */
-const FLAVOR_LABELS: Record<string, string> = { full: "Full", playstore: "Play Store" };
 
 /** #1044: a pairing being watched settle in, and how far it has got. */
 type DeviceWatch = { pairedName: string; knownIds: Set<string>; deadline: number; settled: boolean };
@@ -284,10 +282,12 @@ function DeviceRow({
     }
   };
 
+  // #1043: a computer running the desktop app is shown as one, not as a TV.
+  const Icon = deviceKind(device) === "computer" ? Monitor : Tv;
   return (
     <li className="rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
       <div className="flex items-center gap-3">
-        <Tv size={18} className="flex-none" style={{ color: "var(--text-mute)" }} />
+        <Icon size={18} className="flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
         {editing ? (
           <form onSubmit={rename} className="flex min-w-0 flex-1 items-center gap-1">
             <input
@@ -366,7 +366,7 @@ function DeviceRow({
           message={
             <>
               Sign out <strong>{device.name}</strong>? It stops syncing at once, and has to be paired again with a new
-              code to come back. Other TVs aren&apos;t affected.
+              code to come back. Other devices aren&apos;t affected.
             </>
           }
           confirmLabel="Sign out"
@@ -383,11 +383,16 @@ function DeviceRow({
   );
 }
 
-/** How a TV is signed in, said once for the empty state and the "another TV" box. */
-const PAIR_HOW_TO = (
+/**
+ * How a TV or a computer is signed in, said once for the empty state, the
+ * "another" box and `/tv/setup`. The two apps keep it in different menus (#1043).
+ */
+export const PAIR_HOW_TO = (
   <>
-    On the TV, open <strong>Settings → Account → Fetch website</strong>. It shows a code: type it here, or scan its QR
-    code with your phone. Each TV gets its own sign-in, so signing one out leaves the others alone.
+    On a TV, open <strong>Settings → Account → Fetch website</strong>. On a computer, open <strong>Settings › Account</strong>{" "}
+    in the Fetch desktop app and choose <strong>Pair with a Fetch website</strong>. Either shows a code: type it here
+    (on a TV you can also scan its QR code with your phone). Each device gets its own sign-in, so signing one out
+    leaves the others alone.
   </>
 );
 
@@ -414,9 +419,9 @@ export function DevicesSettings() {
       const { count } = await api.revokeAllDevices();
       setDevices([]);
       setConfirmingAll(false);
-      showToast(count === 1 ? "1 TV was signed out" : `${count} TVs were signed out`);
+      showToast(count === 1 ? "1 device was signed out" : `${count} devices were signed out`);
     } catch (err) {
-      setAllError(userMessage(err, "Could not sign out the TVs."));
+      setAllError(userMessage(err, "Could not sign out the devices."));
     } finally {
       setSigningOutAll(false);
     }
@@ -521,7 +526,7 @@ export function DevicesSettings() {
               <Tv size={24} />
             </span>
             <div className="min-w-0">
-              <p className="text-base font-semibold" style={{ color: "var(--text)" }}>No TV is signed in yet</p>
+              <p className="text-base font-semibold" style={{ color: "var(--text)" }}>No TV or computer is signed in yet</p>
               <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
                 {PAIR_HOW_TO}
               </p>
@@ -549,7 +554,7 @@ export function DevicesSettings() {
 
       {!loading && !error && devices.length > 0 && (
         <div className="space-y-2 border-t pt-4" style={{ borderColor: "var(--border)" }}>
-          <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>Sign in another TV</p>
+          <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>Sign in another TV or computer</p>
           <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>{PAIR_HOW_TO}</p>
           {pairForm}
         </div>
@@ -562,14 +567,14 @@ export function DevicesSettings() {
       {!loading && !error && devices.length > 1 && (
         confirmingAll ? (
           <ConfirmReview
-            label="Sign out all TVs?"
+            label="Sign out all devices?"
             message={
               <>
-                Sign out all {devices.length} TVs? Each one stops syncing at once and has to be paired again with a new
-                code. Browsers stay signed in.
+                Sign out all {devices.length} TVs and computers? Each one stops syncing at once and has to be paired
+                again with a new code. Browsers stay signed in.
               </>
             }
-            confirmLabel="Sign out all TVs"
+            confirmLabel="Sign out all devices"
             icon={<LogOut size={14} />}
             onConfirm={() => void signOutAll()}
             onCancel={() => setConfirmingAll(false)}
@@ -578,7 +583,7 @@ export function DevicesSettings() {
           />
         ) : (
           <button type="button" onClick={() => setConfirmingAll(true)} className="btn-secondary btn-sm">
-            <LogOut size={14} /> Sign out all TVs
+            <LogOut size={14} /> Sign out all devices
           </button>
         )
       )}

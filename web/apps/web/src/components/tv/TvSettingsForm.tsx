@@ -13,6 +13,7 @@ import {
   hexToArgb,
   isFieldDefault,
   isFieldVisible,
+  platformTag,
   readField,
   readPalette,
   readRankingRules,
@@ -77,6 +78,26 @@ const groupHeading = "text-xs font-semibold";
 const switchRow =
   "flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 cursor-pointer";
 
+/** A field's label, with "TV only" or "Desktop only" by it for a setting one app ignores (#1043). */
+function FieldLabel({ field, suffix = "" }: { field: TvSettingField; suffix?: string }) {
+  const tag = platformTag(field);
+  return (
+    <>
+      {field.label}
+      {suffix}
+      {tag && " "}
+      {tag && (
+        <span
+          className="ml-1 inline-block rounded-full border px-1.5 py-px align-middle text-[10px] font-medium leading-tight"
+          style={{ borderColor: "var(--border-strong)", color: "var(--text-mute)" }}
+        >
+          {tag}
+        </span>
+      )}
+    </>
+  );
+}
+
 function FieldHelp({ text }: { text?: string | undefined }) {
   if (!text) return null;
   return (
@@ -108,7 +129,7 @@ function FieldControl({
       return (
         <div>
           <label htmlFor={id} className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </label>
           <SelectField
             id={id}
@@ -136,7 +157,7 @@ function FieldControl({
           <label htmlFor={id} className={`${switchRow} h-full`}>
             <span className="min-w-0">
               <span className="block text-sm" style={{ color: "var(--text)" }}>
-                {field.label}
+                <FieldLabel field={field} />
               </span>
               {field.help && (
                 <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
@@ -159,8 +180,7 @@ function FieldControl({
       return (
         <div>
           <label htmlFor={id} className={labelClass} style={labelStyle}>
-            {field.label}
-            {field.unit ? ` (${field.unit})` : ""}
+            <FieldLabel field={field} suffix={field.unit ? ` (${field.unit})` : ""} />
           </label>
           <DraftNumberInput
             id={id}
@@ -184,7 +204,7 @@ function FieldControl({
       return (
         <div>
           <span className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </span>
           <div className="flex items-center gap-3">
             <input
@@ -225,7 +245,7 @@ function FieldControl({
       return (
         <fieldset className="sm:col-span-2">
           <legend className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {field.options.map((option) => (
@@ -259,7 +279,7 @@ function FieldControl({
       return (
         <div className="sm:col-span-2">
           <label htmlFor={id} className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </label>
           <input
             id={id}
@@ -280,7 +300,7 @@ function FieldControl({
       return (
         <fieldset>
           <legend className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </legend>
           <div className="flex items-center gap-3">
             {colors.map((color, index) => (

@@ -13,6 +13,7 @@ import {
   isFieldDefault,
   isFieldVisible,
   mdbListSettingLabel,
+  platformTag,
   readField,
   readHiddenTitles,
   readMdbListRatingSettings,
@@ -318,7 +319,9 @@ describe("the wider settings catalogue", () => {
   it("offers nothing the TV removed, and says which one is the desktop's alone", () => {
     const ids = TV_SETTING_FIELDS.map((f) => `${f.feature}.${f.key}`);
     expect(ids).not.toContain("player_settings.subtitle_outline_width");
-    expect(settingsField("player_settings", "subtitle_organization_mode").label).toMatch(/desktop only/i);
+    const grouping = settingsField("player_settings", "subtitle_organization_mode");
+    expect(grouping.platforms).toEqual(["desktop"]);
+    expect(platformTag(grouping)).toBe("Desktop only");
   });
 
   it("points every visibleWhen at a field of the same feature", () => {
@@ -450,6 +453,17 @@ describe("the wider settings catalogue", () => {
     expect(readPalette("#112233,#445566,#778899")).toEqual(["#112233", "#445566", "#778899"]);
     expect(readPalette("nonsense")).toEqual(["#b75aff", "#ec70a9", "#ffb37a"]);
     expect(encodePalette(["#aabbcc", "ddeeff", "#010203"])).toBe("#AABBCC,#DDEEFF,#010203");
+  });
+});
+
+describe("platform tags (#1043)", () => {
+  it("marks TV-only and desktop-only fields, and leaves the rest untagged", () => {
+    const byKey = (key: string) => TV_SETTING_FIELDS.find((f) => f.key === key)!;
+    expect(platformTag(byKey("seek_forward_seconds"))).toBe("TV only");
+    expect(platformTag(byKey("discover_location"))).toBe("Desktop only");
+    expect(platformTag(byKey("stream_auto_play_mode"))).toBeNull();
+    expect(platformTag({ platforms: ["tv", "desktop"] })).toBeNull();
+    expect(platformTag({})).toBeNull();
   });
 });
 

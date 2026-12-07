@@ -4,16 +4,6 @@ import { api, type Device } from "../api";
 /** How often a page waiting for a device to check in asks the API again. */
 export const DEVICE_POLL_MS = 5000;
 
-/**
- * What kind of device it is, from the build it last reported: the desktop app
- * reports `desktop`, the TV app its `full` or `playstore` build. Null until it
- * has reported once.
- */
-export function deviceKind(device: Pick<Device, "flavor">): "tv" | "computer" | null {
-  if (!device.flavor) return null;
-  return device.flavor === "desktop" ? "computer" : "tv";
-}
-
 export type DeviceCheckIn = "waiting" | "seen" | "synced" | "failed";
 
 /** Where a device is in its first minutes: not heard from, heard from, synced, or its sync failed. */

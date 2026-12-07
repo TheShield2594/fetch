@@ -9,6 +9,7 @@ const prismaMock = {
   seriesProgress: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
   metadata: { findMany: vi.fn(), findUnique: vi.fn() },
   watchEvent: { groupBy: vi.fn(), findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
+  profileDocument: { findUnique: vi.fn() },
   $transaction: vi.fn(),
 };
 
@@ -44,6 +45,7 @@ vi.mock("../lib/trakt-client.js", () => traktClientMock);
 const resetMocks = () => {
   vi.clearAllMocks();
   prismaMock.kV.findMany.mockResolvedValue([]);
+  prismaMock.profileDocument.findUnique.mockResolvedValue(null);
   seasonsMock.getSeasonsForImdbId.mockResolvedValue([]);
 };
 
@@ -451,5 +453,60 @@ describe("unticking an episode", () => {
     expect(prismaMock.seriesProgress.deleteMany).toHaveBeenCalled();
     // The play that came from Trakt leaves Trakt's history too.
     expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [42n, null], expect.anything());
+  });
+});
+
+describe("GET /series/progress — next up from the furthest episode", () => {
+  beforeEach(() => {
+    resetMocks();
+    // The most recent watch is an early episode: a rewatch, or an import that
+    // logged it after the finale.
+    prismaMock.seriesProgress.findMany.mockResolvedValue([
+      { seriesImdbId: "tt-buffy", lastSeason: 1, lastEpisode: 2, lastWatchedAt: new Date(), updatedAt: new Date() },
+    ]);
+    prismaMock.metadata.findMany.mockResolvedValue([
+      { imdbId: "tt-buffy", name: "Buffy", poster: null, background: null, totalSeasons: 7, totalEpisodes: 144, tmdbId: 95 },
+    ]);
+    prismaMock.watchEvent.groupBy.mockResolvedValue(
+      [
+        { season: 1, episode: 2 },
+        { season: 3, episode: 5 },
+        { season: 0, episode: 9 },
+      ].map((e) => ({ seriesImdbId: "tt-buffy", ...e, _count: { _all: 1 } }))
+    );
+    nextEpisodeMock.computeNextEpisode.mockResolvedValue({ season: 3, episode: 6 });
+  });
+
+  const tvSettings = (value: boolean) =>
+    prismaMock.profileDocument.findUnique.mockResolvedValue({
+      document: { features: { layout_settings: { next_up_from_furthest_episode: { type: "boolean", value } } } },
+      version: 1,
+      updatedAt: new Date(),
+    });
+
+  it("continues after the furthest regular episode by default, ignoring specials", async () => {
+    const app = await buildApp();
+    const response = await app.inject({ method: "GET", url: "/series/progress" });
+
+    expect(nextEpisodeMock.computeNextEpisode).toHaveBeenCalledWith("tt-buffy", 95, 3, 5, []);
+    expect(response.json().progress[0]).toMatchObject({ lastSeason: 3, lastEpisode: 5 });
+  });
+
+  it("drops a finished show whose most recent watch was an early episode", async () => {
+    nextEpisodeMock.computeNextEpisode.mockResolvedValue(null);
+
+    const app = await buildApp();
+    const response = await app.inject({ method: "GET", url: "/series/progress" });
+
+    expect(response.json().progress).toEqual([]);
+  });
+
+  it("follows the most recent episode when the profile turned the setting off", async () => {
+    tvSettings(false);
+
+    const app = await buildApp();
+    await app.inject({ method: "GET", url: "/series/progress" });
+
+    expect(nextEpisodeMock.computeNextEpisode).toHaveBeenCalledWith("tt-buffy", 95, 1, 2, []);
   });
 });

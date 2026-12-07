@@ -2,7 +2,12 @@ import { MetadataType, WatchEventType } from "@prisma/client";
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
-import { MAX_PLAYBACK_SECONDS, resolvePlaybackTarget, savePlaybackProgress } from "../lib/playback.js";
+import {
+  MAX_PLAYBACK_SECONDS,
+  resolvePlaybackTarget,
+  savePlaybackProgress,
+  withoutOvertakenPlayback,
+} from "../lib/playback.js";
 import { MAX_EPISODE, MAX_SEASON } from "../lib/import-validation.js";
 import { MAX_IMDB_ID_LENGTH, MAX_TITLE_LENGTH, MAX_URL_LENGTH, NON_BLANK, nullable } from "../lib/request-schema.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
@@ -96,11 +101,18 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
     // Truncated because Prisma rejects a fractional `take`, which made `?limit=1.5` a 500.
     const limit = Math.min(Math.max(Math.trunc(Number(request.query.limit)) || 50, 1), 200);
 
-    const rows = await prisma.playbackProgress.findMany({
+    const query = {
       where: { profileId: request.profileId!, ...(type ? { type } : {}) },
-      orderBy: { pausedAt: "desc" },
+      orderBy: { pausedAt: "desc" as const },
       take: limit,
-    });
+    };
+    const fetched = await prisma.playbackProgress.findMany(query);
+    // Resume points for something watched since (e.g. finished on Trakt) are
+    // dropped and cleared; a second read refills the page they left.
+    let rows = await withoutOvertakenPlayback(request.profileId!, fetched, request.log);
+    if (rows.length < fetched.length && fetched.length === limit) {
+      rows = await withoutOvertakenPlayback(request.profileId!, await prisma.playbackProgress.findMany(query), request.log);
+    }
     if (rows.length === 0) return { playback: [] };
 
     // Episodes are stored against the series, so one lookup covers both.
@@ -152,7 +164,9 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
       const row = await prisma.playbackProgress.findUnique({
         where: { profileId_key: { profileId: request.profileId!, key: target.key } },
       });
-      return { playback: row ? toPlaybackData(row) : null };
+      if (!row) return { playback: null };
+      const [kept] = await withoutOvertakenPlayback(request.profileId!, [row], request.log);
+      return { playback: kept ? toPlaybackData(kept) : null };
     }
   );
 

@@ -12,6 +12,7 @@ import { droppedSeriesKey, getDroppedSeriesIds } from "../lib/dropped-shows.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
 import { removeWatchedFromWatchlist } from "../lib/watchlist-watched.js";
 import { removeTraktHistory } from "../lib/trakt-client.js";
+import { getProfileDocument } from "../lib/profile-document.js";
 
 const DROPPED_KEY = droppedSeriesKey;
 
@@ -31,6 +32,26 @@ function readWatchTime(body: unknown): { watchedAt: Date; dateUnknown: boolean }
   if (Number.isNaN(watchedAt.getTime())) return { error: "watchedAt must be a valid ISO 8601 date" };
   return { watchedAt, dateUnknown: b.dateUnknown === true };
 }
+
+/**
+ * The TV's "Next up from the furthest episode" (synced in the profile's TV
+ * settings, on by default): Up Next continues after the furthest episode
+ * watched rather than the most recent one, so rewatching an early episode of a
+ * finished show — or a history import logging one later — doesn't put the
+ * show back on Up Next.
+ */
+export const nextUpFromFurthestEpisode = (settings: unknown): boolean => {
+  const features = (settings as { features?: Record<string, Record<string, { value?: unknown }>> } | null)?.features;
+  // Home reads it from the layout settings; older TVs kept it with Trakt's.
+  const value =
+    features?.layout_settings?.next_up_from_furthest_episode?.value ??
+    features?.trakt_settings?.next_up_from_furthest_episode?.value;
+  return typeof value === "boolean" ? value : true;
+};
+
+/** Whether (season, episode) a comes after b; specials (season 0) never count. */
+const isLaterEpisode = (a: { season: number; episode: number }, b: { season: number; episode: number }) =>
+  a.season > b.season || (a.season === b.season && a.episode > b.episode);
 
 const seriesRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
@@ -73,7 +94,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     if (progressRows.length === 0) return { progress: [] };
 
     const imdbIds = progressRows.map((p) => p.seriesImdbId);
-    const [metadata, episodeCounts] = await Promise.all([
+    const [metadata, episodeCounts, tvSettings] = await Promise.all([
       prisma.metadata.findMany({
         where: { imdbId: { in: imdbIds }, type: "series" },
         select: { imdbId: true, name: true, poster: true, background: true, totalSeasons: true, totalEpisodes: true, tmdbId: true },
@@ -83,7 +104,9 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         where: { profileId, seriesImdbId: { in: imdbIds }, type: "episode" },
         _count: { _all: true },
       }),
+      getProfileDocument(profileId, "tv-settings").catch(() => null),
     ]);
+    const fromFurthest = nextUpFromFurthestEpisode(tvSettings?.document ?? null);
 
     const metaByImdbId = new Map(metadata.map((m) => [m.imdbId, m]));
     const watchedBySeriesId = new Map<string, number>();
@@ -91,7 +114,14 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     // the season the viewer is in, not the whole series.
     const watchedBySeason = new Map<string, number>();
     const seasonKey = (imdbId: string, season: number) => `${imdbId}:${season}`;
+    // Each series' furthest regular episode watched, for "next up from the furthest".
+    const furthestBySeriesId = new Map<string, { season: number; episode: number }>();
     for (const row of episodeCounts) {
+      if (row.season != null && row.season > 0 && row.episode != null) {
+        const candidate = { season: row.season, episode: row.episode };
+        const seen = furthestBySeriesId.get(row.seriesImdbId!);
+        if (!seen || isLaterEpisode(candidate, seen)) furthestBySeriesId.set(row.seriesImdbId!, candidate);
+      }
       watchedBySeriesId.set(
         row.seriesImdbId!,
         (watchedBySeriesId.get(row.seriesImdbId!) ?? 0) + 1
@@ -167,22 +197,29 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         // the progress bar's season total. When TMDB has nothing to say the
         // total stays null and the client falls back to series-wide numbers.
         const seasons = await getSeasonsForImdbId(row.seriesImdbId, meta?.tmdbId ?? null);
+        // Where Up Next continues from: the furthest episode watched, unless the
+        // profile follows the most recent one (and that one is the furthest anyway).
+        const furthest = furthestBySeriesId.get(row.seriesImdbId);
+        const anchor =
+          fromFurthest && furthest && isLaterEpisode(furthest, { season: row.lastSeason, episode: row.lastEpisode })
+            ? furthest
+            : { season: row.lastSeason, episode: row.lastEpisode };
         const next = await computeNextEpisode(
           row.seriesImdbId,
           meta?.tmdbId ?? null,
-          row.lastSeason,
-          row.lastEpisode,
+          anchor.season,
+          anchor.episode,
           seasons
         );
         // Series is fully watched (no further season exists) — drop from Continue Watching.
         if (!next) return null;
         const seasonTotalEpisodes =
-          seasons.find((s) => s.seasonNumber === row.lastSeason)?.episodeCount ?? null;
+          seasons.find((s) => s.seasonNumber === anchor.season)?.episodeCount ?? null;
         return {
           imdbId: row.seriesImdbId,
           seriesImdbId: row.seriesImdbId,
-          lastSeason: row.lastSeason,
-          lastEpisode: row.lastEpisode,
+          lastSeason: anchor.season,
+          lastEpisode: anchor.episode,
           nextSeason: next.season,
           nextEpisode: next.episode,
           lastWatchedAt: row.lastWatchedAt,
@@ -194,7 +231,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
           totalEpisodes: meta?.totalEpisodes ?? null,
           watchedEpisodes,
           seasonTotalEpisodes,
-          seasonWatchedEpisodes: watchedBySeason.get(seasonKey(row.seriesImdbId, row.lastSeason)) ?? 0,
+          seasonWatchedEpisodes: watchedBySeason.get(seasonKey(row.seriesImdbId, anchor.season)) ?? 0,
         };
       })
     );

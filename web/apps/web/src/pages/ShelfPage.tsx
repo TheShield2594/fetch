@@ -644,6 +644,8 @@ export function ShelfPage() {
   // to get past twelve.
   useRovingRow(windowed.gridRef, rest.length > 0);
   const visibleRest = rest.slice(windowed.start, windowed.end);
+  // Whether the Library grid has had its first paint, and its cascade (#1092).
+  const [libraryDrawn, setLibraryDrawn] = useState(false);
 
   /* ── Actions ── */
 
@@ -1328,7 +1330,15 @@ export function ShelfPage() {
                  what turns the grid into a *library* — you see a shelf of them
                  at once instead of a stack you scroll through a pair at a
                  time. */
-              <PosterGrid density="library" gridRef={windowed.gridRef} style={windowed.style}>
+              <PosterGrid
+                density="library"
+                gridRef={windowed.gridRef}
+                style={windowed.style}
+                // The first time the grid is drawn this visit, only: a grid
+                // emptied by a filter and filled again just appears.
+                stagger={!libraryDrawn}
+                onStaggerEnd={() => setLibraryDrawn(true)}
+              >
                 {visibleRest.map((entry, index) => (
                   <ShelfCell
                     key={entry.key}

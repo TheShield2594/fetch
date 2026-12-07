@@ -1,6 +1,6 @@
 import { userMessage } from "../../utils/userMessage";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Tv } from "lucide-react";
+import { ChevronDown, ChevronRight, Tv } from "lucide-react";
 import {
   api,
   type EpisodeInfo,
@@ -86,10 +86,73 @@ function playCountsOf(episodes: WatchedEpisode[]): Record<string, number> {
 
 const totalPlays = (removed: RemovedEpisodePlay[]) => removed.reduce((sum, e) => sum + e.plays, 0);
 
+/** Whether an episode's air date has come. One with none is not counted as aired. */
+function hasAired(ep: EpisodeInfo, now: number): boolean {
+  const day = ep.airDate ? localDateFromIsoDate(ep.airDate.slice(0, 10)) : null;
+  return !!day && day.getTime() <= now;
+}
+
+/**
+ * Whether every episode of a season that has aired is watched.
+ *
+ * From the season's episode list when it is loaded, which knows what has
+ * aired — a season still airing is complete when you are caught up. Without
+ * it, from TMDB's episode count, which can only say so once all are watched.
+ */
+function seasonComplete(
+  season: SeasonInfo,
+  watched: ReadonlySet<string>,
+  episodes: EpisodeInfo[] | undefined,
+  now: number
+): boolean {
+  const isWatched = (n: number) => watched.has(episodeKey(season.seasonNumber, n));
+  if (episodes && episodes.length > 0) {
+    const counted = episodes.filter((ep) => isWatched(ep.episodeNumber) || hasAired(ep, now));
+    return counted.length > 0 && counted.every((ep) => isWatched(ep.episodeNumber));
+  }
+  if (season.episodeCount <= 0) return false;
+  let count = 0;
+  for (let n = 1; n <= season.episodeCount; n++) if (isWatched(n)) count++;
+  return count >= season.episodeCount;
+}
+
+/** Whether a season has begun airing, so finishing the show waits on it. */
+function seasonAired(season: SeasonInfo, episodes: EpisodeInfo[] | undefined, now: number): boolean {
+  if (episodes && episodes.length > 0) return episodes.some((ep) => hasAired(ep, now));
+  return season.airYear != null && season.airYear <= new Date(now).getFullYear();
+}
+
+/**
+ * What a mark just finished, if anything: "Season 2 complete", or the whole
+ * show when every season that has aired is now watched (#1092). Only a season
+ * the mark moved from unfinished to finished counts, so nothing is said on
+ * load, or for a mark inside a season already complete.
+ */
+function markMilestone(
+  seasons: SeasonInfo[],
+  episodesBySeason: Record<number, EpisodeInfo[]>,
+  before: ReadonlySet<string>,
+  after: ReadonlySet<string>,
+  seasonNumber: number,
+  showName: string | undefined,
+  now = Date.now()
+): string | null {
+  const season = seasons.find((s) => s.seasonNumber === seasonNumber);
+  if (!season) return null;
+  const episodes = episodesBySeason[seasonNumber];
+  if (seasonComplete(season, before, episodes, now) || !seasonComplete(season, after, episodes, now)) return null;
+  const finishedShow = seasons
+    .filter((s) => s.seasonNumber === seasonNumber || seasonAired(s, episodesBySeason[s.seasonNumber], now))
+    .every((s) => seasonComplete(s, after, episodesBySeason[s.seasonNumber], now));
+  return finishedShow && showName ? `You've finished ${showName}` : `Season ${seasonNumber} complete`;
+}
+
 export function SeasonsSection({
-  imdbId, seasons, loading, onError, onToast, onWatched,
+  imdbId, showName, seasons, loading, onError, onToast, onWatched,
 }: {
   imdbId: string;
+  /** For the toast when the last episode is marked: "You've finished <show>". */
+  showName?: string | undefined;
   seasons: SeasonInfo[];
   loading: boolean;
   onError?: (message: string) => void;
@@ -131,6 +194,18 @@ export function SeasonsSection({
   // episodes, which is what a swallowed error used to read as (#1120).
   const [episodesFailed, setEpisodesFailed] = useState<Record<number, boolean>>({});
   const [pendingEpisode, setPendingEpisode] = useState<Record<string, boolean>>({});
+  // Episodes ticked here, this visit: their check draws itself in. One that
+  // arrived ticked (or was untouched) just has it.
+  const [justMarked, setJustMarked] = useState<ReadonlySet<string>>(EMPTY_WATCHED);
+  const markDrawn = (keys: string[], drawn: boolean) =>
+    setJustMarked((prev) => {
+      const next = new Set(prev);
+      for (const key of keys) {
+        if (drawn) next.add(key);
+        else next.delete(key);
+      }
+      return next;
+    });
   const [pendingSeason, setPendingSeason] = useState<Record<number, boolean>>({});
   // A season is rated on its own terms — "season 4 was the weak one" is not the
   // same judgement as a score for the whole show, which is why both are kept.
@@ -193,6 +268,7 @@ export function SeasonsSection({
     setSeasonRatings({});
     setEpisodeRatings({});
     setOpenSynopsis({});
+    setJustMarked(EMPTY_WATCHED);
     api.getWatchedEpisodes(imdbId)
       .then((res) => {
         if (cancelled) return;
@@ -397,6 +473,8 @@ export function SeasonsSection({
       if (imdbIdRef.current === requestImdbId) {
         setWatched((prev) => { const next = new Set(prev ?? []); next.delete(k); return next; });
         setPlayCounts((prev) => { const next = { ...prev }; delete next[k]; return next; });
+        // Off at once: only a tick going on is drawn.
+        markDrawn([k], false);
         onWatched?.();
       }
       const removed = res?.removed ?? [];
@@ -489,9 +567,19 @@ export function SeasonsSection({
         dateUnknown: when.dateUnknown,
       });
       if (imdbIdRef.current !== requestImdbId) return;
+      const milestone = markMilestone(
+        seasons,
+        episodesBySeason,
+        watchedSet,
+        new Set(watchedSet).add(k),
+        seasonNumber,
+        showName
+      );
       setWatched((prev) => new Set(prev ?? []).add(k));
       setPlayCounts((prev) => ({ ...prev, [k]: (prev[k] ?? 0) + 1 }));
+      markDrawn([k], true);
       onWatched?.();
+      if (milestone) onToast?.(milestone, "success");
     } catch (err) {
       // Held by the service worker until the connection is back. Ticking it is
       // what the user just asked for and what will be true; the toast is the
@@ -500,6 +588,7 @@ export function SeasonsSection({
       if (imdbIdRef.current !== requestImdbId) return;
       setWatched((prev) => new Set(prev ?? []).add(k));
       setPlayCounts((prev) => ({ ...prev, [k]: (prev[k] ?? 0) + 1 }));
+      markDrawn([k], true);
       onToast?.(err.message, "info");
     } finally {
       setPendingEpisode((p) => ({ ...p, [k]: false }));
@@ -612,11 +701,26 @@ export function SeasonsSection({
         byEpisode
       );
       if (imdbIdRef.current !== requestImdbId) return;
+      const seasonKeys = episodeNumbers.map((n) => episodeKey(season.seasonNumber, n));
+      // Assumed (#1092): finishing a season this way is as much a milestone
+      // as ticking its last episode, and says so instead of the count.
+      const milestone =
+        res.marked > 0
+          ? markMilestone(
+              seasons,
+              { ...episodesBySeason, [season.seasonNumber]: episodes },
+              watchedSet,
+              new Set([...watchedSet, ...seasonKeys]),
+              season.seasonNumber,
+              showName
+            )
+          : null;
       setWatched((prev) => {
         const next = new Set(prev ?? []);
-        for (const n of episodeNumbers) next.add(episodeKey(season.seasonNumber, n));
+        for (const key of seasonKeys) next.add(key);
         return next;
       });
+      markDrawn(seasonKeys.filter((key) => !watchedSet.has(key)), true);
       // The server skips episodes already watched, so only the new ones gain a play.
       setPlayCounts((prev) => {
         const next = { ...prev };
@@ -625,7 +729,8 @@ export function SeasonsSection({
       });
       onWatched?.();
       onToast?.(
-        res.marked > 0 ? `Marked ${res.marked} episode${res.marked === 1 ? "" : "s"} watched` : "Season already watched",
+        milestone ??
+          (res.marked > 0 ? `Marked ${res.marked} episode${res.marked === 1 ? "" : "s"} watched` : "Season already watched"),
         "success"
       );
     } catch (err) {
@@ -891,7 +996,26 @@ export function SeasonsSection({
                               aria-pressed={isWatched}
                               aria-label={`${isWatched ? "Unmark" : "Mark"} ${ep.name} watched`}
                             >
-                              {isWatched && <Check className="h-3 w-3 text-accent-on" strokeWidth={3} />}
+                              {/* Drawn in, stroke by stroke, when ticked here;
+                                  gone at once when unticked. */}
+                              {isWatched && (
+                                <svg
+                                  aria-hidden="true"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth={3}
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  className="h-3 w-3 text-accent-on"
+                                >
+                                  <path
+                                    d="M4 12l5 5L20 6"
+                                    pathLength={1}
+                                    className={justMarked.has(k) ? "check-draw" : undefined}
+                                  />
+                                </svg>
+                              )}
                             </button>
                           </div>
 

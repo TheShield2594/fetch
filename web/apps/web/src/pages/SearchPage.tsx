@@ -797,7 +797,7 @@ export function SearchPage() {
                   Sorted within the results loaded so far.
                 </p>
               )}
-              <PosterGrid density="results" className="content-in">{shown.map(renderCard)}</PosterGrid>
+              <PosterGrid density="results" stagger>{shown.map(renderCard)}</PosterGrid>
               {hasMore && (
                 <div className="flex justify-center pt-2">
                   <button

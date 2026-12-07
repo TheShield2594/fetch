@@ -1974,6 +1974,8 @@ body {
     transition-duration: 0.001ms !important;
     /* The rail's labels wait a beat before fading in (#1094); instant means no wait either. */
     transition-delay: 0s !important;
+    /* Nor does a staggered grid hold its last cards back (#1092). */
+    animation-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 
@@ -2372,4 +2374,46 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
 }
 [data-reorder-dragging] {
   opacity: 0.6;
+}
+
+/*
+ * A grid cascading in on its first paint (#1092): each card fades as
+ * `content-in` does, 30ms after the one before, capped at the thirteenth so a
+ * long grid is all in within ~400ms. `backwards` keeps a card hidden through
+ * its delay rather than showing, vanishing and fading in. `PosterGrid` puts
+ * the class on for its first paint only, so a later re-render, a filter or a
+ * windowed row arriving doesn't replay it.
+ *
+ * The index comes from the card's place rather than a prop on each child: a
+ * grid's children are whatever cards the page draws, with no style of their
+ * own to carry it.
+ */
+.stagger-in > * {
+  animation: content-in var(--duration-base) ease-out backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 30ms);
+}
+.stagger-in > :nth-child(2) { --i: 1; }
+.stagger-in > :nth-child(3) { --i: 2; }
+.stagger-in > :nth-child(4) { --i: 3; }
+.stagger-in > :nth-child(5) { --i: 4; }
+.stagger-in > :nth-child(6) { --i: 5; }
+.stagger-in > :nth-child(7) { --i: 6; }
+.stagger-in > :nth-child(8) { --i: 7; }
+.stagger-in > :nth-child(9) { --i: 8; }
+.stagger-in > :nth-child(10) { --i: 9; }
+.stagger-in > :nth-child(11) { --i: 10; }
+.stagger-in > :nth-child(12) { --i: 11; }
+.stagger-in > :nth-child(n + 13) { --i: 12; }
+
+/*
+ * An episode's tick drawing itself in when it is marked (#1092): the path is
+ * given `pathLength="1"`, so one dash the length of the whole stroke, offset
+ * by all of it, then by none.
+ */
+@keyframes check-draw {
+  from { stroke-dashoffset: 1; }
+}
+.check-draw {
+  stroke-dasharray: 1;
+  animation: check-draw var(--duration-base) var(--ease-emphasized);
 }

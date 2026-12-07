@@ -795,6 +795,7 @@ export function DetailPanel({
               <div className="order-2 empty:hidden">
                 <SeasonsSection
                   imdbId={item.imdbId}
+                  showName={item.name}
                   seasons={seasons}
                   loading={sectionsLoading}
                   onError={(msg) => onShowToast(msg, "error")}

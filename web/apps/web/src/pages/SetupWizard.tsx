@@ -38,6 +38,9 @@ const SETUP_GUIDE_URL = "https://github.com/TheShield2594/fetch/blob/main/web/RE
 /** Where a free TMDB API key comes from. The settings page's intro links here too. */
 const TMDB_API_KEY_URL = "https://www.themoviedb.org/settings/api";
 
+/** Where the TV app is installed from: the repo's supported-devices and install section. */
+const TV_APP_INSTALL_URL = "https://github.com/TheShield2594/fetch#supported-devices-and-installing";
+
 type Step = "account" | "profile" | "tmdb" | "history" | "tv" | "done";
 
 /**
@@ -46,6 +49,12 @@ type Step = "account" | "profile" | "tmdb" | "history" | "tv" | "done";
  * by invite ends at the profile the invite made (#1141).
  */
 export const WIZARD_STEPS: Step[] = ["account", "profile", "tmdb", "history", "tv", "done"];
+
+/**
+ * What the progress count is of: the steps of work, not the closing "You're
+ * all set" card. `previousStep` still runs off the full list.
+ */
+export const PROGRESS_STEPS: Step[] = WIZARD_STEPS.filter((step) => step !== "done");
 
 /** The step to return to from `step`, or null if it is the entry point. */
 export function previousStep(step: Step): Step | null {
@@ -77,9 +86,12 @@ function WizardShell({
   onFinishLater?: (() => void) | undefined;
   children: React.ReactNode;
 }) {
-  const index = WIZARD_STEPS.indexOf(step);
+  const index = PROGRESS_STEPS.indexOf(step);
+  // "You're all set" closes the wizard; it is not a step of work, so it gets no
+  // count and no bar.
+  const counted = index >= 0;
   const position = index + 1;
-  const total = WIZARD_STEPS.length;
+  const total = PROGRESS_STEPS.length;
   const label = `Step ${position} of ${total}`;
 
   return (
@@ -90,7 +102,7 @@ function WizardShell({
         {/* The bars alone say nothing to a screen reader and give no sense of
             how much is left to anyone else, so the count carries the meaning
             and the bars are decoration on top of it. */}
-        {showProgress && (
+        {showProgress && counted && (
         <div className="space-y-2">
           <div
             className="flex items-center justify-center gap-2"
@@ -101,7 +113,7 @@ function WizardShell({
             aria-valuenow={position}
             aria-valuetext={label}
           >
-            {WIZARD_STEPS.map((s, i) => (
+            {PROGRESS_STEPS.map((s, i) => (
               <span
                 key={s}
                 className={`h-1.5 w-8 rounded-full transition-colors ${i <= index ? "bg-accent-500" : ""}`}
@@ -1046,6 +1058,27 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
         </div>
       )}
 
+      {/* #1139: file and Stremio imports live under Settings → Data, and the
+          addon under Settings → Addon; none of them was offered here. They open
+          in a new tab so the wizard keeps its place. */}
+      <div className="rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+        <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>Or import</p>
+        <p className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+          <a href="/settings?section=data" target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
+            Import a file (Letterboxd, IMDb, Simkl export, Fetch backup)
+          </a>{" "}
+          or{" "}
+          <a href="/settings?section=data" target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
+            Import from your Stremio account
+          </a>
+          . The{" "}
+          <a href="/settings?section=addon" target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
+            Stremio addon
+          </a>{" "}
+          adds history as you watch.
+        </p>
+      </div>
+
       <button type="button" onClick={onContinue} className="btn-primary btn-lg w-full">
         Continue <ArrowRight size={16} />
       </button>
@@ -1094,6 +1127,16 @@ function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onB
           />
         </div>
       </div>
+
+      {/* #1139: the step assumed a TV that already had Fetch on it and never
+          said where the app comes from. */}
+      <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        Don&apos;t have Fetch on your TV yet?{" "}
+        <a href={TV_APP_INSTALL_URL} target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
+          Get the TV app
+        </a>
+        .
+      </p>
 
       <button type="button" onClick={onContinue} className={`${paired.length > 0 ? "btn-primary" : "btn-secondary"} btn-lg w-full`}>
         {paired.length > 0 ? <>Continue <ArrowRight size={16} /></> : "Skip, I'll do it later"}

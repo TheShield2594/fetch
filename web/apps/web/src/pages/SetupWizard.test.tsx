@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SetupWizard, TV_SETUP_AFTER_WIZARD, WIZARD_STEPS, previousStep } from "./SetupWizard";
+import { SetupWizard, TV_SETUP_AFTER_WIZARD, WIZARD_STEPS, PROGRESS_STEPS, previousStep } from "./SetupWizard";
 import { ApiError } from "../api/client";
 import { readSetupProgress, shouldResumeSetup } from "../utils/setupProgress";
 
@@ -179,12 +179,87 @@ describe("SetupWizard, first run", () => {
 
     const progress = await screen.findByRole("progressbar", { name: /setup progress/i });
     expect(progress).toHaveAttribute("aria-valuenow", "1");
-    expect(progress).toHaveAttribute("aria-valuemax", String(WIZARD_STEPS.length));
+    expect(progress).toHaveAttribute("aria-valuemax", String(PROGRESS_STEPS.length));
+    // #1139: the count is of the work, not of the closing "You're all set" card.
+    expect(PROGRESS_STEPS).toHaveLength(5);
+    expect(screen.getByText("Step 1 of 5")).toBeInTheDocument();
 
     await createAdmin(user);
 
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
-    expect(screen.getByText(`Step 2 of ${WIZARD_STEPS.length}`)).toBeInTheDocument();
+    expect(screen.getByText(`Step 2 of ${PROGRESS_STEPS.length}`)).toBeInTheDocument();
+  });
+
+  // #1139: the wizard ends on a summary, not on a sixth step of work.
+  it("drops the progress bar on \"You're all set\"", async () => {
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+    await nameProfile(user);
+
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: /have a fetch tv/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /skip/i }));
+    expect(await screen.findByText(/you're all set/i)).toBeInTheDocument();
+
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByText(/step \d+ of \d+/i)).not.toBeInTheDocument();
+  });
+
+  // #1139: Settings → Data could import a history all along; the step never
+  // said so, and its links open in a new tab so the wizard keeps its place.
+  it("offers file and Stremio imports on the history step", async () => {
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+    await nameProfile(user);
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+
+    const file = screen.getByRole("link", { name: "Import a file (Letterboxd, IMDb, Simkl export, Fetch backup)" });
+    expect(file).toHaveAttribute("href", "/settings?section=data");
+    expect(file).toHaveAttribute("target", "_blank");
+    const stremio = screen.getByRole("link", { name: "Import from your Stremio account" });
+    expect(stremio).toHaveAttribute("href", "/settings?section=data");
+    expect(stremio).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Stremio addon" })).toHaveAttribute("href", "/settings?section=addon");
+  });
+
+  it("still offers the imports when no live source is set up", async () => {
+    getTraktStatus.mockResolvedValue({ connected: false, configured: false, expiresAt: null, redirectUri: "" });
+    getSimklStatus.mockResolvedValue({ configured: false, connected: false, lastSyncedAt: null } as never);
+    getMdbListStatus.mockResolvedValue({ configured: false, connected: false, lastSyncedAt: null } as never);
+    getMediaServers.mockResolvedValue({ providers: [], servers: [], plexLink: null } as never);
+
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+    await nameProfile(user);
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+
+    expect(await screen.findByText(/isn't set up for any history sources yet/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Import a file (Letterboxd, IMDb, Simkl export, Fetch backup)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Import from your Stremio account" })).toBeInTheDocument();
+  });
+
+  // #1139: the pairing instructions assumed the app was already on the TV.
+  it("links to the TV app install instructions on the TV step", async () => {
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+    await nameProfile(user);
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: /have a fetch tv/i })).toBeInTheDocument();
+
+    expect(screen.getByText(/don't have fetch on your tv yet\?/i)).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Get the TV app" });
+    expect(link).toHaveAttribute("href", "https://github.com/TheShield2594/fetch#supported-devices-and-installing");
+    expect(link).toHaveAttribute("target", "_blank");
   });
 
   it("refuses passwords that don't match without asking the server", async () => {

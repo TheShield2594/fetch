@@ -95,7 +95,7 @@ export function DiscardChangesDialog({
   useEscapeKey(onKeep);
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-blocking flex items-center justify-center p-4">
       {/* Out of the tab order: Escape and Keep editing are the ways back for a keyboard. */}
       <button
         type="button"

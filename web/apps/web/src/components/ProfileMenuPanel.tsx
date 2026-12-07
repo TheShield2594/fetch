@@ -189,7 +189,7 @@ export function ProfileMenuPanel({
       aria-describedby={hintId}
       onKeyDown={onMenuKeyDown}
       onAnimationEnd={onExitAnimationEnd}
-      className={`overlay-dialog ${exiting ? "overlay-exit" : ""} fixed z-[60] w-[17rem] max-w-[calc(100vw-1rem)] rounded-2xl p-1.5 shadow-e2`}
+      className={`overlay-dialog ${exiting ? "overlay-exit" : ""} fixed z-overlay-nested w-[17rem] max-w-[calc(100vw-1rem)] rounded-2xl p-1.5 shadow-e2`}
       style={{
         ...position,
         background: "var(--bg-1)",

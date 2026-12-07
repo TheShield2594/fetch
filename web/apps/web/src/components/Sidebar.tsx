@@ -46,8 +46,13 @@ export const SIDEBAR_MANAGE_ITEMS = [
   { to: "/settings", label: "Settings", icon: Settings, end: false },
 ] as const;
 
-/** The width from which the rail opens pinned unless someone has said otherwise. */
-const PIN_BY_DEFAULT_QUERY = "(min-width: 1024px)";
+/**
+ * Where the rail opens pinned unless someone has said otherwise: from `lg` up,
+ * and from `md` up on a touch screen (#1076). A collapsed rail names its icons
+ * only in hover tooltips, which a finger never raises, so a tablet got a column
+ * of unlabelled icons.
+ */
+const PIN_BY_DEFAULT_QUERY = "(min-width: 1024px), (min-width: 768px) and (pointer: coarse)";
 
 /**
  * Whether the rail starts pinned: what the person last chose, or — if they have
@@ -91,10 +96,12 @@ const safeSet = (key: string, value: string) => {
  * Every row in the rail is the same box — 30px tall, 7px radius, 13px label,
  * a 17px leading glyph — whether it is a route, a list or a source. Written
  * once here because a source list that draws its three kinds of row at three
- * slightly different heights stops reading as one column.
+ * slightly different heights stops reading as one column. Under a finger the
+ * rows are 44px (`.rail-row` in index.css, #1076); the footer's pin and
+ * profile rows take the same class.
  */
 const RAIL_ROW =
-  "group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
+  "rail-row group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
 
 /** The label over a group. Sentence case, and it fades out with the labels it heads. */
 function RailSectionLabel({ children, expanded }: { children: string; expanded: boolean }) {
@@ -157,6 +164,11 @@ export function Sidebar({
   const pinnedAtMountRef = useRef(pinned);
   // Matches the `hidden sm:flex` this component styles itself with.
   const railVisible = useMediaQuery("(min-width: 640px)");
+  // A finger can't point at anything, so the tip doesn't ask it to (#1076).
+  const touch = useMediaQuery("(pointer: coarse)");
+  const hintText = touch
+    ? "Tap the pin to keep the labels open."
+    : "Point at an icon for its name, or pin the sidebar open to keep the labels.";
   const expanded = pinned || focused;
 
   /*
@@ -274,7 +286,10 @@ export function Sidebar({
     // `isKids` as well: a kids profile's rail has no Settings row, and the
     // profile lands after the rail has measured, so the marker would otherwise
     // stay where that row was.
-  }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids]);
+    //
+    // `touch` because the rows are 44px under a coarse pointer and 30px under
+    // a fine one (#1076): a pointer change moves every row.
+  }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids, touch]);
 
   useEffect(() => {
     // #1064: a read that cannot happen at all counts as seen — the alternative
@@ -359,7 +374,7 @@ export function Sidebar({
       // Named because the Lists page has a complementary landmark of its own,
       // and two unnamed ones are indistinguishable in a landmark list.
       aria-label="Sidebar"
-      className="fixed inset-y-0 left-0 z-40 hidden sm:flex"
+      className="fixed inset-y-0 left-0 z-rail hidden sm:flex"
       onFocus={handleFocus}
       onBlur={handleBlur}
     >
@@ -581,7 +596,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={togglePin}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            className="rail-row flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
             style={{ color: "var(--text-dim)" }}
             aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
             title={expanded ? undefined : pinned ? "Unpin sidebar" : "Pin sidebar open"}
@@ -612,7 +627,7 @@ export function Sidebar({
           outside it, the button is still the very next tab stop. */}
       <div role="status" className="sr-only">
         {showHint
-          ? "Quick tip: Point at an icon for its name, or pin the sidebar open to keep the labels."
+          ? `Quick tip: ${hintText}`
           : null}
       </div>
       {showHint && (
@@ -630,7 +645,7 @@ export function Sidebar({
         >
           <p className="font-semibold" style={{ color: "var(--text)" }}>Quick tip</p>
           <p className="mt-1 leading-snug" style={{ color: "var(--text-dim)" }}>
-            Point at an icon for its name, or pin the sidebar open to keep the labels.
+            {hintText}
           </p>
           <button
             type="button"

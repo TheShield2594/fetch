@@ -22,6 +22,11 @@ type CacheKeyPlugin = {
 
 const registeredRoutes: RegisteredRoute[] = [];
 const messageListeners: ((event: { data?: unknown; waitUntil: (p: Promise<unknown>) => void }) => void)[] = [];
+type NotificationClickEvent = {
+  notification: { data?: { url?: string }; close: () => void };
+  waitUntil: (p: Promise<unknown>) => void;
+};
+const notificationClickListeners: ((event: NotificationClickEvent) => void)[] = [];
 
 class StrategyStub {
   constructor(public readonly options: { cacheName?: string; plugins?: unknown[] } = {}) {}
@@ -106,6 +111,7 @@ const stubCacheStorage = () => {
 const loadWorker = async (configApiBase: string | null) => {
   registeredRoutes.length = 0;
   messageListeners.length = 0;
+  notificationClickListeners.length = 0;
   QueueStub.instances.length = 0;
   notifiedClients.length = 0;
   stubCacheStorage();
@@ -122,6 +128,7 @@ const loadWorker = async (configApiBase: string | null) => {
   );
   vi.stubGlobal("addEventListener", (type: string, listener: (event: never) => void) => {
     if (type === "message") messageListeners.push(listener as never);
+    if (type === "notificationclick") notificationClickListeners.push(listener as never);
   });
 
   vi.resetModules();
@@ -709,5 +716,100 @@ describe("writes made with no network", () => {
 
     expect(writeQueue().entries).toHaveLength(0);
     expect(notifiedClients).toContainEqual({ type: "QUEUED_WRITES_REPLAYED", replayed: 0, rejected: 1 });
+  });
+});
+
+describe("tapping a notification", () => {
+  type WindowStub = {
+    url: string;
+    focus: ReturnType<typeof vi.fn>;
+    navigate: ReturnType<typeof vi.fn>;
+  };
+
+  const origin = () => self.location.origin;
+
+  const windowAt = (path: string, { controlled = true } = {}): WindowStub => {
+    const client: WindowStub = {
+      url: `${origin()}${path}`,
+      focus: vi.fn(async () => client),
+      navigate: vi.fn(async (href: string) => {
+        if (!controlled) throw new TypeError("not controlled by this worker");
+        client.url = href;
+        return client;
+      }),
+    };
+    return client;
+  };
+
+  /** Loads the worker with these windows open, then taps a push for `url`. */
+  const tap = async (url: string | undefined, windows: WindowStub[]) => {
+    await loadWorker("https://fetch.example/api");
+    const openWindow = vi.fn(async () => null);
+    vi.stubGlobal("clients", { matchAll: async () => windows, openWindow });
+    const close = vi.fn();
+    const waits: Promise<unknown>[] = [];
+    for (const listener of notificationClickListeners) {
+      listener({ notification: { data: url === undefined ? {} : { url }, close }, waitUntil: (p) => waits.push(p) });
+    }
+    await Promise.all(waits);
+    expect(close).toHaveBeenCalled();
+    return openWindow;
+  };
+
+  it("navigates the open app to the page rather than opening a second window", async () => {
+    // The old `client.url.includes("/calendar")` test failed against an app
+    // open on "/", and a second window opened.
+    const app = windowAt("/");
+    const openWindow = await tap("/calendar", [app]);
+
+    expect(app.focus).toHaveBeenCalled();
+    expect(app.navigate).toHaveBeenCalledWith(`${origin()}/calendar`);
+    expect(openWindow).not.toHaveBeenCalled();
+  });
+
+  it("navigates to the Shelf too, which every URL used to 'include'", async () => {
+    const app = windowAt("/settings");
+    const openWindow = await tap("/", [app]);
+
+    expect(app.navigate).toHaveBeenCalledWith(`${origin()}/`);
+    expect(openWindow).not.toHaveBeenCalled();
+  });
+
+  it("only focuses a window already on the page", async () => {
+    const elsewhere = windowAt("/");
+    const there = windowAt("/calendar");
+    const openWindow = await tap("/calendar", [elsewhere, there]);
+
+    expect(there.focus).toHaveBeenCalled();
+    expect(there.navigate).not.toHaveBeenCalled();
+    expect(elsewhere.focus).not.toHaveBeenCalled();
+    expect(openWindow).not.toHaveBeenCalled();
+  });
+
+  it("still navigates the open window when the browser refuses to focus it", async () => {
+    const app = windowAt("/");
+    app.focus.mockRejectedValue(new Error("not allowed to focus"));
+    const openWindow = await tap("/calendar", [app]);
+
+    expect(app.navigate).toHaveBeenCalledWith(`${origin()}/calendar`);
+    expect(openWindow).not.toHaveBeenCalled();
+  });
+
+  it("opens a window when the app has none", async () => {
+    const openWindow = await tap("/calendar", []);
+    expect(openWindow).toHaveBeenCalledWith(`${origin()}/calendar`);
+  });
+
+  it("opens a window when the open one cannot be navigated", async () => {
+    // `navigate` rejects for a window the worker does not control.
+    const app = windowAt("/", { controlled: false });
+    const openWindow = await tap("/calendar", [app]);
+    expect(openWindow).toHaveBeenCalledWith(`${origin()}/calendar`);
+  });
+
+  it("opens the Shelf for a push with no address", async () => {
+    const app = windowAt("/lists");
+    await tap(undefined, [app]);
+    expect(app.navigate).toHaveBeenCalledWith(`${origin()}/`);
   });
 });

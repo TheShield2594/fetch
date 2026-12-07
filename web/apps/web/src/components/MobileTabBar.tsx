@@ -114,7 +114,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
           bar without the bar growing a halo. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-36 sm:hidden"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-header h-36 sm:hidden"
         style={{
           // Solid by the bar's top edge, so a poster's caption passing under
           // it is gone rather than cut in half behind the glass.
@@ -125,7 +125,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
 
       <nav
         aria-label="Mobile navigation"
-        className="fixed z-40 flex items-center sm:hidden"
+        className="fixed z-rail flex items-center sm:hidden"
         // 0.75rem clear of the safe area, which on a phone with a home
         // indicator is the gap the platform leaves under a floating bar and on
         // one without it is simply a margin.
@@ -210,7 +210,7 @@ function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => voi
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 sm:hidden" role="dialog" aria-modal="true" aria-label="More destinations">
+    <div className="fixed inset-0 z-overlay sm:hidden" role="dialog" aria-modal="true" aria-label="More destinations">
       <button
         type="button"
         aria-label="Close menu"

@@ -51,6 +51,14 @@ const finishExit = () => advance(EXIT_MS);
 const stack = () => screen.getByRole("status");
 
 describe("ToastProvider", () => {
+  it("stacks on the toast layer, above the profile sheet (#1070)", () => {
+    renderToasts();
+    act(() => show("Saved"));
+    // z-[100] put a toast raised with the profile sheet open (z-[150]) under
+    // the sheet's scrim.
+    expect(stack().closest(".toast-stack")).toHaveClass("z-toast");
+  });
+
   it("expires a plain toast after the short default", () => {
     renderToasts();
     act(() => show("Saved"));

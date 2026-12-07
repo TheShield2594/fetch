@@ -99,7 +99,7 @@ export function ListDetailsDialog({
 
   return (
     <div
-      className={`overlay-scrim overlay-fade fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:items-center ${exiting ? "overlay-exit" : ""}`}
+      className={`overlay-scrim overlay-fade fixed inset-0 z-overlay flex items-start justify-center overflow-y-auto p-4 sm:items-center ${exiting ? "overlay-exit" : ""}`}
       style={viewportStyle}
       onClick={requestClose}
     >

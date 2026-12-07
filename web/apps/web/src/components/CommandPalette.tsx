@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Film, FolderTree, MonitorSmartphone, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
-import { api, type SearchResult } from "../api";
+import { api, type ListItemWithMeta, type SearchResult } from "../api";
+import { readCache } from "../utils/dataCache";
+import { libraryMatches, SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
 import { Poster } from "./Poster";
 import { useOnTitleClose, useTitlePanel } from "./media-detail/titlePanel";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -242,14 +244,27 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     : actions;
 
   /*
+   * Library titles first, matched here as the query is typed (#1208): the
+   * search service may not rank a library title for a short prefix, or answer
+   * at all, and these need no round trip. Read from what the Shelf last loaded
+   * this session; with nothing cached there are none, as before.
+   */
+  const libraryResults = useMemo(
+    () => libraryMatches(readCache<ListItemWithMeta[]>(SHELF_ITEMS_CACHE_KEY), query),
+    [query]
+  );
+
+  /*
    * The titles actually on screen, which is not the same as `results`: a newer
    * search leaves the previous results in state while it is in flight, and the
-   * title group is not rendered during one. Everything that indexes rows —
+   * search's own titles are not rendered during one. Everything that indexes rows —
    * the option ids, the count the arrow keys clamp to, what Enter opens — has
    * to agree with what was rendered, or `aria-activedescendant` names an
    * element that isn't in the document.
    */
-  const shownResults = searching ? [] : results;
+  const shownResults = [...libraryResults, ...(searching ? [] : results)]
+    .filter((r, i, all) => all.findIndex((other) => other.imdbId === r.imdbId) === i)
+    .slice(0, 8);
   const totalItems = shownResults.length + visibleActions.length;
 
   /*
@@ -372,7 +387,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             </p>
           )}
 
-          {!searching && !searchError && query.trim() && results.length === 0 && visibleActions.length === 0 && (
+          {!searching && !searchError && query.trim() && shownResults.length === 0 && visibleActions.length === 0 && (
             <div className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>
               <p>No quick matches for "{query}".</p>
               {/* A way on, rather than a dead end: Search looks further

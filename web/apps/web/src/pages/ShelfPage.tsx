@@ -1,4 +1,7 @@
 import { userMessage } from "../utils/userMessage";
+// The Shelf's own union; the ⌘K palette reads it too (#1208). The per-list
+// rows behind it stay under the Lists page's key.
+import { SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHorizontalScroll } from "../components/carousel-utils";
 import { ScrollArrows } from "../components/ScrollArrows";
@@ -95,8 +98,6 @@ const ShelfStarter = lazy(() => import("../components/ShelfStarter").then((m) =>
  * for it, and arriving on either from the other then paints in the first frame.
  */
 const PROGRESS_CACHE_KEY = "dash:progress";
-/** The Shelf's own union. The per-list rows behind it stay under the Lists page's key. */
-const SHELF_ITEMS_CACHE_KEY = "shelf:items";
 const PLAYBACK_CACHE_KEY = "shelf:playback";
 const LISTS_CACHE_KEY = "shelf:lists";
 /** Shared with Discover, which asks the same question. */

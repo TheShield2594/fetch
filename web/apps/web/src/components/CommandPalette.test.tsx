@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { useCommandPalette } from "../hooks/useCommandPalette";
+import { resetDataCacheForTests, writeCache } from "../utils/dataCache";
+import { SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
 import type { SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { ProfileContext } from "../hooks/useProfile";
@@ -84,6 +86,7 @@ const path = () => screen.getByTestId("path").textContent;
 
 beforeEach(() => {
   search.mockResolvedValue([]);
+  resetDataCacheForTests();
 });
 
 describe("CommandPalette", () => {
@@ -587,6 +590,69 @@ describe("CommandPalette", () => {
       await browserBack();
       await paletteGone();
       expect(where()).toBe("/stats");
+    });
+  });
+
+  // #1208: a library title could be missing from the quick matches.
+  describe("library titles", () => {
+    const cacheLibrary = (...names: string[]) =>
+      writeCache(
+        SHELF_ITEMS_CACHE_KEY,
+        names.map((name) => ({
+          listId: "watchlist",
+          type: "movie",
+          imdbId: `tt-${name.toLowerCase()}`,
+          addedAt: "2026-01-01T00:00:00Z",
+          metadata: { name, poster: null, year: 2016, genres: [], rating: null },
+        }))
+      );
+
+    it("shows a library title before the search answers, and keeps it when the search finds nothing", async () => {
+      const user = userEvent.setup();
+      cacheLibrary("Arrival", "Dune");
+      let release: () => void = () => {};
+      const pending = new Promise<SearchResult[]>((r) => { release = () => r([]); });
+      search.mockReturnValue(pending);
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "arr");
+
+      expect(screen.getByRole("option", { name: /Arrival/ })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: /Dune/ })).not.toBeInTheDocument();
+      release();
+      await waitFor(() => expect(screen.queryByText("Searching…", { selector: "p:not([role=status])" })).not.toBeInTheDocument());
+      expect(screen.getByRole("option", { name: /Arrival/ })).toBeInTheDocument();
+      expect(screen.queryByText(/no quick matches/i)).not.toBeInTheDocument();
+    });
+
+    it("lists a title the search also found once, and moves on to the search's own", async () => {
+      const user = userEvent.setup();
+      cacheLibrary("Arrival");
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Arrival"), result("Arrival of the Fittest")] : []));
+      renderPalette();
+
+      const input = screen.getByLabelText("Search everything");
+      await user.type(input, "arr");
+      await screen.findByRole("option", { name: /Arrival of the Fittest/ });
+
+      const titles = screen.getAllByRole("option").filter((option) => option.textContent?.includes("Arrival"));
+      // The library's Arrival (2016), once, then the search's other title.
+      expect(titles).toHaveLength(2);
+      expect(titles[0]).toHaveTextContent("Arrival2016");
+      expect(titles[1]).toHaveTextContent("Arrival of the Fittest2001");
+
+      // Arrow from the library row to the search's row, and open it.
+      await user.keyboard("{ArrowDown}{Enter}");
+      expect(await screen.findByText("Detail panel: Arrival of the Fittest")).toBeInTheDocument();
+    });
+
+    it("is the same as before with nothing cached", async () => {
+      const user = userEvent.setup();
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "arr");
+
+      expect(await screen.findByText(/no quick matches/i)).toBeInTheDocument();
     });
   });
 });

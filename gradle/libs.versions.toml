@@ -11,7 +11,7 @@ lifecycleRuntimeKtx = "2.9.4"
 activityCompose = "1.11.0"
 
 # New dependencies
-hilt = "2.58"
+hilt = "2.61"
 hiltNavigationCompose = "1.2.0"
 retrofit = "3.0.0"
 okhttp = "4.12.0"

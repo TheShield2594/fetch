@@ -854,7 +854,10 @@ function SearchBrowse({
   const chipStyle = { border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text-dim)" } as const;
 
   return (
-    <div className="space-y-7">
+    // Isolated like the search results, and for the same reason: the trending
+    // grid draws the same cards, whose quick actions (z-20) and add-to-list
+    // panel (z-30) would otherwise pass over the `z-sticky` query panel.
+    <div className="isolate space-y-7">
       {recent.length > 0 && (
         <section aria-labelledby="search-recent">
           <div className="mb-2.5 flex items-center justify-between">

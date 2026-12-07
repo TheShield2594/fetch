@@ -592,6 +592,19 @@ describe("SearchPage browse state", () => {
     expect(screen.getByRole("button", { name: "Add Dune to a list" })).toBeInTheDocument();
   });
 
+  // #1070: the browse view draws the same cards as the results, so it is
+  // isolated too, keeping them under the sticky query panel.
+  it("stacks the trending cards in their own context, under the sticky query panel", async () => {
+    getTrending.mockImplementation(async (type) => ({
+      metas: type === "movie" ? [{ id: "tt1", type: "movie", name: "Dune", year: 2021, rating: 8 }] : [],
+    }));
+    renderPage();
+
+    await screen.findByRole("button", { name: "Open details for Dune" });
+    const section = screen.getByRole("heading", { name: "Trending this week" }).closest("section");
+    expect(section?.parentElement).toHaveClass("isolate");
+  });
+
   // Trending rows carry no membership of their own, so a title already on the
   // watchlist would otherwise offer "Add" and carry no list mark.
   it("marks a trending title that is already on the watchlist", async () => {

@@ -24,6 +24,7 @@ import { SettingsHealthProvider } from "./hooks/useSettingsHealth";
 import { type Theme, ThemeContext, toTheme, useTheme } from "./hooks/useTheme";
 import { ToastProvider } from "./hooks/useToast";
 import { TitlePanelProvider } from "./components/media-detail/titlePanel";
+import { useMediaQuery } from "./hooks/useMediaQuery";
 import { lockActiveProfile, ProfileProvider, useProfile } from "./hooks/useProfile";
 import { useIdleLock } from "./hooks/useIdleLock";
 import { AccountProvider } from "./hooks/useAccount";
@@ -410,6 +411,12 @@ function AppShell({
   const { profile, setProfile, patchProfile, switcherOpen, closeSwitcher, setProfileLoadFailed, profileLoadAttempt } = useProfile();
   const mainRef = useRef<HTMLElement>(null);
   const onSearchRoute = location.pathname === "/search";
+  // From `sm` up on /search the header holds nothing but a hidden spacer: the
+  // page has its own field and the rail holds Settings and the profile. An
+  // empty banner landmark is noise in a landmark list, so there it is no
+  // landmark (#1099).
+  const wideScreen = useMediaQuery("(min-width: 640px)");
+  const emptyHeader = onSearchRoute && wideScreen;
   // Drives the nav bar's material — see the header below, and useScrolled.
   const scrolled = useScrolled();
 
@@ -537,7 +544,8 @@ function AppShell({
         href="#main-content"
         // `not-sr-only` zeroes the padding it restores, so the box has to be
         // rebuilt under the same variant rather than set unconditionally.
-        className="sr-only rounded-xl text-sm font-semibold shadow-e2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:px-4 focus:py-2.5 focus:outline-none focus:ring-2 focus:ring-focus"
+        // `focus-visible`, so it shows for the keyboard only (#1099).
+        className="sr-only rounded-xl text-sm font-semibold shadow-e2 focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-[200] focus-visible:px-4 focus-visible:py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         style={{ background: "var(--bg-1)", color: "var(--text)", border: "1px solid var(--border-strong)" }}
       >
         Skip to main content
@@ -601,6 +609,7 @@ function AppShell({
         // state the attribute carries so the bar still rests transparent in
         // every theme (#1056).
         data-scrolled={scrolled ? "" : undefined}
+        role={emptyHeader ? "none" : undefined}
         style={{
           borderBottom: `0.5px solid ${scrolled ? "var(--border)" : "transparent"}`,
           backgroundColor: scrolled ? "var(--bar-tint)" : "transparent",
@@ -635,7 +644,9 @@ function AppShell({
                 // a screen reader doesn't read the glyph out as "command K".
                 aria-label="Search"
                 aria-keyshortcuts="Meta+K Control+K"
-                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] sm:flex"
+                // 44px tall under a finger on a touch tablet, and a ring for
+                // the keyboard (#1099).
+                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:flex [@media(pointer:coarse)]:min-h-11"
                 style={{ border: "0.5px solid var(--border)", color: "var(--text-mute)", background: "var(--surface)" }}
               >
                 <Search className="h-3.5 w-3.5 flex-none" />

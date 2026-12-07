@@ -368,4 +368,13 @@ describe("ToastProvider", () => {
     expect(screen.queryByText("Saved")).not.toBeInTheDocument();
     expect(onRender).toHaveBeenCalledTimes(1);
   });
+
+  it("bounds a toast's width and gives its dismiss a full touch target (#1099)", () => {
+    renderToasts();
+    act(() => show("A long message that should wrap rather than run across the whole page and over its controls"));
+
+    const dismiss = screen.getByRole("button", { name: "Dismiss notification" });
+    expect(dismiss).toHaveClass("tap-target", "h-8", "w-8");
+    expect(dismiss.parentElement).toHaveClass("max-w-[min(28rem,calc(100vw-2rem))]");
+  });
 });

@@ -90,8 +90,10 @@ class MpvArgsTest {
         listOf(
             "--subs-fallback-forced=no", "--sub-bold=yes", "--sub-color=#FFFF00", "--sub-border-size=5.0",
             "--sub-border-color=#404040", "--sub-pos=90", "--sub-ass-override=force", "--audio-channels=stereo",
-            "--audio-normalize-downmix=yes", "--af=@fetch-boost:lavfi=[volume=6dB]", "--panscan=1.0", "--cache=yes", "--demuxer-max-bytes=300MiB"
+            "--audio-normalize-downmix=yes", "--panscan=1.0", "--cache=yes", "--demuxer-max-bytes=300MiB"
         ).forEach { assertTrue("$it in $args", it in args) }
+        // The boost no longer rides along at load: the player's AudioDynamicsEffect swaps it in while playing (#967).
+        assertFalse(args.any { it.startsWith("--af") })
         assertFalse(args.any { it.startsWith("--sub-filter-sdh") })
     }
 

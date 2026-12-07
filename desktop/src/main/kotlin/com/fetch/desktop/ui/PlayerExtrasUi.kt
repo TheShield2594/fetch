@@ -179,6 +179,7 @@ fun BoxScope.PlayerExtrasLayer(state: AppState, session: PlayerSession, controls
 
     SkipSilenceEffect(state, session)
     AudioDelayPerOutputEffect(state, session)
+    AudioDynamicsEffect(state, session)
     AutoSyncEffect(state, session)
 
     // The Skip button (bottom left, as on TV), unless Up Next is up.
@@ -325,8 +326,9 @@ private fun SkipSilenceEffect(state: AppState, session: PlayerSession) {
     val enabled = state.settings.player.extras.skipSilence
     // Whether this effect added the filter: removing one that isn't there is an mpv error.
     val filterAdded = remember(session) { AtomicBoolean(false) }
-    // Per file too: loading one with a volume boost replaces the filter list.
-    LaunchedEffect(enabled, session.title, session.stream?.url) {
+    // The boost no longer rides along at load (#967), so nothing replaces the filter list
+    // between files: the entry stays, and only the toggle or the session's end re-applies it.
+    LaunchedEffect(enabled, mpv) {
         if (filterAdded.getAndSet(false)) mpv.runCommand("af", "remove", "@${AudioExtras.SILENCE_FILTER_LABEL}")
         if (!enabled) return@LaunchedEffect
         mpv.runCommand("af", "add", AudioExtras.SILENCE_FILTER)
@@ -385,6 +387,21 @@ private fun AudioDelayPerOutputEffect(state: AppState, session: PlayerSession) {
         delay(800)
         extras.appliedAudioDelay = mpv.audioDelay
         withContext(Dispatchers.IO) { audioDelays.save(route, Math.round(mpv.audioDelay * 1000).toInt()) }
+    }
+}
+
+// --- Audio dynamics (volume boost, Night mode) ---
+
+@Composable
+private fun AudioDynamicsEffect(state: AppState, session: PlayerSession) {
+    val mpv = session.mpv
+    val boost = state.settings.player.volumeBoostDb
+    val nightMode = state.settings.player.extras.nightMode
+    // One labelled af entry carries the boost, Night mode and any player volume above 100%
+    // (#967); the player swaps it in place while playing, as the TV's audio engine does (#633).
+    // The entry persists across files, so only the mpv handle and the settings re-apply it.
+    LaunchedEffect(mpv, boost, nightMode) {
+        mpv.applyAudioDynamics(boost, nightMode, AudioExtras.BOOST_MAX_DB)
     }
 }
 
@@ -530,26 +547,21 @@ internal fun LazyListScope.subtitlePanelItems(state: AppState, session: PlayerSe
     }
 }
 
-/** The Audio panel's dialogue boost (the TV's centre mix level), for surround tracks. */
+/** The Audio panel's extra rows: the volume boost and Night mode, plus the dialogue boost (the TV's centre mix level) for surround tracks. */
 internal fun LazyListScope.audioPanelExtraItems(state: AppState, session: PlayerSession) {
-    // Volume boost while playing (#764), as the TV's in-player amplification: the filter is
-    // swapped in place and the level kept as the Settings › Audio value.
+    // Volume boost while playing (#764), as the TV's in-player amplification: AudioDynamicsEffect
+    // carries it inside the limiter, with Night mode and the above-100% player volume (#967).
     val boost = state.settings.player.volumeBoostDb
     item {
-        fun applyBoost(db: Int) {
-            state.updatePlayerSettings { it.copy(volumeBoostDb = db) }
-            runCatching { session.mpv.runCommand("af", "remove", "@${AudioExtras.BOOST_FILTER_LABEL}") }
-            AudioExtras.boostFilter(db)?.let { filter -> runCatching { session.mpv.runCommand("af", "add", filter) } }
-        }
         Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("Volume boost"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton("−", enabled = boost > AudioExtras.BoostSteps.first(), onClick = {
-                    applyBoost(AudioExtras.nextBoost(boost, up = false))
+                    state.updatePlayerSettings { it.copy(volumeBoostDb = AudioExtras.nextBoost(boost, up = false)) }
                 })
                 Text(if (boost == 0) tr("Off") else "+$boost dB", color = Color.White, fontSize = 16.sp, modifier = Modifier.width(80.dp))
                 SecondaryButton("+", enabled = boost < AudioExtras.BoostSteps.last(), onClick = {
-                    applyBoost(AudioExtras.nextBoost(boost, up = true))
+                    state.updatePlayerSettings { it.copy(volumeBoostDb = AudioExtras.nextBoost(boost, up = true)) }
                 })
             }
             Text(tr("Amplify quiet files. Not applied to passthrough audio."), color = FetchPalette.TextMuted, fontSize = 12.sp)
@@ -577,6 +589,16 @@ internal fun LazyListScope.audioPanelExtraItems(state: AppState, session: Player
                 color = FetchPalette.TextMuted,
                 fontSize = 12.sp
             )
+        }
+    }
+    val nightMode = state.settings.player.extras.nightMode
+    item {
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr("Night mode"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                ToggleChip(nightMode) { state.updateExtras { it.copy(nightMode = !it.nightMode) } }
+            }
+            Text(tr("Quieten loud scenes while lifting quiet ones (Settings › Audio). Not applied to passthrough audio."), color = FetchPalette.TextMuted, fontSize = 12.sp)
         }
     }
 }

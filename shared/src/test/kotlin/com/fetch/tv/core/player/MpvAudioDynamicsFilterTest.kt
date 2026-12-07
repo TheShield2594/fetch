@@ -1,4 +1,4 @@
-package com.fetch.tv.ui.screens.player
+package com.fetch.tv.core.player
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
-/** mpv's `af` entry for the boost and Night mode (#633). */
+/** mpv's `af` entry for the boost and Night mode (#633; the desktop's fold, #967). */
 class MpvAudioDynamicsFilterTest {
 
     private val remove = arrayOf("af", "remove", "@fetchdynamics")
@@ -72,10 +72,48 @@ class MpvAudioDynamicsFilterTest {
     @Test
     fun `out-of-range boosts are clamped`() {
         assertEquals(
-            MpvAudioDynamicsFilter.graph(AUDIO_AMPLIFICATION_MAX_DB, nightMode = false),
+            MpvAudioDynamicsFilter.graph(MpvAudioDynamicsFilter.MAX_DB, nightMode = false),
             MpvAudioDynamicsFilter.graph(40, nightMode = false)
         )
         assertNull(MpvAudioDynamicsFilter.graph(-5, nightMode = false))
+    }
+
+    @Test
+    fun `a louder cap lets the desktop boost go further than the TV's`() {
+        // The TV's call shape, without the cap, still clamps to the TV's 10 dB.
+        assertEquals(
+            MpvAudioDynamicsFilter.graph(10, nightMode = false)!!,
+            MpvAudioDynamicsFilter.graph(20, nightMode = false)!!
+        )
+        val desktop = MpvAudioDynamicsFilter.graph(20, nightMode = false, maxDb = 20)!!
+        assertEquals(desktop, "alimiter=level_in=10:limit=0.9441:attack=5:release=80:level=0:latency=1")
+        assertEquals(
+            2, MpvAudioDynamicsFilter.commands(20, nightMode = false, maxDb = 20).size
+        )
+    }
+
+    @Test
+    fun `player volume above 100 rides inside the limiter`() {
+        // A volume past 100 counts as boost even with everything else off, so 200% cannot clip.
+        assertNull(MpvAudioDynamicsFilter.graph(0, nightMode = false, volumePercent = 100.0))
+        val graph = MpvAudioDynamicsFilter.graph(0, nightMode = false, volumePercent = 150.0)!!
+        assertTrue(graph, graph.startsWith("alimiter=level_in=1.5:"))
+        val louder = MpvAudioDynamicsFilter.graph(0, nightMode = false, volumePercent = 200.0)!!
+        assertTrue(louder, louder.startsWith("alimiter=level_in=2:"))
+        // Up to 100 the volume is mpv's own property and the filter ignores it.
+        assertEquals(
+            MpvAudioDynamicsFilter.graph(0, nightMode = false, volumePercent = 80.0),
+            MpvAudioDynamicsFilter.graph(0, nightMode = false, volumePercent = 100.0)
+        )
+    }
+
+    @Test
+    fun `the fold multiplies the boost`() {
+        val graph = MpvAudioDynamicsFilter.graph(6, nightMode = false, maxDb = 20, volumePercent = 200.0)!!
+        assertTrue(graph, graph.startsWith("alimiter=level_in=3.9905:"))
+        val night = MpvAudioDynamicsFilter.graph(6, nightMode = true, maxDb = 20, volumePercent = 150.0)!!
+        assertTrue(night, night.substringBefore(",").startsWith("acompressor=threshold=0.0398:"))
+        assertTrue(night, ":limit=0.9441:" in night)
     }
 
     @Test

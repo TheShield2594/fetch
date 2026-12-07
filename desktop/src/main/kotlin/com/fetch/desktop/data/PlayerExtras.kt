@@ -39,6 +39,8 @@ data class PlayerExtras(
     val centerMixLevelDb: Int = 0,
     /** `skip_silence` (synced): hurry through silent stretches. */
     val skipSilence: Boolean = false,
+    /** `night_mode_enabled` (synced on the TV, on the device here): Night mode (#633), a compressor ahead of the boost's limiter (#967). */
+    val nightMode: Boolean = false,
     /** `remember_audio_delay_per_device` (on the device): the audio delay is kept for each output. */
     val rememberAudioDelayPerDevice: Boolean = true,
 

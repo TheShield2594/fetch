@@ -77,6 +77,7 @@ val desktopSettingsTitles: Map<String, String> = mapOf(
     "audio_secondary_lang" to "Secondary audio language",
     "audio_skip_silence" to "Skip silence",
     "audio_remember_delay_per_device" to "Remember audio delay per device",
+    "audio_night_mode" to "Night mode",
     "audio_number_of_channels" to "Channels",
     "audio_passthrough" to "Audio passthrough",
     "normalize_downmix" to "Normalize downmix",

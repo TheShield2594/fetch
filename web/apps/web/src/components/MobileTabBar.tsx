@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { crossfadeLinkClick } from "../utils/viewTransition";
 import {
   BarChart3,
   CalendarDays,
@@ -58,7 +59,7 @@ const isItemActive = (item: NavItem, pathname: string) =>
 // `px-1` on each tab is the gap between two labels: without it, a label as wide
 // as its slot sat flush against its neighbour's.
 const TAB_CLASSES =
-  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full px-1 py-2 text-2xs leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full px-1 py-2 text-2xs leading-none transition-[color,transform] duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 /**
  * The floating tab bar.
@@ -87,6 +88,7 @@ const TAB_CLASSES =
  */
 export function MobileTabBar({ pathname }: { pathname: string }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const navigate = useNavigate();
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const moreActive = MORE_NAV_ITEMS.some((item) => isItemActive(item, pathname));
 
@@ -154,6 +156,9 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
                 // App.tsx has usually beaten us here; this covers the taps that
                 // come first.
                 onTouchStart={() => prefetchRoute(item.to)}
+                // A crossfade between the two pages where the browser has one
+                // (#1096); a plain navigation everywhere else.
+                onClick={(e) => crossfadeLinkClick(e, item.to, () => void navigate(item.to))}
               >
                 <Icon className="h-6 w-6 flex-none" strokeWidth={isActive ? 2.1 : 1.9} />
                 {/* `min-w-0` on the tab plus `truncate` here means a label

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { crossfadeLinkClick } from "../utils/viewTransition";
 import { BarChart3, CalendarDays, Compass, History, Library, List, Pin, PinOff, Search, Settings, Tv } from "lucide-react";
 import { api, type CatalogList } from "../api";
 import { BrandMark, BrandWordmark } from "./BrandMark";
@@ -224,6 +225,7 @@ export function Sidebar({
   // the rail is collapsed to icons.
   const navRef = useRef<HTMLElement>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   /*
    * Which row is the page you are on — computed here rather than left to
    * `NavLink`, because `NavLink` matches the pathname and nothing else.
@@ -432,6 +434,8 @@ export function Sidebar({
               // is asked for. Keyboard focus counts as an approach too.
               onPointerEnter={() => prefetchRoute(item.to)}
               onFocus={() => prefetchRoute(item.to)}
+              // A crossfade between the two pages where the browser has one (#1096).
+              onClick={(e) => crossfadeLinkClick(e, item.to, () => void navigate(item.to))}
             >
               {/* --nav-glyph: accent-tinted whether or not the row is selected
                   in most themes, which is how a source list draws its glyphs —
@@ -536,6 +540,7 @@ export function Sidebar({
                 title={expanded ? (dot ? `${item.label}: ${worstHealthLabel(dot)}` : undefined) : item.label}
                 onPointerEnter={() => prefetchRoute(item.to)}
                 onFocus={() => prefetchRoute(item.to)}
+                onClick={(e) => crossfadeLinkClick(e, item.to, () => void navigate(item.to))}
               >
                 <span className="relative flex flex-none">
                   <item.icon

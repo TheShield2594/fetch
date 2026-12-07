@@ -2163,6 +2163,15 @@ body {
 ::view-transition-new(root) {
   animation-duration: var(--duration-base);
 }
+/* A tab or rail route change crossfades the page on the fast tier, and the
+   new page's own fade-in stays off under it (#1096, viewTransition.ts). */
+html.vt-route::view-transition-old(root),
+html.vt-route::view-transition-new(root) {
+  animation-duration: var(--duration-fast);
+}
+html.vt-route .route-enter {
+  animation: none;
+}
 /* The panel is already arriving through the view transition; its own pop
    would play a second entrance on top of the morph. The title panel is an
    `.overlay-panel`: without it here, a phone's new snapshot was taken while

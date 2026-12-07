@@ -18,7 +18,7 @@ import { useVisualViewport } from "../hooks/useVisualViewport";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useScrollLock } from "../hooks/useScrollLock";
-import { useHistoryParam } from "../hooks/useHistoryOverlay";
+import { useHistoryParam } from "../hooks/useHistoryParam";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
 import { useToast } from "../hooks/useToast";

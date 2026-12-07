@@ -1,8 +1,8 @@
 import { X } from "lucide-react";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useEscapeKey } from "../hooks/useEscapeKey";
-import { CARD_SHORTCUTS } from "../utils/cardShortcuts";
-import { GO_TO_SHORTCUTS } from "../utils/shortcut";
+import { CARD_SHORTCUTS } from "../utils/cardKeys";
+import { GO_TO_SHORTCUTS } from "../utils/goToShortcuts";
 import { SECTION_TITLE } from "./typography";
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);

@@ -7,7 +7,7 @@ import { useLocation, useNavigate, type Location } from "react-router";
  * The More sheet, the palette and the profile menu used to be component state,
  * so Android's Back, or the browser's, left the page instead of closing them.
  * Opening one now pushes a history entry for the same address with a flag in
- * its state (or, for the Calendar's day list, a search parameter), and the
+ * its state (or, for the Calendar's day list, a search parameter: useHistoryParam), and the
  * overlay is open exactly while the entry showing carries it.
  *
  * Closing from inside (×, Escape, the scrim) steps back over the entry it
@@ -45,7 +45,11 @@ const withoutOverlay = (state: OverlayState & Record<string, unknown>, key: stri
   };
 };
 
-function useOverlayHistory() {
+/**
+ * The pushes and pops both overlay kinds share. Exported for useHistoryParam,
+ * which lives in its own file so only the Calendar's chunk carries it.
+ */
+export function useOverlayHistory() {
   const location = useLocation();
   const navigate = useNavigate();
   // Read when called, so `open` and `close` keep one identity across navigations.
@@ -111,33 +115,4 @@ export function useHistoryOverlay(key: string) {
   }, [key, pop, locationRef]);
 
   return { isOpen, open, close };
-}
-
-/**
- * The same for an overlay addressed by a search parameter — the Calendar's
- * `?day=` — so a reload or a shared link opens it too.
- */
-export function useHistoryParam(param: string) {
-  const { location, locationRef, push, pop } = useOverlayHistory();
-  const value = new URLSearchParams(location.search).get(param);
-
-  const open = useCallback(
-    (next: string) => {
-      const params = new URLSearchParams(locationRef.current.search);
-      if (params.get(param) === next) return;
-      params.set(param, next);
-      push(param, `?${params}`);
-    },
-    [param, push, locationRef]
-  );
-
-  const close = useCallback(() => {
-    const params = new URLSearchParams(locationRef.current.search);
-    if (!params.has(param)) return;
-    params.delete(param);
-    const search = params.toString();
-    pop(param, search ? `?${search}` : "", false);
-  }, [param, pop, locationRef]);
-
-  return { value, open, close };
 }

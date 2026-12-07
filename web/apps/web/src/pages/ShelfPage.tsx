@@ -1,7 +1,4 @@
 import { userMessage } from "../utils/userMessage";
-// The Shelf's own union; the ⌘K palette reads it too (#1208). The per-list
-// rows behind it stay under the Lists page's key.
-import { SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHorizontalScroll } from "../components/carousel-utils";
 import { ScrollArrows } from "../components/ScrollArrows";
@@ -63,6 +60,7 @@ import {
   sortShelf,
   withLibraryFacts,
   SHELF_FILTERS,
+  SHELF_ITEMS_CACHE_KEY,
   SHELF_SORTS,
   type ShelfEntry,
   type ShelfFilter,

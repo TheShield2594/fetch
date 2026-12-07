@@ -9,7 +9,6 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FetchLoader } from "./components/FetchLoader";
 import { BrandMark } from "./components/BrandMark";
 import { CardFocusRing } from "./components/CardFocusRing";
-import { installCardShortcuts } from "./utils/cardShortcuts";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { OfflineBanner } from "./components/OfflineBanner";
@@ -439,8 +438,19 @@ function AppShell({
   // Runs on idle, so it queues behind the page's own render and requests.
   useEffect(() => { schedulePrefetchOnIdle(); }, []);
 
-  // W, M and 1–5 on a focused card (utils/cardShortcuts).
-  useEffect(() => installCardShortcuts(), []);
+  // W, M and 1–5 on a focused card (utils/cardShortcuts). The listener is
+  // fetched once the shell is up rather than shipped in the entry.
+  useEffect(() => {
+    let live = true;
+    let uninstall: (() => void) | undefined;
+    void import("./utils/cardKeys").then(({ installCardShortcuts }) => {
+      if (live) uninstall = installCardShortcuts();
+    });
+    return () => {
+      live = false;
+      uninstall?.();
+    };
+  }, []);
 
   // "/" to search and "g" then a letter to go to a page.
   useGlobalShortcuts({ openPalette: () => setPaletteOpen(true) });

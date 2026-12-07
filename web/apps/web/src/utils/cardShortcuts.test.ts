@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { handleCardShortcut, rateFromCard, registerCardShortcuts, resetCardShortcutsForTests } from "./cardShortcuts";
+import { rateFromCard, registerCardShortcuts } from "./cardShortcuts";
+import { handleCardShortcut, resetCardShortcutsForTests } from "./cardKeys";
 import { api } from "../api";
 
 vi.mock("../api", async (importOriginal) => {

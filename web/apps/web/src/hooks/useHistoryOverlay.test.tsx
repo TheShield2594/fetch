@@ -2,7 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
-import { useHistoryOverlay, useHistoryParam } from "./useHistoryOverlay";
+import { useHistoryOverlay } from "./useHistoryOverlay";
+import { useHistoryParam } from "./useHistoryParam";
 
 type Hooks = {
   overlay: ReturnType<typeof useHistoryOverlay>;

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
-import { prefetchRoute } from "../utils/routePrefetch";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { useExitAnimation } from "../hooks/useExitAnimation";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -9,8 +8,24 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useDragToDismiss } from "../hooks/useDragToDismiss";
 import { isNavItemActive as isItemActive, MORE_NAV_ITEMS } from "./navDestinations";
 
-/** The tab bar's More sheet: every destination past its four tabs. */
-export function MoreSheet({ open, pathname, onClose }: { open: boolean; pathname: string; onClose: () => void }) {
+/**
+ * The tab bar's More sheet: every destination past its four tabs.
+ *
+ * `prefetch` is routePrefetch's prefetchRoute, handed down by the tab bar
+ * rather than imported: imported here, it split utils/calendarDate out of the
+ * entry into a chunk of its own on the cold-start path.
+ */
+export function MoreSheet({
+  open,
+  pathname,
+  onClose,
+  prefetch,
+}: {
+  open: boolean;
+  pathname: string;
+  onClose: () => void;
+  prefetch: (path: string) => void;
+}) {
   // No Settings row for a kids profile: see KidsGate.
   const isKids = useIsKidsProfile();
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
@@ -85,8 +100,8 @@ export function MoreSheet({ open, pathname, onClose }: { open: boolean; pathname
                   // Navigation happens on the click; the sheet slides out over
                   // the destination page.
                   onClick={requestClose}
-                  onTouchStart={() => prefetchRoute(item.to)}
-                  onPointerEnter={() => prefetchRoute(item.to)}
+                  onTouchStart={() => prefetch(item.to)}
+                  onPointerEnter={() => prefetch(item.to)}
                   aria-current={isActive ? "page" : undefined}
                   className="flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3 text-headline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   style={{ color: isActive ? "var(--accent-text)" : "var(--text)" }}

@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LandscapeCard } from "./LandscapeCard";
-import { installCardShortcuts } from "../utils/cardShortcuts";
+import { installCardShortcuts } from "../utils/cardKeys";
 import { ToastProvider } from "../hooks/useToast";
 
 vi.mock("./media-detail/RatingsSection", () => ({ StarRating: () => null }));

@@ -77,7 +77,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
     <>
       {moreMounted && (
         <Suspense fallback={null}>
-          <MoreSheet open={more.isOpen} pathname={pathname} onClose={closeMore} />
+          <MoreSheet open={more.isOpen} pathname={pathname} onClose={closeMore} prefetch={prefetchRoute} />
         </Suspense>
       )}
 

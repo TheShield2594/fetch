@@ -1,7 +1,8 @@
 import type { ListItemWithMeta, SearchResult } from "../api";
 
-/** The Shelf's library — every title in every list — as it caches it (ShelfPage). */
-export const SHELF_ITEMS_CACHE_KEY = "shelf:items";
+// Kept with the Shelf's model rather than here, so the Shelf can name its
+// cache without the matcher riding along on the cold start.
+export { SHELF_ITEMS_CACHE_KEY } from "../pages/shelf";
 
 /** How many library titles the ⌘K palette shows ahead of the search's own. */
 export const LIBRARY_MATCH_LIMIT = 4;

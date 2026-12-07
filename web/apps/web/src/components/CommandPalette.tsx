@@ -12,7 +12,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { MICRO_LABEL } from "./typography";
 import { NAV_DESTINATIONS } from "./navDestinations";
-import { CARD_SHORTCUTS } from "../utils/cardShortcuts";
+import { CARD_SHORTCUTS } from "../utils/cardKeys";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { useAccount } from "../hooks/useAccount";
 import { matchedSettings, matchesSearch, SETTINGS_INDEX, settingsHref } from "../pages/settingsIndex";

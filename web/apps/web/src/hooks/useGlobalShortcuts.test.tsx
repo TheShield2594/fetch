@@ -2,7 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router";
-import { GO_TO_WINDOW_MS, useGlobalShortcuts } from "./useGlobalShortcuts";
+import { useGlobalShortcuts } from "./useGlobalShortcuts";
+import { GO_TO_WINDOW_MS } from "../utils/globalShortcuts";
 import { useEscapeKey } from "./useEscapeKey";
 
 function LocationProbe() {
@@ -21,7 +22,8 @@ function OpenDialog() {
   return <div role="dialog" aria-label="Open dialog" />;
 }
 
-function renderShortcuts({ path = "/", dialog = false } = {}) {
+/** Renders, then waits for the handler's chunk, which the hook fetches on mount. */
+async function renderShortcuts({ path = "/", dialog = false } = {}) {
   const openPalette = vi.fn();
   render(
     <MemoryRouter initialEntries={[path]}>
@@ -32,6 +34,9 @@ function renderShortcuts({ path = "/", dialog = false } = {}) {
       {dialog && <OpenDialog />}
     </MemoryRouter>
   );
+  await act(async () => {
+    await import("../utils/globalShortcuts");
+  });
   return { openPalette, user: userEvent.setup() };
 }
 
@@ -43,7 +48,7 @@ afterEach(() => {
 
 describe("useGlobalShortcuts", () => {
   it("opens the palette on / away from the Search page", async () => {
-    const { openPalette, user } = renderShortcuts();
+    const { openPalette, user } = await renderShortcuts();
 
     await user.keyboard("/");
 
@@ -51,7 +56,7 @@ describe("useGlobalShortcuts", () => {
   });
 
   it("puts the cursor in the Search page's own field on /search, without typing the /", async () => {
-    const { openPalette, user } = renderShortcuts({ path: "/search" });
+    const { openPalette, user } = await renderShortcuts({ path: "/search" });
     const field = screen.getByRole("textbox", { name: "Search films and shows" });
 
     await user.keyboard("/");
@@ -64,7 +69,7 @@ describe("useGlobalShortcuts", () => {
   });
 
   it("goes to Discover on g then d, and to Lists on g then l", async () => {
-    const { user } = renderShortcuts();
+    const { user } = await renderShortcuts();
 
     await user.keyboard("gd");
     expect(path()).toBe("/discover");
@@ -74,7 +79,7 @@ describe("useGlobalShortcuts", () => {
   });
 
   it("does nothing for g then an unmapped key", async () => {
-    const { user } = renderShortcuts({ path: "/stats" });
+    const { user } = await renderShortcuts({ path: "/stats" });
 
     await user.keyboard("gx");
     // And the letter after that is no longer waiting on a g.
@@ -83,9 +88,9 @@ describe("useGlobalShortcuts", () => {
     expect(path()).toBe("/stats");
   });
 
-  it("forgets the g after 1.5 seconds", () => {
+  it("forgets the g after 1.5 seconds", async () => {
+    await renderShortcuts({ path: "/stats" });
     vi.useFakeTimers();
-    renderShortcuts({ path: "/stats" });
     const press = (key: string) =>
       act(() => {
         window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
@@ -99,7 +104,7 @@ describe("useGlobalShortcuts", () => {
   });
 
   it("keeps the letter from a focused card's own keys", async () => {
-    const { user } = renderShortcuts();
+    const { user } = await renderShortcuts();
     const cardKeys = vi.fn();
     document.addEventListener("keydown", cardKeys);
 
@@ -112,7 +117,7 @@ describe("useGlobalShortcuts", () => {
   });
 
   it("leaves every key alone while typing in a field", async () => {
-    const { openPalette, user } = renderShortcuts();
+    const { openPalette, user } = await renderShortcuts();
     const field = screen.getByRole("textbox", { name: "Some field" });
 
     await user.type(field, "/gd");
@@ -123,7 +128,7 @@ describe("useGlobalShortcuts", () => {
   });
 
   it("leaves every key alone while a dialog is open", async () => {
-    const { openPalette, user } = renderShortcuts({ dialog: true });
+    const { openPalette, user } = await renderShortcuts({ dialog: true });
 
     await user.keyboard("/gd");
 
@@ -132,7 +137,7 @@ describe("useGlobalShortcuts", () => {
   });
 
   it("ignores a modifier", async () => {
-    const { openPalette, user } = renderShortcuts();
+    const { openPalette, user } = await renderShortcuts();
 
     await user.keyboard("{Control>}/{/Control}");
     await user.keyboard("g{Alt>}d{/Alt}");

@@ -268,6 +268,8 @@ function DeleteAccount({ isAdmin, totpEnabled }: { isAdmin: boolean; totpEnabled
 export function AccountSettings() {
   const { account, refresh } = useAccount();
   const [signingOut, setSigningOut] = useState(false);
+  // Asked first (#1214), as Remove key and Disconnect are.
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [editingName, setEditingName] = useState(false);
   // Bumped when something here changes the sign-ins or the activity, so those
   // lists read again rather than show what was true before.
@@ -305,10 +307,24 @@ export function AccountSettings() {
               <Pencil size={16} /> Change username
             </button>
           )}
-          <button type="button" onClick={() => void signOut()} disabled={signingOut} className="btn-secondary">
-            <LogOut size={16} /> Sign out
-          </button>
+          {!confirmingSignOut && (
+            <button type="button" onClick={() => setConfirmingSignOut(true)} className="btn-secondary">
+              <LogOut size={16} /> Sign out
+            </button>
+          )}
         </div>
+        {confirmingSignOut && (
+          <ConfirmReview
+            label="Sign out?"
+            message="Sign out of Fetch on this browser?"
+            confirmLabel="Sign out"
+            icon={<LogOut size={14} />}
+            busy={signingOut}
+            onConfirm={() => void signOut()}
+            onCancel={() => setConfirmingSignOut(false)}
+            className="w-full space-y-3 rounded-xl border p-3"
+          />
+        )}
       </div>
 
       {account && editingName && (

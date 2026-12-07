@@ -2,6 +2,7 @@ import { userMessage } from "../utils/userMessage";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHorizontalScroll } from "../components/carousel-utils";
 import { ScrollArrows } from "../components/ScrollArrows";
+import { CarouselTrack } from "../components/CarouselTrack";
 import { Link, useSearchParams } from "react-router";
 import { ChevronRight, Search } from "lucide-react";
 import { browseGenre, canonicalGenres, canonicalGenreSet } from "../utils/genres";
@@ -877,17 +878,10 @@ export function ShelfPage() {
   const [leadItem, ...railItems] = plan.shown;
   const [seeAll, setSeeAll] = useState(false);
   const railShown = seeAll ? [...railItems, ...plan.more] : railItems;
-  // The rail is one Tab stop; ← → move along it (hooks/useRovingRow).
-  const railRef = useRef<HTMLDivElement | null>(null);
-  useRovingRow(railRef, railShown.length > 0);
-  // The same previous/next pair Discover's rows have, for a mouse that has no
-  // sideways wheel. One element, two hooks: the roving focus and the arrows.
+  // The same previous/next pair and edge fades Discover's rows have, for a
+  // mouse that has no sideways wheel. The rail is one Tab stop, ← → along it:
+  // `CarouselTrack` runs the roving focus (hooks/useRovingRow).
   const railScroll = useHorizontalScroll();
-  const { ref: railScrollRef } = railScroll;
-  const setRail = useCallback((el: HTMLDivElement | null) => {
-    railRef.current = el;
-    railScrollRef(el);
-  }, [railScrollRef]);
 
   // The hero slides in (`card-advance`) when the lead *changes*: the one
   // finished, the next moving up. The first one the page draws is already
@@ -1076,20 +1070,23 @@ export function ShelfPage() {
               {/* The rail bleeds to the screen edge on a phone (the negative
                   margin) so its last card doesn't stop a gutter short. From
                   `sm` it keeps a few pixels of room each side, so a card's
-                  corners aren't flush on the scroller's clip edge. */}
+                  corners aren't flush on the scroller's clip edge. Its edges
+                  fade toward whichever way it can still scroll (#1091). */}
               {railShown.length > 0 && (
-                <div
-                  ref={setRail}
-                  role="list"
-                  aria-label="More to pick up"
-                  className="scrollbar-hide -mx-5 mt-1.5 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 py-1.5 sm:-mx-2 sm:scroll-px-2 sm:px-2"
+                <CarouselTrack
+                  scrollRef={railScroll.ref}
+                  canScrollLeft={railScroll.canScrollLeft}
+                  canScrollRight={railScroll.canScrollRight}
+                  listLabel="More to pick up"
+                  wrapperClassName="-mx-5 mt-1.5 sm:-mx-2"
+                  className="min-w-0 gap-3 px-5 py-1.5 sm:px-2"
                 >
                   {railShown.map((item, index) => (
                     <div role="listitem" key={item.key} className="flex-none">
                       <UpNextCard item={item} lead={false} eager={index < 3} onOpen={() => openEntry(item.entry)} />
                     </div>
                   ))}
-                </div>
+                </CarouselTrack>
               )}
               {(plan.more.length > 0 || railShown.length > 0) && (
                 <div className="mt-2 flex items-center justify-between gap-3">

@@ -673,6 +673,27 @@ describe("ShelfPage", () => {
       expect(within(rail).getAllByRole("listitem")).toHaveLength(2);
     });
 
+    // #1091: the rail is a `CarouselTrack`, as Discover's rows are.
+    it("fades the rail's edges and keeps it one Tab stop", async () => {
+      getSeriesProgress.mockResolvedValue([
+        series(),
+        series({ imdbId: "tt8", name: "Tidewater" }),
+        series({ imdbId: "tt7", name: "Low Country" }),
+      ]);
+      renderShelf();
+
+      const section = await upNext();
+      const rail = within(section).getByRole("list", { name: "More to pick up" });
+      const track = rail.parentElement!;
+      expect(track.querySelector("[data-carousel-fade='left']")).not.toBeNull();
+      expect(track.querySelector("[data-carousel-fade='right']")).not.toBeNull();
+      await waitFor(() => {
+        const stops = [...rail.querySelectorAll<HTMLElement>("button, a[href]")].filter((el) => el.tabIndex === 0);
+        expect(stops).toHaveLength(1);
+      });
+      expect(within(section).getByRole("button", { name: "Scroll Up next left", hidden: true })).toBeInTheDocument();
+    });
+
     it("draws a single item as the lead alone, not as one card in a grid", async () => {
       getSeriesProgress.mockResolvedValue([series()]);
       renderShelf();

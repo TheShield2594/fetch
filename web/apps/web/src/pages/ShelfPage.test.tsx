@@ -27,6 +27,8 @@ vi.mock("../api", async (importOriginal) => {
       getTrending: vi.fn(),
       addToList: vi.fn(),
       removeFromList: vi.fn(),
+      addToListBulk: vi.fn(),
+      removeFromListBulk: vi.fn(),
       getWatchedTitles: vi.fn(),
       getCalendar: vi.fn(),
     },
@@ -75,6 +77,8 @@ const logWatch = vi.mocked(api.logWatch);
 const getEveryRating = vi.mocked(api.getEveryRating);
 const getTrending = vi.mocked(api.getTrending);
 const addToList = vi.mocked(api.addToList);
+const addToListBulk = vi.mocked(api.addToListBulk);
+const removeFromListBulk = vi.mocked(api.removeFromListBulk);
 const removeFromList = vi.mocked(api.removeFromList);
 const getWatchedTitles = vi.mocked(api.getWatchedTitles);
 const getCalendar = vi.mocked(api.getCalendar);
@@ -149,6 +153,8 @@ beforeEach(() => {
   // No artwork by default: the plain empty state, as without a TMDB key.
   getTrending.mockResolvedValue({ metas: [] });
   addToList.mockResolvedValue(undefined);
+  addToListBulk.mockResolvedValue({ added: [] });
+  removeFromListBulk.mockResolvedValue({ removed: [] });
   removeFromList.mockResolvedValue(undefined);
   getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
   getCalendar.mockResolvedValue({ calendar: [] });
@@ -1141,6 +1147,140 @@ describe("ShelfPage", () => {
         expect(addToList).toHaveBeenCalledWith("wl", { type: "movie", imdbId: "tt1", title: "Detour" })
       );
       expect(await within(actions).findByRole("button", { name: "Remove Detour from Watchlist" })).toBeInTheDocument();
+    });
+  });
+
+  // #1090
+  describe("select mode", () => {
+    const watchlist: CatalogList = { id: "wl", name: "Watchlist", kind: "watchlist", itemCount: 2 };
+    const noir: CatalogList = { id: "l2", name: "Noir", kind: "custom", itemCount: 0 };
+
+    beforeEach(() => {
+      getLists.mockResolvedValue({ lists: [watchlist, noir] });
+      getListItems.mockImplementation(async (id) => ({
+        items:
+          id === "wl"
+            ? [
+                item("tt1", "Solaris", { listId: "wl", addedAt: "2026-02-01T00:00:00.000Z" }),
+                item("tt2", "Mirror", { listId: "wl" }),
+              ]
+            : [],
+      }));
+    });
+
+    const library = () => screen.getByRole("region", { name: /^Library/ });
+
+    async function selectBoth(user: ReturnType<typeof userEvent.setup>) {
+      renderShelf();
+      await screen.findByText("Solaris");
+      await user.click(within(library()).getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Solaris" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Mirror" }));
+      return screen.findByRole("toolbar", { name: "Selected titles" });
+    }
+
+    it("turns the cards into checkboxes, with a toolbar that counts them", async () => {
+      const user = userEvent.setup();
+      const toolbar = await selectBoth(user);
+
+      expect(within(toolbar).getByText("2 selected")).toBeInTheDocument();
+      // A tap selects rather than opens, and the quick actions step aside.
+      expect(within(library()).queryByRole("button", { name: /^Open details for/ })).toBeNull();
+      await user.click(within(toolbar).getByRole("button", { name: "Select none" }));
+      expect(within(toolbar).getByText("Select titles")).toBeInTheDocument();
+      await user.click(within(toolbar).getByRole("button", { name: "Select all" }));
+      expect(within(toolbar).getByText("2 selected")).toBeInTheDocument();
+    });
+
+    it("adds every selected title to a list at once", async () => {
+      const user = userEvent.setup();
+      const toolbar = await selectBoth(user);
+      const loads = getLists.mock.calls.length;
+
+      await user.click(within(toolbar).getByRole("button", { name: "Add to list…" }));
+      await user.click(within(toolbar).getByRole("button", { name: "Noir" }));
+
+      await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+      const [listId, sent] = addToListBulk.mock.calls[0]!;
+      expect(listId).toBe("l2");
+      expect(sent.map((title) => title.imdbId).sort()).toEqual(["tt1", "tt2"]);
+      expect(await screen.findByText("Added 2 titles to Noir")).toBeInTheDocument();
+      // The grid is asked for again, and select mode is done.
+      await waitFor(() => expect(getLists.mock.calls.length).toBeGreaterThan(loads));
+      expect(screen.queryByRole("toolbar", { name: "Selected titles" })).toBeNull();
+    });
+
+    it("removes the selection from the Watchlist, and Undo puts it back with its dates", async () => {
+      const user = userEvent.setup();
+      const toolbar = await selectBoth(user);
+
+      await user.click(within(toolbar).getByRole("button", { name: "Remove from Watchlist" }));
+
+      await waitFor(() => expect(removeFromListBulk).toHaveBeenCalledTimes(1));
+      const [listId, sent] = removeFromListBulk.mock.calls[0]!;
+      expect(listId).toBe("wl");
+      expect(sent.map((title) => title.imdbId).sort()).toEqual(["tt1", "tt2"]);
+      expect(await screen.findByText("Removed 2 titles from Watchlist")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+      const [backTo, restored] = addToListBulk.mock.calls[0]!;
+      expect(backTo).toBe("wl");
+      expect(restored.find((title) => title.imdbId === "tt1")?.addedAt).toBe("2026-02-01T00:00:00.000Z");
+    });
+
+    it("keeps Remove from Watchlist off until a title on the Watchlist is picked", async () => {
+      const user = userEvent.setup();
+      getListItems.mockImplementation(async (id) => ({
+        items: id === "l2" ? [item("tt4", "Detour", { listId: "l2" })] : [],
+      }));
+      renderShelf();
+      await screen.findByText("Detour");
+      await user.click(within(library()).getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Detour" }));
+
+      const toolbar = await screen.findByRole("toolbar", { name: "Selected titles" });
+      expect(within(toolbar).getByRole("button", { name: "Remove from Watchlist" })).toBeDisabled();
+    });
+
+    it("marks every selected title watched: a film logged, a show's next episode", async () => {
+      const user = userEvent.setup();
+      getListItems.mockImplementation(async (id) => ({
+        items:
+          id === "wl"
+            ? [item("tt1", "Solaris", { listId: "wl" }), item("tt2", "Mirror", { listId: "wl", type: "series" })]
+            : [],
+      }));
+      markNextEpisodeWatched.mockResolvedValue({ season: 1, episode: 1 } as never);
+      const toolbar = await selectBoth(user);
+
+      await user.click(within(toolbar).getByRole("button", { name: "Mark watched" }));
+
+      await waitFor(() => expect(markNextEpisodeWatched).toHaveBeenCalledWith("tt2"));
+      expect(logWatch).toHaveBeenCalledWith(expect.objectContaining({ type: "movie", imdbId: "tt1" }));
+      expect(await screen.findByText("Marked 2 titles watched")).toBeInTheDocument();
+    });
+
+    it("leaves select mode on Escape, clearing the selection", async () => {
+      const user = userEvent.setup();
+      await selectBoth(user);
+
+      await user.keyboard("{Escape}");
+
+      await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected titles" })).toBeNull());
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      await user.click(within(library()).getByRole("button", { name: "Select" }));
+      expect(await screen.findByText("Select titles")).toBeInTheDocument();
+    });
+
+    it("drops a selected title a filter hides", async () => {
+      const user = userEvent.setup();
+      const toolbar = await selectBoth(user);
+
+      await user.type(screen.getByRole("searchbox", { name: "Filter the library by title" }), "Sol");
+      await waitFor(() => expect(within(toolbar).getByText("1 selected")).toBeInTheDocument());
+      await user.clear(screen.getByRole("searchbox", { name: "Filter the library by title" }));
+      expect(within(toolbar).getByText("1 selected")).toBeInTheDocument();
     });
   });
 });

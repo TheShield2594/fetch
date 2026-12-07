@@ -4,7 +4,7 @@ import { useHorizontalScroll } from "../components/carousel-utils";
 import { ScrollArrows } from "../components/ScrollArrows";
 import { CarouselTrack } from "../components/CarouselTrack";
 import { Link, useSearchParams } from "react-router";
-import { ChevronRight, Search } from "lucide-react";
+import { CheckSquare, ChevronRight, Search } from "lucide-react";
 import { browseGenre, canonicalGenres, canonicalGenreSet } from "../utils/genres";
 import { useRovingRow } from "../hooks/useRovingRow";
 import {
@@ -72,6 +72,10 @@ import { PosterCard, PosterCardSkeleton } from "../components/PosterCard";
 
 // Only an empty shelf draws it, so it stays off the cold start.
 const ShelfStarter = lazy(() => import("../components/ShelfStarter").then((m) => ({ default: m.ShelfStarter })));
+// Only select mode draws it (#1090), likewise.
+const ShelfSelectionToolbar = lazy(() =>
+  import("../components/ShelfSelectionToolbar").then((m) => ({ default: m.ShelfSelectionToolbar }))
+);
 
 /*
  * The Shelf.
@@ -246,6 +250,7 @@ function ShelfCell({
   ruler,
   actions,
   onOpen,
+  selection,
 }: {
   entry: ShelfEntry;
   eager: boolean;
@@ -256,13 +261,32 @@ function ShelfCell({
   ruler: ShelfRuler | null;
   actions: CardActionsConfig | null;
   onOpen: () => void;
+  /** In select mode: whether the card is picked, and how to flip it. A tap selects rather than opens. */
+  selection?: { selected: boolean; onToggle: () => void } | undefined;
 }) {
-  const quick = useCardActions(actions);
+  // No quick actions while selecting: the tap is the selection's.
+  const quick = useCardActions(selection ? null : actions);
   return (
     <PosterCard
       poster={entry.art}
       name={entry.title}
-      onOpen={onOpen}
+      onOpen={selection ? undefined : onOpen}
+      selected={!!selection?.selected}
+      selection={
+        selection ? (
+          // As on the Lists page: the whole card is the label, so a tap
+          // anywhere on it toggles the box, and the box is a real checkbox.
+          <label className="absolute inset-0 cursor-pointer rounded-2xl">
+            <input
+              type="checkbox"
+              checked={selection.selected}
+              onChange={selection.onToggle}
+              aria-label={`Select ${entry.title}`}
+              className="absolute left-2 top-2 h-5 w-5 cursor-pointer accent-accent-500"
+            />
+          </label>
+        ) : undefined
+      }
       openLabel={`Open details for ${entry.title}`}
       eager={eager}
       meta={entry.meta}
@@ -646,6 +670,42 @@ export function ShelfPage() {
   const visibleRest = rest.slice(windowed.start, windowed.end);
   // Whether the Library grid has had its first paint, and its cascade (#1092).
   const [libraryDrawn, setLibraryDrawn] = useState(false);
+
+  /* ── Select mode (#1090) ── */
+
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const endSelecting = useCallback(() => {
+    setSelecting(false);
+    setSelected(new Set());
+  }, []);
+  const toggleSelected = (key: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  // A filter or a sort keeps the selection only for titles still shown: one
+  // filtered away is not picked again when the filter comes off.
+  const [selectionFor, setSelectionFor] = useState(rest);
+  if (selectionFor !== rest) {
+    setSelectionFor(rest);
+    const shownKeys = new Set(rest.map((entry) => entry.key));
+    if ([...selected].some((key) => !shownKeys.has(key))) {
+      setSelected(new Set([...selected].filter((key) => shownKeys.has(key))));
+    }
+  }
+  // Esc leaves select mode, as Done does. An Escape something inside already
+  // used (the title filter clearing itself, a menu closing) stops there.
+  useEffect(() => {
+    if (!selecting) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) endSelecting();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selecting, endSelecting]);
 
   /* ── Actions ── */
 
@@ -1238,6 +1298,25 @@ export function ShelfPage() {
                     ))}
                   </SelectField>
                 )}
+                {(selecting || rest.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => (selecting ? endSelecting() : setSelecting(true))}
+                    aria-pressed={selecting}
+                    aria-label="Select"
+                    title="Select"
+                    className={`flex h-9 w-9 flex-none items-center justify-center rounded-full border transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
+                      selecting ? "bg-accent-500/15 text-accent-text" : ""
+                    }`}
+                    style={
+                      selecting
+                        ? { borderColor: "var(--border-strong)" }
+                        : { borderColor: "var(--border-strong)", color: "var(--text-dim)" }
+                    }
+                  >
+                    <CheckSquare className="h-4 w-4" />
+                  </button>
+                )}
                 <SelectField
                   aria-label="Sort the library"
                   value={sort}
@@ -1356,9 +1435,32 @@ export function ShelfPage() {
                     ruler={rulers.get(entry.key) ?? null}
                     actions={cardActions(entry)}
                     onOpen={() => openEntry(entry)}
+                    selection={
+                      selecting
+                        ? { selected: selected.has(entry.key), onToggle: () => toggleSelected(entry.key) }
+                        : undefined
+                    }
                   />
                 ))}
               </PosterGrid>
+            )}
+            {selecting && (
+              <Suspense fallback={null}>
+                <ShelfSelectionToolbar
+                  shown={rest}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onDone={endSelecting}
+                  lists={lists}
+                  watchlist={watchlistList}
+                  rows={items}
+                  onChanged={() => void load()}
+                  onWatched={(titles) => {
+                    for (const title of titles) addWatched(title.imdbId);
+                    if (titles.some((title) => title.type === "series")) void refreshProgress();
+                  }}
+                />
+              </Suspense>
             )}
           </section>
         </div>

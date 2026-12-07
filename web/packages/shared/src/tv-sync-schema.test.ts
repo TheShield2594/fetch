@@ -98,8 +98,39 @@ describe("tv-settings.ts against the TV's schema", () => {
   });
 
   it("knows the MDBList keys the TV has", () => {
-    const keys = ["mdblist_enabled", "mdblist_rating_order", ...MDBLIST_RATING_SOURCES.map((source) => `mdblist_show_${source}`)];
+    const keys = [
+      "mdblist_enabled",
+      "mdblist_rating_order",
+      "mdblist_show_on_hero",
+      ...MDBLIST_RATING_SOURCES.map((source) => `mdblist_show_${source}`),
+    ];
     expect(keys.filter((key) => keyType(MDBLIST_FEATURE, key) !== (key === "mdblist_rating_order" ? "string" : "boolean"))).toEqual([]);
+  });
+});
+
+/*
+ * The schema has each key's type but not the values an enum-backed string may
+ * hold, so these are copied from the TV's enums; keep them in step.
+ */
+describe("selects against the TV's enums", () => {
+  const options = (feature: string, key: string) => {
+    const field = TV_SETTING_FIELDS.find((f) => f.feature === feature && f.key === key);
+    if (field?.kind !== "select") throw new Error(`no select ${feature}.${key}`);
+    return { values: field.options.map((option) => option.value), defaultValue: field.defaultValue };
+  };
+
+  it.each([
+    // HomeContentFilter.kt
+    ["layout_settings", "home_content_filter", ["ALL", "MOVIES", "SHOWS", "ANIME"], "ALL"],
+    // LibrarySourceMode in LibraryModels.kt; TraktSettingsDataStore.DEFAULT_LIBRARY_SOURCE_MODE
+    ["trakt_settings", "library_source_mode", ["LOCAL", "TRAKT", "SIMKL", "MDBLIST", "FETCH_WEBSITE"], "TRAKT"],
+    // WatchProgressSource in TraktSettingsDataStore.kt
+    ["trakt_settings", "watch_progress_source", ["TRAKT", "SIMKL", "MDBLIST", "FETCH_SYNC", "FETCH_WEBSITE"], "TRAKT"],
+    // SimklAnimeIdPreference.kt
+    ["trakt_settings", "simkl_anime_id_preference", ["IMDB", "MAL", "KITSU", "TVDB"], "IMDB"],
+  ])("%s.%s offers every value the TV has", (feature, key, values, defaultValue) => {
+    expect(keyType(feature, key)).toBe("string");
+    expect(options(feature, key)).toEqual({ values, defaultValue });
   });
 });
 

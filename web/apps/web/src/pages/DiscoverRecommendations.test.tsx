@@ -33,6 +33,7 @@ vi.mock("../api", async (importOriginal) => {
       getCheckin: vi.fn(),
       getNowPlaying: vi.fn(),
       getTrending: vi.fn(),
+      getAnime: vi.fn(async () => ({ metas: [] })),
       getLists: vi.fn(async () => ({ lists: [] })),
       getListItems: vi.fn(async () => ({ items: [] })),
       getRecommendationsFor: vi.fn(async () => ({ metas: [] })),

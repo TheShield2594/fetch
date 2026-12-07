@@ -2,6 +2,7 @@ import { useCallback, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
+  AUTO_PLAY_ADDONS_KEY,
   EXPERIENCE_FEATURE,
   PLAYER_FEATURE,
   STREAM_BADGE_FEATURE,
@@ -36,6 +37,10 @@ import { RankingRulesEditor } from "./RankingRulesEditor";
 import { StreamBadgesEditor } from "./StreamBadgesEditor";
 import { HiddenTitlesEditor } from "./HiddenTitlesEditor";
 import { AutoPlayPatternEditor } from "./AutoPlayPatternEditor";
+import { AutoPlayAddonsPicker } from "./AutoPlayAddonsPicker";
+import { SubtitlePreview } from "./SubtitlePreview";
+import { AppearancePreview } from "./AppearancePreview";
+import { HomeLayoutPreview } from "./HomeLayoutPreview";
 import { compileAutoPlayPattern } from "@fetch/shared/auto-play-pattern";
 
 const AUTO_PLAY_PATTERN_KEY = "stream_auto_play_regex";
@@ -80,10 +85,12 @@ function FieldHelp({ text }: { text?: string | undefined }) {
 function FieldControl({
   field,
   document,
+  profileId,
   onChange,
 }: {
   field: TvSettingField;
   document: TvSettingsDocument;
+  profileId: string;
   onChange: (value: string | boolean | number | string[]) => void;
 }) {
   const id = useId();
@@ -200,6 +207,17 @@ function FieldControl({
     }
     case "multi": {
       const selected = value as string[];
+      if (field.key === AUTO_PLAY_ADDONS_KEY) {
+        return (
+          <AutoPlayAddonsPicker
+            profileId={profileId}
+            label={field.label}
+            help={field.help}
+            selected={selected}
+            onChange={(next) => onChange(next)}
+          />
+        );
+      }
       return (
         <fieldset className="sm:col-span-2">
           <legend className={labelClass} style={labelStyle}>
@@ -435,6 +453,16 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
         </label>
       )}
 
+      {/* At the top, by the Home and Posters fields it follows most. */}
+      {section === "layout" && (
+        <section className="space-y-3" aria-labelledby="tv-settings-layout-preview">
+          <h4 id="tv-settings-layout-preview" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+            Preview
+          </h4>
+          <HomeLayoutPreview document={document} profileId={profileId} />
+        </section>
+      )}
+
       {groups.map(({ group, fields }) =>
         fields.length === 0 ? null : (
           <section key={group.id} className="space-y-3" aria-labelledby={`tv-settings-${group.id}`}>
@@ -454,12 +482,31 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
                   key={`${field.feature}.${field.key}`}
                   field={field}
                   document={document}
+                  profileId={profileId}
                   onChange={(value) => change(withField(document, field, value))}
                 />
               ))}
             </div>
           </section>
         )
+      )}
+
+      {section === "appearance" && (
+        <section className="space-y-3" aria-labelledby="tv-settings-appearance-preview">
+          <h4 id="tv-settings-appearance-preview" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+            Preview
+          </h4>
+          <AppearancePreview document={document} />
+        </section>
+      )}
+
+      {section === "subtitles" && (
+        <section className="space-y-3" aria-labelledby="tv-settings-subtitle-preview">
+          <h4 id="tv-settings-subtitle-preview" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+            Preview
+          </h4>
+          <SubtitlePreview document={document} />
+        </section>
       )}
 
       {section === "content" && (

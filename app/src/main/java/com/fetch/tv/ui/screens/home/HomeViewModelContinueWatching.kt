@@ -9,6 +9,8 @@ import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.core.player.PlayerSessionTracker
+import com.fetch.tv.core.tracking.isNextUpWithinContinueWatchingWindow
+import com.fetch.tv.core.tracking.selectRecentContinueWatchingProgress
 import com.fetch.tv.core.util.isEpisodeReleaseAired
 import com.fetch.tv.core.util.parseEpisodeReleaseInstant
 import com.fetch.tv.core.util.selectEpisodeReleaseValue
@@ -306,12 +308,20 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 daysCap = daysCap,
                 nowEpochMs = System.currentTimeMillis()
             )
-            val recentItems = items
-                .asSequence()
-                .filter { progress -> cutoffMs == null || progress.lastWatched >= cutoffMs }
-                .sortedByDescending { it.lastWatched }
-                .take(CW_MAX_RECENT_PROGRESS_ITEMS)
-                .toList()
+            // A changed window: seeds already processed under the previous one are reconsidered,
+            // so widening surfaces their next-ups and narrowing drops them, without a restart.
+            if (continueWatchingDaysCapChanged(cwLastDaysCap, daysCap)) {
+                resetOlderSeedStateForWindowChange()
+            }
+            cwLastDaysCap = daysCap
+            // Paused items and completed history rows are capped separately, so a binge of
+            // completed episodes can't push a genuinely paused item inside the window out.
+            val recentItems = selectRecentContinueWatchingProgress(
+                items = items,
+                cutoffEpochMs = cutoffMs,
+                maxOtherItems = CW_MAX_RECENT_PROGRESS_ITEMS,
+                isInProgress = ::shouldTreatAsInProgressForContinueWatching
+            )
 
             val recentNextUpSeeds = nextUpSeeds
                 .asSequence()
@@ -472,6 +482,12 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 val (freshHasAired, freshIsReleaseAlert, freshIsNewSeasonRelease) = recalculateCachedReleaseBadge(cached)
                 // Respect "show unaired" setting (use recalculated hasAired)
                 if (!freshHasAired && !showUnairedNextUp) return@mapNotNull null
+                // Respect the window, as for fresh next-ups (release alerts always pass).
+                val cachedSortTimestamp =
+                    if (freshIsReleaseAlert && cached.releaseTimestamp != null) cached.releaseTimestamp else cached.lastWatched
+                if (!isNextUpWithinContinueWatchingWindow(cachedSortTimestamp, freshIsReleaseAlert, cutoffMs)) {
+                    return@mapNotNull null
+                }
                 // Drop if the series no longer has any watched-episode seeds
                 // (e.g. user unmarked all episodes as watched).
                 if (snapshot.hasLoadedRemoteProgress && cached.contentId !in activeSeedContentIds) return@mapNotNull null
@@ -764,9 +780,14 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             }
             scheduleOlderSeedRecheck()
             val olderSeedContentIds = allSeedContentIds - processedContentIds - cwProcessedOlderSeedContentIds
+            // After a window change, seeds with a resolution already cached are passed again
+            // (cheaply, from that cache) so they're re-judged against the new cutoff.
+            val reconsiderResolvedOlderSeeds = cwOlderSeedReprocessPending
+            val olderSeedGeneration = cwOlderSeedGeneration.get()
             val uncachedOlderSeedIds = olderSeedContentIds.filter { contentId ->
                 // Skip series validated recently — no new episodes expected within TTL.
                 if (olderSeedValidationFresh(contentId)) return@filter false
+                if (reconsiderResolvedOlderSeeds) return@filter true
                 // Allow series in disk cache to be re-resolved when their
                 // validation TTL has expired — otherwise stale badge flags
                 // (isNewSeasonRelease, isReleaseAlert) never get refreshed and
@@ -775,6 +796,9 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                     cwNextUpResolutionCache.keys.none { it.startsWith("$contentId|") }
                 }
             }.toSet()
+            if (reconsiderResolvedOlderSeeds && cwOlderSeedGeneration.get() == olderSeedGeneration) {
+                cwOlderSeedReprocessPending = false
+            }
             if (uncachedOlderSeedIds.isNotEmpty()) {
                 val seedsFromNextUp = nextUpSeeds
                     .filter { it.contentId in uncachedOlderSeedIds }
@@ -814,6 +838,9 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                         val discoveredNextUpItems = mutableListOf<ContinueWatchingItem.NextUp>()
                         var resolvedSinceLastEmit = 0
                         for (seed in uncachedSeeds) {
+                            // The window changed since this pass started: the run for the new
+                            // window reconsiders these seeds.
+                            if (cwOlderSeedGeneration.get() != olderSeedGeneration) break
                             cwProcessedOlderSeedContentIds += seed.contentId
                             // Re-check freshness — badge pipeline may have validated
                             // this series while we were processing earlier seeds.
@@ -837,11 +864,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             }
                             if (item != null) {
                                 conclusivelyProcessedOlderContentIds += seed.contentId
-                                if (
-                                    cutoffMs == null ||
-                                    item.info.sortTimestamp >= cutoffMs ||
-                                    item.info.isReleaseAlert
-                                ) {
+                                if (item.info.isWithinContinueWatchingWindow(cutoffMs)) {
                                     resolvedOlderNextUpContentIds += seed.contentId
                                 }
                                 // Same mid-season case as the lightweight path.
@@ -931,6 +954,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             kotlinx.coroutines.yield()
                         }
 
+                        if (cwOlderSeedGeneration.get() != olderSeedGeneration) return@launch
                         // Re-run badge evaluation with episode caches populated
                         // by buildNextUpItem — picks up fully-watched series
                         // discovered during async inject and persists their
@@ -1013,6 +1037,9 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             } - recentIds
             val olderToInclude = (persistedOlderItems + cachedOlderNextUp)
                 .distinctBy { it.info.contentId }
+                // Retained and persisted older items obey the current window too (a narrowed
+                // window takes effect without a restart), on the same terms as fresh ones.
+                .filter { it.info.isWithinContinueWatchingWindow(cutoffMs) }
                 .filter {
                     val isCachedFromDisk = cachedOlderNextUp.any { c -> c.info.contentId == it.info.contentId }
                     val pass =
@@ -1038,6 +1065,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             val freshContentIds = allNextUpItems.map { it.info.contentId }.toSet()
             val retainedFromCache = cachedNextUpItems.filter {
                 it.info.contentId !in freshContentIds &&
+                    it.info.isWithinContinueWatchingWindow(cutoffMs) &&
                     (
                         it.info.contentId !in conclusivelyProcessedOlderContentIds ||
                             it.info.contentId in resolvedOlderNextUpContentIds
@@ -1173,6 +1201,25 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             )
         }
     }
+}
+
+/** Whether a next-up card is inside the Continue Watching window (release alerts always are). */
+internal fun NextUpInfo.isWithinContinueWatchingWindow(cutoffMs: Long?): Boolean =
+    isNextUpWithinContinueWatchingWindow(sortTimestamp, isReleaseAlert, cutoffMs)
+
+/** A changed days cap, not the pipeline's first run (where [previous] is null). */
+internal fun continueWatchingDaysCapChanged(previous: Int?, current: Int): Boolean =
+    previous != null && previous != current
+
+/**
+ * The Continue Watching window changed: forget which older seeds were processed (and stop a
+ * pass still running under the old window), so the next run judges them against the new one.
+ */
+internal fun HomeViewModel.resetOlderSeedStateForWindowChange() {
+    cwOlderSeedGeneration.incrementAndGet()
+    cwProcessedOlderSeedContentIds.clear()
+    cwEvictedNegativeNextUpContentIds.clear()
+    cwOlderSeedReprocessPending = true
 }
 
 /**

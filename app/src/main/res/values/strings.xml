@@ -1348,7 +1348,7 @@
     <string name="trakt_library_source_dialog_title">Library source</string>
     <string name="trakt_library_source_fetch">Fetch Library</string>
     <string name="trakt_continue_watching_window">Continue Watching window</string>
-    <string name="trakt_continue_watching_subtitle">Trakt history considered for continue watching</string>
+    <string name="trakt_continue_watching_subtitle">How far back Trakt progress reaches in Continue Watching and the TV launcher row</string>
     <string name="trakt_comments_title">Comments</string>
     <string name="trakt_comments_subtitle">Show Trakt reviews on metadata pages</string>
     <string name="trakt_more_like_this_source_title">More Like This source</string>
@@ -1367,7 +1367,7 @@
     <string name="trakt_disconnect_title">Disconnect Trakt?</string>
     <string name="trakt_disconnect_subtitle">This will disconnect your Trakt account from Fetch.</string>
     <string name="trakt_cw_window_title">Continue Watching window</string>
-    <string name="trakt_cw_window_subtitle">Choose how much Trakt activity should appear in continue watching.</string>
+    <string name="trakt_cw_window_subtitle">Choose how far back Trakt progress should appear in Continue Watching. Applies only while Trakt is the Watch Progress source.</string>
     <string name="trakt_all_history">All history</string>
     <string name="trakt_days_format">%1$d days</string>
 

@@ -6,6 +6,7 @@ import androidx.annotation.VisibleForTesting
 import com.fetch.tv.core.lifecycle.AppForeground
 import com.fetch.tv.BuildConfig
 import com.fetch.tv.core.profile.ProfileManager
+import com.fetch.tv.core.tracking.selectNewestHistoryRowPerShow
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.local.TraktSettingsDataStore
 import com.fetch.tv.data.remote.api.TraktApi
@@ -2117,25 +2118,22 @@ class TraktProgressService @Inject constructor(
             if (items.isEmpty()) break
 
             // Filter items first (cheap), then map in parallel (expensive).
-            var shouldStop = false
-            val candidateItems = mutableListOf<TraktUserEpisodeHistoryItemDto>()
-            for (item in items) {
-                val contentId = normalizeContentId(item.show?.ids)
-                if (contentId.isBlank()) continue
-                if (results.containsKey(contentId)) continue
-
-                val itemLastWatched = parseIsoToMillis(item.watchedAt)
-                if (cutoffMs != null && itemLastWatched < cutoffMs) {
-                    shouldStop = true
-                    continue
+            // History is newest-first: keep each show's newest row only, so the cap counts
+            // shows rather than rows (a binge of one show no longer uses up the budget).
+            val selection = selectNewestHistoryRowPerShow(
+                page = items,
+                alreadySelected = results.keys,
+                cutoffEpochMs = cutoffMs,
+                maxShows = maxRecentEpisodeHistoryEntries,
+                contentIdOf = { item -> normalizeContentId(item.show?.ids) },
+                watchedAtEpochMsOf = { item -> parseIsoToMillis(item.watchedAt) },
+                // Rows the mapping would reject anyway don't take their show's place.
+                isUsable = { item ->
+                    item.episode?.season != null && item.episode?.number != null
                 }
-
-                candidateItems.add(item)
-                if (results.size + candidateItems.size >= maxRecentEpisodeHistoryEntries) {
-                    shouldStop = true
-                    break
-                }
-            }
+            )
+            val shouldStop = selection.reachedEnd
+            val candidateItems = selection.rows
 
             // Pre-fetch addon episode data for all unique shows so the mapping
             // phase hits warm caches instead of waiting on per-show network calls.

@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -120,6 +121,19 @@ class TraktSettingsDataStore @Inject constructor(
             WatchProgressSource.fromStorage(prefs[watchProgressSourceKey])
         }
     }.stateIn(scope, SharingStarted.Eagerly, DEFAULT_WATCH_PROGRESS_SOURCE)
+
+    /**
+     * The source this device's progress caches are switched to: the applied source once this
+     * device has reconciled one, else the profile's stored choice. Unlike [watchProgressSource] it
+     * also changes when a provider signs out or in here, which leaves the synced choice alone.
+     */
+    val activeWatchProgressSource: Flow<WatchProgressSource> = profileManager.activeProfileId.flatMapLatest { pid ->
+        factory.get(pid, FEATURE).data.map { prefs ->
+            prefs[appliedWatchProgressSourceKey]
+                ?.let { applied -> WatchProgressSource.entries.firstOrNull { it.name == applied } }
+                ?: WatchProgressSource.fromStorage(prefs[watchProgressSourceKey])
+        }
+    }.distinctUntilChanged()
 
     suspend fun getWatchProgressSource(profileId: Int): WatchProgressSource =
         WatchProgressSource.fromStorage(store(profileId).data.first()[watchProgressSourceKey])

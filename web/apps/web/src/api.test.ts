@@ -1024,3 +1024,37 @@ describe("the index.html preload", () => {
     );
   });
 });
+
+describe("getEveryRating", () => {
+  const ratings = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      imdbId: `tt${from + i}`,
+      type: "movie",
+      rating: 7,
+      note: null,
+      ratedAt: "2026-01-01T00:00:00.000Z",
+    }));
+
+  it("pages through every rating of a kind until a short page (#1103)", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ ratings: ratings(0, 200) }))
+      .mockResolvedValueOnce(json({ ratings: ratings(200, 50) }));
+
+    const res = await api.getEveryRating("movie");
+
+    expect(res.ratings).toHaveLength(250);
+    const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+    expect(urls).toEqual([
+      `${runtimeConfig.getApiBase()}/ratings?type=movie&limit=200`,
+      `${runtimeConfig.getApiBase()}/ratings?type=movie&limit=200&offset=200`,
+    ]);
+  });
+
+  it("stops after a bounded number of pages if every page comes back full", async () => {
+    fetchMock.mockImplementation(async () => json({ ratings: ratings(0, 200) }));
+
+    await api.getEveryRating("series");
+
+    expect(fetchMock).toHaveBeenCalledTimes(50);
+  });
+});

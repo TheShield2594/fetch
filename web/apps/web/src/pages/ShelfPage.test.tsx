@@ -23,10 +23,12 @@ vi.mock("../api", async (importOriginal) => {
       deletePlayback: vi.fn(),
       savePlayback: vi.fn(),
       logWatch: vi.fn(),
-      getAllRatings: vi.fn(),
+      getEveryRating: vi.fn(),
       getTrending: vi.fn(),
       addToList: vi.fn(),
       removeFromList: vi.fn(),
+      addToListBulk: vi.fn(),
+      removeFromListBulk: vi.fn(),
       getWatchedTitles: vi.fn(),
       getCalendar: vi.fn(),
     },
@@ -37,9 +39,16 @@ vi.mock("../api", async (importOriginal) => {
 // page that opens it.
 vi.mock("../components/MediaDetailPanel", async () => ({
   useDetailPanel: (await import("../components/media-detail/useDetailPanel")).useDetailPanel,
-  DetailPanel: ({ item, onClose }: { item: { name: string }; onClose: () => void }) => (
+  DetailPanel: ({
+    item,
+    onClose,
+  }: {
+    item: { name: string; year: number | null; genres: string[] };
+    onClose: () => void;
+  }) => (
     <div>
       <p>Detail panel: {item.name}</p>
+      <p>Panel facts: {[item.year, ...item.genres].filter(Boolean).join(" · ") || "none"}</p>
       <button type="button" onClick={onClose}>close panel</button>
     </div>
   ),
@@ -65,9 +74,11 @@ const getPlayback = vi.mocked(api.getPlayback);
 const deletePlayback = vi.mocked(api.deletePlayback);
 const savePlayback = vi.mocked(api.savePlayback);
 const logWatch = vi.mocked(api.logWatch);
-const getAllRatings = vi.mocked(api.getAllRatings);
+const getEveryRating = vi.mocked(api.getEveryRating);
 const getTrending = vi.mocked(api.getTrending);
 const addToList = vi.mocked(api.addToList);
+const addToListBulk = vi.mocked(api.addToListBulk);
+const removeFromListBulk = vi.mocked(api.removeFromListBulk);
 const removeFromList = vi.mocked(api.removeFromList);
 const getWatchedTitles = vi.mocked(api.getWatchedTitles);
 const getCalendar = vi.mocked(api.getCalendar);
@@ -138,10 +149,12 @@ beforeEach(() => {
   getPlayback.mockResolvedValue({ playback: [] });
   deletePlayback.mockResolvedValue(undefined);
   logWatch.mockResolvedValue({ watchEvent: { id: "we-1" } });
-  getAllRatings.mockResolvedValue({ ratings: [] });
+  getEveryRating.mockResolvedValue({ ratings: [] });
   // No artwork by default: the plain empty state, as without a TMDB key.
   getTrending.mockResolvedValue({ metas: [] });
   addToList.mockResolvedValue(undefined);
+  addToListBulk.mockResolvedValue({ added: [] });
+  removeFromListBulk.mockResolvedValue({ removed: [] });
   removeFromList.mockResolvedValue(undefined);
   getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
   getCalendar.mockResolvedValue({ calendar: [] });
@@ -666,6 +679,27 @@ describe("ShelfPage", () => {
       expect(within(rail).getAllByRole("listitem")).toHaveLength(2);
     });
 
+    // #1091: the rail is a `CarouselTrack`, as Discover's rows are.
+    it("fades the rail's edges and keeps it one Tab stop", async () => {
+      getSeriesProgress.mockResolvedValue([
+        series(),
+        series({ imdbId: "tt8", name: "Tidewater" }),
+        series({ imdbId: "tt7", name: "Low Country" }),
+      ]);
+      renderShelf();
+
+      const section = await upNext();
+      const rail = within(section).getByRole("list", { name: "More to pick up" });
+      const track = rail.parentElement!;
+      expect(track.querySelector("[data-carousel-fade='left']")).not.toBeNull();
+      expect(track.querySelector("[data-carousel-fade='right']")).not.toBeNull();
+      await waitFor(() => {
+        const stops = [...rail.querySelectorAll<HTMLElement>("button, a[href]")].filter((el) => el.tabIndex === 0);
+        expect(stops).toHaveLength(1);
+      });
+      expect(within(section).getByRole("button", { name: "Scroll Up next left", hidden: true })).toBeInTheDocument();
+    });
+
     it("draws a single item as the lead alone, not as one card in a grid", async () => {
       getSeriesProgress.mockResolvedValue([series()]);
       renderShelf();
@@ -817,20 +851,22 @@ describe("ShelfPage", () => {
     });
 
     it("sorts by the profile's own ratings, fetched only when asked for, and shows them", async () => {
-      getAllRatings.mockImplementation(async (type) => ({
+      getEveryRating.mockImplementation(async (type) => ({
         ratings: type === "movie" ? [{ imdbId: "tt1", type: "movie", rating: 9, ratedAt: "2026-01-01T00:00:00.000Z" }] : [],
       }));
       renderShelf("/?sort=rating");
 
       await waitFor(() => expect(libraryOrder()[0]).toBe("Bravo"));
-      expect(getAllRatings).toHaveBeenCalledWith("movie", 200);
+      // Every rating of each kind, not the newest 200 (#1103).
+      expect(getEveryRating).toHaveBeenCalledWith("movie");
+      expect(getEveryRating).toHaveBeenCalledWith("series");
       expect(screen.getByRole("img", { name: /your rating: 4\.5/i })).toBeInTheDocument();
     });
 
     it("doesn't fetch ratings for the default order", async () => {
       renderShelf();
       await screen.findByText("Alpha");
-      expect(getAllRatings).not.toHaveBeenCalled();
+      expect(getEveryRating).not.toHaveBeenCalled();
     });
 
     it("narrows the library to one list", async () => {
@@ -845,6 +881,57 @@ describe("ShelfPage", () => {
       await user.selectOptions(screen.getByRole("combobox", { name: "Show one list" }), "l2");
 
       await waitFor(() => expect(libraryOrder()).toEqual(["Detour"]));
+    });
+
+    // #1105
+    describe("the Unwatched toggle", () => {
+      beforeEach(() => {
+        // Bravo is a film seen; Charlie's show has one episode watched.
+        getListItems.mockResolvedValue({
+          items: [
+            item("tt1", "Bravo"),
+            item("tt2", "Alpha", { addedAt: "2026-05-01T00:00:00.000Z" }),
+            item("tt3", "Charlie", { type: "series" }),
+          ],
+        });
+        getWatchedTitles.mockResolvedValue({ movies: ["tt1"], series: ["tt3"] });
+      });
+
+      it("hides every watched film and started show, and brings them back", async () => {
+        const user = userEvent.setup();
+        renderShelf();
+        await screen.findByText("Alpha");
+        const toggle = screen.getByRole("button", { name: "Unwatched" });
+        expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+        await user.click(toggle);
+
+        expect(toggle).toHaveAttribute("aria-pressed", "true");
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha"]));
+        // The header counts what is shown.
+        expect(screen.getByRole("heading", { name: "Library 1" })).toBeInTheDocument();
+
+        await user.click(toggle);
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
+      });
+
+      it("is read from the URL, so it survives a reload", async () => {
+        renderShelf("/?unwatched=1");
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha"]));
+        expect(screen.getByRole("button", { name: "Unwatched" })).toHaveAttribute("aria-pressed", "true");
+      });
+
+      it("says so when it hides everything, and offers to turn itself off", async () => {
+        const user = userEvent.setup();
+        getWatchedTitles.mockResolvedValue({ movies: ["tt1", "tt2"], series: ["tt3"] });
+        renderShelf("/?unwatched=1");
+
+        expect(await screen.findByText(/You’ve watched everything here/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Show watched titles too" }));
+
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
+        expect(screen.getByRole("button", { name: "Unwatched" })).toHaveAttribute("aria-pressed", "false");
+      });
     });
   });
 
@@ -867,6 +954,25 @@ describe("ShelfPage", () => {
 
       await user.click(within(section).getByRole("button", { name: "Open details for The Long Shore" }));
       expect(await screen.findByText("Detail panel: The Long Shore")).toBeInTheDocument();
+    });
+
+    // #1106: the progress feed carries no year or genres; the library row does.
+    it("opens an in-progress show that is also in the library with its year and genres", async () => {
+      const user = userEvent.setup();
+      getSeriesProgress.mockResolvedValue([series()]);
+      getListItems.mockResolvedValue({
+        items: [
+          item("tt9", "The Long Shore", {
+            type: "series",
+            metadata: { name: "The Long Shore", poster: null, year: 2021, genres: ["Drama"], rating: 7.9 },
+          }),
+        ],
+      });
+      renderShelf();
+
+      const section = await screen.findByRole("region", { name: "Up next" });
+      await user.click(within(section).getByRole("button", { name: "Open details for The Long Shore" }));
+      expect(await screen.findByText("Panel facts: 2021 · Drama")).toBeInTheDocument();
     });
 
     it("falls back to a title from the watchlist not yet watched", async () => {
@@ -1041,6 +1147,140 @@ describe("ShelfPage", () => {
         expect(addToList).toHaveBeenCalledWith("wl", { type: "movie", imdbId: "tt1", title: "Detour" })
       );
       expect(await within(actions).findByRole("button", { name: "Remove Detour from Watchlist" })).toBeInTheDocument();
+    });
+  });
+
+  // #1090
+  describe("select mode", () => {
+    const watchlist: CatalogList = { id: "wl", name: "Watchlist", kind: "watchlist", itemCount: 2 };
+    const noir: CatalogList = { id: "l2", name: "Noir", kind: "custom", itemCount: 0 };
+
+    beforeEach(() => {
+      getLists.mockResolvedValue({ lists: [watchlist, noir] });
+      getListItems.mockImplementation(async (id) => ({
+        items:
+          id === "wl"
+            ? [
+                item("tt1", "Solaris", { listId: "wl", addedAt: "2026-02-01T00:00:00.000Z" }),
+                item("tt2", "Mirror", { listId: "wl" }),
+              ]
+            : [],
+      }));
+    });
+
+    const library = () => screen.getByRole("region", { name: /^Library/ });
+
+    async function selectBoth(user: ReturnType<typeof userEvent.setup>) {
+      renderShelf();
+      await screen.findByText("Solaris");
+      await user.click(within(library()).getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Solaris" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Mirror" }));
+      return screen.findByRole("toolbar", { name: "Selected titles" });
+    }
+
+    it("turns the cards into checkboxes, with a toolbar that counts them", async () => {
+      const user = userEvent.setup();
+      const toolbar = await selectBoth(user);
+
+      expect(within(toolbar).getByText("2 selected")).toBeInTheDocument();
+      // A tap selects rather than opens, and the quick actions step aside.
+      expect(within(library()).queryByRole("button", { name: /^Open details for/ })).toBeNull();
+      await user.click(within(toolbar).getByRole("button", { name: "Select none" }));
+      expect(within(toolbar).getByText("Select titles")).toBeInTheDocument();
+      await user.click(within(toolbar).getByRole("button", { name: "Select all" }));
+      expect(within(toolbar).getByText("2 selected")).toBeInTheDocument();
+    });
+
+    it("adds every selected title to a list at once", async () => {
+      const user = userEvent.setup();
+      const toolbar = await selectBoth(user);
+      const loads = getLists.mock.calls.length;
+
+      await user.click(within(toolbar).getByRole("button", { name: "Add to list…" }));
+      await user.click(within(toolbar).getByRole("button", { name: "Noir" }));
+
+      await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+      const [listId, sent] = addToListBulk.mock.calls[0]!;
+      expect(listId).toBe("l2");
+      expect(sent.map((title) => title.imdbId).sort()).toEqual(["tt1", "tt2"]);
+      expect(await screen.findByText("Added 2 titles to Noir")).toBeInTheDocument();
+      // The grid is asked for again, and select mode is done.
+      await waitFor(() => expect(getLists.mock.calls.length).toBeGreaterThan(loads));
+      expect(screen.queryByRole("toolbar", { name: "Selected titles" })).toBeNull();
+    });
+
+    it("removes the selection from the Watchlist, and Undo puts it back with its dates", async () => {
+      const user = userEvent.setup();
+      const toolbar = await selectBoth(user);
+
+      await user.click(within(toolbar).getByRole("button", { name: "Remove from Watchlist" }));
+
+      await waitFor(() => expect(removeFromListBulk).toHaveBeenCalledTimes(1));
+      const [listId, sent] = removeFromListBulk.mock.calls[0]!;
+      expect(listId).toBe("wl");
+      expect(sent.map((title) => title.imdbId).sort()).toEqual(["tt1", "tt2"]);
+      expect(await screen.findByText("Removed 2 titles from Watchlist")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+      const [backTo, restored] = addToListBulk.mock.calls[0]!;
+      expect(backTo).toBe("wl");
+      expect(restored.find((title) => title.imdbId === "tt1")?.addedAt).toBe("2026-02-01T00:00:00.000Z");
+    });
+
+    it("keeps Remove from Watchlist off until a title on the Watchlist is picked", async () => {
+      const user = userEvent.setup();
+      getListItems.mockImplementation(async (id) => ({
+        items: id === "l2" ? [item("tt4", "Detour", { listId: "l2" })] : [],
+      }));
+      renderShelf();
+      await screen.findByText("Detour");
+      await user.click(within(library()).getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Detour" }));
+
+      const toolbar = await screen.findByRole("toolbar", { name: "Selected titles" });
+      expect(within(toolbar).getByRole("button", { name: "Remove from Watchlist" })).toBeDisabled();
+    });
+
+    it("marks every selected title watched: a film logged, a show's next episode", async () => {
+      const user = userEvent.setup();
+      getListItems.mockImplementation(async (id) => ({
+        items:
+          id === "wl"
+            ? [item("tt1", "Solaris", { listId: "wl" }), item("tt2", "Mirror", { listId: "wl", type: "series" })]
+            : [],
+      }));
+      markNextEpisodeWatched.mockResolvedValue({ season: 1, episode: 1 } as never);
+      const toolbar = await selectBoth(user);
+
+      await user.click(within(toolbar).getByRole("button", { name: "Mark watched" }));
+
+      await waitFor(() => expect(markNextEpisodeWatched).toHaveBeenCalledWith("tt2"));
+      expect(logWatch).toHaveBeenCalledWith(expect.objectContaining({ type: "movie", imdbId: "tt1" }));
+      expect(await screen.findByText("Marked 2 titles watched")).toBeInTheDocument();
+    });
+
+    it("leaves select mode on Escape, clearing the selection", async () => {
+      const user = userEvent.setup();
+      await selectBoth(user);
+
+      await user.keyboard("{Escape}");
+
+      await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected titles" })).toBeNull());
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      await user.click(within(library()).getByRole("button", { name: "Select" }));
+      expect(await screen.findByText("Select titles")).toBeInTheDocument();
+    });
+
+    it("drops a selected title a filter hides", async () => {
+      const user = userEvent.setup();
+      const toolbar = await selectBoth(user);
+
+      await user.type(screen.getByRole("searchbox", { name: "Filter the library by title" }), "Sol");
+      await waitFor(() => expect(within(toolbar).getByText("1 selected")).toBeInTheDocument());
+      await user.clear(screen.getByRole("searchbox", { name: "Filter the library by title" }));
+      expect(within(toolbar).getByText("1 selected")).toBeInTheDocument();
     });
   });
 });

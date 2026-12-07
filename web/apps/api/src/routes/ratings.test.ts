@@ -218,5 +218,36 @@ describe("ratings routes", () => {
 
       expect(prismaMock.rating.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 50 }));
     });
+
+    it("pages past the first 200 with offset, in a stable order", async () => {
+      prismaMock.rating.findMany.mockResolvedValue([row({ imdbId: "tt201" })]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/ratings?type=movie&limit=200&offset=200" });
+
+      expect(res.statusCode).toBe(200);
+      const args = first(prismaMock.rating.findMany.mock.calls, "prismaMock.rating.findMany call")[0];
+      expect(args).toMatchObject({ where: { profileId: PROFILE_ID, type: "movie" }, take: 200, skip: 200 });
+      // A tiebreak after updatedAt, so ratings written in one instant don't
+      // straddle two pages.
+      expect(args.orderBy).toEqual([
+        { updatedAt: "desc" },
+        { type: "asc" },
+        { imdbId: "asc" },
+        { season: "asc" },
+        { episode: "asc" },
+      ]);
+      expect(res.json().ratings).toEqual([expect.objectContaining({ imdbId: "tt201" })]);
+    });
+
+    it.each(["-5", "abc", ""])("ignores an invalid offset (%j), as it does an invalid limit", async (offset) => {
+      prismaMock.rating.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/ratings?type=movie&offset=${offset}` });
+
+      expect(res.statusCode).toBe(200);
+      expect(first(prismaMock.rating.findMany.mock.calls, "prismaMock.rating.findMany call")[0]).not.toHaveProperty("skip");
+    });
   });
 });

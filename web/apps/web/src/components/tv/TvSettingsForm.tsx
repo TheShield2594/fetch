@@ -39,6 +39,7 @@ import { HiddenTitlesEditor } from "./HiddenTitlesEditor";
 import { AutoPlayPatternEditor } from "./AutoPlayPatternEditor";
 import { AutoPlayAddonsPicker } from "./AutoPlayAddonsPicker";
 import { SubtitlePreview } from "./SubtitlePreview";
+import { AppearancePreview } from "./AppearancePreview";
 import { compileAutoPlayPattern } from "@fetch/shared/auto-play-pattern";
 
 const AUTO_PLAY_PATTERN_KEY = "stream_auto_play_regex";
@@ -477,6 +478,15 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
             </div>
           </section>
         )
+      )}
+
+      {section === "appearance" && (
+        <section className="space-y-3" aria-labelledby="tv-settings-appearance-preview">
+          <h4 id="tv-settings-appearance-preview" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+            Preview
+          </h4>
+          <AppearancePreview document={document} />
+        </section>
       )}
 
       {section === "subtitles" && (

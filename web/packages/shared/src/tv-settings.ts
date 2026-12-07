@@ -1265,6 +1265,96 @@ export const withField = (
   return next;
 };
 
+// ─── Theme preview colours ───
+
+export type TvThemePreview = {
+  background: string;
+  card: string;
+  accent: string;
+  /** The label colour on the accent (the Play button's text). */
+  onAccent: string;
+  /** A focused card's fill; the focus ring itself is white in every theme. */
+  focusBackground: string;
+};
+
+/**
+ * Each built-in theme's colours as the TV draws them, for the Appearance
+ * preview. Copied from `BrandPalette.kt` (shared/src/main/kotlin/com/fetch/tv/
+ * ui/brand: `Fetch`, `Ocean`, `Emerald`, `Amber`, `White`: background,
+ * backgroundCard, accent, onAccent, focusBackground), which `ThemeColors.kt`
+ * reads; keep them in step. `CUSTOM` is the Custom theme's untinted ground
+ * (`BrandPalette.CustomGround`), its accent coming from the person's colours.
+ */
+export const TV_THEME_PREVIEW: Record<string, TvThemePreview> = {
+  FETCH: { background: "#0a0a0b", card: "#151517", accent: "#dc2b33", onAccent: "#ffffff", focusBackground: "#2a2a2e" },
+  OCEAN: { background: "#0a0f14", card: "#131d27", accent: "#4cb5f5", onAccent: "#0a0f14", focusBackground: "#1f3242" },
+  EMERALD: { background: "#0b110e", card: "#142019", accent: "#3dd68c", onAccent: "#0b110e", focusBackground: "#213a2d" },
+  AMBER: { background: "#120f0b", card: "#201b14", accent: "#f5a524", onAccent: "#120f0b", focusBackground: "#3a2f20" },
+  WHITE: { background: "#0d0d0d", card: "#222222", accent: "#f5f5f5", onAccent: "#111111", focusBackground: "#303030" },
+  CUSTOM: { background: "#0c0d0f", card: "#20242a", accent: "#b75aff", onAccent: "#ffffff", focusBackground: "#242424" },
+};
+
+/** Relative luminance of `#rrggbb`, as WCAG works it out. */
+const luminance = (hex: string): number => {
+  const channel = (offset: number) => {
+    const c = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+};
+
+/** Black or white, whichever reads better on every one of `colors`, as the TV picks a label for the Custom accent. */
+const bestLabelOn = (colors: string[]): string => {
+  const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const worst = (label: number) => Math.min(...colors.map((color) => contrast(luminance(color), label)));
+  return worst(1) >= worst(0) ? "#ffffff" : "#000000";
+};
+
+export type TvAppearancePreview = TvThemePreview & {
+  /** The accent as CSS: a gradient for a Custom theme of three different colours. */
+  accentFill: string;
+  fontFamily: string;
+  /** The chosen font as the App font field names it. */
+  fontLabel: string;
+  /** False when the chosen face isn't on the website, and a similar one stands in. */
+  fontAvailable: boolean;
+};
+
+/** The TV's font choices as CSS `font-family` lists; only Schibsted Grotesk is self-hosted here. */
+const TV_FONT_FAMILIES: Record<string, string> = {
+  SCHIBSTED_GROTESK: '"Schibsted Grotesk", sans-serif',
+  INTER: 'Inter, "Schibsted Grotesk", sans-serif',
+  DM_SANS: '"DM Sans", "Schibsted Grotesk", sans-serif',
+  OPEN_SANS: '"Open Sans", "Schibsted Grotesk", sans-serif',
+};
+
+/** The colours and font the Appearance page has now: theme, custom colours, AMOLED and font. */
+export const readAppearancePreview = (document: TvSettingsDocument): TvAppearancePreview => {
+  const theme = String(readSetting(document, THEME_FEATURE, "selected_theme") ?? "FETCH");
+  let colors = TV_THEME_PREVIEW[theme] ?? TV_THEME_PREVIEW.FETCH!;
+  let accentFill = colors.accent;
+  if (theme === "CUSTOM") {
+    const palette = readPalette(String(readSetting(document, THEME_FEATURE, "custom_theme_colors") ?? DEFAULT_CUSTOM_THEME_COLORS));
+    const solid = palette.every((color) => color === palette[0]);
+    const brush = solid ? [palette[0]!] : palette;
+    colors = { ...colors, accent: palette[0]!, onAccent: bestLabelOn(brush) };
+    accentFill = solid ? palette[0]! : `linear-gradient(90deg, ${palette.join(", ")})`;
+  }
+  const amoled = readSetting(document, THEME_FEATURE, "amoled_mode") === true;
+  const pureBlackSurfaces = amoled && readSetting(document, THEME_FEATURE, "amoled_surfaces_mode") === true;
+  if (amoled) colors = { ...colors, background: "#000000" };
+  if (pureBlackSurfaces) colors = { ...colors, card: "#000000" };
+  const font = String(readSetting(document, THEME_FEATURE, "selected_font") ?? "SCHIBSTED_GROTESK");
+  const fontField = TV_SETTING_FIELDS.find((f) => f.feature === THEME_FEATURE && f.key === "selected_font");
+  return {
+    ...colors,
+    accentFill,
+    fontFamily: TV_FONT_FAMILIES[font] ?? TV_FONT_FAMILIES.SCHIBSTED_GROTESK!,
+    fontAvailable: font === "SCHIBSTED_GROTESK",
+    fontLabel: fontField?.kind === "select" ? (fontField.options.find((option) => option.value === font)?.label ?? font) : font,
+  };
+};
+
 // ─── Hero catalogs and pinned Home rows ───
 //
 // Both are JSON array strings in `layout_settings` holding TV catalog keys:

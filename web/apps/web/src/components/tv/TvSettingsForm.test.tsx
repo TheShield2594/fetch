@@ -175,6 +175,17 @@ describe("TvSettingsForm", () => {
     expect(theme.amoled_surfaces_mode).toEqual({ type: "boolean", value: true });
   });
 
+  it("previews the theme and AMOLED as they change, before saving (#1288)", async () => {
+    await renderForm("appearance");
+    const play = () => screen.getByTestId("appearance-preview-play");
+    expect(play().style.background).toBe("rgb(220, 43, 51)");
+    await userEvent.selectOptions(screen.getByLabelText("Theme"), "AMBER");
+    expect(play().style.background).toBe("rgb(245, 165, 36)");
+    await userEvent.click(screen.getByRole("switch", { name: /AMOLED mode/ }));
+    expect(screen.getByTestId("appearance-preview").style.background).toBe("rgb(0, 0, 0)");
+    expect(saveTvSettings).not.toHaveBeenCalled();
+  });
+
   it("hides Advanced-mode settings until asked, and opens with them when the TV is in Advanced mode", async () => {
     await renderForm("subtitles");
     expect(screen.queryByRole("switch", { name: /Strip SDH/ })).not.toBeInTheDocument();

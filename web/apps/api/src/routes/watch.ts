@@ -72,6 +72,23 @@ const isTimeZone = (value: string): boolean => {
   }
 };
 
+/**
+ * The zone `/watch/stats/pattern` cuts its days and hours in: the one asked
+ * for, by its canonical name, or UTC when it is missing or not one `Intl`
+ * knows. An offset like "+01:00" is not taken either, though `Intl` accepts
+ * it: Postgres reads a bare offset POSIX-style, west of Greenwich positive,
+ * which would shift the hours the wrong way.
+ */
+const patternTimeZone = (value: unknown): string => {
+  if (typeof value !== "string" || !value.trim()) return "UTC";
+  try {
+    const resolved = new Intl.DateTimeFormat(undefined, { timeZone: value.trim() }).resolvedOptions().timeZone;
+    return /^[+-]/.test(resolved) ? "UTC" : resolved;
+  } catch {
+    return "UTC";
+  }
+};
+
 function serializeWatchEvent<T extends { traktHistoryId: bigint | null }>(event: T) {
   return { ...event, traktHistoryId: event.traktHistoryId != null ? event.traktHistoryId.toString() : null };
 }
@@ -93,6 +110,9 @@ type MetadataStatsRow = {
     rating: number | null;
     poster: string | null;
   }[] | null;
+  // json_build_object's numbers arrive as JS numbers, not bigints.
+  top_networks: { network: string; shows: number; episodes: number }[] | null;
+  network_coverage: { known: number; total: number } | null;
 };
 
 // The one number /watch/stats asks Postgres to total: each event's run
@@ -100,6 +120,14 @@ type MetadataStatsRow = {
 // history. A bigint, like the streaks, so it is Number()ed on the way out.
 type RuntimeStatsRow = {
   total_runtime_minutes: bigint;
+};
+
+// One row of /watch/stats/pattern: the plays that fell on one weekday (ISO,
+// 1 = Monday) at one hour, local time. SUM over an int is a bigint.
+type WatchPatternRow = {
+  weekday: number;
+  hour: number;
+  plays: bigint;
 };
 
 const watchRoutes: FastifyPluginAsync = async (app) => {
@@ -724,6 +752,44 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
+  /**
+   * When the profile watches: plays by weekday (Monday first) and by hour of
+   * day, in the caller's time zone (`tz`, an IANA name). A missing or unknown
+   * zone falls back to UTC rather than failing, and the answer names the zone
+   * it used. Undated watches have no weekday or hour and are left out.
+   */
+  app.get<{ Querystring: { tz?: unknown } }>("/watch/stats/pattern", async (request) => {
+    const timeZone = patternTimeZone(request.query.tz);
+
+    // One pass, at most 7 × 24 rows: each (weekday, hour) cell, which Node
+    // then folds into the two series.
+    const rows = await prisma.$queryRaw<WatchPatternRow[]>(Prisma.sql`
+      WITH local_watches AS (
+        SELECT "watchedAt" AT TIME ZONE ${timeZone} AS local_at, plays
+        FROM "WatchEvent"
+        WHERE "profileId" = ${request.profileId!}::uuid AND NOT "dateUnknown"
+      )
+      SELECT
+        EXTRACT(ISODOW FROM local_at)::int AS weekday,
+        EXTRACT(HOUR FROM local_at)::int AS hour,
+        SUM(plays) AS plays
+      FROM local_watches
+      GROUP BY 1, 2
+    `);
+
+    const weekdays = Array.from({ length: 7 }, () => 0);
+    const hours = Array.from({ length: 24 }, () => 0);
+    for (const row of rows) {
+      const weekday = Number(row.weekday);
+      const hour = Number(row.hour);
+      const plays = Number(row.plays);
+      if (weekday >= 1 && weekday <= 7) weekdays[weekday - 1]! += plays;
+      if (hour >= 0 && hour <= 23) hours[hour]! += plays;
+    }
+
+    return { weekdays, hours, timeZone };
+  });
+
   app.get("/watch/stats/detailed", async (request) => {
     const profileId = request.profileId!;
     const twelveMonthsAgo = new Date();
@@ -734,7 +800,9 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     // Everything here is aggregated in Postgres rather than in Node: the inputs
     // (every event in the window, every distinct title ever watched) grow without
     // bound with watch history, but the outputs are fixed-size — 12 monthly
-    // buckets, 15 genres, 10 titles. Two round trips, one per source table.
+    // buckets, 15 genres, 10 titles, 10 networks. Two round trips: the
+    // streaks and months from the events, everything that needs a metadata
+    // row in the second.
     const [eventStats, metadataStats] = await Promise.all([
       prisma.$queryRaw<EventStatsRow[]>(Prisma.sql`
         WITH distinct_days AS (
@@ -768,6 +836,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       // Joined on imdbId alone (not imdbId + type) to match the historical
       // behaviour: a title with both a movie and a series metadata row
       // contributes both to the genre histogram and to the top-rated list.
+      // The networks join the series row only: a network is a show's.
       prisma.$queryRaw<MetadataStatsRow[]>(Prisma.sql`
         WITH watched AS (
           SELECT DISTINCT "imdbId" AS imdb_id
@@ -796,8 +865,47 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
           WHERE rating IS NOT NULL
           ORDER BY rating DESC, "imdbId" ASC
           LIMIT 10
+        ),
+        -- Top networks (#1317): every watched show, its episode plays, and
+        -- the network on its series row. A show whose row has no network yet
+        -- (filled only once its details have been fetched) is still a
+        -- watched show: it counts towards the coverage total.
+        watched_shows AS (
+          SELECT
+            s.series_id,
+            s.episodes,
+            NULLIF(BTRIM(m.network), '') AS network
+          FROM (
+            SELECT "seriesImdbId" AS series_id, SUM(plays) AS episodes
+            FROM "WatchEvent"
+            WHERE "profileId" = ${profileId}::uuid AND type = 'episode' AND "seriesImdbId" IS NOT NULL
+            GROUP BY "seriesImdbId"
+          ) s
+          LEFT JOIN "Metadata" m ON m."imdbId" = s.series_id AND m.type = 'series'
+        ),
+        network_counts AS (
+          SELECT network, COUNT(*)::int AS shows, SUM(episodes)::int AS episodes
+          FROM watched_shows
+          WHERE network IS NOT NULL
+          GROUP BY network
+          ORDER BY episodes DESC, network ASC
+          LIMIT 10
         )
         SELECT
+          COALESCE((
+            SELECT json_agg(
+              json_build_object('network', network, 'shows', shows, 'episodes', episodes)
+              ORDER BY episodes DESC, network ASC
+            )
+            FROM network_counts
+          ), '[]'::json) AS top_networks,
+          (
+            SELECT json_build_object(
+              'known', COUNT(*) FILTER (WHERE network IS NOT NULL),
+              'total', COUNT(*)
+            )
+            FROM watched_shows
+          ) AS network_coverage,
           COALESCE((
             SELECT json_agg(json_build_object('genre', genre, 'count', count) ORDER BY count DESC, genre ASC)
             FROM genre_counts
@@ -834,6 +942,11 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       currentStreak: Number(eventStats[0]?.current_streak ?? 0),
       longestStreak: Number(eventStats[0]?.longest_streak ?? 0),
       topRated: metadataStats[0]?.top_rated ?? [],
+      topNetworks: metadataStats[0]?.top_networks ?? [],
+      networkCoverage: {
+        known: Number(metadataStats[0]?.network_coverage?.known ?? 0),
+        total: Number(metadataStats[0]?.network_coverage?.total ?? 0),
+      },
     };
   });
 

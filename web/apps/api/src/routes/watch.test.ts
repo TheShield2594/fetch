@@ -62,6 +62,8 @@ type EventStatsRow = {
 type MetadataStatsRow = {
   genres: { genre: string; count: number }[];
   top_rated: { imdbId: string; name: string; type: string; rating: number | null; poster: string | null }[];
+  top_networks?: { network: string; shows: number; episodes: number }[];
+  network_coverage?: { known: number; total: number };
 };
 type RuntimeStatsRow = {
   total_runtime_minutes: bigint;
@@ -934,7 +936,105 @@ describe("watch routes", () => {
     });
   });
 
+  describe("GET /watch/stats/pattern (#1318)", () => {
+    const patternQuery = () => prismaMock.$queryRaw.mock.calls[0]![0] as { values: unknown[] };
+
+    it("folds the (weekday, hour) cells into Monday-first weekdays and 24 hours, zero-filled", async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([
+        // Tuesday 00h, Tuesday 21h, Sunday 21h — SUM(plays) arrives as a bigint.
+        { weekday: 2, hour: 0, plays: 1n },
+        { weekday: 2, hour: 21, plays: 3n },
+        { weekday: 7, hour: 21, plays: 2n },
+      ]);
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/pattern?tz=Europe/Berlin" });
+
+      expect(response.statusCode).toBe(200);
+      const expectedHours = Array.from({ length: 24 }, () => 0);
+      expectedHours[0] = 1;
+      expectedHours[21] = 5;
+      expect(response.json()).toEqual({
+        weekdays: [0, 4, 0, 0, 0, 0, 2],
+        hours: expectedHours,
+        timeZone: "Europe/Berlin",
+      });
+      // The zone and the profile are bound values, never part of the SQL text.
+      expect(patternQuery().values).toEqual(expect.arrayContaining(["Europe/Berlin", PROFILE_ID]));
+      expect(rawQueryText(patternQuery())).toContain('NOT "dateUnknown"');
+      expect(rawQueryText(patternQuery())).not.toContain("Europe/Berlin");
+    });
+
+    it.each([
+      ["missing", ""],
+      ["unknown", "?tz=Mars/Olympus"],
+      ["an offset Postgres would read backwards", "?tz=%2B01:00"],
+      ["given twice", "?tz=Europe/Berlin&tz=Asia/Tokyo"],
+    ])("falls back to UTC when the zone is %s, and says so", async (_case, search) => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([]);
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: `/watch/stats/pattern${search}` });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        weekdays: Array.from({ length: 7 }, () => 0),
+        hours: Array.from({ length: 24 }, () => 0),
+        timeZone: "UTC",
+      });
+      expect(patternQuery().values).toContain("UTC");
+    });
+
+    it("names a zone by its canonical spelling", async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([]);
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/pattern?tz=europe/berlin" });
+
+      expect(response.json().timeZone).toBe("Europe/Berlin");
+    });
+  });
+
   describe("GET /watch/stats/detailed", () => {
+    it("returns the top networks and how many watched shows they are based on (#1317)", async () => {
+      metadataStatsRows = [
+        {
+          genres: [],
+          top_rated: [],
+          top_networks: [
+            { network: "HBO", shows: 2, episodes: 30 },
+            { network: "BBC One", shows: 1, episodes: 6 },
+          ],
+          network_coverage: { known: 3, total: 4 },
+        },
+      ];
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/detailed" });
+      const body = response.json();
+
+      expect(body.topNetworks).toEqual([
+        { network: "HBO", shows: 2, episodes: 30 },
+        { network: "BBC One", shows: 1, episodes: 6 },
+      ]);
+      expect(body.networkCoverage).toEqual({ known: 3, total: 4 });
+
+      // Still in Postgres, in the metadata round trip: a network is the
+      // series row's, and the list is capped there.
+      const metadataQuery = prismaMock.$queryRaw.mock.calls
+        .map((call) => rawQueryText(call[0]))
+        .find((text) => text.includes("watched_metadata"));
+      expect(metadataQuery).toContain(`m.type = 'series'`);
+      expect(metadataQuery).toContain("ORDER BY episodes DESC, network ASC");
+      expect(metadataQuery).toContain("LIMIT 10");
+    });
+
+    it("answers no networks, and no coverage, for a profile with nothing known", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/detailed" });
+
+      expect(response.json()).toEqual(
+        expect.objectContaining({ topNetworks: [], networkCoverage: { known: 0, total: 0 } })
+      );
+    });
+
     it("surfaces the current/longest streak from the raw SQL query", async () => {
       eventStatsRows = [{ longest_streak: 12n, current_streak: 3n, monthly: [] }];
 

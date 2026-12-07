@@ -19,6 +19,7 @@ describe("cacheTierForPath", () => {
   it("puts everything the user owns in the tier that spends a round trip", () => {
     expect(cacheTierForPath("/watchlist")).toBe("revalidate");
     expect(cacheTierForPath("/watch/stats/detailed")).toBe("revalidate");
+    expect(cacheTierForPath("/watch/stats/pattern")).toBe("revalidate");
     expect(cacheTierForPath("/lists/abc/items")).toBe("revalidate");
     expect(cacheTierForPath("/collection")).toBe("revalidate");
     expect(cacheTierForPath("/tags")).toBe("revalidate");

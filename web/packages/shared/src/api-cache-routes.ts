@@ -91,7 +91,7 @@ export const API_CACHE_ROUTES: readonly ApiCacheRoute[] = [
   { pattern: "playback", tier: "revalidate" },
   { pattern: "watch/history(?:/months)?", tier: "revalidate" },
   { pattern: "watch/titles", tier: "revalidate" },
-  { pattern: "watch/stats(?:/detailed)?", tier: "revalidate" },
+  { pattern: "watch/stats(?:/detailed|/pattern)?", tier: "revalidate" },
   { pattern: "lists(?:/.*)?", tier: "revalidate" },
   { pattern: "calendar", tier: "revalidate" },
   { pattern: "collection", tier: "revalidate" },

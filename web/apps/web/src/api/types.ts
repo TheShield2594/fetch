@@ -156,12 +156,32 @@ export type WatchStats = {
   totalRuntimeMinutes?: number | undefined;
 };
 
+/** When the profile watches: plays by weekday and by hour, in `timeZone`. */
+export type WatchPattern = {
+  /** Seven counts, Monday first. */
+  weekdays: number[];
+  /** Twenty-four counts, midnight first. */
+  hours: number[];
+  /** The zone the server cut days and hours in: the one asked for, or UTC. */
+  timeZone: string;
+};
+
 export type DetailedWatchStats = {
   monthly: { month: string; movies: number; episodes: number }[];
   genreDistribution: { genre: string; count: number }[];
   currentStreak: number;
   longestStreak: number;
   topRated: { imdbId: string; name: string; type: string; rating: number | null; poster: string | null }[];
+  /**
+   * The networks of the shows watched, most episode plays first, at most ten.
+   * Absent from an API older than the field.
+   */
+  topNetworks?: { network: string; shows: number; episodes: number }[] | undefined;
+  /**
+   * How many watched shows have a known network (`known`) out of all of them
+   * (`total`): a network is only filled in once a show's details are fetched.
+   */
+  networkCoverage?: { known: number; total: number } | undefined;
 };
 
 export type YearInReviewStats = {

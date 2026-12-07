@@ -225,3 +225,46 @@ describe("Discover AI rails", () => {
     expect(await card("Solaris")).toBeInTheDocument();
   });
 });
+
+// #1109: the AI rails leave out what the profile has already watched, as
+// every other rail does.
+describe("Discover AI rails and what you've seen", () => {
+  it("leaves a watched pick out of its rail", async () => {
+    vi.mocked(api.getWatchedTitles).mockResolvedValue({ movies: ["tt-solaris"], series: [] });
+    getAiRecommendations.mockImplementation(async (kind) =>
+      kind === "movie" ? recs("Arrival", "Solaris") : recs("Severance")
+    );
+    renderDiscover();
+
+    expect(await card("Arrival")).toBeInTheDocument();
+    await waitFor(() => expect(api.getWatchedTitles).toHaveBeenCalled());
+    cardIsGone("Solaris");
+  });
+
+  it("says so when every pick has been watched", async () => {
+    vi.mocked(api.getWatchedTitles).mockResolvedValue({ movies: ["tt-arrival"], series: [] });
+    getAiRecommendations.mockImplementation(async (kind) =>
+      kind === "movie" ? recs("Arrival") : recs("Severance")
+    );
+    renderDiscover();
+
+    expect(await screen.findByText("You've seen all of these")).toBeInTheDocument();
+    cardIsGone("Arrival");
+  });
+
+  it("drops a pick marked watched from its card", async () => {
+    const user = userEvent.setup();
+    getAiRecommendations.mockImplementation(async (kind) =>
+      kind === "movie" ? recs("Arrival") : { metas: [{ ...meta("Severance"), type: "series" }, { ...meta("Dark"), type: "series" }], reasons: {} }
+    );
+    vi.mocked(api.markNextEpisodeWatched).mockResolvedValue({ season: 1, episode: 1 } as never);
+    renderDiscover();
+
+    await card("Severance");
+    const actions = await screen.findByRole("group", { name: "Quick actions for Severance" });
+    await user.click(within(actions).getByRole("button", { name: "Mark the next episode of Severance watched" }));
+
+    await waitFor(() => cardIsGone("Severance"));
+    expect(await card("Dark")).toBeInTheDocument();
+  });
+});

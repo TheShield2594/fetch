@@ -693,8 +693,9 @@ export function DiscoverPage() {
   };
 
   // A title marked watched from a card joins `seen` at once, which is what
-  // the page is built on: it leaves the rails that only offer the unseen, and
-  // gains its tick on the ones that don't filter (the AI picks).
+  // the page is built on: it leaves every rail that only offers the unseen —
+  // the AI picks included (#1109) — and gains its tick on the watchlist rail
+  // until the next read moves it on.
   const markWatchedFromCard = (id: string) =>
     setWatchedTitles((prev) => (prev.includes(id) ? prev : [...prev, id]));
 
@@ -747,6 +748,18 @@ export function DiscoverPage() {
 
   const watchlistRail = watchlist.items.filter((i) => !seen.has(i.id));
   const becauseRail = because.value.seed?.imdbId === seedId ? unseen(because.value.metas) : [];
+  // The AI picks answer to the same filter as every other rail (#1109): a
+  // title already watched, or the one the lead is showing, is not a pick. The
+  // reasons are looked up by id, so they need no filtering of their own.
+  const movieRecsRail = unseen(movieRecs.value);
+  const seriesRecsRail = unseen(seriesRecsSection.value);
+  // A pick list the filter emptied because you've watched it all says so,
+  // rather than vanishing as if the provider had nothing to offer. One whose
+  // only pick is the lead steps aside, as the trending rails do.
+  const allSeen = (picks: TrendingMeta[]) =>
+    picks.length > 0 && picks.every((m) => seen.has(m.id)) ? (
+      <EmptyState size="section" title="You've seen all of these" />
+    ) : undefined;
   const trendingFailed = trendingMovies.failed && trendingSeries.failed;
   const hasUpcoming = calendar.loading || calendar.value.length > 0 || calendar.failed;
 
@@ -956,10 +969,11 @@ export function DiscoverPage() {
       <DiscoverRail
         title="Films picked for you"
         reason={aiReason}
-        items={movieRecs.value}
+        items={movieRecsRail}
         loading={movieRecs.loading && aiActive}
         failed={movieRecs.failed}
         onRetry={() => void (aiActive ? loadMovieRecs() : loadAiSection())}
+        empty={allSeen(movieRecs.value)}
         reasons={movieReasons}
         marker={aiMarker}
         onSelect={openMeta}
@@ -968,10 +982,11 @@ export function DiscoverPage() {
       <DiscoverRail
         title="Shows picked for you"
         reason={aiReason}
-        items={seriesRecsSection.value}
+        items={seriesRecsRail}
         loading={seriesRecsSection.loading && aiActive}
         failed={seriesRecsSection.failed}
         onRetry={() => void (aiActive ? loadSeriesRecs() : loadAiSection())}
+        empty={allSeen(seriesRecsSection.value)}
         reasons={seriesReasons}
         marker={aiMarker}
         onSelect={(i) => openMeta({ ...i, type: "series" })}

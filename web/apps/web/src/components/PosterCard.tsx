@@ -30,7 +30,11 @@ import { useLongPress } from "../hooks/useLongPress";
  *                and the list names in the accessible name. Not a heart, not a
  *                chip: it is a fact about your library, and it is quiet.
  *   watched      `watched`: a tick in the same corner, before the bookmark,
- *                for a title you have already seen. The same quiet disc.
+ *                for a title you have already seen.
+ *                The two share one flat tag tucked into the frame's corner, a
+ *                label printed on the art rather than a control on top of it.
+ *                They used to be 28px dark discs, the shape every real button
+ *                over a poster has, and read as something to tap (#1211).
  *   marker       top-left of the art, for the one thing that is about *why*
  *                the card is here — an AI pick, a rank.
  *   progress     along the bottom of the art, where a scrubber would be.
@@ -187,24 +191,26 @@ export function PosterCard({
           // Decorative: what they say is in the caption's sr-only text.
           // Stands aside while the quick actions show: one of them is the
           // same bookmark, as a button, and two of it read as a mistake.
-          <div aria-hidden="true" className={`absolute right-2 top-2 flex gap-1 transition-opacity duration-fast${quickAction || actions ? " [@media(hover:hover)]:group-hover:opacity-0 group-focus-within:opacity-0" : ""}`}>
+          // A corner tag rather than discs: flush with the frame's top and
+          // right edges, square where it meets them (the frame's own radius
+          // clips that corner) and rounded only on the inside one, so it
+          // reads as part of the art. The thin dark backing — fixed rather
+          // than themed, on artwork of unknown colour — and the icons' own
+          // shadow keep it legible on a pale poster.
+          <div
+            aria-hidden="true"
+            data-card-marks=""
+            className={`absolute right-0 top-0 flex items-center gap-1.5 rounded-bl-lg py-1.5 pl-2 pr-2.5 text-white transition-opacity duration-fast${quickAction || actions ? " [@media(hover:hover)]:group-hover:opacity-0 group-focus-within:opacity-0" : ""}`}
+            style={{ background: "rgba(0,0,0,0.45)" }}
+          >
             {watched && (
-              <span
-                title="Watched"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-white"
-                // Fixed rather than themed: it sits on artwork of unknown colour.
-                style={{ background: "rgba(0,0,0,0.6)" }}
-              >
-                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              <span title="Watched" className="flex">
+                <Check className="h-4 w-4 drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]" strokeWidth={3} />
               </span>
             )}
             {listed && (
-              <span
-                title={`In ${inLists.join(", ")}`}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-white"
-                style={{ background: "rgba(0,0,0,0.6)" }}
-              >
-                <BookmarkCheck className="h-3.5 w-3.5" />
+              <span title={`In ${inLists.join(", ")}`} className="flex">
+                <BookmarkCheck className="h-4 w-4 drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]" />
               </span>
             )}
           </div>

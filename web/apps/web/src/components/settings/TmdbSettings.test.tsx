@@ -82,4 +82,26 @@ describe("TmdbSettings", () => {
 
     expect(await screen.findByText(/active \(environment\)/i)).toBeInTheDocument();
   });
+
+  // #1138: in Settings the panel is on its own, so it keeps the intro that says
+  // what TMDB provides and where a free key comes from.
+  it("keeps the intro paragraph in Settings", async () => {
+    await renderLoaded();
+
+    expect(screen.getByText(/without a key, searching and metadata refreshes stop working/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "themoviedb.org" })).toHaveAttribute(
+      "href",
+      "https://www.themoviedb.org/settings/api",
+    );
+  });
+
+  // The wizard's step heading already says those two things; the panel would
+  // repeat them a second time on the same card.
+  it("drops the intro paragraph when embedded", async () => {
+    render(<TmdbSettings embedded />);
+    await screen.findByLabelText("TMDB API key");
+
+    expect(screen.queryByText(/without a key, searching and metadata refreshes stop working/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "themoviedb.org" })).not.toBeInTheDocument();
+  });
 });

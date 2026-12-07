@@ -1,11 +1,13 @@
 import { userMessage } from "../../utils/userMessage";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, ArrowRight } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Copy } from "lucide-react";
 import { type Account, api, ApiError } from "../../api";
 import { SECTION_TITLE } from "../typography";
 import { FIELD_LABEL_CLASS as LABEL_CLASS, FieldError, PASSWORD_INPUT_CLASS as INPUT_CLASS } from "../PasswordField";
 import { formatCountdown, useCountdown } from "../../hooks/useCountdown";
+import { useTransientFlag } from "../../hooks/useTransientFlag";
+import { copyText } from "../../utils/copyText";
 
 /*
  * The parts of signing in that both the setup wizard's sign-in card and the
@@ -17,6 +19,35 @@ import { formatCountdown, useCountdown } from "../../hooks/useCountdown";
 /** Where an admin who forgot their password is sent: the server-side reset. */
 export const RECOVERY_GUIDE_URL =
   "https://github.com/TheShield2594/fetch/blob/main/web/docs/troubleshooting.md#forgotten-password-or-pin";
+
+/**
+ * A server command in the recovery advice (#1144): the command itself in the
+ * app with a copy button, so nobody re-types it from the guide by hand. The
+ * guide link stays for everything around it.
+ */
+export function CopyableCommand({ command }: { command: string }) {
+  const [copied, setCopied] = useTransientFlag(3000);
+  const [copyError, setCopyError] = useTransientFlag(3000);
+
+  const copy = () => {
+    copyText(command).then(() => setCopied(true)).catch(() => setCopyError(true));
+  };
+
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
+      <code className="font-mono">{command}</code>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={`Copy "${command}"`}
+        className="tap-target inline-flex min-h-11 items-center rounded underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        {copied ? <Check size={12} /> : <Copy size={12} />}
+      </button>
+      {copyError && <span role="alert">Couldn&apos;t copy. Select the command and copy it by hand.</span>}
+    </span>
+  );
+}
 
 /** When a sign-in failure is a lockout with a known wait, the moment it ends. */
 export function lockoutEnd(err: unknown): number | null {
@@ -167,7 +198,8 @@ export function SecondFactorStep({
       </div>
       {useRecovery && (
         <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
-          No recovery codes left? The admin can turn off two-factor sign-in for your account. If you are the admin, see the{" "}
+          No recovery codes left? The admin can turn off two-factor sign-in for your account:{" "}
+          <CopyableCommand command="docker compose exec api fetch reset-2fa <username>" />. If you are the admin, see the{" "}
           <a href={RECOVERY_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">
             recovery guide
           </a>

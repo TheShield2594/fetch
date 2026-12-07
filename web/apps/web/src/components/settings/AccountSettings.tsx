@@ -8,6 +8,7 @@ import { newPasswordProblem, PasswordField } from "../PasswordField";
 import { SignInsSettings } from "./SignInsSettings";
 import { ActivitySettings } from "./ActivitySettings";
 import { CodeField, TwoFactorSettings } from "./TwoFactorSettings";
+import { USERNAME_PATTERN, USERNAME_RULE } from "../../utils/username";
 
 const SUBHEADING = "text-sm font-semibold";
 const DIVIDED = "space-y-3 border-t pt-6";
@@ -24,8 +25,6 @@ const passwordError = (err: unknown, fallback: string) =>
       ? err.message
       : fallback;
 
-const USERNAME_PATTERN = /^[a-z0-9_.-]{3,32}$/;
-
 function UsernameForm({ current, onDone, onCancel }: { current: string; onDone: () => void; onCancel: () => void }) {
   const [username, setUsername] = useState(current);
   const [password, setPassword] = useState("");
@@ -36,7 +35,7 @@ function UsernameForm({ current, onDone, onCancel }: { current: string; onDone: 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!USERNAME_PATTERN.test(normalized)) {
-      setError("Use 3–32 characters: letters, numbers, dots, dashes or underscores.");
+      setError(`Use ${USERNAME_RULE}`);
       return;
     }
     setSaving(true);
@@ -70,7 +69,7 @@ function UsernameForm({ current, onDone, onCancel }: { current: string; onDone: 
           className="mt-1.5 w-full rounded-xl border border-[var(--border-field)] bg-[var(--bg-0)] px-4 py-3 text-sm text-[var(--text)] field-control"
         />
         <p id="account-username-rule" className="mt-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
-          3–32 characters: letters, numbers, dots, dashes or underscores. You sign in with it; it is stored in lower case.
+          {USERNAME_RULE} You sign in with it; it is stored in lower case.
         </p>
       </div>
       <PasswordField label="Current password" value={password} onChange={setPassword} autoComplete="current-password" />

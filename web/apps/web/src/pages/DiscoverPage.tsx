@@ -239,6 +239,15 @@ export function DiscoverPage() {
     { apply: (res, set) => set(res.metas ?? []) },
   );
 
+  // The anime rail asks with the trending pair: the same TMDB feed, and the
+  // same questions about it — whether it answered, and what has been seen.
+  const anime = useDiscoverSection<TrendingMeta[], { metas: TrendingMeta[] }>(
+    "dash:anime",
+    [],
+    useCallback(() => api.getAnime(), []),
+    { apply: (res, set) => set(res.metas ?? []) },
+  );
+
   const watchlistSection = useDiscoverSection<Watchlist>(
     "dash:watchlist",
     { list: null, items: [] },
@@ -471,18 +480,23 @@ export function DiscoverPage() {
   // On mount, each section asks only if what it has cached is no longer fresh
   // (#976) — coming back to Discover a few seconds later costs no requests.
   // The trending pair is its own effect: its keys name the chosen window, so
-  // switching (#1299) re-runs this and nothing else.
+  // switching (#1299) re-runs this and nothing else. The anime rail rides
+  // along — its answer has no window, so a switch costs it nothing while
+  // what it asked for moments ago is still fresh.
   const loadTrendingMovies = trendingMovies.load;
   const loadTrendingSeries = trendingSeries.load;
+  const loadAnime = anime.load;
   const loadCalendar = calendar.load;
   const loadTrendingMoviesIfStale = trendingMovies.loadIfStale;
   const loadTrendingSeriesIfStale = trendingSeries.loadIfStale;
+  const loadAnimeIfStale = anime.loadIfStale;
   const loadWatchlistIfStale = watchlistSection.loadIfStale;
   const loadCalendarIfStale = calendar.loadIfStale;
   useEffect(() => {
     void loadTrendingMoviesIfStale();
     void loadTrendingSeriesIfStale();
-  }, [profileId, loadTrendingMoviesIfStale, loadTrendingSeriesIfStale]);
+    void loadAnimeIfStale();
+  }, [profileId, loadTrendingMoviesIfStale, loadTrendingSeriesIfStale, loadAnimeIfStale]);
   useEffect(() => {
     void loadWatchlistIfStale();
     void loadAiSectionIfStale();
@@ -522,6 +536,7 @@ export function DiscoverPage() {
     }
     void loadTrendingMoviesIfStale();
     void loadTrendingSeriesIfStale();
+    void loadAnimeIfStale();
     void loadWatchlistIfStale();
     void loadAiSectionIfStale();
     void loadCalendarIfStale();
@@ -856,6 +871,22 @@ export function DiscoverPage() {
             loading={trendingSeries.loading && trendingSeries.value.length === 0}
             failed={trendingSeries.failed && trendingSeries.value.length === 0}
             onRetry={() => void loadTrendingSeries()}
+            onSelect={openMeta}
+            cardState={cardState}
+          />
+          )}
+          {/* The anime rail answers under the trending rails' rules: seen
+              titles step aside (or its one title is the lead), and a missing
+              TMDB key is the pair's note above rather than a Retry here. An
+              answer with nothing in it draws nothing at all. */}
+          {!(anime.value.length > 0 && unseen(anime.value).length === 0) && (
+          <DiscoverRail
+            title="Anime"
+            reason="Popular anime series"
+            items={unseen(anime.value)}
+            loading={anime.loading && anime.value.length === 0}
+            failed={anime.failed && anime.value.length === 0}
+            onRetry={() => void loadAnime()}
             onSelect={openMeta}
             cardState={cardState}
           />

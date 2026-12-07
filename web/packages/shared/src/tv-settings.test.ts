@@ -10,6 +10,7 @@ import {
   argbToCss,
   encodePalette,
   hexToArgb,
+  isFieldDefault,
   isFieldVisible,
   mdbListSettingLabel,
   readField,
@@ -23,6 +24,8 @@ import {
   DEFAULT_RANKING_RULES,
   visibleMdbListSources,
   withField,
+  withFieldDefault,
+  withGroupsDefault,
   withMdbListRatingSettings,
   withRankingRules,
   withRestoredTitle,
@@ -447,6 +450,59 @@ describe("the wider settings catalogue", () => {
     expect(readPalette("#112233,#445566,#778899")).toEqual(["#112233", "#445566", "#778899"]);
     expect(readPalette("nonsense")).toEqual(["#b75aff", "#ec70a9", "#ffb37a"]);
     expect(encodePalette(["#aabbcc", "ddeeff", "#010203"])).toBe("#AABBCC,#DDEEFF,#010203");
+  });
+});
+
+describe("resetting to defaults (#1047)", () => {
+  const settingsField = (feature: string, key: string): TvSettingField => {
+    const found = TV_SETTING_FIELDS.find((f) => f.feature === feature && f.key === key);
+    if (!found) throw new Error(`no field ${feature}.${key}`);
+    return found;
+  };
+
+  it("counts an absent key and a stored default as default, anything else as changed", () => {
+    for (const f of TV_SETTING_FIELDS) {
+      expect(isFieldDefault({}, f)).toBe(true);
+      expect(isFieldDefault(withFieldDefault({}, f), f)).toBe(true);
+    }
+    const mode = field("stream_auto_play_mode");
+    expect(isFieldDefault(TV_DOCUMENT, mode)).toBe(mode.defaultValue === "MANUAL");
+    const width = settingsField("layout_settings", "poster_card_width_dp");
+    expect(isFieldDefault(withField({}, width, 140), width)).toBe(false);
+  });
+
+  it("compares sets without regard to order", () => {
+    const set: TvSettingField = { kind: "multi", feature: "player_settings", key: "a_set", label: "A set", options: [], defaultValue: ["a", "b"] };
+    const stored = (value: string[]): TvSettingsDocument => ({ features: { player_settings: { a_set: { type: "string_set", value } } } });
+    expect(isFieldDefault(stored(["b", "a"]), set)).toBe(true);
+    expect(isFieldDefault(stored(["a"]), set)).toBe(false);
+  });
+
+  it("writes the default explicitly and keeps linked keys in step", () => {
+    const width = settingsField("layout_settings", "poster_card_width_dp");
+    const reset = withFieldDefault(withField({}, width, 140), width);
+    expect(reset.features?.layout_settings?.poster_card_width_dp).toEqual({ type: "int", value: 126 });
+    expect(reset.features?.layout_settings?.poster_card_height_dp).toEqual({ type: "int", value: 189 });
+  });
+
+  it("turns dependent toggles off with a toggle whose default is off", () => {
+    const amoled = settingsField("theme_settings", "amoled_mode");
+    let doc = withField({}, amoled, true);
+    doc = withField(doc, settingsField("theme_settings", "amoled_surfaces_mode"), true);
+    doc = withFieldDefault(doc, amoled);
+    expect(doc.features?.theme_settings?.amoled_mode).toEqual({ type: "boolean", value: false });
+    expect(doc.features?.theme_settings?.amoled_surfaces_mode).toEqual({ type: "boolean", value: false });
+  });
+
+  it("resets every field of the given groups and leaves the rest alone", () => {
+    const playback = TV_SETTING_GROUPS.filter((group) => group.section === "playback");
+    const width = settingsField("layout_settings", "poster_card_width_dp");
+    const edited = withField(withField(TV_DOCUMENT, field("stream_auto_play_mode"), "BEST_MATCH"), width, 140);
+    const reset = withGroupsDefault(edited, playback);
+    for (const f of playback.flatMap((group) => group.fields)) expect(isFieldDefault(reset, f)).toBe(true);
+    expect(readField(reset, width)).toBe(140);
+    expect(reset.features?.player_settings?.some_future_setting).toEqual({ type: "boolean", value: true });
+    expect(reset.addedByANewerTv).toEqual({ anything: 1 });
   });
 });
 

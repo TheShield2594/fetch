@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from "react";
+import { type ReactNode, useCallback, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
@@ -11,12 +11,15 @@ import {
   argbToHex,
   encodePalette,
   hexToArgb,
+  isFieldDefault,
   isFieldVisible,
   readField,
   readPalette,
   readRankingRules,
   readTvValue,
   withField,
+  withFieldDefault,
+  withGroupsDefault,
   withRankingRules,
   withRestoredTitle,
   type TvSettingField,
@@ -33,6 +36,7 @@ import { ConflictNotice } from "./ConflictNotice";
 import { mergeTvSettings, sameValue } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
+import { ConfirmReview } from "../ConfirmReview";
 import { RankingRulesEditor } from "./RankingRulesEditor";
 import { StreamBadgesEditor } from "./StreamBadgesEditor";
 import { HiddenTitlesEditor } from "./HiddenTitlesEditor";
@@ -303,6 +307,47 @@ function FieldControl({
   }
 }
 
+/**
+ * A field with, while it differs from the TV's default, a "Changed" mark and a
+ * button that puts the default back (#1047). The reset is an ordinary edit:
+ * nothing is saved until Save.
+ */
+function FieldWithReset({
+  field,
+  document,
+  children,
+  onReset,
+}: {
+  field: TvSettingField;
+  document: TvSettingsDocument;
+  children: ReactNode;
+  onReset: () => void;
+}) {
+  const changed = !isFieldDefault(document, field);
+  // Sets and text span both columns; the wrapper is the grid item, so it carries the span.
+  const wide = field.kind === "multi" || field.kind === "text";
+  return (
+    <div className={`grid grid-rows-[1fr_auto] ${wide ? "sm:col-span-2" : ""}`}>
+      {children}
+      {changed && (
+        <div className="mt-1 flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+          <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: "var(--accent)" }} />
+          <span>Changed from the TV&apos;s default</span>
+          <button
+            type="button"
+            onClick={onReset}
+            aria-label={`Reset ${field.label} to default`}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 underline-offset-2 hover:underline"
+            style={{ color: "var(--text-dim)" }}
+          >
+            <RotateCcw size={12} /> Reset
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** What each page of TV settings says it covers, under its title. */
 const SECTION_INTRO: Record<TvSettingSectionId, string> = {
   appearance: "The TV's colours, font and settings mode.",
@@ -380,6 +425,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     });
   }, []);
   const advancedId = useId();
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
   const tvMode = readTvValue(document, EXPERIENCE_FEATURE, "mode");
   const showAdvanced = showAdvancedChoice ?? tvMode === "ADVANCED";
@@ -392,6 +438,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
   const hiddenCount = showAdvanced
     ? 0
     : visibleByGroup.reduce((count, { fields }) => count + fields.filter((field) => field.advanced).length, 0);
+  const sectionAtDefaults = sectionGroups.every((group) => group.fields.every((field) => isFieldDefault(document, field)));
   const groups = visibleByGroup.map(({ group, fields }) => ({
     group,
     fields: showAdvanced ? fields : fields.filter((field) => !field.advanced),
@@ -478,18 +525,59 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {fields.map((field) => (
-                <FieldControl
+                <FieldWithReset
                   key={`${field.feature}.${field.key}`}
                   field={field}
                   document={document}
-                  profileId={profileId}
-                  onChange={(value) => change(withField(document, field, value))}
-                />
+                  onReset={() => change((current) => withFieldDefault(current, field))}
+                >
+                  <FieldControl
+                    field={field}
+                    document={document}
+                    profileId={profileId}
+                    onChange={(value) => change(withField(document, field, value))}
+                  />
+                </FieldWithReset>
               ))}
             </div>
           </section>
         )
       )}
+
+      {sectionGroups.length > 0 &&
+        (confirmingReset ? (
+          <ConfirmReview
+            className="space-y-3 rounded-xl border p-3"
+            label="Reset this page to defaults?"
+            message={
+              <>
+                Put every setting on this page back to the TV&apos;s default, hidden and advanced ones included?
+                {section === "streams" && " Ranking rules and stream badges aren't changed."}
+                {section === "content" && " Not interested titles aren't changed."} Nothing is saved until you press
+                Save settings.
+              </>
+            }
+            confirmLabel="Reset to defaults"
+            icon={<RotateCcw size={14} />}
+            tone="primary"
+            onConfirm={() => {
+              change((current) => withGroupsDefault(current, sectionGroups));
+              setConfirmingReset(false);
+            }}
+            onCancel={() => setConfirmingReset(false)}
+          />
+        ) : (
+          <div>
+            <button
+              type="button"
+              className="btn-secondary btn-sm disabled:opacity-50"
+              disabled={sectionAtDefaults}
+              onClick={() => setConfirmingReset(true)}
+            >
+              <RotateCcw size={14} /> Reset this page to defaults
+            </button>
+          </div>
+        ))}
 
       {section === "appearance" && (
         <section className="space-y-3" aria-labelledby="tv-settings-appearance-preview">

@@ -1265,6 +1265,35 @@ export const withField = (
   return next;
 };
 
+/**
+ * Whether a field shows the TV's default: what it reads as (`readField`, so an
+ * absent key, a legacy key or an unlisted value counts as the TV reads it)
+ * equals its `defaultValue`. Sets compare without regard to order.
+ */
+export const isFieldDefault = (document: TvSettingsDocument, field: TvSettingField): boolean => {
+  const value = readField(document, field);
+  if (field.kind === "multi") {
+    const current = [...new Set(value as string[])].sort();
+    const fallback = [...new Set(field.defaultValue)].sort();
+    return current.length === fallback.length && current.every((entry, index) => entry === fallback[index]);
+  }
+  return value === field.defaultValue;
+};
+
+/**
+ * `document` with a field back at its default (#1047). Written explicitly
+ * through `withField` rather than by removing the key, so a TV that stores
+ * another value is overwritten when it syncs, and keys the TV keeps in step
+ * (`linked`, `offAlsoClears`) follow as they would on the TV. A field whose
+ * "none" or empty value removes the key still does.
+ */
+export const withFieldDefault = (document: TvSettingsDocument, field: TvSettingField): TvSettingsDocument =>
+  withField(document, field, field.defaultValue);
+
+/** `document` with every field of these groups back at its default; other keys are left as they were. */
+export const withGroupsDefault = (document: TvSettingsDocument, groups: readonly TvSettingGroup[]): TvSettingsDocument =>
+  groups.reduce((doc, group) => group.fields.reduce(withFieldDefault, doc), document);
+
 // ─── Theme preview colours ───
 
 export type TvThemePreview = {

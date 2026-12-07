@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TvSettingSectionId } from "@fetch/shared/tv-settings";
@@ -396,6 +396,52 @@ describe("TvSettingsForm", () => {
       await renderForm("content");
       expect(screen.getByText("Nothing is marked Not interested on the TV.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Restore / })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("reset to default (#1047)", () => {
+    it("marks a changed field and puts its default back", async () => {
+      await renderForm("appearance");
+      expect(screen.queryByRole("button", { name: "Reset App font to default" })).not.toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByLabelText("App font"), "INTER");
+      expect(screen.getByText(/Changed from the TV.s default/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Reset App font to default" }));
+      expect(screen.getByLabelText("App font")).not.toHaveValue("INTER");
+      expect(screen.queryByRole("button", { name: "Reset App font to default" })).not.toBeInTheDocument();
+    });
+
+    it("keeps linked keys in step when a field is reset", async () => {
+      await renderForm("layout");
+      await userEvent.selectOptions(screen.getByLabelText("Card size"), "140");
+      await userEvent.click(screen.getByRole("button", { name: "Reset Card size to default" }));
+      expect(screen.getByLabelText("Card size")).toHaveValue("126");
+      await userEvent.click(screen.getByRole("switch", { name: /Titles under posters/ }));
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+      const layout = saveTvSettings.mock.calls[0]![1].features?.layout_settings as Record<string, { value: unknown }>;
+      expect(layout.poster_card_width_dp).toEqual({ type: "int", value: 126 });
+      expect(layout.poster_card_height_dp).toEqual({ type: "int", value: 189 });
+    });
+
+    it("resets a whole page after confirming, leaves other pages alone, and saves nothing by itself", async () => {
+      getTvSettings.mockResolvedValue({
+        settings: { ...STORED, features: { ...STORED.features, theme_settings: { selected_font: { type: "string", value: "INTER" } } } },
+        version: 5,
+        updatedAt: null,
+      });
+      await renderForm("playback");
+      expect(screen.getByLabelText("When you pick a title")).toHaveValue("MANUAL");
+      await userEvent.click(screen.getByRole("button", { name: /Reset this page to defaults/ }));
+      const dialog = screen.getByRole("alertdialog", { name: "Reset this page to defaults?" });
+      await userEvent.click(within(dialog).getByRole("button", { name: /Reset to defaults/ }));
+      expect(screen.getByLabelText("When you pick a title")).toHaveValue("BEST_MATCH");
+      expect(screen.getByRole("button", { name: /Reset this page to defaults/ })).toBeDisabled();
+      expect(saveTvSettings).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+      const saved = saveTvSettings.mock.calls[0]![1].features as Record<string, Record<string, { value: unknown }>>;
+      expect(saved.player_settings?.stream_auto_play_mode?.value).toBe("BEST_MATCH");
+      expect(saved.player_settings?.a_setting_from_a_newer_tv).toEqual({ type: "int", value: 7 });
+      expect(saved.theme_settings?.selected_font).toEqual({ type: "string", value: "INTER" });
     });
   });
 

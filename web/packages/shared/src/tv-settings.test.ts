@@ -25,6 +25,13 @@ import {
   withMdbListRatingSettings,
   withRankingRules,
   withRestoredTitle,
+  readHeroCatalogKeys,
+  readPinnedCatalogKeys,
+  toggleHeroCatalogKey,
+  togglePinnedCatalogKey,
+  tvCatalogKey,
+  withHeroCatalogKeys,
+  withPinnedCatalogKeys,
   type TvSettingField,
   type TvSettingsDocument,
 } from "./tv-settings.js";
@@ -479,5 +486,54 @@ describe("hidden titles (#650)", () => {
     expect(readField({}, hideWatched)).toBe(false);
     expect(readField(document, hideWatched)).toBe(true);
     expect(withField({}, hideWatched, true).features?.[HIDDEN_TITLES_FEATURE]?.hide_watched).toEqual({ type: "boolean", value: true });
+  });
+});
+
+describe("hero catalogs and pinned Home rows (#1286)", () => {
+  it("builds the TV's key for addon and folder rows, and none for others", () => {
+    expect(tvCatalogKey({ key: "addon:com.cinemeta:movie:top" })).toBe("com.cinemeta_movie_top");
+    // Parts are decoded; an addon id with `_` and a catalog id with `:` stay whole.
+    expect(tvCatalogKey({ key: "addon:org.my_addon:Series:top%3Aweek" })).toBe("org.my_addon_series_top:week");
+    expect(tvCatalogKey({ key: "addon:a:anime:b" })).toBe("a_anime_b");
+    expect(tvCatalogKey({ key: "collection:c%201" })).toBe("collection_c 1");
+    expect(tvCatalogKey({ key: "list:l1" })).toBeNull();
+    expect(tvCatalogKey({ key: "builtin:continue_watching" })).toBeNull();
+    expect(tvCatalogKey({ key: "addon:only:two" })).toBeNull();
+    expect(tvCatalogKey({ key: "addon:bad%E0:movie:x" })).toBeNull();
+  });
+
+  const layout = (entries: Record<string, unknown>): TvSettingsDocument => ({ version: 1, features: { layout_settings: entries } });
+
+  it("pins below the rows already pinned and unpins one, keeping keys it can't map", () => {
+    let doc = layout({ pinned_home_catalog_keys: { type: "string", value: '["tv_only_row"]' } });
+    doc = togglePinnedCatalogKey(doc, "a_movie_b");
+    doc = togglePinnedCatalogKey(doc, "collection_1");
+    expect(readPinnedCatalogKeys(doc)).toEqual(["tv_only_row", "a_movie_b", "collection_1"]);
+    doc = togglePinnedCatalogKey(doc, "a_movie_b");
+    expect(doc.features?.layout_settings?.pinned_home_catalog_keys).toEqual({
+      type: "string",
+      value: '["tv_only_row","collection_1"]',
+    });
+    expect(withPinnedCatalogKeys(doc, []).features?.layout_settings).toEqual({});
+  });
+
+  it("reads bad JSON as nothing pinned", () => {
+    expect(readPinnedCatalogKeys(layout({ pinned_home_catalog_keys: { type: "string", value: "[" } }))).toEqual([]);
+    expect(readPinnedCatalogKeys(layout({ pinned_home_catalog_keys: { type: "string", value: '{"a":1}' } }))).toEqual([]);
+    expect(readPinnedCatalogKeys(layout({ pinned_home_catalog_keys: { type: "string", value: '[" a ","a",2,""]' } }))).toEqual(["a"]);
+  });
+
+  it("falls back to the older single hero key, and writes only the list", () => {
+    const legacy = layout({ hero_catalog_key: { type: "string", value: " a_movie_b " } });
+    expect(readHeroCatalogKeys(legacy)).toEqual(["a_movie_b"]);
+    const next = withHeroCatalogKeys(legacy, ["a_movie_b", "c_series_d"]);
+    expect(next.features?.layout_settings).toEqual({
+      hero_catalog_key: { type: "string", value: " a_movie_b " },
+      hero_catalog_keys: { type: "string", value: '["a_movie_b","c_series_d"]' },
+    });
+    // The list wins over the older key once it has something in it.
+    expect(readHeroCatalogKeys(withHeroCatalogKeys(legacy, ["c_series_d"]))).toEqual(["c_series_d"]);
+    expect(readHeroCatalogKeys(layout({ hero_catalog_keys: { type: "string", value: "nope" } }))).toEqual([]);
+    expect(toggleHeroCatalogKey(layout({ hero_catalog_keys: { type: "string", value: '["x"]' } }), "x").features?.layout_settings).toEqual({});
   });
 });

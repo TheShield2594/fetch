@@ -1252,6 +1252,103 @@ export const withField = (
   return next;
 };
 
+// ─── Hero catalogs and pinned Home rows ───
+//
+// Both are JSON array strings in `layout_settings` holding TV catalog keys:
+// `<addonId>_<type>_<catalogId>` for an addon catalog (`catalogRowLegacyKey`
+// in the TV's CatalogRow.kt) and `collection_<id>` for a Home folder
+// (`homeCollectionKey`). These are built from a website Home row, never parsed
+// back: an addon id can hold `_` itself. Keys that match no row here are kept.
+
+export const HERO_CATALOG_KEYS_KEY = "hero_catalog_keys";
+/** The single hero catalog older TVs stored; still read when the list is absent. */
+export const LEGACY_HERO_CATALOG_KEY = "hero_catalog_key";
+export const PINNED_CATALOG_KEYS_KEY = "pinned_home_catalog_keys";
+
+/** The TV's `catalogTypeKey`: the content types it knows in their API spelling, anything else as given. */
+const catalogTypeKey = (type: string): string => {
+  const trimmed = type.trim();
+  const lower = trimmed.toLowerCase();
+  return ["movie", "series", "channel", "tv"].includes(lower) ? lower : trimmed;
+};
+
+const decodeKeyPart = (part: string): string | null => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The TV's catalog key for a website Home row (`addon:<addonId>:<type>:<catalogId>`
+ * or `collection:<id>`, each part URI-encoded), or null for a row the TV
+ * doesn't key that way (lists, built-in rows, anything else).
+ */
+export const tvCatalogKey = (row: { key: string }): string | null => {
+  const [source, ...parts] = row.key.split(":");
+  const decoded = parts.map(decodeKeyPart);
+  if (decoded.some((part) => part === null || part === "")) return null;
+  const [first, second, third] = decoded as string[];
+  if (source === "addon" && decoded.length === 3) return `${first}_${catalogTypeKey(second!)}_${third}`;
+  if (source === "collection" && decoded.length === 1) return `collection_${first}`;
+  return null;
+};
+
+/** The TV's `parseCatalogKeys`: a JSON array of strings, trimmed, blanks and repeats dropped; anything else is none. */
+const parseCatalogKeys = (raw: unknown): string[] => {
+  if (typeof raw !== "string" || raw.trim() === "") return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? normalizeCatalogKeys(parsed.filter((key): key is string => typeof key === "string")) : [];
+  } catch {
+    return [];
+  }
+};
+
+const normalizeCatalogKeys = (keys: readonly string[]): string[] => [
+  ...new Set(keys.map((key) => key.trim()).filter((key) => key !== "")),
+];
+
+const withCatalogKeys = (document: TvSettingsDocument, key: string, keys: readonly string[]): TvSettingsDocument => {
+  const normalized = normalizeCatalogKeys(keys);
+  return normalized.length === 0
+    ? withoutTvValue(document, LAYOUT_FEATURE, key)
+    : withTvValue(document, LAYOUT_FEATURE, key, { type: "string", value: JSON.stringify(normalized) });
+};
+
+/** The catalogs feeding Home's hero; with no list, the single one older TVs stored, as the TV reads it. */
+export const readHeroCatalogKeys = (document: TvSettingsDocument): string[] => {
+  const keys = parseCatalogKeys(readTvValue(document, LAYOUT_FEATURE, HERO_CATALOG_KEYS_KEY));
+  if (keys.length > 0) return keys;
+  const legacy = readTvValue(document, LAYOUT_FEATURE, LEGACY_HERO_CATALOG_KEY);
+  return typeof legacy === "string" && legacy.trim() !== "" ? [legacy.trim()] : [];
+};
+
+/** `document` with the hero's catalogs set; none removes the key. The legacy single key is left alone. */
+export const withHeroCatalogKeys = (document: TvSettingsDocument, keys: readonly string[]): TvSettingsDocument =>
+  withCatalogKeys(document, HERO_CATALOG_KEYS_KEY, keys);
+
+/** Rows pinned to the top of Home, in the order they were pinned. */
+export const readPinnedCatalogKeys = (document: TvSettingsDocument): string[] =>
+  parseCatalogKeys(readTvValue(document, LAYOUT_FEATURE, PINNED_CATALOG_KEYS_KEY));
+
+/** `document` with the pinned rows set; none removes the key. */
+export const withPinnedCatalogKeys = (document: TvSettingsDocument, keys: readonly string[]): TvSettingsDocument =>
+  withCatalogKeys(document, PINNED_CATALOG_KEYS_KEY, keys);
+
+/** Pins `key` below the rows already pinned, or unpins it, as the TV's `togglePinnedHomeCatalogKey`. */
+export const togglePinnedCatalogKey = (document: TvSettingsDocument, key: string): TvSettingsDocument => {
+  const current = readPinnedCatalogKeys(document);
+  return withPinnedCatalogKeys(document, current.includes(key) ? current.filter((k) => k !== key) : [...current, key]);
+};
+
+/** Adds `key` to the hero's catalogs, or takes it out. */
+export const toggleHeroCatalogKey = (document: TvSettingsDocument, key: string): TvSettingsDocument => {
+  const current = readHeroCatalogKeys(document);
+  return withHeroCatalogKeys(document, current.includes(key) ? current.filter((k) => k !== key) : [...current, key]);
+};
+
 // ─── Custom theme colours ───
 
 const HEX_COLOR = /^#?[0-9a-f]{6}$/i;

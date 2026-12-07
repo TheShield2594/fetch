@@ -829,7 +829,8 @@ describe("SetupWizard, an install that is already set up", () => {
     await user.type(screen.getByLabelText("New password"), "short");
     await user.type(screen.getByLabelText("Confirm new password"), "short");
     await user.click(screen.getByRole("button", { name: /save and continue/i }));
-    expect(await screen.findByText(/use at least 8 characters/i)).toBeInTheDocument();
+    // #1217: the rule line is the complaint, once, in the error style.
+    expect(await screen.findByText("At least 8 characters")).toHaveClass("text-danger");
     expect(changePassword).not.toHaveBeenCalled();
 
     await user.clear(screen.getByLabelText("New password"));
@@ -864,8 +865,23 @@ describe("SetupWizard, choosing a password", () => {
     await fillNewAccount(user, "short", "short");
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByText(/use at least 8 characters/i)).toBeInTheDocument();
+    // #1217: the rule line is the complaint — once, in the error style — not a
+    // second line under the field saying the same thing.
+    const rule = screen.getByText("At least 8 characters");
+    expect(rule).toHaveClass("text-danger");
+    expect(screen.queryByText(/use at least 8 characters/i)).not.toBeInTheDocument();
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveAttribute("aria-invalid", "true");
+    expect(password.getAttribute("aria-describedby")).toContain(rule.id);
     expect(register).not.toHaveBeenCalled();
+
+    // Meeting the rule turns it green and clears the invalid state.
+    await user.type(password, "-but-longer");
+    const ticked = screen.getByText("At least 8 characters");
+    expect(ticked).toHaveClass("text-success");
+    expect(ticked).not.toHaveClass("text-danger");
+    expect(password).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByText(/use at least 8 characters/i)).not.toBeInTheDocument();
   });
 });
 

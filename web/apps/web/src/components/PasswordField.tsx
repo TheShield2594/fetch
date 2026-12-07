@@ -67,7 +67,17 @@ export function PasswordField({
   const ruleId = `${id}-rule`;
   const hintId = `${id}-hint`;
   const ruleMet = value.length >= MIN_PASSWORD_LENGTH;
-  const describedBy = [newPassword ? ruleId : null, hint ? hintId : null, error ? errorId : null]
+  /*
+   * #1217: the minimum-length rule is this field's own complaint, so while
+   * it's unmet the rule line is the error — danger colour, alert icon — not a
+   * second line under the field saying the same thing. Once it's met, a
+   * leftover length complaint contradicts the green rule and is dropped.
+   * Every other error (too long, a mismatch, the current password reused)
+   * still gets its own line.
+   */
+  const ruleIsComplaint = newPassword && error !== undefined && error === newPasswordProblem("");
+  const showFieldError = error !== undefined && !ruleIsComplaint;
+  const describedBy = [newPassword ? ruleId : null, hint ? hintId : null, showFieldError ? errorId : null]
     .filter(Boolean)
     .join(" ") || undefined;
   return (
@@ -87,7 +97,7 @@ export function PasswordField({
           autoFocus={autoFocus}
           maxLength={maxLength ?? undefined}
           required={required}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={showFieldError || (ruleIsComplaint && !ruleMet) ? true : undefined}
           aria-describedby={describedBy}
           className={`${PASSWORD_INPUT_CLASS} pr-12`}
         />
@@ -104,10 +114,16 @@ export function PasswordField({
       {newPassword && (
         <p
           id={ruleId}
-          className={`mt-1.5 flex items-center gap-1.5 text-xs ${ruleMet ? "text-success" : ""}`}
-          style={ruleMet ? undefined : { color: "var(--text-mute)" }}
+          className={`mt-1.5 flex items-center gap-1.5 text-xs ${ruleMet ? "text-success" : ruleIsComplaint ? "text-danger" : ""}`}
+          style={ruleMet || ruleIsComplaint ? undefined : { color: "var(--text-mute)" }}
         >
-          {ruleMet ? <Check size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
+          {ruleMet ? (
+            <Check size={14} aria-hidden="true" />
+          ) : ruleIsComplaint ? (
+            <AlertCircle size={14} aria-hidden="true" />
+          ) : (
+            <Circle size={14} aria-hidden="true" />
+          )}
           At least {MIN_PASSWORD_LENGTH} characters
         </p>
       )}
@@ -116,7 +132,7 @@ export function PasswordField({
           {hint}
         </p>
       )}
-      <FieldError id={errorId} message={error} />
+      <FieldError id={errorId} message={showFieldError ? error : undefined} />
     </div>
   );
 }

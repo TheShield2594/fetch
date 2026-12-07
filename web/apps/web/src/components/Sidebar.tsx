@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { crossfadeLinkClick } from "../utils/viewTransition";
-import { BarChart3, CalendarDays, Compass, History, Library, List, Pin, PinOff, Search, Settings, Tv } from "lucide-react";
+import { List, Pin, PinOff } from "lucide-react";
+import { NAV_DESTINATIONS } from "./navDestinations";
 import { api, type CatalogList } from "../api";
 import { BrandMark, BrandWordmark } from "./BrandMark";
 import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
@@ -23,15 +24,11 @@ import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
  * what it adds up to (Stats). History sits here rather than under a "manage"
  * heading because the watch record is one of the things the app is *for*, not
  * an admin screen beside Collections and Profiles.
+ *
+ * Read from NAV_DESTINATIONS, whose order is this rail's (#1072); Lists, which
+ * comes next there, is drawn as its own row below.
  */
-export const SIDEBAR_NAV_ITEMS = [
-  { to: "/", label: "Shelf", icon: Library, end: true },
-  { to: "/discover", label: "Discover", icon: Compass, end: false },
-  { to: "/search", label: "Search", icon: Search, end: false },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays, end: false },
-  { to: "/history", label: "History", icon: History, end: false },
-  { to: "/stats", label: "Stats", icon: BarChart3, end: false },
-] as const;
+export const SIDEBAR_NAV_ITEMS = NAV_DESTINATIONS.slice(0, 6).map((item) => ({ ...item, end: item.end ?? false }));
 
 /**
  * The last group: where you go to *change* things, as opposed to the six
@@ -41,10 +38,7 @@ export const SIDEBAR_NAV_ITEMS = [
  * Profiles are managed in Settings → Profiles, reached from the profile menu in
  * the footer.
  */
-export const SIDEBAR_MANAGE_ITEMS = [
-  { to: "/tv", label: "TV", icon: Tv, end: false },
-  { to: "/settings", label: "Settings", icon: Settings, end: false },
-] as const;
+export const SIDEBAR_MANAGE_ITEMS = NAV_DESTINATIONS.filter((item) => item.adultOnly).map((item) => ({ ...item, end: item.end ?? false }));
 
 /**
  * Where the rail opens pinned unless someone has said otherwise: from `lg` up,

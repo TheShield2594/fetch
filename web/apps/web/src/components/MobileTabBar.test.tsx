@@ -2,7 +2,7 @@ import { render, screen, waitFor, waitForElementToBeRemoved, within } from "@tes
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { useEffect, useRef } from "react";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { focusWhenUncovered } from "../hooks/useFocusTrap";
 import { MORE_NAV_ITEMS, MobileTabBar, PRIMARY_NAV_ITEMS } from "./MobileTabBar";
 import { first, present } from "../test/present";
@@ -12,6 +12,8 @@ import { first, present } from "../test/present";
 // fallback timer — the same one that covers a real browser dropping the
 // animation.
 const dismissSheet = () => waitForElementToBeRemoved(() => screen.queryByRole("dialog"));
+// The sheet is its own chunk, fetched on the first approach to More.
+const openedSheet = () => screen.findByRole("dialog", { name: "More destinations" });
 
 const renderBar = (pathname = "/") =>
   render(
@@ -69,6 +71,7 @@ describe("MobileTabBar", () => {
     expect(within(tabBar()).queryByRole("link", { name: /settings/i })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /more/i }));
+    await openedSheet();
 
     const sheet = screen.getByRole("dialog", { name: "More destinations" });
     for (const item of MORE_NAV_ITEMS) {
@@ -120,6 +123,7 @@ describe("MobileTabBar", () => {
     expect(moreTab).toHaveStyle({ color: "var(--accent-text)" });
 
     await userEvent.click(moreTab);
+    await openedSheet();
 
     const sheet = screen.getByRole("dialog", { name: "More destinations" });
     expect(within(sheet).getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
@@ -131,6 +135,7 @@ describe("MobileTabBar", () => {
     expect(moreTab).toHaveAttribute("aria-expanded", "false");
 
     await userEvent.click(moreTab);
+    await openedSheet();
 
     expect(moreTab).toHaveAttribute("aria-expanded", "true");
     const sheet = screen.getByRole("dialog", { name: "More destinations" });
@@ -141,6 +146,7 @@ describe("MobileTabBar", () => {
     renderBar();
     const moreTab = within(tabBar()).getByRole("button", { name: /more/i });
     await userEvent.click(moreTab);
+    await openedSheet();
 
     await userEvent.keyboard("{Escape}");
 
@@ -151,6 +157,7 @@ describe("MobileTabBar", () => {
   it("closes when the backdrop is tapped", async () => {
     renderBar();
     await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+    await openedSheet();
 
     await userEvent.click(screen.getByRole("button", { name: "Close menu" }));
 
@@ -182,6 +189,7 @@ describe("MobileTabBar", () => {
       </MemoryRouter>
     );
     await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+    await openedSheet();
     await userEvent.click(screen.getByRole("link", { name: "Settings" }));
     await dismissSheet();
 
@@ -191,10 +199,72 @@ describe("MobileTabBar", () => {
   it("closes when a destination behind More is chosen", async () => {
     renderBar();
     await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+    await openedSheet();
 
     await userEvent.click(screen.getByRole("link", { name: "Settings" }));
 
     await dismissSheet();
+  });
+
+  // #1075: Back closes the sheet rather than leaving the page under it.
+  describe("history", () => {
+    function Harness() {
+      const { pathname, search } = useLocation();
+      const navigate = useNavigate();
+      return (
+        <>
+          <output data-testid="where">{pathname + search}</output>
+          <button type="button" onClick={() => void navigate(-1)}>Browser back</button>
+          <MobileTabBar pathname={pathname} />
+        </>
+      );
+    }
+    const renderWithHistory = () =>
+      render(
+        <MemoryRouter initialEntries={["/", "/lists"]} initialIndex={1}>
+          <Harness />
+        </MemoryRouter>
+      );
+    const where = () => screen.getByTestId("where").textContent;
+    const browserBack = () => userEvent.click(screen.getByRole("button", { name: "Browser back", hidden: true }));
+
+    it("closes on Back and stays on the page", async () => {
+      renderWithHistory();
+      await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      await openedSheet();
+      expect(screen.getByRole("dialog", { name: "More destinations" })).toBeInTheDocument();
+
+      await browserBack();
+
+      await dismissSheet();
+      expect(where()).toBe("/lists");
+    });
+
+    it("leaves no entry behind when closed with Escape", async () => {
+      renderWithHistory();
+      await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      await openedSheet();
+      await userEvent.keyboard("{Escape}");
+      await dismissSheet();
+
+      await browserBack();
+
+      expect(where()).toBe("/");
+    });
+
+    it("takes the sheet's place with the page a row goes to, so Back skips the sheet", async () => {
+      renderWithHistory();
+      await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      await openedSheet();
+      await userEvent.click(screen.getByRole("link", { name: "Stats" }));
+      await dismissSheet();
+      expect(where()).toBe("/stats");
+
+      await browserBack();
+
+      expect(where()).toBe("/lists");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   // The sheet declared aria-modal="true" while trapping nothing, alone among the
@@ -204,6 +274,7 @@ describe("MobileTabBar", () => {
     it("keeps Tab inside the sheet instead of walking out into the bar behind it", async () => {
       renderBar();
       await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      await openedSheet();
       const sheet = screen.getByRole("dialog", { name: "More destinations" });
       const links = within(sheet).getAllByRole("link");
 
@@ -217,6 +288,7 @@ describe("MobileTabBar", () => {
     it("takes the page out of the accessibility tree while it is open", async () => {
       renderBar();
       await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      await openedSheet();
 
       expect(tabBar()).toHaveAttribute("inert");
     });
@@ -224,6 +296,7 @@ describe("MobileTabBar", () => {
     it("hands the page back when it closes", async () => {
       renderBar();
       await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      await openedSheet();
 
       await userEvent.keyboard("{Escape}");
       await dismissSheet();
@@ -234,6 +307,7 @@ describe("MobileTabBar", () => {
     it("locks background scroll, which is what the page did behind it on touch", async () => {
       renderBar();
       await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      await openedSheet();
 
       expect(document.body.style.position).toBe("fixed");
 

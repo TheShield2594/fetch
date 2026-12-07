@@ -18,10 +18,13 @@ const ROW =
 
 /** The menu itself, fetched when the profile button is first pointed at or opened. */
 export function ProfileMenuPanel({
+  open = true,
   variant,
   triggerRef,
   onClose,
 }: {
+  /** False once its history entry has gone (Back, or a link replacing it): the panel then plays its exit. */
+  open?: boolean;
   variant: "header" | "rail";
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   onClose: (refocus: boolean) => void;
@@ -73,6 +76,10 @@ export function ProfileMenuPanel({
     refocusOnClose.current = refocus;
     requestCloseRef.current();
   }, []);
+
+  useEffect(() => {
+    if (!open) close(false);
+  }, [open, close]);
 
   const cancelSignOut = () => {
     refocusSignOut.current = true;
@@ -206,6 +213,9 @@ export function ProfileMenuPanel({
       {profile && (
         <Link
           to="/profile"
+          // In place of the menu's history entry, so Back from the page
+          // returns to where the menu was opened, not to it (#1075).
+          replace
           onClick={() => close(false)}
           className="flex items-center gap-3 rounded-lg px-3 pb-2.5 pt-2 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:bg-[var(--surface-strong)] focus-visible:ring-2 focus-visible:ring-focus"
         >
@@ -252,6 +262,7 @@ export function ProfileMenuPanel({
       {!isKids && (
         <Link
           to="/settings?section=profile"
+          replace
           className={ROW}
           style={{ color: "var(--text)" }}
           onClick={() => close(false)}
@@ -272,6 +283,7 @@ export function ProfileMenuPanel({
       {!isKids && (
         <Link
           to="/settings?section=appearance"
+          replace
           className={ROW}
           style={{ color: "var(--text)" }}
           onClick={() => close(false)}

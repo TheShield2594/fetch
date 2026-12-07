@@ -60,6 +60,7 @@ import {
   sortShelf,
   withLibraryFacts,
   SHELF_FILTERS,
+  SHELF_ITEMS_CACHE_KEY,
   SHELF_SORTS,
   type ShelfEntry,
   type ShelfFilter,
@@ -101,8 +102,6 @@ const ShelfSelectionToolbar = lazy(() =>
  * for it, and arriving on either from the other then paints in the first frame.
  */
 const PROGRESS_CACHE_KEY = "dash:progress";
-/** The Shelf's own union. The per-list rows behind it stay under the Lists page's key. */
-const SHELF_ITEMS_CACHE_KEY = "shelf:items";
 const PLAYBACK_CACHE_KEY = "shelf:playback";
 const LISTS_CACHE_KEY = "shelf:lists";
 /** Shared with Discover, which asks the same question. */

@@ -4,11 +4,11 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-r
 import { Search } from "lucide-react";
 import { api, inviteCodeFromPath, type Profile, runtimeConfig } from "./api";
 import { useCommandPalette } from "./hooks/useCommandPalette";
+import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FetchLoader } from "./components/FetchLoader";
 import { BrandMark } from "./components/BrandMark";
 import { CardFocusRing } from "./components/CardFocusRing";
-import { installCardShortcuts } from "./utils/cardShortcuts";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { OfflineBanner } from "./components/OfflineBanner";
@@ -438,8 +438,22 @@ function AppShell({
   // Runs on idle, so it queues behind the page's own render and requests.
   useEffect(() => { schedulePrefetchOnIdle(); }, []);
 
-  // W, M and 1–5 on a focused card (utils/cardShortcuts).
-  useEffect(() => installCardShortcuts(), []);
+  // W, M and 1–5 on a focused card (utils/cardShortcuts). The listener is
+  // fetched once the shell is up rather than shipped in the entry.
+  useEffect(() => {
+    let live = true;
+    let uninstall: (() => void) | undefined;
+    void import("./utils/cardKeys").then(({ installCardShortcuts }) => {
+      if (live) uninstall = installCardShortcuts();
+    });
+    return () => {
+      live = false;
+      uninstall?.();
+    };
+  }, []);
+
+  // "/" to search and "g" then a letter to go to a page.
+  useGlobalShortcuts({ openPalette: () => setPaletteOpen(true) });
 
   // Latches on first open and never unmounts after — see the lazy import above.
   const [paletteMounted, setPaletteMounted] = useState(paletteOpen);
@@ -643,7 +657,7 @@ function AppShell({
                 // The name is "Search" and the shortcut its own property, so
                 // a screen reader doesn't read the glyph out as "command K".
                 aria-label="Search"
-                aria-keyshortcuts="Meta+K Control+K"
+                aria-keyshortcuts="Meta+K Control+K /"
                 // 44px tall under a finger on a touch tablet, and a ring for
                 // the keyboard (#1099).
                 className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:flex [@media(pointer:coarse)]:min-h-11"

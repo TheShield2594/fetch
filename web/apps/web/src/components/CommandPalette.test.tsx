@@ -1,11 +1,16 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
+import { useCommandPalette } from "../hooks/useCommandPalette";
+import { resetDataCacheForTests, writeCache } from "../utils/dataCache";
+import { SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
 import type { SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
+import { ProfileContext } from "../hooks/useProfile";
 import { CommandPalette } from "./CommandPalette";
 import { TitlePanelProvider } from "./media-detail/titlePanel";
+import { NAV_DESTINATIONS } from "./navDestinations";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -81,6 +86,7 @@ const path = () => screen.getByTestId("path").textContent;
 
 beforeEach(() => {
   search.mockResolvedValue([]);
+  resetDataCacheForTests();
 });
 
 describe("CommandPalette", () => {
@@ -101,10 +107,61 @@ describe("CommandPalette", () => {
     renderPalette();
     await waitFor(() => expect(screen.getByLabelText("Search everything")).toHaveFocus());
 
-    // Shelf, Search, Discover — the third action down.
+    // Shelf, Discover, Search — the third action down.
     await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
 
-    await waitFor(() => expect(path()).toBe("/discover"));
+    await waitFor(() => expect(path()).toBe("/search"));
+  });
+
+  // #1072: one order for the rail, the More sheet and the palette.
+  it("lists the destinations first, in the rail's order", () => {
+    renderPalette();
+
+    const labels = screen.getAllByRole("option").map((option) => option.textContent ?? "");
+    const destinations = NAV_DESTINATIONS.map((item) => `Go to ${item.label}`);
+    // "Sign in a TV" sits beside "Go to TV"; nothing else comes between them.
+    expect(labels.slice(0, destinations.length + 1).filter((label) => label !== "Sign in a TV")).toEqual(destinations);
+  });
+
+  // #1071: /pair had no way in from any navigator.
+  it.each(["sign in", "tv"])("offers Sign in a TV for %j, and goes to /pair", async (query) => {
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByLabelText("Search everything"), query);
+    await user.click(await screen.findByRole("option", { name: "Sign in a TV" }));
+
+    await waitFor(() => expect(path()).toBe("/pair"));
+  });
+
+  it("keeps a kids profile out of the TV and Settings, and signing in a TV", () => {
+    render(
+      <MemoryRouter>
+        <ProfileContext.Provider
+          value={{
+            profile: { id: "k", name: "Kid", hasPin: false, parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false } },
+            setProfile: vi.fn(),
+            patchProfile: vi.fn(),
+            setProfileLoadFailed: vi.fn(),
+            switcherOpen: false,
+            openSwitcher: vi.fn(),
+            closeSwitcher: vi.fn(),
+          }}
+        >
+          <ToastProvider>
+            <TitlePanelProvider pageTitle="Shelf" appName="Fetch">
+              <CommandPalette open onClose={vi.fn()} />
+            </TitlePanelProvider>
+          </ToastProvider>
+        </ProfileContext.Provider>
+      </MemoryRouter>
+    );
+
+    const labels = screen.getAllByRole("option").map((option) => option.textContent);
+    expect(labels).toContain("Go to Calendar");
+    for (const hidden of ["Go to TV", "Sign in a TV", "Go to Settings", "Go to Appearance", "Go to Home folders", "Go to Profiles"]) {
+      expect(labels).not.toContain(hidden);
+    }
   });
 
   it("stops at the first row rather than wrapping past the top", async () => {
@@ -450,5 +507,152 @@ describe("CommandPalette", () => {
     rerender(palette(true));
 
     expect(await screen.findByLabelText("Search everything")).toHaveValue("");
+  });
+
+  // #1075: open is a history entry, as the shell wires it.
+  describe("history", () => {
+    function Shell() {
+      const { open, setOpen } = useCommandPalette();
+      const navigate = useNavigate();
+      const location = useLocation();
+      return (
+        <>
+          <output data-testid="where">{location.pathname + location.search}</output>
+          <button type="button" onClick={() => setOpen(true)}>Open palette</button>
+          <button type="button" onClick={() => void navigate(-1)}>Browser back</button>
+          <CommandPalette open={open} onClose={() => setOpen(false)} />
+        </>
+      );
+    }
+    const renderShell = () =>
+      render(
+        <MemoryRouter initialEntries={["/", "/stats"]} initialIndex={1}>
+          <ToastProvider>
+            <TitlePanelProvider pageTitle="Stats" appName="Fetch">
+              <Shell />
+            </TitlePanelProvider>
+          </ToastProvider>
+        </MemoryRouter>
+      );
+    const where = () => screen.getByTestId("where").textContent;
+    const browserBack = () => userEvent.click(screen.getByRole("button", { name: "Browser back", hidden: true }));
+    const paletteGone = () =>
+      waitFor(() => expect(screen.queryByRole("dialog", { name: "Command palette" })).not.toBeInTheDocument());
+
+    it("closes on Back and stays on the page", async () => {
+      renderShell();
+      await userEvent.click(screen.getByRole("button", { name: "Open palette" }));
+      expect(screen.getByRole("dialog", { name: "Command palette" })).toBeInTheDocument();
+
+      await browserBack();
+
+      await paletteGone();
+      expect(where()).toBe("/stats");
+    });
+
+    it("leaves no entry behind when closed with Escape", async () => {
+      renderShell();
+      await userEvent.click(screen.getByRole("button", { name: "Open palette" }));
+      await waitFor(() => expect(screen.getByLabelText("Search everything")).toHaveFocus());
+      await userEvent.keyboard("{Escape}");
+      await paletteGone();
+
+      await browserBack();
+
+      expect(where()).toBe("/");
+    });
+
+    it("takes the palette's place with the page it goes to", async () => {
+      renderShell();
+      await userEvent.click(screen.getByRole("button", { name: "Open palette" }));
+      await userEvent.click(screen.getByRole("option", { name: "Go to Calendar" }));
+      await paletteGone();
+      expect(where()).toBe("/calendar");
+
+      await browserBack();
+
+      expect(where()).toBe("/stats");
+      expect(screen.queryByRole("dialog", { name: "Command palette" })).not.toBeInTheDocument();
+    });
+
+    it("walks back from a title to the palette, then off the palette", async () => {
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Solaris")] : []));
+      renderShell();
+      await userEvent.click(screen.getByRole("button", { name: "Open palette" }));
+      await userEvent.type(screen.getByLabelText("Search everything"), "sol");
+      await userEvent.click(await screen.findByRole("option", { name: /Solaris/ }));
+      expect(await screen.findByText("Detail panel: Solaris")).toBeInTheDocument();
+
+      await browserBack();
+      expect(screen.queryByText("Detail panel: Solaris")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Search everything")).toHaveValue("sol");
+
+      await browserBack();
+      await paletteGone();
+      expect(where()).toBe("/stats");
+    });
+  });
+
+  // #1208: a library title could be missing from the quick matches.
+  describe("library titles", () => {
+    const cacheLibrary = (...names: string[]) =>
+      writeCache(
+        SHELF_ITEMS_CACHE_KEY,
+        names.map((name) => ({
+          listId: "watchlist",
+          type: "movie",
+          imdbId: `tt-${name.toLowerCase()}`,
+          addedAt: "2026-01-01T00:00:00Z",
+          metadata: { name, poster: null, year: 2016, genres: [], rating: null },
+        }))
+      );
+
+    it("shows a library title before the search answers, and keeps it when the search finds nothing", async () => {
+      const user = userEvent.setup();
+      cacheLibrary("Arrival", "Dune");
+      let release: () => void = () => {};
+      const pending = new Promise<SearchResult[]>((r) => { release = () => r([]); });
+      search.mockReturnValue(pending);
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "arr");
+
+      expect(screen.getByRole("option", { name: /Arrival/ })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: /Dune/ })).not.toBeInTheDocument();
+      release();
+      await waitFor(() => expect(screen.queryByText("Searching…", { selector: "p:not([role=status])" })).not.toBeInTheDocument());
+      expect(screen.getByRole("option", { name: /Arrival/ })).toBeInTheDocument();
+      expect(screen.queryByText(/no quick matches/i)).not.toBeInTheDocument();
+    });
+
+    it("lists a title the search also found once, and moves on to the search's own", async () => {
+      const user = userEvent.setup();
+      cacheLibrary("Arrival");
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Arrival"), result("Arrival of the Fittest")] : []));
+      renderPalette();
+
+      const input = screen.getByLabelText("Search everything");
+      await user.type(input, "arr");
+      await screen.findByRole("option", { name: /Arrival of the Fittest/ });
+
+      const titles = screen.getAllByRole("option").filter((option) => option.textContent?.includes("Arrival"));
+      // The library's Arrival (2016), once, then the search's other title.
+      expect(titles).toHaveLength(2);
+      expect(titles[0]).toHaveTextContent("Arrival2016");
+      expect(titles[1]).toHaveTextContent("Arrival of the Fittest2001");
+
+      // Arrow from the library row to the search's row, and open it.
+      await user.keyboard("{ArrowDown}{Enter}");
+      expect(await screen.findByText("Detail panel: Arrival of the Fittest")).toBeInTheDocument();
+    });
+
+    it("is the same as before with nothing cached", async () => {
+      const user = userEvent.setup();
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "arr");
+
+      expect(await screen.findByText(/no quick matches/i)).toBeInTheDocument();
+    });
   });
 });

@@ -14,3 +14,8 @@ export function isApplePlatform(nav: Navigator | undefined = typeof navigator ==
 export function paletteShortcutHint(nav?: Navigator): string {
   return isApplePlatform(nav) ? "⌘K" : "Ctrl K";
 }
+
+/** True while typing, where a letter or "?" is a character rather than a command. */
+export const isTyping = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));

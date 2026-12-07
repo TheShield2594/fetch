@@ -131,16 +131,20 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
               })
             }
           >
-            {busy === "sync" ? <DotSpinner size={16} /> : <RefreshCw size={16} />}
+            {busy === "sync" ? <DotSpinner size={16} /> : <RefreshCw size={16} aria-hidden="true" />}
+            {busy === "sync" ? "Syncing…" : "Sync"}
           </button>
+          {/* Visible words, and Remove styled as the destructive one, so the
+              two side by side can't be mistaken for each other (#1173). The
+              aria-labels keep the server's name, for a list of several. */}
           <button
             type="button"
-            className="btn-secondary"
+            className="btn-secondary hover:bg-danger/15 hover:text-danger"
             disabled={busy !== null}
             aria-label={`Remove ${label}`}
             onClick={() => setConfirmingRemove(true)}
           >
-            <Trash2 size={16} />
+            <Trash2 size={16} aria-hidden="true" /> Remove
           </button>
         </div>
       </div>
@@ -241,6 +245,9 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
  */
 export function MediaServersSettings() {
   const [servers, setServers] = useState<MediaServer[] | null>(null);
+  // The kinds of server this install can sign in to: only those are offered,
+  // as in the setup wizard (#1173).
+  const [providers, setProviders] = useState<MediaServer["provider"][]>([]);
   const [plexLink, setPlexLink] = useState<PlexLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -249,6 +256,7 @@ export function MediaServersSettings() {
     try {
       const loaded = await api.getMediaServers();
       setServers(loaded.servers);
+      setProviders(loaded.providers.map((p) => p.id));
       setPlexLink(loaded.plexLink);
     } catch (err) {
       setError(userMessage(err, "Couldn't load your media servers."));
@@ -262,6 +270,7 @@ export function MediaServersSettings() {
       .then((loaded) => {
         if (cancelled) return;
         setServers(loaded.servers);
+        setProviders(loaded.providers.map((p) => p.id));
         setPlexLink(loaded.plexLink);
       })
       .catch((err: unknown) => {
@@ -320,7 +329,8 @@ export function MediaServersSettings() {
       <p className="leading-relaxed">
         Sign this profile in to your media servers, as on the TV. What you watch on them comes into Fetch, with
         where you stopped, and what you mark watched here is marked played there. This is separate from the
-        TV's sign-ins. Only the admin's profiles can use a server on a private (home) network address; other people's profiles need one reachable over the internet.
+        TV's sign-ins. Only the admin's profiles can use a server on a private (home) network address; other
+        people's profiles need one reachable over the internet.
       </p>
 
       {servers && servers.length > 0 && (
@@ -337,35 +347,43 @@ export function MediaServersSettings() {
         </p>
       )}
 
-      <div className="space-y-2">
-        <p className="text-sm font-medium" style={{ color: "var(--text)" }}>Plex</p>
-        {plexLink ? (
-          <div className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
-            <p>
-              Go to{" "}
-              <a href={plexLink.linkUrl} target="_blank" rel="noopener noreferrer" className="underline">
-                plex.tv/link <ExternalLink size={12} className="inline" />
-              </a>{" "}
-              and enter this code:
-            </p>
-            <p className="font-mono text-2xl tracking-widest" style={{ color: "var(--text)" }} aria-label="Plex code">
-              {plexLink.code}
-            </p>
-            <p className="flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
-              <DotSpinner size={12} /> Waiting for you to enter it…
-            </p>
-          </div>
-        ) : (
-          <button type="button" className="btn-secondary" disabled={starting} onClick={() => void startPlex()}>
-            {starting ? <DotSpinner size={16} /> : null} Sign in to Plex
-          </button>
-        )}
-      </div>
+      {servers && providers.length === 0 && (
+        <p style={{ color: "var(--text-mute)" }}>This server isn&apos;t set up for media servers.</p>
+      )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <PasswordSignIn provider="jellyfin" onSignedIn={() => void reload()} />
-        <PasswordSignIn provider="emby" onSignedIn={() => void reload()} />
-      </div>
+      {providers.includes("plex") && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium" style={{ color: "var(--text)" }}>Plex</p>
+          {plexLink ? (
+            <div className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
+              <p>
+                Go to{" "}
+                <a href={plexLink.linkUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                  plex.tv/link <ExternalLink size={12} className="inline" />
+                </a>{" "}
+                and enter this code:
+              </p>
+              <p className="font-mono text-2xl tracking-widest" style={{ color: "var(--text)" }} aria-label="Plex code">
+                {plexLink.code}
+              </p>
+              <p className="flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+                <DotSpinner size={12} /> Waiting for you to enter it…
+              </p>
+            </div>
+          ) : (
+            <button type="button" className="btn-secondary" disabled={starting} onClick={() => void startPlex()}>
+              {starting ? <DotSpinner size={16} /> : null} Sign in to Plex
+            </button>
+          )}
+        </div>
+      )}
+
+      {(providers.includes("jellyfin") || providers.includes("emby")) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {providers.includes("jellyfin") && <PasswordSignIn provider="jellyfin" onSignedIn={() => void reload()} />}
+          {providers.includes("emby") && <PasswordSignIn provider="emby" onSignedIn={() => void reload()} />}
+        </div>
+      )}
     </div>
   );
 }

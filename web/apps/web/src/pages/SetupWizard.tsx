@@ -981,12 +981,21 @@ const HISTORY_SOURCES: HistorySource[] = [
 
 /** "Bring your history": every source this server supports, each opening in place. */
 function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: () => void }) {
+  // #1159: on an install with several profiles, or a single profile with a
+  // PIN, the profile step opens no profile. Every check below is per profile,
+  // so the server would answer 400 "x-profile-id header is required" (or 401)
+  // and the step would sit on "Couldn't check every source" forever. With no
+  // profile open there is nothing to check; the sources are connected after a
+  // profile is picked.
+  const profileId = runtimeConfig.getProfileId();
+
   const [available, setAvailable] = useState<string[] | null>(null);
   const [checkFailed, setCheckFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!profileId) return;
     let cancelled = false;
     void availableHistorySources().then((result) => {
       if (cancelled) return;
@@ -996,7 +1005,7 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, profileId]);
 
   const retry = () => {
     setAvailable(null);
@@ -1005,6 +1014,25 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
   };
 
   const sources = HISTORY_SOURCES.filter((source) => available?.includes(source.id));
+
+  if (!profileId) {
+    return (
+      <div className="space-y-4">
+        <StepHeading title="Bring your history">
+          Connect where you already keep track, and what you&apos;ve watched fills in on its own. You can add more later
+          in Settings.
+        </StepHeading>
+        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+          History is kept per profile. You&apos;ll pick your profile when setup is done; then connect Trakt, Simkl,
+          MDBList or a media server from Settings.
+        </p>
+        <button type="button" onClick={onContinue} className="btn-primary btn-lg w-full">
+          Continue <ArrowRight size={16} />
+        </button>
+        <BackButton onBack={onBack} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

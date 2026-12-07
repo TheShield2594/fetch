@@ -111,6 +111,9 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
   window.localStorage.removeItem("fetch_session_id");
   window.localStorage.removeItem("fetch_setup_progress");
+  // #1159: the profile step opens a profile for single-profile installs, and
+  // the history step branches on it; each test starts with none.
+  window.localStorage.removeItem("fetch_profile_id");
 });
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -225,6 +228,9 @@ describe("SetupWizard, first run", () => {
     expect(stremio).toHaveAttribute("href", "/settings?section=data");
     expect(stremio).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("link", { name: "Stremio addon" })).toHaveAttribute("href", "/settings?section=addon");
+    // A profile is open (the wizard's own), so the per-profile checks ran.
+    expect(await screen.findByRole("button", { name: /plex, jellyfin or emby/i })).toBeInTheDocument();
+    expect(getTraktStatus).toHaveBeenCalled();
   });
 
   it("still offers the imports when no live source is set up", async () => {
@@ -243,6 +249,53 @@ describe("SetupWizard, first run", () => {
     expect(await screen.findByText(/isn't set up for any history sources yet/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Import a file (Letterboxd, IMDb, Simkl export, Fetch backup)" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Import from your Stremio account" })).toBeInTheDocument();
+  });
+
+  // #1159: several profiles leave no profile open, and every source check is
+  // per profile — the step would sit on "Couldn't check every source" forever.
+  it("makes no per-profile checks without an open profile, and says where history goes", async () => {
+    getProfiles.mockResolvedValue({
+      profiles: [
+        { ...DEFAULT_PROFILE, id: "p1", name: "One" },
+        { ...DEFAULT_PROFILE, id: "p2", name: "Two" },
+      ],
+    });
+
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+
+    expect(await screen.findByText(/this server already has 2 profiles/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+
+    expect(screen.getByText(/history is kept per profile/i)).toBeInTheDocument();
+    expect(getTraktStatus).not.toHaveBeenCalled();
+    expect(getSimklStatus).not.toHaveBeenCalled();
+    expect(getMdbListStatus).not.toHaveBeenCalled();
+    expect(getMediaServers).not.toHaveBeenCalled();
+    expect(screen.queryByText(/couldn't check every source/i)).toBeNull();
+
+    // And it moves on as usual.
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: /have a fetch tv/i })).toBeInTheDocument();
+  });
+
+  it("does the same for a single profile with a PIN", async () => {
+    getProfiles.mockResolvedValue({ profiles: [{ ...DEFAULT_PROFILE, hasPin: true }] });
+
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+
+    expect(await screen.findByText(/has a pin/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+
+    expect(screen.getByText(/history is kept per profile/i)).toBeInTheDocument();
+    expect(getTraktStatus).not.toHaveBeenCalled();
   });
 
   // #1139: the pairing instructions assumed the app was already on the TV.

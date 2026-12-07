@@ -7,6 +7,7 @@ import {
   TV_SETTING_GROUPS,
   argbAlpha,
   argbToHex,
+  argbToCss,
   encodePalette,
   hexToArgb,
   isFieldVisible,
@@ -179,6 +180,9 @@ describe("colours", () => {
     expect(hexToArgb("#000000", 0)).toBe(0);
     expect(argbToHex(hexToArgb("#12ab34", 128))).toBe("#12ab34");
     expect(argbAlpha(hexToArgb("#12ab34", 128))).toBe(128);
+    expect(argbToCss(ARGB_WHITE)).toBe("rgba(255, 255, 255, 1)");
+    expect(argbToCss(hexToArgb("#12ab34", 0))).toBe("rgba(18, 171, 52, 0)");
+    expect(argbToCss(hexToArgb("#000000", 128))).toBe("rgba(0, 0, 0, 0.502)");
   });
 });
 

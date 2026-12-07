@@ -1177,6 +1177,19 @@ export const readField = <F extends TvSettingField>(document: TvSettingsDocument
   return field.defaultValue;
 };
 
+/** A setting's value as its field shows it, by feature and key; undefined for a key that is no field. */
+export const readSetting = (document: TvSettingsDocument, feature: string, key: string): unknown => {
+  const field = TV_SETTING_FIELDS.find((f) => f.feature === feature && f.key === key);
+  return field ? readField(document, field) : undefined;
+};
+
+/** An ARGB int as a CSS colour, alpha included. */
+export const argbToCss = (argb: number): string => {
+  const rgb = (argb >>> 0) & 0xffffff;
+  const alpha = Math.round((argbAlpha(argb) / 255) * 1000) / 1000;
+  return `rgba(${(rgb >> 16) & 0xff}, ${(rgb >> 8) & 0xff}, ${rgb & 0xff}, ${alpha})`;
+};
+
 /**
  * Whether a field's control is shown: its `visibleWhen` key holds one of the
  * values that make it mean something.

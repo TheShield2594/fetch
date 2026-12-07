@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TvSettingSectionId } from "@fetch/shared/tv-settings";
@@ -219,6 +219,25 @@ describe("TvSettingsForm", () => {
     await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
     const player = saveTvSettings.mock.calls[0]![1].features?.player_settings as Record<string, { value: unknown }>;
     expect(player.subtitle_size).toEqual({ type: "int", value: 120 });
+  });
+
+  it("updates the subtitle sample as size, text colour and bold change, before saving (#1290)", async () => {
+    await renderForm("subtitles");
+    const sample = screen.getByTestId("subtitle-sample");
+    expect(sample.style.fontSize).toBe("12px");
+
+    const size = screen.getByLabelText("Size (%)");
+    await userEvent.clear(size);
+    await userEvent.type(size, "150");
+    await userEvent.tab();
+    expect(screen.getByTestId("subtitle-sample").style.fontSize).toBe("18px");
+
+    fireEvent.change(screen.getByLabelText("Text colour"), { target: { value: "#ffff00" } });
+    expect(screen.getByTestId("subtitle-sample").style.color).toBe("rgb(255, 255, 0)");
+
+    await userEvent.click(screen.getByRole("switch", { name: "Bold" }));
+    expect(screen.getByTestId("subtitle-sample").style.fontWeight).toBe("700");
+    expect(saveTvSettings).not.toHaveBeenCalled();
   });
 
   it("takes a file-size limit below 1 GB, and empty as no limit", async () => {

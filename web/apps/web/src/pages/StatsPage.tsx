@@ -58,6 +58,18 @@ const PANEL_STYLE = { border: "1px solid var(--border)", background: "var(--bg-1
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
+/**
+ * The rule between figures in the all-time grid: on every cell but the first
+ * of its row, at each width — two to a row below `sm`, `smColumns` from `sm` up.
+ */
+const figureDividers = (index: number, smColumns: number): string => {
+  const ruledOnPhone = index % 2 === 1;
+  const ruledFromSm = index % smColumns !== 0;
+  const phone = ruledOnPhone ? "border-l pl-4" : "";
+  const fromSm = ruledFromSm ? "sm:border-l sm:pl-4" : ruledOnPhone ? "sm:border-l-0" : "";
+  return `${phone} ${fromSm}`.trim();
+};
+
 /** What the title panel needs to open on a poster from this page. */
 const toSearchResult = (item: { imdbId: string; type: string; name: string | null; poster: string | null }): SearchResult => ({
   imdbId: item.imdbId,
@@ -334,6 +346,26 @@ export function StatsPage() {
       ? { name: MONTH_NAMES[review.busiestMonth], key: `${year}-${String(review.busiestMonth + 1).padStart(2, "0")}` }
       : null;
 
+  // The all-time figures, in reading order. "Plays" counts every play,
+  // rewatches included; "Last 7 days" leaves out watches with no known date.
+  const allTimeFigures: { label: string; value: number; unit: readonly [string, string] | null }[] = stats
+    ? [
+        { label: "Films", value: stats.totalMovies, unit: null },
+        { label: "Episodes", value: stats.totalEpisodes, unit: null },
+        { label: "Plays", value: stats.totalPlays, unit: null },
+        { label: "Last 7 days", value: stats.playsThisWeek, unit: ["play", "plays"] },
+        // Rounded to whole hours: a minute-precise figure would claim
+        // a precision the run times — a show's usual episode length —
+        // never had.
+        ...(stats.totalRuntimeMinutes !== undefined
+          ? [{ label: "Hours watched", value: Math.round(stats.totalRuntimeMinutes / 60), unit: ["hour", "hours"] as const }]
+          : []),
+        { label: "Current streak", value: detailed?.currentStreak ?? 0, unit: ["day", "days"] },
+        { label: "Longest streak", value: detailed?.longestStreak ?? 0, unit: ["day", "days"] },
+      ]
+    : [];
+  const smColumns = allTimeFigures.length > 6 ? 4 : 3;
+
   return (
     <PageFrame className="space-y-10">
       {/* ── The year, first ─────────────────────────────────────────────
@@ -549,35 +581,18 @@ export function StatsPage() {
       {stats && (
         <section aria-labelledby="stats-all-time" className="space-y-4">
           <h2 id="stats-all-time" className={SECTION_TITLE} style={{ color: "var(--text)" }}>All time</h2>
-          {/* One ruled row of figures rather than four bordered tiles. The
-              row only has an hours figure when the API reports one (#1316),
-              and widens to fit it rather than reserving a column an older
-              API leaves empty. */}
+          {/* Ruled rows of figures rather than bordered tiles. The hours
+              figure is only there when the API reports one (#1316): with it
+              the seven figures sit four and three from `sm` up, without it
+              the six sit three and three (#1320). */}
           <dl
-            className={`${PANEL} grid grid-cols-2 gap-y-4 ${stats.totalRuntimeMinutes !== undefined ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}
+            className={`${PANEL} grid grid-cols-2 gap-y-4 ${smColumns === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}
             style={PANEL_STYLE}
           >
-            {[
-              { label: "Films", value: stats.totalMovies, unit: null },
-              { label: "Episodes", value: stats.totalEpisodes, unit: null },
-              // Rounded to whole hours: a minute-precise figure would claim
-              // a precision the run times — a show's usual episode length —
-              // never had.
-              ...(stats.totalRuntimeMinutes !== undefined
-                ? [
-                    {
-                      label: "Hours watched",
-                      value: Math.round(stats.totalRuntimeMinutes / 60),
-                      unit: ["hour", "hours"] as const,
-                    },
-                  ]
-                : []),
-              { label: "Current streak", value: detailed?.currentStreak ?? 0, unit: ["day", "days"] as const },
-              { label: "Longest streak", value: detailed?.longestStreak ?? 0, unit: ["day", "days"] as const },
-            ].map((figure, i) => (
+            {allTimeFigures.map((figure, i) => (
               <div
                 key={figure.label}
-                className={`flex flex-col-reverse gap-1 px-1 sm:px-4 ${i > 0 ? "sm:border-l" : ""} ${i % 2 === 1 ? "border-l pl-4 sm:pl-4" : ""}`}
+                className={`flex flex-col-reverse gap-1 px-1 sm:px-4 ${figureDividers(i, smColumns)}`}
                 style={{ borderColor: "var(--border)" }}
               >
                 <dt className="meta-row" style={{ color: "var(--text-mute)" }}>{figure.label}</dt>

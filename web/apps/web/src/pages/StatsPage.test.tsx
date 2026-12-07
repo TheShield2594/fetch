@@ -458,6 +458,43 @@ describe("StatsPage — all-time hours watched (#1316)", () => {
   });
 });
 
+describe("StatsPage — all-time plays (#1320)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue({ ...summary, totalPlays: 120, playsThisWeek: 4 });
+    getDetailedStats.mockResolvedValue(detailed);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+  });
+
+  const figure = async (label: string) => (await screen.findByText(label)).closest("div") as HTMLElement;
+
+  it("shows total plays and the plays of the last 7 days", async () => {
+    renderPage();
+
+    const plays = await figure("Plays");
+    expect(within(plays).getByText("120")).toBeInTheDocument();
+    const week = await figure("Last 7 days");
+    expect(within(week).getByText("4")).toBeInTheDocument();
+    expect(within(week).getByText("plays")).toBeInTheDocument();
+  });
+
+  it("rules no figure that starts a row, at either width", async () => {
+    renderPage();
+
+    // Six figures: two to a row on a phone, three from `sm` up.
+    const cells = Array.from((await screen.findByText("Plays")).closest("dl")!.children);
+    expect(cells).toHaveLength(6);
+    cells.forEach((cell, i) => {
+      const classes = cell.className.split(/\s+/);
+      expect(classes.includes("border-l"), `cell ${i} on a phone`).toBe(i % 2 === 1);
+      const ruledFromSm = classes.includes("sm:border-l") || (classes.includes("border-l") && !classes.includes("sm:border-l-0"));
+      expect(ruledFromSm, `cell ${i} from sm`).toBe(i % 3 !== 0);
+    });
+  });
+});
+
 describe("StatsPage — the month chart on a phone (#1206)", () => {
   // A full year, with both counts climbing towards December: a page's
   // tallest bar is never the year's tallest, so a page-local scale would

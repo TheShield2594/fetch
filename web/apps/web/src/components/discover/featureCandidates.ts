@@ -24,16 +24,39 @@ export const FEATURE_MAX = 5;
 export const FEATURE_GRACE_MS = 1200;
 
 /**
+ * A title picked for this viewer rather than for everyone — from "Because you
+ * watched X" or the AI rails — with the line that says why (#1084).
+ */
+export type PersonalPick = { item: TrendingMeta; reason: string };
+
+/**
+ * A title in the lead. `pickReason` is set on a personal pick only: it is
+ * carried on the title itself so the reason is frozen with the list, and a
+ * "Because you watched" rail that moves on later can't re-label a slide the
+ * viewer is already looking at.
+ */
+export type FeatureCandidate = TrendingMeta & { pickReason?: string | undefined };
+
+/**
  * The trending titles the viewer has neither watched nor saved, those with a
  * backdrop to draw on first, at most `FEATURE_MAX` of them.
+ *
+ * Led by at most one personal pick when there is one the viewer hasn't
+ * watched or saved (#1084): the first from `personal`, in its order, that has
+ * a backdrop, else the first at all. The rest stay trending, without it.
  */
 export function pickFeatureCandidates(
   trending: readonly TrendingMeta[],
   seen: ReadonlySet<string>,
   onWatchlist: ReadonlySet<string>,
-): TrendingMeta[] {
-  const fresh = trending.filter((m) => !seen.has(m.id) && !onWatchlist.has(m.id));
-  return [...fresh.filter((m) => m.background), ...fresh.filter((m) => !m.background)].slice(0, FEATURE_MAX);
+  personal: readonly PersonalPick[] = [],
+): FeatureCandidate[] {
+  const isFresh = (m: TrendingMeta) => !seen.has(m.id) && !onWatchlist.has(m.id);
+  const picks = personal.filter((p) => isFresh(p.item));
+  const pick = picks.find((p) => p.item.background) ?? picks[0];
+  const fresh = trending.filter((m) => isFresh(m) && m.id !== pick?.item.id);
+  const lead: FeatureCandidate[] = pick ? [{ ...pick.item, pickReason: pick.reason }] : [];
+  return [...lead, ...fresh.filter((m) => m.background), ...fresh.filter((m) => !m.background)].slice(0, FEATURE_MAX);
 }
 
 /**

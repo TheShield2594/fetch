@@ -506,6 +506,18 @@ describe("poster cache keys", () => {
     ).resolves.toBe(poster(342));
   });
 
+  // #1085: the hero's `original` backdrop is the same picture as its w1280.
+  it("treats a cached original as a wider rendition of the same picture", async () => {
+    await loadWorker("https://fetch.example/api");
+    const original = "https://image.tmdb.org/t/p/original/abc.jpg";
+    cacheNamed(POSTER_CACHE).set(original, "bytes");
+
+    await expect(readKey(poster(1280))).resolves.toBe(original);
+    await expect(readKey(original)).resolves.toBe(original);
+    // Past the reuse ratio, as for any other wide rendition.
+    await expect(readKey(poster(780))).resolves.toBe(poster(780));
+  });
+
   it("leaves artwork that isn't width-addressed alone", async () => {
     // RPDB serves one URL per image — there is no size segment to reason about.
     await loadWorker("https://fetch.example/api");

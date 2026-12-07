@@ -2093,6 +2093,32 @@ body {
 }
 
 /*
+ * Discover's lead (#1085). Each slide is a pressable card whose art is a
+ * `.card-art`, so the press rule above sinks it while it is held; a mouse
+ * resting on it lifts the art a little, slower than a card's, as befits a
+ * picture this size. The press outranks the hover on specificity, so a held
+ * slide sinks rather than staying lifted.
+ *
+ * Still under reduced motion: the global block only collapses durations,
+ * which would leave both scales as jumps.
+ */
+.feature-slide .card-art {
+  transition: transform var(--duration-slow) ease-out;
+}
+@media (hover: hover) {
+  .feature-slide:hover .card-art {
+    transform: scale(1.02);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feature-slide .card-art,
+  .feature-slide:hover .card-art,
+  .feature-slide.card-pressable:has(> .card-hit:active) .card-art {
+    transform: none;
+  }
+}
+
+/*
  * A tick that has just been filled grows in from its left edge, so marking an
  * episode visibly advances the ruler rather than swapping one row of ticks for
  * another in a single frame.

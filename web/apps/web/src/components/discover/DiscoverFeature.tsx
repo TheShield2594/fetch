@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { Bookmark, BookmarkCheck } from "lucide-react";
+import { Bookmark, BookmarkCheck, Info } from "lucide-react";
 import { DISPLAY_TITLE } from "../typography";
-import type { TrendingMeta } from "../../api";
+import type { TrendingMeta, WatchProvider } from "../../api";
 import { Poster } from "../Poster";
 import { metaRun, kindWord } from "../PosterCard";
 import { formatRating } from "../../utils/rating";
@@ -25,7 +25,9 @@ import { HERO_BACKDROP_SIZES } from "./hero";
  * or focus is inside it, while the tab is hidden, and — under
  * prefers-reduced-motion — altogether, leaving the dots and a swipe to move it.
  *
- * Each slide opens its title; the one button on it puts it on the watchlist.
+ * Each slide opens its title, from the art or its Details button, and its
+ * other button puts it on the watchlist (#1084). The slide on show also says
+ * where it streams, asked for that slide alone and only once it is shown.
  * Everything on the art is white over a fixed dark scrim — not a theme colour,
  * which on the light theme is a cream that vanishes into a bright still.
  */
@@ -40,6 +42,9 @@ export const FEATURE_ROTATE_MS = 7000;
 /** The crossfade, as `duration-700` on the slide. */
 const FEATURE_FADE_MS = 700;
 
+/** How many services the slide on show names. */
+const FEATURE_PROVIDERS_MAX = 3;
+
 /** How far a finger has to travel sideways before it counts as a swipe. */
 const SWIPE_MIN_PX = 40;
 
@@ -49,6 +54,23 @@ const FEATURE_SCRIM =
   "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.55) 32%, rgba(0,0,0,0) 65%), linear-gradient(to right, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 55%)";
 
 const ON_ART_DIM = "rgba(255,255,255,0.78)";
+
+/** The lead's buttons, which opt back in to the pointer over the open target. */
+const FEATURE_BUTTON =
+  "pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-transform duration-fast active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
+
+/** The second button: an outline over a translucent fill, as on the Shelf's hero. */
+const SECONDARY_ON_ART = {
+  background: "rgba(255,255,255,0.14)",
+  color: "var(--on-art-text)",
+  border: "1px solid rgba(255,255,255,0.32)",
+} as const;
+
+/** A service the slide on show streams on: quieter than the buttons below it. */
+const PROVIDER_CHIP_STYLE = {
+  background: "rgba(255,255,255,0.14)",
+  color: "rgba(255,255,255,0.9)",
+} as const;
 
 function subscribeVisibility(onChange: () => void) {
   document.addEventListener("visibilitychange", onChange);
@@ -61,19 +83,26 @@ function useDocumentHidden(): boolean {
   return useSyncExternalStore(subscribeVisibility, readHidden, () => false);
 }
 
-export function DiscoverFeature({
+export function DiscoverFeature<T extends TrendingMeta>({
   items,
   reasonFor,
   onOpen,
   watchlistFor,
+  providersFor,
 }: {
   /** The titles to rotate through, in order. Chosen once by the page. */
-  items: readonly TrendingMeta[];
-  /** Why this title — "Trending this week". Said above the title. */
-  reasonFor: (item: TrendingMeta) => string;
-  onOpen: (item: TrendingMeta) => void;
+  items: readonly T[];
+  /** Why this title — "Trending this week", "Because you watched Dark". Said above the title. */
+  reasonFor: (item: T) => string;
+  onOpen: (item: T) => void;
   /** Null when the profile has no watchlist to add to. */
-  watchlistFor: (item: TrendingMeta) => FeatureWatchlist | null;
+  watchlistFor: (item: T) => FeatureWatchlist | null;
+  /**
+   * Where a title streams, flat-rate and free. Asked only for the slide on
+   * show, and cancelled through `signal` when it stops being shown. Omitted,
+   * no slide names any.
+   */
+  providersFor?: ((item: T, signal: AbortSignal) => Promise<readonly WatchProvider[]>) | undefined;
 }) {
   const count = items.length;
   const [active, setActive] = useState(0);
@@ -94,6 +123,35 @@ export function DiscoverFeature({
   const autoAdvance = count > 1 && !reduceMotion;
   const paused = hovered || focusedWithin || hidden;
   const upNext = count > 1 ? (index + 1) % count : index;
+
+  // Where each title streams, by id, once asked: a slide shown again names its
+  // services at once rather than asking twice. A failure is kept as none, so
+  // a rotation never retries it every seven seconds.
+  const [providers, setProviders] = useState<ReadonlyMap<string, readonly WatchProvider[]>>(() => new Map());
+  const shownItem = items[index];
+  const shownId = shownItem?.id ?? null;
+  const shownKnown = shownId !== null && providers.has(shownId);
+  const providersForRef = useRef(providersFor);
+  useEffect(() => {
+    providersForRef.current = providersFor;
+  });
+  useEffect(() => {
+    const ask = providersForRef.current;
+    if (!ask || !shownItem || shownKnown) return;
+    const controller = new AbortController();
+    const remember = (list: readonly WatchProvider[]) =>
+      setProviders((prev) => new Map(prev).set(shownItem.id, list));
+    ask(shownItem, controller.signal).then(
+      (list) => {
+        if (!controller.signal.aborted) remember(list);
+      },
+      () => {
+        if (!controller.signal.aborted) remember([]);
+      }
+    );
+    // Moving on mid-request drops it: nothing is asked for a slide not shown.
+    return () => controller.abort();
+  }, [shownItem, shownKnown]);
 
   const show = useCallback(
     (target: number) => {
@@ -202,6 +260,7 @@ export function DiscoverFeature({
           reason={reasonFor(item)}
           onOpen={() => onOpen(item)}
           watchlist={watchlistFor(item)}
+          providers={i === index ? (providers.get(item.id) ?? []).slice(0, FEATURE_PROVIDERS_MAX) : []}
         />
       ))}
 
@@ -249,6 +308,7 @@ function FeatureSlide({
   reason,
   onOpen,
   watchlist,
+  providers,
 }: {
   item: TrendingMeta;
   position: number;
@@ -258,6 +318,8 @@ function FeatureSlide({
   reason: string;
   onOpen: () => void;
   watchlist: FeatureWatchlist | null;
+  /** Where it streams: the slide on show only, and nothing until known. */
+  providers: readonly WatchProvider[];
 }) {
   const art = item.background ?? item.poster;
   const isBackdrop = Boolean(item.background);
@@ -279,24 +341,28 @@ function FeatureSlide({
       aria-labelledby={titleId}
       aria-hidden={isActive ? undefined : true}
       inert={!isActive}
-      className={`card-pressable relative col-start-1 row-start-1 flex flex-col justify-end ${
+      className={`feature-slide card-pressable relative col-start-1 row-start-1 flex flex-col justify-end ${
         isActive ? "transition-opacity duration-700 ease-in-out" : ""
       }`}
       style={{ opacity: state === "hidden" ? 0 : 1, zIndex: isActive ? 2 : state === "leaving" ? 1 : 0 }}
     >
+      {/* The art in a `.card-art`, which is what the press and hover rules
+          in index.css scale (#1085). */}
       {showArt && (
-        <Poster
-          src={art}
-          alt=""
-          variant={isBackdrop ? "backdrop" : "poster"}
-          eager={position === 0}
-          sizes={HERO_BACKDROP_SIZES}
-          className="absolute inset-0 h-full w-full"
-        />
+        <div className="card-art absolute inset-0 overflow-hidden">
+          <Poster
+            src={art}
+            alt=""
+            variant={isBackdrop ? "backdrop" : "poster"}
+            eager={position === 0}
+            sizes={HERO_BACKDROP_SIZES}
+            className="absolute inset-0 h-full w-full"
+          />
+        </div>
       )}
       <div aria-hidden="true" className="absolute inset-0" style={{ background: FEATURE_SCRIM }} />
       {/* The card's open target, under the caption. The caption is
-          pointer-events-none above it and the watchlist button opts back in,
+          pointer-events-none above it and its buttons opt back in,
           because a button can't sit inside another button. */}
       <button
         type="button"
@@ -306,7 +372,8 @@ function FeatureSlide({
       />
       {/* Room at the foot for the dots on a phone, which sit under the caption there. */}
       <div className={`pointer-events-none relative z-10 max-w-2xl p-5 sm:p-8 ${count > 1 ? "pb-12" : ""}`}>
-        <p className="eyebrow" style={{ color: ON_ART_DIM }}>
+        {/* Two lines at most: an AI pick's reason is a sentence, not a label. */}
+        <p className="eyebrow line-clamp-2" style={{ color: ON_ART_DIM }}>
           {reason}
         </p>
         <h2 id={titleId} className={`mt-1.5 text-white ${DISPLAY_TITLE}`}>
@@ -316,6 +383,20 @@ function FeatureSlide({
           <p className="meta-row mt-2" style={{ color: ON_ART_DIM }}>
             {meta}
           </p>
+        )}
+        {providers.length > 0 && (
+          <ul aria-label="Where to watch" className="mt-3 flex flex-wrap gap-2">
+            {providers.map((p) => (
+              <li
+                key={p.id}
+                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+                style={PROVIDER_CHIP_STYLE}
+              >
+                {p.logo && <img src={p.logo} alt="" className="h-4 w-4 rounded" loading="lazy" decoding="async" />}
+                {p.name}
+              </li>
+            ))}
+          </ul>
         )}
         {/* Not below `sm`: on a phone the title, the facts and the button are
             what fit over the art, and three clamped lines pushed the card past
@@ -328,26 +409,35 @@ function FeatureSlide({
             {item.description}
           </p>
         )}
-        {watchlist && (
-          <button
-            type="button"
-            onClick={watchlist.onAdd}
-            disabled={watchlist.state !== "idle"}
-            className="pointer-events-auto mt-5 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-transform duration-fast active:scale-[0.97] disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            // White on the art, as the landscape card's action is: it is the
-            // one fill legible over a still of any colour.
-            style={{ background: "var(--on-art)", color: "var(--on-art-ink)" }}
-          >
-            {watchlist.state === "busy" ? (
-              <DotSpinner size={16} />
-            ) : watchlist.state === "added" ? (
-              <BookmarkCheck aria-hidden="true" className="h-4 w-4" />
-            ) : (
-              <Bookmark aria-hidden="true" className="h-4 w-4" />
-            )}
-            {watchlist.state === "added" ? "On your Watchlist" : "Add to Watchlist"}
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          {watchlist && (
+            <button
+              type="button"
+              onClick={watchlist.onAdd}
+              disabled={watchlist.state !== "idle"}
+              className={`${FEATURE_BUTTON} disabled:cursor-default`}
+              // White on the art, as the landscape card's action is: it is the
+              // one fill legible over a still of any colour.
+              style={{ background: "var(--on-art)", color: "var(--on-art-ink)" }}
+            >
+              {watchlist.state === "busy" ? (
+                <DotSpinner size={16} />
+              ) : watchlist.state === "added" ? (
+                <BookmarkCheck aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <Bookmark aria-hidden="true" className="h-4 w-4" />
+              )}
+              {watchlist.state === "added" ? "On your Watchlist" : "Add to Watchlist"}
+            </button>
+          )}
+          {/* The art opens the title too, but nothing says so: this does, and
+              is a Tab stop of its own (#1084). Shown with or without a
+              watchlist, as the Shelf's hero shows its "Open details". */}
+          <button type="button" onClick={onOpen} className={FEATURE_BUTTON} style={SECONDARY_ON_ART}>
+            <Info aria-hidden="true" className="h-4 w-4" />
+            Details
           </button>
-        )}
+        </div>
       </div>
     </div>
   );

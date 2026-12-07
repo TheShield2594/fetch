@@ -7,6 +7,7 @@ import { request } from "./client";
 import type {
   DetailBundle,
   MediaType,
+  WatchProviders,
 } from "./types";
 
 export const metadataApi = {
@@ -20,6 +21,16 @@ export const metadataApi = {
    */
   getDetailBundle(type: MediaType, imdbId: string, signal?: AbortSignal) {
     return request<DetailBundle>(`/meta/${type}/${encodeURIComponent(imdbId)}/bundle`, { signal });
+  },
+  /**
+   * Where one title streams, on its own: Discover's lead asks for the slide on
+   * show only (#1084), where the panel's whole bundle would be far more than
+   * three provider names need.
+   */
+  getWatchProviders(type: MediaType, imdbId: string, signal?: AbortSignal) {
+    return request<{ providers: WatchProviders }>(
+      `/meta/${type}/${encodeURIComponent(imdbId)}/providers`, { signal }
+    );
   },
   refreshAllMetadata() {
     return request<{ refreshed: number; processed?: number; total: number }>("/metadata/refresh-all", { method: "POST", timeoutMs: 120000 });

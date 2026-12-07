@@ -38,6 +38,9 @@ vi.mock("../lib/series-progress.js", () => seriesProgressLibMock);
 const watchEventLibMock = { recordWatchEvent: vi.fn() };
 vi.mock("../lib/watch-event.js", () => watchEventLibMock);
 
+const traktClientMock = { removeTraktHistory: vi.fn() };
+vi.mock("../lib/trakt-client.js", () => traktClientMock);
+
 const resetMocks = () => {
   vi.clearAllMocks();
   prismaMock.kV.findMany.mockResolvedValue([]);
@@ -422,8 +425,8 @@ describe("unticking an episode", () => {
 
   it("answers with every play it removed — date, count and note — so they can be put back", async () => {
     prismaMock.watchEvent.findMany.mockResolvedValue([
-      { id: "a", watchedAt: new Date("2020-05-01T20:00:00.000Z"), dateUnknown: false, plays: 1, note: "first time" },
-      { id: "b", watchedAt: new Date("2024-02-10T21:00:00.000Z"), dateUnknown: true, plays: 2, note: null },
+      { id: "a", watchedAt: new Date("2020-05-01T20:00:00.000Z"), dateUnknown: false, plays: 1, note: "first time", traktHistoryId: 42n },
+      { id: "b", watchedAt: new Date("2024-02-10T21:00:00.000Z"), dateUnknown: true, plays: 2, note: null, traktHistoryId: null },
     ]);
     prismaMock.watchEvent.findFirst.mockResolvedValue(null);
 
@@ -446,5 +449,7 @@ describe("unticking an episode", () => {
     );
     // Nothing of the show is left watched, so it leaves Continue Watching.
     expect(prismaMock.seriesProgress.deleteMany).toHaveBeenCalled();
+    // The play that came from Trakt leaves Trakt's history too.
+    expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [42n, null], expect.anything());
   });
 });

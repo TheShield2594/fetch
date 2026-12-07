@@ -8,6 +8,7 @@ import { getDroppedSeriesIds } from "../lib/dropped-shows.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { rememberClientMetadata } from "../lib/metadata.js";
+import { removeTraktHistory } from "../lib/trakt-client.js";
 import {
   DuplicateMergeError,
   listDuplicateGroups,
@@ -286,7 +287,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "eventId must be a valid UUID" });
     }
     try {
-      await prisma.$transaction(async (tx) => {
+      const event = await prisma.$transaction(async (tx) => {
         const event = await tx.watchEvent.findFirst({ where: { id: eventId, profileId } });
         if (!event) throw Object.assign(new Error("not found"), { code: "NOT_FOUND" });
 
@@ -295,7 +296,10 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
         if (event.type === "episode" && event.seriesImdbId) {
           await recomputeSeriesProgress(tx, profileId, event.seriesImdbId);
         }
+        return event;
       });
+      // Off Trakt too, or the next full import would bring the play back.
+      removeTraktHistory(profileId, [event.traktHistoryId], request.log);
       return reply.code(204).send();
     } catch (err: unknown) {
       if (err instanceof Error && (err as NodeJS.ErrnoException).code === "NOT_FOUND") {
@@ -331,7 +335,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       // longer answerable.
       const rows = await tx.watchEvent.findMany({
         where: { id: { in: ids }, profileId },
-        select: { type: true, seriesImdbId: true },
+        select: { type: true, seriesImdbId: true, traktHistoryId: true },
       });
       const result = await tx.watchEvent.deleteMany({ where: { id: { in: ids }, profileId } });
       // The single delete's episode rewind, once per series rather than once
@@ -346,9 +350,11 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       for (const seriesImdbId of seriesIds) {
         await recomputeSeriesProgress(tx, profileId, seriesImdbId);
       }
-      return result.count;
+      return { count: result.count, traktHistoryIds: rows.map((row) => row.traktHistoryId) };
     });
-    return { deleted };
+    // As the single delete: the picked plays leave Trakt's history as well.
+    removeTraktHistory(profileId, deleted.traktHistoryIds, request.log);
+    return { deleted: deleted.count };
   });
 
   // Watches that look like one watch recorded more than once — the same
@@ -483,7 +489,14 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   app.delete<{ Params: { imdbId: string } }>("/watch/movie/:imdbId", async (request, reply) => {
     const imdbId = request.params.imdbId.trim();
     if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
-    await prisma.watchEvent.deleteMany({ where: { profileId: request.profileId!, type: "movie", imdbId } });
+    const profileId = request.profileId!;
+    const where = { profileId, type: "movie" as const, imdbId };
+    const linked = await prisma.watchEvent.findMany({
+      where: { ...where, traktHistoryId: { not: null } },
+      select: { traktHistoryId: true },
+    });
+    await prisma.watchEvent.deleteMany({ where });
+    removeTraktHistory(profileId, linked.map((row) => row.traktHistoryId), request.log);
     return reply.code(204).send();
   });
 

@@ -11,6 +11,7 @@ import { getSeasonsForImdbId } from "../lib/seasons.js";
 import { droppedSeriesKey, getDroppedSeriesIds } from "../lib/dropped-shows.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
 import { removeWatchedFromWatchlist } from "../lib/watchlist-watched.js";
+import { removeTraktHistory } from "../lib/trakt-client.js";
 
 const DROPPED_KEY = droppedSeriesKey;
 
@@ -381,7 +382,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       const removed = await prisma.$transaction(async (tx) => {
         const doomed = await tx.watchEvent.findMany({
           where,
-          select: { id: true, watchedAt: true, dateUnknown: true, plays: true, note: true },
+          select: { id: true, watchedAt: true, dateUnknown: true, plays: true, note: true, traktHistoryId: true },
           orderBy: { watchedAt: "asc" },
         });
         await tx.watchEvent.deleteMany({ where: { id: { in: doomed.map((e) => e.id) } } });
@@ -421,6 +422,8 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
 
         return doomed;
       });
+      // Off Trakt too, or the next full import would mark it watched again.
+      removeTraktHistory(profileId, removed.map((e) => e.traktHistoryId), request.log);
 
       return reply.send({
         removed: removed.map((e) => ({

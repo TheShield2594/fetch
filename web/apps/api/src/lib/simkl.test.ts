@@ -114,7 +114,8 @@ describe("signing in with a PIN", () => {
 
 describe("projectSimklLibrary", () => {
   it("files completed films as plays, every watched episode, and plan-to-watch as the watchlist", () => {
-    const { watches, watchlist } = simkl.projectSimklLibrary({
+    const now = new Date("2026-02-01T00:00:00Z");
+    const { watches, watchlist, skipped } = simkl.projectSimklLibrary({
       movies: [
         { status: "completed", last_watched_at: "2026-01-02T20:00:00Z", movie: { title: "Heat", ids: { imdb: "tt0113277" } } },
         { status: "plantowatch", movie: { title: "Ran", ids: { imdb: "tt0089881" } } },
@@ -129,21 +130,55 @@ describe("projectSimklLibrary", () => {
         { status: "plantowatch", show: { ids: { imdb: "tt0903747" } } },
       ],
       anime: [{ anime_type: "movie", status: "completed", last_watched_at: "2026-01-04T00:00:00Z", show: { ids: { imdb: "tt0245429" } } }],
-    });
+    }, now);
 
     expect(watches).toEqual([
       { type: "movie", imdbId: "tt0113277", watchedAt: new Date("2026-01-02T20:00:00Z"), title: "Heat" },
       { type: "episode", seriesImdbId: "tt5753856", season: 1, episode: 1, watchedAt: new Date("2026-01-03T20:00:00Z"), title: "Dark" },
+      // Watched, but Simkl doesn't say when: kept, as a play of unknown date.
+      { type: "episode", seriesImdbId: "tt5753856", season: 1, episode: 2, watchedAt: now, undated: true, title: "Dark" },
       { type: "movie", imdbId: "tt0245429", watchedAt: new Date("2026-01-04T00:00:00Z"), title: undefined },
     ]);
+    expect(skipped).toBe(0);
     expect(watchlist).toEqual([
       { type: "movie", imdbId: "tt0089881", title: "Ran" },
       { type: "series", imdbId: "tt0903747", title: undefined },
     ]);
   });
 
+  it("keeps a completed film with no date as an undated play", () => {
+    const now = new Date("2026-02-01T00:00:00Z");
+    const { watches } = simkl.projectSimklLibrary(
+      { movies: [{ status: "completed", movie: { title: "Heat", ids: { imdb: "tt0113277" } } }] },
+      now
+    );
+    expect(watches).toEqual([{ type: "movie", imdbId: "tt0113277", watchedAt: now, undated: true, title: "Heat" }]);
+  });
+
+  it("counts what a title with no IMDb id would have brought as skipped, rather than dropping it unseen", () => {
+    const { watches, watchlist, skipped } = simkl.projectSimklLibrary({
+      movies: [
+        { status: "completed", last_watched_at: "2026-01-02T20:00:00Z", movie: { title: "No id", ids: {} } },
+        // Not a play or a watchlist entry either way: nothing was lost.
+        { status: "dropped", movie: { ids: {} } },
+      ],
+      anime: [
+        {
+          anime_type: "tv",
+          status: "plantowatch",
+          show: { title: "Anime", ids: { imdb: null } },
+          seasons: [{ number: 1, episodes: [{ number: 1, watched_at: "2026-01-03T20:00:00Z" }, { number: 2 }] }],
+        },
+      ],
+    });
+    expect(watches).toEqual([]);
+    expect(watchlist).toEqual([]);
+    // The film, two episodes and the plan-to-watch entry.
+    expect(skipped).toBe(4);
+  });
+
   it("copes with an empty answer", () => {
-    expect(simkl.projectSimklLibrary(null)).toEqual({ watches: [], watchlist: [] });
+    expect(simkl.projectSimklLibrary(null)).toEqual({ watches: [], watchlist: [], skipped: 0 });
   });
 });
 
@@ -160,6 +195,15 @@ describe("syncSimkl", () => {
     expect(second.full).toBe(false);
     expect(sent(1).url.searchParams.get("date_from")).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(importTrackerItems).toHaveBeenCalledWith(PROFILE, [], [], logger);
+  });
+
+  it("adds what the library couldn't place to the import's own skipped count", async () => {
+    fetchMock.mockImplementation(async () =>
+      json({ movies: [{ status: "completed", last_watched_at: "2026-01-02T20:00:00Z", movie: { ids: {} } }] })
+    );
+    importTrackerItems.mockResolvedValueOnce({ movies: 0, episodes: 0, watchlist: 0, skipped: 2 });
+
+    expect(await simkl.syncSimkl(PROFILE, logger)).toMatchObject({ skipped: 3 });
   });
 
   it("does nothing for a profile without Simkl", async () => {

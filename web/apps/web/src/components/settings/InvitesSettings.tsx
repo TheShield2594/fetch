@@ -429,6 +429,59 @@ function InviteRow({ invite, onRevoked }: { invite: ListedInvite; onRevoked: () 
   );
 }
 
+/**
+ * Used and expired invites were listed forever (#1172). One confirmed click
+ * deletes them all; open invites are left alone. The server's revoke takes
+ * any invite, used or not.
+ */
+function ClearUsedInvites({ invites, onCleared }: { invites: ListedInvite[]; onCleared: () => Promise<void> }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const closed = invites.filter((invite) => !invite.open);
+  if (closed.length === 0) return null;
+
+  const clear = async () => {
+    setBusy(true);
+    setError(null);
+    let failed = 0;
+    for (const invite of closed) {
+      try {
+        await api.revokeInvite(invite.id);
+      } catch {
+        failed += 1;
+      }
+    }
+    setBusy(false);
+    if (failed > 0) {
+      setError(`Couldn't clear ${failed} of ${closed.length} invites. Try again.`);
+    } else {
+      setConfirming(false);
+    }
+    await onCleared();
+  };
+
+  if (!confirming) {
+    return (
+      <button type="button" onClick={() => { setError(null); setConfirming(true); }} className="btn-secondary btn-sm">
+        <Trash2 size={14} /> Clear used and expired
+      </button>
+    );
+  }
+  return (
+    <ConfirmReview
+      label="Clear used and expired invites?"
+      message={`Clear ${closed.length} used and expired ${closed.length === 1 ? "invite" : "invites"} from this list? Open invites keep working.`}
+      confirmLabel="Clear"
+      onConfirm={() => void clear()}
+      onCancel={() => setConfirming(false)}
+      busy={busy}
+      error={error}
+      className="mt-2 space-y-3 rounded-xl border p-3"
+    />
+  );
+}
+
 export function InvitesSettings() {
   const { account: me, refresh: refreshAccount } = useAccount();
   const [invites, setInvites] = useState<ListedInvite[] | null>(null);
@@ -483,8 +536,8 @@ export function InvitesSettings() {
         <p className="font-medium" style={{ color: "var(--text)" }}>What members can do</p>
         <p>
           Members have their own profiles, lists, history, TVs and webhook key. Only the admin changes the
-          server&apos;s settings (API keys, the Trakt app, the Stremio addon, the AI provider), invites people and
-          manages accounts.
+          server&apos;s settings (API keys, the Trakt app, the Stremio addon), invites people and manages accounts.
+          Each person sets up their own AI provider.
         </p>
       </div>
 
@@ -538,6 +591,7 @@ export function InvitesSettings() {
               <InviteRow key={invite.id} invite={invite} onRevoked={load} />
             ))}
           </ul>
+          <ClearUsedInvites invites={invites} onCleared={load} />
         </div>
       )}
     </div>

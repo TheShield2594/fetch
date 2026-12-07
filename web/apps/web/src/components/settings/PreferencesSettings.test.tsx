@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PreferencesSettings } from "./PreferencesSettings";
@@ -20,7 +20,18 @@ vi.mock("../../hooks/useAccount", () => ({
 
 const LOADED = { language: "en-US", region: "US", spoilerProtection: false };
 
+// Names come from Intl.DisplayNames in the runtime's own language; the
+// assertions below are in English, so pin it rather than depend on the
+// machine's locale.
+const NativeDisplayNames = Intl.DisplayNames;
+class EnglishDisplayNames extends NativeDisplayNames {
+  constructor(_locales: Intl.LocalesArgument, options: Intl.DisplayNamesOptions) {
+    super("en", options);
+  }
+}
+
 beforeEach(() => {
+  vi.spyOn(Intl, "DisplayNames", "get").mockReturnValue(EnglishDisplayNames);
   signedIn.isAdmin = true;
   getPreferences.mockReset().mockResolvedValue(LOADED);
   updatePreferences.mockReset().mockImplementation((body) => Promise.resolve({ ...LOADED, ...(body as object) }));
@@ -98,5 +109,39 @@ describe("PreferencesSettings", () => {
 
     expect(await screen.findByLabelText("Metadata language")).toHaveValue("fr-FR");
     expect(updatePreferences).not.toHaveBeenCalled();
+  });
+
+  it("offers every region, named, including ones the old list of 20 left out (#1171)", async () => {
+    await renderLoaded();
+    const region = screen.getByLabelText("Streaming region");
+
+    expect(within(region).getByRole("option", { name: "Norway (NO)" })).toBeInTheDocument();
+    await userEvent.selectOptions(region, "NZ");
+    await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith({ region: "NZ" }));
+  });
+
+  it("offers plain language codes beyond the regional ones (#1171)", async () => {
+    await renderLoaded();
+    await userEvent.selectOptions(screen.getByLabelText("Metadata language"), "nb");
+    await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith(expect.objectContaining({ language: "nb" })));
+  });
+
+  it("narrows a list by what is typed in its filter, keeping the saved value (#1171)", async () => {
+    await renderLoaded();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Filter regions" }), "zeal");
+
+    const names = within(screen.getByLabelText("Streaming region")).getAllByRole("option").map((o) => o.textContent);
+    expect(names).toContain("New Zealand (NZ)");
+    expect(names).not.toContain("Norway (NO)");
+    // The saved region stays, so the select still shows what is saved.
+    expect(screen.getByLabelText("Streaming region")).toHaveValue("US");
+  });
+
+  it("shows a saved code that isn't in the list instead of replacing it (#1171)", async () => {
+    getPreferences.mockReset().mockResolvedValue({ ...LOADED, region: "XK", language: "xx-YY" });
+    await renderLoaded();
+
+    expect(screen.getByLabelText("Streaming region")).toHaveValue("XK");
+    expect(screen.getByLabelText("Metadata language")).toHaveValue("xx-YY");
   });
 });

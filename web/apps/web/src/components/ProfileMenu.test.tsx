@@ -1,10 +1,15 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import { ProfileContext } from "../hooks/useProfile";
 import { ThemeContext } from "../hooks/useTheme";
 import { ProfileMenu } from "./ProfileMenu";
+
+vi.mock("../api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api")>();
+  return { ...actual, api: { ...actual.api, logout: vi.fn().mockResolvedValue(undefined) } };
+});
 
 function renderMenu(openSwitcher = vi.fn(), chooseTheme = vi.fn(), hasPin = false, kids = false) {
   render(
@@ -120,5 +125,46 @@ describe("ProfileMenu", () => {
     expect(screen.queryByRole("link", { name: "Manage profiles" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Appearance" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Switch profile" })).toBeInTheDocument();
+  });
+
+  describe("sign out (#1214)", () => {
+    it("asks in place before signing out, focused on Cancel", async () => {
+      const { api } = await import("../api");
+      const unauthorized = vi.fn();
+      window.addEventListener("fetch:unauthorized", unauthorized);
+      const user = userEvent.setup();
+      renderMenu();
+      await user.click(screen.getByRole("button", { name: "Profile menu, Sam" }));
+
+      await user.click(await screen.findByRole("button", { name: "Sign out" }));
+      expect(api.logout).not.toHaveBeenCalled();
+      const question = screen.getByRole("group", { name: "Sign out?" });
+      await waitFor(() => expect(within(question).getByRole("button", { name: "Cancel" })).toHaveFocus());
+
+      // The arrow keys reach both buttons, as they do every row.
+      await user.keyboard("{ArrowUp}");
+      expect(within(question).getByRole("button", { name: "Sign out" })).toHaveFocus();
+      await user.keyboard("{Enter}");
+
+      await waitFor(() => expect(unauthorized).toHaveBeenCalled());
+      expect(api.logout).toHaveBeenCalled();
+      window.removeEventListener("fetch:unauthorized", unauthorized);
+    });
+
+    it("backs out of the question on Esc, keeping the menu open, and back to the row", async () => {
+      const { api } = await import("../api");
+      vi.mocked(api.logout).mockClear();
+      const user = userEvent.setup();
+      renderMenu();
+      await user.click(screen.getByRole("button", { name: "Profile menu, Sam" }));
+      await user.click(await screen.findByRole("button", { name: "Sign out" }));
+
+      await user.keyboard("{Escape}");
+
+      expect(screen.queryByRole("group", { name: "Sign out?" })).not.toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Profile" })).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole("button", { name: "Sign out" })).toHaveFocus());
+      expect(api.logout).not.toHaveBeenCalled();
+    });
   });
 });

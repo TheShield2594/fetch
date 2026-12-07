@@ -84,7 +84,7 @@ describe("settings sections", () => {
   it.each([
     ["two-factor", "account"],
     ["recovery codes", "account"],
-    ["sync all metadata", "job-status"],
+    ["refresh stalest metadata", "job-status"],
     ["webhook key", "media-servers"],
     ["streaming region", "preferences"],
   ])("finds %j by a setting inside its section", (query, id) => {

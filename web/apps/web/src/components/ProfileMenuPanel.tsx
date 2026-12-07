@@ -30,6 +30,18 @@ export function ProfileMenuPanel({
   const { state: installState, install } = useInstallOffer();
   const [installHint, setInstallHint] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  // Sign out asks first, in place (#1214): one click used to end the session.
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const confirmingRef = useRef(false);
+  const signingOutRef = useRef(false);
+  useEffect(() => {
+    confirmingRef.current = confirmingSignOut;
+    signingOutRef.current = signingOut;
+  }, [confirmingSignOut, signingOut]);
+  const signOutRowRef = useRef<HTMLButtonElement>(null);
+  const cancelSignOutRef = useRef<HTMLButtonElement>(null);
+  // Set when the confirm closes by Cancel or Esc, so focus goes back to the row.
+  const refocusSignOut = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<CSSProperties>({ visibility: "hidden" });
 
@@ -40,7 +52,32 @@ export function ProfileMenuPanel({
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  useEscapeKey(() => onCloseRef.current(true));
+  const cancelSignOut = () => {
+    refocusSignOut.current = true;
+    setConfirmingSignOut(false);
+  };
+
+  // Esc backs out of the sign-out question first, then closes the menu.
+  useEscapeKey(() => {
+    if (confirmingRef.current) {
+      // A sign-out already sent can't be taken back: Esc leaves it showing
+      // busy, as its disabled Cancel does.
+      if (!signingOutRef.current) cancelSignOut();
+      return;
+    }
+    onCloseRef.current(true);
+  });
+
+  // Into the question on Cancel, the safe choice under a keyboard; back to the
+  // row when it is withdrawn.
+  useEffect(() => {
+    if (confirmingSignOut) {
+      cancelSignOutRef.current?.focus();
+    } else if (refocusSignOut.current) {
+      refocusSignOut.current = false;
+      signOutRowRef.current?.focus();
+    }
+  }, [confirmingSignOut]);
 
   // Fixed to the trigger and portalled to <body>: the rail clips its own
   // overflow, so a menu opened inside it would be cut at the rail's edge.
@@ -256,16 +293,36 @@ export function ProfileMenuPanel({
 
       <div className="my-1.5 border-t" style={{ borderColor: "var(--border)" }} />
 
-      <button
-        type="button"
-        className={ROW}
-        style={{ color: "var(--text)" }}
-        disabled={signingOut}
-        onClick={() => void signOut()}
-      >
-        <LogOut className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
-        Sign out
-      </button>
+      {confirmingSignOut ? (
+        <div role="group" aria-label="Sign out?" className="space-y-2 px-3 py-2">
+          <p className="text-sm" style={{ color: "var(--text)" }}>Sign out?</p>
+          <div className="flex gap-2">
+            <button type="button" className="btn-danger btn-sm" disabled={signingOut} onClick={() => void signOut()}>
+              <LogOut size={14} aria-hidden="true" /> Sign out
+            </button>
+            <button
+              ref={cancelSignOutRef}
+              type="button"
+              className="btn-secondary btn-sm"
+              disabled={signingOut}
+              onClick={cancelSignOut}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          ref={signOutRowRef}
+          type="button"
+          className={ROW}
+          style={{ color: "var(--text)" }}
+          onClick={() => setConfirmingSignOut(true)}
+        >
+          <LogOut className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
+          Sign out
+        </button>
+      )}
     </div>,
     document.body
   );

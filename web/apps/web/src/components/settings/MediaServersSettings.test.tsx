@@ -22,6 +22,11 @@ vi.mock("../../api", async (importOriginal) => {
 });
 
 const { api } = await import("../../api");
+const ALL_PROVIDERS = [
+  { id: "plex" as const, name: "Plex", signIn: "link" as const },
+  { id: "jellyfin" as const, name: "Jellyfin", signIn: "password" as const },
+  { id: "emby" as const, name: "Emby", signIn: "password" as const },
+];
 const SERVER = {
   id: "c1",
   provider: "jellyfin" as const,
@@ -36,10 +41,35 @@ const SERVER = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(api.getMediaServers).mockResolvedValue({ providers: [], servers: [], plexLink: null });
+  vi.mocked(api.getMediaServers).mockResolvedValue({ providers: ALL_PROVIDERS, servers: [], plexLink: null });
 });
 
 describe("MediaServersSettings", () => {
+  it("labels Sync and Remove with words, not only icons (#1173)", async () => {
+    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: ALL_PROVIDERS, servers: [SERVER], plexLink: null });
+    render(<MediaServersSettings />);
+
+    expect(await screen.findByRole("button", { name: "Sync Den (Jellyfin)" })).toHaveTextContent("Sync");
+    expect(screen.getByRole("button", { name: "Remove Den (Jellyfin)" })).toHaveTextContent("Remove");
+  });
+
+  it("offers no sign-in, and says why, when the server supports no media servers (#1173)", async () => {
+    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: [], servers: [], plexLink: null });
+    render(<MediaServersSettings />);
+
+    expect(await screen.findByText("This server isn't set up for media servers.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Sign in to/ })).not.toBeInTheDocument();
+  });
+
+  it("offers only the kinds of server it supports (#1173)", async () => {
+    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: [ALL_PROVIDERS[1]!], servers: [], plexLink: null });
+    render(<MediaServersSettings />);
+
+    expect(await screen.findByRole("button", { name: "Sign in to Jellyfin" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in to Plex" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in to Emby" })).not.toBeInTheDocument();
+  });
+
   it("signs in to Plex with a link code and lists the servers it finds", async () => {
     vi.mocked(api.startPlexLink).mockResolvedValue({ code: "ABCD", linkUrl: "https://plex.tv/link", expiresAt: "2099-01-01T00:00:00Z", interval: 1 });
     vi.mocked(api.pollPlexLink).mockResolvedValue({ result: "connected", servers: [{ ...SERVER, id: "p1", provider: "plex", serverName: "Basement" }] });
@@ -60,7 +90,7 @@ describe("MediaServersSettings", () => {
     await user.type(await screen.findByLabelText("Jellyfin server address"), "https://jf.example.com");
     await user.type(screen.getByLabelText("Jellyfin user name"), "sam");
     await user.type(screen.getByLabelText("Jellyfin password"), "hunter2");
-    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: [], servers: [SERVER], plexLink: null });
+    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: ALL_PROVIDERS, servers: [SERVER], plexLink: null });
     await user.click(screen.getByRole("button", { name: "Sign in to Jellyfin" }));
 
     expect(api.signInMediaServer).toHaveBeenCalledWith("jellyfin", "https://jf.example.com", "sam", "hunter2");
@@ -68,7 +98,7 @@ describe("MediaServersSettings", () => {
   });
 
   it("syncs, toggles importing and removes a server", async () => {
-    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: [], servers: [SERVER], plexLink: null });
+    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: ALL_PROVIDERS, servers: [SERVER], plexLink: null });
     vi.mocked(api.syncMediaServer).mockResolvedValue({ movies: 3, episodes: 0, resumePoints: 1, skipped: 0 });
     vi.mocked(api.setMediaServerImport).mockResolvedValue({ ...SERVER, importWatchState: false });
     vi.mocked(api.removeMediaServer).mockResolvedValue(undefined);
@@ -92,7 +122,7 @@ describe("MediaServersSettings", () => {
       { id: "lib-films", name: "Films", kind: "movies" as const, selected: true },
       { id: "lib-kids", name: "Kids", kind: "shows" as const, selected: true },
     ];
-    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: [], servers: [{ ...SERVER, libraries }], plexLink: null });
+    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: ALL_PROVIDERS, servers: [{ ...SERVER, libraries }], plexLink: null });
     vi.mocked(api.setMediaServerLibraries).mockResolvedValue({ ...SERVER, libraries });
     const user = userEvent.setup();
     render(<MediaServersSettings />);
@@ -103,7 +133,7 @@ describe("MediaServersSettings", () => {
   });
 
   it("asks the server for its libraries when they haven't been listed", async () => {
-    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: [], servers: [SERVER], plexLink: null });
+    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: ALL_PROVIDERS, servers: [SERVER], plexLink: null });
     vi.mocked(api.refreshMediaServerLibraries).mockResolvedValue(SERVER);
     const user = userEvent.setup();
     render(<MediaServersSettings />);

@@ -23,7 +23,7 @@ import { loadErrorMessage } from "../utils/loadError";
 import { useAccount } from "../hooks/useAccount";
 import { useCachedState } from "../hooks/useCachedState";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
-import { allFresh, isFresh, readCache } from "../utils/dataCache";
+import { allFresh, getCacheScope, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { endCheckinOrToast } from "../utils/checkout";
 import { useCheckoutBusy } from "../hooks/useCheckoutBusy";
@@ -34,6 +34,7 @@ import { LoadErrorBanner } from "../components/LoadErrorBanner";
 import { useDiscoverSection } from "../hooks/useDiscoverSection";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
+import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { DiscoverFeature } from "../components/discover/DiscoverFeature";
 import { pickFeatureCandidates, useFrozenCandidates } from "../components/discover/featureCandidates";
 import { DiscoverRail } from "../components/discover/DiscoverRail";
@@ -98,6 +99,47 @@ function interleave<T>(a: T[], b: T[]): T[] {
   return out;
 }
 
+/*
+ * Which trending window both rails are asked for (#1299): today, or the whole
+ * week TMDB keeps. `getTrending` takes it straight; the section keys name it,
+ * so a switch is a different question with its own cache entry rather than an
+ * overwrite of the one answer kept so far.
+ */
+type TrendingWindow = "day" | "week";
+
+const TRENDING_WINDOW_OPTIONS: readonly SegmentedOption<TrendingWindow>[] = [
+  { value: "day", label: "Today" },
+  { value: "week", label: "This week" },
+];
+
+/** The words the chosen window becomes in copy — "Trending today", not "Trending day". */
+const windowWords = (window: TrendingWindow) => (window === "day" ? "today" : "this week");
+
+/*
+ * The choice is a preference rather than data, so it is kept per profile in
+ * this browser the way the recent searches are — under the cache scope, so
+ * another profile's choice is never read — and guarded the same way: storage
+ * that refuses (private mode, a full quota) costs the memory of the choice,
+ * never the page.
+ */
+const trendingWindowKey = () => `fetch:discover-trending-window:${getCacheScope()}`;
+
+function loadTrendingWindow(): TrendingWindow {
+  try {
+    return window.localStorage.getItem(trendingWindowKey()) === "day" ? "day" : "week";
+  } catch {
+    return "week";
+  }
+}
+
+function saveTrendingWindow(next: TrendingWindow): void {
+  try {
+    window.localStorage.setItem(trendingWindowKey(), next);
+  } catch {
+    // Storage unavailable — the choice just isn't remembered.
+  }
+}
+
 /**
  * What the page opens with, cached under these keys. All of them fresh and the
  * mount asks for none of them again (#976); see `allFresh`.
@@ -134,6 +176,15 @@ export function DiscoverPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [trendingNeedsTmdb, setTrendingNeedsTmdb] = useState(false);
+  // Today or this week, one choice for both trending rails (#1299). Read once
+  // per mount — per profile, via the scope in the key — and written through on
+  // every change; it never goes near the section cache, which is for answers.
+  const [trendingWindow, setTrendingWindow] = useState(loadTrendingWindow);
+  const trendingWords = windowWords(trendingWindow);
+  const chooseTrendingWindow = useCallback((next: TrendingWindow) => {
+    setTrendingWindow(next);
+    saveTrendingWindow(next);
+  }, []);
   // Cached beside the sections they describe, so a return visit that skips
   // its requests (the cache is fresh — see `allFresh`) still has the AI state,
   // the "why this" lines, the check-in and what is playing.
@@ -162,9 +213,12 @@ export function DiscoverPage() {
   );
 
   const trendingMovies = useDiscoverSection<TrendingMeta[], { metas: TrendingMeta[] }>(
-    "dash:trending",
+    // The window names the question (#1299), so each one keeps its own answer:
+    // a cached day never stands in for a cached week, and a switch back to a
+    // window visited moments ago paints what it had without asking again.
+    `dash:trending:${trendingWindow}`,
     [],
-    useCallback(() => api.getTrending("movie", "week"), []),
+    useCallback(() => api.getTrending("movie", trendingWindow), [trendingWindow]),
     {
       apply: (res, set) => {
         set(res.metas ?? []);
@@ -179,9 +233,9 @@ export function DiscoverPage() {
   );
 
   const trendingSeries = useDiscoverSection<TrendingMeta[], { metas: TrendingMeta[] }>(
-    "dash:trending:series",
+    `dash:trending:series:${trendingWindow}`,
     [],
-    useCallback(() => api.getTrending("series", "week"), []),
+    useCallback(() => api.getTrending("series", trendingWindow), [trendingWindow]),
     { apply: (res, set) => set(res.metas ?? []) },
   );
 
@@ -416,6 +470,8 @@ export function DiscoverPage() {
 
   // On mount, each section asks only if what it has cached is no longer fresh
   // (#976) — coming back to Discover a few seconds later costs no requests.
+  // The trending pair is its own effect: its keys name the chosen window, so
+  // switching (#1299) re-runs this and nothing else.
   const loadTrendingMovies = trendingMovies.load;
   const loadTrendingSeries = trendingSeries.load;
   const loadCalendar = calendar.load;
@@ -426,17 +482,12 @@ export function DiscoverPage() {
   useEffect(() => {
     void loadTrendingMoviesIfStale();
     void loadTrendingSeriesIfStale();
+  }, [profileId, loadTrendingMoviesIfStale, loadTrendingSeriesIfStale]);
+  useEffect(() => {
     void loadWatchlistIfStale();
     void loadAiSectionIfStale();
     void loadCalendarIfStale();
-  }, [
-    profileId,
-    loadTrendingMoviesIfStale,
-    loadTrendingSeriesIfStale,
-    loadWatchlistIfStale,
-    loadAiSectionIfStale,
-    loadCalendarIfStale,
-  ]);
+  }, [profileId, loadWatchlistIfStale, loadAiSectionIfStale, loadCalendarIfStale]);
 
   // Asked again whenever the newest watch changes, which is what it is about.
   const loadBecause = because.load;
@@ -542,7 +593,10 @@ export function DiscoverPage() {
     (!trendingSeries.loading || trendingSeries.value.length > 0);
   const features = useFrozenCandidates(liveFeatures, {
     settled: featureSourcesSettled,
-    resetKey: profileId ?? "",
+    // The chosen window is part of the question the lead answers from (#1299):
+    // like a profile switch, it re-picks the list, so the title under a
+    // "Trending today" line is one today's feed actually offered.
+    resetKey: `${profileId ?? ""}|${trendingWindow}`,
   });
   // Waiting while any source could still supply a title: one rail failing
   // fast no longer leaves the slot empty while the other is still loading.
@@ -741,7 +795,7 @@ export function DiscoverPage() {
           // A new list (another profile) starts again from its first title.
           key={features.map((f) => f.id).join(" ")}
           items={features}
-          reasonFor={(item) => `Trending this week · ${item.type === "series" ? "Show" : "Film"}`}
+          reasonFor={(item) => `Trending ${trendingWords} · ${item.type === "series" ? "Show" : "Film"}`}
           onOpen={openMeta}
           watchlistFor={(item) => {
             const list = watchlist.list;
@@ -767,26 +821,37 @@ export function DiscoverPage() {
       {!trendingNeedsTmdb && (
         <>
           {/* A row that only empties because you've seen everything in it
-              (or its one title is the lead above) steps aside: "Nothing
-              trending this week" under a trending lead was untrue. Only a
-              feed that answered with nothing says so. */}
+              (or its one title is the lead above) steps aside: a "Nothing
+              trending" note under a trending lead was untrue. Only a feed
+              that answered with nothing says so. */}
           {!(trendingMovies.value.length > 0 && unseen(trendingMovies.value).length === 0) && (
           <DiscoverRail
             title="Trending films"
-            reason="What people are watching this week"
+            reason={`What people are watching ${trendingWords}`}
             items={unseen(trendingMovies.value)}
             loading={trendingMovies.loading && trendingMovies.value.length === 0}
             failed={trendingMovies.failed && trendingMovies.value.length === 0}
             onRetry={() => void loadTrendingMovies()}
-            empty={trendingFailed ? undefined : <EmptyState size="section" title="Nothing trending this week" />}
+            empty={trendingFailed ? undefined : <EmptyState size="section" title={`Nothing trending ${trendingWords}`} />}
             onSelect={openMeta}
             cardState={cardState}
+            // One choice drives both rails (#1299); it lives here, beside the
+            // first rail, rather than once per rail.
+            action={
+              <SegmentedControl
+                label="Trending window"
+                options={TRENDING_WINDOW_OPTIONS}
+                value={trendingWindow}
+                onChange={chooseTrendingWindow}
+                className="w-44"
+              />
+            }
           />
           )}
           {!(trendingSeries.value.length > 0 && unseen(trendingSeries.value).length === 0) && (
           <DiscoverRail
             title="Trending shows"
-            reason="The series everyone is talking about this week"
+            reason={`The series everyone is talking about ${trendingWords}`}
             items={unseen(trendingSeries.value)}
             loading={trendingSeries.loading && trendingSeries.value.length === 0}
             failed={trendingSeries.failed && trendingSeries.value.length === 0}

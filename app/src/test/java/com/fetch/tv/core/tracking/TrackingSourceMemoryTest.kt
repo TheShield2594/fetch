@@ -18,25 +18,71 @@ class TrackingSourceMemoryTest {
         var progress: WatchProgressSource,
         var library: LibrarySourceMode,
         var rememberedProgress: WatchProgressSource? = null,
-        var rememberedLibrary: LibrarySourceMode? = null
+        var rememberedLibrary: LibrarySourceMode? = null,
+        var appliedProgress: WatchProgressSource? = null,
+        var appliedLibrary: LibrarySourceMode? = null
     )
 
     @Test
-    fun `logging out falls back and logging back in restores the choice`() = runTest {
-        val stored = Stored(WatchProgressSource.TRAKT, LibrarySourceMode.TRAKT)
+    fun `logging out falls back on this device without overwriting the profile's choice`() = runTest {
+        val stored = Stored(
+            WatchProgressSource.TRAKT,
+            LibrarySourceMode.TRAKT,
+            appliedProgress = WatchProgressSource.TRAKT,
+            appliedLibrary = LibrarySourceMode.TRAKT
+        )
         val controller = controller(stored)
 
-        controller.reconcileConnectedProviders(emptySet())
-        assertEquals(WatchProgressSource.FETCH_SYNC, stored.progress)
-        assertEquals(LibrarySourceMode.LOCAL, stored.library)
-        assertEquals(WatchProgressSource.TRAKT, stored.rememberedProgress)
-        assertEquals(LibrarySourceMode.TRAKT, stored.rememberedLibrary)
+        val loggedOut = controller.reconcileConnectedProviders(emptySet())
+        assertEquals(WatchProgressSource.FETCH_SYNC, loggedOut.watchProgressSource)
+        assertEquals(LibrarySourceMode.LOCAL, loggedOut.librarySourceMode)
+        // The synced choice stays, so other devices signed in to Trakt keep using it.
+        assertEquals(WatchProgressSource.TRAKT, stored.progress)
+        assertEquals(LibrarySourceMode.TRAKT, stored.library)
+        assertNull(stored.rememberedProgress)
+        assertEquals(WatchProgressSource.FETCH_SYNC, stored.appliedProgress)
+        assertEquals(LibrarySourceMode.LOCAL, stored.appliedLibrary)
 
-        controller.reconcileConnectedProviders(setOf(TrackingProviderId.TRAKT))
+        val loggedIn = controller.reconcileConnectedProviders(setOf(TrackingProviderId.TRAKT))
+        assertEquals(WatchProgressSource.TRAKT, loggedIn.watchProgressSource)
+        assertEquals(WatchProgressSource.TRAKT, stored.progress)
+        assertEquals(WatchProgressSource.TRAKT, stored.appliedProgress)
+        assertEquals(LibrarySourceMode.TRAKT, stored.appliedLibrary)
+    }
+
+    @Test
+    fun `a device without the provider never rewrites the synced choice`() = runTest {
+        // Synced in from another device; this one has never applied anything.
+        val stored = Stored(WatchProgressSource.TRAKT, LibrarySourceMode.TRAKT)
+
+        val effective = controller(stored).reconcileConnectedProviders(emptySet())
+
+        assertEquals(WatchProgressSource.FETCH_SYNC, effective.watchProgressSource)
         assertEquals(WatchProgressSource.TRAKT, stored.progress)
         assertEquals(LibrarySourceMode.TRAKT, stored.library)
         assertNull(stored.rememberedProgress)
         assertNull(stored.rememberedLibrary)
+    }
+
+    @Test
+    fun `a fallback stored by an older build is restored when the provider signs in`() = runTest {
+        val stored = Stored(
+            WatchProgressSource.FETCH_SYNC,
+            LibrarySourceMode.LOCAL,
+            rememberedProgress = WatchProgressSource.TRAKT,
+            rememberedLibrary = LibrarySourceMode.TRAKT,
+            appliedProgress = WatchProgressSource.FETCH_SYNC,
+            appliedLibrary = LibrarySourceMode.LOCAL
+        )
+
+        controller(stored).reconcileConnectedProviders(setOf(TrackingProviderId.TRAKT))
+
+        assertEquals(WatchProgressSource.TRAKT, stored.progress)
+        assertEquals(LibrarySourceMode.TRAKT, stored.library)
+        assertNull(stored.rememberedProgress)
+        assertNull(stored.rememberedLibrary)
+        assertEquals(WatchProgressSource.TRAKT, stored.appliedProgress)
+        assertEquals(LibrarySourceMode.TRAKT, stored.appliedLibrary)
     }
 
     @Test
@@ -86,6 +132,10 @@ class TrackingSourceMemoryTest {
         coEvery { settings.setLibrarySourceMode(any(), 1) } answers { stored.library = firstArg() }
         coEvery { settings.setRememberedWatchProgressSource(any(), 1) } answers { stored.rememberedProgress = firstArg() }
         coEvery { settings.setRememberedLibrarySourceMode(any(), 1) } answers { stored.rememberedLibrary = firstArg() }
+        coEvery { settings.getAppliedWatchProgressSource(1) } answers { stored.appliedProgress }
+        coEvery { settings.getAppliedLibrarySourceMode(1) } answers { stored.appliedLibrary }
+        coEvery { settings.setAppliedWatchProgressSource(any(), 1) } answers { stored.appliedProgress = firstArg() }
+        coEvery { settings.setAppliedLibrarySourceMode(any(), 1) } answers { stored.appliedLibrary = firstArg() }
         return TrackingSourceController(
             settings, TrackingProgressProviderRegistry(emptySet()), TrackingLibraryProviderRegistry(emptySet()),
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),

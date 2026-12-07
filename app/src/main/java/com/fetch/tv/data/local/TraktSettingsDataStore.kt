@@ -51,6 +51,8 @@ class TraktSettingsDataStore @Inject constructor(
 ) {
     companion object {
         const val FEATURE = "trakt_settings"
+        const val APPLIED_WATCH_PROGRESS_SOURCE_KEY = "applied_watch_progress_source"
+        const val APPLIED_LIBRARY_SOURCE_MODE_KEY = "applied_library_source_mode"
         const val CONTINUE_WATCHING_DAYS_CAP_ALL = 0
         const val DEFAULT_CONTINUE_WATCHING_DAYS_CAP = 60
         const val DEFAULT_SHOW_UNAIRED_NEXT_UP = true
@@ -76,6 +78,8 @@ class TraktSettingsDataStore @Inject constructor(
     private val librarySourceModeKey = stringPreferencesKey("library_source_mode")
     private val rememberedWatchProgressSourceKey = stringPreferencesKey("remembered_watch_progress_source")
     private val rememberedLibrarySourceModeKey = stringPreferencesKey("remembered_library_source_mode")
+    private val appliedWatchProgressSourceKey = stringPreferencesKey(APPLIED_WATCH_PROGRESS_SOURCE_KEY)
+    private val appliedLibrarySourceModeKey = stringPreferencesKey(APPLIED_LIBRARY_SOURCE_MODE_KEY)
     private val moreLikeThisSourceKey = stringPreferencesKey("more_like_this_source")
     private val simklAnimeIdPreferenceKey = stringPreferencesKey("simkl_anime_id_preference")
 
@@ -220,6 +224,30 @@ class TraktSettingsDataStore @Inject constructor(
         store(profileId).edit { prefs ->
             prefs[librarySourceModeKey] = mode.name
         }
+    }
+
+    /**
+     * The watch progress source this device last switched its local caches to. Kept on the device
+     * (not in the synced settings): the stored choice is the profile's, shared with the website and
+     * other devices, while what this device can use depends on what is signed in here.
+     */
+    suspend fun getAppliedWatchProgressSource(profileId: Int): WatchProgressSource? {
+        val stored = store(profileId).data.first()[appliedWatchProgressSourceKey]
+        return WatchProgressSource.entries.firstOrNull { it.name == stored }
+    }
+
+    suspend fun setAppliedWatchProgressSource(source: WatchProgressSource, profileId: Int) {
+        store(profileId).edit { prefs -> prefs[appliedWatchProgressSourceKey] = source.name }
+    }
+
+    /** The library source this device last refreshed for; kept on the device, as above. */
+    suspend fun getAppliedLibrarySourceMode(profileId: Int): LibrarySourceMode? {
+        val stored = store(profileId).data.first()[appliedLibrarySourceModeKey]
+        return LibrarySourceMode.entries.firstOrNull { it.name == stored }
+    }
+
+    suspend fun setAppliedLibrarySourceMode(mode: LibrarySourceMode, profileId: Int) {
+        store(profileId).edit { prefs -> prefs[appliedLibrarySourceModeKey] = mode.name }
     }
 
     suspend fun getRememberedWatchProgressSource(profileId: Int): WatchProgressSource? {

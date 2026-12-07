@@ -35,7 +35,8 @@ class TrackingSourceController @Inject constructor(
             if (profileManager.activeProfileId.value != profileId) return
             settingsDataStore.setRememberedWatchProgressSource(null, profileId)
             if (settingsDataStore.getWatchProgressSource(profileId) == source) return
-            applyWatchProgressSource(source, profileId)
+            settingsDataStore.setWatchProgressSource(source, profileId)
+            switchLocalWatchProgressSource(source, profileId)
         }
     }
 
@@ -45,10 +46,22 @@ class TrackingSourceController @Inject constructor(
             if (profileManager.activeProfileId.value != profileId) return
             settingsDataStore.setRememberedLibrarySourceMode(null, profileId)
             if (settingsDataStore.getLibrarySourceMode(profileId) == mode) return
-            applyLibrarySourceMode(mode, profileId)
+            settingsDataStore.setLibrarySourceMode(mode, profileId)
+            switchLocalLibrarySourceMode(mode, profileId)
         }
     }
 
+    /**
+     * Brings this device in line with what is signed in here. The stored choice is the profile's
+     * and syncs to the website and the profile's other devices, so a provider that isn't signed in
+     * on this device never overwrites it: this device falls back to Fetch sync (or its own library)
+     * by itself, as every reader of the choice already does, and switches back when the provider is
+     * signed in again. Writing the fallback made devices flip each other's choice: a TV without
+     * Trakt turned a Trakt profile into Fetch sync everywhere, until a TV with Trakt turned it back.
+     *
+     * A fallback stored by an older build (Fetch sync, with the provider remembered) is still
+     * restored once that provider is signed in.
+     */
     suspend fun reconcileConnectedProviders(
         connectedProviderIds: Set<TrackingProviderId>
     ): TrackingSourceSelection = mutationMutex.withLock {
@@ -69,29 +82,35 @@ class TrackingSourceController @Inject constructor(
         )
         val effective = effectiveTrackingSourceSelection(requested, connectedProviderIds)
         if (profileManager.activeProfileId.value != profileId) return@withLock effective
-        if (stored.watchProgressSource != effective.watchProgressSource) {
-            when {
-                effective.watchProgressSource == rememberedProgress ->
-                    settingsDataStore.setRememberedWatchProgressSource(null, profileId)
-                stored.watchProgressSource.providerId != null ->
-                    settingsDataStore.setRememberedWatchProgressSource(stored.watchProgressSource, profileId)
-            }
-            applyWatchProgressSource(effective.watchProgressSource, profileId)
+
+        if (requested.watchProgressSource != stored.watchProgressSource) {
+            settingsDataStore.setRememberedWatchProgressSource(null, profileId)
+            settingsDataStore.setWatchProgressSource(requested.watchProgressSource, profileId)
         }
-        if (stored.librarySourceMode != effective.librarySourceMode) {
-            when {
-                effective.librarySourceMode == rememberedLibrary ->
-                    settingsDataStore.setRememberedLibrarySourceMode(null, profileId)
-                stored.librarySourceMode.providerId != null ->
-                    settingsDataStore.setRememberedLibrarySourceMode(stored.librarySourceMode, profileId)
-            }
-            applyLibrarySourceMode(effective.librarySourceMode, profileId)
+        val appliedProgress = settingsDataStore.getAppliedWatchProgressSource(profileId)
+        when (appliedProgress) {
+            // First run with this build: take what is in use now as the baseline, clearing nothing.
+            null -> settingsDataStore.setAppliedWatchProgressSource(effective.watchProgressSource, profileId)
+            effective.watchProgressSource -> Unit
+            else -> switchLocalWatchProgressSource(effective.watchProgressSource, profileId)
+        }
+
+        if (requested.librarySourceMode != stored.librarySourceMode) {
+            settingsDataStore.setRememberedLibrarySourceMode(null, profileId)
+            settingsDataStore.setLibrarySourceMode(requested.librarySourceMode, profileId)
+        }
+        val appliedLibrary = settingsDataStore.getAppliedLibrarySourceMode(profileId)
+        when (appliedLibrary) {
+            null -> settingsDataStore.setAppliedLibrarySourceMode(effective.librarySourceMode, profileId)
+            effective.librarySourceMode -> Unit
+            else -> switchLocalLibrarySourceMode(effective.librarySourceMode, profileId)
         }
         effective
     }
 
-    private suspend fun applyWatchProgressSource(source: WatchProgressSource, profileId: Int) {
-        settingsDataStore.setWatchProgressSource(source, profileId)
+    /** Switches this device's caches to [source], the source it now reads progress from. */
+    private suspend fun switchLocalWatchProgressSource(source: WatchProgressSource, profileId: Int) {
+        settingsDataStore.setAppliedWatchProgressSource(source, profileId)
         if (profileManager.activeProfileId.value != profileId) return
         continueWatchingEnrichmentCache.saveInProgressSnapshot(emptyList(), force = true)
         continueWatchingEnrichmentCache.saveNextUpSnapshot(emptyList(), force = true)
@@ -108,8 +127,8 @@ class TrackingSourceController @Inject constructor(
         }
     }
 
-    private suspend fun applyLibrarySourceMode(mode: LibrarySourceMode, profileId: Int) {
-        settingsDataStore.setLibrarySourceMode(mode, profileId)
+    private suspend fun switchLocalLibrarySourceMode(mode: LibrarySourceMode, profileId: Int) {
+        settingsDataStore.setAppliedLibrarySourceMode(mode, profileId)
         if (profileManager.activeProfileId.value != profileId) return
         mode.providerId?.let(libraryProviders::provider)?.refresh(TrackingRefreshIntent.USER_INITIATED)
     }

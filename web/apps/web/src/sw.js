@@ -574,8 +574,14 @@ async function openNotificationTarget(url) {
 
   const [client] = windows;
   if (client) {
+    // A refused focus (the browser can decline it) is no reason to open a
+    // second window: the existing one can still be navigated.
     try {
       await client.focus();
+    } catch {
+      // Navigate it anyway.
+    }
+    try {
       // `navigate` rejects for a window this worker does not control (one
       // opened before it was installed); a new window is the fallback.
       return await client.navigate(target.href);

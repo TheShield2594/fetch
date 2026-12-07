@@ -102,10 +102,17 @@ export default {
       //   overlay-nested  a dialog opened from one of those (watch date,
       //                   check-in, the shortcuts sheet, the profile menu)
       //   palette         the command palette, which opens over any of them
+      //   update          the update prompt. Under the profile sheet, as it
+      //                   always was: the sheet's focus trap makes everything
+      //                   outside it inert, so a prompt drawn over the sheet
+      //                   would be visible but dead, could cover its discard
+      //                   confirmation, and its Reload would throw away an
+      //                   unsaved profile draft. It sits beside the toasts
+      //                   rather than under them: the stack lifts itself clear
+      //                   of the prompt (--update-prompt-h), so they never meet
       //   sheet           the profile sheet
       //   toast           toasts: above every sheet, or one raised while a
       //                   sheet is open lands under its scrim
-      //   update          the update prompt, which outranks a toast
       //   blocking        what has to be answered before anything else (the
       //                   unsaved-changes guard, the profile switcher), and the
       //                   skip link, which must never be hidden
@@ -116,9 +123,9 @@ export default {
         overlay: "50",
         "overlay-nested": "60",
         palette: "100",
+        update: "110",
         sheet: "150",
         toast: "160",
-        update: "170",
         blocking: "200",
       },
       // The one curve anything that travels a distance eases on: the

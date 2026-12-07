@@ -320,6 +320,18 @@ describe("SearchPage loading state", () => {
     // No second skeleton stacked under a grid that is already the right shape.
     expect(screen.queryByTestId("search-skeleton")).not.toBeInTheDocument();
   });
+
+  // #1070: the query panel is `z-sticky` (20), the same number as a card's
+  // quick actions; isolating the results keeps every card under the panel.
+  it("stacks the results in their own context, under the sticky query panel", async () => {
+    const user = userEvent.setup();
+    search.mockResolvedValueOnce([result("Solaris")]);
+    renderPage();
+
+    await user.type(queryField(), "solaris");
+    await screen.findByText("Solaris");
+    expect(screen.getByTestId("search-results")).toHaveClass("isolate");
+  });
 });
 
 describe("SearchPage filters", () => {

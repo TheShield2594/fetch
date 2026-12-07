@@ -786,6 +786,15 @@ describe("tapping a notification", () => {
     expect(openWindow).not.toHaveBeenCalled();
   });
 
+  it("still navigates the open window when the browser refuses to focus it", async () => {
+    const app = windowAt("/");
+    app.focus.mockRejectedValue(new Error("not allowed to focus"));
+    const openWindow = await tap("/calendar", [app]);
+
+    expect(app.navigate).toHaveBeenCalledWith(`${origin()}/calendar`);
+    expect(openWindow).not.toHaveBeenCalled();
+  });
+
   it("opens a window when the app has none", async () => {
     const openWindow = await tap("/calendar", []);
     expect(openWindow).toHaveBeenCalledWith(`${origin()}/calendar`);

@@ -19,9 +19,9 @@ describe("z-index layers", () => {
       "overlay",
       "overlay-nested",
       "palette",
+      "update",
       "sheet",
       "toast",
-      "update",
       "blocking",
     ]);
     const values = order.map(z);
@@ -34,8 +34,14 @@ describe("z-index layers", () => {
     expect(z("sticky")).toBeLessThan(z("rail"));
   });
 
-  it("raises a toast over the profile sheet, and the update prompt over a toast", () => {
+  it("raises a toast over the profile sheet", () => {
     expect(z("toast")).toBeGreaterThan(z("sheet"));
-    expect(z("update")).toBeGreaterThan(z("toast"));
+  });
+
+  // The sheet's focus trap makes everything outside it inert. Drawn over the
+  // sheet, the update prompt was visible but dead, covered the sheet's discard
+  // confirmation, and its Reload could throw away an unsaved draft.
+  it("keeps the update prompt under the profile sheet", () => {
+    expect(z("update")).toBeLessThan(z("sheet"));
   });
 });

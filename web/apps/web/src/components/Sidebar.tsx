@@ -286,7 +286,10 @@ export function Sidebar({
     // `isKids` as well: a kids profile's rail has no Settings row, and the
     // profile lands after the rail has measured, so the marker would otherwise
     // stay where that row was.
-  }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids]);
+    //
+    // `touch` because the rows are 44px under a coarse pointer and 30px under
+    // a fine one (#1076): a pointer change moves every row.
+  }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids, touch]);
 
   useEffect(() => {
     // #1064: a read that cannot happen at all counts as seen — the alternative

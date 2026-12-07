@@ -2342,6 +2342,12 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
   .banner-reveal {
     transition: none;
   }
+
+  /* No transition, so no transitionend: settled the moment it opens, rather
+     than clipped until the hook's fallback timer. */
+  .banner-reveal[data-open="true"] > * {
+    overflow: visible;
+  }
 }
 
 /*
@@ -2350,7 +2356,7 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
  * stack moves to the top of the screen instead; toasts stay above everything
  * either way, since an Undo raised from inside a dialog has to be reachable.
  * That is the `toast` layer in tailwind.config.ts: above every sheet, the
- * profile sheet included, and below only the update prompt and what blocks.
+ * profile sheet included, and below only what blocks.
  */
 @media (max-width: 639.98px) {
   body:has([aria-modal="true"]) .toast-stack {

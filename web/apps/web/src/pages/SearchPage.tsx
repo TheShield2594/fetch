@@ -715,7 +715,10 @@ export function SearchPage() {
         <div
           data-testid="search-results"
           aria-busy={isSearching && hasSearched}
-          className={`space-y-5 transition-opacity duration-slow ${isSearching && hasSearched ? "opacity-40" : ""}`}
+          // Its own stacking context, so a card's quick actions (z-20) and
+          // add-to-list panel (z-30) stack among the cards and pass under the
+          // `z-sticky` query panel rather than over it (#1070).
+          className={`isolate space-y-5 transition-opacity duration-slow ${isSearching && hasSearched ? "opacity-40" : ""}`}
         >
           {noResults && (
             <EmptyState

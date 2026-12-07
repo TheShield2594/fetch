@@ -96,7 +96,7 @@ function ToastContainer({
       // inset it pads itself with — the bar is ~4.25rem of content plus up to
       // 34px of inset on a notched phone, so a flat 5rem put the toast, and the
       // Undo button in it, underneath the nav where it could not be tapped.
-      // Same band as UpdatePrompt, which sits in it at a higher z: its
+      // Same band as UpdatePrompt, under the stack's own layer: its
       // `--update-prompt-h` (0px when it isn't showing) lifts the stack above
       // the prompt rather than under it (#1062). Desktop never sees it — the
       // prompt is centred, the stack is right-aligned, so below `sm` is the

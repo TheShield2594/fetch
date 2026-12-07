@@ -230,6 +230,14 @@ describe("SetupWizard, first run", () => {
     await createAdmin(user);
     await nameProfile(user);
 
+    // #1138: the step heading says what TMDB is and links to where a free key
+    // comes from; the embedded panel no longer repeats its own intro.
+    expect(screen.getByRole("link", { name: "themoviedb.org" })).toHaveAttribute(
+      "href",
+      "https://www.themoviedb.org/settings/api",
+    );
+    expect(screen.queryByText(/without a key, searching and metadata refreshes stop working/i)).not.toBeInTheDocument();
+
     await user.type(await screen.findByLabelText("TMDB API key"), "tmdb-key");
     await user.click(screen.getByRole("button", { name: /save tmdb key/i }));
 

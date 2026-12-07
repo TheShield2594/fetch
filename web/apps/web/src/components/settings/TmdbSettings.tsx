@@ -12,7 +12,14 @@ const STATUS_LABEL: Record<"db" | "env", string> = {
   env: "Active (environment)",
 };
 
-export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) => void) | undefined } = {}) {
+export function TmdbSettings({
+  onStatus,
+  embedded,
+}: {
+  onStatus?: ((status: TmdbStatus) => void) | undefined;
+  /** The setup wizard's step heading already says what TMDB is and where the key comes from; Settings still needs the intro. */
+  embedded?: boolean;
+} = {}) {
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<TmdbStatus>({ configured: false, source: null });
   const [apiKey, setApiKey] = useState("");
@@ -65,13 +72,15 @@ export function TmdbSettings({ onStatus }: { onStatus?: ((status: TmdbStatus) =>
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
-        TMDB provides the posters, ratings, cast and episode data for every movie and show in your
-        catalog — without a key, searching and metadata refreshes stop working. Get a free API key at{" "}
-        <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
-          themoviedb.org
-        </a>.
-      </p>
+      {!embedded && (
+        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          TMDB provides the posters, ratings, cast and episode data for every movie and show in your
+          catalog — without a key, searching and metadata refreshes stop working. Get a free API key at{" "}
+          <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
+            themoviedb.org
+          </a>.
+        </p>
+      )}
 
       <div className="flex items-center gap-3">
         <StatusBadge

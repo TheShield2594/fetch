@@ -35,6 +35,9 @@ import { USERNAME_PATTERN, USERNAME_RULE } from "../utils/username";
 /** The README's quick start, where the `.env` file and its `API_TOKEN` line are walked through. */
 const SETUP_GUIDE_URL = "https://github.com/TheShield2594/fetch/blob/main/web/README.md#docker-compose-install-recommended";
 
+/** Where a free TMDB API key comes from. The settings page's intro links here too. */
+const TMDB_API_KEY_URL = "https://www.themoviedb.org/settings/api";
+
 type Step = "account" | "profile" | "tmdb" | "history" | "tv" | "done";
 
 /**
@@ -881,11 +884,14 @@ function TmdbStep({
   return (
     <div className="space-y-4">
       <StepHeading title="Artwork and search">
-        Fetch gets posters, search results and episode data from TMDB. It needs a free key, which is checked with
-        TMDB when you save it.
+        Fetch gets posters, search results and episode data from TMDB. Get a free API key at{" "}
+        <a href={TMDB_API_KEY_URL} target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
+          themoviedb.org
+        </a>{" "}
+        — it is checked with TMDB when you save it.
       </StepHeading>
 
-      <TmdbSettings onStatus={onStatus} />
+      <TmdbSettings onStatus={onStatus} embedded />
 
       {confirmingSkip && !configured && (
         <div role="alert" className="space-y-2 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)", background: "var(--surface)" }}>

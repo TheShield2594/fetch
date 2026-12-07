@@ -266,14 +266,24 @@ export function DiscoverPage() {
   );
 
   const seed = useMemo(() => seedFrom(history), [history]);
+  // The seed the newest "Because you watched" request asked about, and the
+  // seed whose request last failed. The lead waits for the current seed's
+  // answer either way; a cached rail for an older seed is not one, and nor is
+  // a failure left over from it.
+  const becauseAskedFor = useRef<string | null>(null);
+  const [becauseFailedFor, setBecauseFailedFor] = useState<string | null>(null);
   const because = useDiscoverSection<BecauseYouWatched>(
     "dash:because",
     { seed: null, metas: [] },
     useCallback(async () => {
+      becauseAskedFor.current = seed?.imdbId ?? null;
       if (!seed) return { seed: null, metas: [] };
       const res = await api.getRecommendationsFor(seed.type, seed.imdbId);
       return { seed, metas: res.metas ?? [] };
     }, [seed]),
+    // Only the newest request's failure lands here, and that request was the
+    // last to write `becauseAskedFor`.
+    { onError: () => setBecauseFailedFor(becauseAskedFor.current) },
   );
 
   const movieRecs = useDiscoverSection<TrendingMeta[], AiRecommendationsResponse>(
@@ -649,15 +659,18 @@ export function DiscoverPage() {
   // The lead: a few trending titles the viewer has neither watched nor saved,
   // those with a backdrop to draw on first — after a personal pick, if any.
   const liveFeatures = useMemo(
-    () => pickFeatureCandidates(trending, seen, new Set(watchlist.items.map((i) => i.id)), personalPicks),
-    [trending, seen, watchlist.items, personalPicks]
+    () => pickFeatureCandidates(trending, seen, onWatchlist, personalPicks),
+    [trending, seen, onWatchlist, personalPicks]
   );
   // Chosen once (#1083). Each source counts as answered once it has stopped
   // loading — whether it succeeded or failed — or has a cached answer to stand
   // on meanwhile: the watched titles, the watchlist and both trending rails,
   // since any of them can still add a title to the lead or take one out, and
   // "Because you watched" for the newest watch, which can put one first
-  // (#1084). The grace period still caps the wait for it. The AI picks are not
+  // (#1084) — answered only by that seed's own request, landed or failed: a
+  // rail cached for an older seed starts out not loading, and would otherwise
+  // settle the lead before the new seed was even asked. The grace period
+  // still caps the wait for it. The AI picks are not
   // waited for — a provider can take seconds — and count only if they are in
   // by then: one landing later never swaps the title on show.
   const featureSourcesSettled =
@@ -665,7 +678,7 @@ export function DiscoverPage() {
     (!watchlistSection.loading || watchlist.list !== null || watchlist.items.length > 0) &&
     (!trendingMovies.loading || trendingMovies.value.length > 0) &&
     (!trendingSeries.loading || trendingSeries.value.length > 0) &&
-    (!seedId || !because.loading || becauseValue.seed?.imdbId === seedId);
+    (!seedId || becauseValue.seed?.imdbId === seedId || becauseFailedFor === seedId);
   const features = useFrozenCandidates(liveFeatures, {
     settled: featureSourcesSettled,
     // The chosen window is part of the question the lead answers from (#1299):

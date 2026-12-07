@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CheckIn } from "../../api";
 import { NowWatchingHero } from "./NowWatchingHero";
@@ -77,6 +77,45 @@ describe("NowWatchingHero", () => {
       expect(screen.getByText("45 min left")).toBeInTheDocument();
       // A quarter of the hour gone; the words carry it for a screen reader.
       expect(container.querySelector('[aria-hidden="true"] > div[style*="width: 25%"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Discover can stay open through the whole episode; the hero keeps time.
+  it("moves the progress on as time passes, without a re-render from above", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-21T00:15:00Z"));
+    try {
+      const { container } = renderHero({ startedAt: "2026-09-21T00:00:00Z", expiresAt: "2026-09-21T01:00:00Z" });
+      expect(screen.getByText("45 min left")).toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(15 * 60_000));
+
+      expect(screen.getByText("30 min left")).toBeInTheDocument();
+      expect(container.querySelector('[aria-hidden="true"] > div[style*="width: 50%"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("runs no clock when the check-in has no runtime", () => {
+    vi.useFakeTimers();
+    try {
+      renderHero({ expiresAt: undefined });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops its clock when it goes away", () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = renderHero({ startedAt: "2026-09-21T00:00:00Z", expiresAt: "2026-09-21T01:00:00Z" });
+      expect(vi.getTimerCount()).toBe(1);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }

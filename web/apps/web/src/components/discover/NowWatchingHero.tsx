@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import type { CheckIn } from "../../api";
 import { KICKER, SECTION_TITLE } from "../typography";
@@ -25,11 +26,19 @@ export function NowWatchingHero({
   onCheckout: (logWatch: boolean) => void;
 }) {
   const cinematic = Boolean(checkin.background);
-  // How far in, from the check-in's start and expiry (#1110). Read at render,
-  // as the Shelf reads it: the page re-renders often enough that a minute or
-  // two of drift is the most it can be off, and it is only ever shown rounded.
-  const progress = checkinProgress(checkin);
-  const minutesLeft = checkinMinutesLeft(checkin);
+  // How far in, from the check-in's start and expiry (#1110). Discover can sit
+  // open through a whole episode without re-rendering the hero, so it keeps
+  // its own clock, ticking once a minute (the finest the label shows) and only
+  // while there is a runtime to measure against.
+  const timed = Boolean(checkin.expiresAt);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!timed) return;
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [timed]);
+  const progress = checkinProgress(checkin, now);
+  const minutesLeft = checkinMinutesLeft(checkin, now);
 
   const label = (
     <div className="flex items-center gap-2">

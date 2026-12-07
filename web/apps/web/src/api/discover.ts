@@ -47,6 +47,10 @@ export const discoverApi = {
   getTrending(type: MediaType, window: "day" | "week" = "week") {
     return request<{ metas: TrendingMeta[] }>(`/trending?type=${type}&window=${window}`);
   },
+  /** TMDB's anime catalog — Discover's "Anime" rail. */
+  getAnime(type: MediaType = "series") {
+    return request<{ metas: TrendingMeta[] }>(`/anime?type=${type}`);
+  },
   /** TMDB's "if you liked this" for one title — Discover's "Because you watched". */
   getRecommendationsFor(type: MediaType, imdbId: string, signal?: AbortSignal) {
     return request<{ metas: TrendingMeta[] }>(

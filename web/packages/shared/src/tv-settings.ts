@@ -53,6 +53,8 @@ export const TRAILER_FEATURE = "trailer_settings";
 export const STREAM_BADGE_FEATURE = "stream_badge_settings";
 export const TMDB_FEATURE = "tmdb_settings";
 export const TRAKT_FEATURE = "trakt_settings";
+/** The TV's `AnimeSkipSettingsDataStore`; its client ID stays on the device. */
+export const ANIMESKIP_FEATURE = "animeskip_settings";
 /**
  * The TV's `HiddenTitlesStore` (#650): `hide_watched` (boolean, absent = off),
  * and one `title:<kind>:<id>` string key per "Not interested" title, holding
@@ -124,7 +126,13 @@ export type TvSettingField =
   | (FieldBase & { kind: "color"; defaultValue: number })
   /** A set of strings, stored as a `string_set`. */
   | (FieldBase & { kind: "multi"; options: Option[]; defaultValue: string[] })
-  | (FieldBase & { kind: "text"; placeholder?: string; defaultValue: string })
+  | (FieldBase & {
+      kind: "text";
+      placeholder?: string;
+      defaultValue: string;
+      /** A blank value removes the key and others are stored trimmed, as the TV's setter does. */
+      blankUnsets?: boolean;
+    })
   /** Comma-joined `#RRGGBB` colours, as the TV's `CustomThemeColors.encode()` writes them. */
   | (FieldBase & { kind: "palette"; count: number; defaultValue: string });
 
@@ -377,6 +385,22 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         ],
         defaultValue: "SHOW_ALL",
       },
+      {
+        kind: "select",
+        feature: LAYOUT_FEATURE,
+        key: "home_content_filter",
+        label: "Show on Home",
+        help: "The filter above the rows. The TV offers only the filters that would leave something on Home.",
+        options: [
+          { value: "ALL", label: "All" },
+          { value: "MOVIES", label: "Movies" },
+          { value: "SHOWS", label: "Shows" },
+          { value: "ANIME", label: "Anime" },
+        ],
+        defaultValue: "ALL",
+        // The TV removes the key for All (`setHomeContentFilter(null)`).
+        unsetValue: "ALL",
+      },
     ],
   },
   {
@@ -419,6 +443,17 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
           { value: 16, label: "Pill" },
         ],
         defaultValue: THEME_CORNER_RADIUS,
+      },
+      {
+        kind: "text",
+        feature: LAYOUT_FEATURE,
+        key: "custom_poster_url_pattern",
+        label: "Custom poster URL pattern",
+        help: "Artwork from an external poster service. Placeholders: {imdb_id}, {tmdb_id}, {id}, {type} and {shape}; add ? to make one optional, as in {imdb_id?}. When a placeholder has no value for a title, the original poster is used. Leave blank for the usual posters.",
+        placeholder: "https://example.com/poster?id={id}&type={type}",
+        defaultValue: "",
+        blankUnsets: true,
+        advanced: true,
       },
     ],
   },
@@ -743,6 +778,14 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         defaultValue: [],
         visibleWhen: { key: "skip_intro_enabled", oneOf: [true] },
       },
+      {
+        kind: "toggle",
+        feature: ANIMESKIP_FEATURE,
+        key: "animeskip_enabled",
+        label: "Anime Skip",
+        help: "Skip times for anime from anime-skip.com. Uses the AnimeSkip client ID set on the TV.",
+        defaultValue: false,
+      },
     ],
   },
   {
@@ -992,6 +1035,51 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
       },
       { kind: "toggle", feature: TRAKT_FEATURE, key: "show_meta_comments", label: "Trakt comments on detail pages", defaultValue: true, advanced: true },
       {
+        kind: "select",
+        feature: TRAKT_FEATURE,
+        key: "library_source_mode",
+        label: "Library from",
+        help: "Trakt, Simkl and MDBList need that account connected on the TV.",
+        options: [
+          { value: "LOCAL", label: "Fetch Library (on the TV)" },
+          { value: "TRAKT", label: "Trakt" },
+          { value: "SIMKL", label: "Simkl" },
+          { value: "MDBLIST", label: "MDBList" },
+          { value: "FETCH_WEBSITE", label: "Fetch website" },
+        ],
+        defaultValue: "TRAKT",
+      },
+      {
+        kind: "select",
+        feature: TRAKT_FEATURE,
+        key: "watch_progress_source",
+        label: "Watch progress from",
+        help: "Where resume points and Continue Watching come from. Trakt, Simkl and MDBList need that account connected on the TV.",
+        options: [
+          { value: "TRAKT", label: "Trakt" },
+          { value: "SIMKL", label: "Simkl" },
+          { value: "MDBLIST", label: "MDBList" },
+          { value: "FETCH_SYNC", label: "Fetch Sync" },
+          { value: "FETCH_WEBSITE", label: "Fetch website" },
+        ],
+        defaultValue: "TRAKT",
+      },
+      {
+        kind: "select",
+        feature: TRAKT_FEATURE,
+        key: "simkl_anime_id_preference",
+        label: "Anime IDs from Simkl",
+        help: "IMDb and TVDB group an anime's seasons under one title; MyAnimeList and Kitsu give each season its own.",
+        options: [
+          { value: "IMDB", label: "Prefer IMDb" },
+          { value: "MAL", label: "Prefer MyAnimeList" },
+          { value: "KITSU", label: "Prefer Kitsu" },
+          { value: "TVDB", label: "Prefer TVDB" },
+        ],
+        defaultValue: "IMDB",
+        advanced: true,
+      },
+      {
         kind: "toggle",
         feature: HIDDEN_TITLES_FEATURE,
         key: "hide_watched",
@@ -1095,6 +1183,10 @@ export const withField = (
 ): TvSettingsDocument => {
   if (field.kind === "select" && field.unsetValue !== undefined && value === field.unsetValue) {
     return withoutTvValue(document, field.feature, field.key);
+  }
+  if (field.kind === "text" && field.blankUnsets && typeof value === "string") {
+    if (value.trim() === "") return withoutTvValue(document, field.feature, field.key);
+    value = value.trim();
   }
   if (field.kind === "multi" && Array.isArray(value)) {
     // The TV writes sets sorted; matching that keeps a save from looking like a change.
@@ -1541,10 +1633,13 @@ export type MdbListRatingSettings = {
   enabled: boolean;
   shown: Record<MdbListRatingSource, boolean>;
   order: MdbListRatingSource[];
+  /** `mdblist_show_on_hero`: the ratings on Home's hero too; off unless chosen, as on the TV. */
+  showOnHero: boolean;
 };
 
 const MDBLIST_ENABLED_KEY = "mdblist_enabled";
 const MDBLIST_ORDER_KEY = "mdblist_rating_order";
+const MDBLIST_SHOW_ON_HERO_KEY = "mdblist_show_on_hero";
 const mdbListShowKey = (source: MdbListRatingSource) => `mdblist_show_${source}`;
 
 const isRatingSource = (value: string): value is MdbListRatingSource =>
@@ -1563,7 +1658,8 @@ export const readMdbListRatingSettings = (document: TvSettingsDocument): MdbList
   // stored order leaves out goes on the end rather than vanishing.
   const order = [...new Set(listed.filter(isRatingSource))];
   for (const source of MDBLIST_RATING_SOURCES) if (!order.includes(source)) order.push(source);
-  return { enabled: enabled === true, shown, order };
+  const showOnHero = readTvValue(document, MDBLIST_FEATURE, MDBLIST_SHOW_ON_HERO_KEY);
+  return { enabled: enabled === true, shown, order, showOnHero: showOnHero === true };
 };
 
 /**
@@ -1605,6 +1701,12 @@ export const withMdbListRatingSettings = (
   }
   const order = settings.order.join(",");
   next = write(next, MDBLIST_ORDER_KEY, { type: "string", value: order }, (s) => s.order.join(",") === order);
+  next = write(
+    next,
+    MDBLIST_SHOW_ON_HERO_KEY,
+    { type: "boolean", value: settings.showOnHero },
+    (s) => s.showOnHero === settings.showOnHero
+  );
   // An undo that empties a feature `base` never had takes the feature away too, so it matches `base`.
   const feature = next.features?.[MDBLIST_FEATURE];
   if (base && base.features?.[MDBLIST_FEATURE] === undefined && feature && Object.keys(feature).length === 0) {
@@ -1633,6 +1735,7 @@ const readTvEntry = (document: TvSettingsDocument, key: string): TvPreference | 
 export const mdbListSettingLabel = (key: string): string | undefined => {
   if (key === MDBLIST_ENABLED_KEY) return "Show MDBList ratings";
   if (key === MDBLIST_ORDER_KEY) return "The order of the ratings";
+  if (key === MDBLIST_SHOW_ON_HERO_KEY) return "Show ratings on the Home hero";
   const source = MDBLIST_RATING_SOURCES.find((candidate) => mdbListShowKey(candidate) === key);
   return source ? `Whether ${MDBLIST_RATING_LABELS[source]} is shown` : undefined;
 };

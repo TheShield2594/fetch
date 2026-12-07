@@ -262,11 +262,25 @@ describe("MDBList rating settings", () => {
     expect(withMdbListRatingSettings(on, settings, loaded)).toEqual(loaded);
   });
 
+  it("reads and writes Show on hero, off by default, only when it changes", () => {
+    const settings = readMdbListRatingSettings({});
+    expect(settings.showOnHero).toBe(false);
+    const on = withMdbListRatingSettings({}, { ...settings, showOnHero: true });
+    expect(on.features?.mdblist_settings).toEqual({ mdblist_show_on_hero: { type: "boolean", value: true } });
+    expect(readMdbListRatingSettings(on).showOnHero).toBe(true);
+    const off = withMdbListRatingSettings(on, { ...readMdbListRatingSettings(on), showOnHero: false });
+    expect(off.features?.mdblist_settings?.mdblist_show_on_hero).toEqual({ type: "boolean", value: false });
+    expect(readMdbListRatingSettings(off).showOnHero).toBe(false);
+    // Undone against the loaded document, it is unset again.
+    expect(withMdbListRatingSettings(on, settings, {})).toEqual({});
+  });
+
   it("names each key for a conflict", () => {
     expect(mdbListSettingLabel("mdblist_enabled")).toBe("Show MDBList ratings");
     expect(mdbListSettingLabel("mdblist_show_tomatoes")).toBe("Whether Rotten Tomatoes is shown");
     expect(mdbListSettingLabel("mdblist_rating_order")).toBe("The order of the ratings");
-    expect(mdbListSettingLabel("mdblist_show_on_hero")).toBeUndefined();
+    expect(mdbListSettingLabel("mdblist_show_on_hero")).toBe("Show ratings on the Home hero");
+    expect(mdbListSettingLabel("mdblist_api_key")).toBeUndefined();
   });
 });
 
@@ -356,6 +370,37 @@ describe("the wider settings catalogue", () => {
     const cleared = withField(set, secondary, "");
     expect(cleared.features?.player_settings && "subtitle_secondary_language" in cleared.features.player_settings).toBe(false);
     expect(cleared.features?.player_settings?.some_future_setting).toEqual({ type: "boolean", value: true });
+  });
+
+  it("removes the Home content filter for All, as the TV does", () => {
+    const filter = settingsField("layout_settings", "home_content_filter");
+    expect(readField({}, filter)).toBe("ALL");
+    const movies = withField(TV_DOCUMENT, filter, "MOVIES");
+    expect(movies.features?.layout_settings?.home_content_filter).toEqual({ type: "string", value: "MOVIES" });
+    const all = withField(movies, filter, "ALL");
+    expect(all.features?.layout_settings && "home_content_filter" in all.features.layout_settings).toBe(false);
+  });
+
+  it("stores the poster URL pattern trimmed, and removes it when blank", () => {
+    const pattern = settingsField("layout_settings", "custom_poster_url_pattern");
+    const set = withField(TV_DOCUMENT, pattern, "  https://posters.example/{imdb_id}.jpg ");
+    expect(set.features?.layout_settings?.custom_poster_url_pattern).toEqual({
+      type: "string",
+      value: "https://posters.example/{imdb_id}.jpg",
+    });
+    for (const blank of ["", "   "]) {
+      const cleared = withField(set, pattern, blank);
+      expect(cleared.features?.layout_settings && "custom_poster_url_pattern" in cleared.features.layout_settings).toBe(false);
+      expect(readField(cleared, pattern)).toBe("");
+    }
+    // Clearing a pattern that was never set changes nothing.
+    expect(withField(TV_DOCUMENT, pattern, "")).toBe(TV_DOCUMENT);
+  });
+
+  it("offers Anime Skip in its own feature, off by default", () => {
+    const animeSkip = settingsField("animeskip_settings", "animeskip_enabled");
+    expect(readField({}, animeSkip)).toBe(false);
+    expect(withField({}, animeSkip, true).features?.animeskip_settings?.animeskip_enabled).toEqual({ type: "boolean", value: true });
   });
 
   it("reads and writes the custom theme in the TV's encoding", () => {

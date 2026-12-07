@@ -260,6 +260,24 @@ function DisplayForm({ profileId }: { profileId: string }) {
         />
       </label>
 
+      {settings.enabled && (
+        <label className={switchRow}>
+          <span className="min-w-0 text-sm" style={{ color: "var(--text)" }}>
+            Show ratings on the Home hero
+            <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
+              On the TV, under the featured title at the top of Home.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch-control"
+            checked={settings.showOnHero}
+            onChange={(e) => change({ ...settings, showOnHero: e.target.checked })}
+          />
+        </label>
+      )}
+
       <fieldset className="space-y-2" disabled={!settings.enabled}>
         <legend className="mb-2 text-xs font-medium" style={{ color: "var(--text-dim)" }}>
           Ratings to show, in order

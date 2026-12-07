@@ -10,12 +10,32 @@ vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: PROFILE
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
-  return { ...actual, api: { getTvSettings: vi.fn(), saveTvSettings: vi.fn() } };
+  return { ...actual, api: { getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getTvAddons: vi.fn() } };
 });
 
 const { api, ApiError } = await import("../../api");
 const getTvSettings = vi.mocked(api.getTvSettings);
 const saveTvSettings = vi.mocked(api.saveTvSettings);
+const getTvAddons = vi.mocked(api.getTvAddons);
+
+const tvAddon = (id: string, name: string, enabled = true, position = 0) => ({
+  id,
+  manifestUrl: `https://addons.example/${id}/manifest.json`,
+  position,
+  enabled,
+  addonId: id,
+  name,
+  version: "1.0.0",
+  description: null,
+  logo: null,
+  types: ["movie"],
+  resources: ["stream"],
+  catalogs: [],
+  configurable: false,
+  configureUrl: null,
+  reachable: true,
+  manifestFetchedAt: null,
+});
 
 const STORED = {
   version: 1,
@@ -71,6 +91,7 @@ describe("TvSettingsForm", () => {
     vi.clearAllMocks();
     getTvSettings.mockResolvedValue({ settings: STORED, version: 5, updatedAt: null });
     saveTvSettings.mockImplementation(async (_id, settings) => ({ settings, version: 6, updatedAt: null }));
+    getTvAddons.mockResolvedValue({ addons: [], updatedAt: null });
   });
 
   it("shows the stored values", async () => {
@@ -210,6 +231,69 @@ describe("TvSettingsForm", () => {
     const rules = (saveTvSettings.mock.calls[0]![1].features?.player_settings as Record<string, { value: string }>)
       .stream_ranking_rules!;
     expect(JSON.parse(rules.value).maxSizeGb).toBe(0.5);
+  });
+
+  describe("addons auto-play may pick from (#1284)", () => {
+    const withAddons = (selected?: string[]) => ({
+      ...STORED,
+      features: {
+        ...STORED.features,
+        player_settings: {
+          ...STORED.features.player_settings,
+          stream_auto_play_mode: { type: "string", value: "BEST_MATCH" },
+          ...(selected ? { stream_auto_play_selected_addons: { type: "string_set", value: selected } } : {}),
+        },
+      },
+    });
+
+    beforeEach(() => {
+      getTvAddons.mockResolvedValue({
+        addons: [tvAddon("a2", "Torrentio", true, 1), tvAddon("a1", "Comet", true, 0), tvAddon("a3", "Switched off", false, 2)],
+        updatedAt: null,
+      });
+    });
+
+    const player = (call = 0) => saveTvSettings.mock.calls[call]![1].features?.player_settings as Record<string, unknown>;
+
+    it("lists the profile's enabled addons by name, and is hidden with auto-play off", async () => {
+      await renderForm();
+      expect(screen.queryByRole("group", { name: "Only auto-play from" })).not.toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByLabelText("When you pick a title"), "FIRST_STREAM");
+      const group = await screen.findByRole("group", { name: "Only auto-play from" });
+      expect(getTvAddons).toHaveBeenCalledWith(PROFILE.id);
+      await waitFor(() => expect(screen.getAllByRole("checkbox", { name: /Comet|Torrentio/ })).toHaveLength(2));
+      expect(group).toHaveTextContent(/Comet.*Torrentio/);
+      expect(screen.queryByRole("checkbox", { name: "Switched off" })).not.toBeInTheDocument();
+    });
+
+    it("writes the ticked names as a string set", async () => {
+      getTvSettings.mockResolvedValue({ settings: withAddons(), version: 5, updatedAt: null });
+      await renderForm();
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Torrentio" }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Comet" }));
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+      expect(player().stream_auto_play_selected_addons).toEqual({ type: "string_set", value: ["Comet", "Torrentio"] });
+    });
+
+    it("removes the key when nothing is ticked, back to every addon", async () => {
+      getTvSettings.mockResolvedValue({ settings: withAddons(["Comet"]), version: 5, updatedAt: null });
+      await renderForm();
+      const comet = await screen.findByRole("checkbox", { name: "Comet" });
+      expect(comet).toBeChecked();
+      await userEvent.click(comet);
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+      expect(player()).not.toHaveProperty("stream_auto_play_selected_addons");
+    });
+
+    it("keeps a ticked addon that is no longer installed, so it can be unticked", async () => {
+      getTvSettings.mockResolvedValue({ settings: withAddons(["Comet", "Gone"]), version: 5, updatedAt: null });
+      await renderForm();
+      const gone = await screen.findByRole("checkbox", { name: "Gone (not installed)" });
+      expect(gone).toBeChecked();
+      await userEvent.click(gone);
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+      expect(player().stream_auto_play_selected_addons).toEqual({ type: "string_set", value: ["Comet"] });
+    });
   });
 
   describe("Not interested titles (#1048)", () => {

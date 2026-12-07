@@ -46,6 +46,8 @@ export const TV_SETTINGS_DOCUMENT_VERSION = 1;
 export const PLAYER_FEATURE = "player_settings";
 export const EXPERIENCE_FEATURE = "experience_settings";
 export const RANKING_RULES_KEY = "stream_ranking_rules";
+/** The addons auto-play may pick from, by name; empty or absent means all. */
+export const AUTO_PLAY_ADDONS_KEY = "stream_auto_play_selected_addons";
 
 export const THEME_FEATURE = "theme_settings";
 export const LAYOUT_FEATURE = "layout_settings";
@@ -130,7 +132,14 @@ export type TvSettingField =
   /** An ARGB colour stored as a signed 32-bit int, as Compose's `Color.toArgb()` gives it. */
   | (FieldBase & { kind: "color"; defaultValue: number })
   /** A set of strings, stored as a `string_set`. */
-  | (FieldBase & { kind: "multi"; options: Option[]; defaultValue: string[] })
+  | (FieldBase & {
+      kind: "multi";
+      /** Empty for a list filled in at run time (the profile's addons). */
+      options: Option[];
+      defaultValue: string[];
+      /** Nothing ticked removes the key, for a set the TV reads as "all" when empty. */
+      emptyUnsets?: boolean;
+    })
   | (FieldBase & {
       kind: "text";
       placeholder?: string;
@@ -658,6 +667,20 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         key: "stream_auto_play_next_source_on_failure",
         label: "Try the next stream when one fails",
         defaultValue: true,
+        visibleWhen: { key: "stream_auto_play_mode", oneOf: ["BEST_MATCH", "FIRST_STREAM", "REGEX_MATCH"] },
+      },
+      // Addon names, not ids: the TV compares each stream's `addonName`
+      // (`StreamAutoPlaySelection.isCandidate`). The options are the profile's
+      // TV addons, filled in by the form.
+      {
+        kind: "multi",
+        feature: PLAYER_FEATURE,
+        key: AUTO_PLAY_ADDONS_KEY,
+        label: "Only auto-play from",
+        help: "None ticked means every addon.",
+        options: [],
+        defaultValue: [],
+        emptyUnsets: true,
         visibleWhen: { key: "stream_auto_play_mode", oneOf: ["BEST_MATCH", "FIRST_STREAM", "REGEX_MATCH"] },
       },
       {
@@ -1215,6 +1238,7 @@ export const withField = (
   if (field.kind === "multi" && Array.isArray(value)) {
     // The TV writes sets sorted; matching that keeps a save from looking like a change.
     value = [...new Set(value)].sort();
+    if (field.emptyUnsets && value.length === 0) return withoutTvValue(document, field.feature, field.key);
   }
   let next = withTvValue(document, field.feature, field.key, { type: preferenceType(field), value } as TvPreference);
   if (field.kind === "choice" && field.linked && typeof value === "number") {

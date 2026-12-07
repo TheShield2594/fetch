@@ -414,6 +414,18 @@ describe("the wider settings catalogue", () => {
     expect(edited.features?.layout_settings?.discover_location).toEqual({ type: "string", value: "OFF" });
   });
 
+  it("stores auto-play's addons as a set of names, and removes the key when none are ticked", () => {
+    const addons = settingsField("player_settings", "stream_auto_play_selected_addons");
+    expect(readField({}, addons)).toEqual([]);
+    const some = withField(TV_DOCUMENT, addons, ["Torrentio", "Comet"]);
+    expect(some.features?.player_settings?.stream_auto_play_selected_addons).toEqual({ type: "string_set", value: ["Comet", "Torrentio"] });
+    const none = withField(some, addons, []);
+    expect(none.features?.player_settings && "stream_auto_play_selected_addons" in none.features.player_settings).toBe(false);
+    // Shown only while an auto-play mode is on.
+    expect(isFieldVisible(TV_DOCUMENT, addons)).toBe(false);
+    expect(isFieldVisible({}, addons)).toBe(true);
+  });
+
   it("offers Anime Skip in its own feature, off by default", () => {
     const animeSkip = settingsField("animeskip_settings", "animeskip_enabled");
     expect(readField({}, animeSkip)).toBe(false);

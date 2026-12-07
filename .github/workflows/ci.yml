@@ -92,7 +92,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       # Robolectric downloads its android-all-instrumented jars into ~/.m2, outside the Gradle cache, so without this every run re-fetches them from Maven Central.
       - name: Robolectric jar cache
@@ -128,7 +128,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Lint (debug)
         run: ./gradlew --no-daemon :app:lintDebug
@@ -154,7 +154,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       # The minified, resource-shrunk release build, signed with the debug key. Catches R8
       # and keep-rule regressions before a manual release does.
@@ -190,7 +190,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       # Hardware acceleration for the emulator on the hosted Linux runner.
       - name: Enable KVM

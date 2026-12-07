@@ -239,11 +239,15 @@ object WatchHistory {
 
     /**
      * Merges in-progress titles from Trakt or Simkl: a remote one wins when it is newer than the
-     * local entry for that title (or there is none). Finished or hidden local entries stay.
+     * local entry for that title (or there is none). Finished or hidden local entries stay, and a
+     * remote resume point for something finished here since then doesn't bring it back.
      */
     fun mergeRemote(file: ProgressFile, remote: List<ProgressEntry>, watchedIds: Set<String>): ProgressFile {
         var entries = file.entries
+        val watchedHere = file.watched.toSet()
         remote.forEach { incoming ->
+            val finishedAt = file.finished.firstOrNull { it.contentId == incoming.contentId }?.at
+            if (finishedAt != null && finishedAt >= incoming.lastWatched && incoming.videoId in watchedHere) return@forEach
             val local = entries.firstOrNull { it.contentId == incoming.contentId }
             if (local == null || incoming.lastWatched > local.lastWatched) {
                 // Newer activity elsewhere brings a removed title back, as watching it here would.
@@ -251,6 +255,68 @@ object WatchHistory {
             }
         }
         return file.copy(entries = entries, watched = (file.watched + watchedIds).distinct())
+    }
+
+    /**
+     * Next Up seeds from Trakt, Simkl or the Fetch website ([shows]: each show's last watched
+     * episode, as a caught-up show the episode-list check turns into Next Up for the one after).
+     * A show only moves on when its seed is newer than what is held here, so a title removed from
+     * Continue Watching (its entry stamped with the removal time) needs newer activity to return.
+     */
+    fun mergeNextUp(file: ProgressFile, shows: List<CaughtUpShow>): ProgressFile {
+        var merged = file
+        shows.forEach { show ->
+            val entry = merged.entries.firstOrNull { it.contentId == show.contentId }
+            val caught = merged.caughtUp.firstOrNull { it.contentId == show.contentId }
+            if (entry != null && entry.lastWatched >= show.at) return@forEach
+            if (caught != null && caught.at >= show.at) return@forEach
+            merged = merged.copy(
+                entries = merged.entries.filter { it.contentId != show.contentId },
+                caughtUp = merged.caughtUp.filter { it.contentId != show.contentId } + show
+            )
+        }
+        return merged
+    }
+
+    /** The shows whose caught-up seed [after] holds and [before] didn't (new, or moved on). */
+    fun changedCaughtUp(before: ProgressFile, after: ProgressFile): Set<String> =
+        after.caughtUp.filter { show -> before.caughtUp.none { it == show } }.mapTo(mutableSetOf()) { it.contentId }
+
+    /**
+     * After a complete sync of [source] ("trakt", "simkl"): its resume points that it no longer
+     * lists ([remoteVideoIds]) go, and so do those for something it now has watched
+     * ([watched], at [watchedAt] when known) since the resume point. Entries from here (no
+     * source), Next Up and titles removed from Continue Watching stay.
+     */
+    fun pruneRemote(
+        file: ProgressFile,
+        source: String,
+        remoteVideoIds: Set<String>,
+        watched: Set<String>,
+        watchedAt: Map<String, Long> = emptyMap()
+    ): ProgressFile {
+        val kept = file.entries.filter { entry ->
+            if (entry.source != source || entry.upNext || entry.hidden) return@filter true
+            val watchedSince = entry.videoId in watched && (watchedAt[entry.videoId] ?: Long.MAX_VALUE) >= entry.lastWatched
+            entry.videoId in remoteVideoIds && !watchedSince
+        }
+        return if (kept.size == file.entries.size) file else file.copy(entries = kept)
+    }
+
+    /** The `source` names of the services whose resume points join Continue Watching. */
+    val TRACKING_SOURCES = setOf("trakt", "simkl", "mdblist", "fetch_website")
+
+    /**
+     * Drops the resume points of tracking services other than [keep] (the watch progress source
+     * in use; null: none), after a sign-out or a change of source. Entries from here, from media
+     * servers, Next Up and titles removed from Continue Watching stay.
+     */
+    fun dropRemoteSources(file: ProgressFile, keep: String?): ProgressFile {
+        val kept = file.entries.filter { entry ->
+            val source = entry.source ?: return@filter true
+            source !in TRACKING_SOURCES || source == keep || entry.upNext || entry.hidden
+        }
+        return if (kept.size == file.entries.size) file else file.copy(entries = kept)
     }
 }
 

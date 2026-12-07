@@ -77,6 +77,13 @@ data class RemotePlayback(
 data class RemoteWatched(
     val movies: Set<String>,
     val episodes: Map<String, Set<Pair<Int, Int>>>,
+    /**
+     * When each was last watched, where the service says, by Cinemeta id ("tt1" for a movie,
+     * "tt1:2:5" for an episode): Next Up's seeds, and which resume points are now behind you.
+     */
+    val watchedAt: Map<String, Long> = emptyMap(),
+    /** Series' titles by IMDb id, for their Next Up cards. */
+    val showTitles: Map<String, String> = emptyMap(),
 )
 
 /** One watchlist entry. [type] is `movie` or `series`. */

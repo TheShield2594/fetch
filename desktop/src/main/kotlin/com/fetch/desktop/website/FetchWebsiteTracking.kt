@@ -185,18 +185,7 @@ object FetchWebsiteProgress {
                 episodeTitle = held.episodeTitle.takeIf { held.videoId == incoming.videoId } ?: incoming.episodeTitle
             )
         }
-        var merged = WatchHistory.mergeRemote(file, dressed, watchedIds)
-        nextUp.forEach { show ->
-            val entry = merged.entries.firstOrNull { it.contentId == show.contentId }
-            val caught = merged.caughtUp.firstOrNull { it.contentId == show.contentId }
-            if (entry != null && entry.lastWatched >= show.at) return@forEach
-            if (caught != null && caught.at >= show.at) return@forEach
-            merged = merged.copy(
-                entries = merged.entries.filter { it.contentId != show.contentId },
-                caughtUp = merged.caughtUp.filter { it.contentId != show.contentId } + show
-            )
-        }
-        return merged
+        return WatchHistory.mergeNextUp(WatchHistory.mergeRemote(file, dressed, watchedIds), nextUp)
     }
 
     private fun metahub(kind: String, imdb: String) = "https://images.metahub.space/$kind/$imdb/img"

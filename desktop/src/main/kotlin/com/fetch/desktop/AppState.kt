@@ -469,7 +469,8 @@ class AppState(
         scope, TrackingStore(File(profileDir(profile), "tracking.json")), onMessage = { message = it },
         animeIdPreference = { settings.tracking.animeId },
         mdbList = { mdbListTracker },
-        website = { websiteTracking }
+        website = { websiteTracking },
+        onSignedOut = { dropUnusedRemoteProgress() }
     )
 
     /** MDBList: the account's lists (Settings › MDBList) and ratings on title pages and the Home hero. */
@@ -842,7 +843,14 @@ class AppState(
             }
         }
         syncAccount()
-        scope.launch { syncTracking() }
+        // Trakt and Simkl: now, then every few minutes while Fetch runs (the website polls on its own).
+        scope.launch {
+            syncTracking()
+            while (true) {
+                delay(TRACKING_SYNC_INTERVAL_MS)
+                syncTracking()
+            }
+        }
         servers.refreshRows()
         refreshServerFilterRows()
         syncServers()
@@ -857,14 +865,57 @@ class AppState(
             }
             // MDBList's and the website's lists load even when Trakt and Simkl aren't connected.
             val snapshot = tracking.sync() ?: return@launch lists.refresh()
-            // Settings › Tracking › Watch progress source: whose resume points join Continue Watching.
-            val playback = com.fetch.desktop.tracking.playbackForSource(
-                snapshot.playback, settings.tracking.progress, com.fetch.desktop.ui.availableProgressSources(this@AppState)
-            )
-            saveImportedProgress(WatchHistory.mergeRemote(progress, playback, snapshot.watchedIds))
+            applyTrackingSnapshot(snapshot)
             remoteLists = snapshot.watchlists
             lists.refresh()
         }
+    }
+
+    /**
+     * Takes a sync into Continue Watching by Settings › Tracking › Watch progress source: that
+     * source's resume points (the newest per title) and everyone's watched marks; then, when the
+     * source is Trakt or Simkl and its sync completed, its Next Up from watched history, and its
+     * resume points that are gone there or now watched leave.
+     */
+    private fun applyTrackingSnapshot(snapshot: TrackingSnapshot) {
+        val source = watchProgressSource
+        val playback = com.fetch.desktop.tracking.playbackForSource(snapshot.playback, source, com.fetch.desktop.ui.availableProgressSources(this))
+            .groupBy { it.contentId }.map { (_, entries) -> entries.maxBy { it.lastWatched } }
+        var merged = WatchHistory.mergeRemote(progress, playback, snapshot.watchedIds)
+        val service = TrackingService.entries.firstOrNull { it.name == source.name }
+        val remote = service?.let { snapshot.synced[it] }
+        if (service != null && remote != null) {
+            val key = service.name.lowercase()
+            val remoteVideoIds = snapshot.playback.filter { it.source == key }.mapTo(mutableSetOf()) { it.videoId }
+            with(TrackingState) {
+                merged = WatchHistory.pruneRemote(merged, key, remoteVideoIds, remote.videoIds(), remote.watchedAt)
+                // Only shows inside the Continue Watching window: older ones wouldn't show, and
+                // each one's episode list is read.
+                val days = settings.tracking.continueWatchingDays
+                val cutoff = if (days <= 0) Long.MIN_VALUE else System.currentTimeMillis() - days * 86_400_000L
+                merged = WatchHistory.mergeNextUp(merged, remote.nextUp(settings.nextUpFromFurthest).filter { it.at >= cutoff })
+            }
+        }
+        if (merged == progress) return
+        val moved = WatchHistory.changedCaughtUp(progress, merged)
+        saveImportedProgress(merged)
+        // A show that moved on there finds its next episode now, not at the next airing check.
+        if (moved.isNotEmpty()) scope.launch { refreshAiring(force = moved) }
+    }
+
+    /** Settings › Tracking › Watch progress source as it applies: the chosen one while connected, else the first connected. */
+    val watchProgressSource: com.fetch.desktop.tracking.WatchProgressSourceOption
+        get() = com.fetch.desktop.tracking.effectiveProgressSource(settings.tracking.progress, com.fetch.desktop.ui.availableProgressSources(this))
+
+    /**
+     * After a sign-out or a change of watch progress source: resume points from services that
+     * no longer fill Continue Watching leave it (entries from here always stay).
+     */
+    private fun dropUnusedRemoteProgress() {
+        val available = com.fetch.desktop.ui.availableProgressSources(this)
+        val keep = watchProgressSource.takeIf { it in available }?.name?.lowercase()
+        val dropped = WatchHistory.dropRemoteSources(progress, keep)
+        if (dropped != progress) saveImportedProgress(dropped)
     }
 
     /**
@@ -887,7 +938,7 @@ class AppState(
 
     /** The website keeps this profile's resume points: it is the chosen watch progress source, and paired. */
     private val websiteKeepsProgress: Boolean
-        get() = websiteTracking.paired && settings.tracking.progress == com.fetch.desktop.tracking.WatchProgressSourceOption.FETCH_WEBSITE
+        get() = websiteTracking.paired && watchProgressSource == com.fetch.desktop.tracking.WatchProgressSourceOption.FETCH_WEBSITE
 
     /**
      * Takes the website's watch state into Continue Watching and watched marks: its watched titles
@@ -899,16 +950,16 @@ class AppState(
         val projection = websiteTracking.progress
         val playback = com.fetch.desktop.tracking.playbackForSource(
             com.fetch.desktop.website.FetchWebsiteProgress.entries(projection),
-            settings.tracking.progress,
+            watchProgressSource,
             com.fetch.desktop.ui.availableProgressSources(this)
         )
         val nextUp = if (websiteKeepsProgress) com.fetch.desktop.website.FetchWebsiteProgress.nextUp(projection, settings.nextUpFromFurthest) else emptyList()
         val merged = com.fetch.desktop.website.FetchWebsiteProgress.merge(progress, playback, com.fetch.desktop.website.FetchWebsiteProgress.watchedIds(projection), nextUp)
         if (merged == progress) return
-        val newShows = merged.caughtUp.any { show -> progress.caughtUp.none { it == show } }
+        val moved = WatchHistory.changedCaughtUp(progress, merged)
         saveImportedProgress(merged)
         // A show the website moved on finds its next episode now, not at the next airing check.
-        if (newShows) scope.launch { refreshAiring() }
+        if (moved.isNotEmpty()) scope.launch { refreshAiring(force = moved) }
     }
 
     /** Jellyfin, Emby and Plex: sources, Home rows and their Continue Watching. */
@@ -1034,6 +1085,11 @@ class AppState(
             pushHomeCatalogs()
         }
         if (!applyingFromServer) queueSettingsPush(before)
+        // A new watch progress source (here or synced from another device) refills Continue Watching.
+        if (after.tracking.watchProgressSource != before.tracking.watchProgressSource) {
+            dropUnusedRemoteProgress()
+            syncTracking()
+        }
     }
 
     // --- Fetch website: settings, addons, profiles ---
@@ -1584,12 +1640,12 @@ class AppState(
      * [AIRING_RECHECK_MS] each, so a show comes back to Continue Watching when a new episode is
      * listed and the Upcoming dates stay right, as the TV's Continue Watching refresh does.
      */
-    private suspend fun refreshAiring() {
+    private suspend fun refreshAiring(force: Set<String> = emptySet()) {
         val now = System.currentTimeMillis()
         val shows = (progress.caughtUp.map { Triple(it.contentId, it.contentType, it.name) } +
             progress.entries.filter { it.upNext && it.contentType != "movie" }.map { Triple(it.contentId, it.contentType, it.name) })
             .distinctBy { it.first }
-            .filter { (id, _, _) -> !ServerItemRef.isServerId(id) && now - (airingChecked[id] ?: 0L) >= AIRING_RECHECK_MS }
+            .filter { (id, _, _) -> !ServerItemRef.isServerId(id) && (id in force || now - (airingChecked[id] ?: 0L) >= AIRING_RECHECK_MS) }
         for ((id, type, name) in shows) {
             airingChecked[id] = now
             val meta = runCatching { withContext(Dispatchers.IO) { client.meta(activeAddons, type, id) } }.getOrNull() ?: continue
@@ -3460,6 +3516,8 @@ class AppState(
         const val MAX_RECENT_SEARCHES = 10
         const val FILTER_ROW_PAGE = 40
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L
+        /** How often Trakt and Simkl are synced while Fetch runs. */
+        const val TRACKING_SYNC_INTERVAL_MS = 15 * 60 * 1000L
         const val UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000L
         /** In each profile's folder, beside `synced-keys.json`. */
         const val SETTINGS_BASE_FILE = "synced-settings.json"

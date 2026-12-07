@@ -117,23 +117,38 @@ class TraktClient(
             .mapNotNull { it.toRemote() }
             .sortedByDescending { it.pausedAtEpochMs }
 
-    /** Every watched movie and episode (GET sync/watched/movies and sync/watched/shows). */
+    /**
+     * Every watched movie and episode (GET sync/watched/movies and sync/watched/shows), with
+     * when each was last watched (`last_watched_at`) for Next Up.
+     */
     suspend fun watched(tokens: TrackingTokens): RemoteWatched {
+        val watchedAt = mutableMapOf<String, Long>()
         val movies = get("sync/watched/movies", tokens).requireOk(SERVICE, "watched movies")
             .decode<List<TraktWatchedMovieDto>>()
-            .mapNotNullTo(mutableSetOf()) { it.movie?.ids?.imdb.imdbOrNull() }
+            .mapNotNullTo(mutableSetOf()) { dto ->
+                dto.movie?.ids?.imdb.imdbOrNull()?.also { imdb -> parseIsoEpochMs(dto.lastWatchedAt)?.let { watchedAt[imdb] = it } }
+            }
+        val showTitles = mutableMapOf<String, String>()
         val episodes = get("sync/watched/shows", tokens).requireOk(SERVICE, "watched shows")
             .decode<List<TraktWatchedShowDto>>()
             .mapNotNull { show ->
                 val imdb = show.show?.ids?.imdb.imdbOrNull() ?: return@mapNotNull null
+                show.show?.title?.takeIf { it.isNotBlank() }?.let { showTitles[imdb] = it }
                 imdb to show.seasons.orEmpty().flatMap { season ->
                     val number = season.number ?: return@flatMap emptyList()
-                    season.episodes.orEmpty().mapNotNull { ep -> ep.number?.let { number to it } }
+                    season.episodes.orEmpty().mapNotNull { ep ->
+                        val episode = ep.number ?: return@mapNotNull null
+                        parseIsoEpochMs(ep.lastWatchedAt)?.let { at ->
+                            val id = "$imdb:$number:$episode"
+                            watchedAt[id] = maxOf(at, watchedAt[id] ?: 0L)
+                        }
+                        number to episode
+                    }
                 }.toSet()
             }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, sets) -> sets.flatten().toSet() }
-        return RemoteWatched(movies, episodes)
+        return RemoteWatched(movies, episodes, watchedAt, showTitles)
     }
 
     /**
@@ -418,13 +433,22 @@ private data class TraktPlaybackDto(
 }
 
 @Serializable
-private data class TraktWatchedMovieDto(val movie: TraktMediaDto? = null)
+private data class TraktWatchedMovieDto(
+    val movie: TraktMediaDto? = null,
+    @SerialName("last_watched_at") val lastWatchedAt: String? = null,
+)
 
 @Serializable
 private data class TraktWatchedShowDto(val show: TraktMediaDto? = null, val seasons: List<TraktWatchedSeasonDto>? = null)
 
 @Serializable
-private data class TraktWatchedSeasonDto(val number: Int? = null, val episodes: List<TraktEpisodeDto>? = null)
+private data class TraktWatchedSeasonDto(val number: Int? = null, val episodes: List<TraktWatchedEpisodeDto>? = null)
+
+@Serializable
+private data class TraktWatchedEpisodeDto(
+    val number: Int? = null,
+    @SerialName("last_watched_at") val lastWatchedAt: String? = null,
+)
 
 @Serializable
 private data class TraktListIdsDto(val trakt: Long? = null, val slug: String? = null)

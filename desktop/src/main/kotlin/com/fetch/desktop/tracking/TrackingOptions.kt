@@ -72,6 +72,14 @@ fun withinWindow(file: ProgressFile, days: Int, nowMs: Long): ProgressFile {
 }
 
 /**
+ * The watch progress source in use: the stored [stored] while it is among the [available]
+ * (connected) sources, else the first available one, as Settings › Tracking shows it. With
+ * nothing connected, [stored] as it is.
+ */
+fun effectiveProgressSource(stored: WatchProgressSourceOption, available: Set<WatchProgressSourceOption>): WatchProgressSourceOption =
+    if (stored in available || available.isEmpty()) stored else WatchProgressSourceOption.entries.first { it in available }
+
+/**
  * The resume points from Trakt, Simkl, MDBList or the Fetch website that Continue Watching takes,
  * by the chosen [source]: only that service's when it's connected (entries whose `source` is its
  * name in lower case). When the chosen service isn't connected, everything connected counts, as before there was a choice.

@@ -3,6 +3,7 @@ package com.fetch.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.fetch.desktop.data.CaughtUpShow
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.desktop.data.PlaybackTarget
 import com.fetch.desktop.data.ProgressEntry
@@ -26,6 +27,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import com.fetch.tv.core.tracking.selectPreferredTrackingNextUpSeeds
+import com.fetch.tv.domain.model.WatchProgress
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -39,9 +45,15 @@ data class PendingSignIn(val service: TrackingService, val code: DeviceCode, val
 
 /** What a sync brought back, for [AppState] to merge into Continue Watching and the Library. */
 data class TrackingSnapshot(
+    /** Every service's resume points, each with its `source`; a title can have one per service. */
     val playback: List<ProgressEntry>,
     val watchedIds: Set<String>,
-    val watchlists: Map<TrackingService, List<LibraryEntry>>
+    val watchlists: Map<TrackingService, List<LibraryEntry>>,
+    /**
+     * The services whose sync completed, with what each has watched: their Next Up seeds, and
+     * the go-ahead to drop their resume points that are gone there.
+     */
+    val synced: Map<TrackingService, RemoteWatched> = emptyMap()
 )
 
 /**
@@ -62,7 +74,9 @@ class TrackingState(
     /** MDBList's account, a tracking service too as on TV: scrobbles, history and resume points. */
     private val mdbList: () -> com.fetch.desktop.mdblist.MdbListTracker? = { null },
     /** The paired Fetch website, a tracking service too as on TV: scrobbles, history and resume points. */
-    private val website: () -> com.fetch.desktop.website.FetchWebsiteTracker? = { null }
+    private val website: () -> com.fetch.desktop.website.FetchWebsiteTracker? = { null },
+    /** A service was disconnected, by the user or because it refused the sign-in. */
+    private val onSignedOut: (TrackingService) -> Unit = {}
 ) {
     var accounts: TrackingAccounts by mutableStateOf(store.load())
         private set
@@ -73,6 +87,13 @@ class TrackingState(
     var lastSyncedAt: Long? by mutableStateOf(null)
         private set
     private var signInJob: Job? = null
+
+    /** One sync at a time; a request during one runs once more after it ([sync]). */
+    private val syncRunning = AtomicBoolean(false)
+    private val syncQueued = AtomicBoolean(false)
+
+    /** One Trakt token refresh at a time: a refresh token works once. */
+    private val refreshMutex = Mutex()
 
     fun available(service: TrackingService): Boolean = when (service) {
         TrackingService.TRAKT -> credentials.traktAvailable
@@ -146,6 +167,15 @@ class TrackingState(
         setAccount(service, null)
         if (service == TrackingService.TRAKT && tokens != null) scope.launch { runCatching { trakt.revoke(tokens) } }
         onMessage("Disconnected ${service.label}")
+        onSignedOut(service)
+    }
+
+    /** The service refused the sign-in for good: forget the account (once) and say so. */
+    private fun signedOutBy(service: TrackingService) {
+        if (account(service) == null) return
+        setAccount(service, null)
+        onMessage("${service.label} signed you out. Connect it again in Settings › Tracking.")
+        onSignedOut(service)
     }
 
     private suspend fun userName(service: TrackingService, tokens: TrackingTokens): String = when (service) {
@@ -163,25 +193,40 @@ class TrackingState(
 
     /**
      * Runs [block] with valid tokens: refreshes a Trakt token that expires soon, and once more on
-     * a 401. If the service still refuses, the account is signed out. Null when not connected.
+     * a 401. Only a refresh Trakt rejects signs the account out; a network or server error while
+     * refreshing is thrown, with the account kept. Null when not connected (or signed out).
      */
     private suspend fun <T> withTokens(service: TrackingService, block: suspend (TrackingTokens) -> T): T? {
         val account = account(service) ?: return null
         var tokens = account.tokens
         if (service == TrackingService.TRAKT && tokens.expiresSoon() && tokens.refreshToken != null) {
-            tokens = refreshTrakt(account) ?: return null
+            val refreshed = try {
+                refreshTrakt(tokens)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Trakt unreachable: a token that hasn't expired yet still works; refresh next time.
+                if (tokens.expiresSoon(marginSec = 0)) throw e else tokens
+            }
+            if (refreshed == null) {
+                signedOutBy(service)
+                return null
+            }
+            tokens = refreshed
         }
         return try {
             block(tokens)
         } catch (e: TrackingAuthException) {
-            val refreshed = if (service == TrackingService.TRAKT && tokens.refreshToken != null) refreshTrakt(account) else null
-            if (refreshed == null) {
-                setAccount(service, null)
-                onMessage("${service.label} signed you out. Connect it again in Settings › Tracking.")
-                null
-            } else {
-                block(refreshed)
+            if (service != TrackingService.TRAKT || tokens.refreshToken == null) {
+                signedOutBy(service)
+                return null
             }
+            val refreshed = refreshTrakt(tokens)
+            if (refreshed == null) {
+                signedOutBy(service)
+                return null
+            }
+            block(refreshed)
         }
     }
 
@@ -204,12 +249,20 @@ class TrackingState(
     /** Runs [block] with Simkl and its token; null when Simkl isn't connected. */
     suspend fun <T> withSimkl(block: suspend SimklClient.(TrackingTokens) -> T): T? = withTokens(TrackingService.SIMKL) { simkl.block(it) }
 
-    private suspend fun refreshTrakt(account: TrackingAccount): TrackingTokens? = try {
-        trakt.refresh(account.tokens).also { setAccount(TrackingService.TRAKT, account.copy(tokens = it)) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
+    /**
+     * New Trakt tokens in place of [used], one refresh at a time: a caller that waited while
+     * another refreshed gets the tokens that refresh saved, without spending the refresh token
+     * again. Null when Trakt rejects the refresh token (or the account is gone); a network or
+     * server error is thrown.
+     */
+    internal suspend fun refreshTrakt(used: TrackingTokens): TrackingTokens? = refreshMutex.withLock {
+        val current = accounts.trakt ?: return@withLock null
+        if (current.tokens != used) return@withLock current.tokens
+        try {
+            trakt.refresh(current.tokens).also { setAccount(TrackingService.TRAKT, current.copy(tokens = it)) }
+        } catch (_: TrackingAuthException) {
+            null
+        }
     }
 
     // --- Scrobbling ---
@@ -303,59 +356,77 @@ class TrackingState(
 
     // --- Sync ---
 
-    /** Pulls Continue Watching, watched history and watchlists from every connected service. */
+    /**
+     * Pulls Continue Watching, watched history and watchlists from every connected service. Null
+     * when nothing is connected, or when a sync is already running: that one then runs once more
+     * when it's done and brings back the newer snapshot, so no request is lost.
+     */
     suspend fun sync(): TrackingSnapshot? {
-        val mdb = mdbList()?.takeIf { it.connected }
-        if ((connected.isEmpty() && mdb == null) || syncing) return null
+        if (connected.isEmpty() && mdbList()?.connected != true) return null
+        if (!syncRunning.compareAndSet(false, true)) {
+            syncQueued.set(true)
+            return null
+        }
         syncing = true
         try {
-            val playback = mutableListOf<ProgressEntry>()
-            val watched = mutableSetOf<String>()
-            val lists = mutableMapOf<TrackingService, List<LibraryEntry>>()
-            for (service in connected) {
-                try {
-                    withTokens(service) { tokens ->
-                        val remotePlayback = when (service) {
-                            TrackingService.TRAKT -> trakt.playback(tokens)
-                            TrackingService.SIMKL -> simkl.playback(tokens)
-                        }
-                        playback += remotePlayback.mapNotNull { it.toProgressEntry(service) }
-                        val remoteWatched = when (service) {
-                            TrackingService.TRAKT -> trakt.watched(tokens)
-                            TrackingService.SIMKL -> simkl.watched(tokens)
-                        }
-                        watched += remoteWatched.videoIds()
-                        val list = when (service) {
-                            TrackingService.TRAKT -> trakt.watchlist(tokens)
-                            TrackingService.SIMKL -> simkl.watchlist(tokens)
-                        }
-                        lists[service] = list.map { it.toLibraryEntry() }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    onMessage("Couldn't sync ${service.label}: ${e.message}")
-                }
-            }
-            if (mdb != null) {
-                try {
-                    mdb.pull()?.let { (remotePlayback, remoteWatched) ->
-                        playback += remotePlayback
-                        watched += remoteWatched
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    onMessage("Couldn't sync MDBList: ${e.message}")
-                }
-            }
-            lastSyncedAt = System.currentTimeMillis()
-            // The newest entry per title wins when both services have one.
-            val newest = playback.groupBy { it.contentId }.map { (_, entries) -> entries.maxBy { it.lastWatched } }
-            return TrackingSnapshot(newest, watched, lists)
+            var snapshot: TrackingSnapshot
+            do {
+                syncQueued.set(false)
+                snapshot = pull()
+            } while (syncQueued.get())
+            return snapshot
         } finally {
             syncing = false
+            syncRunning.set(false)
         }
+    }
+
+    private suspend fun pull(): TrackingSnapshot {
+        val mdb = mdbList()?.takeIf { it.connected }
+        val playback = mutableListOf<ProgressEntry>()
+        val watched = mutableSetOf<String>()
+        val lists = mutableMapOf<TrackingService, List<LibraryEntry>>()
+        val synced = mutableMapOf<TrackingService, RemoteWatched>()
+        for (service in connected) {
+            try {
+                withTokens(service) { tokens ->
+                    val remotePlayback = when (service) {
+                        TrackingService.TRAKT -> trakt.playback(tokens)
+                        TrackingService.SIMKL -> simkl.playback(tokens)
+                    }
+                    val remoteWatched = when (service) {
+                        TrackingService.TRAKT -> trakt.watched(tokens)
+                        TrackingService.SIMKL -> simkl.watched(tokens)
+                    }
+                    val list = when (service) {
+                        TrackingService.TRAKT -> trakt.watchlist(tokens)
+                        TrackingService.SIMKL -> simkl.watchlist(tokens)
+                    }
+                    playback += remotePlayback.mapNotNull { it.toProgressEntry(service) }
+                    watched += remoteWatched.videoIds()
+                    lists[service] = list.map { it.toLibraryEntry() }
+                    synced[service] = remoteWatched
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onMessage("Couldn't sync ${service.label}: ${e.message}")
+            }
+        }
+        if (mdb != null) {
+            try {
+                mdb.pull()?.let { (remotePlayback, remoteWatched) ->
+                    playback += remotePlayback
+                    watched += remoteWatched
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onMessage("Couldn't sync MDBList: ${e.message}")
+            }
+        }
+        lastSyncedAt = System.currentTimeMillis()
+        return TrackingSnapshot(playback, watched, lists, synced)
     }
 
     companion object {
@@ -373,6 +444,39 @@ class TrackingState(
         /** Cinemeta's ids: "tt123" for a movie, "tt123:2:5" for an episode. */
         fun RemoteWatched.videoIds(): Set<String> =
             movies + episodes.flatMap { (show, eps) -> eps.map { (s, e) -> "$show:$s:$e" } }
+
+        /**
+         * Next Up from a service's watched history, as the TV seeds it: each show's last watched
+         * episode (or, with [preferFurthest], its furthest; specials never count), as a caught-up
+         * show that the episode-list check turns into Next Up for the episode after it.
+         */
+        fun RemoteWatched.nextUp(preferFurthest: Boolean): List<CaughtUpShow> {
+            val seeds = episodes.flatMap { (show, eps) ->
+                eps.filter { (s, _) -> s > 0 }.mapNotNull { (s, e) ->
+                    val videoId = "$show:$s:$e"
+                    val at = watchedAt[videoId] ?: return@mapNotNull null
+                    WatchProgress(
+                        contentId = show, contentType = "series", name = showTitles[show] ?: show,
+                        poster = null, backdrop = null, logo = null, videoId = videoId,
+                        season = s, episode = e, episodeTitle = null,
+                        position = 0L, duration = 0L, lastWatched = at,
+                        source = WatchProgress.SOURCE_REMOTE_HISTORY
+                    )
+                }
+            }
+            return selectPreferredTrackingNextUpSeeds(seeds, preferFurthest).map { seed ->
+                CaughtUpShow(
+                    contentId = seed.contentId,
+                    contentType = "series",
+                    name = seed.name,
+                    poster = "https://images.metahub.space/poster/small/${seed.contentId}/img",
+                    backdrop = "https://images.metahub.space/background/medium/${seed.contentId}/img",
+                    logo = "https://images.metahub.space/logo/medium/${seed.contentId}/img",
+                    lastVideoId = seed.videoId,
+                    at = seed.lastWatched
+                )
+            }
+        }
 
         fun RemotePlayback.toProgressEntry(service: TrackingService): ProgressEntry? {
             val imdb = item.imdbId.takeIf { it.startsWith("tt") } ?: return null

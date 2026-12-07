@@ -1,5 +1,6 @@
 import { WifiOff } from "lucide-react";
 import { useOnline } from "../hooks/useOnline";
+import { useBannerReveal } from "../hooks/useBannerReveal";
 
 /**
  * The service worker serves API reads stale-while-revalidate so the installed
@@ -26,6 +27,9 @@ import { useOnline } from "../hooks/useOnline";
 export function OfflineBanner() {
   const online = useOnline();
   const cached = window.isSecureContext;
+  // Opens by its height, so the page eases down rather than jumping (#1080).
+  // The region stays sticky; the reveal is inside it.
+  const reveal = useBannerReveal(!online);
 
   // The live region stays mounted; only its contents come and go. Returning null
   // while online meant the region arrived *with* the message already inside it,
@@ -41,31 +45,43 @@ export function OfflineBanner() {
     // is the bar's own height — `--header-h` in index.css — rather than a
     // number of its own that could drift from the bar it clears (#1058).
     <div role="status" aria-live="polite" className="sticky top-[var(--header-h)] z-sticky">
-      {!online && (
-        <div
-          // `.overlay-fade`, not `.overlay-dialog`: the pop is the modal tier's
-          // entrance — a surface that arrives over a scrim and takes the focus
-          // with it. This is an in-flow sticky notice that nothing is waiting
-          // on, so it fades in at the scrim's own rate instead of popping.
-          className="glass-surface overlay-fade mb-5 flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-e2"
-          style={{
-            background: "var(--surface-strong)",
-            border: "1px solid var(--border-strong)",
-            color: "var(--text)",
-          }}
-        >
-          <WifiOff className="h-4 w-4 flex-none" aria-hidden="true" />
-          <p>
-            <span className="font-semibold">Offline</span>
-            <span style={{ color: "var(--text-dim)" }}>
-              {" "}
-              {cached
-                ? "— showing saved data. You can still mark things watched; anything else has to wait."
-                : "— nothing is saved for offline use on this address, so pages will be empty until you’re back."}
-            </span>
-          </p>
+      <div
+        className="banner-reveal"
+        data-open={reveal.open}
+        data-instant={reveal.instant || undefined}
+        data-moving={reveal.moving || undefined}
+        onTransitionEnd={reveal.onTransitionEnd}
+      >
+        <div>
+          {/* The message leaves with the connection rather than lingering through
+              the collapse: what is in a live region is what gets read out. */}
+          {!online && (
+            <div
+              // `.overlay-fade`, not `.overlay-dialog`: the pop is the modal tier's
+              // entrance — a surface that arrives over a scrim and takes the focus
+              // with it. This is an in-flow sticky notice that nothing is waiting
+              // on, so it fades in at the scrim's own rate instead of popping.
+              className="glass-surface overlay-fade mb-5 flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-e2"
+              style={{
+                background: "var(--surface-strong)",
+                border: "1px solid var(--border-strong)",
+                color: "var(--text)",
+              }}
+            >
+              <WifiOff className="h-4 w-4 flex-none" aria-hidden="true" />
+              <p>
+                <span className="font-semibold">Offline</span>
+                <span style={{ color: "var(--text-dim)" }}>
+                  {" "}
+                  {cached
+                    ? "— showing saved data. You can still mark things watched; anything else has to wait."
+                    : "— nothing is saved for offline use on this address, so pages will be empty until you’re back."}
+                </span>
+              </p>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

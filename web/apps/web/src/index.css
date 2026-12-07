@@ -2306,6 +2306,45 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
 }
 
 /*
+ * An in-flow banner that arrives after the page has drawn (the install offer,
+ * the offline notice) opens by its height, so the content under it eases down
+ * instead of jumping ~60px in one frame (#1080). A one-row grid animates from
+ * `0fr` to `1fr`, which is a transition to the banner's own height without
+ * knowing it. Its margin lives inside the child, so it collapses too. See
+ * hooks/useBannerReveal.ts. With reduced motion it is instant.
+ */
+.banner-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--duration-base) var(--ease-settle);
+}
+
+.banner-reveal[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+/* Already showing on the first paint: drawn open, not slid open. */
+.banner-reveal[data-instant="true"] {
+  transition: none;
+}
+
+.banner-reveal > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Settled open: nothing to clip, and the offline banner's shadow shows whole. */
+.banner-reveal[data-open="true"]:not([data-moving]) > * {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-reveal {
+    transition: none;
+  }
+}
+
+/*
  * On a phone, a bottom sheet fills the place toasts appear, and an Undo
  * landing on it covered the sheet's middle rows. While a modal is open the
  * stack moves to the top of the screen instead; toasts stay above everything

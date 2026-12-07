@@ -24,7 +24,8 @@ describe("OfflineBanner", () => {
     setOnLine(true);
     render(<OfflineBanner />);
 
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    // The region holds only the closed reveal wrapper: no words to read out.
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/);
   });
 
   // The region outlives the message deliberately. A live region announces what
@@ -74,7 +75,7 @@ describe("OfflineBanner", () => {
 
     // The message goes; the region it was announced from stays, ready for the
     // next drop.
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/);
   });
 
   it("renders offline straight away when the app loads without a connection", () => {
@@ -82,6 +83,33 @@ describe("OfflineBanner", () => {
     render(<OfflineBanner />);
 
     expect(screen.getByRole("status")).toHaveTextContent(/Offline/);
+  });
+
+  // #1080: the banner opens by its height rather than pushing the page down
+  // in one frame, so the reveal wrapper flips open with the connection.
+  it("opens its reveal wrapper when the connection drops, and closes it when it returns", () => {
+    setOnLine(true);
+    const { container } = render(<OfflineBanner />);
+    const reveal = container.querySelector(".banner-reveal");
+    expect(reveal).toHaveAttribute("data-open", "false");
+
+    setOnLine(false);
+    fire("offline");
+    expect(reveal).toHaveAttribute("data-open", "true");
+    // It changed after the first paint, so it slides rather than appearing.
+    expect(reveal).not.toHaveAttribute("data-instant");
+
+    setOnLine(true);
+    fire("online");
+    expect(reveal).toHaveAttribute("data-open", "false");
+  });
+
+  it("is drawn open, without a slide, when the app loads offline", () => {
+    setOnLine(false);
+    const { container } = render(<OfflineBanner />);
+    const reveal = container.querySelector(".banner-reveal");
+    expect(reveal).toHaveAttribute("data-open", "true");
+    expect(reveal).toHaveAttribute("data-instant", "true");
   });
 
   // The sticky that holds the notice under the app bar lives on the region,

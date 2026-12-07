@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
@@ -9,34 +9,29 @@ import { SelectField } from "../SelectField";
 import { useAccount } from "../../hooks/useAccount";
 import { LoadErrorBanner } from "../LoadErrorBanner";
 import { loadErrorMessage } from "../../utils/loadError";
+import { filterLocaleOptions, languageOptions, regionOptions } from "../../utils/locales";
 
-const COMMON_LANGUAGES = [
-  { code: "en-US", label: "English (US)" },
-  { code: "en-GB", label: "English (UK)" },
-  { code: "es-ES", label: "Spanish" },
-  { code: "fr-FR", label: "French" },
-  { code: "de-DE", label: "German" },
-  { code: "it-IT", label: "Italian" },
-  { code: "pt-BR", label: "Portuguese (Brazil)" },
-  { code: "pt-PT", label: "Portuguese (Portugal)" },
-  { code: "ja-JP", label: "Japanese" },
-  { code: "ko-KR", label: "Korean" },
-  { code: "zh-CN", label: "Chinese (Simplified)" },
-  { code: "zh-TW", label: "Chinese (Traditional)" },
-  { code: "ru-RU", label: "Russian" },
-  { code: "ar-SA", label: "Arabic" },
-  { code: "hi-IN", label: "Hindi" },
-  { code: "nl-NL", label: "Dutch" },
-  { code: "sv-SE", label: "Swedish" },
-  { code: "pl-PL", label: "Polish" },
-  { code: "tr-TR", label: "Turkish" },
-  { code: "th-TH", label: "Thai" },
-];
-
-const COMMON_REGIONS = [
-  "US", "GB", "CA", "AU", "DE", "FR", "ES", "IT", "BR", "MX",
-  "JP", "KR", "IN", "NL", "SE", "PL", "TR", "AR", "ZA", "SG",
-];
+/**
+ * A text box that narrows the select under it by name or code (#1171). The
+ * lists are every language and region there is, too long to scroll through.
+ * The select stays a native one, so the keyboard works on it as before.
+ */
+function LocaleFilter({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <input
+      id={id}
+      type="search"
+      aria-label={label}
+      placeholder="Filter"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="mb-2 w-full rounded-xl border px-4 py-2 text-sm field-control"
+      style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-0)" }}
+      autoComplete="off"
+      spellCheck={false}
+    />
+  );
+}
 
 export function PreferencesSettings() {
   // Region and spoiler protection are each account's; the metadata language
@@ -54,6 +49,11 @@ export function PreferencesSettings() {
   // the server-wide metadata language and clearing every cache).
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Every language and region, named in the browser's language (#1171).
+  const allLanguages = useMemo(() => languageOptions(), []);
+  const allRegions = useMemo(() => regionOptions(), []);
+  const [languageQuery, setLanguageQuery] = useState("");
+  const [regionQuery, setRegionQuery] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -123,6 +123,9 @@ export function PreferencesSettings() {
       {/* Language */}
       <div>
         <label htmlFor="pref-language" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Metadata language</label>
+        {isAdmin && (
+          <LocaleFilter id="pref-language-filter" label="Filter languages" value={languageQuery} onChange={setLanguageQuery} />
+        )}
         <SelectField
           id="pref-language"
           value={language}
@@ -132,11 +135,8 @@ export function PreferencesSettings() {
           wrapperClassName="w-full"
           chevronSize={16}
         >
-          {!COMMON_LANGUAGES.some((l) => l.code === language) && (
-            <option value={language}>{language}</option>
-          )}
-          {COMMON_LANGUAGES.map((l) => (
-            <option key={l.code} value={l.code}>{l.label} ({l.code})</option>
+          {filterLocaleOptions(allLanguages, languageQuery, language).map((l) => (
+            <option key={l.code} value={l.code}>{l.label === l.code ? l.code : `${l.label} (${l.code})`}</option>
           ))}
         </SelectField>
         <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
@@ -148,6 +148,7 @@ export function PreferencesSettings() {
       {/* Region */}
       <div>
         <label htmlFor="pref-region" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Streaming region</label>
+        <LocaleFilter id="pref-region-filter" label="Filter regions" value={regionQuery} onChange={setRegionQuery} />
         <SelectField
           id="pref-region"
           value={region}
@@ -157,11 +158,8 @@ export function PreferencesSettings() {
           wrapperClassName="w-full"
           chevronSize={16}
         >
-          {!COMMON_REGIONS.includes(region) && (
-            <option value={region}>{region}</option>
-          )}
-          {COMMON_REGIONS.map((r) => (
-            <option key={r} value={r}>{r}</option>
+          {filterLocaleOptions(allRegions, regionQuery, region).map((r) => (
+            <option key={r.code} value={r.code}>{r.label === r.code ? r.code : `${r.label} (${r.code})`}</option>
           ))}
         </SelectField>
         <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>

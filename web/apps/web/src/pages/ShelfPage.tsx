@@ -57,6 +57,7 @@ import {
   foldForMatch,
   shelfEntryFromSeriesProgress,
   sortShelf,
+  withLibraryFacts,
   SHELF_FILTERS,
   SHELF_SORTS,
   type ShelfEntry,
@@ -645,8 +646,12 @@ export function ShelfPage() {
 
   /* ── Actions ── */
 
+  // The library's own row for a title, by the key every feed shares.
+  const shelfByKey = useMemo(() => new Map(shelf.map((entry) => [entry.key, entry])), [shelf]);
   const openEntry = (entry: ShelfEntry) => {
-    if (entry.item) openTitle(entry.item);
+    // An in-progress row knows the title's name and little else; the library
+    // row, when there is one, has its year, genres and the rest (#1106).
+    if (entry.item) openTitle(withLibraryFacts(entry.item, shelfByKey.get(entry.key)?.item));
   };
 
   // One instance for every card, so a pending add is pending on all of them.

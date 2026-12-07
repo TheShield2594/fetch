@@ -37,9 +37,16 @@ vi.mock("../api", async (importOriginal) => {
 // page that opens it.
 vi.mock("../components/MediaDetailPanel", async () => ({
   useDetailPanel: (await import("../components/media-detail/useDetailPanel")).useDetailPanel,
-  DetailPanel: ({ item, onClose }: { item: { name: string }; onClose: () => void }) => (
+  DetailPanel: ({
+    item,
+    onClose,
+  }: {
+    item: { name: string; year: number | null; genres: string[] };
+    onClose: () => void;
+  }) => (
     <div>
       <p>Detail panel: {item.name}</p>
+      <p>Panel facts: {[item.year, ...item.genres].filter(Boolean).join(" · ") || "none"}</p>
       <button type="button" onClick={onClose}>close panel</button>
     </div>
   ),
@@ -920,6 +927,25 @@ describe("ShelfPage", () => {
 
       await user.click(within(section).getByRole("button", { name: "Open details for The Long Shore" }));
       expect(await screen.findByText("Detail panel: The Long Shore")).toBeInTheDocument();
+    });
+
+    // #1106: the progress feed carries no year or genres; the library row does.
+    it("opens an in-progress show that is also in the library with its year and genres", async () => {
+      const user = userEvent.setup();
+      getSeriesProgress.mockResolvedValue([series()]);
+      getListItems.mockResolvedValue({
+        items: [
+          item("tt9", "The Long Shore", {
+            type: "series",
+            metadata: { name: "The Long Shore", poster: null, year: 2021, genres: ["Drama"], rating: 7.9 },
+          }),
+        ],
+      });
+      renderShelf();
+
+      const section = await screen.findByRole("region", { name: "Up next" });
+      await user.click(within(section).getByRole("button", { name: "Open details for The Long Shore" }));
+      expect(await screen.findByText("Panel facts: 2021 · Drama")).toBeInTheDocument();
     });
 
     it("falls back to a title from the watchlist not yet watched", async () => {

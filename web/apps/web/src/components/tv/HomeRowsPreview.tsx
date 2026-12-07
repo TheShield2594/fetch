@@ -10,13 +10,10 @@ import { errorMessage } from "./reorder";
 const PREVIEW_ROWS = 8;
 
 /**
- * The first rows of a profile's Home screen on the TV, in order, read-only:
- * enough to see what a new device opens on, with the way to Home rows for
- * changing it.
+ * A profile's Home rows as the TV lays them out, loaded once per profile:
+ * null until they arrive, with `error` set when they can't be read.
  */
-export function HomeRowsPreview() {
-  const { profile } = useProfile();
-  const profileId = profile?.id ?? null;
+export function useHomeRows(profileId: string | null) {
   const [rows, setRows] = useState<HomeRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,6 +32,19 @@ export function HomeRowsPreview() {
       cancelled = true;
     };
   }, [profileId]);
+
+  return { rows, error };
+}
+
+/**
+ * The first rows of a profile's Home screen on the TV, in order, read-only:
+ * enough to see what a new device opens on, with the way to Home rows for
+ * changing it.
+ */
+export function HomeRowsPreview() {
+  const { profile } = useProfile();
+  const profileId = profile?.id ?? null;
+  const { rows, error } = useHomeRows(profileId);
 
   if (!profileId) {
     return (

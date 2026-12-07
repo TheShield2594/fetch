@@ -7,6 +7,7 @@ import {
   TV_SETTING_GROUPS,
   argbAlpha,
   argbToHex,
+  argbToCss,
   encodePalette,
   hexToArgb,
   isFieldVisible,
@@ -25,6 +26,13 @@ import {
   withMdbListRatingSettings,
   withRankingRules,
   withRestoredTitle,
+  readHeroCatalogKeys,
+  readPinnedCatalogKeys,
+  toggleHeroCatalogKey,
+  togglePinnedCatalogKey,
+  tvCatalogKey,
+  withHeroCatalogKeys,
+  withPinnedCatalogKeys,
   type TvSettingField,
   type TvSettingsDocument,
 } from "./tv-settings.js";
@@ -172,6 +180,9 @@ describe("colours", () => {
     expect(hexToArgb("#000000", 0)).toBe(0);
     expect(argbToHex(hexToArgb("#12ab34", 128))).toBe("#12ab34");
     expect(argbAlpha(hexToArgb("#12ab34", 128))).toBe(128);
+    expect(argbToCss(ARGB_WHITE)).toBe("rgba(255, 255, 255, 1)");
+    expect(argbToCss(hexToArgb("#12ab34", 0))).toBe("rgba(18, 171, 52, 0)");
+    expect(argbToCss(hexToArgb("#000000", 128))).toBe("rgba(0, 0, 0, 0.502)");
   });
 });
 
@@ -262,11 +273,25 @@ describe("MDBList rating settings", () => {
     expect(withMdbListRatingSettings(on, settings, loaded)).toEqual(loaded);
   });
 
+  it("reads and writes Show on hero, off by default, only when it changes", () => {
+    const settings = readMdbListRatingSettings({});
+    expect(settings.showOnHero).toBe(false);
+    const on = withMdbListRatingSettings({}, { ...settings, showOnHero: true });
+    expect(on.features?.mdblist_settings).toEqual({ mdblist_show_on_hero: { type: "boolean", value: true } });
+    expect(readMdbListRatingSettings(on).showOnHero).toBe(true);
+    const off = withMdbListRatingSettings(on, { ...readMdbListRatingSettings(on), showOnHero: false });
+    expect(off.features?.mdblist_settings?.mdblist_show_on_hero).toEqual({ type: "boolean", value: false });
+    expect(readMdbListRatingSettings(off).showOnHero).toBe(false);
+    // Undone against the loaded document, it is unset again.
+    expect(withMdbListRatingSettings(on, settings, {})).toEqual({});
+  });
+
   it("names each key for a conflict", () => {
     expect(mdbListSettingLabel("mdblist_enabled")).toBe("Show MDBList ratings");
     expect(mdbListSettingLabel("mdblist_show_tomatoes")).toBe("Whether Rotten Tomatoes is shown");
     expect(mdbListSettingLabel("mdblist_rating_order")).toBe("The order of the ratings");
-    expect(mdbListSettingLabel("mdblist_show_on_hero")).toBeUndefined();
+    expect(mdbListSettingLabel("mdblist_show_on_hero")).toBe("Show ratings on the Home hero");
+    expect(mdbListSettingLabel("mdblist_api_key")).toBeUndefined();
   });
 });
 
@@ -358,6 +383,66 @@ describe("the wider settings catalogue", () => {
     expect(cleared.features?.player_settings?.some_future_setting).toEqual({ type: "boolean", value: true });
   });
 
+  it("removes the Home content filter for All, as the TV does", () => {
+    const filter = settingsField("layout_settings", "home_content_filter");
+    expect(readField({}, filter)).toBe("ALL");
+    const movies = withField(TV_DOCUMENT, filter, "MOVIES");
+    expect(movies.features?.layout_settings?.home_content_filter).toEqual({ type: "string", value: "MOVIES" });
+    const all = withField(movies, filter, "ALL");
+    expect(all.features?.layout_settings && "home_content_filter" in all.features.layout_settings).toBe(false);
+  });
+
+  it("stores the poster URL pattern trimmed, and removes it when blank", () => {
+    const pattern = settingsField("layout_settings", "custom_poster_url_pattern");
+    const set = withField(TV_DOCUMENT, pattern, "  https://posters.example/{imdb_id}.jpg ");
+    expect(set.features?.layout_settings?.custom_poster_url_pattern).toEqual({
+      type: "string",
+      value: "https://posters.example/{imdb_id}.jpg",
+    });
+    for (const blank of ["", "   "]) {
+      const cleared = withField(set, pattern, blank);
+      expect(cleared.features?.layout_settings && "custom_poster_url_pattern" in cleared.features.layout_settings).toBe(false);
+      expect(readField(cleared, pattern)).toBe("");
+    }
+    // Clearing a pattern that was never set changes nothing.
+    expect(withField(TV_DOCUMENT, pattern, "")).toBe(TV_DOCUMENT);
+  });
+
+  it("writes Discover's desktop location as a string, and nothing legacy", () => {
+    const discover = settingsField("layout_settings", "discover_location");
+    expect(readField({}, discover)).toBe("IN_SEARCH");
+    const next = withField({}, discover, "IN_SIDEBAR");
+    expect(next.features?.layout_settings).toEqual({ discover_location: { type: "string", value: "IN_SIDEBAR" } });
+    expect(JSON.stringify(next)).not.toContain("search_discover_enabled");
+    expect(TV_SETTING_FIELDS.some((f) => f.key === "search_discover_enabled")).toBe(false);
+  });
+
+  it("shows a stored Discover location it doesn't offer as the default, and leaves it stored", () => {
+    const discover = settingsField("layout_settings", "discover_location");
+    const off: TvSettingsDocument = { features: { layout_settings: { discover_location: { type: "string", value: "OFF" } } } };
+    expect(readField(off, discover)).toBe("IN_SEARCH");
+    const edited = withField(off, settingsField("layout_settings", "search_system_keyboard"), true);
+    expect(edited.features?.layout_settings?.discover_location).toEqual({ type: "string", value: "OFF" });
+  });
+
+  it("stores auto-play's addons as a set of names, and removes the key when none are ticked", () => {
+    const addons = settingsField("player_settings", "stream_auto_play_selected_addons");
+    expect(readField({}, addons)).toEqual([]);
+    const some = withField(TV_DOCUMENT, addons, ["Torrentio", "Comet"]);
+    expect(some.features?.player_settings?.stream_auto_play_selected_addons).toEqual({ type: "string_set", value: ["Comet", "Torrentio"] });
+    const none = withField(some, addons, []);
+    expect(none.features?.player_settings && "stream_auto_play_selected_addons" in none.features.player_settings).toBe(false);
+    // Shown only while an auto-play mode is on.
+    expect(isFieldVisible(TV_DOCUMENT, addons)).toBe(false);
+    expect(isFieldVisible({}, addons)).toBe(true);
+  });
+
+  it("offers Anime Skip in its own feature, off by default", () => {
+    const animeSkip = settingsField("animeskip_settings", "animeskip_enabled");
+    expect(readField({}, animeSkip)).toBe(false);
+    expect(withField({}, animeSkip, true).features?.animeskip_settings?.animeskip_enabled).toEqual({ type: "boolean", value: true });
+  });
+
   it("reads and writes the custom theme in the TV's encoding", () => {
     expect(readPalette("#112233,#445566,#778899")).toEqual(["#112233", "#445566", "#778899"]);
     expect(readPalette("nonsense")).toEqual(["#b75aff", "#ec70a9", "#ffb37a"]);
@@ -405,5 +490,54 @@ describe("hidden titles (#650)", () => {
     expect(readField({}, hideWatched)).toBe(false);
     expect(readField(document, hideWatched)).toBe(true);
     expect(withField({}, hideWatched, true).features?.[HIDDEN_TITLES_FEATURE]?.hide_watched).toEqual({ type: "boolean", value: true });
+  });
+});
+
+describe("hero catalogs and pinned Home rows (#1286)", () => {
+  it("builds the TV's key for addon and folder rows, and none for others", () => {
+    expect(tvCatalogKey({ key: "addon:com.cinemeta:movie:top" })).toBe("com.cinemeta_movie_top");
+    // Parts are decoded; an addon id with `_` and a catalog id with `:` stay whole.
+    expect(tvCatalogKey({ key: "addon:org.my_addon:Series:top%3Aweek" })).toBe("org.my_addon_series_top:week");
+    expect(tvCatalogKey({ key: "addon:a:anime:b" })).toBe("a_anime_b");
+    expect(tvCatalogKey({ key: "collection:c%201" })).toBe("collection_c 1");
+    expect(tvCatalogKey({ key: "list:l1" })).toBeNull();
+    expect(tvCatalogKey({ key: "builtin:continue_watching" })).toBeNull();
+    expect(tvCatalogKey({ key: "addon:only:two" })).toBeNull();
+    expect(tvCatalogKey({ key: "addon:bad%E0:movie:x" })).toBeNull();
+  });
+
+  const layout = (entries: Record<string, unknown>): TvSettingsDocument => ({ version: 1, features: { layout_settings: entries } });
+
+  it("pins below the rows already pinned and unpins one, keeping keys it can't map", () => {
+    let doc = layout({ pinned_home_catalog_keys: { type: "string", value: '["tv_only_row"]' } });
+    doc = togglePinnedCatalogKey(doc, "a_movie_b");
+    doc = togglePinnedCatalogKey(doc, "collection_1");
+    expect(readPinnedCatalogKeys(doc)).toEqual(["tv_only_row", "a_movie_b", "collection_1"]);
+    doc = togglePinnedCatalogKey(doc, "a_movie_b");
+    expect(doc.features?.layout_settings?.pinned_home_catalog_keys).toEqual({
+      type: "string",
+      value: '["tv_only_row","collection_1"]',
+    });
+    expect(withPinnedCatalogKeys(doc, []).features?.layout_settings).toEqual({});
+  });
+
+  it("reads bad JSON as nothing pinned", () => {
+    expect(readPinnedCatalogKeys(layout({ pinned_home_catalog_keys: { type: "string", value: "[" } }))).toEqual([]);
+    expect(readPinnedCatalogKeys(layout({ pinned_home_catalog_keys: { type: "string", value: '{"a":1}' } }))).toEqual([]);
+    expect(readPinnedCatalogKeys(layout({ pinned_home_catalog_keys: { type: "string", value: '[" a ","a",2,""]' } }))).toEqual(["a"]);
+  });
+
+  it("falls back to the older single hero key, and writes only the list", () => {
+    const legacy = layout({ hero_catalog_key: { type: "string", value: " a_movie_b " } });
+    expect(readHeroCatalogKeys(legacy)).toEqual(["a_movie_b"]);
+    const next = withHeroCatalogKeys(legacy, ["a_movie_b", "c_series_d"]);
+    expect(next.features?.layout_settings).toEqual({
+      hero_catalog_key: { type: "string", value: " a_movie_b " },
+      hero_catalog_keys: { type: "string", value: '["a_movie_b","c_series_d"]' },
+    });
+    // The list wins over the older key once it has something in it.
+    expect(readHeroCatalogKeys(withHeroCatalogKeys(legacy, ["c_series_d"]))).toEqual(["c_series_d"]);
+    expect(readHeroCatalogKeys(layout({ hero_catalog_keys: { type: "string", value: "nope" } }))).toEqual([]);
+    expect(toggleHeroCatalogKey(layout({ hero_catalog_keys: { type: "string", value: '["x"]' } }), "x").features?.layout_settings).toEqual({});
   });
 });

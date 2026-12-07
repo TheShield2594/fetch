@@ -14,6 +14,7 @@ import type {
   WatchEvent,
   WatchStats,
   WatchedEpisode,
+  WatchPattern,
   YearInReviewStats,
 } from "./types";
 
@@ -94,6 +95,13 @@ export const watchApi = {
   },
   getDetailedStats(signal?: AbortSignal) {
     return request<DetailedWatchStats>("/watch/stats/detailed", { signal });
+  },
+  /** Plays by weekday and hour, cut in the reader's own time zone. */
+  getWatchPattern(signal?: AbortSignal) {
+    const params = new URLSearchParams();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) params.set("tz", tz);
+    return request<WatchPattern>(`/watch/stats/pattern?${params}`, { signal });
   },
   getYearInReview(year: number) {
     return request<YearInReviewStats>(`/watch/stats/year/${year}`);

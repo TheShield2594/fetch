@@ -156,6 +156,16 @@ export type WatchStats = {
   totalRuntimeMinutes?: number | undefined;
 };
 
+/** When the profile watches: plays by weekday and by hour, in `timeZone`. */
+export type WatchPattern = {
+  /** Seven counts, Monday first. */
+  weekdays: number[];
+  /** Twenty-four counts, midnight first. */
+  hours: number[];
+  /** The zone the server cut days and hours in: the one asked for, or UTC. */
+  timeZone: string;
+};
+
 export type DetailedWatchStats = {
   monthly: { month: string; movies: number; episodes: number }[];
   genreDistribution: { genre: string; count: number }[];

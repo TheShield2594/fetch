@@ -2,14 +2,20 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import type { DetailedWatchStats, WatchStats, YearInReviewStats } from "../api";
+import type { DetailedWatchStats, WatchPattern, WatchStats, YearInReviewStats } from "../api";
 import { StatsPage } from "./StatsPage";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
     ...actual,
-    api: { getWatchStats: vi.fn(), getDetailedStats: vi.fn(), getYearInReview: vi.fn(), getWatchHistoryMonths: vi.fn() },
+    api: {
+      getWatchStats: vi.fn(),
+      getDetailedStats: vi.fn(),
+      getYearInReview: vi.fn(),
+      getWatchHistoryMonths: vi.fn(),
+      getWatchPattern: vi.fn(),
+    },
   };
 });
 
@@ -28,6 +34,7 @@ const getWatchStats = vi.mocked(api.getWatchStats);
 const getDetailedStats = vi.mocked(api.getDetailedStats);
 const getYearInReview = vi.mocked(api.getYearInReview);
 const getWatchHistoryMonths = vi.mocked(api.getWatchHistoryMonths);
+const getWatchPattern = vi.mocked(api.getWatchPattern);
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -584,5 +591,65 @@ describe("StatsPage — the month chart on a phone (#1206)", () => {
     // twelfth of the band, not a sixth: the scale never pages.
     const january = screen.getByRole("link", { name: /^January .*1 film/ });
     expect((january.querySelector(".bg-chart-film") as HTMLElement).style.height).toBe(`${(1 / 12) * 100}%`);
+  });
+});
+
+describe("StatsPage — when you watch (#1318)", () => {
+  const weekdays = [0, 14, 0, 0, 0, 3, 1];
+  const hours = Array.from({ length: 24 }, (_, h) => (h === 21 ? 12 : h === 0 ? 6 : 0));
+  const pattern: WatchPattern = { weekdays, hours, timeZone: "Europe/Berlin" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue(summary);
+    getDetailedStats.mockResolvedValue(detailed);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+    getWatchPattern.mockResolvedValue(pattern);
+  });
+
+  const longDay = (isoIndex: number) =>
+    new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + isoIndex)));
+  const hourName = (hour: number) =>
+    new Intl.DateTimeFormat(undefined, { hour: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1, hour)));
+
+  it("draws plays by weekday and by hour, each bar named with its count", async () => {
+    renderPage();
+
+    const section = (await screen.findByRole("heading", { name: "When you watch" })).closest("section") as HTMLElement;
+    const byDay = within(section).getByRole("list", { name: "Plays by day of the week" });
+    expect(within(byDay).getAllByRole("img")).toHaveLength(7);
+    expect(within(byDay).getByRole("img", { name: `${longDay(1)}: 14 plays` })).toBeInTheDocument();
+    expect(within(byDay).getByRole("img", { name: `${longDay(6)}: 1 play` })).toBeInTheDocument();
+
+    const byHour = within(section).getByRole("list", { name: "Plays by hour of the day" });
+    expect(within(byHour).getAllByRole("img")).toHaveLength(24);
+    expect(within(byHour).getByRole("img", { name: `${hourName(21)}: 12 plays` })).toBeInTheDocument();
+    expect(within(byHour).getByRole("img", { name: `${hourName(3)}: 0 plays` })).toBeInTheDocument();
+
+    expect(within(section).getByText(/Europe\/Berlin time/)).toBeInTheDocument();
+  });
+
+  it("leaves the section out when nothing has a known date", async () => {
+    getWatchPattern.mockResolvedValue({
+      weekdays: Array.from({ length: 7 }, () => 0),
+      hours: Array.from({ length: 24 }, () => 0),
+      timeZone: "UTC",
+    });
+    renderPage();
+
+    await screen.findByText("Films");
+    await waitFor(() => expect(getWatchPattern).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "When you watch" })).not.toBeInTheDocument();
+  });
+
+  it("leaves the section out, and the rest of the page up, when it can't be loaded", async () => {
+    getWatchPattern.mockRejectedValue(new Error("offline"));
+    renderPage();
+
+    await screen.findByText("Films");
+    await waitFor(() => expect(getWatchPattern).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "When you watch" })).not.toBeInTheDocument();
   });
 });

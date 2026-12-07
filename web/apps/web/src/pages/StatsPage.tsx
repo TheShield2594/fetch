@@ -3,7 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DotNumber } from "../components/DotNumber";
 import { Link } from "react-router";
 import { Award, BarChart3, Film, Flame } from "lucide-react";
-import { api, type DetailedWatchStats, type SearchResult, type WatchStats, type YearInReviewStats } from "../api";
+import {
+  api,
+  type DetailedWatchStats,
+  type SearchResult,
+  type WatchPattern,
+  type WatchStats,
+  type YearInReviewStats,
+} from "../api";
 import { useCachedState } from "../hooks/useCachedState";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { allFresh } from "../utils/dataCache";
@@ -230,6 +237,22 @@ export function StatsPage() {
       });
     return () => { cancelled = true; };
   }, [yearReload]);
+  // When you watch (#1318): asked on its own, so a failure here only leaves
+  // the section out rather than taking the page's figures with it.
+  const [pattern, setPattern] = useState<WatchPattern | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.resolve()
+      .then(() => api.getWatchPattern(controller.signal))
+      .then((answer) => {
+        if (!controller.signal.aborted) setPattern(answer);
+      })
+      .catch(() => {
+        // Nothing to say: the section is extra, and the rest of the page stands.
+      });
+    return () => controller.abort();
+  }, [yearReload]);
+
   const yearOptions = useMemo(() => {
     const thisYear = new Date().getFullYear();
     const recent = Array.from({ length: 6 }, (_, i) => thisYear - i);
@@ -523,6 +546,14 @@ export function StatsPage() {
         </section>
       )}
 
+      {/* ── When you watch ── */}
+      {pattern && hasPlays(pattern) && (
+        <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-pattern">
+          <h2 id="stats-pattern" className={`mb-4 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>When you watch</h2>
+          <WatchPatternChart pattern={pattern} />
+        </section>
+      )}
+
       {/* ── Genres, all time ── */}
       {genres.length > 0 && (
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-genres">
@@ -796,6 +827,106 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
         </span>
         <span style={{ color: "var(--text-mute)" }}>Each band has its own scale. Pick a month to see it in History.</span>
       </div>
+    </div>
+  );
+}
+
+/** Whether there is anything for "When you watch" to draw. */
+const hasPlays = (pattern: WatchPattern): boolean =>
+  pattern.weekdays.some((n) => n > 0) || pattern.hours.some((n) => n > 0);
+
+// A week that starts on a Monday (1 January 2024), read in UTC, so the names
+// come out in the reader's language without their zone moving the day.
+const weekdayName = (isoIndex: number, style: "short" | "long"): string =>
+  new Intl.DateTimeFormat(undefined, { weekday: style, timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + isoIndex)));
+const hourName = (hour: number): string =>
+  new Intl.DateTimeFormat(undefined, { hour: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1, hour)));
+
+/**
+ * One row of bars, each scaled to the row's tallest. Every bar carries its own
+ * name and count, so the row reads as a list of figures without the picture.
+ */
+function PatternBars({
+  counts,
+  label,
+  name,
+  heightClass,
+  gapClass,
+}: {
+  counts: number[];
+  label: string;
+  name: (index: number) => string;
+  heightClass: string;
+  gapClass: string;
+}) {
+  const max = Math.max(1, ...counts);
+  return (
+    <ul className={`flex items-end ${gapClass} ${heightClass}`} aria-label={label}>
+      {counts.map((count, i) => (
+        <li key={i} className="flex h-full min-w-0 flex-1 flex-col justify-end">
+          <span
+            role="img"
+            aria-label={`${name(i)}: ${plural(count, "play", "plays")}`}
+            title={`${name(i)}: ${plural(count, "play", "plays")}`}
+            className={`block w-full rounded-t ${count > 0 ? "bg-chart-film" : ""}`}
+            style={
+              count > 0
+                ? { height: `${(count / max) * 100}%` }
+                : { height: "3px", background: "var(--surface-strong)" }
+            }
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Plays by weekday and by hour of day, in the reader's own time zone (#1318):
+ * two small rows of bars, the week's seven and the day's twenty-four.
+ */
+function WatchPatternChart({ pattern }: { pattern: WatchPattern }) {
+  const ticks = new Set([0, 6, 12, 18]);
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-dim)" }}>By day of the week</h3>
+        <PatternBars
+          counts={pattern.weekdays}
+          label="Plays by day of the week"
+          name={(i) => weekdayName(i, "long")}
+          heightClass="h-20"
+          gapClass="gap-2"
+        />
+        <div aria-hidden="true" className="mt-1 flex gap-2">
+          {pattern.weekdays.map((_, i) => (
+            <span key={i} className="meta-row min-w-0 flex-1 truncate text-center" style={{ color: "var(--text-mute)" }}>
+              {weekdayName(i, "short")}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div>
+        <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-dim)" }}>By hour of the day</h3>
+        <PatternBars
+          counts={pattern.hours}
+          label="Plays by hour of the day"
+          name={hourName}
+          heightClass="h-16"
+          gapClass="gap-px sm:gap-0.5"
+        />
+        <div aria-hidden="true" className="mt-1 flex gap-px sm:gap-0.5">
+          {pattern.hours.map((_, i) => (
+            <span key={i} className="meta-row min-w-0 flex-1 overflow-visible whitespace-nowrap" style={{ color: "var(--text-mute)" }}>
+              {ticks.has(i) ? hourName(i) : ""}
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        Days and hours in {pattern.timeZone === "UTC" ? "UTC" : `${pattern.timeZone.replace(/_/g, " ")} time`}. Watches with no
+        known date are left out.
+      </p>
     </div>
   );
 }

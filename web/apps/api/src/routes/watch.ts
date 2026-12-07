@@ -72,6 +72,23 @@ const isTimeZone = (value: string): boolean => {
   }
 };
 
+/**
+ * The zone `/watch/stats/pattern` cuts its days and hours in: the one asked
+ * for, by its canonical name, or UTC when it is missing or not one `Intl`
+ * knows. An offset like "+01:00" is not taken either, though `Intl` accepts
+ * it: Postgres reads a bare offset POSIX-style, west of Greenwich positive,
+ * which would shift the hours the wrong way.
+ */
+const patternTimeZone = (value: unknown): string => {
+  if (typeof value !== "string" || !value.trim()) return "UTC";
+  try {
+    const resolved = new Intl.DateTimeFormat(undefined, { timeZone: value.trim() }).resolvedOptions().timeZone;
+    return /^[+-]/.test(resolved) ? "UTC" : resolved;
+  } catch {
+    return "UTC";
+  }
+};
+
 function serializeWatchEvent<T extends { traktHistoryId: bigint | null }>(event: T) {
   return { ...event, traktHistoryId: event.traktHistoryId != null ? event.traktHistoryId.toString() : null };
 }
@@ -100,6 +117,14 @@ type MetadataStatsRow = {
 // history. A bigint, like the streaks, so it is Number()ed on the way out.
 type RuntimeStatsRow = {
   total_runtime_minutes: bigint;
+};
+
+// One row of /watch/stats/pattern: the plays that fell on one weekday (ISO,
+// 1 = Monday) at one hour, local time. SUM over an int is a bigint.
+type WatchPatternRow = {
+  weekday: number;
+  hour: number;
+  plays: bigint;
 };
 
 const watchRoutes: FastifyPluginAsync = async (app) => {
@@ -722,6 +747,44 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       playsThisWeek,
       totalRuntimeMinutes: Number(runtimeStats[0]?.total_runtime_minutes ?? 0),
     };
+  });
+
+  /**
+   * When the profile watches: plays by weekday (Monday first) and by hour of
+   * day, in the caller's time zone (`tz`, an IANA name). A missing or unknown
+   * zone falls back to UTC rather than failing, and the answer names the zone
+   * it used. Undated watches have no weekday or hour and are left out.
+   */
+  app.get<{ Querystring: { tz?: unknown } }>("/watch/stats/pattern", async (request) => {
+    const timeZone = patternTimeZone(request.query.tz);
+
+    // One pass, at most 7 × 24 rows: each (weekday, hour) cell, which Node
+    // then folds into the two series.
+    const rows = await prisma.$queryRaw<WatchPatternRow[]>(Prisma.sql`
+      WITH local_watches AS (
+        SELECT "watchedAt" AT TIME ZONE ${timeZone} AS local_at, plays
+        FROM "WatchEvent"
+        WHERE "profileId" = ${request.profileId!}::uuid AND NOT "dateUnknown"
+      )
+      SELECT
+        EXTRACT(ISODOW FROM local_at)::int AS weekday,
+        EXTRACT(HOUR FROM local_at)::int AS hour,
+        SUM(plays) AS plays
+      FROM local_watches
+      GROUP BY 1, 2
+    `);
+
+    const weekdays = Array.from({ length: 7 }, () => 0);
+    const hours = Array.from({ length: 24 }, () => 0);
+    for (const row of rows) {
+      const weekday = Number(row.weekday);
+      const hour = Number(row.hour);
+      const plays = Number(row.plays);
+      if (weekday >= 1 && weekday <= 7) weekdays[weekday - 1]! += plays;
+      if (hour >= 0 && hour <= 23) hours[hour]! += plays;
+    }
+
+    return { weekdays, hours, timeZone };
   });
 
   app.get("/watch/stats/detailed", async (request) => {

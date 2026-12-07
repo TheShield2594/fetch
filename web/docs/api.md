@@ -314,6 +314,7 @@ Discovery responses are cached in memory and returned as Stremio meta previews
 | `DELETE` | `/watch/movie/:imdbId` | Unmarks a film: removes every play of it. `204`. Episodes are unmarked under [Series progress](#series-progress). |
 | `GET` | `/watch/stats` | Headline counts. |
 | `GET` | `/watch/stats/detailed` | Genres, runtime, patterns over time. |
+| `GET` | `/watch/stats/pattern?tz=` | When the profile watches: `{ weekdays: number[7], hours: number[24], timeZone }`, plays per weekday (Monday first) and per hour of day in `tz` (an IANA zone name). A missing or unknown `tz` falls back to UTC, and `timeZone` says which zone was used. Watches with no known date are left out. |
 | `GET` | `/watch/stats/year/:year` | Year in Review. |
 
 ### Series progress

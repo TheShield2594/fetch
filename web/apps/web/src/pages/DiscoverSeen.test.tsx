@@ -116,7 +116,10 @@ describe("Discover's seen filter", () => {
   it("never leads with a film watched outside the newest 20 events", async () => {
     renderDiscover();
 
-    expect(await screen.findByRole("button", { name: `Open details for ${NEW_FILM.name}` })).toBeInTheDocument();
+    // In the lead itself: a rail card for it can show first, while the lead
+    // waits on "Because you watched" for the newest watch (#1084).
+    const lead = await screen.findByRole("region", { name: "Featured" });
+    expect(within(lead).getByRole("button", { name: `Open details for ${NEW_FILM.name}` })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: `Open details for ${OLD_FILM.name}` })).not.toBeInTheDocument();
   });
 
@@ -163,6 +166,7 @@ describe("Discover's seen filter", () => {
     renderDiscover();
 
     // Nothing filters the old film any more, but the page still loads.
-    expect(await screen.findByRole("button", { name: `Open details for ${OLD_FILM.name}` })).toBeInTheDocument();
+    const lead = await screen.findByRole("region", { name: "Featured" });
+    expect(within(lead).getByRole("button", { name: `Open details for ${OLD_FILM.name}` })).toBeInTheDocument();
   });
 });

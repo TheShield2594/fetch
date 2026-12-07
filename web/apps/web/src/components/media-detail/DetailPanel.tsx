@@ -23,6 +23,8 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useExitAnimation } from "../../hooks/useExitAnimation";
+import { useDragToDismiss } from "../../hooks/useDragToDismiss";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import type { ShowToast } from "../../hooks/useToast";
 import { endCheckinOrToast } from "../../utils/checkout";
 import { useCheckoutBusy } from "../../hooks/useCheckoutBusy";
@@ -118,6 +120,15 @@ export function DetailPanel({
   // restores the body's scroll position on the way past.
   const contentRef = useRef<HTMLDivElement>(null);
   const shownTitleRef = useRef<string | null>(null);
+
+  // Full screen on a phone, so pulled down from the top it goes (#1077) —
+  // only from the top: scrolled down, the same pull scrolls it back up. No
+  // edge swipe, which iOS keeps for the browser's own Back.
+  const phone = useMediaQuery("(max-width: 639px)");
+  useDragToDismiss(dialogRef, requestClose, {
+    enabled: phone,
+    canStart: () => (contentRef.current?.scrollTop ?? 0) <= 0,
+  });
   useEffect(() => {
     const content = contentRef.current;
     // Assigned rather than scrollTo(): the jump should be instant, and the panel

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router";
 import type { SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
+import { ProfileContext } from "../hooks/useProfile";
 import { CommandPalette } from "./CommandPalette";
 import { TitlePanelProvider } from "./media-detail/titlePanel";
 import { NAV_DESTINATIONS } from "./navDestinations";
@@ -112,8 +113,51 @@ describe("CommandPalette", () => {
   it("lists the destinations first, in the rail's order", () => {
     renderPalette();
 
+    const labels = screen.getAllByRole("option").map((option) => option.textContent ?? "");
+    const destinations = NAV_DESTINATIONS.map((item) => `Go to ${item.label}`);
+    // "Sign in a TV" sits beside "Go to TV"; nothing else comes between them.
+    expect(labels.slice(0, destinations.length + 1).filter((label) => label !== "Sign in a TV")).toEqual(destinations);
+  });
+
+  // #1071: /pair had no way in from any navigator.
+  it.each(["sign in", "tv"])("offers Sign in a TV for %j, and goes to /pair", async (query) => {
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByLabelText("Search everything"), query);
+    await user.click(await screen.findByRole("option", { name: "Sign in a TV" }));
+
+    await waitFor(() => expect(path()).toBe("/pair"));
+  });
+
+  it("keeps a kids profile out of the TV and Settings, and signing in a TV", () => {
+    render(
+      <MemoryRouter>
+        <ProfileContext.Provider
+          value={{
+            profile: { id: "k", name: "Kid", hasPin: false, parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false } },
+            setProfile: vi.fn(),
+            patchProfile: vi.fn(),
+            setProfileLoadFailed: vi.fn(),
+            switcherOpen: false,
+            openSwitcher: vi.fn(),
+            closeSwitcher: vi.fn(),
+          }}
+        >
+          <ToastProvider>
+            <TitlePanelProvider pageTitle="Shelf" appName="Fetch">
+              <CommandPalette open onClose={vi.fn()} />
+            </TitlePanelProvider>
+          </ToastProvider>
+        </ProfileContext.Provider>
+      </MemoryRouter>
+    );
+
     const labels = screen.getAllByRole("option").map((option) => option.textContent);
-    expect(labels.slice(0, NAV_DESTINATIONS.length)).toEqual(NAV_DESTINATIONS.map((item) => `Go to ${item.label}`));
+    expect(labels).toContain("Go to Calendar");
+    for (const hidden of ["Go to TV", "Sign in a TV", "Go to Settings", "Go to Appearance", "Go to Home folders", "Go to Profiles"]) {
+      expect(labels).not.toContain(hidden);
+    }
   });
 
   it("stops at the first row rather than wrapping past the top", async () => {

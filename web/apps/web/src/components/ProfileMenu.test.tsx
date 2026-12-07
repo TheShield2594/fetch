@@ -11,9 +11,15 @@ vi.mock("../api", async (importOriginal) => {
   return { ...actual, api: { ...actual.api, logout: vi.fn().mockResolvedValue(undefined) } };
 });
 
-function renderMenu(openSwitcher = vi.fn(), chooseTheme = vi.fn(), hasPin = false, kids = false) {
+function renderMenu(
+  openSwitcher = vi.fn(),
+  chooseTheme = vi.fn(),
+  hasPin = false,
+  kids = false,
+  { path = "/", variant = "header" }: { path?: string; variant?: "header" | "rail" } = {}
+) {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <ProfileContext.Provider
         value={{
           profile: {
@@ -32,7 +38,7 @@ function renderMenu(openSwitcher = vi.fn(), chooseTheme = vi.fn(), hasPin = fals
         }}
       >
         <ThemeContext.Provider value={{ theme: "fetch", chooseTheme }}>
-          <ProfileMenu variant="header" />
+          <ProfileMenu variant={variant} />
         </ThemeContext.Provider>
       </ProfileContext.Provider>
     </MemoryRouter>
@@ -198,6 +204,19 @@ describe("ProfileMenu", () => {
       expect(screen.getByRole("dialog", { name: "Profile" })).toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole("button", { name: "Sign out" })).toHaveFocus());
       expect(api.logout).not.toHaveBeenCalled();
+    });
+  });
+
+  // #1071: nothing in the rail or the tab bar said you were on /profile.
+  describe.each(["header", "rail"] as const)("in the %s", (variant) => {
+    it("is the current page on /profile", () => {
+      renderMenu(vi.fn(), vi.fn(), false, false, { path: "/profile", variant });
+      expect(screen.getByRole("button", { name: "Profile menu, Sam" })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("is not current anywhere else", () => {
+      renderMenu(vi.fn(), vi.fn(), false, false, { path: "/stats", variant });
+      expect(screen.getByRole("button", { name: "Profile menu, Sam" })).not.toHaveAttribute("aria-current");
     });
   });
 });

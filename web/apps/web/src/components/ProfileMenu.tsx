@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { useProfile } from "../hooks/useProfile";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { KidsChip } from "./profile/ProfileBadges";
@@ -27,6 +28,9 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const name = profile?.name ?? "Profile";
+  // The profile's own page has no row in the rail or the tab bar: this control
+  // is the way there, so it is what says you are on it (#1071).
+  const current = useLocation().pathname === "/profile";
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -40,6 +44,7 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-current={current ? "page" : undefined}
         aria-label={profile ? `Profile menu, ${profile.name}` : "Profile menu"}
         title={variant === "rail" && !expanded ? name : undefined}
         onClick={() => setOpen((was) => !was)}
@@ -52,10 +57,14 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
               "tap-target flex h-11 w-11 flex-none items-center justify-center rounded-full transition-transform duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
             : "rail-row flex w-full items-center gap-2.5 rounded-lg px-2 py-[0.3125rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         }
+        // Current, it looks like a current rail row (the fill the rail's
+        // marker draws), and on a phone the circle takes an accent ring.
         style={
           variant === "rail"
-            ? { color: "var(--text-dim)" }
-            : { border: "1px solid var(--border-strong)", background: "var(--surface)" }
+            ? current
+              ? { color: "var(--text)", background: "var(--surface-strong)" }
+              : { color: "var(--text-dim)" }
+            : { border: current ? "2px solid var(--accent)" : "1px solid var(--border-strong)", background: "var(--surface)" }
         }
       >
         {profile ? (

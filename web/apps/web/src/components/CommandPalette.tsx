@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Film, FolderTree, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
+import { Film, FolderTree, MonitorSmartphone, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
 import { api, type SearchResult } from "../api";
 import { Poster } from "./Poster";
 import { useOnTitleClose, useTitlePanel } from "./media-detail/titlePanel";
@@ -169,13 +169,20 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   // (#1072), then the palette's own extras: places inside a page that have no
   // row of their own anywhere else.
   const allActions: (Action & { adultOnly?: boolean })[] = [
-    ...NAV_DESTINATIONS.map((item) => ({
-      id: `nav-${item.to === "/" ? "shelf" : item.to.slice(1)}`,
-      label: `Go to ${item.label}`,
-      icon: item.icon,
-      run: go(item.to),
-      ...(item.adultOnly ? { adultOnly: true } : {}),
-    })),
+    ...NAV_DESTINATIONS.flatMap((item) => {
+      const action = {
+        id: `nav-${item.to === "/" ? "shelf" : item.to.slice(1)}`,
+        label: `Go to ${item.label}`,
+        icon: item.icon,
+        run: go(item.to),
+        ...(item.adultOnly ? { adultOnly: true } : {}),
+      };
+      // Signing in a TV has its own address and no row anywhere else: the
+      // TV page links to it, or a QR code does (#1071). Behind KidsGate too.
+      return item.to === "/tv"
+        ? [action, { id: "nav-pair", label: "Sign in a TV", icon: MonitorSmartphone, run: go("/pair"), adultOnly: true }]
+        : [action];
+    }),
     { id: "nav-appearance", label: "Go to Appearance", icon: Palette, run: go("/settings?section=appearance"), adultOnly: true },
     { id: "nav-home-folders", label: "Go to Home folders", icon: FolderTree, run: go("/tv?section=home-folders"), adultOnly: true },
     { id: "nav-profile", label: "Go to your profile", icon: UserRound, run: go("/profile") },

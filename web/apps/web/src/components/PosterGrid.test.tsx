@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { posterGridSizes, type PosterGridDensity } from "./PosterGrid";
+import { act, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { PosterGrid, posterGridSizes, type PosterGridDensity } from "./PosterGrid";
 import { TMDB_SRCSET_WIDTHS } from "../poster-widths";
 
 /**
@@ -50,4 +51,43 @@ describe("poster grid sizes", () => {
       }
     }
   );
+});
+
+// #1092
+describe("PosterGrid's first-paint stagger", () => {
+  const grid = (container: HTMLElement) => container.querySelector(".grid")!;
+
+  it("cascades on the first paint only, then drops the class so later cards just appear", () => {
+    vi.useFakeTimers();
+    try {
+      const { container, rerender } = render(
+        <PosterGrid stagger>
+          <div>one</div>
+        </PosterGrid>
+      );
+      expect(grid(container)).toHaveClass("stagger-in");
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      rerender(
+        <PosterGrid stagger>
+          <div>one</div>
+          <div>two</div>
+        </PosterGrid>
+      );
+      expect(grid(container)).not.toHaveClass("stagger-in");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't cascade unless asked", () => {
+    const { container } = render(
+      <PosterGrid>
+        <div>one</div>
+      </PosterGrid>
+    );
+    expect(grid(container)).not.toHaveClass("stagger-in");
+  });
 });

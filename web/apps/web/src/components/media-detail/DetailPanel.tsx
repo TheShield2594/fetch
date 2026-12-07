@@ -173,6 +173,15 @@ export function DetailPanel({
     ...buildMetaLine(item),
     ...(hasRuntime ? [formatRuntime(item.runtime!)] : []),
   ];
+  /*
+   * A title opened from a feed that carries only its name (an in-progress row
+   * on the Shelf, say) has no year or genres until the bundle lands. A line of
+   * skeleton holds the fact row's place meanwhile, rather than the title
+   * sitting on nothing and the row arriving under it a beat later (#1106).
+   * Gone as soon as the bundle answers or fails.
+   */
+  const factsPending = detailLoading && !item.year && (item.genres ?? []).length === 0;
+  const overviewPending = detailLoading && !item.description;
   // Key art if the record carries it, the poster cropped to the frame if not.
   // See the hero's own note.
   const heroArt = item.background ?? item.poster ?? null;
@@ -587,7 +596,9 @@ export function DetailPanel({
 
               {/* One line of facts, and the certification as a badge at the end
                   of it — see `buildMetaLine` for why that one leaves the run. */}
-              {(factLine.length > 0 || item.certification || hasRating || item.status) && (
+              {factsPending ? (
+                <div aria-hidden="true" data-testid="detail-facts-skeleton" className="skeleton mt-2 h-4 w-44 rounded lg:mt-3 lg:h-5" />
+              ) : (factLine.length > 0 || item.certification || hasRating || item.status) && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote lg:mt-2.5 lg:text-callout" style={{ color: "var(--text-dim)" }}>
                   {factLine.map((part, index) => (
                     <span key={part} className="flex items-center gap-2">
@@ -727,12 +738,22 @@ export function DetailPanel({
               there is a backdrop; with none, there is no edge to sit on and
               hanging it low left a hole above it, so it starts at the top. */}
           <div className={`order-3 space-y-6 empty:hidden lg:col-start-3 lg:row-start-1 ${heroArt ? "lg:self-end" : "lg:self-start"}`}>
-            {item.description && (
+            {item.description ? (
               <div>
                 <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Overview</h3>
                 <p className="text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>{item.description}</p>
               </div>
-            )}
+            ) : overviewPending ? (
+              // The overview's place while the bundle that carries it is out.
+              <div aria-hidden="true" data-testid="detail-overview-skeleton">
+                <div className="skeleton mb-3 h-3 w-20 rounded" />
+                <div className="space-y-2">
+                  <div className="skeleton h-3.5 w-full rounded" />
+                  <div className="skeleton h-3.5 w-full rounded" />
+                  <div className="skeleton h-3.5 w-2/3 rounded" />
+                </div>
+              </div>
+            ) : null}
 
             {/* External ratings: the profile's MDBList ratings when it has them
                 on, else the scores that came with the title. The TMDB link is
@@ -774,6 +795,7 @@ export function DetailPanel({
               <div className="order-2 empty:hidden">
                 <SeasonsSection
                   imdbId={item.imdbId}
+                  showName={item.name}
                   seasons={seasons}
                   loading={sectionsLoading}
                   onError={(msg) => onShowToast(msg, "error")}

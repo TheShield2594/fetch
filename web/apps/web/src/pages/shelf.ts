@@ -83,6 +83,29 @@ export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string => {
 };
 
 /**
+ * A title from a feed, with what the library row for the same title already
+ * knows filled in where the feed left it empty.
+ *
+ * The series-progress and playback feeds carry a name, a poster and little
+ * else, so a show opened from Up next drew its panel with no year, genres or
+ * overview until the detail bundle landed (#1106). The library has them, from
+ * the list row's metadata. Only empty fields are filled: the feed's own values
+ * (its backdrop, say) stay.
+ */
+export function withLibraryFacts(item: SearchResult, known: SearchResult | undefined): SearchResult {
+  if (!known || known === item) return item;
+  return {
+    ...item,
+    year: item.year ?? known.year,
+    genres: item.genres.length > 0 ? item.genres : known.genres,
+    description: item.description ?? known.description,
+    rating: item.rating ?? known.rating,
+    poster: item.poster ?? known.poster,
+    background: item.background ?? known.background,
+  };
+}
+
+/**
  * An ISO timestamp as epoch ms, or null when it is missing or unparseable.
  *
  * Null rather than `NaN`, because `NaN` compares false against everything and

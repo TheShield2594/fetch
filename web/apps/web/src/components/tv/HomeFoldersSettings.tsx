@@ -1,7 +1,7 @@
 import { userMessage } from "../../utils/userMessage";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, Eye, FolderPlus, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { AlertCircle, ChevronRight, Eye, FolderPlus, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
 import {
   api,
   type CatalogList,
@@ -96,6 +96,85 @@ function Field({ label, children, className = "" }: { label: string; children: R
       <span className={labelClass} style={labelStyle}>{label}</span>
       {children}
     </label>
+  );
+}
+
+const isHttpUrl = (value: string) => /^https?:\/\/\S+$/i.test(value);
+
+/**
+ * One artwork address. What is typed stays in the field, but only an empty
+ * field (saved as `null`, which clears a value set on the TV) or an http(s)
+ * address reaches the document; anything else shows an error and leaves the
+ * saved value as it was. Images get a thumbnail once the address loads.
+ */
+function ArtworkUrlField({
+  label,
+  value,
+  onChange,
+  preview = true,
+}: {
+  label: string;
+  value: string | null | undefined;
+  onChange: (value: string | null) => void;
+  preview?: boolean;
+}) {
+  const saved = value ?? "";
+  const [text, setText] = useState(saved);
+  // Follow a change made elsewhere (Undo, Discard, a merge) without undoing the typing that made it.
+  const [seen, setSeen] = useState(saved);
+  if (saved !== seen) {
+    setSeen(saved);
+    setText(saved);
+  }
+  const [failed, setFailed] = useState<string | null>(null);
+  const errorId = useId();
+  const trimmed = text.trim();
+  const invalid = trimmed !== "" && !isHttpUrl(trimmed);
+  const showPreview = preview && saved !== "" && isHttpUrl(saved) && failed !== saved;
+
+  return (
+    <div className="min-w-0">
+      <label className="block">
+        <span className={labelClass} style={labelStyle}>{label}</span>
+        <span className="flex items-center gap-2">
+          <input
+            type="url"
+            inputMode="url"
+            value={text}
+            onChange={(e) => {
+              const next = e.target.value;
+              const nextTrimmed = next.trim();
+              setText(next);
+              if (nextTrimmed !== "" && !isHttpUrl(nextTrimmed)) return;
+              const out = nextTrimmed || null;
+              setSeen(out ?? "");
+              onChange(out);
+            }}
+            placeholder="https://…"
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? errorId : undefined}
+            className={inputClass}
+            style={inputStyle}
+          />
+          {showPreview && (
+            // onError is a load event, not a user interaction.
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+            <img
+              src={saved}
+              alt=""
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={() => setFailed(saved)}
+              className="h-9 w-14 flex-none rounded-md object-cover"
+              style={{ background: "var(--surface-strong)" }}
+            />
+          )}
+        </span>
+      </label>
+      {invalid && (
+        <p id={errorId} className="mt-1 text-xs text-danger">Use an address starting with http:// or https://.</p>
+      )}
+    </div>
   );
 }
 
@@ -665,6 +744,45 @@ function FolderEditor({
         </button>
       </div>
 
+      <details className="group mt-3">
+        <summary
+          className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden"
+          style={{ color: "var(--text-dim)" }}
+        >
+          <ChevronRight aria-hidden="true" size={14} className="transition-transform duration-fast group-open:rotate-90" />
+          Artwork
+        </summary>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          <ArtworkUrlField label="Cover image" value={folder.coverImageUrl} onChange={(coverImageUrl) => onChange({ ...folder, coverImageUrl })} />
+          <div className="space-y-1.5">
+            <ArtworkUrlField label="Focus GIF" value={folder.focusGifUrl} onChange={(focusGifUrl) => onChange({ ...folder, focusGifUrl })} />
+            <label className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch-control"
+                checked={folder.focusGifEnabled ?? true}
+                onChange={(e) => onChange({ ...folder, focusGifEnabled: e.target.checked })}
+              />
+              Play the GIF on focus
+            </label>
+          </div>
+          <ArtworkUrlField label="Hero backdrop" value={folder.heroBackdropUrl} onChange={(heroBackdropUrl) => onChange({ ...folder, heroBackdropUrl })} />
+          <ArtworkUrlField label="Hero video" value={folder.heroVideoUrl} preview={false} onChange={(heroVideoUrl) => onChange({ ...folder, heroVideoUrl })} />
+          <ArtworkUrlField label="Title logo" value={folder.titleLogoUrl} onChange={(titleLogoUrl) => onChange({ ...folder, titleLogoUrl })} />
+          <label className="flex items-center gap-2 self-end text-sm sm:pb-2" style={{ color: "var(--text)" }}>
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch-control"
+              checked={folder.hideTitle ?? false}
+              onChange={(e) => onChange({ ...folder, hideTitle: e.target.checked })}
+            />
+            Hide title
+          </label>
+        </div>
+      </details>
+
       <ul className="mt-3 space-y-1.5" aria-label={`Sources in ${label}`}>
         {sources.length === 0 && (
           <li className="text-xs" style={{ color: "var(--text-mute)" }}>No sources yet — this folder will be empty on the TV.</li>
@@ -809,6 +927,13 @@ function FolderRowEditor({
           />
           Show an &ldquo;All&rdquo; tab
         </label>
+      </div>
+      <div className="max-w-xl">
+        <ArtworkUrlField
+          label="Backdrop image URL"
+          value={collection.backdropImageUrl}
+          onChange={(backdropImageUrl) => onChange({ ...collection, backdropImageUrl })}
+        />
       </div>
 
       <ol className="space-y-3" aria-label="Folders">

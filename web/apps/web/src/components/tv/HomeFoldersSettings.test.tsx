@@ -256,4 +256,108 @@ describe("HomeFoldersSettings", () => {
     expect(screen.queryByLabelText("Addon manifest URL")).not.toBeInTheDocument();
     fetchMock.mockRestore();
   });
+
+  describe("artwork", () => {
+    const WITH_ART: Collection = {
+      ...FROM_TV,
+      backdropImageUrl: "https://img.example/row.jpg",
+      folders: [
+        {
+          ...FROM_TV.folders[0]!,
+          coverImageUrl: "https://img.example/cover.jpg",
+          focusGifUrl: "https://img.example/focus.gif",
+          focusGifEnabled: false,
+          heroBackdropUrl: "https://img.example/hero.jpg",
+          heroVideoUrl: "https://img.example/hero.mp4",
+          titleLogoUrl: "https://img.example/logo.png",
+          hideTitle: true,
+        },
+      ],
+    };
+    const loadWithArt = () =>
+      getCollections.mockResolvedValue({ collections: [WITH_ART], updatedAt: "2026-10-26T10:00:00.000Z", version: 3 });
+
+    const saveAndRead = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(saveCollections).toHaveBeenCalled());
+      return saveCollections.mock.calls[0]![0];
+    };
+
+    it("saves typed artwork addresses into the folder and the folder row", async () => {
+      const user = userEvent.setup();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      await user.type(screen.getByLabelText("Cover image"), "https://img.example/cover.jpg");
+      await user.type(screen.getByLabelText("Focus GIF"), "https://img.example/focus.gif");
+      await user.click(screen.getByRole("switch", { name: "Play the GIF on focus" }));
+      await user.type(screen.getByLabelText("Hero backdrop"), "https://img.example/hero.jpg");
+      await user.type(screen.getByLabelText("Hero video"), "https://img.example/hero.mp4");
+      await user.type(screen.getByLabelText("Title logo"), "https://img.example/logo.png");
+      await user.click(screen.getByRole("switch", { name: "Hide title" }));
+      await user.type(screen.getByLabelText("Backdrop image URL"), "https://img.example/row.jpg");
+
+      const saved = await saveAndRead(user);
+      expect(saved[0]).toEqual(WITH_ART);
+    });
+
+    it("shows a thumbnail of an image address, and drops it when it fails to load", async () => {
+      loadWithArt();
+      await renderSection();
+
+      const cover = document.querySelector<HTMLImageElement>('img[src="https://img.example/cover.jpg"]');
+      expect(cover).not.toBeNull();
+      expect(document.querySelector('img[src="https://img.example/row.jpg"]')).not.toBeNull();
+      // A video gets no thumbnail.
+      expect(document.querySelector('img[src="https://img.example/hero.mp4"]')).toBeNull();
+      fireEvent.error(cover!);
+      expect(document.querySelector('img[src="https://img.example/cover.jpg"]')).toBeNull();
+    });
+
+    it("clears a value set on the TV by saving null", async () => {
+      const user = userEvent.setup();
+      loadWithArt();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      await user.clear(screen.getByLabelText("Cover image"));
+      await user.clear(screen.getByLabelText("Backdrop image URL"));
+
+      const saved = await saveAndRead(user);
+      expect(saved[0]).toEqual({ ...WITH_ART, backdropImageUrl: null, folders: [{ ...WITH_ART.folders[0], coverImageUrl: null }] });
+    });
+
+    it("shows an error for an address that isn't http(s) and doesn't save it", async () => {
+      const user = userEvent.setup();
+      loadWithArt();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      const field = screen.getByLabelText("Title logo");
+      fireEvent.change(field, { target: { value: "ftp://img.example/other.png" } });
+      expect(field).toHaveValue("ftp://img.example/other.png");
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(field).toHaveAccessibleDescription("Use an address starting with http:// or https://.");
+      await user.type(screen.getByLabelText("Folder title"), "!");
+
+      // The TV's logo stays; the edit made alongside it saves.
+      const saved = await saveAndRead(user);
+      expect(saved[0]!.folders[0]).toEqual({ ...WITH_ART.folders[0], title: "Picks!" });
+    });
+
+    it("carries the TV's artwork through an unrelated edit untouched", async () => {
+      const user = userEvent.setup();
+      loadWithArt();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      expect(screen.getByLabelText("Cover image")).toHaveValue("https://img.example/cover.jpg");
+      expect(screen.getByRole("switch", { name: "Play the GIF on focus" })).not.toBeChecked();
+      expect(screen.getByRole("switch", { name: "Hide title" })).toBeChecked();
+      await user.type(screen.getByLabelText("Folder title"), "!");
+
+      const saved = await saveAndRead(user);
+      expect(saved[0]).toEqual({ ...WITH_ART, folders: [{ ...WITH_ART.folders[0], title: "Picks!" }] });
+    });
+  });
 });

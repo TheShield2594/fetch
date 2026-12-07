@@ -510,10 +510,17 @@ export type CollectionFolder = {
   id: string;
   title: string;
   coverImageUrl?: string | null | undefined;
+  /** Plays on the folder's tile while it has focus on the TV. */
+  focusGifUrl?: string | null | undefined;
+  /** The TV treats a missing value as `true`. */
+  focusGifEnabled?: boolean | undefined;
   coverEmoji?: string | null | undefined;
   tileShape?: "POSTER" | "LANDSCAPE" | "SQUARE" | undefined;
   hideTitle?: boolean | undefined;
   sources?: CollectionSource[] | undefined;
+  heroBackdropUrl?: string | null | undefined;
+  heroVideoUrl?: string | null | undefined;
+  titleLogoUrl?: string | null | undefined;
   [key: string]: unknown;
 };
 

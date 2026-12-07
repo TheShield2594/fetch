@@ -1,7 +1,8 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
+import { useCommandPalette } from "../hooks/useCommandPalette";
 import type { SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { ProfileContext } from "../hooks/useProfile";
@@ -503,5 +504,89 @@ describe("CommandPalette", () => {
     rerender(palette(true));
 
     expect(await screen.findByLabelText("Search everything")).toHaveValue("");
+  });
+
+  // #1075: open is a history entry, as the shell wires it.
+  describe("history", () => {
+    function Shell() {
+      const { open, setOpen } = useCommandPalette();
+      const navigate = useNavigate();
+      const location = useLocation();
+      return (
+        <>
+          <output data-testid="where">{location.pathname + location.search}</output>
+          <button type="button" onClick={() => setOpen(true)}>Open palette</button>
+          <button type="button" onClick={() => void navigate(-1)}>Browser back</button>
+          <CommandPalette open={open} onClose={() => setOpen(false)} />
+        </>
+      );
+    }
+    const renderShell = () =>
+      render(
+        <MemoryRouter initialEntries={["/", "/stats"]} initialIndex={1}>
+          <ToastProvider>
+            <TitlePanelProvider pageTitle="Stats" appName="Fetch">
+              <Shell />
+            </TitlePanelProvider>
+          </ToastProvider>
+        </MemoryRouter>
+      );
+    const where = () => screen.getByTestId("where").textContent;
+    const browserBack = () => userEvent.click(screen.getByRole("button", { name: "Browser back", hidden: true }));
+    const paletteGone = () =>
+      waitFor(() => expect(screen.queryByRole("dialog", { name: "Command palette" })).not.toBeInTheDocument());
+
+    it("closes on Back and stays on the page", async () => {
+      renderShell();
+      await userEvent.click(screen.getByRole("button", { name: "Open palette" }));
+      expect(screen.getByRole("dialog", { name: "Command palette" })).toBeInTheDocument();
+
+      await browserBack();
+
+      await paletteGone();
+      expect(where()).toBe("/stats");
+    });
+
+    it("leaves no entry behind when closed with Escape", async () => {
+      renderShell();
+      await userEvent.click(screen.getByRole("button", { name: "Open palette" }));
+      await waitFor(() => expect(screen.getByLabelText("Search everything")).toHaveFocus());
+      await userEvent.keyboard("{Escape}");
+      await paletteGone();
+
+      await browserBack();
+
+      expect(where()).toBe("/");
+    });
+
+    it("takes the palette's place with the page it goes to", async () => {
+      renderShell();
+      await userEvent.click(screen.getByRole("button", { name: "Open palette" }));
+      await userEvent.click(screen.getByRole("option", { name: "Go to Calendar" }));
+      await paletteGone();
+      expect(where()).toBe("/calendar");
+
+      await browserBack();
+
+      expect(where()).toBe("/stats");
+      expect(screen.queryByRole("dialog", { name: "Command palette" })).not.toBeInTheDocument();
+    });
+
+    it("walks back from a title to the palette, then off the palette", async () => {
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Solaris")] : []));
+      renderShell();
+      await userEvent.click(screen.getByRole("button", { name: "Open palette" }));
+      await userEvent.type(screen.getByLabelText("Search everything"), "sol");
+      await userEvent.click(await screen.findByRole("option", { name: /Solaris/ }));
+      expect(await screen.findByText("Detail panel: Solaris")).toBeInTheDocument();
+
+      await browserBack();
+      expect(screen.queryByText("Detail panel: Solaris")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Search everything")).toHaveValue("sol");
+
+      await browserBack();
+      await paletteGone();
+      expect(where()).toBe("/stats");
+    });
   });
 });

@@ -50,7 +50,23 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [activeIndex, setActiveIndex] = useState(0);
   const activeRowRef = useRef<HTMLButtonElement>(null);
   const viewportStyle = useVisualViewport(open);
-  const { exiting, requestClose, onExitAnimationEnd, reset } = useExitAnimation(onClose);
+  // On screen: `open`, and then for as long as the exit plays. `open` can drop
+  // without asking the palette — Back pops its history entry (#1075), and a
+  // destination replaces it — and the palette still animates out over that.
+  const [shown, setShown] = useState(open);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setShown(true);
+  }
+  const shownRef = useRef(shown);
+  useEffect(() => {
+    shownRef.current = shown;
+  });
+  const { exiting, requestClose, onExitAnimationEnd, reset } = useExitAnimation(() => {
+    setShown(false);
+    onClose();
+  });
 
   // A DetailPanel opened from a result is drawn over a scrim this palette
   // already faded in, and hands it back on close. Holding the scrim still
@@ -82,8 +98,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       reset();
       setScrimHandedBack(false);
       setTimeout(() => inputRef.current?.focus(), 10);
+    } else if (shownRef.current) {
+      requestClose();
     }
-  }, [open, reset]);
+  }, [open, reset, requestClose]);
 
   useEffect(() => {
     if (!query.trim()) {
@@ -154,9 +172,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }, [open]);
 
   const goToSearch = useCallback((q: string) => {
-    // Navigate immediately; the palette animates out over the new page.
+    // Navigate immediately; the palette animates out over the new page. The
+    // destination takes the palette's history entry, so Back from it returns
+    // to the page the palette was opened on.
     requestClose();
-    navigate(`/search?q=${encodeURIComponent(q)}`);
+    navigate(`/search?q=${encodeURIComponent(q)}`, { replace: true });
   }, [navigate, requestClose]);
 
   const openDetail = useCallback((r: SearchResult) => {
@@ -164,7 +184,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }, [openTitle]);
 
   const isKids = useIsKidsProfile();
-  const go = (to: string) => () => { requestClose(); navigate(to); };
+  const go = (to: string) => () => { requestClose(); navigate(to, { replace: true }); };
   // The destinations in the order the rail and the More sheet list them
   // (#1072), then the palette's own extras: places inside a page that have no
   // row of their own anywhere else.
@@ -212,7 +232,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               icon: Settings,
               run: () => {
                 requestClose();
-                navigate(settingsHref(section.id));
+                navigate(settingsHref(section.id), { replace: true });
               },
             };
           });
@@ -288,7 +308,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   // down and leaves its scrim to it. `open` stays true underneath, so closing
   // the panel — the button or Back — drops back to the palette with its query
   // and results intact rather than dismissing both layers.
-  if (!open || openedByPalette) return null;
+  if (!shown || openedByPalette) return null;
 
   return (
     <div

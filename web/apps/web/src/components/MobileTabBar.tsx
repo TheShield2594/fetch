@@ -9,6 +9,7 @@ import { useExitAnimation } from "../hooks/useExitAnimation";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { hasPendingFocus, useFocusTrap } from "../hooks/useFocusTrap";
 import { useScrollLock } from "../hooks/useScrollLock";
+import { useHistoryOverlay } from "../hooks/useHistoryOverlay";
 
 type NavItem = NavDestination;
 
@@ -63,13 +64,23 @@ const TAB_CLASSES =
  * to a question the colour had already answered.
  */
 export function MobileTabBar({ pathname }: { pathname: string }) {
-  const [moreOpen, setMoreOpen] = useState(false);
+  // Open is a history entry, so Back closes the sheet (#1075). Mounted from
+  // the moment it opens until its exit has played, which can outlast the entry.
+  const more = useHistoryOverlay("more");
+  const [moreMounted, setMoreMounted] = useState(more.isOpen);
+  const [wasOpen, setWasOpen] = useState(more.isOpen);
+  if (more.isOpen !== wasOpen) {
+    setWasOpen(more.isOpen);
+    if (more.isOpen) setMoreMounted(true);
+  }
   const navigate = useNavigate();
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const moreActive = MORE_NAV_ITEMS.some((item) => isItemActive(item, pathname));
 
   const closeMore = () => {
-    setMoreOpen(false);
+    setMoreMounted(false);
+    // Gone already if Back closed it, or a row replaced it with its page.
+    more.close();
     // Send focus back to the tab that opened the sheet rather than dropping it
     // at the top of the document — unless a row was followed: then the new
     // page takes it once the sheet is gone (#1061).
@@ -83,7 +94,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
 
   return (
     <>
-      {moreOpen && <MoreSheet pathname={pathname} onClose={closeMore} />}
+      {moreMounted && <MoreSheet open={more.isOpen} pathname={pathname} onClose={closeMore} />}
 
       {/* The fade. Purely paint — it takes no clicks, and it is a sibling of
           the bar rather than a shadow on it so it can be much taller than the
@@ -147,9 +158,9 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
           <button
             ref={moreButtonRef}
             type="button"
-            onClick={() => setMoreOpen(true)}
+            onClick={more.open}
             aria-haspopup="dialog"
-            aria-expanded={moreOpen}
+            aria-expanded={more.isOpen}
             className={`${TAB_CLASSES} ${moreActive ? "font-semibold" : "font-medium"}`}
             style={tabStyle(moreActive)}
           >
@@ -163,7 +174,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
   );
 }
 
-function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => void }) {
+function MoreSheet({ open, pathname, onClose }: { open: boolean; pathname: string; onClose: () => void }) {
   // No Settings row for a kids profile: see KidsGate.
   const isKids = useIsKidsProfile();
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
@@ -184,6 +195,11 @@ function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => voi
   useEffect(() => {
     firstLinkRef.current?.focus();
   }, []);
+
+  // Its history entry went (Back, or a row's page replacing it): play the exit.
+  useEffect(() => {
+    if (!open) requestClose();
+  }, [open, requestClose]);
 
   return (
     <div className="fixed inset-0 z-overlay sm:hidden" role="dialog" aria-modal="true" aria-label="More destinations">
@@ -225,6 +241,9 @@ function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => voi
                 <Link
                   ref={index === 0 ? firstLinkRef : undefined}
                   to={item.to}
+                  // In place of the sheet's history entry, so Back from the
+                  // page returns to where the sheet was opened, not to it.
+                  replace
                   // Navigation happens on the click; the sheet slides out over
                   // the destination page.
                   onClick={requestClose}

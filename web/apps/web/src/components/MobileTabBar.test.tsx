@@ -2,7 +2,7 @@ import { render, screen, waitFor, waitForElementToBeRemoved, within } from "@tes
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { useEffect, useRef } from "react";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { focusWhenUncovered } from "../hooks/useFocusTrap";
 import { MORE_NAV_ITEMS, MobileTabBar, PRIMARY_NAV_ITEMS } from "./MobileTabBar";
 import { first, present } from "../test/present";
@@ -195,6 +195,64 @@ describe("MobileTabBar", () => {
     await userEvent.click(screen.getByRole("link", { name: "Settings" }));
 
     await dismissSheet();
+  });
+
+  // #1075: Back closes the sheet rather than leaving the page under it.
+  describe("history", () => {
+    function Harness() {
+      const { pathname, search } = useLocation();
+      const navigate = useNavigate();
+      return (
+        <>
+          <output data-testid="where">{pathname + search}</output>
+          <button type="button" onClick={() => void navigate(-1)}>Browser back</button>
+          <MobileTabBar pathname={pathname} />
+        </>
+      );
+    }
+    const renderWithHistory = () =>
+      render(
+        <MemoryRouter initialEntries={["/", "/lists"]} initialIndex={1}>
+          <Harness />
+        </MemoryRouter>
+      );
+    const where = () => screen.getByTestId("where").textContent;
+    const browserBack = () => userEvent.click(screen.getByRole("button", { name: "Browser back", hidden: true }));
+
+    it("closes on Back and stays on the page", async () => {
+      renderWithHistory();
+      await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      expect(screen.getByRole("dialog", { name: "More destinations" })).toBeInTheDocument();
+
+      await browserBack();
+
+      await dismissSheet();
+      expect(where()).toBe("/lists");
+    });
+
+    it("leaves no entry behind when closed with Escape", async () => {
+      renderWithHistory();
+      await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      await userEvent.keyboard("{Escape}");
+      await dismissSheet();
+
+      await browserBack();
+
+      expect(where()).toBe("/");
+    });
+
+    it("takes the sheet's place with the page a row goes to, so Back skips the sheet", async () => {
+      renderWithHistory();
+      await userEvent.click(within(tabBar()).getByRole("button", { name: /more/i }));
+      await userEvent.click(screen.getByRole("link", { name: "Stats" }));
+      await dismissSheet();
+      expect(where()).toBe("/stats");
+
+      await browserBack();
+
+      expect(where()).toBe("/lists");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   // The sheet declared aria-modal="true" while trapping nothing, alone among the

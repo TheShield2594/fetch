@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef, useState } from "react";
 import { useLocation } from "react-router";
+import { useHistoryOverlay } from "../hooks/useHistoryOverlay";
 import { useProfile } from "../hooks/useProfile";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { KidsChip } from "./profile/ProfileBadges";
@@ -25,7 +26,17 @@ const ProfileMenuPanel = lazy(() => loadPanel().then((m) => ({ default: m.Profil
  */
 export function ProfileMenu({ variant, expanded = true }: { variant: "header" | "rail"; expanded?: boolean }) {
   const { profile } = useProfile();
-  const [open, setOpen] = useState(false);
+  // Open is a history entry, so Back closes the menu (#1075); one per variant,
+  // since the rail's and the header's are both mounted. Mounted from the moment
+  // it opens until its exit has played, which can outlast the entry.
+  const menu = useHistoryOverlay(`profile-menu-${variant}`);
+  const open = menu.isOpen;
+  const [mounted, setMounted] = useState(open);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setMounted(true);
+  }
   const triggerRef = useRef<HTMLButtonElement>(null);
   const name = profile?.name ?? "Profile";
   // The profile's own page has no row in the rail or the tab bar: this control
@@ -33,7 +44,9 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
   const current = useLocation().pathname === "/profile";
 
   const close = (refocus: boolean) => {
-    setOpen(false);
+    setMounted(false);
+    // Gone already if Back closed it, or a link replaced it with its page.
+    menu.close();
     if (refocus) triggerRef.current?.focus();
   };
 
@@ -47,7 +60,7 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
         aria-current={current ? "page" : undefined}
         aria-label={profile ? `Profile menu, ${profile.name}` : "Profile menu"}
         title={variant === "rail" && !expanded ? name : undefined}
-        onClick={() => setOpen((was) => !was)}
+        onClick={open ? menu.close : menu.open}
         onPointerEnter={() => void loadPanel()}
         onFocus={() => void loadPanel()}
         className={
@@ -85,9 +98,9 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
           </span>
         )}
       </button>
-      {open && (
+      {mounted && (
         <Suspense fallback={null}>
-          <ProfileMenuPanel variant={variant} triggerRef={triggerRef} onClose={close} />
+          <ProfileMenuPanel open={open} variant={variant} triggerRef={triggerRef} onClose={close} />
         </Suspense>
       )}
     </>

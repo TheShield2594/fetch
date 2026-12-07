@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, useLocation, useNavigationType } from "react-router";
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEntry } from "../api";
@@ -7,6 +7,7 @@ import { ToastProvider } from "../hooks/useToast";
 import { CalendarPage } from "./CalendarPage";
 import { agendaWindow } from "../utils/calendarDate";
 import { setWeekStartOverride } from "../utils/weekStart";
+import { TitlePanelProvider } from "../components/media-detail/titlePanel";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -397,6 +398,97 @@ describe("CalendarPage agenda", () => {
 
     expect(await screen.findByText("Nothing coming up")).toBeInTheDocument();
     expect(screen.getByText(/films and shows on your Watchlist/i)).toBeInTheDocument();
+  });
+});
+
+// #1075: the day list is in history, as `?day=`.
+describe("CalendarPage day list and Back", () => {
+  function BackButton() {
+    const navigate = useNavigate();
+    return <button type="button" onClick={() => void navigate(-1)}>Browser back</button>;
+  }
+  function PathProbe() {
+    const location = useLocation();
+    return <output data-testid="where">{location.pathname + location.search}</output>;
+  }
+  const where = () => screen.getByTestId("where").textContent;
+
+  /** Opened from the Shelf, so there is a page behind the calendar to go back to. */
+  const renderWithHistory = (url = "/calendar?view=month") =>
+    render(
+      <MemoryRouter initialEntries={["/", url]} initialIndex={1}>
+        <ToastProvider>
+          <TitlePanelProvider pageTitle="Calendar" appName="Fetch">
+            <CalendarPage />
+            <PathProbe />
+            <BackButton />
+          </TitlePanelProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+  it("puts the open day in the address, and Back closes it on the same page", async () => {
+    const user = userEvent.setup();
+    renderWithHistory();
+
+    await user.click(await screen.findByRole("button", { name: /5 episodes/i }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(where()).toBe(`/calendar?view=month&day=${MID_MONTH}`);
+
+    await user.click(screen.getByRole("button", { name: "Browser back", hidden: true }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(where()).toBe("/calendar?view=month");
+  });
+
+  it("leaves no entry behind when closed with its button", async () => {
+    const user = userEvent.setup();
+    renderWithHistory();
+
+    await user.click(await screen.findByRole("button", { name: /5 episodes/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /close dialog/i }));
+    await waitFor(() => expect(where()).toBe("/calendar?view=month"), { timeout: 1000 });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // One Back leaves the calendar, as it would have before the day was opened.
+    await user.click(screen.getByRole("button", { name: "Browser back" }));
+    expect(where()).toBe("/");
+  });
+
+  it("comes back to the day after a title opened from it closes", async () => {
+    const user = userEvent.setup();
+    renderWithHistory();
+
+    await user.click(await screen.findByRole("button", { name: /5 episodes/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /Andor/ }));
+
+    expect(where()).toContain(`day=${MID_MONTH}`);
+    expect(where()).toContain("title=series%3Att-andor");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Browser back" }));
+
+    expect(where()).toBe(`/calendar?view=month&day=${MID_MONTH}`);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("5 episodes");
+  });
+
+  it("opens the day a reloaded address names", async () => {
+    renderPage(`/calendar?view=month&day=${MID_MONTH}`);
+
+    expect(await screen.findByRole("dialog")).toHaveTextContent("5 episodes");
+  });
+
+  it("closes a reloaded day in place, there being nothing behind it", async () => {
+    const user = userEvent.setup();
+    renderPage(`/calendar?view=month&day=${MID_MONTH}`);
+
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /close dialog/i }));
+
+    await waitFor(() => expect(currentSearch()).toBe("?view=month"), { timeout: 1000 });
+    expect(screen.getByTestId("nav-type")).toHaveTextContent("REPLACE");
   });
 });
 

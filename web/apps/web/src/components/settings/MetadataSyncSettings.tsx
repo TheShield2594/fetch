@@ -46,7 +46,7 @@ export function MetadataSyncSettings() {
       {confirming ? (
         <ConfirmReview
           label="Refresh stalest metadata"
-          message={<>Re-fetch posters and details for a batch of the stalest titles in the library? It can take a few minutes and uses TMDB requests; run it again to refresh the next batch. Nothing you have logged changes.</>}
+          message={<>Re-fetch posters and details for a batch of the stalest titles in the library? It can take a few minutes and uses TMDB requests. Each run takes the titles refreshed longest ago. Nothing you have logged changes.</>}
           confirmLabel="Refresh now"
           tone="primary"
           icon={<RefreshCw size={14} />}

@@ -20,7 +20,18 @@ vi.mock("../../hooks/useAccount", () => ({
 
 const LOADED = { language: "en-US", region: "US", spoilerProtection: false };
 
+// Names come from Intl.DisplayNames in the runtime's own language; the
+// assertions below are in English, so pin it rather than depend on the
+// machine's locale.
+const NativeDisplayNames = Intl.DisplayNames;
+class EnglishDisplayNames extends NativeDisplayNames {
+  constructor(_locales: Intl.LocalesArgument, options: Intl.DisplayNamesOptions) {
+    super("en", options);
+  }
+}
+
 beforeEach(() => {
+  vi.spyOn(Intl, "DisplayNames", "get").mockReturnValue(EnglishDisplayNames);
   signedIn.isAdmin = true;
   getPreferences.mockReset().mockResolvedValue(LOADED);
   updatePreferences.mockReset().mockImplementation((body) => Promise.resolve({ ...LOADED, ...(body as object) }));

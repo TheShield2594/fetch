@@ -33,9 +33,11 @@ export function ProfileMenuPanel({
   // Sign out asks first, in place (#1214): one click used to end the session.
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const confirmingRef = useRef(false);
+  const signingOutRef = useRef(false);
   useEffect(() => {
     confirmingRef.current = confirmingSignOut;
-  }, [confirmingSignOut]);
+    signingOutRef.current = signingOut;
+  }, [confirmingSignOut, signingOut]);
   const signOutRowRef = useRef<HTMLButtonElement>(null);
   const cancelSignOutRef = useRef<HTMLButtonElement>(null);
   // Set when the confirm closes by Cancel or Esc, so focus goes back to the row.
@@ -58,7 +60,9 @@ export function ProfileMenuPanel({
   // Esc backs out of the sign-out question first, then closes the menu.
   useEscapeKey(() => {
     if (confirmingRef.current) {
-      cancelSignOut();
+      // A sign-out already sent can't be taken back: Esc leaves it showing
+      // busy, as its disabled Cancel does.
+      if (!signingOutRef.current) cancelSignOut();
       return;
     }
     onCloseRef.current(true);

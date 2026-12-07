@@ -36,7 +36,12 @@ import { PageFrame, PageHeader } from "../components/PageFrame";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
 import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { DiscoverFeature } from "../components/discover/DiscoverFeature";
-import { pickFeatureCandidates, useFrozenCandidates } from "../components/discover/featureCandidates";
+import {
+  type FeatureCandidate,
+  type PersonalPick,
+  pickFeatureCandidates,
+  useFrozenCandidates,
+} from "../components/discover/featureCandidates";
 import { DiscoverRail } from "../components/discover/DiscoverRail";
 import type { DiscoveryCardState, DiscoveryItem } from "../components/discover/DiscoveryCard";
 import { NowPlayingList } from "../components/discover/NowPlayingList";
@@ -342,6 +347,15 @@ export function DiscoverPage() {
     [openTitle, toSearchResult]
   );
 
+  // Where the lead's slide on show streams (#1084): flat-rate and free, each
+  // service once. Async, so a client without the call fails quietly into no
+  // chips rather than throwing in the hero's effect.
+  const featureProviders = useCallback(async (item: TrendingMeta, signal: AbortSignal) => {
+    const { providers } = await api.getWatchProviders(item.type === "series" ? "series" : "movie", item.id, signal);
+    const ids = new Set<number>();
+    return [...providers.flatrate, ...providers.free].filter((p) => !ids.has(p.id) && Boolean(ids.add(p.id)));
+  }, []);
+
   // What is playing — the check-in, a media server's session — opens the
   // title it belongs to (#1110): the show for an episode, else the film —
   // the same rule as the Shelf's `checkinTitleId`.
@@ -608,21 +622,50 @@ export function DiscoverPage() {
     () => interleave(trendingMovies.value, trendingSeries.value),
     [trendingMovies.value, trendingSeries.value]
   );
+  // What could lead the lead instead of trending (#1084), in the order it
+  // would: the "Because you watched" rail, then the AI picks, each with the
+  // line that says why. `pickFeatureCandidates` takes the first the viewer
+  // hasn't watched or saved.
+  const becauseValue = because.value;
+  const movieRecsValue = movieRecs.value;
+  const seriesRecsValue = seriesRecsSection.value;
+  const personalPicks = useMemo((): PersonalPick[] => {
+    const picks: PersonalPick[] = [];
+    const from = becauseValue.seed;
+    if (from && from.imdbId === seedId) {
+      for (const item of becauseValue.metas) picks.push({ item, reason: `Because you watched ${from.name}` });
+    }
+    if (aiActive) {
+      // The series rail's picks are shows whatever their feed says, as its
+      // cards treat them.
+      const shows = seriesRecsValue.map((m) => ({ ...m, type: "series" as const }));
+      for (const item of interleave(movieRecsValue, shows)) {
+        const reason = (item.type === "series" ? seriesReasons : movieReasons)[item.id]?.trim();
+        picks.push({ item, reason: reason || "Picked for you" });
+      }
+    }
+    return picks;
+  }, [becauseValue, seedId, aiActive, movieRecsValue, seriesRecsValue, movieReasons, seriesReasons]);
   // The lead: a few trending titles the viewer has neither watched nor saved,
-  // those with a backdrop to draw on first.
+  // those with a backdrop to draw on first — after a personal pick, if any.
   const liveFeatures = useMemo(
-    () => pickFeatureCandidates(trending, seen, new Set(watchlist.items.map((i) => i.id))),
-    [trending, seen, watchlist.items]
+    () => pickFeatureCandidates(trending, seen, new Set(watchlist.items.map((i) => i.id)), personalPicks),
+    [trending, seen, watchlist.items, personalPicks]
   );
   // Chosen once (#1083). Each source counts as answered once it has stopped
   // loading — whether it succeeded or failed — or has a cached answer to stand
   // on meanwhile: the watched titles, the watchlist and both trending rails,
-  // since any of them can still add a title to the lead or take one out.
+  // since any of them can still add a title to the lead or take one out, and
+  // "Because you watched" for the newest watch, which can put one first
+  // (#1084). The grace period still caps the wait for it. The AI picks are not
+  // waited for — a provider can take seconds — and count only if they are in
+  // by then: one landing later never swaps the title on show.
   const featureSourcesSettled =
     seenSettled &&
     (!watchlistSection.loading || watchlist.list !== null || watchlist.items.length > 0) &&
     (!trendingMovies.loading || trendingMovies.value.length > 0) &&
-    (!trendingSeries.loading || trendingSeries.value.length > 0);
+    (!trendingSeries.loading || trendingSeries.value.length > 0) &&
+    (!seedId || !because.loading || becauseValue.seed?.imdbId === seedId);
   const features = useFrozenCandidates(liveFeatures, {
     settled: featureSourcesSettled,
     // The chosen window is part of the question the lead answers from (#1299):
@@ -836,12 +879,13 @@ export function DiscoverPage() {
       ) : featurePending ? (
         <div className="skeleton min-h-[26rem] rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)]" aria-hidden="true" />
       ) : features && features.length > 0 ? (
-        <DiscoverFeature
+        <DiscoverFeature<FeatureCandidate>
           // A new list (another profile) starts again from its first title.
           key={features.map((f) => f.id).join(" ")}
           items={features}
-          reasonFor={(item) => `Trending ${trendingWords} · ${item.type === "series" ? "Show" : "Film"}`}
+          reasonFor={(item) => item.pickReason ?? `Trending ${trendingWords} · ${item.type === "series" ? "Show" : "Film"}`}
           onOpen={openMeta}
+          providersFor={featureProviders}
           watchlistFor={(item) => {
             const list = watchlist.list;
             if (!list) return null;

@@ -254,17 +254,19 @@ describe("Discover AI rails and what you've seen", () => {
 
   it("drops a pick marked watched from its card", async () => {
     const user = userEvent.setup();
+    const shows = ["Severance", "Dark", "Fargo"].map((name) => ({ ...meta(name), type: "series" as const }));
     getAiRecommendations.mockImplementation(async (kind) =>
-      kind === "movie" ? recs("Arrival") : { metas: [{ ...meta("Severance"), type: "series" }, { ...meta("Dark"), type: "series" }], reasons: {} }
+      kind === "movie" ? recs("Arrival") : { metas: shows, reasons: {} }
     );
     vi.mocked(api.markNextEpisodeWatched).mockResolvedValue({ season: 1, episode: 1 } as never);
     renderDiscover();
 
-    await card("Severance");
-    const actions = await screen.findByRole("group", { name: "Quick actions for Severance" });
-    await user.click(within(actions).getByRole("button", { name: "Mark the next episode of Severance watched" }));
+    // The first pick of either rail can lead the page instead (#1084); the
+    // second show never does.
+    const actions = await screen.findByRole("group", { name: "Quick actions for Dark" });
+    await user.click(within(actions).getByRole("button", { name: "Mark the next episode of Dark watched" }));
 
-    await waitFor(() => cardIsGone("Severance"));
-    expect(await card("Dark")).toBeInTheDocument();
+    await waitFor(() => cardIsGone("Dark"));
+    expect(await card("Fargo")).toBeInTheDocument();
   });
 });

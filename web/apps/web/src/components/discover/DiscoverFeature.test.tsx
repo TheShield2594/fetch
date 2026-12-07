@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TrendingMeta } from "../../api";
+import type { TrendingMeta, WatchProvider } from "../../api";
 import { DiscoverFeature, FEATURE_ROTATE_MS } from "./DiscoverFeature";
 
 /*
@@ -214,5 +214,78 @@ describe("DiscoverFeature press and hover", () => {
     expect(frame?.closest(".card-pressable")).toHaveClass("feature-slide");
     // The press rule keys on the hit button being a direct child of the slide.
     expect(frame?.closest(".card-pressable")?.querySelector(":scope > .card-hit")).not.toBeNull();
+  });
+});
+
+// #1084: a second action, the reason for the pick, and where it streams.
+describe("DiscoverFeature details, reasons and providers", () => {
+  const provider = (id: number, name: string): WatchProvider => ({ id, name, logo: null });
+  /** Lets the answers already given land (the timers are fake, so no findBy). */
+  const flush = () => act(async () => {});
+
+  it("opens the title on show from its Details button, with or without a watchlist", () => {
+    const onOpen = vi.fn();
+    renderFeature(ITEMS, onOpen);
+
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(onOpen).toHaveBeenCalledWith(ITEMS[0]);
+  });
+
+  it("says a personal pick's own reason above its title", () => {
+    render(
+      <DiscoverFeature
+        items={ITEMS}
+        reasonFor={(item) => (item.name === "Arrival" ? "Because you watched Dune" : "Trending this week")}
+        onOpen={vi.fn()}
+        watchlistFor={() => null}
+      />
+    );
+
+    expect(screen.getByRole("group", { name: "Arrival" })).toHaveTextContent("Because you watched Dune");
+  });
+
+  it("names where the slide on show streams, asking for that slide only", async () => {
+    const providersFor = vi.fn(async (item: TrendingMeta) =>
+      item.name === "Arrival"
+        ? [provider(1, "Netflix"), provider(2, "Max"), provider(3, "Hulu"), provider(4, "Mubi")]
+        : [provider(5, "Criterion")]
+    );
+    render(
+      <DiscoverFeature items={ITEMS} reasonFor={() => "Trending"} onOpen={vi.fn()} watchlistFor={() => null} providersFor={providersFor} />
+    );
+
+    await flush();
+    const services = screen.getByRole("list", { name: "Where to watch" });
+    expect(Array.from(services.querySelectorAll("li"), (li) => li.textContent)).toEqual(["Netflix", "Max", "Hulu"]);
+    expect(providersFor).toHaveBeenCalledTimes(1);
+    expect(providersFor.mock.calls[0]?.[0]).toBe(ITEMS[0]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show Stalker, 3 of 4" }));
+    await flush();
+    expect(screen.getByText("Criterion")).toBeInTheDocument();
+    expect(providersFor.mock.calls.map(([item]) => item.name)).toEqual(["Arrival", "Stalker"]);
+    // Only the slide on show names any.
+    expect(screen.getAllByRole("list", { name: "Where to watch" })).toHaveLength(1);
+
+    // Back to one already asked about: named at once, not asked again.
+    fireEvent.click(screen.getByRole("button", { name: "Show Arrival, 1 of 4" }));
+    expect(screen.getByText("Netflix")).toBeInTheDocument();
+    expect(providersFor).toHaveBeenCalledTimes(2);
+  });
+
+  it("cancels the question for a slide that is moved on from, and names nothing on a failure", async () => {
+    const signals: AbortSignal[] = [];
+    const providersFor = vi.fn((_item: TrendingMeta, signal: AbortSignal) => {
+      signals.push(signal);
+      return Promise.reject(new Error("TMDB down"));
+    });
+    render(
+      <DiscoverFeature items={ITEMS} reasonFor={() => "Trending"} onOpen={vi.fn()} watchlistFor={() => null} providersFor={providersFor} />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Show Solaris, 2 of 4" }));
+    expect(signals[0]?.aborted).toBe(true);
+    await flush();
+    expect(screen.queryByRole("list", { name: "Where to watch" })).toBeNull();
   });
 });

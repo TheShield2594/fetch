@@ -1,7 +1,7 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
-import type { TrendingMeta } from "../api";
+import type { TrendingMeta, WatchEvent } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { resetDataCacheForTests, writeCache } from "../utils/dataCache";
 import { FEATURE_GRACE_MS } from "../components/discover/featureCandidates";
@@ -31,6 +31,7 @@ vi.mock("../api", async (importOriginal) => {
       getLists: vi.fn(),
       getListItems: vi.fn(),
       getRecommendationsFor: vi.fn(async () => ({ metas: [] })),
+      getWatchProviders: vi.fn(async () => ({ providers: { link: null, flatrate: [], free: [], ads: [] } })),
       getAiConfig: vi.fn(),
       getAiRecommendations: vi.fn(),
       getCalendar: vi.fn(),
@@ -187,5 +188,47 @@ describe("Discover's lead", () => {
     await waitFor(() => expect(leadHeading()).toHaveTextContent("Dark"));
     expect(featureList()).toEqual(["Dark", "Fargo"]);
     expect(skeleton()).toBeNull();
+  });
+});
+
+// #1084: a "Because you watched" title leads, saying so, and the slide on
+// show says where it streams.
+describe("Discover's lead, personally", () => {
+  const DUNE = film("Dune");
+  const history = [
+    { id: "ev-1", imdbId: "tt-fargo", type: "series", name: "Fargo", watchedAt: "2026-11-01T00:00:00.000Z" },
+  ] as unknown as WatchEvent[];
+
+  it("leads with a Because you watched title and its reason, then trending", async () => {
+    vi.mocked(api.getWatchHistory).mockResolvedValue(history);
+    vi.mocked(api.getRecommendationsFor).mockResolvedValue({ metas: [ARRIVAL, DUNE] } as never);
+    vi.mocked(api.getWatchedTitles).mockResolvedValue({ movies: [], series: [] });
+    // Arrival is saved, so the first one the viewer hasn't met is Dune.
+    vi.mocked(api.getLists).mockResolvedValue({ lists: [{ id: "wl", name: "Watchlist", kind: "watchlist" }] } as never);
+    vi.mocked(api.getListItems).mockResolvedValue({
+      items: [{ listId: "wl", type: "movie", imdbId: ARRIVAL.id, addedAt: "2026-11-01T00:00:00.000Z", metadata: { name: "Arrival", poster: null, year: null, genres: [], rating: null } }],
+    } as never);
+    vi.mocked(api.getWatchProviders).mockResolvedValue({
+      providers: { link: null, flatrate: [{ id: 8, name: "Netflix", logo: null }], free: [{ id: 8, name: "Netflix", logo: null }, { id: 9, name: "Pluto", logo: null }], ads: [] },
+    });
+    renderDiscover();
+
+    // Fargo is the watch it is seeded from, so it is seen and not offered.
+    await waitFor(() => expect(featureList()).toEqual(["Dune", "Dark", "Solaris", "Stalker"]));
+    const slide = screen.getByRole("group", { name: "Dune" });
+    expect(slide).toHaveTextContent("Because you watched Fargo");
+    // Each service once, for the slide on show.
+    await waitFor(() =>
+      expect(within(slide).getByRole("list", { name: "Where to watch" })).toHaveTextContent("NetflixPluto")
+    );
+    expect(api.getWatchProviders).toHaveBeenCalledTimes(1);
+    expect(api.getWatchProviders).toHaveBeenCalledWith("movie", DUNE.id, expect.any(AbortSignal));
+  });
+
+  it("is the trending lead it always was without a personal pick", async () => {
+    renderDiscover();
+
+    await waitFor(() => expect(featureList()).toEqual(["Arrival", "Dark", "Solaris", "Fargo", "Stalker"]));
+    expect(screen.getByRole("group", { name: "Arrival" })).toHaveTextContent("Trending this week · Film");
   });
 });

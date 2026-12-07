@@ -774,6 +774,53 @@ describe("SetupWizard, an invite link", () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
+  // #1137: the username rule is the server's, and the wizard states it up
+  // front instead of sending a name off to be rejected.
+  it("states the username rule under the invite card's username field", async () => {
+    window.history.replaceState(null, "", "/invite/abc_DEF-123");
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    const username = await screen.findByLabelText("Username");
+    expect(screen.getByText("3–32 characters: letters, numbers, dots, dashes or underscores.")).toBeInTheDocument();
+    expect(username).toHaveAccessibleDescription("3–32 characters: letters, numbers, dots, dashes or underscores.");
+  });
+
+  it("refuses a name the server would reject, without calling register", async () => {
+    window.history.replaceState(null, "", "/invite/abc_DEF-123");
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    await user.type(await screen.findByLabelText("Username"), "Alex Smith");
+    await user.type(screen.getByLabelText("Password"), "a-good-password");
+    await user.type(screen.getByLabelText("Confirm password"), "a-good-password");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    // The rule is the error: it shows once as help and once in the danger colour,
+    // and the input says it is invalid and points at the error.
+    expect(screen.getAllByText("3–32 characters: letters, numbers, dots, dashes or underscores.")).toHaveLength(2);
+    const username = screen.getByLabelText("Username");
+    expect(username).toHaveAttribute("aria-invalid", "true");
+    const errorId = (username.getAttribute("aria-describedby") ?? "").split(" ").pop();
+    const error = errorId ? document.getElementById(errorId) : null;
+    expect(error).toHaveTextContent("3–32 characters: letters, numbers, dots, dashes or underscores.");
+    expect(error?.className).toContain("text-danger");
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it("accepts a mixed-case name with a dot, and sends it to the server as typed", async () => {
+    window.history.replaceState(null, "", "/invite/abc_DEF-123");
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    await user.type(await screen.findByLabelText("Username"), "Alex.Smith");
+    await user.type(screen.getByLabelText("Password"), "a-good-password");
+    await user.type(screen.getByLabelText("Confirm password"), "a-good-password");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    // The server lower-cases it; the form doesn't decide that on its behalf.
+    await waitFor(() => expect(register).toHaveBeenCalledWith("abc_DEF-123", "Alex.Smith", "a-good-password"));
+  });
+
   // #1140: a dead link is said before a username and two passwords are typed.
   it.each([
     ["expired", /has expired/i],

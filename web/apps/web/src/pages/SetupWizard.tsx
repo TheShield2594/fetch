@@ -30,6 +30,7 @@ import {
 import { ssoApi, ssoErrorMessage, type SsoOutcome, takeSsoOutcome } from "../api/sso";
 import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
 import { clearSetupProgress, readSetupProgress, writeSetupProgress } from "../utils/setupProgress";
+import { USERNAME_PATTERN, USERNAME_RULE } from "../utils/username";
 
 /** The README's quick start, where the `.env` file and its `API_TOKEN` line are walked through. */
 const SETUP_GUIDE_URL = "https://github.com/TheShield2594/fetch/blob/main/web/README.md#docker-compose-install-recommended";
@@ -148,6 +149,7 @@ function TextField({
   onChange,
   error,
   inputRef,
+  hint,
   ...rest
 }: {
   label: string;
@@ -155,9 +157,13 @@ function TextField({
   onChange: (value: string) => void;
   error?: string | undefined;
   inputRef?: React.Ref<HTMLInputElement>;
+  /** Small muted help under the field, such as what it must contain; read as part of its description. */
+  hint?: React.ReactNode;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
   const id = useId();
   const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
   return (
     <div>
       <label htmlFor={id} className={LABEL_CLASS} style={{ color: "var(--text)" }}>
@@ -170,9 +176,14 @@ function TextField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy}
         className={`mt-1.5 ${INPUT_CLASS}`}
       />
+      {hint && (
+        <p id={hintId} className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+          {hint}
+        </p>
+      )}
       <FieldError id={errorId} message={error} />
     </div>
   );
@@ -353,6 +364,8 @@ function AccountStep({
     const errors: Partial<Record<AccountField, string>> = {};
     if (mode === "bootstrap" && !apiToken.trim()) errors.apiToken = "Enter the API token your server was configured with.";
     if (!username.trim()) errors.username = "Enter a username.";
+    // The server normalizes to lower case before it checks, so test what it will see.
+    else if (creating && !USERNAME_PATTERN.test(username.trim().toLowerCase())) errors.username = USERNAME_RULE;
     if (!password) errors.password = "Enter a password.";
     else if (creating) {
       const problem = newPasswordProblem(password);
@@ -476,9 +489,12 @@ function AccountStep({
         autoComplete="username"
         autoCapitalize="none"
         spellCheck={false}
+        // The server stores names in lower case and caps them at 32 characters.
+        maxLength={creating ? 32 : undefined}
         error={fieldErrors.username}
         inputRef={usernameRef}
         required
+        hint={creating ? USERNAME_RULE : undefined}
       />
       <PasswordField
         label="Password"

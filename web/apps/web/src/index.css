@@ -1966,6 +1966,8 @@ body {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    /* The rail's labels wait a beat before fading in (#1094); instant means no wait either. */
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 

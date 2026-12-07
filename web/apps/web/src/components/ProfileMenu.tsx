@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { useProfile } from "../hooks/useProfile";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { KidsChip } from "./profile/ProfileBadges";
+import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
 
 const loadPanel = () => import("./ProfileMenuPanel");
 // Off the cold start: fetched as the pointer or focus reaches the button, so
@@ -63,7 +64,7 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
           />
         )}
         {variant === "rail" && (
-          <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+          <span className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
             <span className="truncate">{name}</span>
             {profile?.parental?.isKidsProfile && <KidsChip />}
           </span>

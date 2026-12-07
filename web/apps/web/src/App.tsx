@@ -204,6 +204,12 @@ export function App() {
   // The rail bleeds under the left notch and insets its own contents (see
   // Sidebar.tsx), so the space the shell reserves for it has to grow by the
   // same inset or the header and the page slide back under the housing.
+  //
+  // The header and the page ease that padding on the rail's own duration and
+  // curve (`ease-settle`), so on pin and unpin the rail's edge and the page's
+  // move together (#1094). Padding rather than a transform on the page: a
+  // transform would make <main> the containing block for every `fixed` and
+  // `sticky` thing inside it (the Search bar, the Shelf's filter bar).
   const sidebarPad = sidebarPinned
     ? "sm:pl-[calc(15rem_+_env(safe-area-inset-left))]"
     : "sm:pl-[calc(4rem_+_env(safe-area-inset-left))]";
@@ -587,7 +593,7 @@ function AppShell({
        * nothing while the bar is transparent.
        */}
       <header
-        className={`app-header fixed top-0 left-0 right-0 z-30 backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ${sidebarPad}`}
+        className={`app-header fixed top-0 left-0 right-0 z-30 backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ease-settle ${sidebarPad}`}
         // The glass theme tints the bar from a rule in index.css keyed to
         // this attribute rather than joining the inline style: its tint has
         // to win over the transparent-at-rest value below, which an inline
@@ -675,7 +681,7 @@ function AppShell({
         // The offset used to replace the gutter outright, so from `sm` up the
         // page sat flush against the rail and 24px left of the header's search
         // box, and above ~1640px the two centred differently (#1054).
-        className={`safe-pl pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[var(--header-h)] focus:outline-none [--gutter-l:1.25rem] sm:pb-10 sm:pt-[calc(var(--header-h)_+_1rem)] transition-[padding] duration-base ${sidebarPad}`}
+        className={`safe-pl pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[var(--header-h)] focus:outline-none [--gutter-l:1.25rem] sm:pb-10 sm:pt-[calc(var(--header-h)_+_1rem)] transition-[padding] duration-base ease-settle ${sidebarPad}`}
       >
         <div className="safe-pr mx-auto max-w-[1400px] [--gutter-r:1.25rem] sm:pl-6 sm:[--gutter-r:1.5rem]">
           <OfflineBanner />

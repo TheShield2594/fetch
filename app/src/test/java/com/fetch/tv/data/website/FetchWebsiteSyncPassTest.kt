@@ -106,10 +106,32 @@ class FetchWebsiteSyncPassTest {
     }
 
     @Test
-    fun `the report names the profile the pass pulled, not one switched to after it`() = runBlocking {
+    fun `with no profile switch, the report names the profile the pass pulled`() = runBlocking {
+        assertTrue(service().syncNow().isSuccess)
+
+        verifyReported(ok = true, error = null)
+        coVerify(exactly = 1) { client.reportSync(any(), "full", true, null, "website-1") }
+    }
+
+    @Test
+    fun `a switch before the settings pull sends no success report`() = runBlocking {
         val active = MutableStateFlow(1)
         every { profileManager.activeProfileId } returns active
-        // Switched to profile 2 once profile 1's settings are pulled; its own pull waits for this pass.
+        // Switched just before the settings pull, which then reads profile 2.
+        coEvery { homeCatalogSync.pullFromRemote() } coAnswers {
+            active.value = 2
+            Result.success(true)
+        }
+
+        assertTrue(service().syncNow().isSuccess)
+
+        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a switch during the settings pull sends no success report`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
         coEvery { settingsSync.pullCurrentProfileFromRemote() } coAnswers {
             active.value = 2
             Result.success(true)
@@ -117,8 +139,21 @@ class FetchWebsiteSyncPassTest {
 
         assertTrue(service().syncNow().isSuccess)
 
-        coVerify(exactly = 1) { client.reportSync(any(), "full", true, null, "website-1") }
-        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any(), "website-2") }
+        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a failed pass with a switch in it is still reported, naming no profile`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
+        coEvery { settingsSync.pullCurrentProfileFromRemote() } coAnswers {
+            active.value = 2
+            Result.failure(IllegalStateException("boom"))
+        }
+
+        assertTrue(service().syncNow().isFailure)
+
+        coVerify(exactly = 1) { client.reportSync(any(), "full", false, "boom", null) }
     }
 
     @Test

@@ -40,6 +40,7 @@ import { AutoPlayPatternEditor } from "./AutoPlayPatternEditor";
 import { AutoPlayAddonsPicker } from "./AutoPlayAddonsPicker";
 import { SubtitlePreview } from "./SubtitlePreview";
 import { AppearancePreview } from "./AppearancePreview";
+import { HomeLayoutPreview } from "./HomeLayoutPreview";
 import { compileAutoPlayPattern } from "@fetch/shared/auto-play-pattern";
 
 const AUTO_PLAY_PATTERN_KEY = "stream_auto_play_regex";
@@ -450,6 +451,16 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
             onChange={(e) => setShowAdvancedChoice(e.target.checked)}
           />
         </label>
+      )}
+
+      {/* At the top, by the Home and Posters fields it follows most. */}
+      {section === "layout" && (
+        <section className="space-y-3" aria-labelledby="tv-settings-layout-preview">
+          <h4 id="tv-settings-layout-preview" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+            Preview
+          </h4>
+          <HomeLayoutPreview document={document} profileId={profileId} />
+        </section>
       )}
 
       {groups.map(({ group, fields }) =>

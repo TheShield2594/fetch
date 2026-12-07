@@ -10,13 +10,14 @@ vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: PROFILE
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
-  return { ...actual, api: { getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getTvAddons: vi.fn() } };
+  return { ...actual, api: { getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getTvAddons: vi.fn(), getHomeLayout: vi.fn() } };
 });
 
 const { api, ApiError } = await import("../../api");
 const getTvSettings = vi.mocked(api.getTvSettings);
 const saveTvSettings = vi.mocked(api.saveTvSettings);
 const getTvAddons = vi.mocked(api.getTvAddons);
+const getHomeLayout = vi.mocked(api.getHomeLayout);
 
 const tvAddon = (id: string, name: string, enabled = true, position = 0) => ({
   id,
@@ -92,6 +93,7 @@ describe("TvSettingsForm", () => {
     getTvSettings.mockResolvedValue({ settings: STORED, version: 5, updatedAt: null });
     saveTvSettings.mockImplementation(async (_id, settings) => ({ settings, version: 6, updatedAt: null }));
     getTvAddons.mockResolvedValue({ addons: [], updatedAt: null });
+    getHomeLayout.mockResolvedValue({ rows: [], version: 0, updatedAt: null });
   });
 
   it("shows the stored values", async () => {
@@ -173,6 +175,36 @@ describe("TvSettingsForm", () => {
     expect(theme.selected_font).toEqual({ type: "string", value: "INTER" });
     expect(theme.amoled_mode).toEqual({ type: "boolean", value: true });
     expect(theme.amoled_surfaces_mode).toEqual({ type: "boolean", value: true });
+  });
+
+  it("previews Home on the Layout page as the fields change, with the profile's rows (#1289)", async () => {
+    getHomeLayout.mockResolvedValue({
+      rows: [
+        {
+          key: "addon:a:movie:top",
+          title: "Trending films",
+          defaultTitle: "Trending films",
+          hidden: false,
+          source: "addon",
+          addonName: "Addon",
+          type: "movie",
+          available: true,
+        },
+      ],
+      version: 1,
+      updatedAt: null,
+    });
+    await renderForm("layout");
+    expect(await screen.findByText("Trending films")).toBeInTheDocument();
+    expect(screen.getByTestId("home-preview-hero")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: /Show the hero/ }));
+    expect(screen.queryByTestId("home-preview-hero")).not.toBeInTheDocument();
+
+    const cardWidth = () => screen.getAllByTestId("home-preview-card").at(-1)!.style.width;
+    const before = cardWidth();
+    await userEvent.selectOptions(screen.getByLabelText("Card size"), "104");
+    expect(cardWidth()).not.toBe(before);
+    expect(saveTvSettings).not.toHaveBeenCalled();
   });
 
   it("previews the theme and AMOLED as they change, before saving (#1288)", async () => {

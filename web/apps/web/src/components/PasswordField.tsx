@@ -43,6 +43,7 @@ export function PasswordField({
   newPassword = false,
   autoFocus,
   required,
+  hint,
   maxLength = MAX_PASSWORD_LENGTH,
 }: {
   label: string;
@@ -55,6 +56,8 @@ export function PasswordField({
   autoFocus?: boolean;
   /** Exposes a required field to assistive technology. */
   required?: boolean;
+  /** Small muted help under the field, such as where a value comes from; read as part of its description. */
+  hint?: React.ReactNode;
   /** The password rule's length by default; null for a value that isn't a password, such as the API token. */
   maxLength?: number | null;
 }) {
@@ -62,8 +65,11 @@ export function PasswordField({
   const id = useId();
   const errorId = `${id}-error`;
   const ruleId = `${id}-rule`;
+  const hintId = `${id}-hint`;
   const ruleMet = value.length >= MIN_PASSWORD_LENGTH;
-  const describedBy = [newPassword ? ruleId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
+  const describedBy = [newPassword ? ruleId : null, hint ? hintId : null, error ? errorId : null]
+    .filter(Boolean)
+    .join(" ") || undefined;
   return (
     <div>
       <label htmlFor={id} className={FIELD_LABEL_CLASS} style={{ color: "var(--text)" }}>
@@ -103,6 +109,11 @@ export function PasswordField({
         >
           {ruleMet ? <Check size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
           At least {MIN_PASSWORD_LENGTH} characters
+        </p>
+      )}
+      {hint && (
+        <p id={hintId} className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+          {hint}
         </p>
       )}
       <FieldError id={errorId} message={error} />

@@ -31,6 +31,9 @@ import { ssoApi, ssoErrorMessage, type SsoOutcome, takeSsoOutcome } from "../api
 import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
 import { clearSetupProgress, readSetupProgress, writeSetupProgress } from "../utils/setupProgress";
 
+/** The README's quick start, where the `.env` file and its `API_TOKEN` line are walked through. */
+const SETUP_GUIDE_URL = "https://github.com/TheShield2594/fetch/blob/main/web/README.md#docker-compose-install-recommended";
+
 type Step = "account" | "profile" | "tmdb" | "history" | "tv" | "done";
 
 /**
@@ -450,7 +453,18 @@ function AccountStep({
           error={fieldErrors.apiToken}
           inputRef={apiTokenRef}
           maxLength={null}
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- the first-run admin's only unknown is the token, so focus it
+          autoFocus
           required
+          hint={
+            <>
+              It's <code className="font-mono">API_TOKEN</code> in the <code className="font-mono">.env</code> file
+              next to your <code className="font-mono">docker-compose.yml</code>.{" "}
+              <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">
+                Setup guide
+              </a>
+            </>
+          }
         />
       )}
       <TextField

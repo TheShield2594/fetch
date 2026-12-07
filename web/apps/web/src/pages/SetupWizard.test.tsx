@@ -157,6 +157,22 @@ describe("SetupWizard, first run", () => {
     expect(bootstrapAdmin).toHaveBeenCalledWith("secret-token", "Owner", "a-good-password");
   });
 
+  // #1136: the one thing a first-run admin doesn't have in hand is the token;
+  // the form says where it comes from instead of only naming the field.
+  it("focuses the token field first and says where the token comes from", async () => {
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    const token = await screen.findByLabelText("API token");
+    expect(token).toHaveFocus();
+    expect(screen.getByText(/API_TOKEN/)).toBeInTheDocument();
+    expect(token).toHaveAccessibleDescription(/API_TOKEN/);
+    expect(token).toHaveAccessibleDescription(/\.env file next to your docker-compose\.yml/);
+    expect(screen.getByRole("link", { name: "Setup guide" })).toHaveAttribute(
+      "href",
+      "https://github.com/TheShield2594/fetch/blob/main/web/README.md#docker-compose-install-recommended",
+    );
+  });
+
   it("labels the progress indicator with the step it is on", async () => {
     const user = userEvent.setup();
     render(<SetupWizard onComplete={vi.fn()} />);
@@ -545,6 +561,14 @@ describe("SetupWizard, an install that is already set up", () => {
 
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
     expect(login).toHaveBeenCalledWith("friend", "friend-password");
+  });
+
+  // #1136: only the first-run token takes the focus; signing in still starts at the username.
+  it("keeps the username first in focus on the sign-in card", async () => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false });
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    expect(await screen.findByLabelText("Username")).toHaveFocus();
   });
 
   it("counts down a sign-in lockout instead of saying \"try again in a moment\"", async () => {

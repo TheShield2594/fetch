@@ -13,6 +13,7 @@ import { recordWatchEvent } from "../lib/watch-event.js";
 import { removeWatchedFromWatchlist } from "../lib/watchlist-watched.js";
 import { removeTraktHistory } from "../lib/trakt-client.js";
 import { getProfileDocument } from "../lib/profile-document.js";
+import { dismissalHides, nextUpDismissalsFromTvSettings } from "../lib/next-up-dismissals.js";
 
 const DROPPED_KEY = droppedSeriesKey;
 
@@ -107,6 +108,8 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       getProfileDocument(profileId, "tv-settings").catch(() => null),
     ]);
     const fromFurthest = nextUpFromFurthestEpisode(tvSettings?.document ?? null);
+    // Shows removed from Up Next on the TV stay off it here too.
+    const dismissals = nextUpDismissalsFromTvSettings(tvSettings?.document ?? null);
 
     const metaByImdbId = new Map(metadata.map((m) => [m.imdbId, m]));
     const watchedBySeriesId = new Map<string, number>();
@@ -213,6 +216,18 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         );
         // Series is fully watched (no further season exists) — drop from Continue Watching.
         if (!next) return null;
+        const dismissal = dismissals.get(row.seriesImdbId);
+        if (
+          dismissal &&
+          dismissalHides(dismissal, {
+            seedSeason: anchor.season,
+            seedEpisode: anchor.episode,
+            season: next.season,
+            episode: next.episode,
+          })
+        ) {
+          return null;
+        }
         const seasonTotalEpisodes =
           seasons.find((s) => s.seasonNumber === anchor.season)?.episodeCount ?? null;
         return {

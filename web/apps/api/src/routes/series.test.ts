@@ -509,4 +509,31 @@ describe("GET /series/progress — next up from the furthest episode", () => {
 
     expect(nextEpisodeMock.computeNextEpisode).toHaveBeenCalledWith("tt-buffy", 95, 1, 2, []);
   });
+  it("leaves out a show removed from Up Next on the TV until history moves on", async () => {
+    prismaMock.profileDocument.findUnique.mockResolvedValue({
+      document: {
+        features: {
+          trakt_settings: {
+            dismissed_next_up_keys: {
+              type: "string_set",
+              value: [["tt-buffy", 3, 5, 3, 6, "1", 1, "Buffy"].join("\u001f")],
+            },
+          },
+        },
+      },
+      version: 1,
+      updatedAt: new Date(),
+    });
+
+    const app = await buildApp();
+    const hidden = await app.inject({ method: "GET", url: "/series/progress" });
+    expect(hidden.json().progress).toEqual([]);
+
+    nextEpisodeMock.computeNextEpisode.mockResolvedValue({ season: 3, episode: 7 });
+    prismaMock.watchEvent.groupBy.mockResolvedValue(
+      [{ season: 3, episode: 6 }].map((e) => ({ seriesImdbId: "tt-buffy", ...e, _count: { _all: 1 } }))
+    );
+    const back = await app.inject({ method: "GET", url: "/series/progress" });
+    expect(back.json().progress).toHaveLength(1);
+  });
 });

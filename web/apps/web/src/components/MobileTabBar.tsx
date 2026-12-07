@@ -1,19 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { crossfadeLinkClick } from "../utils/viewTransition";
-import {
-  BarChart3,
-  CalendarDays,
-  Compass,
-  History,
-  Library,
-  List,
-  MoreHorizontal,
-  Search,
-  Settings,
-  Tv,
-  type LucideIcon,
-} from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
+import { destinationsAt, NAV_DESTINATIONS, type NavDestination } from "./navDestinations";
 import { prefetchRoute } from "../utils/routePrefetch";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { useExitAnimation } from "../hooks/useExitAnimation";
@@ -21,7 +10,7 @@ import { useEscapeKey } from "../hooks/useEscapeKey";
 import { hasPendingFocus, useFocusTrap } from "../hooks/useFocusTrap";
 import { useScrollLock } from "../hooks/useScrollLock";
 
-type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean };
+type NavItem = NavDestination;
 
 // Five tabs is the platform convention, and the practical ceiling: with eight,
 // the bar's labels could not shrink below their own width, so at 320px it
@@ -32,24 +21,11 @@ type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean };
 // Search was a circle of its own beside the pill for a while, which left the
 // pill five tabs in a narrower space — at 375px "Discover" and "Calendar" ran
 // together — and gave its slot to Stats, a page most people open now and then.
-// Calendar, Stats, History, the TV and Settings are a tap further, in More.
-export const PRIMARY_NAV_ITEMS: NavItem[] = [
-  { to: "/", label: "Shelf", icon: Library, end: true },
-  { to: "/discover", label: "Discover", icon: Compass },
-  { to: "/search", label: "Search", icon: Search },
-  { to: "/lists", label: "Lists", icon: List },
-];
+// Calendar, History, Stats, the TV and Settings are a tap further, in More.
+export const PRIMARY_NAV_ITEMS: NavItem[] = destinationsAt(["/", "/discover", "/search", "/lists"]);
 
-export const MORE_NAV_ITEMS: NavItem[] = [
-  { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/stats", label: "Stats", icon: BarChart3 },
-  { to: "/history", label: "History", icon: History },
-  { to: "/tv", label: "TV", icon: Tv },
-  { to: "/settings", label: "Settings", icon: Settings },
-];
-
-/** Kept from a kids profile, as KidsGate keeps the routes. */
-const ADULT_ONLY = new Set(["/tv", "/settings"]);
+/** Everything else, in the order the rail and the palette list it (#1072). */
+export const MORE_NAV_ITEMS: NavItem[] = NAV_DESTINATIONS.filter((item) => !PRIMARY_NAV_ITEMS.includes(item));
 
 const isItemActive = (item: NavItem, pathname: string) =>
   (item.end ? pathname === item.to : pathname.startsWith(item.to)) ||
@@ -239,7 +215,7 @@ function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => voi
           style={{ background: "var(--border-strong)" }}
         />
         <ul>
-          {(isKids ? MORE_NAV_ITEMS.filter((item) => !ADULT_ONLY.has(item.to)) : MORE_NAV_ITEMS).map((item, index) => {
+          {(isKids ? MORE_NAV_ITEMS.filter((item) => !item.adultOnly) : MORE_NAV_ITEMS).map((item, index) => {
             const Icon = item.icon;
             const isActive = isItemActive(item, pathname);
             return (

@@ -6,6 +6,7 @@ import type { SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { CommandPalette } from "./CommandPalette";
 import { TitlePanelProvider } from "./media-detail/titlePanel";
+import { NAV_DESTINATIONS } from "./navDestinations";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -101,10 +102,18 @@ describe("CommandPalette", () => {
     renderPalette();
     await waitFor(() => expect(screen.getByLabelText("Search everything")).toHaveFocus());
 
-    // Shelf, Search, Discover — the third action down.
+    // Shelf, Discover, Search — the third action down.
     await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
 
-    await waitFor(() => expect(path()).toBe("/discover"));
+    await waitFor(() => expect(path()).toBe("/search"));
+  });
+
+  // #1072: one order for the rail, the More sheet and the palette.
+  it("lists the destinations first, in the rail's order", () => {
+    renderPalette();
+
+    const labels = screen.getAllByRole("option").map((option) => option.textContent);
+    expect(labels.slice(0, NAV_DESTINATIONS.length)).toEqual(NAV_DESTINATIONS.map((item) => `Go to ${item.label}`));
   });
 
   it("stops at the first row rather than wrapping past the top", async () => {

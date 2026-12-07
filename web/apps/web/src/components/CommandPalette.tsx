@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { BarChart3, CalendarDays, Compass, Film, FolderTree, History, Library, List, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
+import { Film, FolderTree, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
 import { api, type SearchResult } from "../api";
 import { Poster } from "./Poster";
 import { useOnTitleClose, useTitlePanel } from "./media-detail/titlePanel";
@@ -9,6 +9,7 @@ import { useExitAnimation } from "../hooks/useExitAnimation";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { MICRO_LABEL } from "./typography";
+import { NAV_DESTINATIONS } from "./navDestinations";
 import { CARD_SHORTCUTS } from "../utils/cardShortcuts";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { useAccount } from "../hooks/useAccount";
@@ -163,27 +164,25 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }, [openTitle]);
 
   const isKids = useIsKidsProfile();
-  const allActions: Action[] = [
-    { id: "nav-shelf", label: "Go to Shelf", icon: Library, run: () => { requestClose(); navigate("/"); } },
-    { id: "nav-search", label: "Go to Search", icon: Search, run: () => { requestClose(); navigate("/search"); } },
-    { id: "nav-discover", label: "Go to Discover", icon: Compass, run: () => { requestClose(); navigate("/discover"); } },
-    { id: "nav-calendar", label: "Go to Calendar", icon: CalendarDays, run: () => { requestClose(); navigate("/calendar"); } },
-    { id: "nav-stats", label: "Go to Stats", icon: BarChart3, run: () => { requestClose(); navigate("/stats"); } },
-    { id: "nav-settings", label: "Go to Settings", icon: Settings, run: () => { requestClose(); navigate("/settings"); } },
-    // The places you manage things rather than browse them. They sit in the
-    // rail's lower group, a scroll away on a short window and behind "More" on
-    // a phone, so the palette is the fastest way to reach one from anywhere.
-    { id: "nav-lists", label: "Go to Lists", icon: List, run: () => { requestClose(); navigate("/lists"); } },
-    { id: "nav-history", label: "Go to History", icon: History, run: () => { requestClose(); navigate("/history"); } },
-    { id: "nav-appearance", label: "Go to Appearance", icon: Palette, run: () => { requestClose(); navigate("/settings?section=appearance"); } },
-    { id: "nav-tv", label: "Go to TV", icon: Tv, run: () => { requestClose(); navigate("/tv"); } },
-    { id: "nav-home-folders", label: "Go to Home folders", icon: FolderTree, run: () => { requestClose(); navigate("/tv?section=home-folders"); } },
-    { id: "nav-profile", label: "Go to your profile", icon: UserRound, run: () => { requestClose(); navigate("/profile"); } },
-    { id: "nav-profiles", label: "Go to Profiles", icon: Users, run: () => { requestClose(); navigate("/settings?section=profile"); } },
+  const go = (to: string) => () => { requestClose(); navigate(to); };
+  // The destinations in the order the rail and the More sheet list them
+  // (#1072), then the palette's own extras: places inside a page that have no
+  // row of their own anywhere else.
+  const allActions: (Action & { adultOnly?: boolean })[] = [
+    ...NAV_DESTINATIONS.map((item) => ({
+      id: `nav-${item.to === "/" ? "shelf" : item.to.slice(1)}`,
+      label: `Go to ${item.label}`,
+      icon: item.icon,
+      run: go(item.to),
+      ...(item.adultOnly ? { adultOnly: true } : {}),
+    })),
+    { id: "nav-appearance", label: "Go to Appearance", icon: Palette, run: go("/settings?section=appearance"), adultOnly: true },
+    { id: "nav-home-folders", label: "Go to Home folders", icon: FolderTree, run: go("/tv?section=home-folders"), adultOnly: true },
+    { id: "nav-profile", label: "Go to your profile", icon: UserRound, run: go("/profile") },
+    { id: "nav-profiles", label: "Go to Profiles", icon: Users, run: go("/settings?section=profile"), adultOnly: true },
   ];
-  // A kids profile is kept out of Settings (see KidsGate), so none of the ways in.
-  const settingsActions = new Set(["nav-settings", "nav-appearance", "nav-tv", "nav-home-folders", "nav-profiles"]);
-  const actions = isKids ? allActions.filter((a) => !settingsActions.has(a.id)) : allActions;
+  // A kids profile is kept out of Settings and the TV (see KidsGate), so none of the ways in.
+  const actions = isKids ? allActions.filter((a) => !a.adultOnly) : allActions;
 
   /*
    * Settings, searched by what is in them (#1165): "two-factor", "trakt" or

@@ -279,20 +279,24 @@ function FeatureSlide({
       aria-labelledby={titleId}
       aria-hidden={isActive ? undefined : true}
       inert={!isActive}
-      className={`card-pressable relative col-start-1 row-start-1 flex flex-col justify-end ${
+      className={`feature-slide card-pressable relative col-start-1 row-start-1 flex flex-col justify-end ${
         isActive ? "transition-opacity duration-700 ease-in-out" : ""
       }`}
       style={{ opacity: state === "hidden" ? 0 : 1, zIndex: isActive ? 2 : state === "leaving" ? 1 : 0 }}
     >
+      {/* The art in a `.card-art`, which is what the press and hover rules
+          in index.css scale (#1085). */}
       {showArt && (
-        <Poster
-          src={art}
-          alt=""
-          variant={isBackdrop ? "backdrop" : "poster"}
-          eager={position === 0}
-          sizes={HERO_BACKDROP_SIZES}
-          className="absolute inset-0 h-full w-full"
-        />
+        <div className="card-art absolute inset-0 overflow-hidden">
+          <Poster
+            src={art}
+            alt=""
+            variant={isBackdrop ? "backdrop" : "poster"}
+            eager={position === 0}
+            sizes={HERO_BACKDROP_SIZES}
+            className="absolute inset-0 h-full w-full"
+          />
+        </div>
       )}
       <div aria-hidden="true" className="absolute inset-0" style={{ background: FEATURE_SCRIM }} />
       {/* The card's open target, under the caption. The caption is

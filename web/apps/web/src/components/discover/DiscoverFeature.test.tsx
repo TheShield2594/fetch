@@ -201,3 +201,18 @@ describe("DiscoverFeature on a phone", () => {
     expect(overview).toHaveClass("hidden", "sm:line-clamp-3");
   });
 });
+
+// #1085: the press and hover rules scale a card's `.card-art`, which the
+// slide's art used to lack, so pressing the hero did nothing.
+describe("DiscoverFeature press and hover", () => {
+  it("draws each slide's art inside a .card-art in a pressable slide", () => {
+    const { container } = renderFeature();
+
+    const art = container.querySelector("img.poster-image");
+    const frame = art?.closest(".card-art");
+    expect(frame).not.toBeNull();
+    expect(frame?.closest(".card-pressable")).toHaveClass("feature-slide");
+    // The press rule keys on the hit button being a direct child of the slide.
+    expect(frame?.closest(".card-pressable")?.querySelector(":scope > .card-hit")).not.toBeNull();
+  });
+});

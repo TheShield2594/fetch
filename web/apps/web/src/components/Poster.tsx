@@ -69,7 +69,7 @@ export function Poster({
   sizes?: string | undefined;
   /**
    * `backdrop` for landscape art in a wide slot — a hero, a resume card. It
-   * offers the backdrop ladder (up to w1280) rather than the poster one, keeps
+   * offers the backdrop ladder (up to `original`) rather than the poster one, keeps
    * the top of the frame when a wide crop has to lose some (faces are rarely
    * in the bottom third of a still), and fails to the tint alone: the slot's
    * caption is already over it, so the fallback must not spell the title too.

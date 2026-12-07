@@ -37,14 +37,15 @@ const SCREENSHOTS = [
 
 const screenshots = SCREENSHOTS.filter((shot) => existsSync(join(publicDir, shot.src)));
 
-// Long-press targets on the installed icon. The Shelf is deliberately not among
-// them: it is start_url, so it would be a shortcut to the page the icon already
-// opens.
+// Long-press targets on the installed icon, each with its own icon. The Shelf
+// is deliberately not among them: it is start_url, so it would be a shortcut to
+// the page the icon already opens.
 const navShortcuts = () =>
   PWA_SHORTCUTS.map((item) => ({
     name: item.label,
     short_name: item.label,
     url: item.url,
+    icons: [{ src: item.icon, sizes: "96x96", type: "image/png" }],
   }));
 
 // Extra hostnames (beyond IPs/localhost, which Vite always allows) that may
@@ -118,7 +119,9 @@ export default defineConfig({
         "favicon.ico",
         "icons/icon-192.png",
         "icons/icon-512.png",
-        "icons/icon-512-full.png"
+        "icons/icon-512-full.png",
+        "icons/icon-monochrome.png",
+        ...PWA_SHORTCUTS.map((item) => item.icon.replace(/^\//, ""))
       ],
       manifest: {
         // Chrome warns without this, and the warning matters: app identity
@@ -170,6 +173,15 @@ export default defineConfig({
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable"
+          },
+          // A themed or monochrome launcher keeps only the alpha channel and
+          // paints it its own colour, so this is the dog alone as a white
+          // silhouette on transparent, padded like the maskable icon (#1079).
+          {
+            src: "/icons/icon-monochrome.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "monochrome"
           }
         ]
       }

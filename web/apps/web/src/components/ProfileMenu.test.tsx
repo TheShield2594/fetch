@@ -80,7 +80,7 @@ describe("ProfileMenu", () => {
     await user.click(await screen.findByRole("button", { name: "Lock Sam" }));
 
     expect(locked).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
     window.removeEventListener("fetch:profile-locked", locked);
   });
 
@@ -98,7 +98,7 @@ describe("ProfileMenu", () => {
     await user.click(screen.getByRole("button", { name: "Switch profile" }));
 
     expect(openSwitcher).toHaveBeenCalled();
-    expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
   });
 
   it("picks a theme without closing, and closes on Escape back to the avatar", async () => {
@@ -113,6 +113,39 @@ describe("ProfileMenu", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
+  });
+
+  // #1095: it leaves as the other overlays do, and is modal while open.
+  it("plays its exit before it goes, then hands focus back to the avatar", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    const trigger = screen.getByRole("button", { name: "Profile menu, Sam" });
+    await user.click(trigger);
+    const menu = await screen.findByRole("dialog", { name: "Profile" });
+    expect(menu).toHaveAttribute("aria-modal", "true");
+    expect(menu).toHaveAccessibleDescription("Use the arrow keys to move between items.");
+
+    await user.keyboard("{Escape}");
+    // Still there, on its way out.
+    expect(menu).toHaveClass("overlay-exit");
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("is modal while open: the page behind it is inert, and given back after", async () => {
+    // jsdom lays nothing out, so the Tab cycle itself (useFocusTrap) can't be
+    // driven here; the trap's other half, the inert background, can.
+    const user = userEvent.setup();
+    renderMenu();
+    const trigger = screen.getByRole("button", { name: "Profile menu, Sam" });
+    await user.click(trigger);
+    await waitFor(() => expect(screen.getByRole("link", { name: /Sam/ })).toHaveFocus());
+    expect(trigger.closest("[inert]")).not.toBeNull();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
+    expect(trigger.closest("[inert]")).toBeNull();
   });
 
   // #539: a kids profile is kept out of Settings, and says what it is.

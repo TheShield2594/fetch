@@ -344,6 +344,8 @@
   --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 6px rgba(0, 0, 0, 0.06);
   --elevation-2: 0 2px 6px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
   --elevation-3: 0 6px 16px rgba(0, 0, 0, 0.10), 0 24px 48px rgba(0, 0, 0, 0.18);
+  /* The rail open over the page: cast sideways, onto what it covers. */
+  --elevation-rail: 8px 0 24px rgba(0, 0, 0, 0.12);
 }
 
 [data-theme="glass"],
@@ -353,6 +355,7 @@
   --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.40), 0 2px 6px rgba(0, 0, 0, 0.32);
   --elevation-2: 0 2px 8px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.45);
   --elevation-3: 0 6px 20px rgba(0, 0, 0, 0.55), 0 24px 56px rgba(0, 0, 0, 0.60);
+  --elevation-rail: 8px 0 24px rgba(0, 0, 0, 0.45);
 }
 
 :root {
@@ -389,6 +392,14 @@
    * transitions keep `ease-in-out`; there is no distance to decelerate over.
    */
   --ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /*
+   * The way out: the settle curve's mirror. A surface leaving accelerates
+   * away rather than coasting to a stop it never reaches, so every exit —
+   * overlay or toast — uses this one curve (#1097). Exits are also the
+   * faster tier, so the eye is already on what is underneath.
+   */
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
 
   /*
    * The second curve, for the few moments that are the point of a screen:
@@ -1276,7 +1287,8 @@ body {
     grid-auto-columns: 1fr;
     position: relative;
     padding: 2px;
-    border-radius: 0.5625rem;
+    /* On the radius scale: xl for the track, lg for what sits 2px inside it. */
+    border-radius: 0.625rem;
     background: var(--segment-track);
     isolation: isolate;
   }
@@ -1287,7 +1299,7 @@ body {
     bottom: 2px;
     left: 2px;
     z-index: -1;
-    border-radius: 0.4375rem;
+    border-radius: 0.5rem;
     background: var(--segment-thumb);
     box-shadow: var(--segment-thumb-shadow);
     transition: transform var(--duration-base) var(--ease-settle);
@@ -1301,7 +1313,7 @@ body {
     min-width: 0;
     height: 1.75rem;
     padding: 0 0.5rem;
-    border-radius: 0.4375rem;
+    border-radius: 0.5rem;
     font-size: 0.8125rem;
     font-weight: 500;
     color: var(--text-dim);
@@ -1384,7 +1396,7 @@ body {
     border: 0.5px solid var(--bar-hairline);
     box-shadow:
       inset 1px 1px 0 var(--bar-highlight),
-      0 8px 24px rgba(0, 0, 0, 0.4);
+      var(--elevation-2);
   }
 
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
@@ -1677,10 +1689,13 @@ body {
  *
  * Three motions, as keyframe pairs:
  *
- *   fade   150ms  the scrim (and anything that should only fade)
- *   pop    200ms  centered dialogs — fade + scale from 0.97
- *   sheet  260ms  bottom sheets and full-screen mobile panels, on the
- *                 settle curve
+ *   fade   --duration-fast  the scrim (and anything that should only fade)
+ *   pop    --duration-base  centered dialogs — fade + scale from 0.97
+ *   sheet  --duration-base  bottom sheets and full-screen mobile panels, on
+ *                           the settle curve
+ *
+ * (fast is 120ms, base 240ms.) Entrances settle on --ease-settle; every exit
+ * runs at --duration-fast on --ease-exit.
  *
  * `.overlay-scrim` is the scrim's *paint* — every backdrop shares one darkness
  * and blur, so stacked or swapped overlays (command palette → detail panel)
@@ -1782,7 +1797,7 @@ body {
 }
 
 .overlay-side-sheet.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) ease-in forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 @media (min-width: 640px) {
@@ -1843,19 +1858,19 @@ body {
 }
 
 .overlay-fade.overlay-exit {
-  animation: overlay-fade-out var(--duration-fast) ease-in forwards;
+  animation: overlay-fade-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 .overlay-dialog.overlay-exit {
-  animation: overlay-pop-out var(--duration-fast) ease-in forwards;
+  animation: overlay-pop-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 .overlay-sheet.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) var(--ease-settle) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 .overlay-panel.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) var(--ease-settle) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 @media (min-width: 640px) {
@@ -1864,7 +1879,7 @@ body {
   }
 
   .overlay-panel.overlay-exit {
-    animation: overlay-pop-out var(--duration-fast) ease-in forwards;
+    animation: overlay-pop-out var(--duration-fast) var(--ease-exit) forwards;
   }
 }
 
@@ -1892,15 +1907,15 @@ body {
 }
 
 /* Enter decelerates (the arrival is the moment watched most), exit accelerates
-   away — the same ease-out/ease-in asymmetry the overlay choreography uses. A
-   bare `ease` on the entrance started the 100px slide slowly and read as the
-   toast being late rather than as it landing. */
+   away — the same settle/exit pair, and the same tokens, the overlay
+   choreography uses (#1097). A bare `ease` on the entrance started the 100px
+   slide slowly and read as the toast being late rather than as it landing. */
 .toast-enter {
-  animation: toast-in 0.3s ease-out forwards;
+  animation: toast-in var(--duration-base) var(--ease-settle) forwards;
 }
 
 .toast-exit {
-  animation: toast-out 0.3s ease-in forwards;
+  animation: toast-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 @media (max-width: 640px) {
@@ -1951,6 +1966,8 @@ body {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    /* The rail's labels wait a beat before fading in (#1094); instant means no wait either. */
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 
@@ -2147,6 +2164,15 @@ body {
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: var(--duration-base);
+}
+/* A tab or rail route change crossfades the page on the fast tier, and the
+   new page's own fade-in stays off under it (#1096, viewTransition.ts). */
+html.vt-route::view-transition-old(root),
+html.vt-route::view-transition-new(root) {
+  animation-duration: var(--duration-fast);
+}
+html.vt-route .route-enter {
+  animation: none;
 }
 /* The panel is already arriving through the view transition; its own pop
    would play a second entrance on top of the morph. The title panel is an

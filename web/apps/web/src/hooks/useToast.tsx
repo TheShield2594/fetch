@@ -34,10 +34,10 @@ const ACTION_DURATION_MS = 8000;
 // couldn't add "Y" (reason)` and the like — and a sentence that long can't be
 // read in the three seconds a "Saved" confirmation deserves.
 const ERROR_DURATION_MS = 10000;
-// Kept in step with the `.toast-exit` animation in index.css. The unmount is
-// driven by animationend; this only backstops the cases where that event never
-// arrives — a toast pushed out of the visible slice mid-exit, say, or a browser
-// that skips the animation entirely.
+// At least the `.toast-exit` animation in index.css (--duration-fast, 120ms).
+// The unmount is driven by animationend; this only backstops the cases where
+// that event never arrives — a toast pushed out of the visible slice mid-exit,
+// say, or a browser that skips the animation entirely.
 const EXIT_ANIMATION_MS = 300;
 const EXIT_FALLBACK_MS = EXIT_ANIMATION_MS + 200;
 
@@ -158,7 +158,9 @@ function ToastRegion({
           onAnimationEnd={toast.exiting ? () => onExited(toast.id) : undefined}
           // `pointer-events-none` while fading: a toast on its way out must not
           // take a second Undo click during the animation.
-          className={`glass-surface ${toast.exiting ? "toast-exit pointer-events-none" : "toast-enter"} flex items-center gap-3 rounded-xl border px-5 py-3.5 shadow-e2 ${
+          // Bounded (#1099): a long message wraps inside ~28rem instead of
+          // stretching the toast across the page and over its controls.
+          className={`glass-surface ${toast.exiting ? "toast-exit pointer-events-none" : "toast-enter"} flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-3 rounded-xl border px-5 py-3.5 shadow-e2 ${
             toast.type === "success"
               ? "border-success/30"
               : toast.type === "error"
@@ -176,7 +178,7 @@ function ToastRegion({
             // heart read as "favourited" on "Removed from Watchlist".
             <Info aria-hidden="true" className="h-5 w-5 flex-none" style={{ color: "var(--text-dim)" }} />
           )}
-          <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
+          <span className="min-w-0 break-words text-sm font-medium" style={{ color: "var(--text)" }}>
             {toast.message}
             {toast.count != null && toast.count > 1 && (
               // Says how many times, quietly, after the sentence it counts —
@@ -214,10 +216,11 @@ function ToastRegion({
             aria-label="Dismiss notification"
             // The one interactive control in the app that had no focus-visible
             // ring, so tabbing to it left no visible focus at all — SC 2.4.7.
-            className="ml-1 flex-none rounded-md p-1 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            // 32px drawn, and the full 44px under a finger (#1099); it was ~22px.
+            className="tap-target ml-1 flex h-8 w-8 flex-none items-center justify-center rounded-md transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
             style={{ color: "var(--text-mute)" }}
           >
-            <X aria-hidden="true" className="h-3.5 w-3.5" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
       ))}

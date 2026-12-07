@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { crossfadeLinkClick } from "../utils/viewTransition";
 import { BarChart3, CalendarDays, Compass, History, Library, List, Pin, PinOff, Search, Settings, Tv } from "lucide-react";
 import { api, type CatalogList } from "../api";
 import { BrandMark, BrandWordmark } from "./BrandMark";
@@ -11,6 +12,8 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { prefetchRoute } from "../utils/routePrefetch";
+import { useExitAnimation } from "../hooks/useExitAnimation";
+import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
 
 /*
  * The destinations: six places to look at what you watch.
@@ -91,16 +94,16 @@ const safeSet = (key: string, value: string) => {
  * slightly different heights stops reading as one column.
  */
 const RAIL_ROW =
-  "group relative flex items-center gap-2.5 rounded-[0.4375rem] px-2.5 py-[0.4375rem] text-footnote transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
+  "group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
 
 /** The label over a group. Sentence case, and it fades out with the labels it heads. */
 function RailSectionLabel({ children, expanded }: { children: string; expanded: boolean }) {
   return (
     <p
-      className="px-2.5 pb-1 pt-4 text-2xs font-semibold transition-opacity"
+      className={`px-2.5 pb-1 pt-4 text-2xs font-semibold ${RAIL_LABEL_FADE}`}
       // Quaternary rather than the secondary the rows take: a heading that
       // competes with the rows under it is a row.
-      style={{ color: "var(--text-mute)", opacity: expanded ? 1 : 0 }}
+      style={{ color: "var(--text-mute)", ...railLabelStyle(expanded) }}
       // A heading over a column of unlabelled icons names nothing, and a
       // screen reader should not read one out while the rail is a rail.
       aria-hidden={!expanded}
@@ -145,6 +148,8 @@ export function Sidebar({
   // One-time discovery hint: that the rail can be pinned open is invisible
   // until someone finds the control, so surface it once, then never again.
   const [showHint, setShowHint] = useState(false);
+  // The tip fades out as it fades in, rather than vanishing in a frame (#1094).
+  const hint = useExitAnimation(() => setShowHint(false));
   const hintSeenRef = useRef(true);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Read once: the tip is about the state the rail was found in, and re-reading
@@ -224,6 +229,7 @@ export function Sidebar({
   // the rail is collapsed to icons.
   const navRef = useRef<HTMLElement>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   /*
    * Which row is the page you are on — computed here rather than left to
    * `NavLink`, because `NavLink` matches the pathname and nothing else.
@@ -241,12 +247,18 @@ export function Sidebar({
   // in it; otherwise the Lists row is where you are.
   const openListRowShown = expanded && openListId !== null && railLists.some((list) => list.id === openListId);
   const listsRowCurrent = onListsRoute && !openListRowShown;
-  const [marker, setMarker] = useState<{ top: number; height: number } | null>(null);
+  const [marker, setMarker] = useState<{ top: number; height: number; instant: boolean } | null>(null);
+  // The rail opening or closing moves rows (the list rows come and go); the
+  // marker jumps with them rather than sliding, which read as the selection
+  // changing (#1094). Only a change of page slides it.
+  const lastExpandedRef = useRef(expanded);
   useLayoutEffect(() => {
+    const resizing = lastExpandedRef.current !== expanded;
+    lastExpandedRef.current = expanded;
     // NavLink writes aria-current on whichever link matched, which spares us
     // re-implementing its `end`/trailing-slash rules to find the same one.
     const active = navRef.current?.querySelector<HTMLElement>('a[aria-current="page"]');
-    setMarker(active ? { top: active.offsetTop, height: active.offsetHeight } : null);
+    setMarker(active ? { top: active.offsetTop, height: active.offsetHeight, instant: resizing } : null);
     // The search string as well as the path: the list rows differ only by
     // `?list=`, so moving between two of them is a navigation that changes
     // which row is current without changing the pathname at all.
@@ -292,8 +304,8 @@ export function Sidebar({
     safeSet(HINT_KEY, "1");
     // A discovery tip is not an alert — let it retire on its own if it is
     // ignored, rather than leaving a card parked over the page forever.
-    hintTimerRef.current = setTimeout(() => setShowHint(false), HINT_AUTO_DISMISS_MS);
-  }, [railVisible]);
+    hintTimerRef.current = setTimeout(hint.requestClose, HINT_AUTO_DISMISS_MS);
+  }, [railVisible, hint.requestClose]);
 
   useEffect(() => () => {
     clearTimeout(hintTimerRef.current);
@@ -301,7 +313,7 @@ export function Sidebar({
 
   const dismissHint = () => {
     clearTimeout(hintTimerRef.current);
-    setShowHint(false);
+    hint.requestClose();
     hintSeenRef.current = true;
     safeSet(HINT_KEY, "1");
   };
@@ -380,15 +392,15 @@ export function Sidebar({
           // scrolls past behind it.
           background: "color-mix(in srgb, var(--bg-1) 86%, transparent)",
           borderRight: "0.5px solid var(--border)",
-          boxShadow: expanded && !pinned ? "8px 0 24px rgba(0,0,0,0.18)" : "none",
+          boxShadow: expanded && !pinned ? "var(--elevation-rail)" : "none",
           transitionTimingFunction: "var(--ease-settle)",
         }}
       >
         <div className="flex items-center gap-2.5 px-4 pb-5" style={{ color: "var(--text)" }}>
           <BrandMark className="h-8 w-8 flex-none" />
           <BrandWordmark
-            className="vt-wordmark h-4 w-auto flex-none transition-opacity"
-            style={{ opacity: expanded ? 1 : 0 }}
+            className={`vt-wordmark h-4 w-auto flex-none ${RAIL_LABEL_FADE}`}
+            style={railLabelStyle(expanded)}
           />
         </div>
 
@@ -408,7 +420,7 @@ export function Sidebar({
           {marker && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-2.5 top-0 rounded-[0.4375rem] transition-transform duration-base"
+              className={`pointer-events-none absolute inset-x-2.5 top-0 rounded-lg ${marker.instant ? "" : "transition-transform duration-base"}`}
               style={{
                 height: marker.height,
                 transform: `translateY(${marker.top}px)`,
@@ -432,6 +444,8 @@ export function Sidebar({
               // is asked for. Keyboard focus counts as an approach too.
               onPointerEnter={() => prefetchRoute(item.to)}
               onFocus={() => prefetchRoute(item.to)}
+              // A crossfade between the two pages where the browser has one (#1096).
+              onClick={(e) => crossfadeLinkClick(e, item.to, () => void navigate(item.to))}
             >
               {/* --nav-glyph: accent-tinted whether or not the row is selected
                   in most themes, which is how a source list draws its glyphs —
@@ -443,7 +457,7 @@ export function Sidebar({
                 strokeWidth={2}
                 style={{ color: "var(--nav-glyph)" }}
               />
-              <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+              <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
                 {item.label}
               </span>
             </NavLink>
@@ -516,7 +530,7 @@ export function Sidebar({
               strokeWidth={2}
               style={{ color: "var(--nav-glyph)" }}
             />
-            <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+            <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
               {expanded && railLists.length > 0 ? "All lists" : "Lists"}
             </span>
           </Link>
@@ -536,6 +550,7 @@ export function Sidebar({
                 title={expanded ? (dot ? `${item.label}: ${worstHealthLabel(dot)}` : undefined) : item.label}
                 onPointerEnter={() => prefetchRoute(item.to)}
                 onFocus={() => prefetchRoute(item.to)}
+                onClick={(e) => crossfadeLinkClick(e, item.to, () => void navigate(item.to))}
               >
                 <span className="relative flex flex-none">
                   <item.icon
@@ -548,7 +563,7 @@ export function Sidebar({
                       message (SC 1.4.1). */}
                   {dot && <span aria-hidden="true" className={`${healthDotClass(dot)} absolute -right-1 -top-1`} />}
                 </span>
-                <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+                <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
                   {item.label}
                 </span>
                 {dot && <span className="sr-only">, {worstHealthLabel(dot)}</span>}
@@ -566,7 +581,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={togglePin}
-            className="flex w-full items-center gap-2.5 rounded-[0.4375rem] px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
             style={{ color: "var(--text-dim)" }}
             aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
             title={expanded ? undefined : pinned ? "Unpin sidebar" : "Pin sidebar open"}
@@ -576,7 +591,7 @@ export function Sidebar({
             ) : (
               <Pin className="h-[1.0625rem] w-[1.0625rem] flex-none" strokeWidth={2} />
             )}
-            <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+            <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
               {pinned ? "Unpin" : "Pin open"}
             </span>
           </button>
@@ -602,9 +617,13 @@ export function Sidebar({
       </div>
       {showHint && (
         <div
-          className="absolute bottom-4 w-56 rounded-lg p-3 text-xs shadow-e2 transition-[left] duration-base ease-out"
+          // Moved by transform rather than `left`, on the rail's own curve, and
+          // held clear of a landscape notch the way the rail is (#1094).
+          className={`overlay-fade ${hint.exiting ? "overlay-exit" : ""} absolute bottom-4 left-0 w-56 rounded-lg p-3 text-xs shadow-e2 transition-transform duration-base`}
+          onAnimationEnd={hint.onExitAnimationEnd}
           style={{
-            left: expanded ? "15.5rem" : "4.5rem",
+            transform: `translateX(calc(${expanded ? "15.5rem" : "4.5rem"} + env(safe-area-inset-left)))`,
+            transitionTimingFunction: "var(--ease-settle)",
             background: "var(--surface-strong)",
             border: "1px solid var(--border-strong)",
           }}

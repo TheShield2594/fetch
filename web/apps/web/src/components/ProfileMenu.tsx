@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { useProfile } from "../hooks/useProfile";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { KidsChip } from "./profile/ProfileBadges";
+import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
 
 const loadPanel = () => import("./ProfileMenuPanel");
 // Off the cold start: fetched as the pointer or focus reaches the button, so
@@ -46,10 +47,16 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
         onFocus={() => void loadPanel()}
         className={
           variant === "header"
-            ? "tap-target flex h-[2.125rem] w-[2.125rem] flex-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            : "flex w-full items-center gap-2.5 rounded-[0.4375rem] px-2 py-[0.3125rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            ? // The Settings circle's size and outline beside it, so the two read
+              // as one pair and both are a full 44px under a finger (#1099).
+              "tap-target flex h-11 w-11 flex-none items-center justify-center rounded-full transition-transform duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            : "flex w-full items-center gap-2.5 rounded-lg px-2 py-[0.3125rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         }
-        style={variant === "rail" ? { color: "var(--text-dim)" } : undefined}
+        style={
+          variant === "rail"
+            ? { color: "var(--text-dim)" }
+            : { border: "1px solid var(--border-strong)", background: "var(--surface)" }
+        }
       >
         {profile ? (
           <ProfileAvatar profile={profile} size={variant === "header" ? "sm" : "xs"} />
@@ -63,7 +70,7 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
           />
         )}
         {variant === "rail" && (
-          <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+          <span className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
             <span className="truncate">{name}</span>
             {profile?.parental?.isKidsProfile && <KidsChip />}
           </span>

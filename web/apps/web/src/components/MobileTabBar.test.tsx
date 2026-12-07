@@ -42,6 +42,23 @@ describe("MobileTabBar", () => {
     expect(search).toHaveAttribute("aria-current", "page");
   });
 
+  it("presses each tab under a finger (#1096)", () => {
+    renderBar();
+    for (const tab of within(tabBar()).getAllByRole("link")) expect(tab.className).toContain("active:scale-95");
+  });
+
+  it("still navigates on a tab where the browser has no view transitions (#1096)", async () => {
+    const Where = () => <span data-testid="where">{useLocation().pathname}</span>;
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <MobileTabBar pathname="/" />
+        <Where />
+      </MemoryRouter>
+    );
+    await userEvent.click(within(tabBar()).getByRole("link", { name: "Discover" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/discover");
+  });
+
   it("keeps the labels apart: every tab pads its own slot", () => {
     renderBar();
     for (const tab of within(tabBar()).getAllByRole("link")) expect(tab.className).toContain("px-1");

@@ -391,7 +391,27 @@ describe("Sidebar", () => {
     expect(screen.getByText("Quick tip")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Got it/ }));
-    expect(screen.queryByText("Quick tip")).not.toBeInTheDocument();
+    // It fades out first (#1094), then goes.
+    await waitFor(() => expect(screen.queryByText("Quick tip")).not.toBeInTheDocument());
+  });
+
+  it("moves the tip by transform, clear of a notch, and fades it in and out (#1094)", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+    const card = screen.getByText("Quick tip").parentElement!;
+
+    expect(card).toHaveClass("overlay-fade", "transition-transform");
+    expect(card.style.transform).toContain("env(safe-area-inset-left)");
+    expect(card.style.left).toBe("");
+
+    await user.click(screen.getByRole("button", { name: /Got it/ }));
+    expect(card).toHaveClass("overlay-exit");
+  });
+
+  it("fades the labels with the rail rather than popping them (#1094)", () => {
+    renderSidebar();
+    const label = within(screen.getByRole("link", { name: "Stats" })).getByText("Stats");
+    expect(label).toHaveClass("transition-opacity");
   });
 
   it("does not show the tip again once it has been seen", () => {

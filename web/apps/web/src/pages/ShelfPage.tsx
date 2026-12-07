@@ -335,6 +335,10 @@ export function ShelfPage() {
   // `/?list=<id>` — the Library narrowed to one list. Like a genre, a question
   // about the whole library, so it is answered from all of it.
   const listParam = searchParams.get("list") || null;
+  // `/?unwatched=1` — the Library without what the profile has already seen.
+  // A show counts as seen once any episode is (that is what `watchedTitles`
+  // holds), so it means films never watched and shows never started.
+  const unwatchedOnly = searchParams.get("unwatched") === "1";
 
   const [items, setItems, itemsMeta] = useCachedState<ListItemWithMeta[]>(SHELF_ITEMS_CACHE_KEY, []);
   const [lists, setLists] = useCachedState<CatalogList[]>(LISTS_CACHE_KEY, []);
@@ -559,7 +563,7 @@ export function ShelfPage() {
   // hundred. Local to the grid, so Up next stays as it is above it.
   const [titleQuery, setTitleQuery] = useState("");
   const titleNeedle = foldForMatch(titleQuery.trim());
-  const rest = useMemo(() => {
+  const { rest, watchedHidden } = useMemo(() => {
     let ofKind = applyShelfFilter(shelf, filter);
     if (titleNeedle) ofKind = ofKind.filter((entry) => foldForMatch(entry.title).includes(titleNeedle));
     // A genre or a list is a question about the whole library, so it is
@@ -580,8 +584,13 @@ export function ShelfPage() {
     // added to the watchlist from its card would otherwise jump out of the
     // grid and into the band under the pointer.
     const unpinned = narrowed ? ofKind : ofKind.filter((entry) => !inProgressKeys.has(entry.key));
-    return sortShelf(unpinned, sort, ratings ?? undefined);
-  }, [shelf, filter, titleNeedle, genre, listParam, narrowed, inProgressKeys, sort, ratings]);
+    // Last, so the empty state can tell "all of it is watched" from "none of
+    // it matches".
+    const shown = unwatchedOnly
+      ? unpinned.filter((entry) => !(entry.item && watchedSet.has(entry.item.imdbId)))
+      : unpinned;
+    return { rest: sortShelf(shown, sort, ratings ?? undefined), watchedHidden: unpinned.length - shown.length };
+  }, [shelf, filter, titleNeedle, genre, listParam, narrowed, inProgressKeys, unwatchedOnly, watchedSet, sort, ratings]);
 
   // The ruler for a part-watched title, for a narrowed library, which keeps
   // those in the grid. Unnarrowed they are pinned above and never reach it.
@@ -1194,6 +1203,21 @@ export function ShelfPage() {
                     style={{ border: "1px solid var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
                   />
                 </label>
+                <button
+                  type="button"
+                  aria-pressed={unwatchedOnly}
+                  onClick={() => setParam("unwatched", unwatchedOnly ? null : "1")}
+                  className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 ${
+                    unwatchedOnly ? "bg-accent-500/15 text-accent-text" : ""
+                  }`}
+                  style={
+                    unwatchedOnly
+                      ? { border: "1px solid var(--border-strong)" }
+                      : { border: "1px solid var(--border-field)", background: "var(--bg-0)", color: "var(--text-dim)" }
+                  }
+                >
+                  Unwatched
+                </button>
                 {lists.length > 1 && (
                   <SelectField
                     aria-label="Show one list"
@@ -1254,7 +1278,18 @@ export function ShelfPage() {
             )}
 
             {rest.length === 0 ? (
-              titleNeedle ? (
+              watchedHidden > 0 ? (
+                <p role="status" className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
+                  You’ve watched everything here.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setParam("unwatched", null)}
+                    className="font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  >
+                    Show watched titles too
+                  </button>
+                </p>
+              ) : titleNeedle ? (
                 <p role="status" className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
                   Nothing in the library called “{titleQuery.trim()}”.{" "}
                   <Link

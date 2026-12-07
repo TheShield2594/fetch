@@ -848,6 +848,57 @@ describe("ShelfPage", () => {
 
       await waitFor(() => expect(libraryOrder()).toEqual(["Detour"]));
     });
+
+    // #1105
+    describe("the Unwatched toggle", () => {
+      beforeEach(() => {
+        // Bravo is a film seen; Charlie's show has one episode watched.
+        getListItems.mockResolvedValue({
+          items: [
+            item("tt1", "Bravo"),
+            item("tt2", "Alpha", { addedAt: "2026-05-01T00:00:00.000Z" }),
+            item("tt3", "Charlie", { type: "series" }),
+          ],
+        });
+        getWatchedTitles.mockResolvedValue({ movies: ["tt1"], series: ["tt3"] });
+      });
+
+      it("hides every watched film and started show, and brings them back", async () => {
+        const user = userEvent.setup();
+        renderShelf();
+        await screen.findByText("Alpha");
+        const toggle = screen.getByRole("button", { name: "Unwatched" });
+        expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+        await user.click(toggle);
+
+        expect(toggle).toHaveAttribute("aria-pressed", "true");
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha"]));
+        // The header counts what is shown.
+        expect(screen.getByRole("heading", { name: "Library 1" })).toBeInTheDocument();
+
+        await user.click(toggle);
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
+      });
+
+      it("is read from the URL, so it survives a reload", async () => {
+        renderShelf("/?unwatched=1");
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha"]));
+        expect(screen.getByRole("button", { name: "Unwatched" })).toHaveAttribute("aria-pressed", "true");
+      });
+
+      it("says so when it hides everything, and offers to turn itself off", async () => {
+        const user = userEvent.setup();
+        getWatchedTitles.mockResolvedValue({ movies: ["tt1", "tt2"], series: ["tt3"] });
+        renderShelf("/?unwatched=1");
+
+        expect(await screen.findByText(/You’ve watched everything here/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Show watched titles too" }));
+
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
+        expect(screen.getByRole("button", { name: "Unwatched" })).toHaveAttribute("aria-pressed", "false");
+      });
+    });
   });
 
   // #1082: the lead of Up next is a full-width band, and with nothing in

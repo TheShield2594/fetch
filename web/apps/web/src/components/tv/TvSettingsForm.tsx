@@ -38,6 +38,7 @@ import { mergeTvSettings, sameValue } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 import { ConfirmReview } from "../ConfirmReview";
+import { DeviceApplyStatus } from "./DeviceApplyStatus";
 import { RankingRulesEditor } from "./RankingRulesEditor";
 import { StreamBadgesEditor } from "./StreamBadgesEditor";
 import { HiddenTitlesEditor } from "./HiddenTitlesEditor";
@@ -398,6 +399,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     doc: document,
     base,
     version,
+    updatedAt,
     loadedAt,
     edits,
     loading,
@@ -418,11 +420,11 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     initial: {},
     load: async () => {
       const result = await api.getTvSettings(profileId!);
-      return { doc: result.settings, version: result.version };
+      return { doc: result.settings, version: result.version, updatedAt: result.updatedAt };
     },
     save: async (settings, at) => {
       const result = await api.saveTvSettings(profileId!, settings, at);
-      return { doc: result.settings, version: result.version };
+      return { doc: result.settings, version: result.version, updatedAt: result.updatedAt };
     },
     merge: mergeTvSettings,
     loadErrorMessage: "Couldn't load the TV's settings.",
@@ -697,6 +699,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
           {saved && !dirty ? "Saved. The TV picks this up within a minute while this profile is open in Fetch." : ""}
         </span>
       </div>
+      <DeviceApplyStatus profileId={profileId} updatedAt={updatedAt} />
 
       {conflict && (
         <ConflictNotice

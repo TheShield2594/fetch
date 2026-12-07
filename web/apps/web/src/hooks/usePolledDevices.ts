@@ -18,7 +18,7 @@ export function deviceCheckIn(device: Pick<Device, "lastSeenAt" | "lastSyncOk">)
  * when one checks in. Shared by `/tv/setup`'s Pair step and the `/tv` device
  * list's first minutes after a pairing.
  */
-export function usePolledDevices(active: boolean) {
+export function usePolledDevices(active: boolean, intervalMs: number = DEVICE_POLL_MS) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,12 +45,12 @@ export function usePolledDevices(active: boolean) {
     // finish signing in, and nobody is watching for its tick in the background.
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "hidden") void load(live);
-    }, DEVICE_POLL_MS);
+    }, intervalMs);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [active, load]);
+  }, [active, load, intervalMs]);
 
   return { devices, error, reload: load };
 }

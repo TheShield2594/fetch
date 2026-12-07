@@ -16,6 +16,7 @@ import { ReorderControls, moveItem, rowClass, rowStyle, useDragReorder } from ".
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeHomeLayout, mergeTvSettings } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
+import { DeviceApplyStatus } from "./DeviceApplyStatus";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 
 const TYPE_LABELS: Record<string, string> = { movie: "Films", series: "Shows", anime: "Anime", tv: "TV", channel: "Channels" };
@@ -72,6 +73,7 @@ export function HomeLayoutSettings() {
 
   const {
     doc: rows,
+    updatedAt,
     loading,
     loadError,
     saving,
@@ -89,7 +91,7 @@ export function HomeLayoutSettings() {
     initial: [],
     load: async () => {
       const layout = await api.getHomeLayout(profileId!);
-      return { doc: layout.rows, version: layout.version };
+      return { doc: layout.rows, version: layout.version, updatedAt: layout.updatedAt };
     },
     save: async (next, version) => {
       const layout = await api.saveHomeLayout(
@@ -97,7 +99,7 @@ export function HomeLayoutSettings() {
         next.map(storedRow),
         version
       );
-      return { doc: layout.rows, version: layout.version };
+      return { doc: layout.rows, version: layout.version, updatedAt: layout.updatedAt };
     },
     merge: mergeHomeLayout,
     loadErrorMessage: "Couldn't load the Home layout.",
@@ -110,11 +112,11 @@ export function HomeLayoutSettings() {
     initial: {},
     load: async () => {
       const result = await api.getTvSettings(profileId!);
-      return { doc: result.settings, version: result.version };
+      return { doc: result.settings, version: result.version, updatedAt: result.updatedAt };
     },
     save: async (settings, at) => {
       const result = await api.saveTvSettings(profileId!, settings, at);
-      return { doc: result.settings, version: result.version };
+      return { doc: result.settings, version: result.version, updatedAt: result.updatedAt };
     },
     merge: mergeTvSettings,
     loadErrorMessage: "Couldn't load the TV's settings.",
@@ -125,6 +127,11 @@ export function HomeLayoutSettings() {
   const togglePinned = (key: string) => tv.change((current) => togglePinnedCatalogKey(current, key));
   const toggleHero = (key: string) => tv.change((current) => toggleHeroCatalogKey(current, key));
   const anyDirty = dirty || tv.dirty;
+  /** The later of the two documents' saves: what a device has to have synced after (#1028). */
+  const lastStoredAt = [updatedAt, tv.updatedAt].reduce<string | null>(
+    (latest, at) => (at && (!latest || Date.parse(at) > Date.parse(latest)) ? at : latest),
+    null
+  );
   const anySaving = saving || tv.saving;
   const saveAll = async () => {
     if (dirty) await save();
@@ -346,9 +353,12 @@ export function HomeLayoutSettings() {
           </button>
         )}
         <span aria-live="polite" className="text-xs text-success">
-          {(saved || tv.saved) && !anyDirty ? "Saved. The TV picks this up on its next sync." : ""}
+          {(saved || tv.saved) && !anyDirty
+            ? "Saved. The TV picks this up within a minute while this profile is open in Fetch."
+            : ""}
         </span>
       </div>
+      {profileId && <DeviceApplyStatus profileId={profileId} updatedAt={lastStoredAt} />}
 
       {conflict && (
         <ConflictNotice

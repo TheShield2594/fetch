@@ -2,8 +2,9 @@ import { userMessage } from "../utils/userMessage";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHorizontalScroll } from "../components/carousel-utils";
 import { ScrollArrows } from "../components/ScrollArrows";
+import { CarouselTrack } from "../components/CarouselTrack";
 import { Link, useSearchParams } from "react-router";
-import { ChevronRight, Search } from "lucide-react";
+import { CheckSquare, ChevronRight, Search } from "lucide-react";
 import { browseGenre, canonicalGenres, canonicalGenreSet } from "../utils/genres";
 import { useRovingRow } from "../hooks/useRovingRow";
 import {
@@ -57,6 +58,7 @@ import {
   foldForMatch,
   shelfEntryFromSeriesProgress,
   sortShelf,
+  withLibraryFacts,
   SHELF_FILTERS,
   SHELF_SORTS,
   type ShelfEntry,
@@ -70,6 +72,10 @@ import { PosterCard, PosterCardSkeleton } from "../components/PosterCard";
 
 // Only an empty shelf draws it, so it stays off the cold start.
 const ShelfStarter = lazy(() => import("../components/ShelfStarter").then((m) => ({ default: m.ShelfStarter })));
+// Only select mode draws it (#1090), likewise.
+const ShelfSelectionToolbar = lazy(() =>
+  import("../components/ShelfSelectionToolbar").then((m) => ({ default: m.ShelfSelectionToolbar }))
+);
 
 /*
  * The Shelf.
@@ -244,6 +250,7 @@ function ShelfCell({
   ruler,
   actions,
   onOpen,
+  selection,
 }: {
   entry: ShelfEntry;
   eager: boolean;
@@ -254,13 +261,32 @@ function ShelfCell({
   ruler: ShelfRuler | null;
   actions: CardActionsConfig | null;
   onOpen: () => void;
+  /** In select mode: whether the card is picked, and how to flip it. A tap selects rather than opens. */
+  selection?: { selected: boolean; onToggle: () => void } | undefined;
 }) {
-  const quick = useCardActions(actions);
+  // No quick actions while selecting: the tap is the selection's.
+  const quick = useCardActions(selection ? null : actions);
   return (
     <PosterCard
       poster={entry.art}
       name={entry.title}
-      onOpen={onOpen}
+      onOpen={selection ? undefined : onOpen}
+      selected={!!selection?.selected}
+      selection={
+        selection ? (
+          // As on the Lists page: the whole card is the label, so a tap
+          // anywhere on it toggles the box, and the box is a real checkbox.
+          <label className="absolute inset-0 cursor-pointer rounded-2xl">
+            <input
+              type="checkbox"
+              checked={selection.selected}
+              onChange={selection.onToggle}
+              aria-label={`Select ${entry.title}`}
+              className="absolute left-2 top-2 h-5 w-5 cursor-pointer accent-accent-500"
+            />
+          </label>
+        ) : undefined
+      }
       openLabel={`Open details for ${entry.title}`}
       eager={eager}
       meta={entry.meta}
@@ -335,6 +361,10 @@ export function ShelfPage() {
   // `/?list=<id>` — the Library narrowed to one list. Like a genre, a question
   // about the whole library, so it is answered from all of it.
   const listParam = searchParams.get("list") || null;
+  // `/?unwatched=1` — the Library without what the profile has already seen.
+  // A show counts as seen once any episode is (that is what `watchedTitles`
+  // holds), so it means films never watched and shows never started.
+  const unwatchedOnly = searchParams.get("unwatched") === "1";
 
   const [items, setItems, itemsMeta] = useCachedState<ListItemWithMeta[]>(SHELF_ITEMS_CACHE_KEY, []);
   const [lists, setLists] = useCachedState<CatalogList[]>(LISTS_CACHE_KEY, []);
@@ -462,10 +492,11 @@ export function ShelfPage() {
     if (sort !== "rating" || ratings !== null) return;
     let cancelled = false;
     // The two kinds a list row can be. Season and episode ratings don't place
-    // a title in the Library, so they are not asked for.
+    // a title in the Library, so they are not asked for. All of each, a page
+    // at a time: the newest 200 left older ratings sorting as unrated (#1103).
     void Promise.all([
-      api.getAllRatings("movie", 200).catch(() => ({ ratings: [] })),
-      api.getAllRatings("series", 200).catch(() => ({ ratings: [] })),
+      api.getEveryRating("movie").catch(() => ({ ratings: [] })),
+      api.getEveryRating("series").catch(() => ({ ratings: [] })),
     ]).then(([movies, series]) => {
       if (cancelled) return;
       setRatings(new Map([...movies.ratings, ...series.ratings].map((r) => [ratingKey(r.type, r.imdbId), r.rating])));
@@ -558,7 +589,7 @@ export function ShelfPage() {
   // hundred. Local to the grid, so Up next stays as it is above it.
   const [titleQuery, setTitleQuery] = useState("");
   const titleNeedle = foldForMatch(titleQuery.trim());
-  const rest = useMemo(() => {
+  const { rest, watchedHidden } = useMemo(() => {
     let ofKind = applyShelfFilter(shelf, filter);
     if (titleNeedle) ofKind = ofKind.filter((entry) => foldForMatch(entry.title).includes(titleNeedle));
     // A genre or a list is a question about the whole library, so it is
@@ -579,8 +610,13 @@ export function ShelfPage() {
     // added to the watchlist from its card would otherwise jump out of the
     // grid and into the band under the pointer.
     const unpinned = narrowed ? ofKind : ofKind.filter((entry) => !inProgressKeys.has(entry.key));
-    return sortShelf(unpinned, sort, ratings ?? undefined);
-  }, [shelf, filter, titleNeedle, genre, listParam, narrowed, inProgressKeys, sort, ratings]);
+    // Last, so the empty state can tell "all of it is watched" from "none of
+    // it matches".
+    const shown = unwatchedOnly
+      ? unpinned.filter((entry) => !(entry.item && watchedSet.has(entry.item.imdbId)))
+      : unpinned;
+    return { rest: sortShelf(shown, sort, ratings ?? undefined), watchedHidden: unpinned.length - shown.length };
+  }, [shelf, filter, titleNeedle, genre, listParam, narrowed, inProgressKeys, unwatchedOnly, watchedSet, sort, ratings]);
 
   // The ruler for a part-watched title, for a narrowed library, which keeps
   // those in the grid. Unnarrowed they are pinned above and never reach it.
@@ -632,11 +668,53 @@ export function ShelfPage() {
   // to get past twelve.
   useRovingRow(windowed.gridRef, rest.length > 0);
   const visibleRest = rest.slice(windowed.start, windowed.end);
+  // Whether the Library grid has had its first paint, and its cascade (#1092).
+  const [libraryDrawn, setLibraryDrawn] = useState(false);
+
+  /* ── Select mode (#1090) ── */
+
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const endSelecting = useCallback(() => {
+    setSelecting(false);
+    setSelected(new Set());
+  }, []);
+  const toggleSelected = (key: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  // A filter or a sort keeps the selection only for titles still shown: one
+  // filtered away is not picked again when the filter comes off.
+  const [selectionFor, setSelectionFor] = useState(rest);
+  if (selectionFor !== rest) {
+    setSelectionFor(rest);
+    const shownKeys = new Set(rest.map((entry) => entry.key));
+    if ([...selected].some((key) => !shownKeys.has(key))) {
+      setSelected(new Set([...selected].filter((key) => shownKeys.has(key))));
+    }
+  }
+  // Esc leaves select mode, as Done does. An Escape something inside already
+  // used (the title filter clearing itself, a menu closing) stops there.
+  useEffect(() => {
+    if (!selecting) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) endSelecting();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selecting, endSelecting]);
 
   /* ── Actions ── */
 
+  // The library's own row for a title, by the key every feed shares.
+  const shelfByKey = useMemo(() => new Map(shelf.map((entry) => [entry.key, entry])), [shelf]);
   const openEntry = (entry: ShelfEntry) => {
-    if (entry.item) openTitle(entry.item);
+    // An in-progress row knows the title's name and little else; the library
+    // row, when there is one, has its year, genres and the rest (#1106).
+    if (entry.item) openTitle(withLibraryFacts(entry.item, shelfByKey.get(entry.key)?.item));
   };
 
   // One instance for every card, so a pending add is pending on all of them.
@@ -862,17 +940,10 @@ export function ShelfPage() {
   const [leadItem, ...railItems] = plan.shown;
   const [seeAll, setSeeAll] = useState(false);
   const railShown = seeAll ? [...railItems, ...plan.more] : railItems;
-  // The rail is one Tab stop; ← → move along it (hooks/useRovingRow).
-  const railRef = useRef<HTMLDivElement | null>(null);
-  useRovingRow(railRef, railShown.length > 0);
-  // The same previous/next pair Discover's rows have, for a mouse that has no
-  // sideways wheel. One element, two hooks: the roving focus and the arrows.
+  // The same previous/next pair and edge fades Discover's rows have, for a
+  // mouse that has no sideways wheel. The rail is one Tab stop, ← → along it:
+  // `CarouselTrack` runs the roving focus (hooks/useRovingRow).
   const railScroll = useHorizontalScroll();
-  const { ref: railScrollRef } = railScroll;
-  const setRail = useCallback((el: HTMLDivElement | null) => {
-    railRef.current = el;
-    railScrollRef(el);
-  }, [railScrollRef]);
 
   // The hero slides in (`card-advance`) when the lead *changes*: the one
   // finished, the next moving up. The first one the page draws is already
@@ -1061,20 +1132,23 @@ export function ShelfPage() {
               {/* The rail bleeds to the screen edge on a phone (the negative
                   margin) so its last card doesn't stop a gutter short. From
                   `sm` it keeps a few pixels of room each side, so a card's
-                  corners aren't flush on the scroller's clip edge. */}
+                  corners aren't flush on the scroller's clip edge. Its edges
+                  fade toward whichever way it can still scroll (#1091). */}
               {railShown.length > 0 && (
-                <div
-                  ref={setRail}
-                  role="list"
-                  aria-label="More to pick up"
-                  className="scrollbar-hide -mx-5 mt-1.5 flex min-w-0 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 py-1.5 sm:-mx-2 sm:scroll-px-2 sm:px-2"
+                <CarouselTrack
+                  scrollRef={railScroll.ref}
+                  canScrollLeft={railScroll.canScrollLeft}
+                  canScrollRight={railScroll.canScrollRight}
+                  listLabel="More to pick up"
+                  wrapperClassName="-mx-5 mt-1.5 sm:-mx-2"
+                  className="min-w-0 gap-3 px-5 py-1.5 sm:px-2"
                 >
                   {railShown.map((item, index) => (
                     <div role="listitem" key={item.key} className="flex-none">
                       <UpNextCard item={item} lead={false} eager={index < 3} onOpen={() => openEntry(item.entry)} />
                     </div>
                   ))}
-                </div>
+                </CarouselTrack>
               )}
               {(plan.more.length > 0 || railShown.length > 0) && (
                 <div className="mt-2 flex items-center justify-between gap-3">
@@ -1193,6 +1267,21 @@ export function ShelfPage() {
                     style={{ border: "1px solid var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
                   />
                 </label>
+                <button
+                  type="button"
+                  aria-pressed={unwatchedOnly}
+                  onClick={() => setParam("unwatched", unwatchedOnly ? null : "1")}
+                  className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 ${
+                    unwatchedOnly ? "bg-accent-500/15 text-accent-text" : ""
+                  }`}
+                  style={
+                    unwatchedOnly
+                      ? { border: "1px solid var(--border-strong)" }
+                      : { border: "1px solid var(--border-field)", background: "var(--bg-0)", color: "var(--text-dim)" }
+                  }
+                >
+                  Unwatched
+                </button>
                 {lists.length > 1 && (
                   <SelectField
                     aria-label="Show one list"
@@ -1208,6 +1297,25 @@ export function ShelfPage() {
                       </option>
                     ))}
                   </SelectField>
+                )}
+                {(selecting || rest.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => (selecting ? endSelecting() : setSelecting(true))}
+                    aria-pressed={selecting}
+                    aria-label="Select"
+                    title="Select"
+                    className={`flex h-9 w-9 flex-none items-center justify-center rounded-full border transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
+                      selecting ? "bg-accent-500/15 text-accent-text" : ""
+                    }`}
+                    style={
+                      selecting
+                        ? { borderColor: "var(--border-strong)" }
+                        : { borderColor: "var(--border-strong)", color: "var(--text-dim)" }
+                    }
+                  >
+                    <CheckSquare className="h-4 w-4" />
+                  </button>
                 )}
                 <SelectField
                   aria-label="Sort the library"
@@ -1253,7 +1361,18 @@ export function ShelfPage() {
             )}
 
             {rest.length === 0 ? (
-              titleNeedle ? (
+              watchedHidden > 0 ? (
+                <p role="status" className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
+                  You’ve watched everything here.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setParam("unwatched", null)}
+                    className="font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  >
+                    Show watched titles too
+                  </button>
+                </p>
+              ) : titleNeedle ? (
                 <p role="status" className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
                   Nothing in the library called “{titleQuery.trim()}”.{" "}
                   <Link
@@ -1290,7 +1409,15 @@ export function ShelfPage() {
                  what turns the grid into a *library* — you see a shelf of them
                  at once instead of a stack you scroll through a pair at a
                  time. */
-              <PosterGrid density="library" gridRef={windowed.gridRef} style={windowed.style}>
+              <PosterGrid
+                density="library"
+                gridRef={windowed.gridRef}
+                style={windowed.style}
+                // The first time the grid is drawn this visit, only: a grid
+                // emptied by a filter and filled again just appears.
+                stagger={!libraryDrawn}
+                onStaggerEnd={() => setLibraryDrawn(true)}
+              >
                 {visibleRest.map((entry, index) => (
                   <ShelfCell
                     key={entry.key}
@@ -1308,9 +1435,32 @@ export function ShelfPage() {
                     ruler={rulers.get(entry.key) ?? null}
                     actions={cardActions(entry)}
                     onOpen={() => openEntry(entry)}
+                    selection={
+                      selecting
+                        ? { selected: selected.has(entry.key), onToggle: () => toggleSelected(entry.key) }
+                        : undefined
+                    }
                   />
                 ))}
               </PosterGrid>
+            )}
+            {selecting && (
+              <Suspense fallback={null}>
+                <ShelfSelectionToolbar
+                  shown={rest}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onDone={endSelecting}
+                  lists={lists}
+                  watchlist={watchlistList}
+                  rows={items}
+                  onChanged={() => void load()}
+                  onWatched={(titles) => {
+                    for (const title of titles) addWatched(title.imdbId);
+                    if (titles.some((title) => title.type === "series")) void refreshProgress();
+                  }}
+                />
+              </Suspense>
             )}
           </section>
         </div>

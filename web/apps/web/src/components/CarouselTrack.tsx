@@ -40,6 +40,8 @@ export function CarouselTrack({
   className = "",
   fadeColor = "var(--bg-0)",
   label,
+  listLabel,
+  wrapperClassName = "-m-2",
   children,
 }: {
   scrollRef: (el: HTMLDivElement | null) => void;
@@ -57,6 +59,18 @@ export function CarouselTrack({
    * their cards, and focusing one scrolls it into view.
    */
   label?: string | undefined;
+  /**
+   * Makes the track a named list, for a row whose children are `listitem`s
+   * (the Shelf's Up next rail). Unlike `label` it adds no Tab stop of its own:
+   * the roving focus lands on the first card.
+   */
+  listLabel?: string | undefined;
+  /**
+   * The wrapper's margins, which the fades are positioned against. Defaults to
+   * the `-m-2` that cancels the track's `p-2`; a row that bleeds to the
+   * screen edge on a phone widens it (and the track's padding with it).
+   */
+  wrapperClassName?: string | undefined;
   children: ReactNode;
 }) {
   // One Tab stop for a row of cards, as on the Shelf: ← → move along it and a
@@ -70,10 +84,14 @@ export function CarouselTrack({
   useRovingRow(trackRef, !label);
 
   return (
-    <div className="relative -m-2">
+    <div className={`relative ${wrapperClassName}`}>
       <div
         ref={setTrack}
-        {...(label ? { role: "region", "aria-label": label, tabIndex: 0 } : {})}
+        {...(label
+          ? { role: "region", "aria-label": label, tabIndex: 0 }
+          : listLabel
+            ? { role: "list", "aria-label": listLabel }
+            : {})}
         className={`flex overflow-x-auto ${label ? "rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus" : ""} scroll-smooth scroll-px-8 snap-x snap-proximity [&>*]:snap-start scrollbar-hide p-2 ${className}`}
       >
         {children}

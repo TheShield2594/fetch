@@ -145,7 +145,7 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.get<{ Querystring: { type?: string; limit?: string; imdbId?: string } }>(
+  app.get<{ Querystring: { type?: string; limit?: string; offset?: string; imdbId?: string } }>(
     "/ratings",
     async (request, reply) => {
       const typeFilter = request.query.type;
@@ -153,6 +153,10 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: TYPE_ERROR });
       }
       const imdbId = request.query.imdbId?.trim();
+      // A page past the first, for a caller that wants every rating of a kind
+      // (the Shelf's "My rating" sort). Like `limit`, a value that isn't a
+      // non-negative number is ignored rather than refused.
+      const offset = Math.floor(Math.max(Number(request.query.offset) || 0, 0));
 
       const rows = await prisma.rating.findMany({
         where: {
@@ -160,13 +164,17 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
           ...(typeFilter ? { type: typeFilter as MetadataType } : {}),
           ...(imdbId ? { imdbId } : {}),
         },
-        orderBy: { updatedAt: "desc" },
+        // The rest of the primary key breaks ties, so two pages never share
+        // (or both skip) ratings written in the same instant.
+        orderBy: [{ updatedAt: "desc" }, { type: "asc" }, { imdbId: "asc" }, { season: "asc" }, { episode: "asc" }],
         // Filtering by title returns every rating for it — the series, its
         // seasons and its episodes — because the seasons panel draws them all
         // at once and a `limit` would silently blank the oldest-rated episodes
         // of a long-running show. One title's ratings are bounded by its own
         // episode count; the unfiltered list stays capped.
-        ...(imdbId ? {} : { take: Math.min(Math.max(Number(request.query.limit) || 50, 1), 200) }),
+        ...(imdbId
+          ? {}
+          : { take: Math.min(Math.max(Number(request.query.limit) || 50, 1), 200), ...(offset ? { skip: offset } : {}) }),
       });
 
       return { ratings: rows.map(toRatingPayload) };

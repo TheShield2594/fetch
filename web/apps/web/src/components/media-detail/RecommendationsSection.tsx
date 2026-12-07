@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { kindWord, metaRun, PosterCard, PosterCardSkeleton } from "../PosterCard";
 import { CarouselTrack } from "../CarouselTrack";
+import { ScrollArrows } from "../ScrollArrows";
 import { useHorizontalScroll } from "../carousel-utils";
 import type { TrendingMeta } from "../../api";
 import { KICKER } from "../typography";
@@ -45,33 +46,14 @@ export function RecommendationsSection({
         <h3 className={`flex items-center gap-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
           <Sparkles className="h-3.5 w-3.5" /> More like this
         </h3>
-        {/* Mounted even when the row fits, so the cluster fades with layout
-            changes instead of blinking; disabled buttons keep it untabbable. */}
-        <div
-          className={`flex items-center gap-1 transition-opacity duration-slow ${canScrollLeft || canScrollRight ? "" : "pointer-events-none opacity-0"}`}
-          aria-hidden={!canScrollLeft && !canScrollRight}
-        >
-          <button
-            type="button"
-            onClick={() => scroll("left")}
-            disabled={!canScrollLeft}
-            className="flex h-6 w-6 items-center justify-center rounded-full transition-[transform,opacity] duration-base disabled:opacity-30 disabled:cursor-default active:scale-95"
-            style={{ border: "1px solid var(--border-strong)", background: "var(--bg-1)", color: "var(--text-dim)" }}
-            aria-label="Scroll recommendations left"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scroll("right")}
-            disabled={!canScrollRight}
-            className="flex h-6 w-6 items-center justify-center rounded-full transition-[transform,opacity] duration-base disabled:opacity-30 disabled:cursor-default active:scale-95"
-            style={{ border: "1px solid var(--border-strong)", background: "var(--bg-1)", color: "var(--text-dim)" }}
-            aria-label="Scroll recommendations right"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {/* The arrows every rail has, at the same size and likewise
+            hidden on touch, where a finger swipes the row. */}
+        <ScrollArrows
+          canScrollLeft={canScrollLeft}
+          canScrollRight={canScrollRight}
+          onScroll={scroll}
+          subject="recommendations"
+        />
       </div>
       <CarouselTrack
         scrollRef={ref}

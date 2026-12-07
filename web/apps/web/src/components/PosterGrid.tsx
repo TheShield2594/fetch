@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, Ref } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { PosterSizesContext } from "./Poster";
 
 /**
@@ -82,11 +82,16 @@ const SIZES: Record<PosterGridDensity, string> = {
 /** Exported for the test that keeps these in step with the columns. */
 export const posterGridSizes = (density: PosterGridDensity): string => SIZES[density];
 
+/** Past the last card's delay (12 × 30ms) and its fade, with room to spare. */
+const STAGGER_MS = 1000;
+
 export function PosterGrid({
   density = "page",
   className = "",
   gridRef,
   style,
+  stagger = false,
+  onStaggerEnd,
   children,
 }: {
   density?: PosterGridDensity | undefined;
@@ -95,11 +100,39 @@ export function PosterGrid({
   /** For a caller that measures the grid — the Shelf's windowing. */
   gridRef?: Ref<HTMLDivElement> | undefined;
   style?: CSSProperties | undefined;
+  /**
+   * Cascades the cards in on the grid's first paint (`.stagger-in`). Read
+   * when the grid mounts and dropped once the cascade has run, so cards that
+   * arrive later — another page of results, a filter, a windowed row — just
+   * appear.
+   */
+  stagger?: boolean | undefined;
+  /** The cascade has run: for a caller that wants it only once, across remounts. */
+  onStaggerEnd?: (() => void) | undefined;
   children: ReactNode;
 }) {
+  const [staggering, setStaggering] = useState(stagger);
+  const onStaggerEndRef = useRef(onStaggerEnd);
+  useEffect(() => {
+    onStaggerEndRef.current = onStaggerEnd;
+  });
+  useEffect(() => {
+    if (!staggering) return;
+    const timer = window.setTimeout(() => {
+      setStaggering(false);
+      onStaggerEndRef.current?.();
+    }, STAGGER_MS);
+    return () => window.clearTimeout(timer);
+  }, [staggering]);
   return (
     <PosterSizesContext.Provider value={SIZES[density]}>
-      <div ref={gridRef} style={style} className={`grid ${DENSITIES[density]} ${className}`.trimEnd()}>{children}</div>
+      <div
+        ref={gridRef}
+        style={style}
+        className={`grid ${DENSITIES[density]}${staggering ? " stagger-in" : ""} ${className}`.trimEnd()}
+      >
+        {children}
+      </div>
     </PosterSizesContext.Provider>
   );
 }

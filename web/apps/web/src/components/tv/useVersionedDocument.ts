@@ -38,7 +38,8 @@ export type VersionedDocumentConflict = { labels: string[] };
 const MAX_MERGES = 3;
 
 /** `ids`: the conflicts' identities, to tell which have been shown (`labels` can read alike). */
-type Pending<T> = { base: T; theirs: T; version: number; labels: string[]; ids: string[] };
+/** `updatedAt`: when `theirs` was stored, so settling on it keeps the two together. */
+type Pending<T> = { base: T; theirs: T; version: number; updatedAt?: string | null | undefined; labels: string[]; ids: string[] };
 
 /**
  * Load, edit and save one versioned document the TV also writes — TV
@@ -216,7 +217,14 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
         const { merged, conflicts } = result;
         if (conflicts.length > 0) {
           // Keep the form as it is until this person picks.
-          setPending({ base: baseRef.current, theirs: latest.doc, version: latest.version, labels: conflicts, ids: conflictIdsOf(result) });
+          setPending({
+            base: baseRef.current,
+            theirs: latest.doc,
+            version: latest.version,
+            updatedAt: latest.updatedAt,
+            labels: conflicts,
+            ids: conflictIdsOf(result),
+          });
           return;
         }
         settle(latest.doc, latest.version, merged, { storedAt: latest.updatedAt });
@@ -243,7 +251,7 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
         return;
       }
       setPending(null);
-      settle(pending.theirs, pending.version, merged);
+      settle(pending.theirs, pending.version, merged, { storedAt: pending.updatedAt });
       await save();
     },
     [pending, save, settle]

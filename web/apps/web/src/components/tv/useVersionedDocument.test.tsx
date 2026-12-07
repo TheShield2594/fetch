@@ -112,6 +112,29 @@ describe("useVersionedDocument", () => {
     expect(result.current.version).toBe(4);
   });
 
+  it("takes the stored time of the copy a conflict was settled on, even when the save after it fails", async () => {
+    const load = vi
+      .fn<() => Promise<VersionedDocument<Doc>>>()
+      .mockResolvedValueOnce({ doc: { a: 1 }, version: 1, updatedAt: "2026-12-07T10:00:00.000Z" })
+      .mockResolvedValueOnce({ doc: { a: 9 }, version: 2, updatedAt: "2026-12-07T10:05:00.000Z" });
+    const save = vi
+      .fn<(doc: Doc, version: number) => Promise<VersionedDocument<Doc>>>()
+      .mockRejectedValueOnce(conflictError())
+      .mockRejectedValueOnce(new Error("offline"));
+    const { result } = setup(load, save);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.change({ a: 5 }));
+    await act(() => result.current.save());
+    expect(result.current.conflict).toEqual({ labels: ["a"] });
+    expect(result.current.updatedAt).toBe("2026-12-07T10:00:00.000Z");
+
+    await act(() => result.current.resolveConflict("mine"));
+    expect(result.current.saveError).toBe("offline");
+    expect(result.current.version).toBe(2);
+    expect(result.current.updatedAt).toBe("2026-12-07T10:05:00.000Z");
+  });
+
   it("asks again when a new conflict reads the same as one already shown (#1229)", async () => {
     // Every conflict gets the same label, as two dropped badge packs whose
     // addresses differ only in a hidden query can; the identities differ.

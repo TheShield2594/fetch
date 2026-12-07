@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type StreamBadgeRules } from "@fetch/shared/stream-badges";
 import { StreamBadgesEditor } from "./StreamBadgesEditor";
@@ -27,6 +27,22 @@ function Harness({ placement = "BOTTOM" }: { placement?: string }) {
   const [rules, setRules] = useState<StreamBadgeRules>({ imports: [] });
   latest = rules;
   return <StreamBadgesEditor rules={rules} onChange={(update) => setRules(update)} placement={placement} showFileSize showAddon />;
+}
+
+/** Holds each change until `flush`, as a form whose state lags a change made here would. */
+let flush: () => void = () => {};
+const queued: ((rules: StreamBadgeRules) => StreamBadgeRules)[] = [];
+
+function LaggingHarness() {
+  const [rules, setRules] = useState<StreamBadgeRules>({ imports: [] });
+  useEffect(() => {
+    latest = rules;
+  }, [rules]);
+  useEffect(() => {
+    queued.length = 0;
+    flush = () => setRules((current) => queued.splice(0).reduce((acc, change) => change(acc), current));
+  }, []);
+  return <StreamBadgesEditor rules={rules} onChange={(update) => queued.push(update)} placement="BOTTOM" showFileSize showAddon />;
 }
 
 const preview = () => screen.getByRole("figure", { name: "Preview of a source on the TV" });
@@ -212,6 +228,61 @@ describe("StreamBadgesEditor", () => {
       ]);
       expect(latest.imports[1]!.filters.map((f) => f.name)).toEqual(["4K", "Atmos", "Remux"]);
       expect(screen.getByRole("list", { name: "Your badges" })).toBeInTheDocument();
+    });
+
+    it("keeps a copied badge's transparent colours when only its name is edited", async () => {
+      render(<Harness />);
+      await userEvent.click(screen.getByLabelText("Pasted JSON"));
+      await userEvent.click(screen.getByLabelText("Badge pack JSON"));
+      await userEvent.paste(
+        JSON.stringify({ filters: [{ name: "4K", pattern: "2160p", tagStyle: "filled", tagColor: "#80336699", textColor: "#CCFFFFFF" }] })
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Add pasted pack" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Pasted pack 1/ }));
+      await userEvent.click(screen.getByRole("button", { name: /Start my own badges from a copy/ }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Edit 4K" }));
+      const edit = screen.getByRole("form", { name: "Edit 4K" });
+      expect(within(edit).getByLabelText("Tag colour")).toHaveValue("#336699");
+      await userEvent.type(within(edit).getByLabelText("Badge name"), " UHD");
+      await userEvent.click(within(edit).getByRole("button", { name: /Keep changes/ }));
+      expect(latest.imports[1]!.filters[0]).toMatchObject({ name: "4K UHD", tagColor: "#80336699", textColor: "#CCFFFFFF" });
+    });
+
+    it("tries a corrected picture address in the form's preview again", async () => {
+      render(<Harness />);
+      await userEvent.click(screen.getByRole("button", { name: /Make your own badges/ }));
+      const form = await addOwn("Remux", "REMUX");
+      const matches = within(form).getByTestId("badge-form-matches");
+      await userEvent.type(within(form).getByLabelText("Picture address (optional)"), "https://img.example/bad.png");
+      fireEvent.error(within(matches).getByRole("img", { name: "Remux" }));
+      expect(within(matches).queryByRole("img")).not.toBeInTheDocument();
+
+      const address = within(form).getByLabelText("Picture address (optional)");
+      await userEvent.clear(address);
+      await userEvent.type(address, "https://img.example/good.png");
+      expect(within(matches).getByRole("img", { name: "Remux" })).toHaveAttribute("src", "https://img.example/good.png");
+    });
+
+    it("refuses your own badges as a fourth pack while a third is still on its way to the form", async () => {
+      render(<LaggingHarness />);
+      await userEvent.click(screen.getByLabelText("Pasted JSON"));
+      for (let i = 0; i < 3; i++) {
+        await userEvent.click(screen.getByLabelText("Badge pack JSON"));
+        await userEvent.paste(PACK);
+        await userEvent.click(screen.getByRole("button", { name: "Add pasted pack" }));
+        // The third stays queued: the form hasn't taken it when the badge is added.
+        if (i < 2) act(() => flush());
+      }
+      expect(latest.imports).toHaveLength(2);
+      await userEvent.click(screen.getByRole("button", { name: /Make your own badges/ }));
+      const form = await addOwn("Remux", "REMUX");
+      await userEvent.click(within(form).getByRole("button", { name: /Add badge/ }));
+      expect(within(form).getByRole("alert")).toHaveTextContent("The TV keeps 3 packs. Delete one first.");
+      expect(within(form).getByLabelText("Badge name")).toHaveValue("Remux");
+
+      act(() => flush());
+      expect(latest.imports.map((pack) => pack.sourceUrl)).toEqual(["pasted:pack-1", "pasted:pack-2", "pasted:pack-3"]);
     });
 
     it("refuses to import from a fetch:// address", async () => {

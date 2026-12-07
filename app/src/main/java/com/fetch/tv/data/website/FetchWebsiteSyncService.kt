@@ -221,7 +221,9 @@ class FetchWebsiteSyncService @Inject constructor(
                 // One build since the playstore flavour went (#431); the website still shows a label.
                 flavor = "full",
                 ok = error == null,
-                error = error?.let { it.message ?: it.javaClass.simpleName }
+                error = error?.let { it.message ?: it.javaClass.simpleName },
+                // The profile the pass pulled, from the list already read: no extra call here.
+                profileId = remoteProfiles.firstOrNull { it.slot == profileManager.activeProfileId.value }?.id
             )
         }.onFailure { Log.w(TAG, "Couldn't report the sync to the website", it) }
     }

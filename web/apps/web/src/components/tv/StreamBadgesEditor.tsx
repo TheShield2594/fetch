@@ -283,12 +283,26 @@ const NEW_GROUP = "\u0000new";
 const DEFAULT_TAG_COLOR = "#2563eb";
 const DEFAULT_TEXT_COLOR = "#ffffff";
 
+/**
+ * A saved colour as the form keeps it: `#rrggbb` as before, and an ARGB one
+ * (`#aarrggbb`) as saved, so an edit that leaves the colour alone keeps its
+ * transparency. Only picking a colour replaces it, with an opaque one.
+ */
+const draftColor = (value: string): string => {
+  const css = badgeColor(value);
+  if (css === null) return "";
+  return css.length === 9 ? value.trim() : css;
+};
+
+/** A draft colour for `<input type="color">`, which only takes `#rrggbb`. */
+const pickerColor = (value: string): string => badgeColor(value)?.slice(0, 7) ?? value;
+
 const draftFrom = (filter?: StreamBadgeFilter): BadgeDraft => ({
   name: filter?.name ?? "",
   pattern: filter?.pattern ?? "",
   imageURL: filter?.imageURL ?? "",
-  tagColor: filter && filter.tagStyle.toLowerCase() === "filled" ? (badgeColor(filter.tagColor)?.slice(0, 7) ?? "") : "",
-  textColor: filter ? (badgeColor(filter.textColor)?.slice(0, 7) ?? "") : "",
+  tagColor: filter && filter.tagStyle.toLowerCase() === "filled" ? draftColor(filter.tagColor) : "",
+  textColor: filter ? draftColor(filter.textColor) : "",
   group: filter?.groupId ?? "",
   newGroupName: "",
 });
@@ -430,7 +444,7 @@ function BadgeForm({
             <input
               type="color"
               aria-label="Tag colour"
-              value={draft.tagColor}
+              value={pickerColor(draft.tagColor)}
               onChange={(e) => set({ tagColor: e.target.value })}
               className="h-8 w-12 cursor-pointer rounded-lg border"
               style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
@@ -444,7 +458,7 @@ function BadgeForm({
             <input
               type="color"
               aria-label="Text colour"
-              value={draft.textColor}
+              value={pickerColor(draft.textColor)}
               onChange={(e) => set({ textColor: e.target.value })}
               className="h-8 w-12 cursor-pointer rounded-lg border"
               style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
@@ -492,7 +506,8 @@ function BadgeForm({
           style={inputStyle}
         />
         <div className="flex flex-wrap items-center gap-1.5" aria-live="polite" data-testid="badge-form-matches">
-          {draftMatches && <BadgeChip badge={preview} />}
+          {/* Keyed by the picture, so a corrected address is tried afresh rather than kept as failed. */}
+          {draftMatches && <BadgeChip key={preview.imageURL.trim() || "no-picture"} badge={preview} />}
           {others.map((badge) => (
             <BadgeChip key={badge.imageURL.trim() || badge.name} badge={badge} />
           ))}
@@ -633,11 +648,19 @@ export function StreamBadgesEditor({
   const [open, setOpen] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
   const active = activeBadgePack(rules);
-  // The packs as last rendered, for a check made after an import's request returns.
+  // The packs with every change made here applied, for a check made before
+  // the change reaches state: after an import's request returns, or while
+  // another change is still on its way to the form. Each change made here goes
+  // through `update`, which applies it here at once, so a check and the update
+  // after it see the same packs; a change from elsewhere arrives as `rules`.
   const latestRules = useRef(rules);
   useEffect(() => {
     latestRules.current = rules;
   }, [rules]);
+  const update = (change: (latest: StreamBadgeRules) => StreamBadgeRules) => {
+    latestRules.current = change(latestRules.current);
+    onChange(change);
+  };
 
   const add = (sourceUrl: string, payload: string) => {
     if (isBadgePackLimitReached(latestRules.current, sourceUrl)) {
@@ -649,7 +672,7 @@ export function StreamBadgesEditor({
       setMessage({ tone: "error", text: result.error });
       return false;
     }
-    onChange((latest) => upsertBadgePack(latest, result.pack));
+    update((latest) => upsertBadgePack(latest, result.pack));
     setMessage({
       tone: "ok",
       text: `Added ${result.pack.filters.length} ${result.pack.filters.length === 1 ? "badge" : "badges"} and put the pack in use. Save to send it to the TV.`,
@@ -666,7 +689,7 @@ export function StreamBadgesEditor({
     const unwrap = (result: BadgeEdit | StreamBadgeRules) => ("ok" in result ? result : { ok: true as const, rules: result });
     const result = unwrap(edit(latestRules.current));
     if (!result.ok) return result.error;
-    onChange((latest) => {
+    update((latest) => {
       const next = unwrap(edit(latest));
       return next.ok ? next.rules : latest;
     });
@@ -765,7 +788,7 @@ export function StreamBadgesEditor({
                         <Check size={14} aria-hidden="true" /> In use
                       </span>
                     ) : (
-                      <button type="button" className="btn-secondary" onClick={() => onChange((latest) => setActiveBadgePack(latest, pack.sourceUrl))}>
+                      <button type="button" className="btn-secondary" onClick={() => update((latest) => setActiveBadgePack(latest, pack.sourceUrl))}>
                         Use this pack
                       </button>
                     )}
@@ -774,7 +797,7 @@ export function StreamBadgesEditor({
                       className="btn-secondary"
                       aria-label={`Delete ${label}`}
                       onClick={() => {
-                        onChange((latest) => removeBadgePack(latest, pack.sourceUrl));
+                        update((latest) => removeBadgePack(latest, pack.sourceUrl));
                         setMessage({ tone: "ok", text: `Deleted ${label}. Save to send it to the TV.` });
                       }}
                     >
@@ -785,7 +808,7 @@ export function StreamBadgesEditor({
                     <CustomPackBadges
                       pack={pack}
                       apply={applyCustom}
-                      onToggle={(index, on) => onChange((latest) => setBadgeEnabled(latest, pack.sourceUrl, index, on))}
+                      onToggle={(index, on) => update((latest) => setBadgeEnabled(latest, pack.sourceUrl, index, on))}
                     />
                   )}
                   {expanded && !isCustomBadgePack(pack) && (
@@ -808,8 +831,8 @@ export function StreamBadgesEditor({
                       )}
                       <PackBadges
                         pack={pack}
-                        onToggle={(index, on) => onChange((latest) => setBadgeEnabled(latest, pack.sourceUrl, index, on))}
-                        onToggleAll={(on, groupId) => onChange((latest) => setBadgesEnabled(latest, pack.sourceUrl, on, groupId))}
+                        onToggle={(index, on) => update((latest) => setBadgeEnabled(latest, pack.sourceUrl, index, on))}
+                        onToggleAll={(on, groupId) => update((latest) => setBadgesEnabled(latest, pack.sourceUrl, on, groupId))}
                       />
                     </>
                   )}

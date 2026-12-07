@@ -283,10 +283,16 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
 
     // --- Report ---
 
-    /** Tells the website how the sync went, for its overview. Best effort. */
-    suspend fun report(error: Throwable?) {
+    /** Tells the website how the sync went for profile [slot], for its overview. Best effort. */
+    suspend fun report(error: Throwable?, slot: Int? = null) {
         try {
-            client.reportSync(AppInfo.version, FLAVOR, ok = error == null, error = error?.let { it.message ?: it.javaClass.simpleName })
+            client.reportSync(
+                AppInfo.version,
+                FLAVOR,
+                ok = error == null,
+                error = error?.let { it.message ?: it.javaClass.simpleName },
+                profileId = slot?.let { website.profileFor(it)?.id }
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

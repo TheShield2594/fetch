@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Device } from "../api";
 
 /** How often a page waiting for a device to check in asks the API again. */
@@ -22,16 +22,23 @@ export function usePolledDevices(active: boolean, intervalMs: number = DEVICE_PO
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Polls and explicit reloads overlap, so each request takes a number and
+  // only the latest one asked settles into state: an older poll answering
+  // late can't put back a list a newer request has already replaced.
+  const latestRequest = useRef(0);
+
   // Settles into state only while `live()` says the asker still wants it.
   const load = useCallback((live: () => boolean = () => true) => {
+    const request = ++latestRequest.current;
+    const current = () => live() && request === latestRequest.current;
     return api.getDevices().then(
       ({ devices: fetched }) => {
-        if (!live()) return;
+        if (!current()) return;
         setDevices(fetched);
         setError(null);
       },
       (err: unknown) => {
-        if (live()) setError(err instanceof Error ? err.message : "Couldn't load your devices.");
+        if (current()) setError(err instanceof Error ? err.message : "Couldn't load your devices.");
       }
     );
   }, []);

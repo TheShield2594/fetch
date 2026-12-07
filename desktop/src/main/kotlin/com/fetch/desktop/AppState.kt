@@ -671,7 +671,7 @@ class AppState(
             message = "Couldn't sync with the Fetch website: ${e.message}"
             e
         }
-        if (signedIn) web.report(error)
+        if (signedIn) web.report(error, profile.id)
         // Signed out by the website mid-sync is neither: Settings › Account says so itself.
         if (error != null) accountSyncError = error.message ?: error.javaClass.simpleName
         else if (signedIn) {

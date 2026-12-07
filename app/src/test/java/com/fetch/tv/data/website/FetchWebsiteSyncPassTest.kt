@@ -84,7 +84,7 @@ class FetchWebsiteSyncPassTest {
     }
 
     private fun verifyReported(ok: Boolean, error: String?) =
-        coVerify(exactly = 1) { client.reportSync(any(), "full", ok, error) }
+        coVerify(exactly = 1) { client.reportSync(any(), "full", ok, error, any()) }
 
     @Test
     fun `a pass takes the website's profiles and then the active profile's state, and reports success`() = runBlocking {
@@ -99,7 +99,8 @@ class FetchWebsiteSyncPassTest {
             homeCatalogSync.pullFromRemote()
             settingsSync.pullCurrentProfileFromRemote()
             providerKeySync.syncActiveProfile()
-            client.reportSync(any(), "full", true, null)
+            // Naming the profile the pass was for, the active one (#1028).
+            client.reportSync(any(), "full", true, null, "website-1")
         }
         assertFalse(store.needsInitialProfilePush)
     }
@@ -187,6 +188,6 @@ class FetchWebsiteSyncPassTest {
 
         coVerify(exactly = 0) { client.profiles() }
         coVerify(exactly = 0) { collectionSync.pullFromRemote() }
-        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any(), any()) }
     }
 }

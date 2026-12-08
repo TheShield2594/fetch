@@ -433,6 +433,90 @@ describe("ListsPage add-item modal", () => {
     expect(getListItems).toHaveBeenCalledTimes(1);
   });
 
+  describe("ticking several (#1270)", () => {
+    const addToListBulk = vi.mocked(api.addToListBulk);
+
+    beforeEach(() => {
+      addToListBulk.mockReset();
+      addToListBulk.mockImplementation(async (_listId, items) => ({ added: items }));
+    });
+
+    it("adds two ticked titles with one bulk request, and puts them in the grid", async () => {
+      const user = userEvent.setup();
+      search.mockImplementation(async (type) =>
+        type === "movie" ? [result("Solaris"), result("Sunshine"), result("Stalker")] : []
+      );
+      const dialog = await openModal(user);
+
+      await user.click(await dialog.findByRole("checkbox", { name: "Select Sunshine" }));
+      await user.click(dialog.getByRole("checkbox", { name: "Select Stalker" }));
+      await user.click(dialog.getByRole("button", { name: "Add 2 titles" }));
+
+      expect(await screen.findByText("Added 2 titles to Sci-Fi Night")).toBeInTheDocument();
+      expect(addToListBulk).toHaveBeenCalledTimes(1);
+      expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
+        { type: "movie", imdbId: "tt-sunshine", title: "Sunshine" },
+        { type: "movie", imdbId: "tt-stalker", title: "Stalker" },
+      ]);
+      expect(addToList).not.toHaveBeenCalled();
+      expect(dialog.getByRole("button", { name: /Sunshine/ })).toHaveTextContent("Added");
+      expect(dialog.getByRole("checkbox", { name: "Select Sunshine" })).toBeDisabled();
+      expect(dialog.queryByRole("button", { name: /^Add \d/ })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Close dialog" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 1000 });
+      expect(screen.getByRole("button", { name: "Open details for Stalker" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Open details for Sunshine" })).toBeInTheDocument();
+    });
+
+    it("keeps what was ticked across searches", async () => {
+      const user = userEvent.setup();
+      const dialog = await openModal(user);
+      await user.click(await dialog.findByRole("checkbox", { name: "Select Sunshine" }));
+
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Moon")] : []));
+      const input = dialog.getByLabelText("Search films and shows");
+      await user.clear(input);
+      await user.type(input, "moon");
+      await user.click(await dialog.findByRole("checkbox", { name: "Select Moon" }));
+      await user.click(dialog.getByRole("button", { name: "Add 2 titles" }));
+
+      await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+      expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
+        { type: "movie", imdbId: "tt-sunshine", title: "Sunshine" },
+        { type: "movie", imdbId: "tt-moon", title: "Moon" },
+      ]);
+    });
+
+    it("won't tick a title already in the list, and clears the ticks", async () => {
+      const user = userEvent.setup();
+      const dialog = await openModal(user);
+
+      expect(await dialog.findByRole("checkbox", { name: "Select Solaris" })).toBeDisabled();
+      await user.click(dialog.getByRole("checkbox", { name: "Select Sunshine" }));
+      expect(dialog.getByRole("button", { name: "Add 1 title" })).toBeInTheDocument();
+
+      await user.click(dialog.getByRole("button", { name: "Clear" }));
+      expect(dialog.getByRole("checkbox", { name: "Select Sunshine" })).not.toBeChecked();
+      expect(dialog.queryByRole("button", { name: "Add 1 title" })).not.toBeInTheDocument();
+    });
+
+    it("says how many went in and how many failed when a chunk fails", async () => {
+      const user = userEvent.setup();
+      addToListBulk.mockRejectedValue(new Error("list is full"));
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Sunshine"), result("Stalker")] : []));
+      const dialog = await openModal(user);
+
+      await user.click(await dialog.findByRole("checkbox", { name: "Select Sunshine" }));
+      await user.click(dialog.getByRole("checkbox", { name: "Select Stalker" }));
+      await user.click(dialog.getByRole("button", { name: "Add 2 titles" }));
+
+      expect(await screen.findByText("Couldn't add 2 titles to Sci-Fi Night (list is full)")).toBeInTheDocument();
+      // Still ticked, to try again.
+      expect(dialog.getByRole("checkbox", { name: "Select Sunshine" })).toBeChecked();
+    });
+  });
+
   it("searches only the chosen type once the filter narrows", async () => {
     const user = userEvent.setup();
     const dialog = await openModal(user);

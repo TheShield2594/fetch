@@ -24,6 +24,7 @@ export function SearchAddDialog({
   placeholder,
   inputLabel,
   filters,
+  footer,
   onClose,
   children,
 }: {
@@ -39,6 +40,8 @@ export function SearchAddDialog({
   onClose: () => void;
   /** The results, rendered by the caller. */
   children: ReactNode;
+  /** A bar under the results that stays put while they scroll, for a dialog that has one. */
+  footer?: ReactNode | undefined;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useFocusTrap<HTMLDivElement>();
@@ -97,6 +100,11 @@ export function SearchAddDialog({
             dialog has left over, so on a phone with the keyboard up it stops
             where the keyboard starts instead of scrolling on behind it. */}
         <div className="min-h-0 flex-auto overflow-y-auto px-5 py-3 sm:max-h-[50vh]">{children}</div>
+        {footer && (
+          <div className="flex flex-none items-center gap-2 border-t px-5 py-3" style={{ borderColor: "var(--border)" }}>
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -106,7 +114,9 @@ export function SearchAddDialog({
  * One result in such a dialog: artwork, a title and a line under it, and
  * whatever the trailing control is — a plus, a spinner, a tick.
  *
- * The whole row is the button, because the row has exactly one action.
+ * The whole row is the button, because the row has exactly one action. A
+ * dialog that also lets several results be picked at once passes a checkbox
+ * as `selection`, which sits beside the button rather than inside it.
  */
 export function SearchAddResultRow({
   thumbnail,
@@ -116,6 +126,7 @@ export function SearchAddResultRow({
   disabled,
   muted = disabled,
   onAdd,
+  selection,
 }: {
   /** The artwork, or the placeholder a caller draws when there is none. */
   thumbnail: ReactNode;
@@ -126,8 +137,9 @@ export function SearchAddResultRow({
   /** Dims the title. Defaults to `disabled`; pass `false` for a row that is only busy. */
   muted?: boolean | undefined;
   onAdd: () => void;
+  selection?: ReactNode | undefined;
 }) {
-  return (
+  const button = (
     <button
       type="button"
       // Nothing distinguished an item already in the list, so adding the same
@@ -150,5 +162,12 @@ export function SearchAddResultRow({
       </div>
       {trailing}
     </button>
+  );
+  if (!selection) return button;
+  return (
+    <div className="flex items-center gap-1">
+      {selection}
+      <div className="min-w-0 flex-1">{button}</div>
+    </div>
   );
 }

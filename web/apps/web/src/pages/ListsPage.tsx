@@ -251,8 +251,8 @@ function AddItemModal({
   /** `type:imdbId` for everything already in the list, so results can say so. */
   existingKeys: Set<string>;
   onClose: () => void;
-  /** One title went in, with what the search knew about it. */
-  onAdded: (result: SearchResult) => void;
+  /** Titles went in (one, or several ticked at once), with what the search knew about them. */
+  onAdded: (results: SearchResult[]) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<AddFilter>("all");
@@ -260,6 +260,10 @@ function AddItemModal({
   // the modal opened and the parent's refetch is in flight behind it, so without
   // this a row would sit unchanged for as long as the reload took.
   const [addedKeys, setAddedKeys] = useState<Set<string>>(new Set());
+  // Ticked to add together (#1270), keyed by `type:imdbId`. Kept across
+  // searches, so several can be found one after another and added once.
+  const [ticked, setTicked] = useState<Map<string, SearchResult>>(() => new Map());
+  const [addingTicked, setAddingTicked] = useState(false);
   const { showToast } = useToast();
   // The same add the Search cards and the title panel make, toast and all.
   const membership = useListMembership(showToast);
@@ -296,8 +300,55 @@ function AddItemModal({
     void membership
       .setMembership({ id: listId, name: listName }, { type: result.type, imdbId: result.imdbId, name: result.name }, true, markAdded)
       .then((added) => {
-        if (added) onAdded(result);
+        if (added) onAdded([result]);
       });
+  };
+
+  const isIn = (key: string) => existingKeys.has(key) || addedKeys.has(key);
+  // A ticked title added on its own meanwhile is no longer waiting.
+  const waiting = [...ticked.entries()].filter(([key]) => !isIn(key)).map(([, result]) => result);
+  const toggleTicked = (result: SearchResult) =>
+    setTicked((prev) => {
+      const next = new Map(prev);
+      const key = resultKey(result.type, result.imdbId);
+      if (next.has(key)) next.delete(key);
+      else next.set(key, result);
+      return next;
+    });
+
+  const addTicked = async () => {
+    const chosen = waiting;
+    if (chosen.length === 0 || addingTicked) return;
+    setAddingTicked(true);
+    try {
+      const { done, failed, error } = await inBulkChunks(chosen, (chunk) =>
+        api.addToListBulk(
+          listId,
+          chunk.map((result) => ({ type: result.type, imdbId: result.imdbId, title: result.name }))
+        )
+      );
+      if (done.length > 0) {
+        const doneKeys = done.map((result) => resultKey(result.type, result.imdbId));
+        setAddedKeys((prev) => new Set([...prev, ...doneKeys]));
+        // What failed stays ticked, so it can be tried again.
+        setTicked((prev) => {
+          const next = new Map(prev);
+          for (const key of doneKeys) next.delete(key);
+          return next;
+        });
+        onAdded(done);
+      }
+      const reason = reasonOf(error, "unknown error");
+      if (failed.length === 0) {
+        showToast(`Added ${plural(done.length, "title")} to ${listName}`, "success");
+      } else if (done.length > 0) {
+        showToast(`Added ${plural(done.length, "title")} to ${listName}; couldn't add ${failed.length} (${reason})`, "error");
+      } else {
+        showToast(`Couldn't add ${plural(failed.length, "title")} to ${listName} (${reason})`, "error");
+      }
+    } finally {
+      setAddingTicked(false);
+    }
   };
 
   return (
@@ -309,6 +360,21 @@ function AddItemModal({
       placeholder="Search films & shows…"
       inputLabel="Search films and shows"
       onClose={onClose}
+      footer={
+        waiting.length > 0 ? (
+          <>
+            <p className="min-w-0 flex-1 text-sm" style={{ color: "var(--text-dim)" }} aria-live="polite">
+              {plural(waiting.length, "title")} ticked
+            </p>
+            <button type="button" onClick={() => setTicked(new Map())} disabled={addingTicked} className="btn-secondary btn-sm">
+              Clear
+            </button>
+            <button type="button" onClick={() => void addTicked()} disabled={addingTicked} className="btn-primary btn-sm">
+              {addingTicked ? "Adding…" : `Add ${plural(waiting.length, "title")}`}
+            </button>
+          </>
+        ) : undefined
+      }
       filters={
         <SegmentedControl
           label="Filter by type"
@@ -327,7 +393,7 @@ function AddItemModal({
       <div className="space-y-1">
         {results.map((r) => {
           const key = resultKey(r.type, r.imdbId);
-          const already = existingKeys.has(key) || addedKeys.has(key);
+          const already = isIn(key);
           const pending = membership.isPending(listId, r);
           return (
             <SearchAddResultRow
@@ -335,6 +401,16 @@ function AddItemModal({
               disabled={pending || already}
               muted={already}
               onAdd={() => handleAdd(r)}
+              selection={
+                <input
+                  type="checkbox"
+                  checked={!already && ticked.has(key)}
+                  disabled={already || pending || addingTicked}
+                  onChange={() => toggleTicked(r)}
+                  aria-label={`Select ${r.name}`}
+                  className="h-5 w-5 flex-none cursor-pointer accent-accent-500 disabled:cursor-default disabled:opacity-40"
+                />
+              }
               thumbnail={
                 r.poster ? (
                   <Poster src={r.poster} alt="" className="h-full w-full" sizes="40px" />
@@ -1620,28 +1696,34 @@ function ListView({
           listName={list.name}
           existingKeys={existingItemKeys}
           onClose={() => setShowAddModal(false)}
-          onAdded={(result) => {
+          onAdded={(results) => {
             // Into the grid from what the search already knows, rather than a
             // refetch of the whole list per add: on a few thousand titles
             // that was the whole list again each time. A new title has no
             // place in an arranged order yet, so it sorts where the server
             // would put it.
-            const added: ListItemWithMeta = {
-              listId: list.id,
-              type: result.type,
-              imdbId: result.imdbId,
-              addedAt: new Date().toISOString(),
-              position: null,
-              title: result.name,
-              metadata: {
-                name: result.name,
-                poster: result.poster,
-                year: result.year,
-                genres: result.genres,
-                rating: result.rating,
-              },
-            };
-            setItems((prev) => (prev.some((item) => itemKey(item) === itemKey(added)) ? prev : [...prev, added]));
+            const addedAt = new Date().toISOString();
+            const added = results.map(
+              (result): ListItemWithMeta => ({
+                listId: list.id,
+                type: result.type,
+                imdbId: result.imdbId,
+                addedAt,
+                position: null,
+                title: result.name,
+                metadata: {
+                  name: result.name,
+                  poster: result.poster,
+                  year: result.year,
+                  genres: result.genres,
+                  rating: result.rating,
+                },
+              })
+            );
+            setItems((prev) => {
+              const have = new Set(prev.map(itemKey));
+              return [...prev, ...added.filter((item) => !have.has(itemKey(item)))];
+            });
             void onListsChanged();
           }}
         />

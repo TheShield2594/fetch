@@ -1,11 +1,10 @@
-import { useCallback, useEffect } from "react";
-import { api, runtimeConfig, type TrendingMeta, type UserPreferences } from "../../api";
+import { useCallback } from "react";
+import { api, type TrendingMeta, type UserPreferences } from "../../api";
 import { useDiscoverSection } from "../../hooks/useDiscoverSection";
-import { useRefreshOnReturn } from "../../hooks/useRefreshOnReturn";
 import { regionLabel } from "../../utils/locales";
 import { DiscoverRail } from "./DiscoverRail";
-import type { DiscoveryCardState, DiscoveryItem } from "./DiscoveryCard";
 import { interleave } from "./interleave";
+import { type RailContext, useLoadIfStale } from "./railSection";
 
 /*
  * "On <service>" rails (#1298): one for each streaming service the account
@@ -18,13 +17,6 @@ import { interleave } from "./interleave";
  * nothing unseen in it — a service with no titles in the region, or every
  * title watched — draws nothing.
  */
-
-/** The rail's share of the page: what is unseen, and how a card opens and is marked. */
-export type RailContext = {
-  unseen: (items: TrendingMeta[]) => TrendingMeta[];
-  onSelect: (item: DiscoveryItem) => void;
-  cardState: (item: TrendingMeta) => DiscoveryCardState;
-};
 
 type StreamingChoice = { region: string; providers: { key: string; name: string }[] };
 
@@ -41,17 +33,6 @@ const choiceFrom = (prefs: UserPreferences): StreamingChoice => {
     }),
   };
 };
-
-/** Asked on mount and on a profile switch unless fresh, and again on coming back to the page. */
-function useLoadIfStale(loadIfStale: () => Promise<void>, enabled = true) {
-  const profileId = runtimeConfig.getProfileId();
-  useEffect(() => {
-    if (enabled) void loadIfStale();
-  }, [profileId, enabled, loadIfStale]);
-  useRefreshOnReturn(() => {
-    if (enabled) void loadIfStale();
-  });
-}
 
 function ProviderRail({ provider, region, unseen, onSelect, cardState }: RailContext & {
   provider: StreamingChoice["providers"][number];

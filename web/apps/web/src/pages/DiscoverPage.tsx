@@ -44,6 +44,7 @@ import {
 } from "../components/discover/featureCandidates";
 import { DiscoverRail } from "../components/discover/DiscoverRail";
 import { interleave } from "../components/discover/interleave";
+import { GenreRails } from "../components/discover/GenreRails";
 import { ProviderRails } from "../components/discover/ProviderRails";
 import type { DiscoveryCardState, DiscoveryItem } from "../components/discover/DiscoveryCard";
 import { NowPlayingList } from "../components/discover/NowPlayingList";
@@ -731,6 +732,13 @@ export function DiscoverPage() {
     features === null && (trendingMovies.loading || trendingSeries.loading || liveFeatures.length > 0);
   const lead = features?.[0] ?? null;
 
+  // Every title the trending and anime rails were given, which the genre
+  // rails leave out (#1297) so a title is offered once.
+  const railedAbove = useMemo(
+    () => new Set([...trendingMovies.value, ...trendingSeries.value, ...anime.value].map((m) => m.id)),
+    [trendingMovies.value, trendingSeries.value, anime.value]
+  );
+
   const unseen = useCallback(
     (items: TrendingMeta[]) => items.filter((m) => !seen.has(m.id) && m.id !== lead?.id),
     [seen, lead]
@@ -1073,6 +1081,9 @@ export function DiscoverPage() {
           {/* The services the account chose in Settings (#1298), one rail
               each; none chosen, nothing here and no request for them. */}
           <ProviderRails unseen={unseen} onSelect={openMeta} cardState={cardState} />
+          {/* The profile's two most-watched genres (#1297), once its history
+              has ten watches to go on. */}
+          <GenreRails exclude={railedAbove} unseen={unseen} onSelect={openMeta} cardState={cardState} />
         </>
       )}
 

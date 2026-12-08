@@ -490,14 +490,14 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     const imdbId = request.params.imdbId.trim();
     if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
     const profileId = request.profileId!;
-    const where = { profileId, type: "movie" as const, imdbId };
-    // Deleted by the ids read, so the Trakt plays removed are exactly the
-    // rows removed here, even if a sync lands a play in between.
-    const found = await prisma.watchEvent.findMany({ where, select: { id: true, traktHistoryId: true } });
-    if (found.length > 0) {
-      await prisma.watchEvent.deleteMany({ where: { ...where, id: { in: found.map((row) => row.id) } } });
-    }
-    removeTraktHistory(profileId, found.map((row) => row.traktHistoryId), request.log);
+    // One statement that hands back what it removed, so the Trakt plays
+    // removed are exactly the rows deleted here, even if a poll links or adds
+    // a play while this runs.
+    const deleted = await prisma.$queryRaw<{ traktHistoryId: bigint | null }[]>`
+      DELETE FROM "WatchEvent"
+      WHERE "profileId" = ${profileId}::uuid AND "type" = 'movie'::"WatchEventType" AND "imdbId" = ${imdbId}
+      RETURNING "traktHistoryId"`;
+    removeTraktHistory(profileId, deleted.map((row) => row.traktHistoryId), request.log);
     return reply.code(204).send();
   });
 

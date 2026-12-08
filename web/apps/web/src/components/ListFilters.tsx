@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { ChevronDown, ChevronUp, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import type { ListItemWithMeta, MediaType } from "../api";
 import { DotSpinner } from "./DotSpinner";
 import { SegmentedControl, type SegmentedOption } from "./SegmentedControl";
@@ -128,7 +128,9 @@ export function ListFiltersButton({
 }) {
   return (
     // The word is hidden below `sm`, as on Search, so the name comes from
-    // `aria-label`, which also carries the count.
+    // `aria-label`, which also carries the count. One chevron, turned when
+    // open, rather than Search's pair: an icon two pages share moves into the
+    // cold-start icons chunk, and ChevronUp would have tipped it over budget.
     <button
       type="button"
       onClick={onToggle}
@@ -148,7 +150,7 @@ export function ListFiltersButton({
           {count}
         </span>
       )}
-      {open ? <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />}
+      <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform duration-base ${open ? "rotate-180" : ""}`} />
     </button>
   );
 }

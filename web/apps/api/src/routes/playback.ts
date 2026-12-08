@@ -101,17 +101,29 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
     // Truncated because Prisma rejects a fractional `take`, which made `?limit=1.5` a 500.
     const limit = Math.min(Math.max(Math.trunc(Number(request.query.limit)) || 50, 1), 200);
 
-    const query = {
-      where: { profileId: request.profileId!, ...(type ? { type } : {}) },
-      orderBy: { pausedAt: "desc" as const },
-      take: limit,
-    };
-    const fetched = await prisma.playbackProgress.findMany(query);
+    const where = { profileId: request.profileId!, ...(type ? { type } : {}) };
     // Resume points for something watched since (e.g. finished on Trakt) are
-    // dropped and cleared; a second read refills the page they left.
-    let rows = await withoutOvertakenPlayback(request.profileId!, fetched, request.log);
-    if (rows.length < fetched.length && fetched.length === limit) {
-      rows = await withoutOvertakenPlayback(request.profileId!, await prisma.playbackProgress.findMany(query), request.log);
+    // dropped and cleared; further reads refill the page they left. Paging is
+    // by a (pausedAt, id) cursor, so it moves on whether or not a clear landed.
+    type Row = Awaited<ReturnType<typeof prisma.playbackProgress.findMany>>[number];
+    const rows: Row[] = [];
+    let after: { pausedAt: Date; id: string } | null = null;
+    for (let page = 0; page < 5 && rows.length < limit; page++) {
+      const fetched: Row[] = await prisma.playbackProgress.findMany({
+        where: after
+          ? {
+              ...where,
+              OR: [{ pausedAt: { lt: after.pausedAt } }, { pausedAt: after.pausedAt, id: { lt: after.id } }],
+            }
+          : where,
+        orderBy: [{ pausedAt: "desc" as const }, { id: "desc" as const }],
+        take: limit,
+      });
+      const kept = await withoutOvertakenPlayback(request.profileId!, fetched, request.log);
+      rows.push(...kept.slice(0, limit - rows.length));
+      const last: Row | undefined = fetched[fetched.length - 1];
+      if (fetched.length < limit || !last) break;
+      after = { pausedAt: last.pausedAt, id: last.id };
     }
     if (rows.length === 0) return { playback: [] };
 

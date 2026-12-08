@@ -42,6 +42,9 @@ vi.mock("../lib/watch-event.js", () => watchEventLibMock);
 const traktClientMock = { removeTraktHistory: vi.fn() };
 vi.mock("../lib/trakt-client.js", () => traktClientMock);
 
+const upcomingMock = { getCachedShowDetails: vi.fn() };
+vi.mock("../lib/upcoming-episodes.js", () => upcomingMock);
+
 const resetMocks = () => {
   vi.clearAllMocks();
   prismaMock.kV.findMany.mockResolvedValue([]);
@@ -535,5 +538,74 @@ describe("GET /series/progress — next up from the furthest episode", () => {
     );
     const back = await app.inject({ method: "GET", url: "/series/progress" });
     expect(back.json().progress).toHaveLength(1);
+  });
+
+  it("brings back a dismissed unaired episode once TMDB says it has aired", async () => {
+    prismaMock.profileDocument.findUnique.mockResolvedValue({
+      document: {
+        features: {
+          trakt_settings: {
+            dismissed_next_up_keys: {
+              type: "string_set",
+              value: [["tt-buffy", 3, 5, 3, 6, "0", 1, "Buffy"].join("\u001f")],
+            },
+          },
+        },
+      },
+      version: 1,
+      updatedAt: new Date(),
+    });
+    let lastAired = { season_number: 3, episode_number: 5 };
+    tmdbClientMock.getTmdb.mockResolvedValue({});
+    upcomingMock.getCachedShowDetails.mockImplementation(async () => ({
+      nextEpisodeToAir: null,
+      lastEpisodeToAir: { ...lastAired, name: "", air_date: "2026-01-01" },
+    }));
+
+    const app = await buildApp();
+    const hidden = await app.inject({ method: "GET", url: "/series/progress" });
+    expect(hidden.json().progress).toEqual([]);
+
+    lastAired = { season_number: 3, episode_number: 6 };
+    const back = await app.inject({ method: "GET", url: "/series/progress" });
+    expect(back.json().progress).toHaveLength(1);
+  });
+});
+
+describe("POST /series/:imdbId/watch-next — the episode the card offered", () => {
+  beforeEach(() => {
+    resetMocks();
+    prismaMock.seriesProgress.findUnique.mockResolvedValue({ seriesImdbId: "tt-buffy", lastSeason: 1, lastEpisode: 2 });
+    prismaMock.metadata.findUnique.mockResolvedValue({ tmdbId: 95, totalEpisodes: null });
+    prismaMock.watchEvent.findFirst.mockResolvedValue({ season: 3, episode: 5 });
+    prismaMock.watchEvent.create.mockResolvedValue({});
+    nextEpisodeMock.computeNextEpisode.mockResolvedValue({ season: 3, episode: 6 });
+  });
+
+  it("marks the episode after the furthest one watched, as GET /series/progress offers", async () => {
+    const app = await buildApp();
+    const response = await app.inject({ method: "POST", url: "/series/tt-buffy/watch-next" });
+
+    expect(response.statusCode).toBe(200);
+    expect(nextEpisodeMock.computeNextEpisode).toHaveBeenCalledWith("tt-buffy", 95, 3, 5);
+    expect(prismaMock.watchEvent.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ seriesImdbId: "tt-buffy", season: { gt: 0 } }),
+        orderBy: [{ season: "desc" }, { episode: "desc" }],
+      })
+    );
+  });
+
+  it("follows the most recent episode when the profile turned the setting off", async () => {
+    prismaMock.profileDocument.findUnique.mockResolvedValue({
+      document: { features: { layout_settings: { next_up_from_furthest_episode: { type: "boolean", value: false } } } },
+      version: 1,
+      updatedAt: new Date(),
+    });
+
+    const app = await buildApp();
+    await app.inject({ method: "POST", url: "/series/tt-buffy/watch-next" });
+
+    expect(nextEpisodeMock.computeNextEpisode).toHaveBeenCalledWith("tt-buffy", 95, 1, 2);
   });
 });

@@ -256,11 +256,10 @@ export const pushTraktHistoryAdd = async (
   if (params.type === "episode" && (params.season == null || params.episode == null)) return;
   const ids = externalIdsFor(params.type === "movie" ? params.imdbId : (params.seriesImdbId ?? params.imdbId), TRAKT_ID_SOURCES);
   if (!ids) return;
-  const owner = await traktOwnerForProfile(params.profileId);
-  if (!owner) return;
-
-  const watched_at = params.watchedAt.toISOString();
   try {
+    const owner = await traktOwnerForProfile(params.profileId);
+    if (!owner) return;
+    const watched_at = params.watchedAt.toISOString();
     const client = await getTraktClient(owner);
     await client.addToHistory(
       params.type === "movie"
@@ -761,8 +760,10 @@ export const pollTraktHistory = async (
     activities.episodePlays = playCounts?.episodes ?? previousActivities?.episodePlays ?? null;
   }
 
+  let widenMovies = false;
+  let widenEpisodes = false;
   if (!isBackfill && !truncated && previousActivities && activities) {
-    const widenMovies =
+    widenMovies =
       changedOutsideWindow(previousActivities.movies, activities.movies, movieHistory) ||
       (activityAdvanced(previousActivities.movies, activities.movies) &&
         gainedUnseenPlays(
@@ -770,7 +771,7 @@ export const pollTraktHistory = async (
           playCounts?.movies,
           playsSince(previousActivities.movies, movieHistory)
         ));
-    const widenEpisodes =
+    widenEpisodes =
       changedOutsideWindow(previousActivities.episodes, activities.episodes, episodeHistory) ||
       (activityAdvanced(previousActivities.episodes, activities.episodes) &&
         gainedUnseenPlays(
@@ -793,6 +794,18 @@ export const pollTraktHistory = async (
         logger.warn("Trakt history reconcile was cut short by TRAKT_BACKFILL_MAX_PAGES; older backdated plays may be missing");
       }
     }
+    // Without play totals a backdated play beside a live one can't be told
+    // apart, so an advanced activity that wasn't reconciled is not recorded as
+    // seen: the next poll judges the same change again, with stats if Trakt
+    // answers then.
+    if (!playCounts) {
+      if (!widenMovies && activityAdvanced(previousActivities.movies, activities.movies)) {
+        activities.movies = previousActivities.movies;
+      }
+      if (!widenEpisodes && activityAdvanced(previousActivities.episodes, activities.episodes)) {
+        activities.episodes = previousActivities.episodes;
+      }
+    }
   }
 
   const importedWatchEvents = { movies: 0, episodes: 0 };
@@ -801,6 +814,8 @@ export const pollTraktHistory = async (
   // hundreds of plays of the same show, and each upsert is a database round
   // trip that writes the value already there.
   const upsertedTitles = new Set<string>();
+  // Titles this run stored a new play for ("movie:tt…" / "series:tt…").
+  const titlesWithNewPlays = new Set<string>();
 
   // How many plays this run carries for each item, counted before anything is
   // written. A row's aggregate play count may only be dropped when the backfill
@@ -949,6 +964,7 @@ export const pollTraktHistory = async (
       (await findSameDayUnlinked(historyId, { profileId, type: "movie", imdbId, watchedAt: watchedAtDate }));
 
     if (!existingEvent || (await reconcileExistingEvent(existingEvent, historyId, `movie:${imdbId}`)) === "taken") {
+      titlesWithNewPlays.add(`movie:${imdbId}`);
       await createOrReconcileEvent(
         { type: "movie", imdbId, watchedAt: watchedAtDate, plays: 1, traktHistoryId: historyId, profileId },
         historyId,
@@ -1005,6 +1021,7 @@ export const pollTraktHistory = async (
       (await reconcileExistingEvent(existingEvent, historyId, `episode:${seriesImdbId}:${season}:${episode}`)) ===
         "taken"
     ) {
+      titlesWithNewPlays.add(`series:${seriesImdbId}`);
       await createOrReconcileEvent(
         {
           type: "episode",
@@ -1048,12 +1065,17 @@ export const pollTraktHistory = async (
   // What was watched in another Trakt app comes off the watchlist here as it
   // would have had it been watched here. Imported lazily: that module pushes
   // its removals through this one.
+  // A reconcile walks the whole history of a kind, and a title watched years
+  // ago and re-added to the watchlist since must stay there: for a widened
+  // kind only titles that gained a play in this run count.
   const watchedTitles = [
     ...movieHistory
       .map((entry) => entry.movie?.ids?.imdb)
-      .filter((id): id is string => !!id)
+      .filter((id): id is string => !!id && (!widenMovies || titlesWithNewPlays.has(`movie:${id}`)))
       .map((imdbId) => ({ type: "movie" as const, imdbId })),
-    ...[...seriesProgressByImdb.keys()].map((imdbId) => ({ type: "series" as const, imdbId })),
+    ...[...seriesProgressByImdb.keys()]
+      .filter((imdbId) => !widenEpisodes || titlesWithNewPlays.has(`series:${imdbId}`))
+      .map((imdbId) => ({ type: "series" as const, imdbId })),
   ];
   if (watchedTitles.length > 0) {
     const { removeWatchedFromWatchlist } = await import("./watchlist-watched.js");

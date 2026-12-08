@@ -892,12 +892,17 @@ export class TraktClient {
       const rejected = body.includes("invalid_grant");
       if (rejected) {
         // Unless someone else spent it: another process (or a client built
-        // before the last refresh) exchanged it and stored the new pair. That
-        // pair is good, so use it rather than flag the account for sign-in.
-        const stored = await this.readStoredTokens().catch(() => null);
+        // before the last refresh) exchanged it and stored a new pair. Then the
+        // account is fine and isn't flagged for sign-in, but this client fails
+        // the request rather than adopt the stored pair: the row could equally
+        // hold a different Trakt account connected since, and this client's
+        // work (history ids, a sync cursor) belongs to the one it started with.
+        // The next client built from the row starts clean. A failed lookup is
+        // passed on as it is: not knowing is no reason to ask for a sign-in.
+        const stored = await this.readStoredTokens();
         if (stored && stored.refreshToken !== spent) {
-          logger.info("Trakt refresh token was already exchanged elsewhere; using the stored pair");
-          return stored;
+          logger.info("Trakt refresh token was already exchanged elsewhere; not flagging the account");
+          throw new Error("Trakt tokens were replaced while this request was in flight; retry with a new client");
         }
         refreshListener?.rejected(this.tokenRowId, logger);
       }

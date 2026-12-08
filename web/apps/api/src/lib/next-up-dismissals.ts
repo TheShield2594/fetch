@@ -17,6 +17,8 @@ export type NextUpDismissal = {
   seedEpisode: number | null;
   season: number | null;
   episode: number | null;
+  /** Whether the offered episode had aired when dismissed; null when not recorded. */
+  hadAired: boolean | null;
   dismissedAtMs: number;
 };
 
@@ -32,7 +34,7 @@ export const decodeNextUpDismissal = (raw: string): NextUpDismissal | null => {
   if (!value.includes(SEPARATOR)) {
     const id = value.split("|")[0]!.trim();
     return id
-      ? { contentId: id, seedSeason: null, seedEpisode: null, season: null, episode: null, dismissedAtMs: 0 }
+      ? { contentId: id, seedSeason: null, seedEpisode: null, season: null, episode: null, hadAired: null, dismissedAtMs: 0 }
       : null;
   }
   const parts = value.split(SEPARATOR);
@@ -44,9 +46,14 @@ export const decodeNextUpDismissal = (raw: string): NextUpDismissal | null => {
     seedEpisode: toInt(parts[2]),
     season: toInt(parts[3]),
     episode: toInt(parts[4]),
+    hadAired: parts[5] === "1" ? true : parts[5] === "0" ? false : null,
     dismissedAtMs: toInt(parts[6]) ?? 0,
   };
 };
+
+export const awaitingAirCheck = (dismissal: NextUpDismissal, season: number, episode: number): boolean =>
+  dismissal.hadAired === false &&
+  (order(dismissal.season, dismissal.episode) === null || order(dismissal.season, dismissal.episode) === order(season, episode));
 
 const order = (season: number | null, episode: number | null): number | null =>
   season === null || episode === null ? null : season * 100_000 + episode;
@@ -54,19 +61,23 @@ const order = (season: number | null, episode: number | null): number | null =>
 /**
  * Whether a dismissal still hides the show, given where Up Next stands now:
  * the seed it continues from and the episode it offers. Unknowns don't bring
- * the show back. (The TV also lifts it when a dismissed unaired episode airs;
- * the website only offers aired episodes, so that case doesn't arise here.)
+ * the show back. As on the TV, a dismissed episode that hadn't aired comes
+ * back once that same episode has (`hasAired`; unknown keeps it hidden).
  */
 export const dismissalHides = (
   dismissal: NextUpDismissal,
-  current: { seedSeason: number; seedEpisode: number; season: number; episode: number }
+  current: { seedSeason: number; seedEpisode: number; season: number; episode: number; hasAired?: boolean | null }
 ): boolean => {
   const storedSeed = order(dismissal.seedSeason, dismissal.seedEpisode);
   const storedOffer = order(dismissal.season, dismissal.episode);
   if (storedSeed === null && storedOffer === null) return true;
   const seedMoved = storedSeed !== null && order(current.seedSeason, current.seedEpisode)! > storedSeed;
   const laterOffer = storedOffer !== null && order(current.season, current.episode)! > storedOffer;
-  return !(seedMoved || laterOffer);
+  const dismissedEpisodeAired =
+    dismissal.hadAired === false &&
+    current.hasAired === true &&
+    (storedOffer === null || order(current.season, current.episode) === storedOffer);
+  return !(seedMoved || laterOffer || dismissedEpisodeAired);
 };
 
 /** The profile's dismissals by content id, from its TV settings document (newest entry per show wins). */

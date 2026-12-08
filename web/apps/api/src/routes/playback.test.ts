@@ -61,7 +61,11 @@ describe("playback routes", () => {
 
       expect(response.statusCode).toBe(200);
       expect(prismaMock.playbackProgress.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { profileId: PROFILE_ID }, orderBy: { pausedAt: "desc" }, take: 50 })
+        expect.objectContaining({
+          where: { profileId: PROFILE_ID },
+          orderBy: [{ pausedAt: "desc" }, { id: "desc" }],
+          take: 50,
+        })
       );
       expect(response.json()).toEqual({
         playback: [
@@ -168,6 +172,42 @@ describe("playback routes", () => {
 
       expect(response.json().playback).toHaveLength(1);
       expect(prismaMock.playbackProgress.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("pages on past a full page of cleared points, even when the clear fails", async () => {
+      // Page 1 is two finished episodes; page 2 holds the one still to resume.
+      const finished = (id: string, minutes: number) =>
+        row({
+          id,
+          type: "episode",
+          imdbId: "tt0903747",
+          season: 2,
+          episode: 7,
+          key: `episode:tt0903747:2:7:${id}`,
+          pausedAt: new Date(PAUSED_AT.getTime() - minutes * 60_000),
+        });
+      const firstPage = [finished("a", 0), finished("b", 1)];
+      const film = row({ id: "c", pausedAt: new Date(PAUSED_AT.getTime() - 2 * 60_000) });
+      prismaMock.playbackProgress.findMany.mockResolvedValueOnce(firstPage).mockResolvedValueOnce([film]);
+      prismaMock.playbackProgress.deleteMany.mockRejectedValue(new Error("db down"));
+      prismaMock.metadata.findMany.mockResolvedValue([]);
+      prismaMock.watchEvent.findMany.mockResolvedValue([watch({})]);
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/playback?limit=2" });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().playback.map((p: { id: string }) => p.id)).toEqual(["c"]);
+      // The second read starts after the last row of the first, not at the top again.
+      expect(prismaMock.playbackProgress.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          where: {
+            profileId: PROFILE_ID,
+            OR: [{ pausedAt: { lt: firstPage[1]!.pausedAt } }, { pausedAt: firstPage[1]!.pausedAt, id: { lt: "b" } }],
+          },
+        })
+      );
     });
 
     it("drops a film watched since it was paused", async () => {

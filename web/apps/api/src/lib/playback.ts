@@ -248,7 +248,9 @@ export const withoutOvertakenPlayback = async <T extends PlaybackRowRef>(
   const imdbIds = [...new Set(rows.map((row) => row.imdbId))];
   const earliestPause = rows.reduce((min, row) => (row.pausedAt < min ? row.pausedAt : min), rows[0]!.pausedAt);
   const watches = await prisma.watchEvent.findMany({
-    where: { profileId, imdbId: { in: imdbIds }, watchedAt: { gte: earliestPause } },
+    // A "date unknown" play carries a placeholder time (when it was imported),
+    // which says nothing about whether it came after the pause.
+    where: { profileId, imdbId: { in: imdbIds }, watchedAt: { gte: earliestPause }, dateUnknown: false },
     select: { type: true, imdbId: true, seriesImdbId: true, season: true, episode: true, watchedAt: true },
   });
   const overtaken = findOvertakenPlayback(rows, watches);

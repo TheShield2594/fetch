@@ -52,6 +52,34 @@ describe("importTrackerItems", () => {
     expect(rows[0]).toMatchObject({ dateUnknown: false, watchedAt: new Date("2026-01-02T20:00:00Z") });
   });
 
+  it("never lets an undated play move a show's progress past a dated one", async () => {
+    const profile = await createProfile("Sam");
+    const syncedAt = new Date("2026-02-01T08:00:00Z");
+    await importTrackerItems(profile.id, [
+      { type: "episode", seriesImdbId: "tt5753856", season: 2, episode: 3, watchedAt: new Date("2026-01-03T20:00:00Z") },
+      // Undated, so stamped with the sync's own (later) time.
+      { type: "episode", seriesImdbId: "tt5753856", season: 1, episode: 1, watchedAt: syncedAt, undated: true },
+    ], []);
+    const progress = await prisma.seriesProgress.findFirstOrThrow({ where: { profileId: profile.id, seriesImdbId: "tt5753856" } });
+    expect(progress).toMatchObject({ lastSeason: 2, lastEpisode: 3 });
+
+    // A later sync bringing only undated plays leaves it where it is too.
+    await importTrackerItems(profile.id, [
+      { type: "episode", seriesImdbId: "tt5753856", season: 1, episode: 2, watchedAt: new Date("2026-02-02T08:00:00Z"), undated: true },
+    ], []);
+    const after = await prisma.seriesProgress.findFirstOrThrow({ where: { profileId: profile.id, seriesImdbId: "tt5753856" } });
+    expect(after).toMatchObject({ lastSeason: 2, lastEpisode: 3 });
+  });
+
+  it("seeds a show's progress from undated plays when it has nothing else", async () => {
+    const profile = await createProfile("Sam");
+    await importTrackerItems(profile.id, [
+      { type: "episode", seriesImdbId: "tt5753856", season: 1, episode: 4, watchedAt: new Date("2026-02-01T08:00:00Z"), undated: true },
+    ], []);
+    const progress = await prisma.seriesProgress.findFirstOrThrow({ where: { profileId: profile.id, seriesImdbId: "tt5753856" } });
+    expect(progress).toMatchObject({ lastSeason: 1, lastEpisode: 4 });
+  });
+
   it("skips ids that aren't IMDb ids", async () => {
     const profile = await createProfile("Sam");
     const summary = await importTrackerItems(profile.id, [{ type: "movie", imdbId: "simkl:123", watchedAt: new Date() }], [

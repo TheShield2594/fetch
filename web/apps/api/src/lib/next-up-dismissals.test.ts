@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { decodeNextUpDismissal, dismissalHides, nextUpDismissalsFromTvSettings } from "./next-up-dismissals.js";
 
 const US = "\u001f";
-const encoded = (id: string, seed: [number, number], offer: [number, number], at = 1) =>
-  [id, seed[0], seed[1], offer[0], offer[1], "1", at, "Title"].join(US);
+const encoded = (id: string, seed: [number, number], offer: [number, number], at = 1, aired = "1") =>
+  [id, seed[0], seed[1], offer[0], offer[1], aired, at, "Title"].join(US);
 
 describe("next up dismissals from the TV", () => {
   it("decodes the current encoding and the legacy keys", () => {
@@ -13,8 +13,11 @@ describe("next up dismissals from the TV", () => {
       seedEpisode: 4,
       season: 1,
       episode: 5,
+      hadAired: true,
       dismissedAtMs: 9,
     });
+    expect(decodeNextUpDismissal(encoded("tt1", [1, 4], [1, 5], 9, "0"))?.hadAired).toBe(false);
+    expect(decodeNextUpDismissal(encoded("tt1", [1, 4], [1, 5], 9, ""))?.hadAired).toBeNull();
     expect(decodeNextUpDismissal("tt2|3|4")).toMatchObject({ contentId: "tt2", seedSeason: null, season: null });
     expect(decodeNextUpDismissal("  ")).toBeNull();
   });
@@ -26,6 +29,18 @@ describe("next up dismissals from the TV", () => {
     expect(dismissalHides(dismissal, { seedSeason: 1, seedEpisode: 3, season: 2, episode: 1 })).toBe(false);
     // An older seed (stale history) doesn't bring it back.
     expect(dismissalHides(dismissal, { seedSeason: 1, seedEpisode: 2, season: 1, episode: 3 })).toBe(true);
+  });
+
+  it("brings back a dismissed unaired episode once that same episode has aired", () => {
+    const dismissal = decodeNextUpDismissal(encoded("tt1", [1, 4], [1, 5], 1, "0"))!;
+    const offer = { seedSeason: 1, seedEpisode: 4, season: 1, episode: 5 };
+    expect(dismissalHides(dismissal, { ...offer, hasAired: true })).toBe(false);
+    expect(dismissalHides(dismissal, { ...offer, hasAired: false })).toBe(true);
+    // Not known: it stays hidden.
+    expect(dismissalHides(dismissal, { ...offer, hasAired: null })).toBe(true);
+    // An episode that had aired when dismissed doesn't come back for airing.
+    const aired = decodeNextUpDismissal(encoded("tt1", [1, 4], [1, 5]))!;
+    expect(dismissalHides(aired, { ...offer, hasAired: true })).toBe(true);
   });
 
   it("hides by id alone for a legacy key", () => {

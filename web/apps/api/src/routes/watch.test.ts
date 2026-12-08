@@ -321,11 +321,11 @@ describe("watch routes", () => {
       });
 
       prismaMock.watchEvent.deleteMany.mockResolvedValue({ count: 1 });
-      prismaMock.watchEvent.findMany.mockResolvedValue([]);
+      prismaMock.watchEvent.findMany.mockResolvedValue([{ id: "w1", traktHistoryId: null }]);
       const removed = await app.inject({ method: "DELETE", url: `/watch/movie/${encodeURIComponent("tmdb:603")}` });
       expect(removed.statusCode).toBe(204);
       expect(prismaMock.watchEvent.deleteMany).toHaveBeenCalledWith({
-        where: { profileId: PROFILE_ID, type: "movie", imdbId: "tmdb:603" },
+        where: { profileId: PROFILE_ID, type: "movie", imdbId: "tmdb:603", id: { in: ["w1"] } },
       });
       await app.close();
     });
@@ -614,20 +614,24 @@ describe("watch routes", () => {
   describe("DELETE /watch/movie/:imdbId", () => {
     it("removes every play of the film in this profile, on Trakt as well", async () => {
       prismaMock.watchEvent.deleteMany.mockResolvedValue({ count: 2 });
-      prismaMock.watchEvent.findMany.mockResolvedValue([{ traktHistoryId: 5n }]);
+      prismaMock.watchEvent.findMany.mockResolvedValue([
+        { id: "w1", traktHistoryId: 5n },
+        { id: "w2", traktHistoryId: null },
+      ]);
       const app = await buildApp();
 
       const response = await app.inject({ method: "DELETE", url: "/watch/movie/tt1" });
 
       expect(response.statusCode).toBe(204);
-      expect(prismaMock.watchEvent.deleteMany).toHaveBeenCalledWith({
-        where: { profileId: PROFILE_ID, type: "movie", imdbId: "tt1" },
-      });
       expect(prismaMock.watchEvent.findMany).toHaveBeenCalledWith({
-        where: { profileId: PROFILE_ID, type: "movie", imdbId: "tt1", traktHistoryId: { not: null } },
-        select: { traktHistoryId: true },
+        where: { profileId: PROFILE_ID, type: "movie", imdbId: "tt1" },
+        select: { id: true, traktHistoryId: true },
       });
-      expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [5n], expect.anything());
+      // Exactly the rows read, so the Trakt removals match what went here.
+      expect(prismaMock.watchEvent.deleteMany).toHaveBeenCalledWith({
+        where: { profileId: PROFILE_ID, type: "movie", imdbId: "tt1", id: { in: ["w1", "w2"] } },
+      });
+      expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [5n, null], expect.anything());
       await app.close();
     });
   });

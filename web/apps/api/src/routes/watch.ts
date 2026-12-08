@@ -491,12 +491,13 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
     const profileId = request.profileId!;
     const where = { profileId, type: "movie" as const, imdbId };
-    const linked = await prisma.watchEvent.findMany({
-      where: { ...where, traktHistoryId: { not: null } },
-      select: { traktHistoryId: true },
-    });
-    await prisma.watchEvent.deleteMany({ where });
-    removeTraktHistory(profileId, linked.map((row) => row.traktHistoryId), request.log);
+    // Deleted by the ids read, so the Trakt plays removed are exactly the
+    // rows removed here, even if a sync lands a play in between.
+    const found = await prisma.watchEvent.findMany({ where, select: { id: true, traktHistoryId: true } });
+    if (found.length > 0) {
+      await prisma.watchEvent.deleteMany({ where: { ...where, id: { in: found.map((row) => row.id) } } });
+    }
+    removeTraktHistory(profileId, found.map((row) => row.traktHistoryId), request.log);
     return reply.code(204).send();
   });
 

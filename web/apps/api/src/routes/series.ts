@@ -13,7 +13,8 @@ import { recordWatchEvent } from "../lib/watch-event.js";
 import { removeWatchedFromWatchlist } from "../lib/watchlist-watched.js";
 import { removeTraktHistory } from "../lib/trakt-client.js";
 import { getProfileDocument } from "../lib/profile-document.js";
-import { dismissalHides, nextUpDismissalsFromTvSettings } from "../lib/next-up-dismissals.js";
+import { awaitingAirCheck, dismissalHides, nextUpDismissalsFromTvSettings } from "../lib/next-up-dismissals.js";
+import { getCachedShowDetails } from "../lib/upcoming-episodes.js";
 
 const DROPPED_KEY = droppedSeriesKey;
 
@@ -53,6 +54,33 @@ export const nextUpFromFurthestEpisode = (settings: unknown): boolean => {
 /** Whether (season, episode) a comes after b; specials (season 0) never count. */
 const isLaterEpisode = (a: { season: number; episode: number }, b: { season: number; episode: number }) =>
   a.season > b.season || (a.season === b.season && a.episode > b.episode);
+
+/**
+ * Where Up Next continues from: the furthest regular episode watched, unless
+ * the profile follows the most recent one (or that one is the furthest anyway).
+ */
+/**
+ * Whether an episode has aired, by TMDB's last aired episode; null when TMDB
+ * can't say. Only asked for a show whose dismissal waits on that episode.
+ */
+const episodeHasAired = async (tmdbId: number | null, season: number, episode: number): Promise<boolean | null> => {
+  if (!tmdbId) return null;
+  try {
+    const details = await getCachedShowDetails(await getTmdb(), tmdbId);
+    if (!details) return null;
+    const last = details.lastEpisodeToAir;
+    if (!last) return false;
+    return season < last.season_number || (season === last.season_number && episode <= last.episode_number);
+  } catch {
+    return null;
+  }
+};
+
+const nextUpAnchor = (
+  fromFurthest: boolean,
+  furthest: { season: number; episode: number } | null | undefined,
+  last: { season: number; episode: number }
+) => (fromFurthest && furthest && isLaterEpisode(furthest, last) ? furthest : last);
 
 const seriesRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
@@ -202,11 +230,10 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         const seasons = await getSeasonsForImdbId(row.seriesImdbId, meta?.tmdbId ?? null);
         // Where Up Next continues from: the furthest episode watched, unless the
         // profile follows the most recent one (and that one is the furthest anyway).
-        const furthest = furthestBySeriesId.get(row.seriesImdbId);
-        const anchor =
-          fromFurthest && furthest && isLaterEpisode(furthest, { season: row.lastSeason, episode: row.lastEpisode })
-            ? furthest
-            : { season: row.lastSeason, episode: row.lastEpisode };
+        const anchor = nextUpAnchor(fromFurthest, furthestBySeriesId.get(row.seriesImdbId), {
+          season: row.lastSeason,
+          episode: row.lastEpisode,
+        });
         const next = await computeNextEpisode(
           row.seriesImdbId,
           meta?.tmdbId ?? null,
@@ -224,6 +251,9 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
             seedEpisode: anchor.episode,
             season: next.season,
             episode: next.episode,
+            hasAired: awaitingAirCheck(dismissal, next.season, next.episode)
+              ? await episodeHasAired(meta?.tmdbId ?? null, next.season, next.episode)
+              : null,
           })
         ) {
           return null;
@@ -321,7 +351,25 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         }
       }
 
-      const next = await computeNextEpisode(imdbId, meta?.tmdbId ?? null, row.lastSeason, row.lastEpisode);
+      // The same anchor GET /series/progress offers, so the episode marked is
+      // the one the card showed.
+      const [tvSettings, furthestRow] = await Promise.all([
+        getProfileDocument(profileId, "tv-settings").catch(() => null),
+        prisma.watchEvent.findFirst({
+          where: { profileId, type: "episode", seriesImdbId: imdbId, season: { gt: 0 }, episode: { not: null } },
+          orderBy: [{ season: "desc" }, { episode: "desc" }],
+          select: { season: true, episode: true },
+        }),
+      ]);
+      const furthest =
+        furthestRow?.season != null && furthestRow.episode != null
+          ? { season: furthestRow.season, episode: furthestRow.episode }
+          : null;
+      const anchor = nextUpAnchor(nextUpFromFurthestEpisode(tvSettings?.document ?? null), furthest, {
+        season: row.lastSeason,
+        episode: row.lastEpisode,
+      });
+      const next = await computeNextEpisode(imdbId, meta?.tmdbId ?? null, anchor.season, anchor.episode);
       if (!next) return reply.code(409).send({ error: "Series already fully watched" });
 
       const nextSeason = next.season;

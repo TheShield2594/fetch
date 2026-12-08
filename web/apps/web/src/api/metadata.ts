@@ -7,6 +7,7 @@ import { request } from "./client";
 import type {
   DetailBundle,
   MediaType,
+  TitleVideo,
   WatchProviders,
 } from "./types";
 
@@ -31,6 +32,10 @@ export const metadataApi = {
     return request<{ providers: WatchProviders }>(
       `/meta/${type}/${encodeURIComponent(imdbId)}/providers`, { signal }
     );
+  },
+  /** A title's YouTube trailers, best first (#1093). */
+  getVideos(type: MediaType, imdbId: string, signal?: AbortSignal) {
+    return request<{ videos: TitleVideo[] }>(`/meta/${type}/${encodeURIComponent(imdbId)}/videos`, { signal });
   },
   refreshAllMetadata() {
     return request<{ refreshed: number; processed?: number; total: number }>("/metadata/refresh-all", { method: "POST", timeoutMs: 120000 });

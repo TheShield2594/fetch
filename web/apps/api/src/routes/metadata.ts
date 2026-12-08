@@ -17,6 +17,7 @@ import {
   loadNextEpisode,
   loadProviders,
   loadSeasons,
+  loadVideos,
 } from "../lib/detail.js";
 import { loadRecommendations } from "../lib/recommendations.js";
 import { droppedSeriesKey } from "../lib/dropped-shows.js";
@@ -98,6 +99,19 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       return {
         providers: await loadProviders(type, request.params.imdbId.trim(), await ownerForRequest(request), request.log),
       };
+    }
+  );
+
+  // A title's trailers (#1093). Asked by the panel after the bundle, and only
+  // drawn as a button: nothing from YouTube loads until it is pressed.
+  app.get<{ Params: { type: string; imdbId: string } }>(
+    "/meta/:type/:imdbId/videos",
+    async (request, reply) => {
+      const type = getMetadataType(request.params.type);
+      if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
+      const imdbId = request.params.imdbId.trim();
+      if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
+      return { videos: await settled(loadVideos(type, imdbId, request.log), []) };
     }
   );
 

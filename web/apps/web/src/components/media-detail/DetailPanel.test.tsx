@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type SearchResult, WATCH_STATE_STALE_EVENT, type WatchEvent } from "../../api";
@@ -31,6 +32,7 @@ vi.mock("../../api", async (importOriginal) => {
       getPlaybackFor: vi.fn(),
       deletePlayback: vi.fn(),
       unmarkMovie: vi.fn(),
+      getVideos: vi.fn(),
     },
   };
 });
@@ -104,6 +106,7 @@ beforeEach(() => {
   vi.mocked(api.getMdbListRatings).mockResolvedValue({ ratings: [] });
   vi.mocked(api.getPlayback).mockResolvedValue({ playback: [] });
   vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: null });
+  vi.mocked(api.getVideos).mockResolvedValue({ videos: [] });
 });
 
 // The API composes cast, providers, recommendations, seasons and dropped state
@@ -714,6 +717,53 @@ describe("DetailPanel film watched state", () => {
 
     await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Couldn't mark it unwatched", "error"));
     expect(props.onHistoryChange).not.toHaveBeenCalled();
+  });
+});
+
+// #1093
+describe("DetailPanel trailer", () => {
+  const TRAILER = { key: "official001", name: "Official Trailer", site: "YouTube" as const };
+  const renderInRouter = (over: Partial<Parameters<typeof DetailPanel>[0]> = {}) =>
+    render(
+      <MemoryRouter>
+        <DetailPanel
+          item={MOVIE}
+          history={[]}
+          historyLoading={false}
+          detail={FULL_DETAIL}
+          detailLoading={false}
+          onClose={vi.fn()}
+          onShowToast={vi.fn()}
+          onHistoryChange={vi.fn()}
+          onSelectItem={vi.fn()}
+          {...over}
+        />
+      </MemoryRouter>
+    );
+
+  it("offers no trailer for a title without one, and asks only once the bundle is in", async () => {
+    renderPanel({ detailLoading: true });
+    await screen.findByRole("dialog", { name: "Solaris" });
+    expect(api.getVideos).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Play trailer" })).not.toBeInTheDocument();
+  });
+
+  it("plays the trailer in an overlay only once asked, from YouTube's no-cookie host", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getVideos).mockResolvedValue({ videos: [TRAILER] });
+    const { container } = renderInRouter();
+
+    const button = await screen.findByRole("button", { name: "Play trailer" });
+    expect(container.ownerDocument.querySelector("iframe")).toBeNull();
+
+    await user.click(button);
+    const frame = await screen.findByTitle("Solaris: Official Trailer");
+    expect(frame).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/official001?autoplay=1");
+
+    // Escape closes the trailer and leaves the panel.
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTitle("Solaris: Official Trailer")).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog", { name: "Solaris" })).toBeInTheDocument();
   });
 });
 

@@ -8,10 +8,10 @@ import { isImdbId } from "./content-id.js";
 import { getRpdbApiKey, withRpdbPoster } from "./rpdb.js";
 import { getLanguageSetting, getRegionSetting } from "./settings.js";
 import type { IntegrationOwner } from "./owner-keys.js";
-import { castCache, detailRefetchCooldownCache, episodesCache, logoCache, seasonsCache, watchProvidersCache } from "./cache.js";
+import { castCache, detailRefetchCooldownCache, episodesCache, logoCache, seasonsCache, videosCache, watchProvidersCache } from "./cache.js";
 import { getCachedShowDetails } from "./upcoming-episodes.js";
 import { coalesce } from "./coalesce.js";
-import { emptyWatchProviders, type Credits, type EpisodeInfo, type SeasonInfo, type WatchProviders } from "../tmdb.js";
+import { emptyWatchProviders, type Credits, type EpisodeInfo, type SeasonInfo, type TitleVideo, type WatchProviders } from "../tmdb.js";
 
 /** For an answer given before the region is known (a bad type, a failure). */
 const EMPTY_PROVIDERS: WatchProviders = emptyWatchProviders(null);
@@ -147,6 +147,20 @@ export async function loadProviders(
     imdbId,
     async (tmdbId) => (await getTmdb()).getWatchProviders(type, tmdbId, region),
     emptyWatchProviders(region),
+    log
+  );
+}
+
+/** The title's YouTube trailers, best first; none when TMDB has none or can't be asked (#1093). */
+export async function loadVideos(type: MetadataType, imdbId: string, log?: FastifyBaseLogger): Promise<TitleVideo[]> {
+  const language = await getLanguageSetting();
+  return loadCached(
+    videosCache,
+    `videos:${language}:${type}:${imdbId}`,
+    type,
+    imdbId,
+    async (tmdbId) => (await getTmdb()).getVideos(type, tmdbId),
+    [],
     log
   );
 }

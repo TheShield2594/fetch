@@ -1,5 +1,5 @@
 import { LRUCache } from "lru-cache";
-import type { Credits, EpisodeInfo, MetadataPayload, SeasonInfo, ShowDetails, WatchProviders } from "../tmdb.js";
+import type { Credits, EpisodeInfo, MetadataPayload, SeasonInfo, ShowDetails, TitleVideo, WatchProviders } from "../tmdb.js";
 import type { StremioMetaPreview } from "./types.js";
 
 export type TrendingCacheEntry = { data: StremioMetaPreview[]; reasons?: Record<string, string> };
@@ -31,6 +31,8 @@ export const watchedImdbIdsCache = new LRUCache<string, Set<string>>({
 export const castCache = new LRUCache<string, Credits>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const seasonsCache = new LRUCache<string, SeasonInfo[]>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const episodesCache = new LRUCache<string, EpisodeInfo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
+// Trailers are added around a release, not by the minute.
+export const videosCache = new LRUCache<string, TitleVideo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
 // Logo art changes about as often as a cast list does.
 export const logoCache = new LRUCache<string, { logo: string | null }>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
 export const watchProvidersCache = new LRUCache<string, WatchProviders>({

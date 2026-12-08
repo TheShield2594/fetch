@@ -16,6 +16,7 @@ const loadEpisodes = vi.fn();
 const loadProviders = vi.fn();
 const loadLogo = vi.fn();
 const loadNextEpisode = vi.fn();
+const loadVideos = vi.fn();
 const loadRecommendations = vi.fn();
 const syncMetadata = vi.fn();
 const upsertMetadata = vi.fn();
@@ -39,6 +40,7 @@ vi.mock("../lib/detail.js", () => ({
   loadProviders: (...a: unknown[]) => loadProviders(...a),
   loadLogo: (...a: unknown[]) => loadLogo(...a),
   loadNextEpisode: (...a: unknown[]) => loadNextEpisode(...a),
+  loadVideos: (...a: unknown[]) => loadVideos(...a),
 }));
 vi.mock("../lib/recommendations.js", () => ({
   loadRecommendations: (...a: unknown[]) => loadRecommendations(...a),
@@ -77,6 +79,7 @@ describe("metadata routes", () => {
     loadRecommendations.mockResolvedValue({ metas: [{ id: "tt2" }] });
     loadLogo.mockResolvedValue(null);
     loadNextEpisode.mockResolvedValue(null);
+    loadVideos.mockResolvedValue([]);
     prismaMock.kV.findUnique.mockResolvedValue(null);
     prismaMock.metadata.findMany.mockResolvedValue([]);
     prismaMock.metadata.count.mockResolvedValue(0);
@@ -194,6 +197,36 @@ describe("metadata routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json()).toEqual({ providers: EMPTY_PROVIDERS });
+    });
+  });
+
+  // #1093
+  describe("GET /meta/:type/:imdbId/videos", () => {
+    it("returns the title's trailers", async () => {
+      loadVideos.mockResolvedValue([{ key: "abc123XYZ", name: "Official Trailer", site: "YouTube" }]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/movie/tt1/videos" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ videos: [{ key: "abc123XYZ", name: "Official Trailer", site: "YouTube" }] });
+      expect(loadVideos).toHaveBeenCalledWith("movie", "tt1", expect.anything());
+    });
+
+    it("answers none when the lookup fails", async () => {
+      loadVideos.mockRejectedValue(new Error("tmdb down"));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/series/tt1/videos" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ videos: [] });
+    });
+
+    it("rejects an unknown type", async () => {
+      const app = await buildApp();
+      const res = await app.inject({ method: "GET", url: "/meta/episode/tt1/videos" });
+      expect(res.statusCode).toBe(400);
     });
   });
 

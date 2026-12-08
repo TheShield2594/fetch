@@ -670,3 +670,41 @@ describe("TmdbClient.getLogo (#1115)", () => {
     expect(await TmdbClient.fromKey("key").getLogo(MetadataType.movie, 7)).toBeNull();
   });
 });
+
+describe("TmdbClient.getVideos (#1093)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps YouTube trailers, official first and then newest", async () => {
+    const fetchMock = vi.fn<(input: URL) => Promise<Response>>(async () =>
+      json({
+        results: [
+          { key: "teaser11111", name: "Teaser", site: "YouTube", type: "Teaser", official: true, published_at: "2026-01-01" },
+          { key: "vimeo111111", name: "Vimeo", site: "Vimeo", type: "Trailer", official: true, published_at: "2026-01-01" },
+          { key: "fanmade1111", name: "Fan cut", site: "YouTube", type: "Trailer", official: false, published_at: "2026-06-01" },
+          { key: "official001", name: "Trailer 1", site: "YouTube", type: "Trailer", official: true, published_at: "2025-01-01" },
+          { key: "official002", name: "Trailer 2", site: "YouTube", type: "Trailer", official: true, published_at: "2025-06-01" },
+        ],
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const videos = await TmdbClient.fromKey("key").getVideos(MetadataType.movie, 9);
+
+    expect(videos.map((v) => v.key)).toEqual(["official002", "official001", "fanmade1111"]);
+    const url = first(fetchMock.mock.calls, "videos request")[0];
+    expect(url.pathname).toBe("/3/movie/9/videos");
+  });
+
+  it("answers none when TMDB lists none", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ results: [] })));
+    const { TmdbClient } = await import("./tmdb.js");
+    expect(await TmdbClient.fromKey("key").getVideos(MetadataType.series, 9)).toEqual([]);
+  });
+});

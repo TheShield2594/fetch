@@ -200,6 +200,9 @@ export type WatchProviders = {
   region: string | null;
 };
 
+/** A trailer TMDB lists for a title (#1093). `key` is the YouTube video id. */
+export type TitleVideo = { key: string; name: string; site: "YouTube" };
+
 export const emptyWatchProviders = (region: string | null): WatchProviders => ({
   link: null,
   flatrate: [],
@@ -1059,6 +1062,30 @@ export class TmdbClient {
       results.push(...(await this.withImdbIds(ranked.slice(i, i + MAX_CATALOG_RESULTS), this.asType(type))));
     }
     return { results, page, nextPage: current <= totalPages ? current : null };
+  }
+
+  /**
+   * The title's YouTube trailers (#1093): official ones first, then the newest.
+   * Throws on a failed request; the caller degrades to none.
+   */
+  async getVideos(type: MetadataType, tmdbId: number): Promise<TitleVideo[]> {
+    const mediaType = this.toMediaType(type);
+    const language = this.language.split("-")[0]!.toLowerCase();
+    const data = await this.request<{
+      results?: { key?: string; name?: string; site?: string; type?: string; official?: boolean; published_at?: string }[];
+    }>(`/${mediaType}/${tmdbId}/videos`, {
+      // The client's language, then English and untagged ones: a title with no
+      // trailer in the language set would otherwise have none at all.
+      include_video_language: [...new Set([language, "en"])].join(",") + ",null",
+    });
+    return (data.results ?? [])
+      .filter((video) => video.site === "YouTube" && video.type === "Trailer" && typeof video.key === "string" && /^[\w-]{6,20}$/.test(video.key))
+      .sort(
+        (a, b) =>
+          Number(b.official === true) - Number(a.official === true) ||
+          (b.published_at ?? "").localeCompare(a.published_at ?? "")
+      )
+      .map((video) => ({ key: video.key!, name: video.name ?? "Trailer", site: "YouTube" as const }));
   }
 
   /**

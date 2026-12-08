@@ -16,6 +16,7 @@ import { CheckInBlock } from "./CheckInBlock";
 import { WatchHistorySection } from "./WatchHistorySection";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { ResumePointLine, usePanelResumePoint } from "./ResumePointLine";
+import { TrailerButton, useTitleVideos } from "./TrailerButton";
 import { RecommendationsSection } from "./RecommendationsSection";
 import { SectionError } from "../SectionError";
 import { buildMetaLine, formatRuntime, nextEpisodeLine, nextEpisodeUp, statusColor, type WatchLogTarget, type WatchWhen } from "./detailPanelUtils";
@@ -261,6 +262,10 @@ export function DetailPanel({
   useEffect(() => {
     setIsDropped(detail ? detail.dropped : null);
   }, [detail, item.imdbId]);
+
+  // Trailers, asked once the bundle has answered (#1093).
+  const videos = useTitleVideos(item.type, item.imdbId, !detailLoading);
+  const trailer = videos[0];
 
   // Where the TV or desktop app paused this title, if it did (#1119).
   const resume = usePanelResumePoint(item.imdbId, item.type);
@@ -891,6 +896,7 @@ export function DetailPanel({
                 <Radio aria-hidden="true" className="h-4 w-4" />
                 Watching now
               </button>
+              {trailer && <TrailerButton video={trailer} titleName={spokenName} />}
               {/* Every title, for its link. Dropping is series only, and only
                   once the dropped state is known — which covers both "still
                   loading" and "the bundle failed". Offering to drop a show

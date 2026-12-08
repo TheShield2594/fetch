@@ -10,7 +10,7 @@ vi.mock("./rpdb.js", () => ({
   getRpdbApiKey: async () => null,
   withRpdbPoster: (_id: string, poster: string | null) => poster,
 }));
-vi.mock("./settings.js", () => ({ getRegionSetting: async () => "US" }));
+vi.mock("./settings.js", () => ({ getRegionSetting: async () => "US", getLanguageSetting: async () => "en-US" }));
 
 const { loadMeta } = await import("./detail.js");
 const { detailRefetchCooldownCache } = await import("./cache.js");
@@ -76,5 +76,32 @@ describe("loadMeta", () => {
     fetchMetadata.mockResolvedValue(null);
 
     expect(await loadMeta("movie", "tt1")).toBeNull();
+  });
+});
+
+describe("loadVideos (#1093)", () => {
+  it("degrades to none when TMDB fails", async () => {
+    const { getTmdb } = await import("./tmdb-client.js");
+    const { videosCache } = await import("./cache.js");
+    videosCache.clear();
+    prismaMock.metadata.findUnique.mockResolvedValue({ tmdbId: 9 });
+    vi.mocked(getTmdb).mockResolvedValue({ getVideos: vi.fn().mockRejectedValue(new Error("tmdb down")) } as never);
+    const { loadVideos } = await import("./detail.js");
+
+    expect(await loadVideos("movie", "tt-videos")).toEqual([]);
+  });
+
+  it("returns and caches what TMDB lists", async () => {
+    const { getTmdb } = await import("./tmdb-client.js");
+    const { videosCache } = await import("./cache.js");
+    videosCache.clear();
+    prismaMock.metadata.findUnique.mockResolvedValue({ tmdbId: 9 });
+    const getVideos = vi.fn().mockResolvedValue([{ key: "official001", name: "Trailer", site: "YouTube" }]);
+    vi.mocked(getTmdb).mockResolvedValue({ getVideos } as never);
+    const { loadVideos } = await import("./detail.js");
+
+    expect(await loadVideos("movie", "tt-cached")).toHaveLength(1);
+    expect(await loadVideos("movie", "tt-cached")).toHaveLength(1);
+    expect(getVideos).toHaveBeenCalledTimes(1);
   });
 });

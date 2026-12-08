@@ -329,6 +329,9 @@ export type SeasonSummary = {
   seasonNumber: number; name: string; episodeCount: number; airYear: number | null; poster: string | null;
 };
 
+/** A trailer, as `/meta/:type/:imdbId/videos` lists it; `key` is the YouTube video id. */
+export type TitleVideo = { key: string; name: string; site: "YouTube" };
+
 export type WatchProviders = {
   /** TMDB's watch page for the title in this region (its data comes from JustWatch). */
   link: string | null;

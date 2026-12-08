@@ -72,10 +72,12 @@ const alreadyThere = (error: unknown, member: boolean) =>
  * count the rail is already showing is the true one in both cases, and the
  * cache stays dropped for the next mount to refill.
  *
- * The rail's "Shared with you" rows (#1016) read "lists:shared" the same way,
- * so a list shared with this profile gets the same patch there.
+ * The rail's "Shared with you" rows (#1016) are not patched: the rail asks for
+ * them again whenever "lists:shared" is dropped, so the server's count lands
+ * there, and a patch from a copy taken before the request could only put an
+ * older one back over it.
  */
-const RAIL_KEYS = ["lists:all", "lists:shared"];
+const RAIL_KEYS = ["lists:all"];
 type RailBases = [key: string, before: CatalogList[] | undefined][];
 const readRailBases = (): RailBases => RAIL_KEYS.map((key) => [key, readCache<CatalogList[]>(key)]);
 const adjustCachedListCount = (bases: RailBases, scope: string, listId: string, delta: number) => {
@@ -120,7 +122,7 @@ export function useListMembership(notify: ShowToast) {
         setPending((current) => ({ ...current, [key]: true }));
         apply(want);
         // #1063: the base for the count patch has to be taken now — the api
-        // layer drops "lists:all" and "lists:shared" as the write lands, so
+        // layer drops "lists:all" as the write lands, so
         // after the `await` there is nothing left to read. The scope rides
         // with it so a write that lands after a profile switch never files
         // one identity's rows under another's key.

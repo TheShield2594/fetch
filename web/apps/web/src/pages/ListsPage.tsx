@@ -2817,7 +2817,10 @@ export function ListsPage() {
             variant="page"
             message="Couldn't load the lists shared with you"
             onRetry={() => {
+              // An earlier answer, even an empty cached one, says nothing
+              // until this one is in: no "no longer exists" meanwhile.
               setSharedFailed(false);
+              setSharedLoaded(false);
               void loadShared();
             }}
           />

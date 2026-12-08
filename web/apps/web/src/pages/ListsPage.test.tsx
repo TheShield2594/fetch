@@ -2780,6 +2780,23 @@ describe("ListsPage with shared lists", () => {
     expect(await screen.findByText(/Shared by Sam · Can view/)).toBeInTheDocument();
   });
 
+  it("doesn't call a shared link missing while its retry is still out, after an empty cached answer", async () => {
+    const user = userEvent.setup();
+    writeCache("lists:shared", []);
+    let answer: (value: { lists: CatalogList[] }) => void = () => {};
+    vi.mocked(listMembersApi.getSharedLists)
+      .mockRejectedValueOnce(new Error("Network down"))
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    renderPage(`/lists?list=${SHARED_VIEW.id}`);
+
+    expect(await screen.findByText("Couldn't load the lists shared with you")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.queryByText(/no longer exists/i)).not.toBeInTheDocument();
+
+    await act(async () => answer({ lists: [SHARED_VIEW] }));
+    expect(await screen.findByText(/Shared by Sam · Can view/)).toBeInTheDocument();
+  });
+
   it("still calls a shared link missing once the shared lists answered without it", async () => {
     vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [] });
     renderPage(`/lists?list=${SHARED_VIEW.id}`);

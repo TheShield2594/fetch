@@ -304,6 +304,12 @@ model List {
   // PUT /lists/order for custom lists. NULL (never arranged, and always for the
   // watchlist and the collection) sorts after the arranged ones, oldest first.
   position Int?
+  // The list's chosen art (#1006): a member title's poster for its cover and
+  // a member title's background for its header. NULL is automatic (the 2×2
+  // of its first posters, and no backdrop). PATCH /lists/:id only accepts the
+  // art of a title in the list; one that later leaves it keeps its URL here.
+  coverUrl    String?
+  backdropUrl String?
 
   profileId String  @db.Uuid
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)

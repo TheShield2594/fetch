@@ -43,6 +43,7 @@ import { kindWord, metaRun, PosterCard, PosterCardSkeleton } from "../components
 import { ListLinkPanel } from "../components/ListLinkPanel";
 import { ListSharePanel } from "../components/ListSharePanel";
 import { ListDetailsDialog } from "../components/ListDetailsDialog";
+import { ListBackdrop } from "../components/ListBackdrop";
 import { ShowOnTvMenu } from "../components/ShowOnTvMenu";
 import { SelectField } from "../components/SelectField";
 import { isShownList, listDisplayName, orderListsForRail } from "../components/sidebar-data";
@@ -307,8 +308,19 @@ function AddItemModal({
   );
 }
 
-/** A list's face on the index: its first four posters in a 2×2, or a folder when it has none. */
-function ListCover({ covers }: { covers: readonly string[] }) {
+/**
+ * A list's face on the index: the poster chosen as its cover (#1006), else its
+ * first four posters in a 2×2, or a folder when it has none.
+ */
+function ListCover({ covers, coverUrl }: { covers: readonly string[]; coverUrl?: string | null | undefined }) {
+  if (coverUrl) {
+    return (
+      // Decorative, as the 2×2 is: the card's name and count are what it is called.
+      <div aria-hidden="true" data-testid="list-cover-chosen" className="aspect-poster overflow-hidden rounded-2xl" style={{ background: "var(--surface)" }}>
+        <Poster src={coverUrl} alt="" className="h-full w-full" sizes="(min-width: 640px) 220px, 45vw" />
+      </div>
+    );
+  }
   if (covers.length === 0) {
     return (
       <div
@@ -373,7 +385,7 @@ function ListCardBody({ list }: { list: CatalogList }) {
   return (
     <>
       <div className="transition-transform duration-base group-hover:scale-[1.03]">
-        <ListCover covers={list.covers ?? []} />
+        <ListCover covers={list.covers ?? []} coverUrl={list.coverUrl} />
       </div>
       <p className="mt-2 truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>{listDisplayName(list)}</p>
       <p className="meta truncate" style={{ color: "var(--text-mute)" }}>
@@ -769,10 +781,28 @@ function ListView({
     }
   };
 
-  const saveDetails = async ({ name, description }: { name: string; description: string }) => {
-    await api.updateList(list.id, { name, description });
+  // The art goes only when it changed: a choice whose title has since left
+  // the list is kept by the server but would no longer pass its check.
+  const saveDetails = async ({
+    name,
+    description,
+    coverUrl,
+    backdropUrl,
+  }: {
+    name: string;
+    description: string;
+    coverUrl?: string | null | undefined;
+    backdropUrl?: string | null | undefined;
+  }) => {
+    await api.updateList(list.id, {
+      name,
+      description,
+      ...(coverUrl !== undefined && coverUrl !== (list.coverUrl ?? null) ? { coverUrl } : {}),
+      ...(backdropUrl !== undefined && backdropUrl !== (list.backdropUrl ?? null) ? { backdropUrl } : {}),
+    });
     await onListsChanged();
   };
+  const loadArt = useCallback((signal: AbortSignal) => api.getListArt(list.id, signal), [list.id]);
 
   // ─── Reorder ───
 
@@ -1001,8 +1031,10 @@ function ListView({
       {/* The visible headline is the list's name; the page keeps a stable h1. */}
       <h1 className="sr-only">Lists</h1>
 
-      {/* Header: back, name, count — and the list's actions in one row. */}
-      <div className="mb-4">
+      {/* Header: back, name, count — and the list's actions in one row, over
+          the list's chosen backdrop when it has one (#1006). */}
+      <div className={`relative isolate mb-4 ${list.backdropUrl ? "px-3 pt-8" : ""}`}>
+        <ListBackdrop src={list.backdropUrl} />
         <button
           type="button"
           onClick={onBack}
@@ -1360,6 +1392,12 @@ function ListView({
           // #1000: the duplicate hint compares against the profile's other
           // lists — this one's own name is not a duplicate of itself.
           otherNames={lists.filter((other) => other.id !== list.id).map((other) => other.name)}
+          // #1006: a cover and backdrop from the list's own titles, once it has any.
+          art={
+            list.itemCount > 0 || list.coverUrl || list.backdropUrl
+              ? { coverUrl: list.coverUrl ?? null, backdropUrl: list.backdropUrl ?? null, load: loadArt }
+              : undefined
+          }
           onSubmit={saveDetails}
           onClose={() => setEditing(false)}
         />

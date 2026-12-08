@@ -107,6 +107,16 @@ export type CatalogList = {
    * arranged. The server already returns lists in this order.
    */
   position?: number | null;
+  /** The poster chosen as the list's cover (#1006); null or absent for the automatic 2×2. */
+  coverUrl?: string | null;
+  /** The background chosen for the list's header (#1006); null or absent for none. */
+  backdropUrl?: string | null;
+};
+
+/** What a list's cover and backdrop can be (`GET /lists/:id/art`): its titles' art, each with the title's name. */
+export type ListArtChoices = {
+  posters: { url: string; name: string }[];
+  backdrops: { url: string; name: string }[];
 };
 
 /** A list's sort; "manual" is the order it was arranged in ("My order"). */

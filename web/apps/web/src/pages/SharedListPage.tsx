@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../components/DotSpinner";
 import { Poster } from "../components/Poster";
+import { ListBackdrop } from "../components/ListBackdrop";
 import { PosterGrid } from "../components/PosterGrid";
 import { PAGE_TITLE } from "../components/typography";
 import { apiUrl } from "../utils/shareLinks";
@@ -15,7 +16,15 @@ type SharedItem = {
 
 type SharedList = {
   /** `truncated`: the page carries only the first `items.length` of `itemCount` titles. */
-  list: { name: string; description: string | null; itemCount: number; truncated?: boolean };
+  list: {
+    name: string;
+    description: string | null;
+    itemCount: number;
+    truncated?: boolean;
+    /** The owner's chosen art (#1006); null or absent when automatic. */
+    coverUrl?: string | null;
+    backdropUrl?: string | null;
+  };
   items: SharedItem[];
 };
 
@@ -84,7 +93,9 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
 
       {state.status === "ready" && (
         <>
-          <header className="mb-6">
+          {/* Over the backdrop its owner chose, when there is one (#1006). */}
+          <header className={`relative isolate mb-6 ${state.data.list.backdropUrl ? "px-3 pt-8" : ""}`}>
+            <ListBackdrop src={state.data.list.backdropUrl} />
             <p className="text-xs font-medium" style={{ color: "var(--text-mute)" }}>
               Shared list
             </p>

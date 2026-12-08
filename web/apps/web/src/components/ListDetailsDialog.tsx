@@ -7,6 +7,8 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { SECTION_TITLE } from "./typography";
+import type { ListArtChoices } from "../api";
+import { ListArtPicker, type ListArtSelection } from "./ListArtPicker";
 
 /** What the API keeps of a description; the field stops there rather than the save failing. */
 const LIST_DESCRIPTION_MAX = 280;
@@ -30,6 +32,7 @@ export function ListDetailsDialog({
   initialName = "",
   initialDescription = "",
   otherNames,
+  art,
   onSubmit,
   onClose,
 }: {
@@ -44,12 +47,21 @@ export function ListDetailsDialog({
    * so the caller does not need to know which id is being renamed.
    */
   otherNames?: readonly string[] | undefined;
+  /**
+   * The cover and backdrop pickers (#1006), when editing a list that has
+   * titles to pick from: what it has now, and how to read the choices. With
+   * them, `onSubmit` also gets the art as chosen.
+   */
+  art?: (ListArtSelection & { load: (signal: AbortSignal) => Promise<ListArtChoices> }) | undefined;
   /** Rejects with the reason to show; the dialog stays open for another try. Resolves → it closes. */
-  onSubmit: (details: { name: string; description: string }) => Promise<void>;
+  onSubmit: (details: { name: string; description: string } & Partial<ListArtSelection>) => Promise<void>;
   onClose: () => void;
 }) {
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription);
+  const [artChoice, setArtChoice] = useState<ListArtSelection | null>(() =>
+    art ? { coverUrl: art.coverUrl, backdropUrl: art.backdropUrl } : null
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -87,7 +99,7 @@ export function ListDetailsDialog({
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ name: trimmed, description: description.trim() });
+      await onSubmit({ name: trimmed, description: description.trim(), ...(artChoice ?? {}) });
       requestClose();
     } catch (err) {
       setError(userMessage(err, "Couldn't save the list"));
@@ -110,7 +122,7 @@ export function ListDetailsDialog({
         aria-labelledby={titleId}
         tabIndex={-1}
         inert={exiting}
-        className={`glass-surface overlay-dialog w-full max-w-sm rounded-3xl border p-6 shadow-e3 ${exiting ? "overlay-exit" : ""}`}
+        className={`glass-surface overlay-dialog w-full ${art ? "max-w-md" : "max-w-sm"} rounded-3xl border p-6 shadow-e3 ${exiting ? "overlay-exit" : ""}`}
         style={{ borderColor: "var(--border)", background: "var(--bg-0)" }}
         onClick={(e) => e.stopPropagation()}
         onAnimationEnd={onExitAnimationEnd}
@@ -164,6 +176,7 @@ export function ListDetailsDialog({
               {description.length > LIST_DESCRIPTION_MAX - 40 ? `${LIST_DESCRIPTION_MAX - description.length} left` : ""}
             </p>
           </div>
+          {art && artChoice && <ListArtPicker load={art.load} value={artChoice} onChange={setArtChoice} />}
           {error && (
             <p role="alert" className="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>
           )}

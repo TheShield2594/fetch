@@ -115,8 +115,11 @@ describe("arranging the lists themselves", () => {
 
   it("keeps creation order until arranged, then serves the arranged order", async () => {
     const first = await seedList([]);
-    const second = await prisma.list.create({ data: { name: "B", kind: ListKind.custom, profileId } });
-    const third = await prisma.list.create({ data: { name: "C", kind: ListKind.custom, profileId } });
+    // Explicit timestamps: rows made in the same millisecond would tie on
+    // createdAt and fall back to their random ids.
+    const at = (seconds: number) => new Date(first.createdAt.getTime() + seconds * 1000);
+    const second = await prisma.list.create({ data: { name: "B", kind: ListKind.custom, profileId, createdAt: at(1) } });
+    const third = await prisma.list.create({ data: { name: "C", kind: ListKind.custom, profileId, createdAt: at(2) } });
 
     expect(await listIds()).toEqual([first.id, second.id, third.id]);
 
@@ -137,6 +140,25 @@ describe("arranging the lists themselves", () => {
     expect(response.statusCode).toBe(400);
     const rows = await prisma.list.findMany({ where: { id: { in: [mine.id, theirs.id] } } });
     expect(rows.every((row) => row.position === null)).toBe(true);
+  });
+});
+
+describe("a list's chosen cover (#1006)", () => {
+  it("takes a member's poster, offers it, and refuses one from another list", async () => {
+    const other = await seedList(["tt9"]);
+    const list = await seedList(["tt1", "tt2"]);
+
+    const art = await app.inject({ method: "GET", url: `/lists/${list.id}/art` });
+    expect(art.json().posters.map((choice: { url: string }) => choice.url)).toEqual(["tt2", "tt1"].map(poster));
+
+    const ok = await app.inject({ method: "PATCH", url: `/lists/${list.id}`, payload: { coverUrl: poster("tt1") } });
+    expect(ok.statusCode).toBe(200);
+    expect((await prisma.list.findUnique({ where: { id: list.id } }))!.coverUrl).toBe(poster("tt1"));
+
+    const refused = await app.inject({ method: "PATCH", url: `/lists/${list.id}`, payload: { coverUrl: poster("tt9") } });
+    expect(refused.statusCode).toBe(400);
+    expect((await prisma.list.findUnique({ where: { id: list.id } }))!.coverUrl).toBe(poster("tt1"));
+    expect(other.id).not.toBe(list.id);
   });
 });
 

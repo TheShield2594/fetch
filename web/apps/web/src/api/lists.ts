@@ -6,6 +6,7 @@ import { request } from "./client";
 import type {
   CatalogList,
   ItemListMembership,
+  ListArtChoices,
   ListItemRef,
   ListItemWithMeta,
   ListLink,
@@ -35,12 +36,29 @@ export const listsApi = {
   deleteList(listId: string) {
     return request<void>(`/lists/${encodeURIComponent(listId)}`, { method: "DELETE" });
   },
+  /** The posters and backgrounds a list's cover and backdrop can be picked from (#1006). */
+  getListArt(listId: string, signal?: AbortSignal) {
+    return request<ListArtChoices>(`/lists/${encodeURIComponent(listId)}/art`, { signal });
+  },
   /** Where else the list shows up, for the delete confirmation to say. */
   getListUses(listId: string, signal?: AbortSignal) {
     return request<ListUses>(`/lists/${encodeURIComponent(listId)}/uses`, { signal });
   },
-  /** Any field alone is an edit; an empty description clears it. */
-  updateList(listId: string, changes: { name?: string; description?: string; sortMode?: ListSortMode }) {
+  /**
+   * Any field alone is an edit; an empty description clears it. `coverUrl` and
+   * `backdropUrl` are a member title's poster and background, or null for
+   * automatic (#1006).
+   */
+  updateList(
+    listId: string,
+    changes: {
+      name?: string;
+      description?: string;
+      sortMode?: ListSortMode;
+      coverUrl?: string | null;
+      backdropUrl?: string | null;
+    }
+  ) {
     return request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}`, {
       method: "PATCH",
       body: JSON.stringify(changes),

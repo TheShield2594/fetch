@@ -182,6 +182,37 @@ const decodeListItemCursor = (cursor: string): ListItemCursor | null => {
   return { type: type as ListItemType, imdbId };
 };
 
+// A list's chosen art (#1006) is an https address and nothing else: the shared
+// page draws it for anyone with the link.
+const MAX_ART_URL = 2048;
+const isHttpsUrl = (value: unknown): value is string => {
+  if (typeof value !== "string" || value.length > MAX_ART_URL) return false;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+/** Whether `url` is the poster (or background) of a title in the list right now. */
+const isMemberArt = async (listId: string, field: "poster" | "background", url: string): Promise<boolean> => {
+  const matches = (column: Prisma.Sql) => Prisma.sql`
+    SELECT 1 AS found
+    FROM "ListItem" li
+    JOIN "Metadata" m ON m."imdbId" = li."imdbId" AND m.type::text = li.type::text
+    WHERE li."listId" = ${listId}::uuid AND ${column} = ${url}
+    LIMIT 1
+  `;
+  const rows = await prisma.$queryRaw<{ found: number }[]>(
+    matches(field === "poster" ? Prisma.sql`m.poster` : Prisma.sql`m.background`)
+  );
+  return rows.length > 0;
+};
+
+// How many choices the cover and backdrop pickers offer each: a grid, not the
+// whole of a long list.
+const MAX_ART_CHOICES = 48;
+
 const listsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -305,6 +336,9 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         createdAt: list.createdAt,
         itemCount: list._count.items,
         covers: covers.get(list.id) ?? [],
+        // The chosen cover and backdrop (#1006); null is automatic.
+        coverUrl: list.coverUrl ?? null,
+        backdropUrl: list.backdropUrl ?? null,
         link: summarizeListLink(list.link),
         // The read-only link to this list while it is shared; null otherwise.
         sharePath: listSharePath(list.id, list.shareGeneration),
@@ -513,20 +547,79 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
+  // What the cover and backdrop pickers offer (#1006): the posters and the
+  // backgrounds of the list's titles, in the list's own manual order, each
+  // with the title's name for its label. Only https art, the only kind
+  // PATCH accepts, and one choice per address.
+  app.get<{ Params: { id: string } }>("/lists/:id/art", async (request, reply) => {
+    if (!UUID_V4_PATTERN.test(request.params.id)) {
+      return reply.code(400).send({ error: "id must be a valid UUID" });
+    }
+    const list = await prisma.list.findFirst({
+      where: { id: request.params.id, profileId: request.profileId! },
+      select: { id: true },
+    });
+    if (!list) return reply.code(404).send({ error: "List not found" });
+
+    const rows = await prisma.$queryRaw<{ name: string; poster: string | null; background: string | null }[]>(Prisma.sql`
+      SELECT m.name, m.poster, m.background
+      FROM "ListItem" li
+      JOIN "Metadata" m ON m."imdbId" = li."imdbId" AND m.type::text = li.type::text
+      WHERE li."listId" = ${list.id}::uuid
+        AND (m.poster IS NOT NULL OR m.background IS NOT NULL)
+      ORDER BY li.position ASC NULLS LAST, li."addedAt" DESC, li.type ASC, li."imdbId" ASC
+      LIMIT ${MAX_ART_CHOICES * 4}
+    `);
+    const pick = (field: "poster" | "background") => {
+      const seen = new Set<string>();
+      const choices: { url: string; name: string }[] = [];
+      for (const row of rows) {
+        const url = row[field];
+        if (!isHttpsUrl(url) || seen.has(url)) continue;
+        seen.add(url);
+        choices.push({ url, name: row.name });
+        if (choices.length === MAX_ART_CHOICES) break;
+      }
+      return choices;
+    };
+    return { posters: pick("poster"), backdrops: pick("background") };
+  });
+
   app.patch<{ Params: { id: string }; Body: unknown }>("/lists/:id", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
 
+    const required = "name, description, sortMode, coverUrl or backdropUrl is required";
     if (!request.body || typeof request.body !== "object") {
-      return reply.code(400).send({ error: "name, description or sortMode is required" });
+      return reply.code(400).send({ error: required });
     }
 
     // Any field on its own is an edit; none is a mistake. A name, when sent,
     // still has to be a real one — a list can't be renamed to nothing.
-    const body = request.body as { name?: unknown; description?: unknown; sortMode?: unknown };
-    if (body.name === undefined && body.description === undefined && body.sortMode === undefined) {
-      return reply.code(400).send({ error: "name, description or sortMode is required" });
+    const body = request.body as {
+      name?: unknown;
+      description?: unknown;
+      sortMode?: unknown;
+      coverUrl?: unknown;
+      backdropUrl?: unknown;
+    };
+    if (
+      body.name === undefined &&
+      body.description === undefined &&
+      body.sortMode === undefined &&
+      body.coverUrl === undefined &&
+      body.backdropUrl === undefined
+    ) {
+      return reply.code(400).send({ error: required });
+    }
+    // The chosen art (#1006): a URL, or null for automatic. Whether it is a
+    // member's is checked once the list is found.
+    for (const field of ["coverUrl", "backdropUrl"] as const) {
+      const value = body[field];
+      if (value !== undefined && value !== null && !isHttpsUrl(value)) {
+        return reply.code(400).send({ error: `${field} must be an https URL or null` });
+      }
     }
     // The list's sort (#1190): every reader of the list serves it this way.
     if (body.sortMode !== undefined && !isListSortMode(body.sortMode)) {
@@ -549,6 +642,19 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     });
     if (!list) return reply.code(404).send({ error: "List not found" });
 
+    // Only the art of a title in the list: its poster for the cover, its
+    // background for the backdrop. Anything else (another list's title, a
+    // URL from elsewhere) is refused, so the shared page only ever shows art
+    // the list itself holds.
+    const coverUrl = body.coverUrl as string | null | undefined;
+    const backdropUrl = body.backdropUrl as string | null | undefined;
+    if (typeof coverUrl === "string" && !(await isMemberArt(list.id, "poster", coverUrl))) {
+      return reply.code(400).send({ error: "coverUrl must be the poster of a title in this list" });
+    }
+    if (typeof backdropUrl === "string" && !(await isMemberArt(list.id, "background", backdropUrl))) {
+      return reply.code(400).send({ error: "backdropUrl must be the background of a title in this list" });
+    }
+
     const name = typeof body.name === "string" ? body.name.trim() : undefined;
     const updated = await prisma.list.update({
       where: { id: list.id },
@@ -556,6 +662,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         ...(name !== undefined ? { name } : {}),
         ...(description !== undefined ? { description } : {}),
         ...(sortMode !== undefined ? { sortMode } : {}),
+        ...(coverUrl !== undefined ? { coverUrl } : {}),
+        ...(backdropUrl !== undefined ? { backdropUrl } : {}),
       },
     });
     // Only a rename travels to a linked list; Trakt and MDBList descriptions

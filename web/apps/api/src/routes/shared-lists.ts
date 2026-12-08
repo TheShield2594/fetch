@@ -83,6 +83,8 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
           description: true,
           shareGeneration: true,
           sortMode: true,
+          coverUrl: true,
+          backdropUrl: true,
           _count: { select: { items: true } },
         },
       });
@@ -146,6 +148,10 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
           // More titles than one page carries: the page says it shows the first
           // MAX_SHARED_ITEMS rather than claiming the whole count (#998).
           truncated: list._count.items > items.length,
+          // The art its owner chose (#1006), null for automatic. Only ever a
+          // member title's TMDB poster or background (PATCH /lists/:id checks).
+          coverUrl: list.coverUrl ?? null,
+          backdropUrl: list.backdropUrl ?? null,
         },
         items: items.map((item) => {
           const meta = metaByKey.get(`${item.type}:${item.imdbId}`);

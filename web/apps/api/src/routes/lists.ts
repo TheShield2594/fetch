@@ -26,7 +26,7 @@ import { listIdsOnHome } from "../lib/collections.js";
 import { listRowKey, readStoredRows } from "../lib/home-layout.js";
 import { foldersUsingList, removeListSources } from "../lib/list-sources.js";
 import { getProfileDocument } from "../lib/profile-document.js";
-import { listSharePath } from "./shared-lists.js";
+import { copyName, listSharePath } from "./shared-lists.js";
 
 // A page a client asks for is capped rather than rejected: an addon asking for
 // more than this gets a smaller page and a cursor, which is the same shape it
@@ -547,6 +547,83 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       stremioCatalog: addonConfig.enabledCatalogs.includes(listCatalogId(list.id)),
       shared: listSharePath(list.id, list.shareGeneration) !== null,
     };
+  });
+
+  // A copy of one of the profile's lists (#1263), of any kind, so the
+  // watchlist can be copied into a list of its own. The copy is a plain custom
+  // list named "Copy of <name>" (cut to the name cap, #1000, and numbered if
+  // that name is taken) with the source's description, sort, ranking, cover
+  // and backdrop, and every title with its addedAt and its place in My order.
+  // Never the source's Trakt or MDBList link, its share link, or the places it
+  // shows up (a Home folder, its TV row, a Stremio catalog): those are about
+  // the source list.
+  app.post<{ Params: { id: string } }>("/lists/:id/duplicate", async (request, reply) => {
+    if (!UUID_V4_PATTERN.test(request.params.id)) {
+      return reply.code(400).send({ error: "id must be a valid UUID" });
+    }
+    const profileId = request.profileId!;
+    const source = await prisma.list.findFirst({
+      where: { id: request.params.id, profileId },
+      select: {
+        name: true,
+        description: true,
+        sortMode: true,
+        ranked: true,
+        coverUrl: true,
+        backdropUrl: true,
+        items: { select: { type: true, imdbId: true, addedAt: true, position: true } },
+      },
+    });
+    if (!source) return reply.code(404).send({ error: "List not found" });
+
+    const list = await prisma.$transaction(async (tx) => {
+      const taken = await tx.list.findMany({ where: { profileId }, select: { name: true } });
+      const created = await tx.list.create({
+        data: {
+          name: copyName(`Copy of ${source.name.trim()}`, taken.map((row) => row.name)),
+          kind: ListKind.custom,
+          profileId,
+          sortMode: source.sortMode,
+          ranked: source.ranked,
+          ...(source.description ? { description: source.description } : {}),
+          ...(source.coverUrl ? { coverUrl: source.coverUrl } : {}),
+          ...(source.backdropUrl ? { backdropUrl: source.backdropUrl } : {}),
+        },
+      });
+      if (source.items.length > 0) {
+        await tx.listItem.createMany({
+          data: source.items.map((item) => ({
+            listId: created.id,
+            type: item.type,
+            imdbId: item.imdbId,
+            addedAt: item.addedAt,
+            position: item.position,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      return created;
+    });
+
+    // The shape GET /lists gives each list, so the page can open it at once.
+    return reply.code(201).send({
+      list: {
+        id: list.id,
+        name: list.name,
+        description: list.description ?? null,
+        kind: list.kind,
+        sortMode: list.sortMode,
+        ranked: list.ranked,
+        position: list.position ?? null,
+        createdAt: list.createdAt,
+        itemCount: source.items.length,
+        covers: [],
+        coverUrl: list.coverUrl ?? null,
+        backdropUrl: list.backdropUrl ?? null,
+        link: null,
+        sharePath: null,
+      },
+    });
   });
 
   // What the cover and backdrop pickers offer (#1006): the posters and the

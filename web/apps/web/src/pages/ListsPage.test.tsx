@@ -1287,16 +1287,18 @@ describe("ListsPage on the TV", () => {
 });
 
 // #1258: the shared page's "Copy to my Fetch" lands here.
-const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn() }));
+// #1263: and "Duplicate" goes through the same client.
+const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn(), duplicateList: vi.fn() }));
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
   return {
     ...actual,
     request: (path: string, init?: RequestInit) => {
       const match = /^\/shared\/lists\/([^/]+)\/([^/]+)\/copy$/.exec(path);
-      return match && init?.method === "POST"
-        ? sharedCopyApi.copySharedList(match[1], match[2])
-        : actual.request(path, init);
+      if (match && init?.method === "POST") return sharedCopyApi.copySharedList(match[1], match[2]);
+      const duplicate = /^\/lists\/([^/]+)\/duplicate$/.exec(path);
+      if (duplicate && init?.method === "POST") return sharedCopyApi.duplicateList(decodeURIComponent(duplicate[1]!));
+      return actual.request(path, init);
     },
   };
 });
@@ -1368,6 +1370,56 @@ describe("ListsPage copying a shared list", () => {
 
     await waitFor(() => expect(currentSearch()).toBe(""));
     expect(sharedCopyApi.copySharedList).not.toHaveBeenCalled();
+  });
+});
+
+describe("ListsPage duplicating a list (#1263)", () => {
+  const COPY: CatalogList = { id: "l-dup", name: "Copy of Sci-Fi Night", kind: "custom", itemCount: 1 };
+
+  beforeEach(() => {
+    sharedCopyApi.duplicateList.mockReset();
+  });
+
+  it("duplicates from the overflow menu, then opens the copy and says so", async () => {
+    const user = userEvent.setup();
+    sharedCopyApi.duplicateList.mockResolvedValue({ list: COPY });
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    const listCalls = getLists.mock.calls.length;
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI, COPY] });
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: "Duplicate" }));
+
+    expect(await screen.findByText("Duplicated as “Copy of Sci-Fi Night”")).toBeInTheDocument();
+    expect(sharedCopyApi.duplicateList).toHaveBeenCalledWith(SCIFI.id);
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-dup"));
+    expect(await screen.findByRole("heading", { name: "Copy of Sci-Fi Night" })).toBeInTheDocument();
+    expect(getLists.mock.calls.length).toBeGreaterThan(listCalls);
+  });
+
+  it("offers Duplicate on the watchlist, but not Delete", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+
+    expect(screen.getByRole("button", { name: "Duplicate" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /delete list/i })).not.toBeInTheDocument();
+  });
+
+  it("says so, and stays on the list, when the copy fails", async () => {
+    const user = userEvent.setup();
+    sharedCopyApi.duplicateList.mockRejectedValue(new Error("server down"));
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: "Duplicate" }));
+
+    expect(await screen.findByText("Couldn't duplicate the list (server down)")).toBeInTheDocument();
+    expect(currentSearch()).toBe(`?list=${SCIFI.id}`);
   });
 });
 

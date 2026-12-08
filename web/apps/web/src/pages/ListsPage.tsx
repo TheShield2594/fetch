@@ -10,6 +10,7 @@ import {
   Check,
   CheckSquare,
   Clapperboard,
+  CopyPlus,
   Film,
   FolderOpen,
   GripVertical,
@@ -170,6 +171,11 @@ const copySharedList = (listId: string, key: string) =>
   request<{ list: CatalogList }>(`/shared/lists/${encodeURIComponent(listId)}/${encodeURIComponent(key)}/copy`, {
     method: "POST",
   });
+
+// A copy of one of the profile's own lists, of any kind (#1263): here rather
+// than in api/lists.ts for the same reason as `copySharedList`.
+const duplicateList = (listId: string) =>
+  request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}/duplicate`, { method: "POST" });
 
 const itemKey = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
 
@@ -639,6 +645,7 @@ function ListView({
   onBack,
   onListsChanged,
   onDeleted,
+  onDuplicated,
 }: {
   list: CatalogList;
   lists: readonly CatalogList[];
@@ -647,6 +654,8 @@ function ListView({
   onBack: () => void;
   onListsChanged: () => Promise<unknown>;
   onDeleted: () => void;
+  /** A copy of this list was made (#1263); the page opens it. */
+  onDuplicated: (copy: CatalogList) => void;
 }) {
   const [items, setItems] = useState<ListItemWithMeta[]>([]);
   const [loadingItems, setLoadingItems] = useState(true);
@@ -655,6 +664,7 @@ function ListView({
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
   // A sort picked in this browser before the list kept its own (see
   // LEGACY_SORT_PREFIX), while the list is still in the default order.
   const [legacySort] = useState(() =>
@@ -890,6 +900,19 @@ function ListView({
     } catch (err) {
       setError(reasonOf(err, "Failed to delete list"));
       setDeleting(false);
+    }
+  };
+
+  const handleDuplicate = async () => {
+    if (duplicating) return;
+    setDuplicating(true);
+    try {
+      const { list: copy } = await duplicateList(list.id);
+      showToast(`Duplicated as “${copy.name}”`, "success");
+      onDuplicated(copy);
+    } catch (err) {
+      showToast(`Couldn't duplicate the list (${reasonOf(err, "unknown error")})`, "error");
+      setDuplicating(false);
     }
   };
 
@@ -1186,27 +1209,44 @@ function ListView({
             {list.kind === "custom" && !isKids && (
               <ShowOnTvMenu list={list} fullLoads={fullLoads} className="btn-secondary flex-none" onChanged={() => void onListsChanged()} />
             )}
-            {list.kind === "custom" && (
-              <ActionMenu
-                label="More list actions"
-                trigger={<MoreHorizontal className="h-4 w-4" />}
-                triggerClassName={iconButton}
-              >
-                {(close) => (
+            {/* Every kind: a watchlist can be copied into a list of its own
+                (#1263). Only a custom list can be deleted. */}
+            <ActionMenu
+              label="More list actions"
+              trigger={<MoreHorizontal className="h-4 w-4" />}
+              triggerClassName={iconButton}
+            >
+              {(close) => (
+                <>
                   <button
                     type="button"
+                    disabled={duplicating}
                     onClick={() => {
                       close();
-                      setConfirmDelete(true);
+                      void handleDuplicate();
                     }}
-                    className={`${menuItemClass} text-danger`}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete list
+                    <CopyPlus className="h-3.5 w-3.5" />
+                    Duplicate
                   </button>
-                )}
-              </ActionMenu>
-            )}
+                  {list.kind === "custom" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        close();
+                        setConfirmDelete(true);
+                      }}
+                      className={`${menuItemClass} text-danger`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete list
+                    </button>
+                  )}
+                </>
+              )}
+            </ActionMenu>
             {/* Not while arranging: Save or Cancel first, so a title added
                 mid-arrangement isn't left out of the order being saved (#996). */}
             <button
@@ -1793,6 +1833,13 @@ export function ListsPage() {
             // Back to the index, replacing the entry: Back shouldn't lead to
             // a list that no longer exists.
             selectList(null, { replace: true });
+            void loadLists();
+          }}
+          onDuplicated={(copy) => {
+            // In right away, as a new list is (#1002), so it opens before the
+            // index's answer lands.
+            setLists((prev) => (prev.some((l) => l.id === copy.id) ? prev : [...prev, copy]));
+            selectList(copy.id);
             void loadLists();
           }}
         />

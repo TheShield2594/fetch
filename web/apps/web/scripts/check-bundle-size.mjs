@@ -33,7 +33,13 @@ const BUDGET_KB = {
   // copy of the tip) and the banners' height reveal, both in the entry chunk
   // because the rail and the offline banner are shell. Raised with room for one
   // more shell-sized change, for the same reason as last time.
-  initial: 150,
+  // 150.5: batch nav-5 (#1304) puts a series' episode in the URL beside its
+  // title (`&episode=2x5`), and the provider that owns that address is shell:
+  // writing, replacing and dropping the parameter added 73 bytes to the entry
+  // chunk — main measured 149.993, this 150.066. Everything else in the batch
+  // (the palette, the panel, the parsing) stays in lazy chunks. Raised with
+  // room for one more shell-sized change.
+  initial: 150.5,
 };
 
 // Chunk names that must never be on the cold-start path. A chunk is named after

@@ -623,7 +623,9 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         });
       }
 
-      return { marked: toMark.length, total: episodeNumbers.length };
+      // `markedEpisodes` names exactly what this call added (#1307), so a
+      // client's Undo can take those back and leave earlier plays alone.
+      return { marked: toMark.length, total: episodeNumbers.length, markedEpisodes: toMark };
     }
   );
 };

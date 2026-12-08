@@ -146,7 +146,9 @@ export const watchApi = {
     when?: WatchTime,
     watchedAtByEpisode?: Record<number, string>
   ) {
-    return request<{ marked: number; total: number }>(
+    // `markedEpisodes`: exactly the episodes this call added, for an Undo (#1307).
+    // Absent from an API older than it.
+    return request<{ marked: number; total: number; markedEpisodes?: number[] | undefined }>(
       `/series/${encodeURIComponent(imdbId)}/season/${seasonNumber}/watch-all`,
       { method: "POST", body: JSON.stringify({ episodeNumbers, ...when, ...(watchedAtByEpisode ? { watchedAtByEpisode } : {}) }) }
     );

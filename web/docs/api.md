@@ -279,6 +279,7 @@ row genuinely is not found. Another account's profile is a `404` the same way.
 | `GET` | `/meta/:type/:imdbId/providers` | Where to stream it, for the configured region. |
 | `GET` | `/meta/series/:imdbId/seasons` | Season list. |
 | `GET` | `/meta/series/:imdbId/season/:seasonNumber/episodes` | Episodes for one season, each `{ episodeNumber, name, airDate, still, runtime, overview }`; `seasonNumber` must be a positive integer. Fetched on demand as a season is expanded. |
+| `GET` | `/person/:tmdbId` | `{ person: { id, name, photo, biography, birthday, deathday, knownForDepartment, films, shows } }` for a cast member's `id` (cast entries carry it). `films` and `shows` are `[{ imdbId, type, name, year, poster, character, job }]`, newest first: cast roles plus director, writer and creator credits, one per title, leaving out titles TMDB knows no IMDb id for. A non-numeric id is a `400`, an unknown person a `404`. Cached for a day. |
 | `POST` | `/metadata/sync` | `{ imdbId, type }` — refresh one title from TMDB. |
 | `POST` | `/metadata/refresh-all?limit=` | Re-fetch stored metadata in batches of 5. `limit` defaults to 50, caps at 500. |
 | `GET` | `/genres` | Every genre present in your stored metadata. |

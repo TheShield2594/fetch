@@ -155,6 +155,8 @@ type TmdbTvWithCreditsResponse = {
 };
 
 export type CastMember = {
+  /** TMDB's person id (#1300), for `GET /person/:tmdbId`. */
+  id: number;
   name: string;
   character: string;
   photo: string | null;
@@ -210,6 +212,56 @@ export type TitleVideo = { key: string; name: string; site: "YouTube" };
 export type CollectionRef = { id: number; name: string };
 export type CollectionPart = { imdbId: string; name: string; year: number | null; poster: string | null; releaseDate: string | null };
 export type TitleCollection = CollectionRef & { parts: CollectionPart[] };
+
+/** One title on a person's filmography (#1300): the search-result shape plus the part they had in it. */
+export type PersonCredit = {
+  imdbId: string;
+  type: MetadataType;
+  name: string;
+  year: number | null;
+  poster: string | null;
+  /** Who they played, when they were in the cast. */
+  character: string | null;
+  /** "Director", "Writer" or "Creator", joined when they held more than one, when they were on the crew. */
+  job: string | null;
+};
+
+/** A person and what they've been in (#1300), newest first. */
+export type PersonDetail = {
+  id: number;
+  name: string;
+  photo: string | null;
+  biography: string | null;
+  birthday: string | null;
+  deathday: string | null;
+  knownForDepartment: string | null;
+  films: PersonCredit[];
+  shows: PersonCredit[];
+};
+
+type TmdbPersonResponse = {
+  id: number;
+  name?: string;
+  profile_path?: string | null;
+  biography?: string | null;
+  birthday?: string | null;
+  deathday?: string | null;
+  known_for_department?: string | null;
+};
+
+type TmdbPersonCredit = TmdbSearchResult & { character?: string | null; job?: string | null };
+
+type TmdbCombinedCredits = { cast?: TmdbPersonCredit[]; crew?: TmdbPersonCredit[] };
+
+/** The crew jobs a filmography lists; the rest (grips, producers, ...) would bury the roles people look for. */
+const PERSON_CREW_JOBS = new Set(["Director", "Writer", "Creator"]);
+
+/**
+ * How many of a person's titles (films and shows together) get an IMDb-id
+ * lookup. A long career is hundreds of credits, each one `/external_ids` call
+ * when not cached; the newest are the ones worth the calls.
+ */
+const PERSON_MAX_CREDITS = 120;
 
 export const emptyWatchProviders = (region: string | null): WatchProviders => ({
   link: null,
@@ -1151,6 +1203,84 @@ export class TmdbClient {
   }
 
   /**
+   * A person and their filmography (#1300). Cast credits, plus crew credits
+   * as director, writer or creator, one entry per title, newest first, each
+   * resolved to an IMDb id like every other list here (titles TMDB knows
+   * none for are left out). Throws `TmdbHttpError` — 404 for an unknown person.
+   */
+  async getPerson(personId: number): Promise<PersonDetail> {
+    const [person, credits] = await Promise.all([
+      this.request<TmdbPersonResponse>(`/person/${personId}`),
+      this.request<TmdbCombinedCredits>(`/person/${personId}/combined_credits`),
+    ]);
+
+    // One entry per title: a cast role wins the `character`, crew jobs are joined.
+    const byTitle = new Map<string, { result: TmdbPersonCredit; character: string | null; jobs: string[] }>();
+    const add = (credit: TmdbPersonCredit, role: "cast" | "crew") => {
+      if (!credit.id || (credit.media_type !== "movie" && credit.media_type !== "tv")) return;
+      if (role === "crew" && !PERSON_CREW_JOBS.has(credit.job ?? "")) return;
+      const key = `${credit.media_type}:${credit.id}`;
+      const entry = byTitle.get(key) ?? { result: credit, character: null, jobs: [] };
+      if (role === "cast") entry.character ??= credit.character?.trim() || null;
+      else if (credit.job && !entry.jobs.includes(credit.job)) entry.jobs.push(credit.job);
+      byTitle.set(key, entry);
+    };
+    for (const credit of credits.cast ?? []) add(credit, "cast");
+    for (const credit of credits.crew ?? []) add(credit, "crew");
+
+    const dateOf = (result: TmdbSearchResult) => result.release_date || result.first_air_date || "";
+    // Newest first; undated (announced) titles last.
+    const ordered = [...byTitle.values()].sort((a, b) => {
+      const left = dateOf(a.result);
+      const right = dateOf(b.result);
+      if (!left !== !right) return left ? -1 : 1;
+      return left < right ? 1 : left > right ? -1 : 0;
+    }).slice(0, PERSON_MAX_CREDITS);
+
+    const classify = (result: TmdbSearchResult) =>
+      result.media_type === "movie"
+        ? { mediaType: "movie" as const, type: MetadataType.movie }
+        : { mediaType: "tv" as const, type: MetadataType.series };
+    const resolved: MetadataPayload[] = [];
+    for (let i = 0; i < ordered.length; i += MAX_CATALOG_RESULTS) {
+      resolved.push(...(await this.withImdbIds(ordered.slice(i, i + MAX_CATALOG_RESULTS).map((e) => e.result), classify)));
+    }
+
+    const roles = new Map(ordered.map((e) => [`${e.result.media_type}:${e.result.id}`, e]));
+    const seen = new Set<string>();
+    const films: PersonCredit[] = [];
+    const shows: PersonCredit[] = [];
+    for (const payload of resolved) {
+      // Two TMDB entries can share an IMDb id; keep the first (newest).
+      if (seen.has(payload.imdbId)) continue;
+      seen.add(payload.imdbId);
+      const role = roles.get(`${payload.type === MetadataType.movie ? "movie" : "tv"}:${payload.tmdbId}`);
+      const credit: PersonCredit = {
+        imdbId: payload.imdbId,
+        type: payload.type,
+        name: payload.name,
+        year: payload.year,
+        poster: payload.poster,
+        character: role?.character ?? null,
+        job: role?.jobs.length ? role.jobs.join(", ") : null,
+      };
+      (payload.type === MetadataType.movie ? films : shows).push(credit);
+    }
+
+    return {
+      id: person.id ?? personId,
+      name: person.name?.trim() || "",
+      photo: person.profile_path ? `${TmdbClient.profileBaseUrl}${person.profile_path}` : null,
+      biography: person.biography?.trim() || null,
+      birthday: person.birthday || null,
+      deathday: person.deathday || null,
+      knownForDepartment: person.known_for_department || null,
+      films,
+      shows,
+    };
+  }
+
+  /**
    * The title's YouTube trailers (#1093): official ones first, then the newest.
    * Throws on a failed request; the caller degrades to none.
    */
@@ -1286,6 +1416,7 @@ export class TmdbClient {
       .sort((a, b) => a.order - b.order)
       .slice(0, 20)
       .map((c) => ({
+        id: c.id,
         name: c.name,
         character: c.character,
         photo: c.profile_path ? `${TmdbClient.profileBaseUrl}${c.profile_path}` : null,

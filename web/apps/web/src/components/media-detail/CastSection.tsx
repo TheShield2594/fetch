@@ -5,6 +5,8 @@ import { KICKER } from "../typography";
 import { ScrollArrows } from "../ScrollArrows";
 
 export interface CastMember {
+  /** TMDB's person id; optional, as detail cached before #1300 has none. */
+  id?: number | undefined;
   name: string;
   character: string;
   photo: string | null;

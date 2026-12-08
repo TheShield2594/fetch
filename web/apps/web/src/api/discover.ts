@@ -6,6 +6,7 @@
 import { request } from "./client";
 import type {
   MediaType,
+  PersonDetail,
   SearchResult,
   TrendingMeta,
 } from "./types";
@@ -63,5 +64,9 @@ export const discoverApi = {
       `/recommendations?type=${type}&imdbId=${encodeURIComponent(imdbId)}`,
       { signal }
     );
+  },
+  /** A person and their filmography, newest first (#1300). `tmdbId` is a cast member's `id`. */
+  getPerson(tmdbId: number, signal?: AbortSignal) {
+    return request<{ person: PersonDetail }>(`/person/${tmdbId}`, { signal, timeoutMs: 20000 });
   },
 };

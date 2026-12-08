@@ -856,3 +856,95 @@ describe("TmdbClient franchises (#1015)", () => {
     expect(await client.getMovieCollectionRef(603)).toBeNull();
   });
 });
+
+describe("TmdbClient people (#1300)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("gives every cast member their TMDB person id", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) =>
+        input.pathname === "/3/movie/603/credits"
+          ? json({
+              cast: [
+                { id: 6384, name: "Keanu Reeves", character: "Neo", profile_path: "/k.jpg", order: 0 },
+                { id: 2975, name: "Laurence Fishburne", character: "Morpheus", profile_path: null, order: 1 },
+              ],
+              crew: [],
+            })
+          : json({}, 404)
+      )
+    );
+    const { TmdbClient } = await import("./tmdb.js");
+    const credits = await TmdbClient.fromKey("key").getCast(MetadataType.movie, 603);
+    expect(credits.cast.map((c) => c.id)).toEqual([6384, 2975]);
+    expect(credits.cast[0]).toMatchObject({ name: "Keanu Reeves", photo: "https://image.tmdb.org/t/p/w185/k.jpg" });
+  });
+
+  it("splits a person's credits into films and shows, newest first, keeping only those with an IMDb id", async () => {
+    const imdb: Record<string, string | null> = {
+      "movie:1": "tt0000001",
+      "movie:2": "tt0000002",
+      "movie:3": null,
+      "tv:10": "tt0000010",
+      "tv:11": "tt0000011",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) => {
+        if (input.pathname === "/3/person/287") {
+          return json({ id: 287, name: "Brad Pitt", profile_path: "/b.jpg", biography: "An actor.", birthday: "1963-12-18", deathday: null, known_for_department: "Acting" });
+        }
+        if (input.pathname === "/3/person/287/combined_credits") {
+          return json({
+            cast: [
+              { id: 1, media_type: "movie", title: "Old Film", release_date: "1999-10-15", character: "Tyler" },
+              { id: 2, media_type: "movie", title: "New Film", release_date: "2019-07-26", character: "Cliff" },
+              { id: 3, media_type: "movie", title: "No IMDb", release_date: "2020-01-01", character: "Someone" },
+              { id: 10, media_type: "tv", name: "A Show", first_air_date: "2005-01-01", character: "Guest" },
+            ],
+            crew: [
+              { id: 2, media_type: "movie", title: "New Film", release_date: "2019-07-26", job: "Producer" },
+              { id: 11, media_type: "tv", name: "Made It", first_air_date: "2015-01-01", job: "Creator" },
+              { id: 1, media_type: "movie", title: "Old Film", release_date: "1999-10-15", job: "Director" },
+            ],
+          });
+        }
+        const match = /^\/3\/(movie|tv)\/(\d+)\/external_ids$/.exec(input.pathname);
+        if (match) return json({ imdb_id: imdb[`${match[1]}:${match[2]}`] ?? null });
+        return json({}, 404);
+      })
+    );
+    const { TmdbClient } = await import("./tmdb.js");
+    const person = await TmdbClient.fromKey("key").getPerson(287);
+    expect(person).toMatchObject({
+      id: 287,
+      name: "Brad Pitt",
+      photo: "https://image.tmdb.org/t/p/w185/b.jpg",
+      biography: "An actor.",
+      birthday: "1963-12-18",
+      deathday: null,
+      knownForDepartment: "Acting",
+    });
+    expect(person.films).toEqual([
+      { imdbId: "tt0000002", type: "movie", name: "New Film", year: 2019, poster: null, character: "Cliff", job: null },
+      { imdbId: "tt0000001", type: "movie", name: "Old Film", year: 1999, poster: null, character: "Tyler", job: "Director" },
+    ]);
+    expect(person.shows.map((s) => [s.imdbId, s.type, s.character, s.job])).toEqual([
+      ["tt0000011", "series", null, "Creator"],
+      ["tt0000010", "series", "Guest", null],
+    ]);
+  });
+
+  it("throws a 404 for a person TMDB doesn't know", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ status_message: "not found" }, 404)));
+    const { TmdbClient } = await import("./tmdb.js");
+    await expect(TmdbClient.fromKey("key").getPerson(999999999)).rejects.toMatchObject({ status: 404 });
+  });
+});

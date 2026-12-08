@@ -43,6 +43,8 @@ import {
   useFrozenCandidates,
 } from "../components/discover/featureCandidates";
 import { DiscoverRail } from "../components/discover/DiscoverRail";
+import { interleave } from "../components/discover/interleave";
+import { ProviderRails } from "../components/discover/ProviderRails";
 import type { DiscoveryCardState, DiscoveryItem } from "../components/discover/DiscoveryCard";
 import { NowPlayingList } from "../components/discover/NowPlayingList";
 import { NowWatchingHero } from "../components/discover/NowWatchingHero";
@@ -95,16 +97,6 @@ function seedFrom(history: WatchEvent[]): BecauseYouWatched["seed"] {
     type: latest.type === "movie" ? "movie" : "series",
     name: watchEventTitle(latest),
   };
-}
-
-/** Films and shows alternately, so the lead and the rails aren't all one kind. */
-function interleave<T>(a: T[], b: T[]): T[] {
-  const out: T[] = [];
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if (i < a.length) out.push(a[i]!);
-    if (i < b.length) out.push(b[i]!);
-  }
-  return out;
 }
 
 /*
@@ -1078,6 +1070,9 @@ export function DiscoverPage() {
             cardState={cardState}
           />
           )}
+          {/* The services the account chose in Settings (#1298), one rail
+              each; none chosen, nothing here and no request for them. */}
+          <ProviderRails unseen={unseen} onSelect={openMeta} cardState={cardState} />
         </>
       )}
 

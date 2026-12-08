@@ -137,6 +137,48 @@ describe("PreferencesSettings", () => {
     expect(screen.getByLabelText("Streaming region")).toHaveValue("US");
   });
 
+  describe("services shown on Discover (#1298)", () => {
+    const PROVIDERS = [
+      { key: "netflix", id: 8, name: "Netflix" },
+      { key: "hulu", id: 15, name: "Hulu" },
+      { key: "disney", id: 337, name: "Disney+" },
+      { key: "max", id: 1899, name: "Max" },
+    ];
+
+    it("lists the catalog's services, saving the whole choice as one changes", async () => {
+      getPreferences.mockReset().mockResolvedValue({ ...LOADED, streamingProviders: ["netflix"], availableProviders: PROVIDERS });
+      await renderLoaded();
+
+      const group = screen.getByRole("group", { name: "Show on Discover" });
+      expect(within(group).getByRole("checkbox", { name: "Netflix" })).toBeChecked();
+      expect(within(group).getByRole("checkbox", { name: "Hulu" })).not.toBeChecked();
+
+      await userEvent.click(within(group).getByRole("checkbox", { name: "Hulu" }));
+      await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith({ streamingProviders: ["netflix", "hulu"] }));
+      await waitFor(() => expect(within(group).getByRole("checkbox", { name: "Hulu" })).toBeChecked());
+
+      await userEvent.click(within(group).getByRole("checkbox", { name: "Netflix" }));
+      await waitFor(() => expect(updatePreferences).toHaveBeenLastCalledWith({ streamingProviders: ["hulu"] }));
+    });
+
+    it("can't take a fourth: the rest are disabled once three are on", async () => {
+      getPreferences
+        .mockReset()
+        .mockResolvedValue({ ...LOADED, streamingProviders: ["netflix", "hulu", "disney"], availableProviders: PROVIDERS });
+      await renderLoaded();
+
+      const group = screen.getByRole("group", { name: "Show on Discover" });
+      expect(within(group).getByRole("checkbox", { name: "Max" })).toBeDisabled();
+      expect(within(group).getByRole("checkbox", { name: "Netflix" })).toBeEnabled();
+      expect(screen.getByText(/Up to 3\. Untick one/)).toBeInTheDocument();
+    });
+
+    it("shows no choice against an API without a catalog", async () => {
+      await renderLoaded();
+      expect(screen.queryByRole("group", { name: "Show on Discover" })).toBeNull();
+    });
+  });
+
   it("shows a saved code that isn't in the list instead of replacing it (#1171)", async () => {
     getPreferences.mockReset().mockResolvedValue({ ...LOADED, region: "XK", language: "xx-YY" });
     await renderLoaded();

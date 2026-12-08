@@ -58,6 +58,10 @@ export const discoverApi = {
   getAnime(type: MediaType = "series") {
     return request<{ metas: TrendingMeta[] }>(`/anime?type=${type}`);
   },
+  /** What one streaming service carries in the account's region — Discover's "On <service>" rails. */
+  getStreaming(provider: string, type: MediaType) {
+    return request<{ metas: TrendingMeta[]; provider: string }>(`/streaming?provider=${encodeURIComponent(provider)}&type=${type}`);
+  },
   /** TMDB's "if you liked this" for one title — Discover's "Because you watched". */
   getRecommendationsFor(type: MediaType, imdbId: string, signal?: AbortSignal) {
     return request<{ metas: TrendingMeta[] }>(

@@ -310,6 +310,14 @@ export type UserPreferences = {
   language: string;
   region: string;
   spoilerProtection: boolean;
+  /**
+   * The streaming services, by `availableProviders` key, Discover gives an
+   * "On <service>" rail (#1298): at most three, none until chosen. Absent from
+   * an API older than the field.
+   */
+  streamingProviders?: string[] | undefined;
+  /** Every service there is to choose from. Only `GET` answers with it. */
+  availableProviders?: { key: string; id: number; name: string }[] | undefined;
 };
 
 export type CheckIn = {

@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { CatalogList } from "../api";
+import { invalidate } from "../utils/dataCache";
 import { PIN_KEY, SIDEBAR_MANAGE_ITEMS, SIDEBAR_NAV_ITEMS, Sidebar, initialPinned } from "./Sidebar";
 
 // The rail reads two things besides its routes: the profile's lists, which it
@@ -124,6 +125,23 @@ describe("Sidebar", () => {
     expect(within(nav).getByText("Shared with you")).toBeInTheDocument();
     expect(row).toHaveAttribute("title", "Sam");
     expect(currentRows()).toEqual(["Sam's picks4"]);
+  });
+
+  // A list mutation invalidates the shared rows; the pinned rail asks again
+  // instead of keeping the old counts until it remounts.
+  it("refreshes the shared rows when a mutation invalidates them", async () => {
+    lists.value = [list({ id: "w", name: "Watchlist", kind: "watchlist", itemCount: 3 })];
+    const shared = (itemCount: number) =>
+      list({ id: "s", name: "Sam's picks", kind: "custom", itemCount, role: "edit", owner: { profileId: "p", name: "Sam" } });
+    lists.shared = [shared(4)];
+    renderSidebar(true, "/lists");
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(await within(nav).findByRole("link", { name: /Sam's picks/ })).toHaveTextContent("4");
+
+    lists.shared = [shared(5)];
+    act(() => invalidate("lists:"));
+
+    await waitFor(() => expect(within(nav).getByRole("link", { name: /Sam's picks/ })).toHaveTextContent("5"));
   });
 
   // The bare page is its own destination: with no `?list=`, the row that

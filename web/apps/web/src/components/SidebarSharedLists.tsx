@@ -1,10 +1,10 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { CatalogList } from "../api";
 import { request } from "../api/client";
 import { useCachedState } from "../hooks/useCachedState";
-import { isFresh } from "../utils/dataCache";
+import { isFresh, readCache, subscribe } from "../utils/dataCache";
 import { listTint } from "./sidebar-data";
 
 /*
@@ -29,6 +29,16 @@ export function SharedRailLists({
 }) {
   const { t } = useTranslation();
   const [lists, setLists] = useCachedState<CatalogList[]>("lists:shared", []);
+  // A list mutation invalidates the key; the cached rows above keep showing,
+  // so ask again rather than wait for the rail to remount.
+  const [reload, setReload] = useState(0);
+  useEffect(
+    () =>
+      subscribe("lists:shared", () => {
+        if (readCache("lists:shared") === undefined) setReload((n) => n + 1);
+      }),
+    []
+  );
   useEffect(() => {
     if (isFresh("lists:shared")) return;
     const controller = new AbortController();
@@ -39,7 +49,7 @@ export function SharedRailLists({
       .then((res) => setLists(res.lists))
       .catch(() => {});
     return () => controller.abort();
-  }, [setLists]);
+  }, [setLists, reload]);
 
   if (lists.length === 0) return null;
   return (

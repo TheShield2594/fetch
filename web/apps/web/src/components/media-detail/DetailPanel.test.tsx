@@ -27,6 +27,9 @@ vi.mock("../../api", async (importOriginal) => {
       getSeasonEpisodes: vi.fn(),
       getTitleRatings: vi.fn(),
       getMdbListRatings: vi.fn(),
+      getPlayback: vi.fn(),
+      getPlaybackFor: vi.fn(),
+      deletePlayback: vi.fn(),
     },
   };
 });
@@ -98,6 +101,8 @@ beforeEach(() => {
   vi.mocked(api.getWatchedEpisodes).mockResolvedValue({ episodes: [] } as never);
   vi.mocked(api.getTitleRatings).mockResolvedValue({ ratings: [] } as never);
   vi.mocked(api.getMdbListRatings).mockResolvedValue({ ratings: [] });
+  vi.mocked(api.getPlayback).mockResolvedValue({ playback: [] });
+  vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: null });
 });
 
 // The API composes cast, providers, recommendations, seasons and dropped state
@@ -543,6 +548,90 @@ describe("DetailPanel logo and next episode", () => {
     await screen.findByRole("dialog", { name: "Severance" });
     expect(screen.queryByTestId("detail-title-logo")).not.toBeInTheDocument();
     expect(screen.queryByText(/^Next: /)).not.toBeInTheDocument();
+  });
+});
+
+// #1119
+describe("DetailPanel resume point", () => {
+  const POINT = {
+    id: "pb-1",
+    type: "movie" as const,
+    imdbId: MOVIE.imdbId,
+    season: null,
+    episode: null,
+    progress: 60,
+    positionSeconds: 3600,
+    durationSeconds: 6120,
+    pausedAt: "2026-12-01T20:00:00.000Z",
+    name: "Solaris",
+    poster: null,
+  };
+
+  it("shows a film's time left", async () => {
+    vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: POINT });
+    renderPanel();
+
+    expect(await screen.findByText("42 min left")).toBeInTheDocument();
+    expect(api.getPlaybackFor).toHaveBeenCalledWith(MOVIE.imdbId, undefined, expect.any(AbortSignal));
+  });
+
+  it("shows a series' newest paused episode", async () => {
+    vi.mocked(api.getPlayback).mockResolvedValue({
+      playback: [
+        { ...POINT, id: "other", type: "episode", imdbId: "tt-other", season: 1, episode: 1 },
+        { ...POINT, id: "pb-2", type: "episode", imdbId: SERIES.imdbId, season: 2, episode: 3 },
+        { ...POINT, id: "pb-old", type: "episode", imdbId: SERIES.imdbId, season: 1, episode: 9 },
+      ],
+    });
+    renderPanel({ item: SERIES, history: [] });
+
+    expect(await screen.findByText("Paused at S2 E3 · 42 min left")).toBeInTheDocument();
+  });
+
+  it("falls back to the percentage, and shows nothing when there is no resume point", async () => {
+    vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: { ...POINT, positionSeconds: null, durationSeconds: null } });
+    const { unmount } = renderPanel();
+    expect(await screen.findByText("60% watched")).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: null });
+    renderPanel();
+    await screen.findByRole("dialog", { name: "Solaris" });
+    await waitFor(() => expect(api.getPlaybackFor).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId("resume-point")).not.toBeInTheDocument();
+  });
+
+  it("marks an episode as finished: logs it, removes the resume point and refreshes the history", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getPlayback).mockResolvedValue({
+      playback: [{ ...POINT, id: "pb-2", type: "episode", imdbId: SERIES.imdbId, season: 2, episode: 3 }],
+    });
+    vi.mocked(api.logWatch).mockResolvedValue({ watchEvent: { id: "ev-9" } });
+    vi.mocked(api.deletePlayback).mockResolvedValue(undefined);
+    vi.mocked(api.getWatchHistory).mockResolvedValue([WATCH]);
+    const { props } = renderPanel({ item: SERIES, history: [] });
+
+    await user.click(await screen.findByRole("button", { name: "Mark as finished" }));
+
+    await waitFor(() => expect(api.deletePlayback).toHaveBeenCalledWith("pb-2"));
+    expect(api.logWatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "episode", imdbId: SERIES.imdbId, seriesImdbId: SERIES.imdbId, season: 2, episode: 3 })
+    );
+    await waitFor(() => expect(props.onHistoryChange).toHaveBeenCalledWith([WATCH]));
+    expect(screen.queryByTestId("resume-point")).not.toBeInTheDocument();
+  });
+
+  it("keeps the line and says so when marking fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: POINT });
+    vi.mocked(api.logWatch).mockRejectedValue(new Error("offline"));
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "Mark as finished" }));
+
+    await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Couldn't mark it as finished", "error"));
+    expect(api.deletePlayback).not.toHaveBeenCalled();
+    expect(screen.getByTestId("resume-point")).toBeInTheDocument();
   });
 });
 

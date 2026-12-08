@@ -15,6 +15,7 @@ import { ProvidersSection } from "./ProvidersSection";
 import { CheckInBlock } from "./CheckInBlock";
 import { WatchHistorySection } from "./WatchHistorySection";
 import { MoreActionsMenu } from "./MoreActionsMenu";
+import { ResumePointLine, usePanelResumePoint } from "./ResumePointLine";
 import { RecommendationsSection } from "./RecommendationsSection";
 import { SectionError } from "../SectionError";
 import { buildMetaLine, formatRuntime, nextEpisodeLine, nextEpisodeUp, statusColor, type WatchLogTarget, type WatchWhen } from "./detailPanelUtils";
@@ -238,6 +239,9 @@ export function DetailPanel({
   useEffect(() => {
     setIsDropped(detail ? detail.dropped : null);
   }, [detail, item.imdbId]);
+
+  // Where the TV or desktop app paused this title, if it did (#1119).
+  const resume = usePanelResumePoint(item.imdbId, item.type);
 
   // Check-in. Stays a request of its own: it is about the user's current
   // session rather than about this title, and it is what tells the panel
@@ -818,6 +822,22 @@ export function DetailPanel({
               <div className="mt-3 lg:max-w-md">
                 <CheckInBlock activeCheckin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} busy={checkoutBusy.busy} />
               </div>
+            )}
+            {resume.point && (
+              <ResumePointLine
+                point={resume.point}
+                onShowToast={onShowToast}
+                onFinished={() => {
+                  const imdbId = item.imdbId;
+                  resume.clear();
+                  void api
+                    .getWatchHistory(50, 0, { imdbId })
+                    .then((updated) => {
+                      if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
+                    })
+                    .catch(() => undefined);
+                }}
+              />
             )}
           </div>
 

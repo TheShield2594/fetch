@@ -211,6 +211,14 @@ export const watchApi = {
   getPlayback(signal?: AbortSignal) {
     return request<{ playback: PlaybackProgress[] }>("/playback", { signal });
   },
+  /**
+   * One title's resume point, or `{ playback: null }`: a film by its id, an
+   * episode by the series id with its season and number.
+   */
+  getPlaybackFor(imdbId: string, episode?: { season: number; episode: number } | undefined, signal?: AbortSignal) {
+    const query = episode ? `?season=${episode.season}&episode=${episode.episode}` : "";
+    return request<{ playback: PlaybackProgress | null }>(`/playback/${encodeURIComponent(imdbId)}${query}`, { signal });
+  },
   // Puts one back — the Undo after removing it from Continue Watching.
   savePlayback(payload: {
     type: "movie" | "episode";

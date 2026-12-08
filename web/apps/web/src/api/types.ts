@@ -142,7 +142,8 @@ export type ListUses = {
   shared: boolean;
 };
 
-export type ListLinkProvider = "trakt" | "mdblist";
+/** `tmdb` (#1279): a public TMDB list, pulled one way and never written to. */
+export type ListLinkProvider = "trakt" | "mdblist" | "tmdb";
 
 export type ListLink = {
   provider: ListLinkProvider;

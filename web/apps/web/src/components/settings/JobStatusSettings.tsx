@@ -15,6 +15,7 @@ const JOB_LABELS: Record<string, string> = {
   "simkl-sync": "Simkl sync",
   "mdblist-sync": "MDBList sync",
   "mdblist-list-sync": "MDBList linked lists sync",
+  "tmdb-list-sync": "TMDB linked lists sync",
   "media-server-sync": "Plex, Jellyfin & Emby sync",
   "scrobble-cleanup": "Scrobble session cleanup",
   "auth-cleanup": "Sign-in record cleanup",

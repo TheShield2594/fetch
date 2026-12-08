@@ -15,6 +15,7 @@ export type JobName =
   | "simkl-sync"
   | "mdblist-sync"
   | "mdblist-list-sync"
+  | "tmdb-list-sync"
   | "media-server-sync"
   | "scrobble-cleanup"
   | "auth-cleanup"

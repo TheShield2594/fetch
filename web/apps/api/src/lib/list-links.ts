@@ -12,6 +12,7 @@ import {
   getMdbListStatus,
   renameMdbListList,
 } from "./mdblist.js";
+import { getTmdb, getTmdbApiKey } from "./tmdb-client.js";
 
 /**
  * A custom Fetch list kept in step with one of the same profile's own lists on
@@ -29,9 +30,14 @@ import {
  *   fault, not as "remove everything", and nothing is removed from the other.
  * Removing a single item on either side does carry over: that is what linking
  * a list asks for.
+ *
+ * A public TMDB list (#1279) is a read-only source: its titles are pulled in on
+ * the same schedule, adds and removals on TMDB carry over, and nothing is ever
+ * sent to TMDB. Titles added here stay here; titles removed here stay removed
+ * until they leave and come back on TMDB.
  */
 
-export const LIST_LINK_PROVIDERS = ["trakt", "mdblist"] as const;
+export const LIST_LINK_PROVIDERS = ["trakt", "mdblist", "tmdb"] as const;
 export type ListLinkProvider = (typeof LIST_LINK_PROVIDERS)[number];
 
 export const isListLinkProvider = (value: unknown): value is ListLinkProvider =>
@@ -40,7 +46,7 @@ export const isListLinkProvider = (value: unknown): value is ListLinkProvider =>
 export type ListItemRef = { type: "movie" | "series"; imdbId: string };
 export type RemoteList = { id: string; name: string; itemCount: number | null };
 
-const PROVIDER_NAMES: Record<ListLinkProvider, string> = { trakt: "Trakt", mdblist: "MDBList" };
+const PROVIDER_NAMES: Record<ListLinkProvider, string> = { trakt: "Trakt", mdblist: "MDBList", tmdb: "TMDB" };
 
 /** Items per add/remove request, so a large first merge isn't one huge body. */
 const PUSH_BATCH_SIZE = 100;
@@ -57,6 +63,17 @@ export class ListLinkError extends Error {
 // ─── The two services ───
 
 type ProviderAdapter = {
+  /**
+   * A source only read from (TMDB): never renamed, pushed to or created on.
+   * The sync reads it with `get` rather than finding it among `lists`.
+   */
+  readOnly?: boolean;
+  /** One list by id, with its items when reading it gives them anyway; null when it isn't there to read. */
+  get?: (
+    profileId: string,
+    remoteId: string,
+    logger: FastifyBaseLogger
+  ) => Promise<(RemoteList & { items?: ListItemRef[] }) | null>;
   connected: (profileId: string) => Promise<boolean>;
   lists: (profileId: string, logger: FastifyBaseLogger) => Promise<RemoteList[]>;
   items: (profileId: string, remoteId: string, logger: FastifyBaseLogger) => Promise<ListItemRef[]>;
@@ -86,6 +103,56 @@ const traktPayload = (items: ListItemRef[]): TraktWatchlistMutationPayload => {
   const movies = items.filter((item) => item.type === "movie").flatMap(entry);
   const shows = items.filter((item) => item.type === "series").flatMap(entry);
   return { ...(movies.length ? { movies } : {}), ...(shows.length ? { shows } : {}) };
+};
+
+/**
+ * A TMDB list's id from what someone pasted (#1279): a bare number or a
+ * themoviedb.org/list/<id> link (with or without the slug after the id).
+ * Null for anything else.
+ */
+export const parseTmdbListId = (input: string): string | null => {
+  const text = input.trim();
+  if (/^\d+$/.test(text)) return String(Number(text)) === "0" ? null : String(Number(text));
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)themoviedb\.org$/i.test(url.hostname)) return null;
+  const match = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?list\/(\d+)(?:-[^/]*)?\/?$/i.exec(url.pathname);
+  if (!match || Number(match[1]) <= 0) return null;
+  return String(Number(match[1]));
+};
+
+const readOnlyRefusal = () => new ListLinkError("TMDB lists are read-only here; nothing is sent to TMDB", 409);
+
+const tmdbAdapter: ProviderAdapter = {
+  readOnly: true,
+  // The server's own key: there is no TMDB sign-in.
+  connected: async () => (await getTmdbApiKey()).apiKey !== null,
+  // There are no "your lists" without a sign-in; a list is named by its link.
+  lists: async () => [],
+  get: async (_profileId, remoteId) => {
+    const id = Number(remoteId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const list = await (await getTmdb()).getPublicList(id);
+    return list ? { id: String(list.id), name: list.name, itemCount: list.items.length, items: list.items } : null;
+  },
+  items: async (profileId, remoteId, logger) => {
+    const list = await tmdbAdapter.get!(profileId, remoteId, logger);
+    if (!list) throw new ListLinkError("That TMDB list wasn't found, or it isn't public", 404);
+    return list.items ?? [];
+  },
+  change: async () => {
+    throw readOnlyRefusal();
+  },
+  create: async () => {
+    throw readOnlyRefusal();
+  },
+  rename: async () => {
+    throw readOnlyRefusal();
+  },
 };
 
 const adapters: Record<ListLinkProvider, ProviderAdapter> = {
@@ -137,6 +204,7 @@ const adapters: Record<ListLinkProvider, ProviderAdapter> = {
     },
     rename: (profileId, remoteId, name) => renameMdbListList(profileId, remoteId, name),
   },
+  tmdb: tmdbAdapter,
 };
 
 // ─── Deciding what to do ───
@@ -296,7 +364,9 @@ const runSync = async (link: ListLink, logger: FastifyBaseLogger): Promise<ListL
 
   // A list gone from the service is never read as an empty one: the Fetch
   // list keeps everything, and the link waits to be unlinked or relinked.
-  const remoteList = (await adapter.lists(link.profileId, logger)).find((list) => list.id === link.remoteId);
+  const remoteList: (RemoteList & { items?: ListItemRef[] }) | null | undefined = adapter.get
+    ? await adapter.get(link.profileId, link.remoteId, logger)
+    : (await adapter.lists(link.profileId, logger)).find((list) => list.id === link.remoteId);
   if (!remoteList) {
     const error = `The linked ${service} list no longer exists. The Fetch list is kept as it is; unlink it or link another list.`;
     await record({ lastError: error });
@@ -306,7 +376,7 @@ const runSync = async (link: ListLink, logger: FastifyBaseLogger): Promise<ListL
   // A Fetch rename the service refused earlier is sent again until it lands.
   let remoteName = remoteList.name;
   let renameError: string | null = null;
-  if (link.pendingName !== null && link.pendingName !== remoteList.name) {
+  if (!adapter.readOnly && link.pendingName !== null && link.pendingName !== remoteList.name) {
     try {
       await adapter.rename(link.profileId, link.remoteId, link.pendingName, logger);
       remoteName = link.pendingName;
@@ -316,7 +386,7 @@ const runSync = async (link: ListLink, logger: FastifyBaseLogger): Promise<ListL
     }
   }
 
-  const remoteItems = await adapter.items(link.profileId, link.remoteId, logger);
+  const remoteItems = remoteList.items ?? (await adapter.items(link.profileId, link.remoteId, logger));
   const localItems = await prisma.listItem.findMany({ where: { listId: link.listId }, select: { type: true, imdbId: true } });
 
   const remote = new Set(remoteItems.map(keyOf));
@@ -332,6 +402,34 @@ const runSync = async (link: ListLink, logger: FastifyBaseLogger): Promise<ListL
 
   const addedLocally = await addLocalItems(link.listId, plan.addLocal.map(refOf));
   const removedLocally = await removeLocalItems(link.listId, plan.removeLocal.map(refOf));
+
+  if (adapter.readOnly) {
+    // Pull only (#1279): the next sync compares against what the service held
+    // this time, so a title added here is a local add (never sent) and one
+    // removed here is a local removal (never sent, and not brought back). An
+    // emptied service list keeps the previous snapshot, so it stays flagged
+    // and nothing is removed until it has titles again.
+    const error = plan.remoteWentEmpty
+      ? `The ${service} list went empty since the last sync, so nothing was removed here. Unlink the list if that's intended.`
+      : null;
+    await record({
+      snapshot: plan.remoteWentEmpty ? [...(readSnapshot(link.snapshot) ?? [])] : [...remote],
+      remoteName,
+      pendingName: null,
+      lastSyncedAt: new Date(),
+      lastError: error,
+    });
+    return {
+      status: error ? "partial" : "ok",
+      addedLocally,
+      removedLocally,
+      pushedAdds: 0,
+      pushedRemovals: 0,
+      kept: plan.kept.length,
+      error,
+    };
+  }
+
   const adds = await pushBatches(adapter, link, "add", plan.pushAdd, logger);
   const removals = await pushBatches(adapter, link, "remove", plan.pushRemove, logger);
 
@@ -492,10 +590,17 @@ export const linkList = async (
     throw new ListLinkError(`${PROVIDER_NAMES[provider]} is not connected for this profile`, 409);
   }
 
-  let target: RemoteList | undefined;
+  let target: RemoteList | null | undefined;
   // A list created here and then not linked (the save below failing) is left
   // on the service: there's no delete to undo it with, and it's harmless.
-  if (remoteId === "new") {
+  if (adapter.readOnly) {
+    // A public TMDB list, named by its link or its number (#1279).
+    if (remoteId === "new") throw new ListLinkError(`A ${PROVIDER_NAMES[provider]} list can't be created from here`, 400);
+    const id = provider === "tmdb" ? parseTmdbListId(remoteId) : remoteId;
+    if (!id) throw new ListLinkError("That isn't a TMDB list link or number", 400);
+    target = await adapter.get!(profileId, id, logger);
+    if (!target) throw new ListLinkError("That TMDB list wasn't found, or it isn't public", 404);
+  } else if (remoteId === "new") {
     target = await adapter.create(profileId, list.name, logger);
   } else {
     target = (await adapter.lists(profileId, logger)).find((candidate) => candidate.id === remoteId);
@@ -557,7 +662,7 @@ export const pushListLinkChange = async (
 ): Promise<void> => {
   try {
     const link = await prisma.listLink.findUnique({ where: { listId } });
-    if (!link || !isListLinkProvider(link.provider)) return;
+    if (!link || !isListLinkProvider(link.provider) || adapters[link.provider].readOnly) return;
     await adapters[link.provider].change(link.profileId, link.remoteId, action, [item], logger);
   } catch (error) {
     logger.warn({ error, listId, action }, "Linked list push failed; the next sync retries it");
@@ -572,7 +677,7 @@ export const pushListLinkChange = async (
 export const pushListLinkRename = (listId: string, name: string, logger: FastifyBaseLogger): Promise<void> =>
   inLane(listId, async () => {
     const link = await prisma.listLink.findUnique({ where: { listId } });
-    if (!link || !isListLinkProvider(link.provider)) return;
+    if (!link || !isListLinkProvider(link.provider) || adapters[link.provider].readOnly) return;
     await prisma.listLink.update({ where: { id: link.id }, data: { pendingName: name } });
     await adapters[link.provider].rename(link.profileId, link.remoteId, name, logger);
     await prisma.listLink.update({ where: { id: link.id }, data: { remoteName: name, pendingName: null } });

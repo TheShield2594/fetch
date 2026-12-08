@@ -13,6 +13,7 @@ import { pushWatchlistAddToTrackers } from "../lib/trackers.js";
 import { resolveProfile } from "../lib/profile.js";
 import {
   isListLinkProvider,
+  LIST_LINK_PROVIDERS,
   linkList,
   ListLinkError,
   listLinkTargets,
@@ -451,7 +452,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(204).send();
   });
 
-  // ─── Linking a custom list to a Trakt or MDBList list (lib/list-links.ts) ───
+  // ─── Linking a custom list to a Trakt or MDBList list, or a public TMDB one (lib/list-links.ts) ───
 
   // Errors from the service itself (a Trakt outage, an expired MDBList token)
   // are a bad gateway rather than a 500: nothing is wrong with this server.
@@ -462,7 +463,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { provider: string } }>("/lists/link-targets/:provider", async (request, reply) => {
     if (!isListLinkProvider(request.params.provider)) {
-      return reply.code(400).send({ error: "provider must be one of: trakt, mdblist" });
+      return reply.code(400).send({ error: `provider must be one of: ${LIST_LINK_PROVIDERS.join(", ")}` });
     }
     try {
       return { lists: await listLinkTargets(request.profileId!, request.params.provider, request.log) };
@@ -477,10 +478,12 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
     const body = (request.body ?? {}) as { provider?: unknown; remoteId?: unknown };
     if (!isListLinkProvider(body.provider)) {
-      return reply.code(400).send({ error: "provider must be one of: trakt, mdblist" });
+      return reply.code(400).send({ error: `provider must be one of: ${LIST_LINK_PROVIDERS.join(", ")}` });
     }
     if (typeof body.remoteId !== "string" || !body.remoteId.trim()) {
-      return reply.code(400).send({ error: 'remoteId is required: a list id, or "new" to create one' });
+      return reply.code(400).send({
+        error: 'remoteId is required: a list id, "new" to create one, or for TMDB a list link or number',
+      });
     }
     try {
       const { link, sync } = await linkList(

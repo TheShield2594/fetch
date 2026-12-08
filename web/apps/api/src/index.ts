@@ -499,6 +499,21 @@ const start = async () => {
     app.log.info("Scheduled MDBList sync disabled because MDBLIST_POLL_INTERVAL_SEC is set to 0");
   }
 
+  // Lists linked to a public TMDB list (#1279), pulled on the MDBList interval:
+  // the server's own TMDB key reads them, so every profile with such a link.
+  if (MDBLIST_POLL_INTERVAL_SEC > 0) {
+    registerSchedule(["tmdb-list-sync"], everyInterval({
+      ...scheduler,
+      label: "TMDB list sync",
+      intervalMs: MDBLIST_POLL_INTERVAL_SEC * 1000,
+      tick: async ({ runJob }) => {
+        for (const profileId of await listOtherLinkedProfiles("tmdb", [])) {
+          await runJob("tmdb-list-sync", () => syncProfileListLinks(profileId, "tmdb", app.log));
+        }
+      },
+    }));
+  }
+
   if (MEDIA_SERVER_SYNC_INTERVAL_SEC > 0) {
     registerSchedule(["media-server-sync"], everyInterval({
       ...scheduler,

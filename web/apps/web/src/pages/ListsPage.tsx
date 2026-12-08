@@ -46,7 +46,7 @@ import { SegmentedControl, type SegmentedOption } from "../components/SegmentedC
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
 import { PosterGrid } from "../components/PosterGrid";
 import { kindWord, metaRun, PosterCard, PosterCardSkeleton } from "../components/PosterCard";
-import { ListLinkPanel } from "../components/ListLinkPanel";
+import { ListLinkPanel, LIST_LINK_SERVICE_NAMES } from "../components/ListLinkPanel";
 import { ListSharePanel } from "../components/ListSharePanel";
 import { ListDetailsDialog } from "../components/ListDetailsDialog";
 import { ListBackdrop } from "../components/ListBackdrop";
@@ -654,7 +654,7 @@ function ListCover({ covers, coverUrl }: { covers: readonly string[]; coverUrl?:
 function ListBadges({ list }: { list: CatalogList }) {
   const badges = [
     list.sharePath ? { key: "shared", icon: Link2, label: "Shared" } : null,
-    list.link ? { key: "link", icon: RefreshCw, label: list.link.provider === "trakt" ? "Trakt" : "MDBList" } : null,
+    list.link ? { key: "link", icon: RefreshCw, label: LIST_LINK_SERVICE_NAMES[list.link.provider] } : null,
     list.onTvHome ? { key: "home", icon: Tv, label: "TV Home" } : null,
     list.stremioCatalog ? { key: "stremio", icon: Clapperboard, label: "Stremio" } : null,
   ].filter((badge) => badge !== null);
@@ -1843,7 +1843,7 @@ function ListView({
           </div>
           <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
             This will remove the list and all its items.
-            {list.link && ` Its ${list.link.provider === "trakt" ? "Trakt" : "MDBList"} list is kept.`}
+            {list.link && ` Its ${LIST_LINK_SERVICE_NAMES[list.link.provider]} list is kept.`}
           </p>
           <DeleteListConsequences uses={uses} sharedNow={Boolean(list.sharePath)} />
           <div className="flex gap-2">
@@ -1873,7 +1873,7 @@ function ListView({
                 Merge into “{mergeConfirm.name}”?
               </p>
               <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
-                This also adds the titles to your linked {mergeConfirm.link?.provider === "trakt" ? "Trakt" : "MDBList"} list.
+                This also adds the titles to your linked {mergeConfirm.link ? LIST_LINK_SERVICE_NAMES[mergeConfirm.link.provider] : ""} list.
               </p>
               <div className="flex gap-2">
                 <button type="button" disabled={merging} onClick={() => void mergeInto(mergeConfirm)} className="btn-primary btn-sm">
@@ -1898,7 +1898,10 @@ function ListView({
                     key={target.id}
                     type="button"
                     disabled={merging}
-                    onClick={() => (target.link ? setMergeConfirm(target) : void mergeInto(target))}
+                    onClick={() =>
+                      // A TMDB link only pulls (#1279): nothing is passed on, so nothing to confirm.
+                      target.link && target.link.provider !== "tmdb" ? setMergeConfirm(target) : void mergeInto(target)
+                    }
                     className="btn-secondary btn-sm max-w-full"
                   >
                     <span className="truncate">{target.name}</span>

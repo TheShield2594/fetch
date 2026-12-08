@@ -33,8 +33,19 @@ const mdblist = {
 };
 vi.mock("./mdblist.js", () => mdblist);
 
-const { planListLinkSync, syncListLink, linkList, pushListLinkChange, pushListLinkRename, syncProfileListLinks } =
-  await import("./list-links.js");
+const tmdb = { getPublicList: vi.fn() };
+const tmdbKey = vi.fn();
+vi.mock("./tmdb-client.js", () => ({ getTmdb: async () => tmdb, getTmdbApiKey: () => tmdbKey() }));
+
+const {
+  planListLinkSync,
+  syncListLink,
+  linkList,
+  parseTmdbListId,
+  pushListLinkChange,
+  pushListLinkRename,
+  syncProfileListLinks,
+} = await import("./list-links.js");
 
 const logger = { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as FastifyBaseLogger;
 const PROFILE = "11111111-1111-4111-8111-111111111111";
@@ -403,5 +414,132 @@ describe("pushListLinkRename", () => {
     expect(prismaMock.listLink.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { pendingName: "Weekend films" } })
     );
+  });
+});
+
+describe("a public TMDB list (#1279)", () => {
+  const tmdbLink = (over: Record<string, unknown> = {}) => link({ provider: "tmdb", remoteId: "8204859", remoteName: "Best of", ...over });
+  const publicList = (...imdbIds: string[]) => ({
+    id: 8204859,
+    name: "Best of",
+    items: imdbIds.map((imdbId) => ({ type: "movie", imdbId })),
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tmdbKey.mockResolvedValue({ apiKey: "key", source: "env" });
+    prismaMock.listLink.update.mockResolvedValue({});
+    prismaMock.listItem.createMany.mockResolvedValue({ count: 0 });
+    prismaMock.listItem.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.item.createMany.mockResolvedValue({ count: 0 });
+  });
+
+  it.each([
+    ["8204859", "8204859"],
+    ["https://www.themoviedb.org/list/8204859", "8204859"],
+    ["themoviedb.org/list/8204859-best-of-2024/", "8204859"],
+    ["https://www.themoviedb.org/fr/list/42?language=fr", "42"],
+    ["https://example.com/list/42", null],
+    ["https://www.themoviedb.org/movie/42", null],
+    ["best of", null],
+    ["0", null],
+  ])("reads %s as list %s", (input, id) => {
+    expect(parseTmdbListId(input)).toBe(id);
+  });
+
+  it("links by URL and pulls every title in, writing nothing to TMDB", async () => {
+    prismaMock.list.findFirst.mockResolvedValue({ id: LIST, profileId: PROFILE, kind: "custom", name: "Weekend" });
+    tmdb.getPublicList.mockResolvedValue(publicList("tt1", "tt2"));
+    prismaMock.listLink.findUnique.mockResolvedValue(null);
+    prismaMock.listLink.upsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) => link(create));
+    prismaMock.listItem.findMany.mockResolvedValue([]);
+    prismaMock.listItem.createMany.mockResolvedValue({ count: 2 });
+
+    const { link: created, sync } = await linkList(PROFILE, LIST, "tmdb", "https://www.themoviedb.org/list/8204859", logger);
+
+    expect(tmdb.getPublicList).toHaveBeenCalledWith(8204859);
+    expect(created).toMatchObject({ provider: "tmdb", remoteId: "8204859", remoteName: "Best of" });
+    expect(sync).toMatchObject({ status: "ok", addedLocally: 2, pushedAdds: 0 });
+    expect(prismaMock.listLink.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ snapshot: ["movie:tt1", "movie:tt2"] }) })
+    );
+  });
+
+  it("refuses a link that isn't a TMDB list, and one TMDB doesn't show", async () => {
+    prismaMock.list.findFirst.mockResolvedValue({ id: LIST, profileId: PROFILE, kind: "custom", name: "Weekend" });
+
+    await expect(linkList(PROFILE, LIST, "tmdb", "new", logger)).rejects.toMatchObject({ status: 400 });
+    await expect(linkList(PROFILE, LIST, "tmdb", "not a link", logger)).rejects.toMatchObject({ status: 400 });
+    tmdb.getPublicList.mockResolvedValue(null);
+    await expect(linkList(PROFILE, LIST, "tmdb", "123", logger)).rejects.toMatchObject({
+      status: 404,
+      message: expect.stringMatching(/isn't public/),
+    });
+    expect(prismaMock.listLink.upsert).not.toHaveBeenCalled();
+  });
+
+  it("refuses when no TMDB key is configured", async () => {
+    prismaMock.list.findFirst.mockResolvedValue({ id: LIST, profileId: PROFILE, kind: "custom", name: "Weekend" });
+    tmdbKey.mockResolvedValue({ apiKey: null, source: null });
+
+    await expect(linkList(PROFILE, LIST, "tmdb", "123", logger)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("applies TMDB's adds and removals, and keeps a title added here", async () => {
+    // Last time both held tt1 and tt2; TMDB dropped tt2 and gained tt3; tt9 was added here.
+    prismaMock.listLink.findUnique.mockResolvedValue(tmdbLink({ snapshot: ["movie:tt1", "movie:tt2"] }));
+    tmdb.getPublicList.mockResolvedValue(publicList("tt1", "tt3"));
+    prismaMock.listItem.findMany.mockResolvedValue([
+      { type: "movie", imdbId: "tt1" },
+      { type: "movie", imdbId: "tt2" },
+      { type: "movie", imdbId: "tt9" },
+    ]);
+    prismaMock.listItem.createMany.mockResolvedValue({ count: 1 });
+    prismaMock.listItem.deleteMany.mockResolvedValue({ count: 1 });
+
+    const result = await syncListLink(tmdbLink() as never, logger);
+
+    expect(result).toMatchObject({ status: "ok", addedLocally: 1, removedLocally: 1, pushedAdds: 0, pushedRemovals: 0 });
+    expect(prismaMock.listItem.deleteMany).toHaveBeenCalledWith({
+      where: { listId: LIST, type: "movie", imdbId: { in: ["tt2"] } },
+    });
+    // The snapshot is TMDB's set, so tt9 is never read as removed there.
+    expect(prismaMock.listLink.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ snapshot: ["movie:tt1", "movie:tt3"], lastError: null }) })
+    );
+  });
+
+  it("removes nothing when the TMDB list went empty, and keeps the old snapshot", async () => {
+    prismaMock.listLink.findUnique.mockResolvedValue(tmdbLink({ snapshot: ["movie:tt1"] }));
+    tmdb.getPublicList.mockResolvedValue(publicList());
+    prismaMock.listItem.findMany.mockResolvedValue([{ type: "movie", imdbId: "tt1" }]);
+
+    const result = await syncListLink(tmdbLink() as never, logger);
+
+    expect(result.status).toBe("partial");
+    expect(result.removedLocally).toBe(0);
+    expect(prismaMock.listLink.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ snapshot: ["movie:tt1"] }) })
+    );
+  });
+
+  it("marks the link when the list is gone or went private", async () => {
+    prismaMock.listLink.findUnique.mockResolvedValue(tmdbLink());
+    tmdb.getPublicList.mockResolvedValue(null);
+
+    const result = await syncListLink(tmdbLink() as never, logger);
+
+    expect(result.status).toBe("missing");
+    expect(prismaMock.listItem.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("never pushes an add or a rename to TMDB", async () => {
+    prismaMock.listLink.findUnique.mockResolvedValue(tmdbLink());
+
+    await pushListLinkChange(LIST, "add", { type: "movie", imdbId: "tt5" }, logger);
+    await pushListLinkRename(LIST, "New name", logger);
+
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(prismaMock.listLink.update).not.toHaveBeenCalled();
   });
 });

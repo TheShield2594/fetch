@@ -905,6 +905,108 @@ describe("ListsPage inside a list", () => {
     expect(screen.queryByText("Stalker")).not.toBeInTheDocument();
   });
 
+  it("copies the selection to another list with one bulk call, and leaves it in this one (#1272)", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Stalker" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Mirror" }));
+    await user.click(screen.getByRole("button", { name: "Copy to…" }));
+    await user.click(screen.getByRole("button", { name: "Watchlist" }));
+
+    expect(await screen.findByText("Copied 2 titles to Watchlist")).toBeInTheDocument();
+    expect(addToListBulk).toHaveBeenCalledTimes(1);
+    expect(addToListBulk).toHaveBeenCalledWith(WATCHLIST.id, [
+      { type: "movie", imdbId: "tt-stalker", title: "Stalker" },
+      { type: "movie", imdbId: "tt-mirror", title: "Mirror" },
+    ]);
+    expect(removeFromListBulk).not.toHaveBeenCalled();
+    expect(screen.getByText("Stalker")).toBeInTheDocument();
+    expect(screen.getByText("Mirror")).toBeInTheDocument();
+    // Select mode is over.
+    expect(screen.queryByRole("checkbox", { name: "Select Stalker" })).not.toBeInTheDocument();
+  });
+
+  it("says so when the copy fails, and keeps the selection", async () => {
+    const user = userEvent.setup();
+    addToListBulk.mockRejectedValue(new Error("server down"));
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Stalker" }));
+    await user.click(screen.getByRole("button", { name: "Copy to…" }));
+    await user.click(screen.getByRole("button", { name: "Watchlist" }));
+
+    expect(await screen.findByText("Couldn't copy to Watchlist (server down)")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select Stalker" })).toBeChecked();
+  });
+
+  describe("range selection (#1272)", () => {
+    const five = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"];
+
+    beforeEach(() => {
+      // Newest first in My order: Alpha, Bravo, Charlie, Delta, Echo.
+      getListItems.mockImplementation(async () => ({
+        items: five.map((name, index) => ({ ...itemIn(SCIFI, name), addedAt: `2026-01-0${9 - index}T00:00:00.000Z` })),
+      }));
+    });
+
+    const checked = () =>
+      screen
+        .getAllByRole("checkbox")
+        .filter((box) => (box as HTMLInputElement).checked)
+        .map((box) => box.getAttribute("aria-label"));
+
+    it("selects the 2nd to the 5th with a click and a Shift-click", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Alpha");
+      await user.click(screen.getByRole("button", { name: "Select" }));
+
+      await user.click(screen.getByRole("checkbox", { name: "Select Bravo" }));
+      await user.keyboard("{Shift>}");
+      await user.click(screen.getByRole("checkbox", { name: "Select Echo" }));
+      await user.keyboard("{/Shift}");
+
+      expect(checked()).toEqual(["Select Bravo", "Select Charlie", "Select Delta", "Select Echo"]);
+      expect(screen.getByText("4 selected")).toBeInTheDocument();
+    });
+
+    it("follows the order shown, and clears a range when the anchor was cleared", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Alpha");
+      // Name, reversed: Echo, Delta, Charlie, Bravo, Alpha.
+      await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+      await user.click(screen.getByRole("button", { name: "Reverse order" }));
+      await user.click(screen.getByRole("button", { name: "Select" }));
+
+      await user.click(screen.getByRole("button", { name: "Select all" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Delta" }));
+      await user.keyboard("{Shift>}");
+      await user.click(screen.getByRole("checkbox", { name: "Select Bravo" }));
+      await user.keyboard("{/Shift}");
+
+      expect(checked()).toEqual(["Select Echo", "Select Alpha"]);
+    });
+
+    it("extends with Shift+Space on the focused box", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Alpha");
+      await user.click(screen.getByRole("button", { name: "Select" }));
+
+      await user.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
+      screen.getByRole("checkbox", { name: "Select Charlie" }).focus();
+      await user.keyboard("{Shift>} {/Shift}");
+
+      expect(checked()).toEqual(["Select Alpha", "Select Bravo", "Select Charlie"]);
+    });
+  });
+
   it("arranges the list with the move buttons and saves the order", async () => {
     const user = userEvent.setup();
     renderPage(`/lists?list=${SCIFI.id}`);

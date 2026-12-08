@@ -1139,19 +1139,42 @@ function ListView({
 
   const selectedItems = items.filter((item) => selected.has(itemKey(item)));
 
-  const toggleSelected = (key: string) =>
+  // The title toggled last (#1272): a Shift-click, or Shift+Space on a box,
+  // sets every title shown between it and this one to the state it was given.
+  const anchorRef = useRef<string | null>(null);
+  // Shift held on the focused box when Space toggles it; a click says so itself.
+  const shiftSpaceRef = useRef(false);
+  const toggleSelected = (key: string, extend = false) => {
+    const anchor = anchorRef.current;
+    anchorRef.current = key;
     setSelected((prev) => {
       const next = new Set(prev);
+      if (extend && anchor !== null && anchor !== key) {
+        // In the order shown, so the current sort, search and filters decide the range.
+        const keys = displayedItems.map(itemKey);
+        const from = keys.indexOf(anchor);
+        const to = keys.indexOf(key);
+        if (from !== -1 && to !== -1) {
+          const on = prev.has(anchor);
+          for (const rangeKey of keys.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+            if (on) next.add(rangeKey);
+            else next.delete(rangeKey);
+          }
+          return next;
+        }
+      }
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+  };
 
   const allShownSelected = displayedItems.length > 0 && displayedItems.every((item) => selected.has(itemKey(item)));
 
   const endSelecting = () => {
     setSelecting(false);
     setSelected(new Set());
+    anchorRef.current = null;
   };
 
   const undoRemove = async (removed: readonly ListItemWithMeta[], arrangement: ListItemWithMeta[] | null) => {
@@ -1215,6 +1238,16 @@ function ListView({
     }
   };
 
+  // The selection into another list, in chunks the server accepts: the half
+  // of a move that adds, and the whole of a copy.
+  const addToTarget = (target: CatalogList, chosen: readonly ListItemWithMeta[]) =>
+    inBulkChunks(chosen, (chunk) =>
+      api.addToListBulk(
+        target.id,
+        chunk.map((item) => ({ type: item.type, imdbId: item.imdbId, title: itemName(item) }))
+      )
+    );
+
   // Into the other list first, out of this one second, and only the ones that
   // made it across come out — a move that half fails leaves a title in both
   // lists, never in neither.
@@ -1223,12 +1256,7 @@ function ListView({
     if (chosen.length === 0 || bulkBusy) return;
     setBulkBusy(true);
     try {
-      const { done: landed, failed } = await inBulkChunks(chosen, (chunk) =>
-        api.addToListBulk(
-          target.id,
-          chunk.map((item) => ({ type: item.type, imdbId: item.imdbId, title: itemName(item) }))
-        )
-      );
+      const { done: landed, failed } = await addToTarget(target, chosen);
       if (landed.length === 0) {
         showToast(`Couldn't move to ${target.name}`, "error");
         return;
@@ -1250,6 +1278,30 @@ function ListView({
         failed.length > 0
           ? `Moved ${plural(moved.length, "title")} to ${target.name}; ${failed.length} couldn't be moved`
           : `Moved ${plural(moved.length, "title")} to ${target.name}`,
+        failed.length > 0 ? "error" : "success"
+      );
+      void onListsChanged();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  // Into another list and left in this one too (#1272).
+  const copySelected = async (target: CatalogList) => {
+    const chosen = selectedItems;
+    if (chosen.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const { done, failed, error } = await addToTarget(target, chosen);
+      if (done.length === 0) {
+        showToast(`Couldn't copy to ${target.name} (${reasonOf(error, "unknown error")})`, "error");
+        return;
+      }
+      endSelecting();
+      showToast(
+        failed.length > 0
+          ? `Copied ${plural(done.length, "title")} to ${target.name}; ${failed.length} couldn't be copied`
+          : `Copied ${plural(done.length, "title")} to ${target.name}`,
         failed.length > 0 ? "error" : "success"
       );
       void onListsChanged();
@@ -1605,7 +1657,14 @@ function ListView({
                       <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={() => toggleSelected(key)}
+                        onChange={(event) => {
+                          const shift = (event.nativeEvent as MouseEvent).shiftKey === true || shiftSpaceRef.current;
+                          shiftSpaceRef.current = false;
+                          toggleSelected(key, shift);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === " ") shiftSpaceRef.current = event.shiftKey;
+                        }}
                         aria-label={`Select ${name}`}
                         className="absolute left-2 top-2 h-5 w-5 cursor-pointer accent-accent-500"
                       />
@@ -1647,6 +1706,37 @@ function ListView({
                     onClick={() => {
                       close();
                       void moveSelected(target);
+                    }}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    <span className="truncate">{target.name}</span>
+                  </button>
+                ))
+              }
+            </ActionMenu>
+          )}
+          {moveTargets.length > 0 && (
+            <ActionMenu
+              label="Copy to…"
+              placement="above"
+              trigger={
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy to…</span>
+                </>
+              }
+              triggerClassName="btn-secondary btn-sm disabled:opacity-50"
+            >
+              {(close) =>
+                moveTargets.map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    disabled={selected.size === 0 || bulkBusy}
+                    onClick={() => {
+                      close();
+                      void copySelected(target);
                     }}
                     className={menuItemClass}
                     style={{ color: "var(--text-dim)" }}

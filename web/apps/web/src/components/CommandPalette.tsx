@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Film, FolderTree, Lock, LogOut, MonitorSmartphone, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
-import { api, type ListItemWithMeta, type SearchResult } from "../api";
+import { Film, FolderTree, List, Lock, LogOut, MonitorSmartphone, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
+import { api, type CatalogList, type ListItemWithMeta, type SearchResult } from "../api";
 import { readCache } from "../utils/dataCache";
 import { libraryMatches, SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
 import { clearRecentTitles, loadRecentTitles, recentTitleResult, type RecentTitle } from "../utils/recentTitles";
@@ -13,6 +13,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { MICRO_LABEL } from "./typography";
 import { NAV_DESTINATIONS } from "./navDestinations";
+import { isShownList, listDisplayName, orderListsForRail } from "./sidebar-data";
 import { CARD_SHORTCUTS } from "../utils/cardKeys";
 import { lockActiveProfile, ProfileContext, useIsKidsProfile } from "../hooks/useProfile";
 import { THEMES, ThemeContext, type ThemeChoiceId } from "../hooks/useTheme";
@@ -298,8 +299,29 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             };
           });
 
+  /*
+   * One list, by name (#1293): the rail's lists, in its order, from what it
+   * last loaded. Only with a query, and no request of its own — with nothing
+   * cached there are none.
+   */
+  const listMatches: Action[] = !q
+    ? []
+    : orderListsForRail((readCache<CatalogList[]>("lists:all") ?? []).filter(isShownList))
+        .map((list) => ({ id: list.id, name: listDisplayName(list) }))
+        .filter((list) => list.name.toLowerCase().includes(q))
+        .slice(0, 5)
+        .map((list) => ({
+          id: `list-${list.id}`,
+          label: `Open list: ${list.name}`,
+          icon: List,
+          run: () => {
+            requestClose();
+            navigate(`/lists?list=${encodeURIComponent(list.id)}`, { replace: true });
+          },
+        }));
+
   const visibleActions = query.trim()
-    ? [...actions.filter((a) => a.label.toLowerCase().includes(q)), ...themeMatches, ...settingsMatches]
+    ? [...actions.filter((a) => a.label.toLowerCase().includes(q)), ...themeMatches, ...listMatches, ...settingsMatches]
     : actions;
 
   /*

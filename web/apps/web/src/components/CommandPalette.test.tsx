@@ -898,6 +898,61 @@ describe("CommandPalette", () => {
     });
   });
 
+  // #1293: one list, by name, from what the rail last loaded.
+  describe("lists", () => {
+    const cacheLists = () =>
+      writeCache("lists:all", [
+        { id: "watchlist", name: "Watchlist", kind: "watchlist", itemCount: 12 },
+        { id: "l-horror", name: "October horror", kind: "custom", itemCount: 9 },
+        { id: "l-heist", name: "Heist nights", kind: "custom", itemCount: 4 },
+      ]);
+
+    it("opens a list whose name has the query in it", async () => {
+      const user = userEvent.setup();
+      cacheLists();
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "HORR");
+      expect(screen.queryByRole("option", { name: /Open list: Heist/ })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("option", { name: "Open list: October horror" }));
+
+      await waitFor(() => expect(path()).toBe("/lists?list=l-horror"));
+    });
+
+    it("comes after the destinations and before Settings", async () => {
+      const user = userEvent.setup();
+      cacheLists();
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "list");
+
+      const labels = screen.getAllByRole("option").map((option) => option.textContent ?? "");
+      const at = labels.indexOf("Open list: Watchlist");
+      expect(at).toBeGreaterThan(labels.indexOf("Go to Lists"));
+      const firstSetting = labels.findIndex((label) => label.startsWith("Settings:"));
+      expect(firstSetting === -1 || firstSetting > at).toBe(true);
+    });
+
+    it("shows none without a query", () => {
+      cacheLists();
+      renderPalette();
+
+      expect(screen.queryByRole("option", { name: /^Open list:/ })).not.toBeInTheDocument();
+    });
+
+    it("shows none with nothing cached, and asks the server for nothing", async () => {
+      const user = userEvent.setup();
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "horror");
+
+      expect(screen.queryByRole("option", { name: /^Open list:/ })).not.toBeInTheDocument();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      fetchSpy.mockRestore();
+    });
+  });
+
   // #1208: a library title could be missing from the quick matches.
   describe("library titles", () => {
     const cacheLibrary = (...names: string[]) =>

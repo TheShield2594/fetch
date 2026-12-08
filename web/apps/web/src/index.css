@@ -2179,6 +2179,24 @@ body {
   }
 }
 /*
+ * The title panel's hero eases larger as it scrolls away under the content
+ * (#1087): a scroll-driven animation on the panel's own scroller, through the
+ * first stretch of it. Nothing where the browser has no scroll timelines, and
+ * nothing under reduced motion.
+ */
+@keyframes title-hero-scale {
+  to { transform: scale(1.05); }
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .title-hero-art {
+      animation: title-hero-scale linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0 26rem;
+    }
+  }
+}
+/*
  * The wordmark across a hand-off between whole screens: the front page's big
  * FETCH becomes the next screen's wordmark rather than vanishing in a
  * crossfade (handOffWithTransition in utils/viewTransition.ts). Named only

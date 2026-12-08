@@ -103,6 +103,8 @@ export function useDetailPanel() {
           releaseDate: meta.releaseDate !== undefined ? meta.releaseDate : prev.releaseDate,
           tmdbId: meta.tmdbId !== undefined ? meta.tmdbId : prev.tmdbId,
           background: meta.background !== undefined ? meta.background : prev.background,
+          logo: meta.logo !== undefined ? meta.logo : prev.logo,
+          nextEpisode: meta.nextEpisode !== undefined ? meta.nextEpisode : prev.nextEpisode,
         };
       });
       setDetail({

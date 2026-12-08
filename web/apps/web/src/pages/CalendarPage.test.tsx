@@ -23,11 +23,13 @@ vi.mock("../api", async (importOriginal) => {
   };
 });
 
+// What the title panel is seeded with when a card opens it.
+const panelSeed = vi.hoisted(() => ({ set: vi.fn() }));
 vi.mock("../components/MediaDetailPanel", () => ({
   DetailPanel: () => null,
   useDetailPanel: () => ({
     selectedItem: null,
-    setSelectedItem: vi.fn(),
+    setSelectedItem: panelSeed.set,
     panelHistory: [],
     setPanelHistory: vi.fn(),
     panelHistoryLoading: false,
@@ -193,6 +195,30 @@ describe("CalendarPage agenda", () => {
 
     expect(await screen.findByRole("button", { name: /arrival, film release/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /dune, film release/i })).not.toBeInTheDocument();
+  });
+
+  // #1121: the panel's hero is there from the first frame.
+  it("opens a title with its backdrop", async () => {
+    const user = userEvent.setup();
+    getCalendar.mockResolvedValue({ calendar: [film("Arrival", daysFromToday(10))] });
+    render(
+      <MemoryRouter initialEntries={["/calendar"]}>
+        <ToastProvider>
+          <TitlePanelProvider pageTitle="Calendar" appName="Fetch">
+            <CalendarPage />
+          </TitlePanelProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+    panelSeed.set.mockClear();
+
+    await user.click(await screen.findByRole("button", { name: /arrival, film release/i }));
+
+    await waitFor(() =>
+      expect(panelSeed.set).toHaveBeenCalledWith(
+        expect.objectContaining({ imdbId: "tt-arrival", background: "https://image.tmdb.org/t/p/w1280/Arrival.jpg" })
+      )
+    );
   });
 
   it("puts a watchlisted film on its release date", async () => {

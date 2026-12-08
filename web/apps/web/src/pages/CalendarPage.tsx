@@ -95,6 +95,8 @@ function toSearchResult(entry: CalendarEntry): SearchResult {
     name: entry.seriesName,
     year: null,
     poster: entry.poster,
+    // The panel's hero, from the first frame rather than once the bundle lands.
+    background: entry.backdrop ?? null,
     description: entry.overview,
     genres: [],
     rating: null,

@@ -856,14 +856,34 @@ describe("HistoryPage binges, days and finding things", () => {
     expect(screen.getByRole("button", { name: "Add note to Law & Order: SVU S2E13" })).toBeInTheDocument();
   });
 
-  it("opens the show from the collapsed row", async () => {
+  it("opens the show from the collapsed row, at the run's latest episode", async () => {
     const user = userEvent.setup();
     getWatchHistory.mockResolvedValue(BINGE);
     renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Open details for Law & Order: SVU" }));
 
-    expect(openTitle).toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt-svu", type: "series" }));
+    expect(openTitle).toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt-svu", type: "series" }), {
+      episode: "2x18",
+    });
+  });
+
+  // #1304: at the episode, not at the top of the show.
+  it("opens an episode row at that episode, and a film as before", async () => {
+    const user = userEvent.setup();
+    getWatchHistory.mockResolvedValue([
+      svu(5, 22),
+      watched("Alien", { watchedAt: new Date(2026, 4, 11, 20, 0).toISOString() }),
+    ]);
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Open details for Law & Order: SVU S2E5" }));
+    expect(openTitle).toHaveBeenLastCalledWith(expect.objectContaining({ imdbId: "tt-svu", type: "series" }), {
+      episode: "2x5",
+    });
+
+    await user.click(screen.getByRole("button", { name: "Open details for Alien" }));
+    expect(openTitle).toHaveBeenLastCalledWith(expect.objectContaining({ imdbId: "tt-alien", type: "movie" }), undefined);
   });
 
   it("shrinks the run when one of its episodes is deleted", async () => {

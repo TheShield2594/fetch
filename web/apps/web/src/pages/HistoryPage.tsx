@@ -753,7 +753,15 @@ export function HistoryPage() {
   const openOverlay = (event: WatchEvent, label: string) => (
     <button
       type="button"
-      onClick={() => openTitle(toSearchResult(event))}
+      // An episode opens its show at that episode (#1304); a run, at its latest.
+      onClick={() =>
+        openTitle(
+          toSearchResult(event),
+          event.type === "episode" && event.season != null && event.episode != null
+            ? { episode: `${event.season}x${event.episode}` }
+            : undefined
+        )
+      }
       aria-label={`Open details for ${label}`}
       className="absolute inset-0 z-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
     />

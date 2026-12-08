@@ -15,6 +15,8 @@ import type { MediaType } from "../../api";
  * load, and would unmount the one that was there on every open.
  */
 export const TITLE_PARAM = "title";
+/** `2x5`, beside a series' title: open it at that episode (#1304). Read by `episodeAddress`. */
+export const EPISODE_PARAM = "episode";
 
 export type TitleRef = { type: MediaType; imdbId: string };
 

@@ -1,5 +1,5 @@
 import { LRUCache } from "lru-cache";
-import type { CollectionRef, Credits, EpisodeInfo, MetadataPayload, SeasonInfo, ShowDetails, TitleCollection, TitleVideo, WatchProviders } from "../tmdb.js";
+import type { CollectionRef, Credits, EpisodeInfo, MetadataPayload, PersonDetail, SeasonInfo, ShowDetails, TitleCollection, TitleVideo, WatchProviders } from "../tmdb.js";
 import type { StremioMetaPreview } from "./types.js";
 
 export type TrendingCacheEntry = { data: StremioMetaPreview[]; reasons?: Record<string, string> };
@@ -40,6 +40,9 @@ export const logoCache = new LRUCache<string, { logo: string | null }>({ max: 10
 // film is announced, which a day covers.
 export const collectionRefCache = new LRUCache<string, { ref: CollectionRef | null }>({ max: 1000, ttl: WATCH_PROVIDERS_CACHE_TTL_MS });
 export const collectionCache = new LRUCache<string, { collection: TitleCollection | null }>({ max: 500, ttl: WATCH_PROVIDERS_CACHE_TTL_MS });
+// A person and their filmography (#1300): a fan-out of IMDb-id lookups when
+// cold, and a filmography changes about as often as a franchise does.
+export const personCache = new LRUCache<string, { person: PersonDetail }>({ max: 200, ttl: WATCH_PROVIDERS_CACHE_TTL_MS });
 export const watchProvidersCache = new LRUCache<string, WatchProviders>({
   max: 1000,
   ttl: WATCH_PROVIDERS_CACHE_TTL_MS,

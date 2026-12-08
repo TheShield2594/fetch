@@ -8,7 +8,7 @@ const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const EVENT_ID = "44444444-4444-4444-8444-444444444444";
 
 const txMock = {
-  watchEvent: { findFirst: vi.fn(), delete: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
+  watchEvent: { findFirst: vi.fn(), delete: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), update: vi.fn() },
   seriesProgress: { upsert: vi.fn(), deleteMany: vi.fn() },
 };
 
@@ -412,6 +412,103 @@ describe("watch routes", () => {
     });
   });
 
+  describe("PATCH /watch/:eventId — the date (#1303)", () => {
+    const OLD_DATE = new Date("2026-01-10T20:00:00.000Z");
+    const episodeEvent = {
+      id: EVENT_ID,
+      type: "episode",
+      imdbId: "tt-ep",
+      seriesImdbId: "tt-show",
+      season: 1,
+      episode: 3,
+      watchedAt: OLD_DATE,
+      dateUnknown: false,
+      note: null,
+      traktHistoryId: null,
+    };
+
+    it.each([
+      ["an empty body", {}],
+      ["a malformed date", { watchedAt: "not a date" }],
+      ["a non-string date", { watchedAt: 1736539200000 }],
+      ["a date in the future", { watchedAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString() }],
+      ["a non-boolean dateUnknown", { dateUnknown: "yes" }],
+    ])("rejects %s", async (_label, payload) => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "PATCH", url: `/watch/${EVENT_ID}`, payload });
+      expect(response.statusCode).toBe(400);
+      expect(prismaMock.watchEvent.findFirst).not.toHaveBeenCalled();
+      expect(txMock.watchEvent.update).not.toHaveBeenCalled();
+    });
+
+    it("moves an episode's watch and redoes the show's progress", async () => {
+      const newDate = "2026-02-01T18:30:00.000Z";
+      prismaMock.watchEvent.findFirst.mockResolvedValue(episodeEvent);
+      txMock.watchEvent.update.mockResolvedValue({ ...episodeEvent, watchedAt: new Date(newDate) });
+      txMock.watchEvent.findFirst.mockResolvedValue({ ...episodeEvent, watchedAt: new Date(newDate) });
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "PATCH", url: `/watch/${EVENT_ID}`, payload: { watchedAt: newDate, dateUnknown: false } });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().watchEvent.watchedAt).toBe(newDate);
+      expect(txMock.watchEvent.update).toHaveBeenCalledWith({
+        where: { id: EVENT_ID },
+        data: { watchedAt: new Date(newDate), dateUnknown: false },
+      });
+      expect(txMock.seriesProgress.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { profileId_seriesImdbId: { profileId: PROFILE_ID, seriesImdbId: "tt-show" } },
+          update: expect.objectContaining({ lastSeason: 1, lastEpisode: 3, lastWatchedAt: new Date(newDate) }),
+        })
+      );
+      // Local only: the play stays where Trakt has it.
+      expect(traktClientMock.removeTraktHistory).not.toHaveBeenCalled();
+    });
+
+    it("marks the date unknown without moving it", async () => {
+      prismaMock.watchEvent.findFirst.mockResolvedValue({ ...episodeEvent, type: "movie", seriesImdbId: null });
+      txMock.watchEvent.update.mockResolvedValue({ ...episodeEvent, type: "movie", seriesImdbId: null, dateUnknown: true });
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "PATCH", url: `/watch/${EVENT_ID}`, payload: { dateUnknown: true } });
+
+      expect(response.statusCode).toBe(200);
+      expect(txMock.watchEvent.update).toHaveBeenCalledWith({ where: { id: EVENT_ID }, data: { dateUnknown: true } });
+      expect(txMock.seriesProgress.upsert).not.toHaveBeenCalled();
+      expect(response.json().watchEvent.dateUnknown).toBe(true);
+    });
+
+    it("saves a note alongside an unchanged date without a transaction", async () => {
+      prismaMock.watchEvent.findFirst.mockResolvedValue(episodeEvent);
+      prismaMock.watchEvent.update.mockResolvedValue({ ...episodeEvent, note: "hi" });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/watch/${EVENT_ID}`,
+        payload: { note: "hi", watchedAt: OLD_DATE.toISOString() },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      expect(prismaMock.watchEvent.update).toHaveBeenCalledWith({ where: { id: EVENT_ID }, data: { note: "hi", watchedAt: OLD_DATE } });
+    });
+
+    it("answers 409 when the title already has a watch on the new day", async () => {
+      const { Prisma } = await import("@prisma/client");
+      prismaMock.watchEvent.findFirst.mockResolvedValue(episodeEvent);
+      txMock.watchEvent.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "test" })
+      );
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "PATCH", url: `/watch/${EVENT_ID}`, payload: { watchedAt: "2026-02-01T18:30:00.000Z" } });
+
+      expect(response.statusCode).toBe(409);
+    });
+  });
+
   describe("DELETE /watch/:eventId", () => {
     it("404s when the event doesn't belong to this profile", async () => {
       txMock.watchEvent.findFirst.mockResolvedValue(null);
@@ -646,6 +743,49 @@ describe("watch routes", () => {
 
       expect(response.json().history[0]).toEqual(
         expect.objectContaining({ name: "Movie A", poster: "p.jpg", traktHistoryId: "42" })
+      );
+    });
+
+    it("flags rewatches from one query for the whole page (#1306)", async () => {
+      const ids = ["a", "b", "c", "d", "e"].map((c) => `${c.repeat(8)}-0000-4000-8000-000000000000`);
+      prismaMock.watchEvent.findMany.mockResolvedValue([
+        { id: ids[0], type: "movie", imdbId: "tt-film", seriesImdbId: null, season: null, episode: null, traktHistoryId: null },
+        { id: ids[1], type: "episode", imdbId: "tt-ep", seriesImdbId: "tt-show", season: 1, episode: 2, traktHistoryId: null },
+        { id: ids[2], type: "movie", imdbId: "tt-film", seriesImdbId: null, season: null, episode: null, traktHistoryId: null },
+        { id: ids[3], type: "episode", imdbId: "tt-ep3", seriesImdbId: "tt-show", season: 1, episode: 3, traktHistoryId: null },
+        { id: ids[4], type: "movie", imdbId: "tt-new", seriesImdbId: null, season: null, episode: null, traktHistoryId: null },
+      ]);
+      const firstPlays = vi.fn(async () => [
+        // The film's first play is on this page; the episode's is further back.
+        { id: ids[2], type: "movie", title: "tt-film", season: -1, episode: -1 },
+        { id: "ffffffff-0000-4000-8000-000000000000", type: "episode", title: "tt-show", season: 1, episode: 2 },
+        { id: ids[3], type: "episode", title: "tt-show", season: 1, episode: 3 },
+        { id: ids[4], type: "movie", title: "tt-new", season: -1, episode: -1 },
+      ]);
+      prismaMock.$queryRaw.mockImplementation(async (query: unknown) =>
+        rawQueryText(query).includes("DISTINCT ON") ? firstPlays() : []
+      );
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/history" });
+
+      expect(response.json().history.map((e: { id: string; rewatch: boolean }) => [e.id, e.rewatch])).toEqual([
+        [ids[0], true],
+        [ids[1], true],
+        [ids[2], false],
+        [ids[3], false],
+        [ids[4], false],
+      ]);
+      // One query for the page, asked about its four distinct titles.
+      expect(firstPlays).toHaveBeenCalledTimes(1);
+      const call = prismaMock.$queryRaw.mock.calls.find(([q]) => rawQueryText(q).includes("DISTINCT ON"));
+      expect((call?.[0] as { values: unknown[] }).values).toEqual(
+        expect.arrayContaining([
+          ["movie", "episode", "episode", "movie"],
+          ["tt-film", "tt-show", "tt-show", "tt-new"],
+          [-1, 1, 1, -1],
+          [-1, 2, 3, -1],
+        ])
       );
     });
 

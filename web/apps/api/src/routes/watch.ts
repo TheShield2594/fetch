@@ -90,6 +90,54 @@ const patternTimeZone = (value: unknown): string => {
   }
 };
 
+/**
+ * What makes two plays plays of the same thing (#1306): the film, or the
+ * show's season and episode. The same grouping the one-per-day index uses.
+ */
+type PlayKeyFields = { type: WatchEventType; imdbId: string; seriesImdbId: string | null; season: number | null; episode: number | null };
+const playKey = (event: PlayKeyFields): string =>
+  `${event.type}:${event.seriesImdbId ?? event.imdbId}:${event.season ?? -1}:${event.episode ?? -1}`;
+
+/**
+ * The id of the profile's first play of each film or episode on a page of
+ * history (#1306), so a row can say it is a rewatch. History is paged, so the
+ * page alone can't tell whether an earlier play exists; this asks once per
+ * page, for the page's titles only. First means undated plays before dated
+ * ones (a "date unknown" mark is what someone logs for a watch long ago),
+ * then the earliest date, then the id, so ties still pick one.
+ */
+async function firstPlayIds(profileId: string, events: PlayKeyFields[]): Promise<Map<string, string>> {
+  const keys = new Map(events.map((event) => [playKey(event), event]));
+  if (keys.size === 0) return new Map();
+  const page = [...keys.values()];
+  const rows = await prisma.$queryRaw<{ id: string; type: WatchEventType; title: string; season: number; episode: number }[]>(Prisma.sql`
+    SELECT DISTINCT ON (w."type", COALESCE(w."seriesImdbId", w."imdbId"), COALESCE(w."season", -1), COALESCE(w."episode", -1))
+      w."id"::text AS "id",
+      w."type"::text AS "type",
+      COALESCE(w."seriesImdbId", w."imdbId") AS "title",
+      COALESCE(w."season", -1) AS "season",
+      COALESCE(w."episode", -1) AS "episode"
+    FROM "WatchEvent" w
+    WHERE w."profileId" = ${profileId}::uuid
+      AND (w."type"::text, COALESCE(w."seriesImdbId", w."imdbId"), COALESCE(w."season", -1), COALESCE(w."episode", -1)) IN (
+        SELECT * FROM unnest(
+          ${page.map((e) => e.type)}::text[],
+          ${page.map((e) => e.seriesImdbId ?? e.imdbId)}::text[],
+          ${page.map((e) => e.season ?? -1)}::int[],
+          ${page.map((e) => e.episode ?? -1)}::int[]
+        )
+      )
+    ORDER BY w."type", COALESCE(w."seriesImdbId", w."imdbId"), COALESCE(w."season", -1), COALESCE(w."episode", -1),
+      w."dateUnknown" DESC, w."watchedAt" ASC, w."id" ASC
+  `);
+  return new Map(
+    rows.map((row) => [
+      playKey({ type: row.type, imdbId: row.title, seriesImdbId: null, season: row.season, episode: row.episode }),
+      row.id,
+    ])
+  );
+}
+
 function serializeWatchEvent<T extends { traktHistoryId: bigint | null }>(event: T) {
   return { ...event, traktHistoryId: event.traktHistoryId != null ? event.traktHistoryId.toString() : null };
 }
@@ -264,20 +312,75 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(eventId)) {
       return reply.code(400).send({ error: "eventId must be a valid UUID" });
     }
-    const body = request.body as { note?: unknown } | null;
-    if (!body || (body.note !== null && typeof body.note !== "string")) {
+    const body = request.body as { note?: unknown; watchedAt?: unknown; dateUnknown?: unknown } | null;
+    if (!body || typeof body !== "object" || (body.note === undefined && body.watchedAt === undefined && body.dateUnknown === undefined)) {
+      return reply.code(400).send({ error: "Send at least one of note, watchedAt or dateUnknown" });
+    }
+    if (body.note !== undefined && body.note !== null && typeof body.note !== "string") {
       return reply.code(400).send({ error: "note must be a string or null" });
     }
     if (typeof body.note === "string" && body.note.length > MAX_NOTE_LENGTH) {
       return reply.code(400).send({ error: noteTooLongMessage });
     }
+    // Moving a watch (#1303): the same rules as `POST /watch`, plus no future
+    // dates — a minute's grace for a client clock a little ahead of ours.
+    let watchedAt: Date | undefined;
+    if (body.watchedAt !== undefined) {
+      if (typeof body.watchedAt !== "string") {
+        return reply.code(400).send({ error: "watchedAt must be an ISO 8601 string" });
+      }
+      watchedAt = new Date(body.watchedAt);
+      if (Number.isNaN(watchedAt.getTime())) {
+        return reply.code(400).send({ error: "watchedAt must be a valid ISO 8601 date" });
+      }
+      if (watchedAt.getTime() > Date.now() + 60_000) {
+        return reply.code(400).send({ error: "watchedAt can't be in the future" });
+      }
+    }
+    if (body.dateUnknown !== undefined && typeof body.dateUnknown !== "boolean") {
+      return reply.code(400).send({ error: "dateUnknown must be a boolean" });
+    }
+    const dateUnknown = body.dateUnknown;
 
     const event = await prisma.watchEvent.findFirst({ where: { id: eventId, profileId } });
     if (!event) return reply.code(404).send({ error: "Watch event not found" });
 
-    const note = typeof body.note === "string" ? body.note.trim() || null : null;
-    const updated = await prisma.watchEvent.update({ where: { id: eventId }, data: { note } });
-    return { watchEvent: serializeWatchEvent(updated) };
+    // Only what was sent changes; `dateUnknown: true` alone leaves `watchedAt` where it is.
+    const data: Prisma.WatchEventUpdateInput = {};
+    if (body.note !== undefined) data.note = typeof body.note === "string" ? body.note.trim() || null : null;
+    if (watchedAt) data.watchedAt = watchedAt;
+    if (dateUnknown !== undefined) data.dateUnknown = dateUnknown;
+
+    const dateChanged =
+      (watchedAt !== undefined && watchedAt.getTime() !== event.watchedAt.getTime()) ||
+      (dateUnknown !== undefined && dateUnknown !== event.dateUnknown);
+    if (!dateChanged) {
+      const updated = await prisma.watchEvent.update({ where: { id: eventId }, data });
+      return { watchEvent: serializeWatchEvent(updated) };
+    }
+
+    // A new date is local only: the row keeps its `traktHistoryId`, and
+    // nothing is sent to Trakt, which has no way to move a play — only to
+    // remove it and add another, which would hand the play a new id the next
+    // import doesn't recognise. An episode's move can change which episode
+    // the show was last watched at, and when, so its progress is redone in
+    // the same transaction.
+    try {
+      const updated = await prisma.$transaction(async (tx) => {
+        const row = await tx.watchEvent.update({ where: { id: eventId }, data });
+        if (row.type === "episode" && row.seriesImdbId) {
+          await recomputeSeriesProgress(tx, profileId, row.seriesImdbId);
+        }
+        return row;
+      });
+      return { watchEvent: serializeWatchEvent(updated) };
+    } catch (err: unknown) {
+      // `watchevent_dedup_key`: one row per title per day.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        return reply.code(409).send({ error: "There's already a watch of this on that day" });
+      }
+      throw err;
+    }
   });
 
   app.delete<{ Params: { eventId: string } }>("/watch/:eventId", async (request, reply) => {
@@ -632,9 +735,11 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       // The profile's own ratings for the titles on this page — the film's, the
       // show's, and any episode's — so a row can show what was thought of it
       // without a request per row.
-      const [metadata, ratings] =
+      // Alongside them, which of the page's plays are firsts (#1306): one
+      // query for the page, however many rows it has.
+      const [[metadata, ratings], firstPlays] = await Promise.all([
         allMetadataIds.length > 0
-          ? await Promise.all([
+          ? Promise.all([
               prisma.metadata.findMany({
                 where: { imdbId: { in: allMetadataIds } },
                 select: { imdbId: true, type: true, name: true, poster: true, runtime: true },
@@ -648,7 +753,9 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
                 select: { imdbId: true, type: true, season: true, episode: true, rating: true },
               }),
             ])
-          : [[], []];
+          : Promise.resolve([[], []] as const),
+        firstPlayIds(request.profileId!, events),
+      ]);
 
       const metadataByImdbId = new Map(metadata.map((m) => [m.imdbId, m]));
       const ratingByKey = new Map(
@@ -673,6 +780,8 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
             ? (ratingByKey.get(`episode:${lookupId}:${event.season ?? 0}:${event.episode ?? 0}`) ?? null)
             : (ratingByKey.get(`movie:${lookupId}:0:0`) ?? null),
           seriesRating: isEpisode ? (ratingByKey.get(`series:${lookupId}:0:0`) ?? null) : null,
+          // Watched before (#1306): this isn't the profile's first play of it.
+          rewatch: (firstPlays.get(playKey(event)) ?? event.id) !== event.id,
         };
       });
 

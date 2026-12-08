@@ -61,6 +61,9 @@ vi.mock("../lib/ai.js", () => ({
 
 vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: async () => ({}) }));
 
+const { ensureFresh } = vi.hoisted(() => ({ ensureFresh: vi.fn(async () => undefined) }));
+vi.mock("../lib/smart-lists.js", () => ({ ensureFresh }));
+
 const resetMocks = () => {
   vi.clearAllMocks();
   lockedProfileIds.clear();
@@ -315,7 +318,7 @@ describe("stremio routes — the list route is profile-scoped", () => {
     expect(response.statusCode).toBe(200);
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
       where: { id: OWN_LIST_ID, profileId: PROFILE_ID },
-      select: { id: true, kind: true, sortMode: true },
+      select: { id: true, kind: true, sortMode: true, rulesResolvedAt: true },
     });
   });
 
@@ -332,7 +335,7 @@ describe("stremio routes — the list route is profile-scoped", () => {
     expect(response.statusCode).toBe(200);
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
       where: { id: OTHER_LIST_ID, profileId: OTHER_PROFILE_ID },
-      select: { id: true, kind: true, sortMode: true },
+      select: { id: true, kind: true, sortMode: true, rulesResolvedAt: true },
     });
   });
 
@@ -349,7 +352,7 @@ describe("stremio routes — the list route is profile-scoped", () => {
     expect(response.statusCode).toBe(200);
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
       where: { id: OTHER_LIST_ID, profileId: OTHER_PROFILE_ID },
-      select: { id: true, kind: true, sortMode: true },
+      select: { id: true, kind: true, sortMode: true, rulesResolvedAt: true },
     });
   });
 
@@ -363,7 +366,7 @@ describe("stremio routes — the list route is profile-scoped", () => {
     expect(response.statusCode).toBe(200);
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
       where: { id: OWN_LIST_ID, profileId: PROFILE_ID },
-      select: { id: true, kind: true, sortMode: true },
+      select: { id: true, kind: true, sortMode: true, rulesResolvedAt: true },
     });
     expect(getCustomListMetas).toHaveBeenCalledWith(OWN_LIST_ID, "movie", 20, 0, "added");
   });
@@ -588,7 +591,7 @@ describe("stremio routes — the addon URL is gated by a per-profile secret", ()
     expect(own.statusCode).toBe(200);
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
       where: { id: OWN_LIST_ID, profileId: PROFILE_ID },
-      select: { id: true, sortMode: true },
+      select: { id: true, kind: true, sortMode: true, rulesResolvedAt: true },
     });
 
     // A list belonging to someone else is not found under this profile's scope.
@@ -647,5 +650,62 @@ describe("stremio routes — the addon URL is gated by a per-profile secret", ()
     const response = await app.inject({ method: "GET", url: "/addon/config" });
 
     expect(response.json().stremioProfileKey).toBe(await secretFor(PROFILE_ID));
+  });
+});
+
+describe("stremio routes — smart lists (#1276)", () => {
+  const originalToken = process.env.API_TOKEN;
+
+  beforeEach(() => {
+    resetMocks();
+    process.env.API_TOKEN = "test-api-token";
+  });
+
+  afterEach(() => {
+    if (originalToken === undefined) delete process.env.API_TOKEN;
+    else process.env.API_TOKEN = originalToken;
+  });
+
+  it("offers smart lists in the catalog picker alongside custom ones", async () => {
+    const app = await buildApp();
+
+    await app.inject({ method: "GET", url: "/addon/config" });
+
+    expect(prismaMock.list.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { kind: { in: ["custom", "smart"] }, profileId: PROFILE_ID } })
+    );
+  });
+
+  it("serves a smart list's titles on the TV's list route, refreshing a stale one first", async () => {
+    const app = await buildApp();
+    const list = { id: OWN_LIST_ID, kind: "smart", sortMode: "manual", rulesResolvedAt: null };
+    prismaMock.list.findFirst.mockResolvedValue(list);
+
+    const response = await app.inject({ method: "GET", url: `/stremio/list/${OWN_LIST_ID}?type=movie` });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().metas).toEqual([{ id: "tt0000002" }]);
+    expect(ensureFresh).toHaveBeenCalledWith(list, expect.anything());
+    expect(ensureFresh.mock.invocationCallOrder[0]).toBeLessThan(getCustomListMetas.mock.invocationCallOrder[0]!);
+  });
+
+  it("serves an enabled smart list as a Stremio catalog", async () => {
+    const app = await buildApp();
+    const { deriveStremioSecret } = await import("../lib/stremio-secret.js");
+    const secret = deriveStremioSecret(PROFILE_ID, 0) as string;
+    prismaMock.kV.findUnique.mockResolvedValue({ value: JSON.stringify({ enabledCatalogs: [`list:${OWN_LIST_ID}`] }) });
+    prismaMock.list.findMany.mockResolvedValue([{ id: OWN_LIST_ID }]);
+    const list = { id: OWN_LIST_ID, kind: "smart", sortMode: "manual", rulesResolvedAt: new Date() };
+    prismaMock.list.findFirst.mockResolvedValue(list);
+
+    const response = await app.inject({ method: "GET", url: `/addon/stremio/${secret}/catalog/movie/list:${OWN_LIST_ID}.json` });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().metas).toEqual([{ id: "tt0000002" }]);
+    expect(ensureFresh).toHaveBeenCalledWith(list, expect.anything());
+    // getAddonConfig keeps an enabled smart list's catalog: it counts smart lists as the profile's.
+    expect(prismaMock.list.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { kind: { in: ["custom", "smart"] }, profileId: PROFILE_ID } })
+    );
   });
 });

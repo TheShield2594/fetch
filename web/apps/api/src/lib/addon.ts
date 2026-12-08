@@ -41,7 +41,8 @@ export const getAddonConfig = async (profileId: string): Promise<AddonConfig> =>
     let validListIds = new Set<string>();
     if (listEntries.length > 0) {
       const customLists = await prisma.list.findMany({
-        where: { kind: ListKind.custom, profileId },
+        // Custom and smart lists (#1276) both become catalogs.
+        where: { kind: { in: [ListKind.custom, ListKind.smart] }, profileId },
         select: { id: true },
       });
       validListIds = new Set(customLists.map((l) => l.id));

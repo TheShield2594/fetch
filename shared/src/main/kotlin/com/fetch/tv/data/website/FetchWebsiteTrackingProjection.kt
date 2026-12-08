@@ -216,7 +216,10 @@ class FetchWebsiteLibraryProjection(snapshot: FetchWebsiteTrackingSnapshot?) {
                 type = if (list.kind == "watchlist") LibraryListTab.Type.WATCHLIST else LibraryListTab.Type.PERSONAL,
                 privacy = LibraryListPrivacy.PRIVATE,
                 trackingProviderId = FETCH_WEBSITE_PROVIDER_STORAGE_ID,
-                supportedContentTypes = setOf("movie", "series")
+                supportedContentTypes = setOf("movie", "series"),
+                // A smart list fills itself from rules on the server (#1276): shown like any
+                // list, but never a place to add titles to or move them onto.
+                isMembershipDestination = !list.isReadOnly
             )
         }
 

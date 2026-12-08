@@ -224,6 +224,20 @@ describe("manifest catalogs follow the profile's configuration", () => {
     );
   });
 
+  it("gates a smart list like a custom one (#1276)", async () => {
+    lists = [
+      { id: WATCHLIST_ID, name: "Watchlist", kind: "watchlist" },
+      { id: CUSTOM_LIST_ID, name: "Top horror", kind: "smart" },
+    ];
+    addonConfig = { enabledCatalogs: [], aiConfigured: false };
+    expect(await idsOf()).not.toContain(`fetch-${CUSTOM_LIST_ID}-movie`);
+
+    addonConfig = { enabledCatalogs: [`list:${CUSTOM_LIST_ID}`], aiConfigured: false };
+    expect(await idsOf()).toEqual(
+      expect.arrayContaining([`fetch-${CUSTOM_LIST_ID}-movie`, `fetch-${CUSTOM_LIST_ID}-series`])
+    );
+  });
+
   it("keeps a Stremio home screen populated when the config can't be read", async () => {
     // Nothing cached and no config to read: advertising a superset beats
     // emptying every row the user installed the addon for.

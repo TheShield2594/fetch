@@ -195,6 +195,27 @@ class FetchWebsiteTrackingProjectionTest {
     }
 
     @Test
+    fun `a smart list is a tab with its titles but never a place to add them (#1276)`() {
+        val lists = listOf(
+            WebsiteList("c", "Weekend", "custom"),
+            WebsiteList("s", "Top horror", "smart"),
+            WebsiteList("x", "Future kind", "something-new")
+        )
+        val items = mapOf("s" to listOf(WebsiteListItem(type = "movie", imdbId = "tt1", title = "A Film")))
+
+        val library = FetchWebsiteLibraryProjection(snapshot(lists = lists, listItems = items))
+        val tabs = library.tabs.associateBy { it.key }
+
+        assertTrue(tabs.getValue("fetch:list:c").isMembershipDestination)
+        assertFalse(tabs.getValue("fetch:list:s").isMembershipDestination)
+        assertEquals(LibraryListTab.Type.PERSONAL, tabs.getValue("fetch:list:s").type)
+        // An unknown kind still parses and shows as an ordinary list.
+        assertTrue(tabs.getValue("fetch:list:x").isMembershipDestination)
+        assertEquals(setOf("fetch:list:s"), library.membership("tt1", "movie"))
+        assertTrue(WebsiteList("s", "Top horror", "smart").isReadOnly)
+    }
+
+    @Test
     fun `a description is trimmed and cut to what the API takes`() {
         assertNull(websiteListDescription(null))
         assertEquals("", websiteListDescription("   "))

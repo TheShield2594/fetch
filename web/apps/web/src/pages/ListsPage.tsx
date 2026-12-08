@@ -1,6 +1,6 @@
 import { DotSpinner } from "../components/DotSpinner";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,6 +10,9 @@ import {
   Check,
   CheckSquare,
   Clapperboard,
+  Copy,
+  CopyPlus,
+  Download,
   Film,
   FolderOpen,
   GripVertical,
@@ -63,6 +66,8 @@ import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reor
 import { ACTION_MENU_ITEM as menuItemClass, ActionMenu } from "../components/ActionMenu";
 import { SelectionToolbar } from "../components/SelectionToolbar";
 import { inBulkChunks } from "../utils/bulkChunks";
+import { copyText } from "../utils/copyText";
+import { downloadFile, exportFileName, toImdbCsv, toLetterboxdCsv, toPlainText } from "../utils/listExport";
 import { COPY_SHARED_PARAM, forgetSharedCopy, parseCopyShared } from "../utils/sharedCopy";
 import { request } from "../api/client";
 import { currentIdentity } from "../api/runtime";
@@ -171,6 +176,11 @@ const copySharedList = (listId: string, key: string) =>
     method: "POST",
   });
 
+// A copy of one of the profile's own lists, of any kind (#1263): here rather
+// than in api/lists.ts for the same reason as `copySharedList`.
+const duplicateList = (listId: string) =>
+  request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}/duplicate`, { method: "POST" });
+
 const itemKey = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
 
 /**
@@ -241,8 +251,8 @@ function AddItemModal({
   /** `type:imdbId` for everything already in the list, so results can say so. */
   existingKeys: Set<string>;
   onClose: () => void;
-  /** One title went in, with what the search knew about it. */
-  onAdded: (result: SearchResult) => void;
+  /** Titles went in (one, or several ticked at once), with what the search knew about them. */
+  onAdded: (results: SearchResult[]) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<AddFilter>("all");
@@ -250,6 +260,10 @@ function AddItemModal({
   // the modal opened and the parent's refetch is in flight behind it, so without
   // this a row would sit unchanged for as long as the reload took.
   const [addedKeys, setAddedKeys] = useState<Set<string>>(new Set());
+  // Ticked to add together (#1270), keyed by `type:imdbId`. Kept across
+  // searches, so several can be found one after another and added once.
+  const [ticked, setTicked] = useState<Map<string, SearchResult>>(() => new Map());
+  const [addingTicked, setAddingTicked] = useState(false);
   const { showToast } = useToast();
   // The same add the Search cards and the title panel make, toast and all.
   const membership = useListMembership(showToast);
@@ -286,8 +300,55 @@ function AddItemModal({
     void membership
       .setMembership({ id: listId, name: listName }, { type: result.type, imdbId: result.imdbId, name: result.name }, true, markAdded)
       .then((added) => {
-        if (added) onAdded(result);
+        if (added) onAdded([result]);
       });
+  };
+
+  const isIn = (key: string) => existingKeys.has(key) || addedKeys.has(key);
+  // A ticked title added on its own meanwhile is no longer waiting.
+  const waiting = [...ticked.entries()].filter(([key]) => !isIn(key)).map(([, result]) => result);
+  const toggleTicked = (result: SearchResult) =>
+    setTicked((prev) => {
+      const next = new Map(prev);
+      const key = resultKey(result.type, result.imdbId);
+      if (next.has(key)) next.delete(key);
+      else next.set(key, result);
+      return next;
+    });
+
+  const addTicked = async () => {
+    const chosen = waiting;
+    if (chosen.length === 0 || addingTicked) return;
+    setAddingTicked(true);
+    try {
+      const { done, failed, error } = await inBulkChunks(chosen, (chunk) =>
+        api.addToListBulk(
+          listId,
+          chunk.map((result) => ({ type: result.type, imdbId: result.imdbId, title: result.name }))
+        )
+      );
+      if (done.length > 0) {
+        const doneKeys = done.map((result) => resultKey(result.type, result.imdbId));
+        setAddedKeys((prev) => new Set([...prev, ...doneKeys]));
+        // What failed stays ticked, so it can be tried again.
+        setTicked((prev) => {
+          const next = new Map(prev);
+          for (const key of doneKeys) next.delete(key);
+          return next;
+        });
+        onAdded(done);
+      }
+      const reason = reasonOf(error, "unknown error");
+      if (failed.length === 0) {
+        showToast(`Added ${plural(done.length, "title")} to ${listName}`, "success");
+      } else if (done.length > 0) {
+        showToast(`Added ${plural(done.length, "title")} to ${listName}; couldn't add ${failed.length} (${reason})`, "error");
+      } else {
+        showToast(`Couldn't add ${plural(failed.length, "title")} to ${listName} (${reason})`, "error");
+      }
+    } finally {
+      setAddingTicked(false);
+    }
   };
 
   return (
@@ -299,6 +360,21 @@ function AddItemModal({
       placeholder="Search films & shows…"
       inputLabel="Search films and shows"
       onClose={onClose}
+      footer={
+        waiting.length > 0 ? (
+          <>
+            <p className="min-w-0 flex-1 text-sm" style={{ color: "var(--text-dim)" }} aria-live="polite">
+              {plural(waiting.length, "title")} ticked
+            </p>
+            <button type="button" onClick={() => setTicked(new Map())} disabled={addingTicked} className="btn-secondary btn-sm">
+              Clear
+            </button>
+            <button type="button" onClick={() => void addTicked()} disabled={addingTicked} className="btn-primary btn-sm">
+              {addingTicked ? "Adding…" : `Add ${plural(waiting.length, "title")}`}
+            </button>
+          </>
+        ) : undefined
+      }
       filters={
         <SegmentedControl
           label="Filter by type"
@@ -317,7 +393,7 @@ function AddItemModal({
       <div className="space-y-1">
         {results.map((r) => {
           const key = resultKey(r.type, r.imdbId);
-          const already = existingKeys.has(key) || addedKeys.has(key);
+          const already = isIn(key);
           const pending = membership.isPending(listId, r);
           return (
             <SearchAddResultRow
@@ -325,6 +401,16 @@ function AddItemModal({
               disabled={pending || already}
               muted={already}
               onAdd={() => handleAdd(r)}
+              selection={
+                <input
+                  type="checkbox"
+                  checked={!already && ticked.has(key)}
+                  disabled={already || pending || addingTicked}
+                  onChange={() => toggleTicked(r)}
+                  aria-label={`Select ${r.name}`}
+                  className="h-5 w-5 flex-none cursor-pointer accent-accent-500 disabled:cursor-default disabled:opacity-40"
+                />
+              }
               thumbnail={
                 r.poster ? (
                   <Poster src={r.poster} alt="" className="h-full w-full" sizes="40px" />
@@ -639,6 +725,7 @@ function ListView({
   onBack,
   onListsChanged,
   onDeleted,
+  onDuplicated,
 }: {
   list: CatalogList;
   lists: readonly CatalogList[];
@@ -647,6 +734,8 @@ function ListView({
   onBack: () => void;
   onListsChanged: () => Promise<unknown>;
   onDeleted: () => void;
+  /** A copy of this list was made (#1263); the page opens it. */
+  onDuplicated: (copy: CatalogList) => void;
 }) {
   const [items, setItems] = useState<ListItemWithMeta[]>([]);
   const [loadingItems, setLoadingItems] = useState(true);
@@ -655,6 +744,7 @@ function ListView({
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
   // A sort picked in this browser before the list kept its own (see
   // LEGACY_SORT_PREFIX), while the list is still in the default order.
   const [legacySort] = useState(() =>
@@ -893,6 +983,36 @@ function ListView({
     }
   };
 
+  const handleDuplicate = async () => {
+    if (duplicating) return;
+    setDuplicating(true);
+    try {
+      const { list: copy } = await duplicateList(list.id);
+      showToast(`Duplicated as “${copy.name}”`, "success");
+      onDuplicated(copy);
+    } catch (err) {
+      showToast(`Couldn't duplicate the list (${reasonOf(err, "unknown error")})`, "error");
+      setDuplicating(false);
+    }
+  };
+
+  // ─── Export (#1264) ───
+
+  // The whole list in the order it is sorted, whatever the search or the
+  // filters narrow the grid to: an export is of the list, not of a view of it.
+  const exportItems = () => sortItems(items, sortBy, sortReversed);
+  const canExport = !loadingItems && items.length > 0;
+  const exportCsv = (build: (rows: readonly ListItemWithMeta[]) => string) =>
+    downloadFile(build(exportItems()), exportFileName(listDisplayName(list), "csv"), "text/csv;charset=utf-8");
+  const copyAsText = async () => {
+    try {
+      await copyText(toPlainText(exportItems()));
+      showToast(`Copied ${plural(items.length, "title")} from ${listDisplayName(list)}`, "success");
+    } catch {
+      showToast("Couldn't copy the list", "error");
+    }
+  };
+
   // The art goes only when it changed: a choice whose title has since left
   // the list is kept by the server but would no longer pass its check.
   const saveDetails = async ({
@@ -1019,19 +1139,42 @@ function ListView({
 
   const selectedItems = items.filter((item) => selected.has(itemKey(item)));
 
-  const toggleSelected = (key: string) =>
+  // The title toggled last (#1272): a Shift-click, or Shift+Space on a box,
+  // sets every title shown between it and this one to the state it was given.
+  const anchorRef = useRef<string | null>(null);
+  // Shift held on the focused box when Space toggles it; a click says so itself.
+  const shiftSpaceRef = useRef(false);
+  const toggleSelected = (key: string, extend = false) => {
+    const anchor = anchorRef.current;
+    anchorRef.current = key;
     setSelected((prev) => {
       const next = new Set(prev);
+      if (extend && anchor !== null && anchor !== key) {
+        // In the order shown, so the current sort, search and filters decide the range.
+        const keys = displayedItems.map(itemKey);
+        const from = keys.indexOf(anchor);
+        const to = keys.indexOf(key);
+        if (from !== -1 && to !== -1) {
+          const on = prev.has(anchor);
+          for (const rangeKey of keys.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+            if (on) next.add(rangeKey);
+            else next.delete(rangeKey);
+          }
+          return next;
+        }
+      }
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+  };
 
   const allShownSelected = displayedItems.length > 0 && displayedItems.every((item) => selected.has(itemKey(item)));
 
   const endSelecting = () => {
     setSelecting(false);
     setSelected(new Set());
+    anchorRef.current = null;
   };
 
   const undoRemove = async (removed: readonly ListItemWithMeta[], arrangement: ListItemWithMeta[] | null) => {
@@ -1095,6 +1238,16 @@ function ListView({
     }
   };
 
+  // The selection into another list, in chunks the server accepts: the half
+  // of a move that adds, and the whole of a copy.
+  const addToTarget = (target: CatalogList, chosen: readonly ListItemWithMeta[]) =>
+    inBulkChunks(chosen, (chunk) =>
+      api.addToListBulk(
+        target.id,
+        chunk.map((item) => ({ type: item.type, imdbId: item.imdbId, title: itemName(item) }))
+      )
+    );
+
   // Into the other list first, out of this one second, and only the ones that
   // made it across come out — a move that half fails leaves a title in both
   // lists, never in neither.
@@ -1103,12 +1256,7 @@ function ListView({
     if (chosen.length === 0 || bulkBusy) return;
     setBulkBusy(true);
     try {
-      const { done: landed, failed } = await inBulkChunks(chosen, (chunk) =>
-        api.addToListBulk(
-          target.id,
-          chunk.map((item) => ({ type: item.type, imdbId: item.imdbId, title: itemName(item) }))
-        )
-      );
+      const { done: landed, failed } = await addToTarget(target, chosen);
       if (landed.length === 0) {
         showToast(`Couldn't move to ${target.name}`, "error");
         return;
@@ -1130,6 +1278,30 @@ function ListView({
         failed.length > 0
           ? `Moved ${plural(moved.length, "title")} to ${target.name}; ${failed.length} couldn't be moved`
           : `Moved ${plural(moved.length, "title")} to ${target.name}`,
+        failed.length > 0 ? "error" : "success"
+      );
+      void onListsChanged();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  // Into another list and left in this one too (#1272).
+  const copySelected = async (target: CatalogList) => {
+    const chosen = selectedItems;
+    if (chosen.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const { done, failed, error } = await addToTarget(target, chosen);
+      if (done.length === 0) {
+        showToast(`Couldn't copy to ${target.name} (${reasonOf(error, "unknown error")})`, "error");
+        return;
+      }
+      endSelecting();
+      showToast(
+        failed.length > 0
+          ? `Copied ${plural(done.length, "title")} to ${target.name}; ${failed.length} couldn't be copied`
+          : `Copied ${plural(done.length, "title")} to ${target.name}`,
         failed.length > 0 ? "error" : "success"
       );
       void onListsChanged();
@@ -1186,27 +1358,84 @@ function ListView({
             {list.kind === "custom" && !isKids && (
               <ShowOnTvMenu list={list} fullLoads={fullLoads} className="btn-secondary flex-none" onChanged={() => void onListsChanged()} />
             )}
-            {list.kind === "custom" && (
-              <ActionMenu
-                label="More list actions"
-                trigger={<MoreHorizontal className="h-4 w-4" />}
-                triggerClassName={iconButton}
-              >
-                {(close) => (
+            {/* Every kind: a watchlist can be copied into a list of its own
+                (#1263) or exported (#1264). Only a custom list can be deleted. */}
+            <ActionMenu
+              label="More list actions"
+              trigger={<MoreHorizontal className="h-4 w-4" />}
+              triggerClassName={iconButton}
+            >
+              {(close) => (
+                <>
                   <button
                     type="button"
+                    disabled={duplicating}
                     onClick={() => {
                       close();
-                      setConfirmDelete(true);
+                      void handleDuplicate();
                     }}
-                    className={`${menuItemClass} text-danger`}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete list
+                    <CopyPlus className="h-3.5 w-3.5" />
+                    Duplicate
                   </button>
-                )}
-              </ActionMenu>
-            )}
+                  {/* Built from the titles already loaded, so not before they are. */}
+                  <button
+                    type="button"
+                    disabled={!canExport}
+                    onClick={() => {
+                      close();
+                      exportCsv(toImdbCsv);
+                    }}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export as IMDb CSV
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canExport}
+                    onClick={() => {
+                      close();
+                      exportCsv(toLetterboxdCsv);
+                    }}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export as Letterboxd CSV
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canExport}
+                    onClick={() => {
+                      close();
+                      void copyAsText();
+                    }}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy as text
+                  </button>
+                  {list.kind === "custom" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        close();
+                        setConfirmDelete(true);
+                      }}
+                      className={`${menuItemClass} text-danger`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete list
+                    </button>
+                  )}
+                </>
+              )}
+            </ActionMenu>
             {/* Not while arranging: Save or Cancel first, so a title added
                 mid-arrangement isn't left out of the order being saved (#996). */}
             <button
@@ -1428,7 +1657,14 @@ function ListView({
                       <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={() => toggleSelected(key)}
+                        onChange={(event) => {
+                          const shift = (event.nativeEvent as MouseEvent).shiftKey === true || shiftSpaceRef.current;
+                          shiftSpaceRef.current = false;
+                          toggleSelected(key, shift);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === " ") shiftSpaceRef.current = event.shiftKey;
+                        }}
                         aria-label={`Select ${name}`}
                         className="absolute left-2 top-2 h-5 w-5 cursor-pointer accent-accent-500"
                       />
@@ -1480,6 +1716,37 @@ function ListView({
               }
             </ActionMenu>
           )}
+          {moveTargets.length > 0 && (
+            <ActionMenu
+              label="Copy to…"
+              placement="above"
+              trigger={
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy to…</span>
+                </>
+              }
+              triggerClassName="btn-secondary btn-sm disabled:opacity-50"
+            >
+              {(close) =>
+                moveTargets.map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    disabled={selected.size === 0 || bulkBusy}
+                    onClick={() => {
+                      close();
+                      void copySelected(target);
+                    }}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    <span className="truncate">{target.name}</span>
+                  </button>
+                ))
+              }
+            </ActionMenu>
+          )}
           <button
             type="button"
             onClick={() => void removeSelected()}
@@ -1513,34 +1780,54 @@ function ListView({
         </div>
       )}
 
+      {/* Where a custom list shows its link: the watchlist's is Trakt's own, made
+          by connecting Trakt rather than here (#1280). */}
+      {list.kind === "watchlist" && list.traktMirror && (
+        <p className="mt-6 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
+          <RefreshCw className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
+          <span>
+            Kept in step with your Trakt watchlist.{" "}
+            <Link to="/settings?section=trakt" className="font-medium text-accent-text hover:underline">
+              Trakt settings
+            </Link>
+          </span>
+        </p>
+      )}
+
       {showAddModal && (
         <AddItemModal
           listId={list.id}
           listName={list.name}
           existingKeys={existingItemKeys}
           onClose={() => setShowAddModal(false)}
-          onAdded={(result) => {
+          onAdded={(results) => {
             // Into the grid from what the search already knows, rather than a
             // refetch of the whole list per add: on a few thousand titles
             // that was the whole list again each time. A new title has no
             // place in an arranged order yet, so it sorts where the server
             // would put it.
-            const added: ListItemWithMeta = {
-              listId: list.id,
-              type: result.type,
-              imdbId: result.imdbId,
-              addedAt: new Date().toISOString(),
-              position: null,
-              title: result.name,
-              metadata: {
-                name: result.name,
-                poster: result.poster,
-                year: result.year,
-                genres: result.genres,
-                rating: result.rating,
-              },
-            };
-            setItems((prev) => (prev.some((item) => itemKey(item) === itemKey(added)) ? prev : [...prev, added]));
+            const addedAt = new Date().toISOString();
+            const added = results.map(
+              (result): ListItemWithMeta => ({
+                listId: list.id,
+                type: result.type,
+                imdbId: result.imdbId,
+                addedAt,
+                position: null,
+                title: result.name,
+                metadata: {
+                  name: result.name,
+                  poster: result.poster,
+                  year: result.year,
+                  genres: result.genres,
+                  rating: result.rating,
+                },
+              })
+            );
+            setItems((prev) => {
+              const have = new Set(prev.map(itemKey));
+              return [...prev, ...added.filter((item) => !have.has(itemKey(item)))];
+            });
             void onListsChanged();
           }}
         />
@@ -1793,6 +2080,13 @@ export function ListsPage() {
             // Back to the index, replacing the entry: Back shouldn't lead to
             // a list that no longer exists.
             selectList(null, { replace: true });
+            void loadLists();
+          }}
+          onDuplicated={(copy) => {
+            // In right away, as a new list is (#1002), so it opens before the
+            // index's answer lands.
+            setLists((prev) => (prev.some((l) => l.id === copy.id) ? prev : [...prev, copy]));
+            selectList(copy.id);
             void loadLists();
           }}
         />

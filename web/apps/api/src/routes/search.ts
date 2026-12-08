@@ -136,6 +136,9 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
       ratingMin?: string;
       sort?: string;
       provider?: string;
+      language?: string;
+      runtimeMin?: string;
+      runtimeMax?: string;
       page?: string;
     };
   }>("/search/browse", async (request, reply) => {
@@ -153,9 +156,17 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: `Unknown provider: ${provider}` });
     }
 
+    // ISO 639-1, the form TMDB keys original languages by.
+    const language = request.query.language?.trim() || null;
+    if (language && !/^[a-z]{2}$/.test(language)) {
+      return reply.code(400).send({ error: "language must be a two-letter ISO 639-1 code (e.g., 'en', 'ja')" });
+    }
+
     const yearMin = numberParam(request.query.yearMin);
     const yearMax = numberParam(request.query.yearMax);
     const ratingMin = numberParam(request.query.ratingMin);
+    const runtimeMin = numberParam(request.query.runtimeMin);
+    const runtimeMax = numberParam(request.query.runtimeMax);
     const page = numberParam(request.query.page) ?? 1;
 
     // The account's region, read only when a provider filter needs it.
@@ -181,6 +192,9 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
         sort,
         page,
         ...(provider ? { provider, region } : {}),
+        ...(language ? { language } : {}),
+        ...(runtimeMin !== null ? { runtimeMin } : {}),
+        ...(runtimeMax !== null ? { runtimeMax } : {}),
       });
     } catch (error) {
       request.log.error(error, "TMDB browse failed");

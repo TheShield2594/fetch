@@ -250,6 +250,31 @@ describe("search routes", () => {
       expect(getRegionSetting).not.toHaveBeenCalled();
     });
 
+    it("passes the original language and runtime bounds through", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/search/browse?type=movie&language=ko&runtimeMin=60&runtimeMax=120",
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(browse).toHaveBeenCalledWith(
+        "movie",
+        expect.objectContaining({ language: "ko", runtimeMin: 60, runtimeMax: 120 })
+      );
+    });
+
+    it("refuses a malformed language", async () => {
+      const app = await buildApp();
+
+      for (const language of ["korean", "KO", "k1"]) {
+        const res = await app.inject({ method: "GET", url: `/search/browse?type=movie&language=${language}` });
+        expect(res.statusCode).toBe(400);
+      }
+      expect(browse).not.toHaveBeenCalled();
+    });
+
     it("refuses a provider it doesn't know", async () => {
       const app = await buildApp();
 

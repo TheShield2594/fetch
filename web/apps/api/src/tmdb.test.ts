@@ -459,6 +459,53 @@ describe("TmdbClient.browse", () => {
     expect(Object.fromEntries(call!.searchParams)).toMatchObject({ with_watch_providers: "8", watch_region: "GB" });
   });
 
+  it("filters discover by original language and runtime", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    await TmdbClient.fromKey("key").browse(MetadataType.series, { language: "ko", runtimeMax: 60 });
+
+    const [call] = listCalls(fetchMock);
+    expect(call?.pathname).toBe("/3/discover/tv");
+    const params = Object.fromEntries(call!.searchParams);
+    expect(params).toMatchObject({ with_original_language: "ko", "with_runtime.lte": "60" });
+    expect(params).not.toHaveProperty("with_runtime.gte");
+  });
+
+  it("drops search results in another original language, and ignores runtime, with a query", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({
+        page: 1,
+        total_pages: 1,
+        results: [
+          { id: 1, title: "Akira", release_date: "1988-07-16", original_language: "ja" },
+          { id: 2, title: "Akira (remake)", release_date: "2030-01-01", original_language: "en" },
+        ],
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const page = await TmdbClient.fromKey("key").browse(MetadataType.movie, {
+      query: "akira",
+      language: "ja",
+      runtimeMin: 120,
+    });
+
+    const calls = listCalls(fetchMock);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call.pathname).toBe("/3/search/movie");
+      expect(call.searchParams.has("with_runtime.gte")).toBe(false);
+    }
+    expect(page.results.map((r) => r.imdbId)).toEqual(["tt0000001"]);
+  });
+
   it("ignores the provider when there is a text query", async () => {
     const fetchMock = vi.fn(async (input: URL) => {
       if (input.pathname.endsWith("/external_ids")) return imdbFor(input);

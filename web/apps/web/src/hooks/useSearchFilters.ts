@@ -15,6 +15,10 @@ export type SearchFilters = {
   ratingMin: string;
   /** A `STREAMING_SERVICES` key; applies only with nothing typed. */
   provider: string;
+  /** ISO 639-1 original language, one of `LANGUAGE_CODES`. */
+  language: string;
+  /** A `LENGTH_OPTIONS` value; applies only with nothing typed. */
+  length: string;
   sort: SortOption;
 };
 
@@ -26,6 +30,8 @@ const DEFAULTS: SearchFilters = {
   yearMax: "",
   ratingMin: "",
   provider: "",
+  language: "",
+  length: "",
   sort: "relevance",
 };
 
@@ -58,8 +64,19 @@ export const STREAMING_SERVICES: readonly { key: string; name: string }[] = [
   { key: "crunchyroll", name: "Crunchyroll" },
 ];
 
-/** Shown under the filters TMDB applies only to a browse with nothing typed. */
-export const BROWSE_ONLY_HINT = "Clear the search to filter by service";
+/** The original languages Search offers, labelled with `Intl.DisplayNames` where it is drawn. */
+export const LANGUAGE_CODES: readonly string[] = ["en", "ja", "ko", "fr", "es", "de", "it", "hi", "zh", "pt", "sv", "da", "no"];
+
+/** Runtime bands, in minutes, for the "Length" filter. */
+export const LENGTH_OPTIONS: readonly { value: string; label: string; min?: number; max?: number }[] = [
+  { value: "under30", label: "Under 30 min", max: 30 },
+  { value: "under60", label: "Under 1 hour", max: 60 },
+  { value: "60to120", label: "1-2 hours", min: 60, max: 120 },
+  { value: "over120", label: "Over 2 hours", min: 120 },
+];
+
+/** Shown under a filter TMDB applies only to a browse with nothing typed. */
+export const browseOnlyHint = (what: string) => `Clear the search to filter by ${what}`;
 
 /** What "relevance" means with nothing typed: there is no query to be relevant to. */
 export const BROWSE_RELEVANCE_LABEL = "Most popular";
@@ -77,6 +94,8 @@ const PARAM_MAP: Record<keyof SearchFilters, string> = {
   yearMax: "yearMax",
   ratingMin: "ratingMin",
   provider: "provider",
+  language: "language",
+  length: "length",
   sort: "sort",
 };
 
@@ -93,6 +112,8 @@ function parseParams(params: URLSearchParams): SearchFilters {
     yearMax: numericParam(params.get("yearMax"), DEFAULTS.yearMax),
     ratingMin: numericParam(params.get("ratingMin"), DEFAULTS.ratingMin),
     provider: STREAMING_SERVICES.some((p) => p.key === params.get("provider")) ? params.get("provider")! : DEFAULTS.provider,
+    language: LANGUAGE_CODES.includes(params.get("language") ?? "") ? params.get("language")! : DEFAULTS.language,
+    length: LENGTH_OPTIONS.some((o) => o.value === params.get("length")) ? params.get("length")! : DEFAULTS.length,
     sort: VALID_SORTS.includes(s) ? s : DEFAULTS.sort,
   };
 }
@@ -164,7 +185,9 @@ export function useSearchFilters() {
       filters.yearMin !== DEFAULTS.yearMin ||
       filters.yearMax !== DEFAULTS.yearMax ||
       filters.ratingMin !== DEFAULTS.ratingMin ||
-      filters.provider !== DEFAULTS.provider
+      filters.provider !== DEFAULTS.provider ||
+      filters.language !== DEFAULTS.language ||
+      filters.length !== DEFAULTS.length
     );
   }, [filters]);
 
@@ -174,6 +197,8 @@ export function useSearchFilters() {
     if (filters.yearMin || filters.yearMax) count++;
     if (filters.ratingMin) count++;
     if (filters.provider) count++;
+    if (filters.language) count++;
+    if (filters.length) count++;
     return count;
   }, [filters]);
 

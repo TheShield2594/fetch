@@ -36,6 +36,8 @@ type TmdbSearchResult = {
   genre_ids?: number[];
   vote_average?: number;
   vote_count?: number;
+  /** ISO 639-1, e.g. "ja". */
+  original_language?: string;
 };
 
 type TmdbDetailsResult = TmdbSearchResult & {
@@ -246,6 +248,9 @@ export type TmdbCollectionFilters = {
   watchRegion?: string | null;
   withWatchProviders?: string | null;
   withoutWatchProviders?: string | null;
+  /** Minutes. */
+  withRuntimeGte?: number | null;
+  withRuntimeLte?: number | null;
 };
 
 export type TmdbCollectionSourceQuery = {
@@ -278,6 +283,8 @@ export const discoverParams = (mediaType: "movie" | "tv", filters: TmdbCollectio
     ["watch_region", filters.watchRegion],
     ["with_watch_providers", filters.withWatchProviders],
     ["without_watch_providers", filters.withoutWatchProviders],
+    ["with_runtime.gte", filters.withRuntimeGte],
+    ["with_runtime.lte", filters.withRuntimeLte],
   ];
   const params: Record<string, string> = {};
   for (const [key, value] of pairs) {
@@ -333,6 +340,14 @@ export type BrowseQuery = {
   provider?: string | null;
   /** The watch region (ISO 3166-1, e.g. "US") the provider filter is read in. */
   region?: string | null;
+  /** Original language, ISO 639-1 ("ja"). Applies with or without a `query`. */
+  language?: string | null;
+  /**
+   * Runtime bounds in minutes. Like `provider`, TMDB has these only on
+   * `/discover`, so they are ignored with a `query`.
+   */
+  runtimeMin?: number | null;
+  runtimeMax?: number | null;
   /** 1-based. For a text query it is the TMDB search page to start scanning from. */
   page?: number;
 };
@@ -1007,8 +1022,13 @@ export class TmdbClient {
     // A genre this media type doesn't have matches none of it.
     if (input.genre && genreId === undefined) return { results: [], page, nextPage: null };
 
+    const language = input.language || null;
     const filtered =
-      genreId !== undefined || input.yearMin != null || input.yearMax != null || input.ratingMin != null;
+      genreId !== undefined ||
+      input.yearMin != null ||
+      input.yearMax != null ||
+      input.ratingMin != null ||
+      language !== null;
 
     if (!query) {
       const provider =
@@ -1019,6 +1039,9 @@ export class TmdbClient {
           releaseDateGte: input.yearMin != null ? `${input.yearMin}-01-01` : null,
           releaseDateLte: input.yearMax != null ? `${input.yearMax}-12-31` : null,
           voteAverageGte: input.ratingMin ?? null,
+          withOriginalLanguage: language,
+          withRuntimeGte: input.runtimeMin ?? null,
+          withRuntimeLte: input.runtimeMax ?? null,
           ...(provider ? { watchRegion: input.region ?? "US", withWatchProviders: String(provider.id) } : {}),
         }),
         sort_by: discoverSort(mediaType, input.sort ?? "relevance"),
@@ -1056,6 +1079,7 @@ export class TmdbClient {
       if (input.yearMin != null && (year === null || year < input.yearMin)) return false;
       if (input.yearMax != null && (year === null || year > input.yearMax)) return false;
       if (input.ratingMin != null && (result.vote_average ?? 0) < input.ratingMin) return false;
+      if (language !== null && result.original_language !== language) return false;
       return true;
     };
 

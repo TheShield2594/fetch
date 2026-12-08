@@ -17,11 +17,13 @@ import {
   useSearchFilters,
   type FilterType,
   type SortOption,
-  BROWSE_ONLY_HINT,
   BROWSE_RELEVANCE_LABEL,
   GENRE_OPTIONS,
+  LANGUAGE_CODES,
+  LENGTH_OPTIONS,
   SORT_LABELS,
   STREAMING_SERVICES,
+  browseOnlyHint,
 } from "../hooks/useSearchFilters";
 import { SECTION_TITLE, MICRO_LABEL, KICKER } from "../components/typography";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
@@ -186,6 +188,8 @@ export function SearchPage() {
     yearMax: filters.yearMax,
     ratingMin: filters.ratingMin,
     provider: query ? null : filters.provider,
+    language: filters.language,
+    length: query ? null : filters.length,
     sort: query ? null : filters.sort,
   });
   // What the loaded results answer — compared against `runKey` to know when
@@ -298,6 +302,7 @@ export function SearchPage() {
   const run = async (more: boolean) => {
       const key = runKey;
       const types = typesFor(filters.filter);
+      const length = LENGTH_OPTIONS.find((o) => o.value === filters.length);
       const pages = types
         .map((type) => [type, more ? nextPages[type] : 1] as const)
         .filter((entry): entry is readonly [MediaKey, number] => typeof entry[1] === "number");
@@ -326,6 +331,10 @@ export function SearchPage() {
                   ratingMin: filters.ratingMin,
                   // TMDB filters by service only on a browse; not sent with a query.
                   provider: query ? undefined : filters.provider,
+                  language: filters.language,
+                  // Runtime too is a /discover filter only.
+                  runtimeMin: query ? undefined : length?.min,
+                  runtimeMax: query ? undefined : length?.max,
                   sort: query ? undefined : filters.sort,
                   page,
                 },
@@ -684,7 +693,23 @@ export function SearchPage() {
               onChange={(v) => setFilters({ provider: v })}
               options={[{ value: "", label: "Any service" }, ...STREAMING_SERVICES.map((p) => ({ value: p.key, label: p.name }))]}
               disabled={query !== ""}
-              hint={query !== "" ? BROWSE_ONLY_HINT : undefined}
+              hint={query !== "" ? browseOnlyHint("service") : undefined}
+            />
+
+            <FilterSelect
+              label="Original language"
+              value={filters.language}
+              onChange={(v) => setFilters({ language: v })}
+              options={[{ value: "", label: "Any language" }, ...LANGUAGE_CODES.map((code) => ({ value: code, label: languageName(code) }))]}
+            />
+
+            <FilterSelect
+              label="Length"
+              value={filters.length}
+              onChange={(v) => setFilters({ length: v })}
+              options={[{ value: "", label: "Any length" }, ...LENGTH_OPTIONS.map((o) => ({ value: o.value, label: o.label }))]}
+              disabled={query !== ""}
+              hint={query !== "" ? browseOnlyHint("length") : undefined}
             />
           </div>
         )}
@@ -1004,6 +1029,13 @@ function ResultsSkeleton() {
 }
 
 /* ─── Filter Select ─── */
+
+// The app's copy is English, so the language names are too.
+let languageNames: Intl.DisplayNames | null = null;
+function languageName(code: string): string {
+  languageNames ??= new Intl.DisplayNames(["en"], { type: "language" });
+  return languageNames.of(code) ?? code;
+}
 
 function FilterSelect({
   label,

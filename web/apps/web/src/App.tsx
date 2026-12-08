@@ -93,6 +93,8 @@ const PairPage = lazyWithRetry(() => loadPairPage().then((m) => ({ default: m.Pa
 const LinkPage = lazyWithRetry(() => loadLinkPage().then((m) => ({ default: m.LinkPage })));
 const TvPage = lazyWithRetry(() => loadTvPage().then((m) => ({ default: m.TvPage })));
 const TvSetupPage = lazyWithRetry(() => loadTvSetupPage().then((m) => ({ default: m.TvSetupPage })));
+// Opened from a cast member in the title panel (#1301); names the tab itself.
+const PersonPage = lazyWithRetry(() => import("./pages/PersonPage").then((m) => ({ default: m.PersonPage })));
 
 const LoadingFallback = ({ label = "Loading…" }: { label?: string }) => (
   <FetchLoader label={label} className="items-center py-24" />
@@ -134,7 +136,7 @@ function routeTitle(pathname: string): string {
   // Normalised by dropping the trailing slashes; "/" itself is a destination,
   // not padding, and stays.
   const normalised = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  const name = ROUTE_TITLES[normalised];
+  const name = ROUTE_TITLES[normalised] ?? (normalised.startsWith("/person/") ? "Person" : undefined);
   return name ? `${name} · ${APP_NAME}` : `Page not found · ${APP_NAME}`;
 }
 
@@ -759,6 +761,7 @@ function AppShell({
                   <Route path="/profiles" element={<Navigate to="/settings?section=profile" replace />} />
                   {/* Signed in already: the sign-in card has nothing to do. */}
                   <Route path={SIGN_IN_PATH} element={<Navigate to="/" replace />} />
+                  <Route path="/person/:tmdbId" element={<PersonPage />} />
                   <Route path="/pair" element={<KidsGate title="Sign in a TV" reason="Signing in a TV is"><PairPage /></KidsGate>} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>

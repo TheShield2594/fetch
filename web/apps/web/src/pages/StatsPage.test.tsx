@@ -590,7 +590,11 @@ describe("StatsPage — the month chart on a phone (#1206)", () => {
     // One film in January, against the year's twelve — the bar is a
     // twelfth of the band, not a sixth: the scale never pages.
     const january = screen.getByRole("link", { name: /^January .*1 film/ });
-    expect((january.querySelector(".bg-chart-film") as HTMLElement).style.height).toBe(`${(1 / 12) * 100}%`);
+    // Compared as a number: jsdom, like a browser, rounds the serialized
+    // percentage, so the exact float string isn't what comes back.
+    const januaryHeight = (january.querySelector(".bg-chart-film") as HTMLElement).style.height;
+    expect(januaryHeight).toMatch(/%$/);
+    expect(parseFloat(januaryHeight)).toBeCloseTo((1 / 12) * 100, 3);
   });
 });
 

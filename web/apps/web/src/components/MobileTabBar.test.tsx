@@ -106,10 +106,8 @@ describe("MobileTabBar", () => {
     renderBar("/discover");
     const bar = tabBar();
     expect(bar.querySelectorAll('span[aria-hidden="true"]')).toHaveLength(0);
-    expect(within(bar).getByRole("link", { name: /discover/i })).toHaveStyle({
-      color: "var(--accent-text)",
-    });
-    expect(within(bar).getByRole("link", { name: /shelf/i })).toHaveStyle({ color: "var(--text-dim)" });
+    expect((within(bar).getByRole("link", { name: /discover/i }) as HTMLElement).style.color).toBe("var(--accent-text)");
+    expect((within(bar).getByRole("link", { name: /shelf/i }) as HTMLElement).style.color).toBe("var(--text-dim)");
   });
 
   it("matches the Shelf only on the exact root path", () => {
@@ -120,7 +118,7 @@ describe("MobileTabBar", () => {
   it("highlights More while a route behind it is open, and marks that route inside", async () => {
     renderBar("/settings");
     const moreTab = within(tabBar()).getByRole("button", { name: /more/i });
-    expect(moreTab).toHaveStyle({ color: "var(--accent-text)" });
+    expect((moreTab as HTMLElement).style.color).toBe("var(--accent-text)");
 
     await userEvent.click(moreTab);
     await openedSheet();

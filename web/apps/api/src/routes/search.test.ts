@@ -13,6 +13,12 @@ const getTmdb = vi.fn();
 const upsertMetadata = vi.fn();
 const getRpdbApiKey = vi.fn();
 const getRegionSetting = vi.fn();
+const getMovieCertifications = vi.fn();
+const GB_CERTIFICATIONS = [
+  { certification: "U", meaning: "Universal", order: 1 },
+  { certification: "PG", meaning: "Parental guidance", order: 2 },
+  { certification: "12A", meaning: "Twelve and over, or accompanied", order: 3 },
+];
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: () => getTmdb() }));
@@ -48,7 +54,8 @@ const result = (over: Record<string, unknown> = {}) => ({
 describe("search routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getTmdb.mockResolvedValue({ search, searchMulti, browse });
+    getTmdb.mockResolvedValue({ search, searchMulti, browse, getMovieCertifications });
+    getMovieCertifications.mockResolvedValue(GB_CERTIFICATIONS);
     browse.mockResolvedValue({ results: [result()], page: 1, nextPage: 2 });
     search.mockResolvedValue([result()]);
     searchMulti.mockResolvedValue([result()]);
@@ -192,6 +199,29 @@ describe("search routes", () => {
     expect(res.json()).toHaveLength(1);
   });
 
+  describe("/search/certifications (#1310)", () => {
+    it("returns the account's region's film ratings, asking TMDB once", async () => {
+      const app = await buildApp();
+
+      const first = await app.inject({ method: "GET", url: "/search/certifications" });
+      const second = await app.inject({ method: "GET", url: "/search/certifications" });
+
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toEqual({ region: "GB", certifications: GB_CERTIFICATIONS });
+      expect(second.json()).toEqual(first.json());
+      expect(getMovieCertifications).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers 502 when TMDB doesn't", async () => {
+      getMovieCertifications.mockRejectedValue(new Error("down"));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/search/certifications" });
+
+      expect(res.statusCode).toBe(502);
+    });
+  });
+
   describe("/search/browse", () => {
     it("passes the filters through to TMDB as numbers, and the page with them", async () => {
       const app = await buildApp();
@@ -279,6 +309,28 @@ describe("search routes", () => {
       const app = await buildApp();
 
       const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&provider=nope" });
+
+      expect(res.statusCode).toBe(400);
+      expect(browse).not.toHaveBeenCalled();
+    });
+
+    it("passes an age rating through with the account's region as its country (#1310)", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&certification=12A" });
+
+      expect(res.statusCode).toBe(200);
+      expect(getMovieCertifications).toHaveBeenCalledWith("GB");
+      expect(browse).toHaveBeenCalledWith(
+        "movie",
+        expect.objectContaining({ certification: "12A", certificationCountry: "GB" })
+      );
+    });
+
+    it("refuses an age rating the region doesn't have", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&certification=XYZ" });
 
       expect(res.statusCode).toBe(400);
       expect(browse).not.toHaveBeenCalled();

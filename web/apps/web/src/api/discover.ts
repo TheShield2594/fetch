@@ -5,6 +5,7 @@
 
 import { request } from "./client";
 import type {
+  Certification,
   MediaType,
   PersonDetail,
   SearchResult,
@@ -34,6 +35,8 @@ export const discoverApi = {
       /** Runtime bounds in minutes; the API applies them only with no `query`. */
       runtimeMin?: number | undefined;
       runtimeMax?: number | undefined;
+      /** A film age rating, "up to"; the API applies it only to films with no `query`. */
+      certification?: string | undefined;
       sort?: string | undefined;
       page?: number | undefined;
     },
@@ -50,6 +53,10 @@ export const discoverApi = {
       `/search/browse?${qs}`,
       { signal, timeoutMs: 20000 }
     );
+  },
+  /** The film age ratings of the account's region (#1310), least restrictive first. */
+  getCertifications(signal?: AbortSignal) {
+    return request<{ region: string; certifications: Certification[] }>("/search/certifications", { signal });
   },
   getTrending(type: MediaType, window: "day" | "week" = "week") {
     return request<{ metas: TrendingMeta[] }>(`/trending?type=${type}&window=${window}`);

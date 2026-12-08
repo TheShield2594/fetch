@@ -372,6 +372,9 @@ export type PersonCredit = {
 };
 
 /** A person and their filmography, as `GET /person/:tmdbId` returns it (#1300). */
+/** One film age rating of a region (#1310), as `GET /search/certifications` lists them. */
+export type Certification = { certification: string; meaning: string; order: number };
+
 export type PersonDetail = {
   id: number;
   name: string;

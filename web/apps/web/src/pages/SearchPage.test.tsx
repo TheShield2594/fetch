@@ -16,6 +16,7 @@ vi.mock("../api", async (importOriginal) => {
     api: {
       getLists: vi.fn(),
       browseSearch: vi.fn(),
+      getCertifications: vi.fn(),
       getTrending: vi.fn(),
       addToList: vi.fn(),
       removeFromList: vi.fn(),
@@ -42,6 +43,7 @@ vi.mock("../components/MediaDetailPanel", () => ({
 const { api } = await import("../api");
 const getLists = vi.mocked(api.getLists);
 const browseSearch = vi.mocked(api.browseSearch);
+const getCertifications = vi.mocked(api.getCertifications);
 const getTrending = vi.mocked(api.getTrending);
 /**
  * Most cases only care what a query returns per media type, so they script
@@ -111,6 +113,15 @@ beforeEach(() => {
     nextPage: null,
   }));
   getTrending.mockResolvedValue({ metas: [] });
+  getCertifications.mockResolvedValue({
+    region: "US",
+    certifications: [
+      { certification: "G", meaning: "All ages", order: 1 },
+      { certification: "PG", meaning: "Parental guidance", order: 2 },
+      { certification: "PG-13", meaning: "Parents strongly cautioned", order: 3 },
+      { certification: "R", meaning: "Restricted", order: 4 },
+    ],
+  });
   addToList.mockResolvedValue(undefined as never);
   getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
   getAllListItems.mockResolvedValue({ items: [] });
@@ -458,6 +469,49 @@ describe("SearchPage filters", () => {
     expect(select).toBeDisabled();
     expect(select).toHaveAccessibleDescription("Clear the search to filter by service");
     expect(lastAsk("movie")?.provider).toBeUndefined();
+  });
+
+  // #1310: age ratings are a /discover/movie filter, films only.
+  it("browses films up to an age rating with nothing typed, and keeps it in the URL", async () => {
+    const user = userEvent.setup();
+    renderPage("/search?filter=movie&genre=Horror");
+    await screen.findByText("Alien");
+
+    const select = await screen.findByLabelText("Age rating");
+    expect(within(select).getByRole("option", { name: "Up to PG-13" })).toHaveAttribute("title", "Parents strongly cautioned");
+    await user.selectOptions(select, "Up to PG-13");
+
+    await waitFor(() => expect(lastAsk("movie")).toMatchObject({ query: "", certification: "PG-13" }));
+    expect(screen.getByTestId("search-params").textContent).toContain("cert=PG-13");
+  });
+
+  it("disables the age rating for All and Shows, says why, and doesn't send it", async () => {
+    renderPage("/search?genre=Horror&cert=PG-13");
+    await screen.findByText("Alien");
+
+    const select = await screen.findByLabelText("Age rating");
+    expect(select).toBeDisabled();
+    expect(select).toHaveAccessibleDescription("Age ratings filter films only");
+    expect(lastAsk("movie")?.certification).toBeUndefined();
+  });
+
+  it("disables the age rating while a query is typed", async () => {
+    renderPage("/search?filter=movie&q=night&cert=PG-13");
+    await screen.findByText("Alien");
+
+    const select = await screen.findByLabelText("Age rating");
+    expect(select).toBeDisabled();
+    expect(select).toHaveAccessibleDescription("Clear the search to filter by age rating");
+    expect(lastAsk("movie")?.certification).toBeUndefined();
+  });
+
+  it("hides the age rating when the region has none", async () => {
+    getCertifications.mockResolvedValue({ region: "ZZ", certifications: [] });
+    renderPage("/search?filter=movie&genre=Horror");
+    await screen.findByText("Alien");
+
+    await waitFor(() => expect(getCertifications).toHaveBeenCalled());
+    expect(screen.queryByLabelText("Age rating")).not.toBeInTheDocument();
   });
 
   // #1311

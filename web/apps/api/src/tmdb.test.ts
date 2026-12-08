@@ -609,6 +609,45 @@ describe("TmdbClient.browse", () => {
     expect(page.results.map((r) => r.imdbId)).toEqual(["tt0000001"]);
   });
 
+  it("filters film discover by age rating, up to the one given (#1310)", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    await TmdbClient.fromKey("key").browse(MetadataType.movie, { certification: "PG-13", certificationCountry: "US" });
+
+    const [call] = listCalls(fetchMock);
+    expect(call?.pathname).toBe("/3/discover/movie");
+    expect(Object.fromEntries(call!.searchParams)).toMatchObject({
+      certification_country: "US",
+      "certification.lte": "PG-13",
+    });
+  });
+
+  it("sends no age rating for TV or with a text query", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: [{ id: 1, title: "Dune", release_date: "2021-09-15" }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const client = TmdbClient.fromKey("key");
+    await client.browse(MetadataType.series, { certification: "PG-13", certificationCountry: "US" });
+    await client.browse(MetadataType.movie, { query: "dune", certification: "PG-13", certificationCountry: "US" });
+
+    const calls = listCalls(fetchMock);
+    expect(calls.map((c) => c.pathname)).toContain("/3/discover/tv");
+    expect(calls.map((c) => c.pathname)).toContain("/3/search/movie");
+    for (const call of calls) {
+      expect(call.searchParams.has("certification_country")).toBe(false);
+      expect(call.searchParams.has("certification.lte")).toBe(false);
+    }
+  });
+
   it("ignores the provider when there is a text query", async () => {
     const fetchMock = vi.fn(async (input: URL) => {
       if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
@@ -1104,5 +1143,36 @@ describe("TmdbClient Home folders pickers (#1283)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ status_message: "nope" }, 401)));
     const { TmdbClient } = await import("./tmdb.js");
     await expect(TmdbClient.fromKey("key").regionWatchProviders("movie", "US")).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("TmdbClient.getMovieCertifications (#1310)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns the region's film ratings in TMDB's order, and none for a region without any", async () => {
+    const fetchMock = vi.fn<(input: URL) => Promise<Response>>(async () =>
+      json({
+        certifications: {
+          GB: [
+            { certification: "15", meaning: "Fifteen and over", order: 5 },
+            { certification: "U", meaning: "Universal", order: 1 },
+            { certification: "PG", meaning: "Parental guidance", order: 2 },
+          ],
+        },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const client = TmdbClient.fromKey("key");
+    expect((await client.getMovieCertifications("GB")).map((c) => c.certification)).toEqual(["U", "PG", "15"]);
+    expect(await client.getMovieCertifications("ZZ")).toEqual([]);
+    expect(fetchMock.mock.calls[0]![0].pathname).toBe("/3/certification/movie/list");
   });
 });

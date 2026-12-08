@@ -400,6 +400,14 @@ export type BrowseQuery = {
    */
   runtimeMin?: number | null;
   runtimeMax?: number | null;
+  /**
+   * An age rating (#1310) in `certificationCountry`'s system, read as "up to"
+   * (`certification.lte`). TMDB has this only on `/discover/movie`, so it is
+   * ignored for TV and with a `query`.
+   */
+  certification?: string | null;
+  /** The country (ISO 3166-1) `certification` is one of, e.g. "US". */
+  certificationCountry?: string | null;
   /** 1-based. For a text query it is the TMDB search page to start scanning from. */
   page?: number;
 };
@@ -584,6 +592,9 @@ export const TMDB_ENTITY_KINDS: readonly TmdbEntityKind[] = ["person", "company"
 export type TmdbEntity = { id: number; name: string; image: string | null; detail: string | null };
 /** A streaming service TMDB lists for a region, for the Home folders builder's Discover filters. */
 export type TmdbRegionProvider = { id: number; name: string; logo: string | null };
+
+/** One rung of a country's film age ratings (#1310), lowest `order` first. */
+export type TmdbCertification = { certification: string; meaning: string; order: number };
 
 export class TmdbClient {
   private static readonly baseUrl = "https://api.themoviedb.org/3";
@@ -1030,6 +1041,22 @@ export class TmdbClient {
       .map(({ id, name, logo }) => ({ id, name, logo }));
   }
 
+  /**
+   * A country's film age ratings (#1310), in TMDB's order (least restrictive
+   * first), or none when TMDB has no system for it. Throws on a TMDB error.
+   */
+  async getMovieCertifications(region: string): Promise<TmdbCertification[]> {
+    type Entry = { certification?: string; meaning?: string; order?: number };
+    const response = await this.request<{ certifications?: Record<string, Entry[]> }>("/certification/movie/list");
+    return (response.certifications?.[region.toUpperCase()] ?? [])
+      .flatMap((c) => {
+        const certification = c.certification?.trim();
+        if (!certification) return [];
+        return [{ certification, meaning: c.meaning?.trim() ?? "", order: typeof c.order === "number" ? c.order : 0 }];
+      })
+      .sort((a, b) => a.order - b.order);
+  }
+
   async collectionSourcePage(source: TmdbCollectionSourceQuery): Promise<MetadataPayload[]> {
     const mediaType: TmdbMediaType = source.mediaType === "TV" ? "tv" : "movie";
     const type = mediaType === "movie" ? MetadataType.movie : MetadataType.series;
@@ -1138,6 +1165,10 @@ export class TmdbClient {
         sort_by: discoverSort(mediaType, input.sort ?? "relevance"),
         page: String(page),
       };
+      if (mediaType === "movie" && input.certification && input.certificationCountry) {
+        params.certification_country = input.certificationCountry;
+        params["certification.lte"] = input.certification;
+      }
       // A rating filter or sort over titles three people have voted on is noise.
       if (input.ratingMin != null || input.sort === "rating") params["vote_count.gte"] = String(RATING_MIN_VOTES);
       // Newest first should mean released, not announced for 2031.

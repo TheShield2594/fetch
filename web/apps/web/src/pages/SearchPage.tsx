@@ -3,7 +3,7 @@ import { DotSpinner } from "../components/DotSpinner";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronUp, Clock, Search, SlidersHorizontal, X } from "lucide-react";
-import { api, type CatalogList, type ListItem, type SearchResult, type TrendingMeta } from "../api";
+import { api, type CatalogList, type Certification, type ListItem, type SearchResult, type TrendingMeta } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { type ShowToast, useToast } from "../hooks/useToast";
 import { useAddToList } from "../components/AddToListControl";
@@ -178,6 +178,29 @@ export function SearchPage() {
   const requestIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
+  // (#1310) TMDB has age ratings only on /discover/movie: films, nothing typed.
+  const certificationApplies = filters.filter === "movie" && query === "";
+  const certificationHint =
+    filters.filter !== "movie"
+      ? "Age ratings filter films only"
+      : query !== ""
+        ? browseOnlyHint("age rating")
+        : undefined;
+  // The account's region's ratings, asked for the first time the panel opens.
+  // None (no system for the region, or TMDB didn't answer) hides the filter.
+  const [certifications, setCertifications] = useState<Certification[] | null>(null);
+  useEffect(() => {
+    if (!filtersOpen || certifications !== null) return;
+    const controller = new AbortController();
+    api
+      .getCertifications(controller.signal)
+      .then((res) => setCertifications(res.certifications))
+      .catch(() => {
+        if (!controller.signal.aborted) setCertifications([]);
+      });
+    return () => controller.abort();
+  }, [filtersOpen, certifications]);
+
   // What a first page is a page *of*. With something typed the sort is applied
   // here over what has loaded; with nothing typed it is part of the TMDB query.
   const runKey = JSON.stringify({
@@ -190,6 +213,7 @@ export function SearchPage() {
     provider: query ? null : filters.provider,
     language: filters.language,
     length: query ? null : filters.length,
+    certification: certificationApplies ? filters.certification : null,
     sort: query ? null : filters.sort,
   });
   // What the loaded results answer — compared against `runKey` to know when
@@ -335,6 +359,8 @@ export function SearchPage() {
                   // Runtime too is a /discover filter only.
                   runtimeMin: query ? undefined : length?.min,
                   runtimeMax: query ? undefined : length?.max,
+                  // And an age rating is one for films only.
+                  certification: certificationApplies ? filters.certification : undefined,
                   sort: query ? undefined : filters.sort,
                   page,
                 },
@@ -711,6 +737,24 @@ export function SearchPage() {
               disabled={query !== ""}
               hint={query !== "" ? browseOnlyHint("length") : undefined}
             />
+
+            {certifications !== null && certifications.length > 0 && (
+              <FilterSelect
+                label="Age rating"
+                value={filters.certification}
+                onChange={(v) => setFilters({ certification: v })}
+                options={[
+                  { value: "", label: "Any" },
+                  ...certifications.map((c) => ({
+                    value: c.certification,
+                    label: `Up to ${c.certification}`,
+                    ...(c.meaning ? { title: c.meaning } : {}),
+                  })),
+                ]}
+                disabled={!certificationApplies}
+                hint={certificationHint}
+              />
+            )}
           </div>
         )}
       </form>
@@ -1048,7 +1092,8 @@ function FilterSelect({
   label: string;
   value: string;
   onChange: (v: string) => void;
-  options: { value: string; label: string }[];
+  /** `title` is a longer description, shown on hover. */
+  options: { value: string; label: string; title?: string }[];
   disabled?: boolean;
   /** One line under the select, e.g. why it is disabled. */
   hint?: string | undefined;
@@ -1068,7 +1113,7 @@ function FilterSelect({
         style={{ color: "var(--text-dim)" }}
       >
         {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>{opt.label}</option>
+          <option key={opt.value} value={opt.value} title={opt.title}>{opt.label}</option>
         ))}
       </SelectField>
       {hint && <p id={hintId} className="text-xs" style={{ color: "var(--text-mute)" }}>{hint}</p>}

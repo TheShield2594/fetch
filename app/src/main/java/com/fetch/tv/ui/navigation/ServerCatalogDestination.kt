@@ -14,7 +14,7 @@ internal fun ServerCatalogDestination(
     navController: NavHostController,
     backStackEntry: NavBackStackEntry
 ) {
-    val homeBackStackEntry = remember {
+    val homeBackStackEntry = remember(backStackEntry) {
         runCatching { navController.getBackStackEntry(Screen.Home.route) }.getOrNull()
     }
     val homeViewModel: HomeViewModel = hiltViewModel(homeBackStackEntry ?: backStackEntry)

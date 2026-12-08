@@ -15,9 +15,9 @@ import {
   Download,
   Film,
   FolderOpen,
+  GitMerge,
   GripVertical,
   Link2,
-  Merge,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -1694,7 +1694,7 @@ function ListView({
                       className={menuItemClass}
                       style={{ color: "var(--text-dim)" }}
                     >
-                      <Merge className="h-3.5 w-3.5" />
+                      <GitMerge className="h-3.5 w-3.5" />
                       Merge into…
                     </button>
                   )}

@@ -472,7 +472,9 @@ Trakt.
 | `GET` | `/tags` | All tags with counts. |
 | `GET` | `/tags?type=&imdbId=` | Tags on one item. Both params or neither. |
 | `POST` | `/tags` | `{ name }`, max 50 chars. Returns the existing tag if the name is taken. |
+| `PATCH` | `/tags/:tagId` | `{ name }`: renames the tag. Trimmed, 1–50 chars. `404` if the tag isn't the profile's; `409` if another of the profile's tags already has the name. Returns `{ tag }`. |
 | `DELETE` | `/tags/:tagId` | Deleting a tag that doesn't exist is a no-op, not a `404`. |
+| `GET` | `/tags/:tagId/items` | `{ items: [{ type, imdbId }] }`: every title carrying the tag, episodes included. `404` if the tag isn't the profile's. |
 | `POST` | `/tags/assign` | `{ tagName, type, imdbId }`. Creates the tag if needed; idempotent. |
 | `DELETE` | `/tags/assign` | `{ tagId, type, imdbId }`. |
 

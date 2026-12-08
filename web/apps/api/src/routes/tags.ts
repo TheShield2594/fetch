@@ -1,6 +1,7 @@
 import { ItemType } from "@prisma/client";
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
+import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { resolveProfile } from "../lib/profile.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 
@@ -61,6 +62,57 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
     }
     await prisma.tag.deleteMany({ where: { id: tagId, profileId } });
     return reply.code(204).send();
+  });
+
+  // Rename a tag (#1117). Rename only: a name another of the profile's tags
+  // already has is a 409 rather than a merge, so the manager can say so.
+  app.patch<{ Params: { tagId: string }; Body: unknown }>("/tags/:tagId", async (request, reply) => {
+    const profileId = request.profileId!;
+    const { tagId } = request.params;
+    if (!UUID_V4_PATTERN.test(tagId)) {
+      return reply.code(400).send({ error: "tagId must be a valid UUID" });
+    }
+    const body = request.body as { name?: unknown } | null;
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    if (!name) return reply.code(400).send({ error: "name is required" });
+    if (name.length > 50) return reply.code(400).send({ error: "name must be 50 characters or fewer" });
+
+    const tag = await prisma.tag.findFirst({ where: { id: tagId, profileId } });
+    if (!tag) return reply.code(404).send({ error: "Tag not found" });
+    if (tag.name === name) return { tag: toTagPayload(tag) };
+
+    const clash = await prisma.tag.findFirst({ where: { profileId, name, NOT: { id: tagId } } });
+    if (clash) return reply.code(409).send({ error: "A tag with that name already exists" });
+
+    try {
+      const updated = await prisma.tag.update({ where: { id: tag.id }, data: { name } });
+      return { tag: toTagPayload(updated) };
+    } catch (error) {
+      // Another request took the name between the check and the write.
+      if (isUniqueConstraintError(error)) {
+        return reply.code(409).send({ error: "A tag with that name already exists" });
+      }
+      throw error;
+    }
+  });
+
+  // The titles carrying one of the profile's tags (#1117), for the Shelf's
+  // `?tag=` filter. Episodes are included; the caller decides what to show.
+  app.get<{ Params: { tagId: string } }>("/tags/:tagId/items", async (request, reply) => {
+    const profileId = request.profileId!;
+    const { tagId } = request.params;
+    if (!UUID_V4_PATTERN.test(tagId)) {
+      return reply.code(400).send({ error: "tagId must be a valid UUID" });
+    }
+    const tag = await prisma.tag.findFirst({ where: { id: tagId, profileId }, select: { id: true } });
+    if (!tag) return reply.code(404).send({ error: "Tag not found" });
+
+    const items = await prisma.itemTag.findMany({
+      where: { tagId: tag.id },
+      select: { type: true, imdbId: true },
+      orderBy: [{ type: "asc" }, { imdbId: "asc" }],
+    });
+    return { items };
   });
 
   // Assign a tag to an item, creating the tag by name if needed.

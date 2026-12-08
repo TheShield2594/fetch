@@ -320,10 +320,16 @@ export type SeasonSummary = {
 };
 
 export type WatchProviders = {
+  /** TMDB's watch page for the title in this region (its data comes from JustWatch). */
   link: string | null;
   flatrate: WatchProvider[];
   free: WatchProvider[];
   ads: WatchProvider[];
+  /** Optional: an API older than these fields leaves them out. */
+  rent?: WatchProvider[] | undefined;
+  buy?: WatchProvider[] | undefined;
+  /** The ISO 3166-1 region the providers are for. */
+  region?: string | null | undefined;
 };
 
 /** Everything the detail panel opens with, as `/meta/:type/:imdbId/bundle` returns it. */

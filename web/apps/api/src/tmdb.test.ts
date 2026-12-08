@@ -569,3 +569,54 @@ describe("TmdbClient.findByImdbId with ids other than IMDb's", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("TmdbClient.getWatchProviders (#1114)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const entry = (id: number, name: string) => ({ provider_id: id, provider_name: name, logo_path: `/${id}.png` });
+
+  it("maps every tier, the link and the region asked for", async () => {
+    const fetchMock = vi.fn(async () =>
+      json({
+        results: {
+          GB: {
+            link: "https://www.themoviedb.org/movie/1/watch?locale=GB",
+            flatrate: [entry(8, "Netflix")],
+            free: [entry(9, "BBC iPlayer")],
+            ads: [entry(10, "Pluto TV")],
+            rent: [entry(2, "Apple TV")],
+            buy: [entry(3, "Google Play Movies")],
+          },
+          US: { flatrate: [entry(15, "Hulu")] },
+        },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const providers = await TmdbClient.fromKey("key").getWatchProviders(MetadataType.movie, 1, "GB");
+
+    expect(providers.region).toBe("GB");
+    expect(providers.link).toBe("https://www.themoviedb.org/movie/1/watch?locale=GB");
+    expect(providers.flatrate.map((p) => p.name)).toEqual(["Netflix"]);
+    expect(providers.free.map((p) => p.name)).toEqual(["BBC iPlayer"]);
+    expect(providers.ads.map((p) => p.name)).toEqual(["Pluto TV"]);
+    expect(providers.rent.map((p) => p.name)).toEqual(["Apple TV"]);
+    expect(providers.buy.map((p) => p.name)).toEqual(["Google Play Movies"]);
+  });
+
+  it("answers empty tiers, still naming the region, when TMDB has nothing for it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ results: {} })));
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const providers = await TmdbClient.fromKey("key").getWatchProviders(MetadataType.series, 1, "DE");
+
+    expect(providers).toEqual({ link: null, flatrate: [], free: [], ads: [], rent: [], buy: [], region: "DE" });
+  });
+});

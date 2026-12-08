@@ -10,9 +10,10 @@ import { getRegionSetting } from "./settings.js";
 import type { IntegrationOwner } from "./owner-keys.js";
 import { castCache, detailRefetchCooldownCache, episodesCache, seasonsCache, watchProvidersCache } from "./cache.js";
 import { coalesce } from "./coalesce.js";
-import type { Credits, EpisodeInfo, SeasonInfo, WatchProviders } from "../tmdb.js";
+import { emptyWatchProviders, type Credits, type EpisodeInfo, type SeasonInfo, type WatchProviders } from "../tmdb.js";
 
-const EMPTY_PROVIDERS: WatchProviders = { link: null, flatrate: [], free: [], ads: [] };
+/** For an answer given before the region is known (a bad type, a failure). */
+const EMPTY_PROVIDERS: WatchProviders = emptyWatchProviders(null);
 
 /**
  * Maps an IMDb ID to the TMDB ID everything else is keyed on, backfilling the
@@ -138,11 +139,13 @@ export async function loadProviders(
   const region = await getRegionSetting(owner);
   return loadCached(
     watchProvidersCache,
-    `providers:${type}:${imdbId}:${region}`,
+    // `v2`: entries cached before rent, buy and the region were part of the
+    // answer would otherwise be served without them until they expired.
+    `providers:v2:${type}:${imdbId}:${region}`,
     type,
     imdbId,
     async (tmdbId) => (await getTmdb()).getWatchProviders(type, tmdbId, region),
-    EMPTY_PROVIDERS,
+    emptyWatchProviders(region),
     log
   );
 }

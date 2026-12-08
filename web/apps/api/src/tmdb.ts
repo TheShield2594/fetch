@@ -120,6 +120,8 @@ type TmdbWatchProvidersResponse = {
       flatrate?: TmdbWatchProviderEntry[];
       free?: TmdbWatchProviderEntry[];
       ads?: TmdbWatchProviderEntry[];
+      rent?: TmdbWatchProviderEntry[];
+      buy?: TmdbWatchProviderEntry[];
     }
   >;
 };
@@ -192,7 +194,21 @@ export type WatchProviders = {
   flatrate: WatchProvider[];
   free: WatchProvider[];
   ads: WatchProvider[];
+  rent: WatchProvider[];
+  buy: WatchProvider[];
+  /** The ISO 3166-1 region these are for — the asking account's region setting; null when not known. */
+  region: string | null;
 };
+
+export const emptyWatchProviders = (region: string | null): WatchProviders => ({
+  link: null,
+  flatrate: [],
+  free: [],
+  ads: [],
+  rent: [],
+  buy: [],
+  region,
+});
 
 export type ShowDetails = {
   /** `still` is the full image URL, resolved here like every other image this client returns. */
@@ -1177,7 +1193,7 @@ export class TmdbClient {
 
   async getWatchProviders(type: MetadataType, tmdbId: number, region: string = "US"): Promise<WatchProviders> {
     const mediaType = this.toMediaType(type);
-    const empty: WatchProviders = { link: null, flatrate: [], free: [], ads: [] };
+    const empty = emptyWatchProviders(region);
     try {
       const data = await this.request<TmdbWatchProvidersResponse>(`/${mediaType}/${tmdbId}/watch/providers`);
       const forRegion = data.results?.[region];
@@ -1194,6 +1210,9 @@ export class TmdbClient {
         flatrate: (forRegion.flatrate ?? []).map(toProvider),
         free: (forRegion.free ?? []).map(toProvider),
         ads: (forRegion.ads ?? []).map(toProvider),
+        rent: (forRegion.rent ?? []).map(toProvider),
+        buy: (forRegion.buy ?? []).map(toProvider),
+        region,
       };
     } catch {
       return empty;

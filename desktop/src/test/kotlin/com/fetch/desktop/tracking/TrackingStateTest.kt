@@ -89,4 +89,20 @@ class TrackingStateTest {
         assertEquals(first, tracking.refreshTrakt(testTokens))
         assertEquals(1, fake.sent.size)
     }
+
+    @Test
+    fun `a rejected refresh for a disconnected account keeps the one connected since`() = runBlocking {
+        val signedOut = mutableListOf<TrackingService>()
+        val other = TrackingAccount(TrackingTokens("access-b", "refresh-b", 2_000_000_000L), "someone else")
+        lateinit var tracking: TrackingState
+        // While the first account's refresh is out, it is disconnected and another one connected.
+        tracking = tracking(routes {
+            tracking.signOut(TrackingService.TRAKT)
+            tracking.setAccount(TrackingService.TRAKT, other)
+            400 to """{"error":"invalid_grant"}"""
+        }, signedOut)
+        assertNull(tracking.withTrakt { userName(it) })
+        assertEquals(other, tracking.account(TrackingService.TRAKT))
+        assertEquals(listOf(TrackingService.TRAKT), signedOut)
+    }
 }

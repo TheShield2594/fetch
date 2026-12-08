@@ -99,15 +99,26 @@ object WatchHistory {
      * Watching: a caught-up show whose next episode is now listed comes back as Next Up (with
      * its air date, so it shows as upcoming until then), and a Next Up's date is kept current.
      * A show part-way through an episode is left alone.
+     *
+     * With [fromFurthest] (Settings › Next Up from furthest episode) the next episode follows the
+     * furthest one watched; without it, it follows the caught-up seed's last episode
+     * ([CaughtUpShow.lastVideoId], the most recent one watched, for rewatches), and a Next Up
+     * keeps its episode until that is watched. Either falls back to the furthest one watched
+     * when its episode isn't listed.
      */
-    fun refreshShow(file: ProgressFile, target: PlaybackTarget, now: Long): ProgressFile {
+    fun refreshShow(file: ProgressFile, target: PlaybackTarget, now: Long, fromFurthest: Boolean = true): ProgressFile {
         val existing = file.entries.firstOrNull { it.contentId == target.contentId }
         if (existing != null && !existing.upNext) return file
         val caught = file.caughtUp.firstOrNull { it.contentId == target.contentId }
         if (existing == null && caught == null) return file
         val watched = file.watched.toSet()
-        val base = furthestWatched(target.episodes, watched) ?: return file
-        val next = nextEpisode(target.episodes, base, watched) ?: return file
+        // Without "from furthest": the Next Up's own episode, or the seed's last one, when listed.
+        val anchor = if (fromFurthest) null else target.episodes.firstOrNull { it.id == (existing?.videoId ?: caught?.lastVideoId) }
+        val next = when {
+            anchor == null -> furthestWatched(target.episodes, watched)?.let { nextEpisode(target.episodes, it, watched) }
+            existing != null && anchor.id !in watched -> anchor
+            else -> nextEpisode(target.episodes, anchor, watched)
+        } ?: return file
         val fresh = upNextEntry(target, next, existing?.lastWatched ?: caught?.at ?: now)
             .copy(hidden = existing?.hidden ?: false, source = existing?.source)
         if (existing == fresh) return file

@@ -88,4 +88,32 @@ class AiringRulesTest {
         assertEquals("tt1", file.caughtUp.single().contentId)
         assertNull(file.entries.firstOrNull { it.contentId == "tt1" })
     }
+
+    @Test
+    fun `without from furthest a caught-up seed continues from its last episode`() {
+        val episodes = listOf(ep(1, 1), ep(1, 2), ep(1, 3), ep(2, 1), ep(2, 2))
+        // Watched up to S2E1, then rewatched S1E2 (the most recent, so the seed's last episode).
+        val seed = CaughtUpShow("tt1", "series", "Show", lastVideoId = "tt1:1:2", at = 7)
+        val file = ProgressFile(watched = listOf("tt1:1:1", "tt1:1:2", "tt1:2:1"), caughtUp = listOf(seed))
+
+        assertEquals("tt1:1:3", WatchHistory.refreshShow(file, show(episodes), now = 9, fromFurthest = false).entries.single().videoId)
+        assertEquals("tt1:2:2", WatchHistory.refreshShow(file, show(episodes), now = 9, fromFurthest = true).entries.single().videoId)
+        // A seed whose episode isn't listed falls back to the furthest one watched.
+        val unlisted = file.copy(caughtUp = listOf(seed.copy(lastVideoId = "tt1:9:9")))
+        assertEquals("tt1:2:2", WatchHistory.refreshShow(unlisted, show(episodes), now = 9, fromFurthest = false).entries.single().videoId)
+    }
+
+    @Test
+    fun `without from furthest a Next Up keeps its episode until it is watched`() {
+        val episodes = listOf(ep(1, 1), ep(1, 2), ep(1, 3), ep(2, 1), ep(2, 2, "2026-12-01"))
+        val nextUp = ProgressEntry(
+            contentId = "tt1", contentType = "series", name = "Show", videoId = "tt1:1:3",
+            season = 1, episode = 3, positionMs = 0, durationMs = 0, upNext = true, lastWatched = 7
+        )
+        val file = ProgressFile(entries = listOf(nextUp), watched = listOf("tt1:1:1", "tt1:1:2", "tt1:2:1"))
+        assertEquals("tt1:1:3", WatchHistory.refreshShow(file, show(episodes), now = 9, fromFurthest = false).entries.single().videoId)
+
+        val watchedIt = file.copy(watched = file.watched + "tt1:1:3")
+        assertEquals("tt1:2:2", WatchHistory.refreshShow(watchedIt, show(episodes), now = 9, fromFurthest = false).entries.single().videoId)
+    }
 }

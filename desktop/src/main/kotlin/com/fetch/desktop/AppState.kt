@@ -893,6 +893,7 @@ class AppState(
      * resume points that are gone there or now watched leave.
      */
     private fun applyTrackingSnapshot(snapshot: TrackingSnapshot) {
+        dropProgressOfFormerSource()
         val source = watchProgressSource
         val playback = com.fetch.desktop.tracking.playbackForSource(snapshot.playback, source, com.fetch.desktop.ui.availableProgressSources(this))
             .groupBy { it.contentId }.map { (_, entries) -> entries.maxBy { it.lastWatched } }
@@ -922,13 +923,29 @@ class AppState(
     val watchProgressSource: com.fetch.desktop.tracking.WatchProgressSourceOption
         get() = com.fetch.desktop.tracking.effectiveProgressSource(settings.tracking.progress, com.fetch.desktop.ui.availableProgressSources(this))
 
+    /** The effective watch progress source Continue Watching was last filled by; null before the first. */
+    @Volatile private var appliedProgressSource: com.fetch.desktop.tracking.WatchProgressSourceOption? = null
+
+    /**
+     * The effective source can change without a sign-out here or a change in Settings (the chosen
+     * service connected again, or its pairing gone): before taking in a sync, the former source's
+     * resume points leave as [dropUnusedRemoteProgress] would have dropped them then.
+     */
+    private fun dropProgressOfFormerSource() {
+        val current = watchProgressSource
+        val last = appliedProgressSource
+        if (last != null && last != current) dropUnusedRemoteProgress() else appliedProgressSource = current
+    }
+
     /**
      * After a sign-out or a change of watch progress source: resume points from services that
      * no longer fill Continue Watching leave it (entries from here always stay).
      */
     private fun dropUnusedRemoteProgress() {
         val available = com.fetch.desktop.ui.availableProgressSources(this)
-        val keep = watchProgressSource.takeIf { it in available }?.name?.lowercase()
+        val source = com.fetch.desktop.tracking.effectiveProgressSource(settings.tracking.progress, available)
+        appliedProgressSource = source
+        val keep = source.takeIf { it in available }?.name?.lowercase()
         val dropped = WatchHistory.dropRemoteSources(progress, keep)
         if (dropped != progress) saveImportedProgress(dropped)
     }
@@ -962,6 +979,7 @@ class AppState(
      */
     private fun applyWebsiteTracking() {
         if (websiteTracking.snapshot == null) return
+        dropProgressOfFormerSource()
         val projection = websiteTracking.progress
         val playback = com.fetch.desktop.tracking.playbackForSource(
             com.fetch.desktop.website.FetchWebsiteProgress.entries(projection),
@@ -1662,8 +1680,10 @@ class AppState(
             .distinctBy { it.first }
             .filter { (id, _, _) -> !ServerItemRef.isServerId(id) && (id in force || now - (airingChecked[id] ?: 0L) >= AIRING_RECHECK_MS) }
         for ((id, type, name) in shows) {
-            airingChecked[id] = now
+            // A lookup that fails (or finds nothing, as before the addons have loaded) isn't
+            // counted as a check, so the next refresh (the one after loading the addons) retries.
             val meta = runCatching { withContext(Dispatchers.IO) { client.meta(activeAddons, type, id) } }.getOrNull() ?: continue
+            airingChecked[id] = now
             if (meta.videos.isEmpty()) continue
             val known = progress.entries.firstOrNull { it.contentId == id }
             val caught = progress.caughtUp.firstOrNull { it.contentId == id }
@@ -1677,7 +1697,7 @@ class AppState(
                 video = null,
                 episodes = meta.videos
             )
-            saveProgress(WatchHistory.refreshShow(progress, target, System.currentTimeMillis()))
+            saveProgress(WatchHistory.refreshShow(progress, target, System.currentTimeMillis(), fromFurthest = settings.nextUpFromFurthest))
         }
     }
 

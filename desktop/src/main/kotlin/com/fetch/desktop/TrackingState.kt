@@ -170,9 +170,13 @@ class TrackingState(
         onSignedOut(service)
     }
 
-    /** The service refused the sign-in for good: forget the account (once) and say so. */
-    private fun signedOutBy(service: TrackingService) {
-        if (account(service) == null) return
+    /**
+     * The service refused the sign-in made with [failed] for good: forget that account (once) and
+     * say so. An account connected since (the user disconnected it and signed in again while the
+     * request was out) is kept.
+     */
+    private fun signedOutBy(service: TrackingService, failed: TrackingTokens) {
+        if (account(service)?.tokens != failed) return
         setAccount(service, null)
         onMessage("${service.label} signed you out. Connect it again in Settings › Tracking.")
         onSignedOut(service)
@@ -183,7 +187,7 @@ class TrackingState(
         TrackingService.SIMKL -> simkl.userName(tokens)
     }
 
-    private fun setAccount(service: TrackingService, account: TrackingAccount?) {
+    internal fun setAccount(service: TrackingService, account: TrackingAccount?) {
         accounts = when (service) {
             TrackingService.TRAKT -> accounts.copy(trakt = account)
             TrackingService.SIMKL -> accounts.copy(simkl = account)
@@ -209,7 +213,7 @@ class TrackingState(
                 if (tokens.expiresSoon(marginSec = 0)) throw e else tokens
             }
             if (refreshed == null) {
-                signedOutBy(service)
+                signedOutBy(service, tokens)
                 return null
             }
             tokens = refreshed
@@ -218,12 +222,12 @@ class TrackingState(
             block(tokens)
         } catch (e: TrackingAuthException) {
             if (service != TrackingService.TRAKT || tokens.refreshToken == null) {
-                signedOutBy(service)
+                signedOutBy(service, tokens)
                 return null
             }
             val refreshed = refreshTrakt(tokens)
             if (refreshed == null) {
-                signedOutBy(service)
+                signedOutBy(service, tokens)
                 return null
             }
             block(refreshed)

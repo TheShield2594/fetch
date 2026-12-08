@@ -30,7 +30,8 @@ export function SharedRailLists({
   const { t } = useTranslation();
   const [lists, setLists] = useCachedState<CatalogList[]>("lists:shared", []);
   // A list mutation invalidates the key; the cached rows above keep showing,
-  // so ask again rather than wait for the rail to remount.
+  // so ask again rather than wait for the rail to remount. That includes an
+  // invalidation while the key is empty because a refetch is still running.
   const [reload, setReload] = useState(0);
   useEffect(
     () =>
@@ -46,7 +47,11 @@ export function SharedRailLists({
     // The call itself rather than `listMembersApi`, so the rail, which is in
     // the cold start, carries one line of it rather than the whole module.
     void request<{ lists: CatalogList[] }>("/lists/shared?fields=summary", { signal: controller.signal })
-      .then((res) => setLists(res.lists))
+      // A later invalidation aborts this request; an answer already on its way
+      // may hold the count from before it, so it is dropped.
+      .then((res) => {
+        if (!controller.signal.aborted) setLists(res.lists);
+      })
       .catch(() => {});
     return () => controller.abort();
   }, [setLists, reload]);

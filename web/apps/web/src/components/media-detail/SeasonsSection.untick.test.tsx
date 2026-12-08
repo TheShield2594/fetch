@@ -12,6 +12,7 @@ import { SeasonsSection } from "./SeasonsSection";
 
 const getWatchedEpisodes = vi.fn();
 const unmarkEpisodeWatched = vi.fn();
+const unmarkSeasonWatched = vi.fn();
 const logWatch = vi.fn();
 
 vi.mock("../../api", async (importOriginal) => {
@@ -21,6 +22,7 @@ vi.mock("../../api", async (importOriginal) => {
     api: {
       getWatchedEpisodes: (...args: unknown[]) => getWatchedEpisodes(...args),
       unmarkEpisodeWatched: (...args: unknown[]) => unmarkEpisodeWatched(...args),
+      unmarkSeasonWatched: (...args: unknown[]) => unmarkSeasonWatched(...args),
       logWatch: (...args: unknown[]) => logWatch(...args),
       getTitleRatings: async () => ({ ratings: [] }),
       getSeasonEpisodes: async () => ({
@@ -49,6 +51,7 @@ function undoFrom(onToast: ReturnType<typeof vi.fn>): () => void {
 beforeEach(() => {
   getWatchedEpisodes.mockReset();
   unmarkEpisodeWatched.mockReset();
+  unmarkSeasonWatched.mockReset();
   logWatch.mockReset().mockResolvedValue({ watchEvent: { id: "new" } });
 });
 
@@ -240,5 +243,108 @@ describe("unticking an episode", () => {
 
     expect(onError).toHaveBeenCalledWith("Could not restore Good News About Hell");
     expect(toggle("Good News About Hell")).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("unmarking a season (#1309)", () => {
+  const seasonHeader = () => screen.getByRole("button", { name: /^(Expand|Collapse) Season 1,/ });
+
+  it("asks first when it removes more than one play, unticks the season, and Undo restores the same plays", async () => {
+    const user = userEvent.setup();
+    getWatchedEpisodes.mockResolvedValue({
+      episodes: [
+        { season: 1, episode: 1, plays: 2 },
+        { season: 1, episode: 2, plays: 1 },
+      ],
+    });
+    unmarkSeasonWatched.mockResolvedValue({
+      removed: [
+        { episode: 1, watchedAt: "2022-02-18T21:00:00.000Z", dateUnknown: false, plays: 1, note: "Unsettling." },
+        { episode: 1, watchedAt: "2024-01-05T20:00:00.000Z", dateUnknown: true, plays: 1, note: null },
+        { episode: 2, watchedAt: "2022-02-19T21:00:00.000Z", dateUnknown: false, plays: 1, note: null },
+      ],
+    });
+    const onToast = vi.fn();
+    const onWatched = vi.fn();
+    render(<SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} onToast={onToast} onWatched={onWatched} />);
+
+    await waitFor(() => expect(toggle("Half Loop")).toHaveAttribute("aria-pressed", "true"));
+    await user.click(screen.getByRole("button", { name: "Unmark Season 1" }));
+
+    // Three plays: asked, not done.
+    const confirm = await screen.findByRole("alertdialog", { name: "Unmark Season 1?" });
+    expect(confirm).toHaveTextContent("Remove all 3 plays of Season 1?");
+    expect(unmarkSeasonWatched).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /Unmark season/ }));
+
+    await waitFor(() => expect(toggle("Good News About Hell")).toHaveAttribute("aria-pressed", "false"));
+    expect(toggle("Half Loop")).toHaveAttribute("aria-pressed", "false");
+    expect(unmarkSeasonWatched).toHaveBeenCalledWith("tt1", 1);
+    expect(seasonHeader()).toHaveAccessibleName(/0 of 2 episodes watched/);
+    expect(screen.queryByRole("button", { name: "Unmark Season 1" })).not.toBeInTheDocument();
+    expect(onWatched).toHaveBeenCalledTimes(1);
+    expect(onToast).toHaveBeenLastCalledWith("Unmarked 2 episodes", "info", expect.anything());
+
+    await act(async () => undoFrom(onToast)());
+
+    expect(logWatch).toHaveBeenCalledTimes(3);
+    expect(logWatch).toHaveBeenNthCalledWith(1, {
+      type: "episode",
+      imdbId: "tt1",
+      seriesImdbId: "tt1",
+      season: 1,
+      episode: 1,
+      watchedAt: "2022-02-18T21:00:00.000Z",
+      dateUnknown: false,
+      note: "Unsettling.",
+    });
+    expect(logWatch).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ episode: 1, watchedAt: "2024-01-05T20:00:00.000Z", dateUnknown: true, note: null })
+    );
+    expect(logWatch).toHaveBeenNthCalledWith(3, expect.objectContaining({ episode: 2, watchedAt: "2022-02-19T21:00:00.000Z" }));
+    await waitFor(() => expect(toggle("Good News About Hell")).toHaveAttribute("aria-pressed", "true"));
+    expect(toggle("Half Loop")).toHaveAttribute("aria-pressed", "true");
+    expect(onWatched).toHaveBeenCalledTimes(2);
+  });
+
+  it("unmarks a single play without asking", async () => {
+    const user = userEvent.setup();
+    getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 1, episode: 2, plays: 1 }] });
+    unmarkSeasonWatched.mockResolvedValue({
+      removed: [{ episode: 2, watchedAt: "2022-02-19T21:00:00.000Z", dateUnknown: false, plays: 1, note: null }],
+    });
+    const onToast = vi.fn();
+    render(<SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} onToast={onToast} />);
+
+    await waitFor(() => expect(toggle("Half Loop")).toHaveAttribute("aria-pressed", "true"));
+    await user.click(screen.getByRole("button", { name: "Unmark Season 1" }));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(toggle("Half Loop")).toHaveAttribute("aria-pressed", "false"));
+    expect(onToast).toHaveBeenLastCalledWith("Unmarked 1 episode", "info", expect.anything());
+  });
+
+  it("offers no Unmark on a season with nothing watched", async () => {
+    getWatchedEpisodes.mockResolvedValue({ episodes: [] });
+    render(<SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} />);
+
+    await waitFor(() => expect(toggle("Half Loop")).toHaveAttribute("aria-pressed", "false"));
+    expect(screen.getByRole("button", { name: "Mark watched" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Unmark Season 1" })).not.toBeInTheDocument();
+  });
+
+  it("says so and keeps the ticks when the unmark fails", async () => {
+    const user = userEvent.setup();
+    getWatchedEpisodes.mockResolvedValue({ episodes: [{ season: 1, episode: 2, plays: 1 }] });
+    unmarkSeasonWatched.mockRejectedValue(new Error("Server unavailable"));
+    const onError = vi.fn();
+    render(<SeasonsSection imdbId="tt1" seasons={SEASONS} loading={false} onError={onError} />);
+
+    await waitFor(() => expect(toggle("Half Loop")).toHaveAttribute("aria-pressed", "true"));
+    await user.click(screen.getByRole("button", { name: "Unmark Season 1" }));
+
+    await waitFor(() => expect(onError).toHaveBeenCalled());
+    expect(toggle("Half Loop")).toHaveAttribute("aria-pressed", "true");
   });
 });

@@ -168,6 +168,75 @@ describe("DELETE /series/:imdbId/season/:s/episode/:e/watch", () => {
   });
 });
 
+describe("DELETE /series/:imdbId/season/:s/watched (#1309)", () => {
+  /** Season 1 watched before the three season 2 episodes `seedThreeEpisodes` lays down. */
+  const seedTwoSeasons = async () => {
+    const seeded = await seedThreeEpisodes();
+    await prisma.watchEvent.create({
+      data: {
+        profileId,
+        type: "episode",
+        imdbId: SOPRANOS,
+        seriesImdbId: SOPRANOS,
+        season: 1,
+        episode: 13,
+        watchedAt: new Date("2026-04-01T20:00:00Z"),
+        note: "finale",
+      },
+    });
+    return seeded;
+  };
+
+  it("removes every play of the season and falls back to the season before", async () => {
+    await seedTwoSeasons();
+
+    const response = await seriesApp.inject({ method: "DELETE", url: `/series/${SOPRANOS}/season/2/watched` });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      removed: [
+        { episode: 5, watchedAt: "2026-05-01T20:00:00.000Z", dateUnknown: false, plays: 1, note: null },
+        { episode: 6, watchedAt: "2026-05-02T20:00:00.000Z", dateUnknown: false, plays: 1, note: null },
+        { episode: 7, watchedAt: "2026-05-03T20:00:00.000Z", dateUnknown: false, plays: 1, note: null },
+      ],
+    });
+    expect(await prisma.watchEvent.count({ where: { profileId, season: 2 } })).toBe(0);
+    expect(await prisma.watchEvent.count({ where: { profileId, season: 1 } })).toBe(1);
+    expect(await progress()).toMatchObject({ lastSeason: 1, lastEpisode: 13 });
+  });
+
+  it("leaves another profile's plays of the same season alone", async () => {
+    const { profile: ada } = await seedTwoSeasons();
+    const bob = await createProfile("Bob");
+    await prisma.watchEvent.create({
+      data: {
+        profileId: bob.id,
+        type: "episode",
+        imdbId: SOPRANOS,
+        seriesImdbId: SOPRANOS,
+        season: 2,
+        episode: 5,
+        watchedAt: new Date("2026-05-01T20:00:00Z"),
+      },
+    });
+
+    profileId = ada.id;
+    await seriesApp.inject({ method: "DELETE", url: `/series/${SOPRANOS}/season/2/watched` });
+
+    expect(await prisma.watchEvent.count({ where: { profileId: bob.id, season: 2 } })).toBe(1);
+  });
+
+  it("answers an empty list for a season with nothing watched, and changes nothing", async () => {
+    await seedThreeEpisodes();
+
+    const response = await seriesApp.inject({ method: "DELETE", url: `/series/${SOPRANOS}/season/4/watched` });
+
+    expect(response.json()).toEqual({ removed: [] });
+    expect(await prisma.watchEvent.count({ where: { profileId } })).toBe(3);
+    expect(await progress()).toMatchObject({ lastSeason: 2, lastEpisode: 7 });
+  });
+});
+
 describe("DELETE /watch/:eventId", () => {
   it("rewinds progress to the next-latest episode", async () => {
     const { events } = await seedThreeEpisodes();

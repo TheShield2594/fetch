@@ -10,6 +10,7 @@ import type {
   PlaybackProgress,
   EpisodeInfo,
   RemovedEpisodePlay,
+  RemovedSeasonPlay,
   ScrobbleSession,
   WatchEvent,
   WatchStats,
@@ -131,6 +132,17 @@ export const watchApi = {
   unmarkEpisodeWatched(imdbId: string, seasonNumber: number, episodeNumber: number) {
     return request<{ removed?: RemovedEpisodePlay[] | undefined } | undefined>(
       `/series/${encodeURIComponent(imdbId)}/season/${seasonNumber}/episode/${episodeNumber}/watch`,
+      { method: "DELETE" }
+    );
+  },
+  /**
+   * Deletes every play of every episode of a season (#1309), answering with
+   * what it deleted — each play naming its episode — so the caller can offer
+   * to put them back. `removed` is empty when nothing of the season was watched.
+   */
+  unmarkSeasonWatched(imdbId: string, seasonNumber: number) {
+    return request<{ removed: RemovedSeasonPlay[] }>(
+      `/series/${encodeURIComponent(imdbId)}/season/${seasonNumber}/watched`,
       { method: "DELETE" }
     );
   },

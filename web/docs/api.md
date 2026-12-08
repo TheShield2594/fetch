@@ -329,6 +329,7 @@ Discovery responses are cached in memory and returned as Stremio meta previews
 | `POST` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | Optional body `{ watchedAt?, dateUnknown? }`; now when omitted |
 | `DELETE` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | |
 | `POST` | `/series/:imdbId/season/:seasonNumber/watch-all` | Body `{ episodeNumbers, watchedAt?, dateUnknown?, watchedAtByEpisode? }`; `watchedAtByEpisode` maps an episode number to its own time. Episodes already watched are skipped. Answers `{ marked, total, markedEpisodes }`, `markedEpisodes` being the episode numbers this call added, so an Undo can remove exactly those. |
+| `DELETE` | `/series/:imdbId/season/:seasonNumber/watched` | Unmarks a whole season: removes every play of its episodes for the profile, and moves series progress back to the latest episode play left (or clears it). `seasonNumber` must be a positive integer, else `400`. Answers `{ removed: [{ episode, watchedAt, dateUnknown, plays, note }] }`, every play it deleted, so an Undo can log them again; `removed` is empty when nothing of the season was watched. |
 | `GET` | `/show/:imdbId/dropped` | |
 | `POST` | `/show/:imdbId/drop` | Hide a show from Continue Watching without deleting its history. |
 | `DELETE` | `/show/:imdbId/drop` | Un-drop. |

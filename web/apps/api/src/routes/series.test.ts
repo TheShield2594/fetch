@@ -473,6 +473,89 @@ describe("unticking an episode", () => {
   });
 });
 
+describe("unmarking a season (#1309)", () => {
+  beforeEach(() => {
+    resetMocks();
+    prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => unknown) => run(prismaMock));
+  });
+
+  it("deletes every play of the season for this profile and answers with each, by episode", async () => {
+    prismaMock.watchEvent.findMany.mockResolvedValue([
+      { id: "a", episode: 1, watchedAt: new Date("2020-05-01T20:00:00.000Z"), dateUnknown: false, plays: 1, note: "pilot", traktHistoryId: 7n },
+      { id: "b", episode: 1, watchedAt: new Date("2023-01-01T20:00:00.000Z"), dateUnknown: false, plays: 1, note: null, traktHistoryId: null },
+      { id: "c", episode: 2, watchedAt: new Date("2020-05-02T20:00:00.000Z"), dateUnknown: true, plays: 2, note: null, traktHistoryId: null },
+    ]);
+    // Season 1 is what is left watched.
+    prismaMock.watchEvent.findFirst.mockResolvedValue({
+      season: 1,
+      episode: 9,
+      watchedAt: new Date("2019-12-01T20:00:00.000Z"),
+    });
+
+    const app = await buildApp();
+    const response = await app.inject({ method: "DELETE", url: "/series/tt-office/season/2/watched" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      removed: [
+        { episode: 1, watchedAt: "2020-05-01T20:00:00.000Z", dateUnknown: false, plays: 1, note: "pilot" },
+        { episode: 1, watchedAt: "2023-01-01T20:00:00.000Z", dateUnknown: false, plays: 1, note: null },
+        { episode: 2, watchedAt: "2020-05-02T20:00:00.000Z", dateUnknown: true, plays: 2, note: null },
+      ],
+    });
+    // Only this profile's plays of this show's season 2.
+    expect(prismaMock.watchEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { profileId: PROFILE_ID, type: "episode", seriesImdbId: "tt-office", season: 2, episode: { not: null } },
+      })
+    );
+    expect(prismaMock.watchEvent.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["a", "b", "c"] } } });
+    // Progress falls back to the latest play left.
+    expect(prismaMock.seriesProgress.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { profileId_seriesImdbId: { profileId: PROFILE_ID, seriesImdbId: "tt-office" } },
+        update: expect.objectContaining({ lastSeason: 1, lastEpisode: 9 }),
+      })
+    );
+    expect(prismaMock.seriesProgress.deleteMany).not.toHaveBeenCalled();
+    expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [7n, null, null], expect.anything());
+  });
+
+  it("clears progress when nothing of the show is left watched", async () => {
+    prismaMock.watchEvent.findMany.mockResolvedValue([
+      { id: "a", episode: 1, watchedAt: new Date("2020-05-01T20:00:00.000Z"), dateUnknown: false, plays: 1, note: null, traktHistoryId: null },
+    ]);
+    prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+
+    const app = await buildApp();
+    const response = await app.inject({ method: "DELETE", url: "/series/tt-office/season/1/watched" });
+
+    expect(response.statusCode).toBe(200);
+    expect(prismaMock.seriesProgress.deleteMany).toHaveBeenCalledWith({
+      where: { profileId: PROFILE_ID, seriesImdbId: "tt-office" },
+    });
+  });
+
+  it("answers an empty list when nothing of the season was watched", async () => {
+    prismaMock.watchEvent.findMany.mockResolvedValue([]);
+    prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+
+    const app = await buildApp();
+    const response = await app.inject({ method: "DELETE", url: "/series/tt-office/season/3/watched" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ removed: [] });
+  });
+
+  it.each(["0", "-1", "1.5", "x"])("refuses season %s", async (season) => {
+    const app = await buildApp();
+    const response = await app.inject({ method: "DELETE", url: `/series/tt-office/season/${season}/watched` });
+
+    expect(response.statusCode).toBe(400);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+});
+
 describe("GET /series/progress — next up from the furthest episode", () => {
   beforeEach(() => {
     resetMocks();

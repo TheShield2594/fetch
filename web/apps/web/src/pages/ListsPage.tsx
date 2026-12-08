@@ -17,6 +17,7 @@ import {
   FolderOpen,
   GripVertical,
   Link2,
+  Merge,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -745,6 +746,12 @@ function ListView({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
+  // Merge into… (#1265): the picker is open, the linked list waiting on a
+  // confirm, and a merge under way.
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeConfirm, setMergeConfirm] = useState<CatalogList | null>(null);
+  const [merging, setMerging] = useState(false);
+  const mergePanelRef = useRef<HTMLDivElement>(null);
   // A sort picked in this browser before the list kept its own (see
   // LEGACY_SORT_PREFIX), while the list is still in the default order.
   const [legacySort] = useState(() =>
@@ -1310,6 +1317,81 @@ function ListView({
     }
   };
 
+  // ─── Merge into… (#1265) ───
+
+  // Only a list someone made takes the titles: the watchlist and the
+  // collection each mean something of their own. The source can be the
+  // watchlist too; the collection is what is owned, not a list to fold away.
+  const mergeTargets = lists.filter((other) => other.kind === "custom" && other.id !== list.id);
+  const canMergeFrom = list.kind === "custom" || list.kind === "watchlist";
+  const closeMerge = () => {
+    setMergeOpen(false);
+    setMergeConfirm(null);
+  };
+
+  // Focus follows the picker in, and the confirm that replaces it.
+  useEffect(() => {
+    if (mergeOpen) mergePanelRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  }, [mergeOpen, mergeConfirm]);
+
+  // This list's titles, in the order it is sorted, onto the end of the
+  // target: titles already there are skipped, and this list is left as it
+  // is. The adds are the same bulk path Copy to… takes; a target that was
+  // arranged then gets its order back with the new titles after it, in one
+  // call. One never arranged sorts new titles first by date added, which is
+  // where they belong there.
+  const mergeInto = async (target: CatalogList) => {
+    if (merging) return;
+    setMerging(true);
+    try {
+      let theirs: ListItemWithMeta[];
+      try {
+        ({ items: theirs } = await api.getListItems(target.id));
+      } catch (err) {
+        showToast(`Couldn't merge into ${target.name} (${reasonOf(err, "unknown error")})`, "error");
+        return;
+      }
+      const theirKeys = new Set(theirs.map(itemKey));
+      const ours = exportItems();
+      const fresh = ours.filter((item) => !theirKeys.has(itemKey(item)));
+      const already = ours.length - fresh.length;
+      const alreadyNote = already > 0 ? `; ${already} ${already === 1 ? "was" : "were"} already there` : "";
+      closeMerge();
+      if (fresh.length === 0) {
+        showToast(`Nothing to add: every title here is already in ${target.name}`, "info");
+        return;
+      }
+      const { done, failed, error } = await addToTarget(target, fresh);
+      if (done.length === 0) {
+        showToast(`Couldn't merge into ${target.name} (${reasonOf(error, "unknown error")})`, "error");
+        return;
+      }
+      let orderNote = "";
+      const arrangement = arrangementOf(theirs);
+      if (arrangement) {
+        try {
+          await api.reorderList(target.id, [...arrangement, ...done]);
+        } catch {
+          orderNote = "; couldn't put them at the end of its order";
+        }
+      }
+      void onListsChanged();
+      if (failed.length > 0) {
+        showToast(
+          `Added ${plural(done.length, "title")} to ${target.name}; couldn't add ${failed.length} (${reasonOf(error, "unknown error")})${alreadyNote}${orderNote}`,
+          "error"
+        );
+      } else {
+        showToast(
+          `Added ${plural(done.length, "title")} to ${target.name}${alreadyNote}${orderNote}`,
+          orderNote ? "error" : "success"
+        );
+      }
+    } finally {
+      setMerging(false);
+    }
+  };
+
   const moveTargets = lists.filter((other) => other.id !== list.id);
   const canArrange = sortBy === "manual" && items.length > 1;
   // A ranked list numbers its titles in My order (#1268), when the grid is the
@@ -1380,6 +1462,25 @@ function ListView({
                     <CopyPlus className="h-3.5 w-3.5" />
                     Duplicate
                   </button>
+                  {canMergeFrom && (
+                    <button
+                      type="button"
+                      // From the titles already loaded, like the exports.
+                      disabled={!canExport || merging || mergeTargets.length === 0}
+                      title={mergeTargets.length === 0 ? "Make another list to merge into first" : undefined}
+                      onClick={() => {
+                        close();
+                        setConfirmDelete(false);
+                        setMergeConfirm(null);
+                        setMergeOpen(true);
+                      }}
+                      className={menuItemClass}
+                      style={{ color: "var(--text-dim)" }}
+                    >
+                      <Merge className="h-3.5 w-3.5" />
+                      Merge into…
+                    </button>
+                  )}
                   {/* Built from the titles already loaded, so not before they are. */}
                   <button
                     type="button"
@@ -1425,6 +1526,7 @@ function ListView({
                       type="button"
                       onClick={() => {
                         close();
+                        closeMerge();
                         setConfirmDelete(true);
                       }}
                       className={`${menuItemClass} text-danger`}
@@ -1474,6 +1576,62 @@ function ListView({
               Cancel
             </button>
           </div>
+        </div>
+      )}
+
+      {mergeOpen && (
+        <div
+          ref={mergePanelRef}
+          role="group"
+          aria-label="Merge into another list"
+          className="mb-4 rounded-xl border px-4 py-3"
+          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+        >
+          {mergeConfirm ? (
+            // A linked list passes what it gains on to Trakt or MDBList, so
+            // that is said before anything is added.
+            <>
+              <p className="mb-1 text-sm font-semibold" style={{ color: "var(--text)" }}>
+                Merge into “{mergeConfirm.name}”?
+              </p>
+              <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
+                This also adds the titles to your linked {mergeConfirm.link?.provider === "trakt" ? "Trakt" : "MDBList"} list.
+              </p>
+              <div className="flex gap-2">
+                <button type="button" disabled={merging} onClick={() => void mergeInto(mergeConfirm)} className="btn-primary btn-sm">
+                  {merging ? "Merging…" : "Merge"}
+                </button>
+                <button type="button" onClick={closeMerge} className="btn-secondary btn-sm">
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mb-1 text-sm font-semibold" style={{ color: "var(--text)" }}>
+                Merge “{listDisplayName(list)}” into…
+              </p>
+              <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
+                Its titles go on the end of the list you pick, in this list's order. Titles already there are skipped, and this list stays as it is.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {mergeTargets.map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    disabled={merging}
+                    onClick={() => (target.link ? setMergeConfirm(target) : void mergeInto(target))}
+                    className="btn-secondary btn-sm max-w-full"
+                  >
+                    <span className="truncate">{target.name}</span>
+                  </button>
+                ))}
+                <button type="button" onClick={closeMerge} className="btn-secondary btn-sm">
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
 

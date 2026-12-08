@@ -51,6 +51,11 @@ import {
  * The view, the kind of entry on show, the agenda's range and the month on
  * screen are all in the URL, so
  * a reload, a shared link and Back all land where you were.
+ *
+ * One look back: above the agenda, what aired in the last week and is still
+ * unwatched (#1313). The agenda is what is to come, so an episode that aired
+ * last night used to fall off the page the morning after, before anyone had
+ * caught up with it.
  */
 
 type ViewMode = "agenda" | "month";
@@ -61,6 +66,10 @@ const DEFAULT_RANGE: AgendaRange = 30;
 const MONTHS_EACH_WAY = 12;
 // Tailwind's `sm`. Below it a day cell is ~50px wide: room for one poster.
 const COMPACT_QUERY = "(max-width: 639px)";
+// How far back "Aired, not watched" looks, and how many it shows before a
+// "Show all" (#1313).
+const PAST_DAYS = 7;
+const PAST_SHOWN = 10;
 // Posters a month cell shows before the rest are counted.
 const MONTH_CELL_THUMBS = 3;
 const MONTH_CELL_THUMBS_COMPACT = 1;
@@ -87,6 +96,10 @@ const TYPE_OPTIONS: SegmentedOption<EntryFilter>[] = [
   { value: "movie", label: "Films" },
   { value: "series", label: "Shows" },
 ];
+
+function matchesFilter(entry: CalendarEntry, filter: EntryFilter): boolean {
+  return filter === "all" || (filter === "movie" ? entry.kind === "movie" : entry.kind !== "movie");
+}
 
 function toSearchResult(entry: CalendarEntry): SearchResult {
   return {
@@ -550,6 +563,30 @@ export function CalendarPage() {
   );
   const [loading, setLoading] = useState(!entriesMeta.hadCachedValue);
 
+  // The week behind, for "Aired, not watched" (#1313): its own window, from a
+  // week ago to today, under its own key. It is asked only for the agenda and
+  // never stands in the agenda's way: a failure leaves whatever the section
+  // last had (nothing, on a first load), and an empty section isn't drawn.
+  const pastStart = dateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - PAST_DAYS));
+  const [pastEntries, setPastEntries, pastMeta] = useCachedState<CalendarEntry[]>(
+    `calendar:entries:past:${pastStart}`,
+    []
+  );
+  const [showAllPast, setShowAllPast] = useState(false);
+  const latestPastLoad = useRef(0);
+  const loadPast = useCallback(async () => {
+    const request = ++latestPastLoad.current;
+    try {
+      // A day of margin, as `agendaWindow` has: through today, whose earlier
+      // airings count as aired.
+      const res = await api.getCalendar(PAST_DAYS + 1, pastStart);
+      if (request === latestPastLoad.current) setPastEntries(res.calendar);
+    } catch {
+      // Quiet on purpose: the section is a convenience over the agenda, and a
+      // banner for it would read as the calendar failing.
+    }
+  }, [pastStart, setPastEntries]);
+
   const atEarliestMonth = monthCursor.getTime() <= earliestMonth.getTime();
   const atLatestMonth = monthCursor.getTime() >= latestMonth.getTime();
   const pastMonth = monthCursor.getTime() < startOfMonth(today).getTime();
@@ -616,18 +653,26 @@ export function CalendarPage() {
   const handleMarkWatched = (entry: CalendarEntry) => {
     const key = entryKey(entry);
     const { seriesImdbId: imdbId, seriesName: name, kind, season, episode: episodeNumber } = entry;
-    const watched = (value: boolean) => (prev: CalendarEntry[]) =>
-      prev.map((candidate) => (entryKey(candidate) === key ? { ...candidate, watched: value } : candidate));
+    // The entry can be in both windows, the agenda's Today and "Aired, not
+    // watched" (#1313), so a flip is made in both: ticked, it leaves the
+    // section; undone, it comes back.
+    const setWatched = (value: boolean) => {
+      const flip = (prev: CalendarEntry[]) =>
+        prev.map((candidate) => (entryKey(candidate) === key ? { ...candidate, watched: value } : candidate));
+      setEntries(flip);
+      setPastEntries(flip);
+    };
     const profileId = runtimeConfig.getProfileId();
     const settled = () => {
       markWatchStateStale();
       void load(queryDays, queryStart, true);
+      if (view === "agenda") void loadPast();
     };
     const revert = (err: unknown) => {
-      setEntries(watched(false));
+      setWatched(false);
       showToast(userMessage(err, "Couldn't mark that watched"), "error");
     };
-    setEntries(watched(true));
+    setWatched(true);
 
     if (kind === "movie") {
       const undo = (eventId: string) => () => {
@@ -635,7 +680,7 @@ export function CalendarPage() {
           showToast(`Couldn't undo: ${name} was marked on another profile`, "error");
           return;
         }
-        setEntries(watched(false));
+        setWatched(false);
         void api
           .deleteWatchEvent(eventId)
           .then(settled)
@@ -660,7 +705,7 @@ export function CalendarPage() {
           showToast(`Couldn't undo: ${label} of ${name} was marked on another profile`, "error");
           return;
         }
-        setEntries(watched(false));
+        setWatched(false);
         void api
           .unmarkEpisodeWatched(imdbId, season, episodeNumber)
           .then(settled)
@@ -705,10 +750,20 @@ export function CalendarPage() {
     void load(queryDays, queryStart);
   }, [queryDays, queryStart, today, load, entriesFresh, entriesCached]);
 
+  // The week behind, beside the agenda only. Asked after the agenda's own
+  // window, and not again while its answer is fresh.
+  const { isFresh: pastFresh } = pastMeta;
+  useEffect(() => {
+    if (view !== "agenda" || pastFresh()) return;
+    void loadPast();
+  }, [view, loadPast, pastFresh]);
+
   // An episode logged or unticked in the title panel changes its entry's
   // watched tick, which the window on screen was answered without (#993).
   useOnTitleClose(({ wrote }) => {
-    if (wrote) void load(queryDays, queryStart, true);
+    if (!wrote) return;
+    void load(queryDays, queryStart, true);
+    if (view === "agenda") void loadPast();
   });
 
   // What the kind filter leaves, ahead of both views: the agenda's buckets
@@ -717,14 +772,31 @@ export function CalendarPage() {
   // already holds both kinds — the question was asked without regard to
   // type — so the choice asks nothing further of the API (#1314).
   const filteredEntries = useMemo(
-    () =>
-      entryFilter === "all"
-        ? entries
-        : entries.filter((entry) =>
-            entryFilter === "movie" ? entry.kind === "movie" : entry.kind !== "movie"
-          ),
+    () => (entryFilter === "all" ? entries : entries.filter((entry) => matchesFilter(entry, entryFilter))),
     [entries, entryFilter]
   );
+
+  // "Aired, not watched" (#1313): the last week's entries that have aired
+  // (a day before today, or today at an instant already past) and are not
+  // watched, under the same kind filter as the agenda. Newest first: last
+  // night's episode is the one most likely to be wanted.
+  const airedUnwatched = useMemo(() => {
+    const earliest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - PAST_DAYS).getTime();
+    return pastEntries
+      .filter((entry) => !entry.watched && matchesFilter(entry, entryFilter))
+      .flatMap((entry) => {
+        const day = calendarEntryDay(entry).getTime();
+        if (Number.isNaN(day) || day < earliest || day > today.getTime()) return [];
+        const at = entry.airsAt ? new Date(entry.airsAt).getTime() : NaN;
+        // Today counts only once its instant has passed; a day-only entry
+        // dated today is still the agenda's.
+        if (day === today.getTime() && !(at <= now.getTime())) return [];
+        return [{ entry, time: Number.isNaN(at) ? day : at }];
+      })
+      .sort((a, b) => b.time - a.time)
+      .map(({ entry }) => entry);
+  }, [pastEntries, entryFilter, today, now]);
+  const airedShown = showAllPast ? airedUnwatched : airedUnwatched.slice(0, PAST_SHOWN);
 
   const entriesByDate = useMemo(() => {
     const map = new Map<string, CalendarEntry[]>();
@@ -851,6 +923,37 @@ export function CalendarPage() {
 
       {view === "agenda" ? (
         <>
+          {/* Above the first bucket, and only when there is something in it
+              (#1313). Its cards are the agenda's, tick and all. */}
+          {airedUnwatched.length > 0 && (
+            <section aria-labelledby="calendar-aired-unwatched" className="space-y-3">
+              <h2 id="calendar-aired-unwatched" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+                Aired, not watched
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {airedShown.map((entry) => (
+                  <EntryCard
+                    key={entryKey(entry)}
+                    entry={entry}
+                    onSelect={handleSelect}
+                    canMarkWatched={canMarkWatched(entry)}
+                    onMarkWatched={handleMarkWatched}
+                    eager={cardIndex++ < 4}
+                  />
+                ))}
+              </div>
+              {airedUnwatched.length > PAST_SHOWN && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllPast((all) => !all)}
+                  aria-expanded={showAllPast}
+                  className="btn-secondary btn-sm"
+                >
+                  {showAllPast ? "Show fewer" : `Show all ${airedUnwatched.length}`}
+                </button>
+              )}
+            </section>
+          )}
           {loading ? (
             <div aria-busy="true" className="space-y-3">
               <div className="skeleton h-6 w-24 rounded" aria-hidden="true" />

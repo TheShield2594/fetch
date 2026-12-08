@@ -9,12 +9,22 @@ import { agendaWindow } from "../utils/calendarDate";
 import { setWeekStartOverride } from "../utils/weekStart";
 import { TitlePanelProvider } from "../components/media-detail/titlePanel";
 
+// The agenda also asks for the week behind it, for "Aired, not watched"
+// (#1313): eight days, a length no other window has. That question goes to a
+// mock of its own, so the cases about the agenda's and the month's windows
+// count and queue answers for those alone.
+const calendarMocks = vi.hoisted(() => ({
+  window: vi.fn<(days?: number, start?: string) => Promise<{ calendar: CalendarEntry[] }>>(),
+  past: vi.fn<(days?: number, start?: string) => Promise<{ calendar: CalendarEntry[] }>>(),
+}));
+
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
     ...actual,
     api: {
-      getCalendar: vi.fn(),
+      getCalendar: (days?: number, start?: string) =>
+        days === 8 ? calendarMocks.past(days, start) : calendarMocks.window(days, start),
       markEpisodeWatched: vi.fn(),
       unmarkEpisodeWatched: vi.fn(),
       logWatch: vi.fn(),
@@ -47,7 +57,8 @@ vi.mock("../components/media-detail/titlePanel", async (importOriginal) => ({
 }));
 
 const { api } = await import("../api");
-const getCalendar = vi.mocked(api.getCalendar);
+const getCalendar = calendarMocks.window;
+const getPastCalendar = calendarMocks.past;
 const markEpisodeWatched = vi.mocked(api.markEpisodeWatched);
 const unmarkEpisodeWatched = vi.mocked(api.unmarkEpisodeWatched);
 const logWatch = vi.mocked(api.logWatch);
@@ -149,6 +160,7 @@ async function renderMonthView(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   vi.restoreAllMocks();
   getCalendar.mockResolvedValue({ calendar: CROWDED_DAY });
+  getPastCalendar.mockResolvedValue({ calendar: [] });
 });
 
 describe("CalendarPage agenda", () => {
@@ -917,5 +929,130 @@ describe("CalendarPage kind filter (#1314)", () => {
 
     expect(await screen.findByText("No shows in this range")).toBeInTheDocument();
     expect(screen.queryByText("Nothing coming up")).not.toBeInTheDocument();
+  });
+});
+
+describe("CalendarPage aired, not watched (#1313)", () => {
+  beforeEach(() => {
+    getCalendar.mockResolvedValue({ calendar: [episode("Silo", 5, daysFromToday(2))] });
+    markEpisodeWatched.mockResolvedValue(undefined);
+    unmarkEpisodeWatched.mockResolvedValue(undefined);
+  });
+
+  const section = () => screen.queryByRole("region", { name: "Aired, not watched" });
+
+  it("asks for the week behind, from a week ago", async () => {
+    renderPage();
+    await waitFor(() => expect(getPastCalendar).toHaveBeenCalledWith(8, daysFromToday(-7)));
+  });
+
+  it("lists an unwatched entry from three days ago, but not a watched one or one from ten days ago", async () => {
+    getPastCalendar.mockResolvedValue({
+      calendar: [
+        episode("Severance", 3, daysFromToday(-3)),
+        { ...episode("Andor", 4, daysFromToday(-2)), watched: true },
+        episode("Foundation", 6, daysFromToday(-10)),
+      ],
+    });
+    renderPage();
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    expect(within(aired).getByRole("button", { name: /^Severance, S2 E3/ })).toBeInTheDocument();
+    expect(within(aired).queryByText("Andor")).not.toBeInTheDocument();
+    expect(within(aired).queryByText("Foundation")).not.toBeInTheDocument();
+    // The agenda below is still the agenda.
+    expect(screen.getByRole("button", { name: /^Silo, S2 E5/ })).toBeInTheDocument();
+  });
+
+  it("puts the newest first and counts past ten behind Show all", async () => {
+    const user = userEvent.setup();
+    getPastCalendar.mockResolvedValue({
+      calendar: Array.from({ length: 12 }, (_, i) => episode(`Show${i}`, 2, daysFromToday(-1 - (i % 7)))),
+    });
+    renderPage();
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    const cards = () => within(aired).getAllByRole("button", { name: /^Show\d+, S2 E2/ });
+    expect(cards()).toHaveLength(10);
+    // Yesterday's lead.
+    expect(cards()[0]).toHaveAccessibleName(/^Show0,/);
+    await user.click(within(aired).getByRole("button", { name: "Show all 12" }));
+    expect(cards()).toHaveLength(12);
+  });
+
+  it("counts today only once it has aired", async () => {
+    const earlier = new Date(Date.now() - 60_000);
+    getPastCalendar.mockResolvedValue({
+      calendar: [
+        { ...episode("Severance", 3, daysFromToday(0)), airsAt: earlier.toISOString() },
+        episode("Andor", 4, daysFromToday(0)),
+      ],
+    });
+    renderPage();
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    expect(within(aired).getByText("Severance")).toBeInTheDocument();
+    expect(within(aired).queryByText("Andor")).not.toBeInTheDocument();
+  });
+
+  it("follows the kind filter", async () => {
+    getPastCalendar.mockResolvedValue({
+      calendar: [episode("Severance", 3, daysFromToday(-1)), film("Dune", daysFromToday(-2))],
+    });
+    renderPage("/calendar?type=movie");
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    expect(within(aired).getByText("Dune")).toBeInTheDocument();
+    expect(within(aired).queryByText("Severance")).not.toBeInTheDocument();
+  });
+
+  it("takes a ticked entry out, and Undo brings it back", async () => {
+    const user = userEvent.setup();
+    const base = episode("Severance", 3, daysFromToday(-1));
+    getPastCalendar.mockImplementation(async () => ({
+      calendar:
+        unmarkEpisodeWatched.mock.calls.length > 0
+          ? [base]
+          : markEpisodeWatched.mock.calls.length > 0
+            ? [{ ...base, watched: true }]
+            : [base],
+    }));
+    renderPage();
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    await user.click(within(aired).getByRole("button", { name: "Mark watched: Severance S2 E3" }));
+    expect(markEpisodeWatched).toHaveBeenCalledWith("tt-severance", 2, 3);
+    // Its only entry gone, the section goes with it.
+    await waitFor(() => expect(section()).not.toBeInTheDocument());
+
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(unmarkEpisodeWatched).toHaveBeenCalledWith("tt-severance", 2, 3));
+    const back = await screen.findByRole("region", { name: "Aired, not watched" });
+    expect(within(back).getByRole("button", { name: "Mark watched: Severance S2 E3" })).toBeInTheDocument();
+  });
+
+  it("is absent when there is nothing to show, and in the month view", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("button", { name: /^Silo, S2 E5/ });
+    expect(section()).not.toBeInTheDocument();
+
+    getPastCalendar.mockResolvedValue({ calendar: [episode("Severance", 3, daysFromToday(-1))] });
+    getPastCalendar.mockClear();
+    await user.click(screen.getByRole("button", { name: /^month$/i }));
+    await screen.findAllByRole("columnheader");
+    expect(section()).not.toBeInTheDocument();
+    expect(getPastCalendar).not.toHaveBeenCalled();
+  });
+
+  it("leaves the agenda working when the week behind fails", async () => {
+    getPastCalendar.mockRejectedValue(new Error("Server unavailable"));
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: /^Silo, S2 E5/ })).toBeInTheDocument();
+    await waitFor(() => expect(getPastCalendar).toHaveBeenCalled());
+    expect(section()).not.toBeInTheDocument();
+    expect(screen.queryByText("Server unavailable")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });

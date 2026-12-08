@@ -136,6 +136,14 @@ describe("Discover's genre rails", () => {
     expect(screen.queryByText(/^Because you watch a lot of/)).toBeNull();
   });
 
+  it("counts plays, not watch rows, toward the ten", async () => {
+    // Ten plays of one film can be a single same-day row.
+    getWatchStats.mockResolvedValue({ totalMovies: 1, totalEpisodes: 0, totalPlays: 10, playsThisWeek: 0 } as never);
+    render(discover());
+
+    expect(await railFor("Science Fiction")).toBeInTheDocument();
+  });
+
   it("draws the two most-watched genres, films and shows mixed, after the anime rail", async () => {
     render(discover());
 

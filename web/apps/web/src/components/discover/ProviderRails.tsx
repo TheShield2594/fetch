@@ -56,7 +56,7 @@ function ProviderRail({ provider, region, unseen, onSelect, cardState }: RailCon
       what={`what's on ${provider.name}`}
       items={unseen(section.value)}
       loading={section.loading && section.value.length === 0}
-      failed={section.failed && section.value.length === 0}
+      failed={section.failed}
       onRetry={() => void section.load()}
       onSelect={onSelect}
       cardState={cardState}

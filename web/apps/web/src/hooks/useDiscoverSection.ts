@@ -98,6 +98,13 @@ export function useDiscoverSection<TValue, TFetched = TValue>(
   }
   const value = keyChanged ? readCache<TValue>(key) ?? initial : cachedValue;
 
+  // A request still in flight for the key the section just left must not land
+  // under the new one (a genre rail whose slot now holds another genre):
+  // supersede it. Runs before the caller's own load effect, which claims anew.
+  useEffect(() => {
+    token.current += 1;
+  }, [key]);
+
   const claim = useCallback(() => ++token.current, []);
   const isCurrent = useCallback((claimed: number) => token.current === claimed, []);
 

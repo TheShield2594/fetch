@@ -90,6 +90,54 @@ const patternTimeZone = (value: unknown): string => {
   }
 };
 
+/**
+ * What makes two plays plays of the same thing (#1306): the film, or the
+ * show's season and episode. The same grouping the one-per-day index uses.
+ */
+type PlayKeyFields = { type: WatchEventType; imdbId: string; seriesImdbId: string | null; season: number | null; episode: number | null };
+const playKey = (event: PlayKeyFields): string =>
+  `${event.type}:${event.seriesImdbId ?? event.imdbId}:${event.season ?? -1}:${event.episode ?? -1}`;
+
+/**
+ * The id of the profile's first play of each film or episode on a page of
+ * history (#1306), so a row can say it is a rewatch. History is paged, so the
+ * page alone can't tell whether an earlier play exists; this asks once per
+ * page, for the page's titles only. First means undated plays before dated
+ * ones (a "date unknown" mark is what someone logs for a watch long ago),
+ * then the earliest date, then the id, so ties still pick one.
+ */
+async function firstPlayIds(profileId: string, events: PlayKeyFields[]): Promise<Map<string, string>> {
+  const keys = new Map(events.map((event) => [playKey(event), event]));
+  if (keys.size === 0) return new Map();
+  const page = [...keys.values()];
+  const rows = await prisma.$queryRaw<{ id: string; type: WatchEventType; title: string; season: number; episode: number }[]>(Prisma.sql`
+    SELECT DISTINCT ON (w."type", COALESCE(w."seriesImdbId", w."imdbId"), COALESCE(w."season", -1), COALESCE(w."episode", -1))
+      w."id"::text AS "id",
+      w."type"::text AS "type",
+      COALESCE(w."seriesImdbId", w."imdbId") AS "title",
+      COALESCE(w."season", -1) AS "season",
+      COALESCE(w."episode", -1) AS "episode"
+    FROM "WatchEvent" w
+    WHERE w."profileId" = ${profileId}::uuid
+      AND (w."type"::text, COALESCE(w."seriesImdbId", w."imdbId"), COALESCE(w."season", -1), COALESCE(w."episode", -1)) IN (
+        SELECT * FROM unnest(
+          ${page.map((e) => e.type)}::text[],
+          ${page.map((e) => e.seriesImdbId ?? e.imdbId)}::text[],
+          ${page.map((e) => e.season ?? -1)}::int[],
+          ${page.map((e) => e.episode ?? -1)}::int[]
+        )
+      )
+    ORDER BY w."type", COALESCE(w."seriesImdbId", w."imdbId"), COALESCE(w."season", -1), COALESCE(w."episode", -1),
+      w."dateUnknown" DESC, w."watchedAt" ASC, w."id" ASC
+  `);
+  return new Map(
+    rows.map((row) => [
+      playKey({ type: row.type, imdbId: row.title, seriesImdbId: null, season: row.season, episode: row.episode }),
+      row.id,
+    ])
+  );
+}
+
 function serializeWatchEvent<T extends { traktHistoryId: bigint | null }>(event: T) {
   return { ...event, traktHistoryId: event.traktHistoryId != null ? event.traktHistoryId.toString() : null };
 }
@@ -687,9 +735,11 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       // The profile's own ratings for the titles on this page — the film's, the
       // show's, and any episode's — so a row can show what was thought of it
       // without a request per row.
-      const [metadata, ratings] =
+      // Alongside them, which of the page's plays are firsts (#1306): one
+      // query for the page, however many rows it has.
+      const [[metadata, ratings], firstPlays] = await Promise.all([
         allMetadataIds.length > 0
-          ? await Promise.all([
+          ? Promise.all([
               prisma.metadata.findMany({
                 where: { imdbId: { in: allMetadataIds } },
                 select: { imdbId: true, type: true, name: true, poster: true, runtime: true },
@@ -703,7 +753,9 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
                 select: { imdbId: true, type: true, season: true, episode: true, rating: true },
               }),
             ])
-          : [[], []];
+          : Promise.resolve([[], []] as const),
+        firstPlayIds(request.profileId!, events),
+      ]);
 
       const metadataByImdbId = new Map(metadata.map((m) => [m.imdbId, m]));
       const ratingByKey = new Map(
@@ -728,6 +780,8 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
             ? (ratingByKey.get(`episode:${lookupId}:${event.season ?? 0}:${event.episode ?? 0}`) ?? null)
             : (ratingByKey.get(`movie:${lookupId}:0:0`) ?? null),
           seriesRating: isEpisode ? (ratingByKey.get(`series:${lookupId}:0:0`) ?? null) : null,
+          // Watched before (#1306): this isn't the profile's first play of it.
+          rewatch: (firstPlays.get(playKey(event)) ?? event.id) !== event.id,
         };
       });
 

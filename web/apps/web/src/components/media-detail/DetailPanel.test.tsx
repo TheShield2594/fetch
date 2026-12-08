@@ -290,6 +290,14 @@ describe("DetailPanel watch history", () => {
   });
 });
 
+describe("DetailPanel watch history: rewatches (#1306)", () => {
+  it("marks a rewatch in the panel's history", async () => {
+    renderPanel({ history: [{ ...WATCH, id: "ev-2", rewatch: true }, WATCH] });
+
+    expect(await screen.findAllByText("Rewatch")).toHaveLength(1);
+  });
+});
+
 describe("DetailPanel watch history: Edit date (#1303)", () => {
   it("saves the new date and reloads the history", async () => {
     const user = userEvent.setup();

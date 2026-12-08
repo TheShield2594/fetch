@@ -746,6 +746,49 @@ describe("watch routes", () => {
       );
     });
 
+    it("flags rewatches from one query for the whole page (#1306)", async () => {
+      const ids = ["a", "b", "c", "d", "e"].map((c) => `${c.repeat(8)}-0000-4000-8000-000000000000`);
+      prismaMock.watchEvent.findMany.mockResolvedValue([
+        { id: ids[0], type: "movie", imdbId: "tt-film", seriesImdbId: null, season: null, episode: null, traktHistoryId: null },
+        { id: ids[1], type: "episode", imdbId: "tt-ep", seriesImdbId: "tt-show", season: 1, episode: 2, traktHistoryId: null },
+        { id: ids[2], type: "movie", imdbId: "tt-film", seriesImdbId: null, season: null, episode: null, traktHistoryId: null },
+        { id: ids[3], type: "episode", imdbId: "tt-ep3", seriesImdbId: "tt-show", season: 1, episode: 3, traktHistoryId: null },
+        { id: ids[4], type: "movie", imdbId: "tt-new", seriesImdbId: null, season: null, episode: null, traktHistoryId: null },
+      ]);
+      const firstPlays = vi.fn(async () => [
+        // The film's first play is on this page; the episode's is further back.
+        { id: ids[2], type: "movie", title: "tt-film", season: -1, episode: -1 },
+        { id: "ffffffff-0000-4000-8000-000000000000", type: "episode", title: "tt-show", season: 1, episode: 2 },
+        { id: ids[3], type: "episode", title: "tt-show", season: 1, episode: 3 },
+        { id: ids[4], type: "movie", title: "tt-new", season: -1, episode: -1 },
+      ]);
+      prismaMock.$queryRaw.mockImplementation(async (query: unknown) =>
+        rawQueryText(query).includes("DISTINCT ON") ? firstPlays() : []
+      );
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/history" });
+
+      expect(response.json().history.map((e: { id: string; rewatch: boolean }) => [e.id, e.rewatch])).toEqual([
+        [ids[0], true],
+        [ids[1], true],
+        [ids[2], false],
+        [ids[3], false],
+        [ids[4], false],
+      ]);
+      // One query for the page, asked about its four distinct titles.
+      expect(firstPlays).toHaveBeenCalledTimes(1);
+      const call = prismaMock.$queryRaw.mock.calls.find(([q]) => rawQueryText(q).includes("DISTINCT ON"));
+      expect((call?.[0] as { values: unknown[] }).values).toEqual(
+        expect.arrayContaining([
+          ["movie", "episode", "episode", "movie"],
+          ["tt-film", "tt-show", "tt-show", "tt-new"],
+          [-1, 1, 1, -1],
+          [-1, 2, 3, -1],
+        ])
+      );
+    });
+
     it("clamps an out-of-range limit query param to the 1-200 window", async () => {
       prismaMock.watchEvent.findMany.mockResolvedValue([]);
       const app = await buildApp();

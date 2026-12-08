@@ -671,6 +671,12 @@ export type WatchEvent = {
   rating?: number | null | undefined;
   /** For an episode: the profile's rating of the show it belongs to. */
   seriesRating?: number | null | undefined;
+  /**
+   * The profile watched this film, or this episode, before (#1306): an
+   * earlier play exists, undated ones counting as earliest. Absent from an
+   * API older than the field.
+   */
+  rewatch?: boolean | undefined;
 };
 
 export type WatchHistoryResponse = { history: WatchEvent[] };
@@ -702,6 +708,7 @@ export const parseWatchHistoryResponse = (value: unknown): WatchHistoryResponse 
       runtime: nullableNumber(event.runtime, `${at}.runtime`),
       rating: nullableNumber(event.rating, `${at}.rating`),
       seriesRating: nullableNumber(event.seriesRating, `${at}.seriesRating`),
+      rewatch: event.rewatch === undefined ? undefined : asBoolean(event.rewatch, `${at}.rewatch`),
     };
   });
   return { history };

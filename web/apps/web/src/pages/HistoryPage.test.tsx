@@ -814,6 +814,22 @@ describe("HistoryPage notes", () => {
   });
 });
 
+describe("HistoryPage rewatches (#1306)", () => {
+  it("marks the plays the API flags as rewatches, and only those", async () => {
+    getWatchHistory.mockResolvedValue([
+      watched("Alien", { rewatch: true }),
+      watched("Solaris", { rewatch: false }),
+      watched("Heat"),
+    ]);
+    renderPage();
+    await screen.findByText("Heat");
+
+    expect(screen.getAllByText("Rewatch")).toHaveLength(1);
+    const alienRow = screen.getByRole("button", { name: /open details for alien/i }).parentElement!;
+    expect(alienRow).toHaveTextContent("Rewatch");
+  });
+});
+
 describe("HistoryPage Edit date (#1303)", () => {
   it("moves a watch to the date entered and shows it straight away", async () => {
     const user = userEvent.setup();

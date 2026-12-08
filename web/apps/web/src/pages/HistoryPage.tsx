@@ -5,6 +5,7 @@ import { CheckSquare, ChevronDown, Clock, Film, NotebookPen, Search, Trash2, Tv,
 import { api, type SearchResult, type WatchEvent } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { WatchDateEditor, type WatchDateChange } from "../components/media-detail/WatchDateEditor";
+import { RewatchChip } from "../components/media-detail/RewatchChip";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -852,6 +853,7 @@ export function HistoryPage() {
             </p>
             <p className="meta-row flex items-center gap-2" style={{ color: "var(--text-mute)" }}>
               {time && <time dateTime={event.watchedAt}>{time}</time>}
+              {event.rewatch && <RewatchChip />}
               {rating != null && <MyRating rating={rating} />}
             </p>
             {event.note && editingNoteId !== event.id && (
@@ -950,6 +952,7 @@ export function HistoryPage() {
                         {event.season != null && event.episode != null ? `S${event.season} E${event.episode}` : "Episode"}
                       </span>
                       {timeOf(event) && <time dateTime={event.watchedAt}>{timeOf(event)}</time>}
+                      {event.rewatch && <RewatchChip />}
                       {event.rating != null && <MyRating rating={event.rating} />}
                     </p>
                     {event.note && editingNoteId !== event.id && (

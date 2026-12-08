@@ -5,6 +5,7 @@ import type { WatchEvent } from "../../api";
 import { watchEventLabel, watchEventTitle } from "../../utils/watchEvents";
 import { KICKER } from "../typography";
 import { WatchDateEditor, type WatchDateChange } from "./WatchDateEditor";
+import { RewatchChip } from "./RewatchChip";
 
 /**
  * A title's past watch events, newest first, each row carrying an icon for its
@@ -70,12 +71,16 @@ export function WatchHistorySection({
                   {event.type === "episode" && event.season != null && event.episode != null ? (
                     <>
                       <p className="truncate text-sm" style={{ color: "var(--text)" }}>{watchEventTitle(event)}</p>
-                      <p className="meta-row" style={{ color: "var(--text-mute)" }}>
+                      <p className="meta-row flex items-center gap-2" style={{ color: "var(--text-mute)" }}>
                         S{String(event.season).padStart(2, "0")}:E{String(event.episode).padStart(2, "0")}
+                        {event.rewatch && <RewatchChip />}
                       </p>
                     </>
                   ) : (
-                    <p className="truncate text-sm" style={{ color: "var(--text)" }}>{watchEventTitle(event)}</p>
+                    <>
+                      <p className="truncate text-sm" style={{ color: "var(--text)" }}>{watchEventTitle(event)}</p>
+                      {event.rewatch && <p className="meta-row"><RewatchChip /></p>}
+                    </>
                   )}
                 </div>
                 <time className="meta-row shrink-0" style={{ color: "var(--text-mute)" }}>

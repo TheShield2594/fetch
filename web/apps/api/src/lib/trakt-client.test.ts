@@ -15,14 +15,17 @@ const makeLogger = (): FastifyBaseLogger =>
   }) as unknown as FastifyBaseLogger;
 
 const prismaMock = {
-  traktToken: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
+  traktToken: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
+  $executeRaw: vi.fn(),
   kV: { findUnique: vi.fn(), upsert: vi.fn() },
   item: { upsert: vi.fn() },
   listItem: { findMany: vi.fn(), create: vi.fn(), delete: vi.fn() },
   watchEvent: { update: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
   playbackProgress: { findMany: vi.fn(), upsert: vi.fn() },
   profile: { findUnique: vi.fn() },
-  $transaction: vi.fn(async (operations: unknown[]) => Promise.all(operations)),
+  $transaction: vi.fn(async (operations: unknown): Promise<unknown> =>
+    typeof operations === "function" ? (operations as (tx: unknown) => unknown)(prismaMock) : Promise.all(operations as unknown[])
+  ),
 };
 
 vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
@@ -159,7 +162,7 @@ describe("trakt-client", () => {
         accessToken: "stale-token",
         refreshToken: "refresh-token",
       });
-      prismaMock.traktToken.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.traktToken.update.mockResolvedValue({});
 
       let callCount = 0;
       const fetchMock = vi.fn().mockImplementation(async (url: URL | string, init?: RequestInit) => {
@@ -192,7 +195,7 @@ describe("trakt-client", () => {
 
       expect(result).toBe(1n);
       // Into the profile's own row, and only if it still exists.
-      expect(prismaMock.traktToken.updateMany).toHaveBeenCalledWith(
+      expect(prismaMock.traktToken.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "p1" },
           data: expect.objectContaining({ accessToken: "fresh-token", refreshToken: "fresh-refresh" }),
@@ -208,7 +211,7 @@ describe("trakt-client", () => {
         accessToken: "stale-token",
         refreshToken: "refresh-token",
       });
-      prismaMock.traktToken.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.traktToken.update.mockResolvedValue({});
 
       const fetchMock = vi.fn().mockImplementation(async (url: URL | string) => {
         const href = url.toString();
@@ -248,7 +251,7 @@ describe("trakt-client", () => {
     it("sends Trakt the decrypted access token, and re-encrypts a refreshed pair", async () => {
       const { SECRET_CONTEXT, decryptSecret, accessToken, refreshToken } = await encrypted();
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken, refreshToken });
-      prismaMock.traktToken.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.traktToken.update.mockResolvedValue({});
 
       let seenAuth: string | undefined;
       let scrobbled = false;
@@ -275,7 +278,7 @@ describe("trakt-client", () => {
       await pushTraktScrobble("stop", { type: "movie", imdbId: "tt1", progress: 100, profileId: "p1" }, makeLogger());
 
       expect(seenAuth).toBe("Bearer fresh-at");
-      const stored = first(prismaMock.traktToken.updateMany.mock.calls, "prismaMock.traktToken.updateMany call")[0].data;
+      const stored = first(prismaMock.traktToken.update.mock.calls, "prismaMock.traktToken.update call")[0].data;
       expect(stored.accessToken).not.toBe("fresh-at");
       expect(decryptSecret(SECRET_CONTEXT.traktAccessToken, stored.accessToken)).toBe("fresh-at");
       expect(decryptSecret(SECRET_CONTEXT.traktRefreshToken, stored.refreshToken)).toBe("fresh-rt");
@@ -1290,7 +1293,7 @@ describe("trakt-client", () => {
 
     it("spends the refresh token once when parallel requests 401 together", async () => {
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "stale", refreshToken: "rt-1" });
-      prismaMock.traktToken.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.traktToken.update.mockResolvedValue({});
       let releaseRefresh: () => void = () => {};
       const refreshGate = new Promise<void>((resolve) => (releaseRefresh = resolve));
       const fetchMock = vi.fn().mockImplementation(async (url: URL | string, init: RequestInit) => {
@@ -1319,13 +1322,13 @@ describe("trakt-client", () => {
 
       const refreshes = fetchMock.mock.calls.filter(([url]) => String(url).includes("/oauth/token"));
       expect(refreshes).toHaveLength(1);
-      expect(prismaMock.traktToken.updateMany).toHaveBeenCalledTimes(1);
+      expect(prismaMock.traktToken.update).toHaveBeenCalledTimes(1);
       expect(traktNeedsReconnect("p1")).toBe(false);
     });
 
     it("retries with the current token, without refreshing, a request sent before a refresh landed", async () => {
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "stale", refreshToken: "rt-1" });
-      prismaMock.traktToken.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.traktToken.update.mockResolvedValue({});
       let slowSent = false;
       let releaseSlow: () => void = () => {};
       const slowGate = new Promise<void>((resolve) => (releaseSlow = resolve));
@@ -1375,11 +1378,72 @@ describe("trakt-client", () => {
       await expect(client.fetchWatchedMovies(makeLogger())).rejects.toThrow(/replaced while this request/);
 
       expect(traktNeedsReconnect("p1")).toBe(false);
-      expect(prismaMock.traktToken.updateMany).not.toHaveBeenCalled();
+      expect(prismaMock.traktToken.update).not.toHaveBeenCalled();
       // Nothing was sent with the stored pair by this client.
       expect(
         fetchMock.mock.calls.some(([, init]) => (init?.headers as Record<string, string> | undefined)?.Authorization === "Bearer fresh")
       ).toBe(false);
+    });
+
+    it("doesn't store or use a refreshed pair once the row holds a different connection's token", async () => {
+      prismaMock.traktToken.findUnique
+        // The client is built from account A's pair…
+        .mockResolvedValueOnce({ accessToken: "stale", refreshToken: "rt-a" })
+        // …and by the time A's refresh lands, account B is connected on the row.
+        .mockResolvedValue({ accessToken: "b-at", refreshToken: "rt-b" });
+      const fetchMock = vi.fn().mockImplementation(async (url: URL | string) =>
+        String(url).includes("/oauth/token")
+          ? { ok: true, status: 200, json: async () => ({ access_token: "a-fresh", refresh_token: "rt-a2" }) }
+          : unauthorized()
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { getTraktClient, traktNeedsReconnect } = await import("./trakt-client.js");
+      const client = await getTraktClient("p1");
+      await expect(client.fetchWatchedMovies(makeLogger())).rejects.toThrow(/connection changed/);
+
+      // B's tokens stay, nobody is asked to sign in, and nothing was retried with A's new pair.
+      expect(prismaMock.traktToken.update).not.toHaveBeenCalled();
+      expect(traktNeedsReconnect("p1")).toBe(false);
+      expect(
+        fetchMock.mock.calls.some(([, init]) => (init?.headers as Record<string, string> | undefined)?.Authorization === "Bearer a-fresh")
+      ).toBe(false);
+    });
+
+    it("doesn't let a request for the old account join a refresh of the new account's token", async () => {
+      // Two clients on one row: A's built first, B's after a reconnect.
+      prismaMock.traktToken.findUnique.mockResolvedValueOnce({ accessToken: "a-at", refreshToken: "rt-a" });
+      const { TraktClient } = await import("../trakt.js");
+      const clientA = await TraktClient.create(prismaMock as never, "p1");
+      prismaMock.traktToken.findUnique.mockResolvedValueOnce({ accessToken: "b-at", refreshToken: "rt-b" });
+      const clientB = await TraktClient.create(prismaMock as never, "p1");
+      // B is what's stored now, so A's refresh can't be persisted.
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "b-at", refreshToken: "rt-b" });
+
+      let releaseRefresh: () => void = () => {};
+      const gate = new Promise<void>((resolve) => (releaseRefresh = resolve));
+      const spent: string[] = [];
+      const fetchMock = vi.fn().mockImplementation(async (url: URL | string, init: RequestInit) => {
+        if (String(url).includes("/oauth/token")) {
+          const token = (JSON.parse(String(init.body)) as { refresh_token: string }).refresh_token;
+          spent.push(token);
+          await gate;
+          return { ok: true, status: 200, json: async () => ({ access_token: `${token}-fresh`, refresh_token: `${token}-next` }) };
+        }
+        const auth = (init.headers as Record<string, string>).Authorization;
+        return auth === "Bearer rt-b-fresh" ? ok([]) : unauthorized();
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const b = clientB.fetchWatchedMovies(makeLogger());
+      const a = clientA.fetchWatchedMovies(makeLogger());
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      releaseRefresh();
+
+      await expect(b).resolves.toEqual([]);
+      // A spent its own token rather than joining B's, and wasn't served B's pair.
+      await expect(a).rejects.toThrow(/connection changed/);
+      expect(spent.sort()).toEqual(["rt-a", "rt-b"]);
     });
 
     it("still flags the profile for sign-in when the stored token is the one Trakt refused", async () => {

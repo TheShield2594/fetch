@@ -848,10 +848,15 @@ export class TraktClient {
   }
 
   private async refreshAccessToken(logger: FastifyBaseLogger): Promise<void> {
-    let inFlight = refreshesInFlight.get(this.tokenRowId);
+    // Keyed by the refresh token being spent, not the row alone: clients only
+    // share a refresh of the same token, so a request started for a Trakt
+    // account since replaced on this row can't join (and adopt) the new
+    // account's refresh.
+    const key = `${this.tokenRowId}\u0000${this.refreshToken}`;
+    let inFlight = refreshesInFlight.get(key);
     if (!inFlight) {
-      inFlight = this.exchangeRefreshToken(logger).finally(() => refreshesInFlight.delete(this.tokenRowId));
-      refreshesInFlight.set(this.tokenRowId, inFlight);
+      inFlight = this.exchangeRefreshToken(logger).finally(() => refreshesInFlight.delete(key));
+      refreshesInFlight.set(key, inFlight);
     }
     const pair = await inFlight;
     this.accessToken = pair.accessToken;
@@ -922,11 +927,23 @@ export class TraktClient {
     const refreshToken = encryptSecret(SECRET_CONTEXT.traktRefreshToken, pair.refreshToken);
 
     // An update, not an upsert: if the account disconnected Trakt (or was
-    // removed) while this refresh was in flight, the tokens stay gone.
-    await this.prisma.traktToken.updateMany({
-      where: { id: this.tokenRowId },
-      data: { accessToken, refreshToken, expiresAt }
+    // removed) while this refresh was in flight, the tokens stay gone. And only
+    // while the row still holds the token just spent: if it now holds another
+    // (a different Trakt account connected meanwhile), this pair belongs to
+    // the old connection and must not overwrite it. The row is locked so the
+    // check and the write see the same tokens.
+    const persisted = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "TraktToken" WHERE id = ${this.tokenRowId} FOR UPDATE`;
+      const row = await tx.traktToken.findUnique({ where: { id: this.tokenRowId } });
+      if (!row) return false;
+      if (decryptSecret(SECRET_CONTEXT.traktRefreshToken, row.refreshToken) !== spent) return false;
+      await tx.traktToken.update({ where: { id: this.tokenRowId }, data: { accessToken, refreshToken, expiresAt } });
+      return true;
     });
+    if (!persisted) {
+      logger.info("Trakt connection changed during a token refresh; not storing or using the old account's pair");
+      throw new Error("Trakt connection changed while this request was in flight; retry with a new client");
+    }
 
     refreshListener?.refreshed(this.tokenRowId);
     logger.info("Trakt tokens refreshed and persisted");

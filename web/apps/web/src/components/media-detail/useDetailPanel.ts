@@ -47,6 +47,13 @@ const bundleCache = createScopedMemoCache<DetailBundle>({
 // possible types — see `invalidateDetailBundle`.
 const bundleCacheKey = (type: string, imdbId: string) => `${imdbId}:${type}`;
 
+/**
+ * How many of a title's plays the panel asks for at a time (#1305). Here
+ * rather than beside the paging in `panelHistory.ts` because this hook is in
+ * the entry chunk and that module is not.
+ */
+export const PANEL_HISTORY_PAGE_SIZE = 50;
+
 /** Called after a mutation that changes what the bundle would return. */
 export function invalidateDetailBundle(imdbId: string): void {
   // Trailing separator: without it `tt123` would also drop `tt1234`.
@@ -186,7 +193,7 @@ export function useDetailPanel() {
     setPanelHistoryLoading(true);
     void (async () => {
       try {
-        const history = await api.getWatchHistory(50, 0, { imdbId, signal: controller.signal });
+        const history = await api.getWatchHistory(PANEL_HISTORY_PAGE_SIZE, 0, { imdbId, signal: controller.signal });
         if (!cancelled) setPanelHistory(history);
       } catch {
         if (!cancelled) setPanelHistory([]);

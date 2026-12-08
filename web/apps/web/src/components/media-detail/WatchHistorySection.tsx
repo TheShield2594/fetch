@@ -1,11 +1,16 @@
 import { useState } from "react";
-import { Clock, Film, Trash2, Tv } from "lucide-react";
+import { Clock, Film, Pencil, Trash2, Tv } from "lucide-react";
 import { Poster } from "../Poster";
 import type { WatchEvent } from "../../api";
+import type { ShowToast } from "../../hooks/useToast";
 import { watchEventLabel, watchEventTitle } from "../../utils/watchEvents";
 import { KICKER } from "../typography";
+import { WatchNoteEditor } from "../WatchNoteEditor";
 import { WatchDateEditor, type WatchDateChange } from "./WatchDateEditor";
 import { RewatchChip } from "./RewatchChip";
+
+const ROW_ACTION =
+  "tap-target shrink-0 rounded p-1 opacity-100 sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:opacity-100 transition-[opacity,color,background-color] duration-fast";
 
 /**
  * A title's past watch events, newest first, each row carrying an icon for its
@@ -14,19 +19,36 @@ import { RewatchChip } from "./RewatchChip";
  * With `onEditDate`, each row also offers "Edit date" (#1303), which opens a
  * small date form under it; `onEditDate` saves, and resolves once the history
  * shows the new date (the form closes) or rejects (it stays open).
+ *
+ * With `onNoteSaved`, each row shows its note and opens the same note editor
+ * History does (#1305). One editor is open at a time, date or note. The list
+ * is paged: "Show more" sits under it while the last page came back full.
  */
 export function WatchHistorySection({
   history,
   loading,
   onDeleteEvent,
   onEditDate,
+  hasMore = false,
+  loadingMore = false,
+  onShowMore,
+  onNoteSaved,
+  onShowToast,
 }: {
   history: WatchEvent[];
   loading: boolean;
   onDeleteEvent: (event: WatchEvent) => void;
   onEditDate?: ((event: WatchEvent, change: WatchDateChange) => Promise<void>) | undefined;
+  hasMore?: boolean | undefined;
+  loadingMore?: boolean | undefined;
+  onShowMore?: (() => void) | undefined;
+  onNoteSaved?: ((eventId: string, note: string | null) => void) | undefined;
+  onShowToast?: ShowToast | undefined;
 }) {
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; kind: "date" | "note" } | null>(null);
+  const isEditing = (id: string, kind: "date" | "note") => editing?.id === id && editing.kind === kind;
+  const toggleEditor = (id: string, kind: "date" | "note") => setEditing(isEditing(id, kind) ? null : { id, kind });
+  const canEditNotes = onNoteSaved && onShowToast;
   return (
     <div>
       {/* No "Log a Watch" button beside the heading: the panel's primary
@@ -82,6 +104,11 @@ export function WatchHistorySection({
                       {event.rewatch && <p className="meta-row"><RewatchChip /></p>}
                     </>
                   )}
+                  {event.note && !isEditing(event.id, "note") && (
+                    <p className="mt-0.5 whitespace-pre-wrap text-xs italic" style={{ color: "var(--text-dim)" }}>
+                      {event.note}
+                    </p>
+                  )}
                 </div>
                 <time className="meta-row shrink-0" style={{ color: "var(--text-mute)" }}>
                   {event.dateUnknown
@@ -91,25 +118,44 @@ export function WatchHistorySection({
                 {onEditDate && (
                   <button
                     type="button"
-                    onClick={() => setEditingId(editingId === event.id ? null : event.id)}
-                    aria-expanded={editingId === event.id}
-                    className="tap-target shrink-0 rounded p-1 text-[var(--text-mute)] opacity-100 sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:opacity-100 hover:bg-[var(--surface-strong)] hover:text-[var(--text)] transition-[opacity,color,background-color] duration-fast"
+                    onClick={() => toggleEditor(event.id, "date")}
+                    aria-expanded={isEditing(event.id, "date")}
+                    className={`${ROW_ACTION} text-[var(--text-mute)] hover:bg-[var(--surface-strong)] hover:text-[var(--text)]`}
                     aria-label={`Edit date of ${watchEventLabel(event)}`}
                     title="Edit date"
                   >
                     <Clock className="h-3.5 w-3.5" />
                   </button>
                 )}
+                {/* A pencil, not History's notebook: an icon two lazy chunks
+                    share moves into the preloaded icons chunk, and the cold
+                    start would pay for this one. */}
+                {canEditNotes && (
+                  <button
+                    type="button"
+                    onClick={() => toggleEditor(event.id, "note")}
+                    aria-expanded={isEditing(event.id, "note")}
+                    className={`${ROW_ACTION} hover:bg-[var(--surface-strong)]`}
+                    aria-label={event.note ? `Edit note on ${watchEventLabel(event)}` : `Add note to ${watchEventLabel(event)}`}
+                    title={event.note ? "Edit note" : "Add note"}
+                  >
+                    <Pencil
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5"
+                      style={{ color: event.note ? "var(--accent-text)" : "var(--text-mute)" }}
+                    />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onDeleteEvent(event)}
-                  className="tap-target shrink-0 rounded p-1 text-[var(--text-mute)] opacity-100 sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:opacity-100 hover:bg-danger/10 hover:text-danger transition-[opacity,color,background-color] duration-fast"
+                  className={`${ROW_ACTION} text-[var(--text-mute)] hover:bg-danger/10 hover:text-danger`}
                   aria-label={`Remove watch of ${watchEventLabel(event)}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
-              {onEditDate && editingId === event.id && (
+              {onEditDate && isEditing(event.id, "date") && (
                 <div className="px-3 pb-3">
                   <WatchDateEditor
                     event={event}
@@ -117,17 +163,35 @@ export function WatchHistorySection({
                     onSave={async (change) => {
                       try {
                         await onEditDate(event, change);
-                        setEditingId(null);
+                        setEditing(null);
                       } catch {
                         // The caller has said what went wrong; the form keeps what was entered.
                       }
                     }}
-                    onCancel={() => setEditingId(null)}
+                    onCancel={() => setEditing(null)}
                   />
                 </div>
               )}
+              {canEditNotes && isEditing(event.id, "note") && (
+                <WatchNoteEditor
+                  event={event}
+                  onSaved={(note) => onNoteSaved(event.id, note)}
+                  onClose={() => setEditing(null)}
+                  showToast={onShowToast}
+                />
+              )}
             </div>
           ))}
+          {hasMore && onShowMore && (
+            <button
+              type="button"
+              className="btn-secondary btn-sm mt-1 w-full"
+              onClick={onShowMore}
+              disabled={loadingMore}
+            >
+              {loadingMore ? "Loading…" : "Show more"}
+            </button>
+          )}
         </div>
       )}
     </div>

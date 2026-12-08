@@ -17,7 +17,8 @@ describe("SubtitlePreview", () => {
     expect(sample().style.fontSize).toBe("12px");
     expect(sample().style.fontWeight).toBe("400");
     expect(sample().style.color).toBe("rgb(255, 255, 255)");
-    expect(sample().style.textShadow).toContain("rgba(0, 0, 0, 1)");
+    // An opaque black outline. Serialized the way a browser does, as rgb().
+    expect(sample().style.textShadow).toContain("rgb(0, 0, 0)");
   });
 
   it("follows size, bold, colours and outline", () => {

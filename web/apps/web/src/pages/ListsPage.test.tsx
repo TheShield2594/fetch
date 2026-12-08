@@ -1316,3 +1316,111 @@ describe("ListsPage copying a shared list", () => {
     expect(sharedCopyApi.copySharedList).not.toHaveBeenCalled();
   });
 });
+
+describe("ListsPage filters inside a list (#1267)", () => {
+  const titled = (
+    name: string,
+    type: "movie" | "series",
+    year: number | null,
+    genres: string[],
+    rating: number | null
+  ): ListItemWithMeta => ({
+    ...itemIn(SCIFI, name),
+    type,
+    metadata: { name, poster: null, year, genres, rating },
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+    getListItems.mockImplementation(async () => ({
+      items: [
+        titled("Solaris", "movie", 1972, ["Drama", "Science Fiction"], 7.6),
+        titled("Stalker", "movie", 1979, ["Drama"], 8.1),
+        titled("Severance", "series", 2022, ["Drama", "Mystery"], 8.4),
+        titled("Dark", "series", 2017, ["Mystery", "Science Fiction"], 6.4),
+        // No metadata row yet: shown until a filter that reads one is set.
+        { ...itemIn(SCIFI, "Pending"), metadata: null },
+      ],
+    }));
+  });
+
+  const shown = () =>
+    screen
+      .queryAllByRole("button", { name: /^Open details for/ })
+      .map((el) => el.getAttribute("aria-label")!.replace("Open details for ", ""))
+      .sort();
+
+  const openFilters = async (user: ReturnType<typeof userEvent.setup>) => {
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+  };
+  const typeFilter = (name: string) =>
+    within(screen.getByRole("group", { name: "Filter by type" })).getByRole("button", { name });
+
+  it("narrows by type, genre, years and rating, ANDing them, and clears", async () => {
+    const user = userEvent.setup();
+    await openFilters(user);
+    const loads = getListItems.mock.calls.length;
+
+    await user.click(typeFilter("Shows"));
+    expect(shown()).toEqual(["Dark", "Severance"]);
+    expect(screen.getByRole("button", { name: "Filters (1 active)" })).toBeInTheDocument();
+
+    await user.click(within(screen.getByRole("group", { name: "Genres" })).getByRole("button", { name: "Science Fiction" }));
+    expect(shown()).toEqual(["Dark"]);
+    expect(screen.getByRole("button", { name: "Filters (2 active)" })).toBeInTheDocument();
+
+    await user.click(typeFilter("All"));
+    expect(shown()).toEqual(["Dark", "Solaris"]);
+
+    await user.type(screen.getByLabelText("Latest year"), "2000");
+    expect(shown()).toEqual(["Solaris"]);
+
+    await user.selectOptions(screen.getByLabelText("TMDB rating"), "8");
+    expect(shown()).toEqual([]);
+    expect(screen.getByText("No titles match")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters (3 active)" })).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Clear filters" })[0]!);
+    expect(shown()).toEqual(["Dark", "Pending", "Severance", "Solaris", "Stalker"]);
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    // Filtering asks the server nothing.
+    expect(getListItems.mock.calls.length).toBe(loads);
+  });
+
+  it("narrows by a year range and by a minimum rating", async () => {
+    const user = userEvent.setup();
+    await openFilters(user);
+
+    await user.type(screen.getByLabelText("Earliest year"), "1975");
+    await user.type(screen.getByLabelText("Latest year"), "2020");
+    expect(shown()).toEqual(["Dark", "Stalker"]);
+
+    await user.clear(screen.getByLabelText("Earliest year"));
+    await user.clear(screen.getByLabelText("Latest year"));
+    expect(shown()).toHaveLength(5);
+    await user.selectOptions(screen.getByLabelText("TMDB rating"), "8");
+    expect(shown()).toEqual(["Severance", "Stalker"]);
+  });
+
+  it("selects only the filtered titles with Select all", async () => {
+    const user = userEvent.setup();
+    await openFilters(user);
+    await user.click(typeFilter("Films"));
+    expect(shown()).toEqual(["Pending", "Solaris", "Stalker"]);
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("button", { name: "Select all" }));
+
+    expect(screen.getByText("3 selected")).toBeInTheDocument();
+  });
+});

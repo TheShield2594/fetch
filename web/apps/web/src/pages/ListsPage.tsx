@@ -46,6 +46,15 @@ import { ListLinkPanel } from "../components/ListLinkPanel";
 import { ListSharePanel } from "../components/ListSharePanel";
 import { ListDetailsDialog } from "../components/ListDetailsDialog";
 import { ListBackdrop } from "../components/ListBackdrop";
+import {
+  countActiveFilters,
+  genresOf,
+  ListFiltersButton,
+  ListFiltersPanel,
+  matchesListFilters,
+  NO_LIST_FILTERS,
+  type ListFilterState,
+} from "../components/ListFilters";
 import { ShowOnTvMenu } from "../components/ShowOnTvMenu";
 import { SelectField } from "../components/SelectField";
 import { isShownList, listDisplayName, orderListsForRail } from "../components/sidebar-data";
@@ -652,6 +661,10 @@ function ListView({
   );
   const [sortReversed, setSortReversed] = useState(() => readSortReversed(list.id));
   const [filterQuery, setFilterQuery] = useState("");
+  // The filters panel (#1267): this view's own, so a switch of list resets it.
+  const [filters, setFilters] = useState<ListFilterState>(NO_LIST_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersPanelId = useId();
   const [renderLimit, setRenderLimit] = useState(RENDER_PAGE_SIZE);
   // Reorder mode: the order being arranged, or null when not arranging.
   const [draft, setDraft] = useState<ListItemWithMeta[] | null>(null);
@@ -781,11 +794,23 @@ function ListView({
   // what the search box narrows it to — a filtered-out item is still in it.
   const existingItemKeys = useMemo(() => new Set(items.map(itemKey)), [items]);
 
+  const activeFilters = countActiveFilters(filters);
+  const genreChoices = useMemo(() => genresOf(items), [items]);
   const displayedItems = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
-    const matching = q ? items.filter((item) => itemName(item).toLowerCase().includes(q)) : items;
+    const matching = items.filter(
+      (item) => (!q || itemName(item).toLowerCase().includes(q)) && matchesListFilters(item, filters)
+    );
     return sortItems(matching, sortBy, sortReversed);
-  }, [items, filterQuery, sortBy, sortReversed]);
+  }, [items, filterQuery, filters, sortBy, sortReversed]);
+  const updateFilters = (next: Partial<ListFilterState>) => {
+    setFilters((current) => ({ ...current, ...next }));
+    setRenderLimit(RENDER_PAGE_SIZE);
+  };
+  const clearFilters = () => {
+    setFilters(NO_LIST_FILTERS);
+    setRenderLimit(RENDER_PAGE_SIZE);
+  };
 
   // What the grid is a window onto: the arrangement while arranging (all of
   // it, filter or not), the sorted and filtered titles otherwise. Arranging
@@ -873,7 +898,10 @@ function ListView({
 
   const startArranging = () => {
     setSelecting(false);
+    // The whole list is arranged, so nothing narrows it meanwhile.
     setFilterQuery("");
+    setFilters(NO_LIST_FILTERS);
+    setFiltersOpen(false);
     setDraft(sortItems(items, "manual"));
   };
 
@@ -1190,6 +1218,12 @@ function ListView({
               style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
             />
           </div>
+          <ListFiltersButton
+            count={activeFilters}
+            open={filtersOpen}
+            onToggle={() => setFiltersOpen((open) => !open)}
+            controls={filtersPanelId}
+          />
           <label htmlFor={sortId} className="sr-only">Sort by</label>
           <SelectField
             id={sortId}
@@ -1233,6 +1267,16 @@ function ListView({
             <CheckSquare className="h-4 w-4" />
           </button>
         </div>
+      )}
+
+      {items.length > 0 && !draft && filtersOpen && (
+        <ListFiltersPanel
+          id={filtersPanelId}
+          filters={filters}
+          onChange={updateFilters}
+          onClear={clearFilters}
+          genres={genreChoices}
+        />
       )}
 
       {draft && (
@@ -1291,8 +1335,15 @@ function ListView({
           <div className="flex h-20 w-20 items-center justify-center rounded-full ring-1" style={{ backgroundColor: "var(--surface)", "--tw-ring-color": "var(--border)" } as React.CSSProperties}>
             <Search className="h-10 w-10" style={{ color: "var(--text-mute)" }} />
           </div>
-          <p className={`mt-4 ${SECTION_TITLE}`} style={{ color: "var(--text-dim)" }}>No matches</p>
-          <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>Try a different search term.</p>
+          <p className={`mt-4 ${SECTION_TITLE}`} style={{ color: "var(--text-dim)" }}>No titles match</p>
+          <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>
+            {activeFilters > 0 ? "Nothing on this list matches every filter. Try loosening one." : "Try a different search term."}
+          </p>
+          {activeFilters > 0 && (
+            <button type="button" onClick={clearFilters} className={`mt-3 ${EMPTY_STATE_ACTION}`}>
+              Clear filters
+            </button>
+          )}
         </div>
       ) : (
         <PosterGrid className="content-in">

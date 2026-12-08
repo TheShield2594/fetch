@@ -32,6 +32,7 @@ vi.mock("../api", async (importOriginal) => {
       saveCollections: vi.fn(),
       getAddonConfig: vi.fn(),
       updateAddonConfig: vi.fn(),
+      getWatchedTitles: vi.fn(),
     },
   };
 });
@@ -1057,6 +1058,59 @@ describe("ListsPage inside a list", () => {
 
     expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, { name: "Sci-Fi Night", description: "Three films" });
   });
+
+  describe("ranked lists (#1268)", () => {
+    const ranks = () => screen.queryAllByTestId("rank-badge").map((badge) => badge.textContent);
+    const rankedList = (over: Partial<CatalogList> = {}) => {
+      const ranked = { ...SCIFI, sortMode: "manual" as const, ranked: true, ...over };
+      getLists.mockResolvedValue({ lists: [WATCHLIST, ranked] });
+      writeCache("lists:all", [WATCHLIST, ranked]);
+    };
+
+    it("turns ranking on from the edit dialog", async () => {
+      const user = userEvent.setup();
+      vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, ranked: true } });
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      await user.click(screen.getByRole("button", { name: "Edit list details" }));
+      const dialog = within(screen.getByRole("dialog", { name: "Edit list" }));
+      const box = dialog.getByRole("checkbox", { name: /ranked list/i });
+      expect(box).not.toBeChecked();
+      await user.click(box);
+      await user.click(dialog.getByRole("button", { name: "Save" }));
+
+      expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, { name: "Sci-Fi Night", description: "", ranked: true });
+    });
+
+    it("numbers the titles in My order, and not in another sort or a search", async () => {
+      const user = userEvent.setup();
+      vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, sortMode: "name" } });
+      rankedList();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      expect(titlesInOrder()).toEqual(["Open details for Solaris", "Open details for Stalker", "Open details for Mirror"]);
+      expect(ranks()).toEqual(["1", "2", "3"]);
+      expect(screen.getByRole("img", { name: "Number 1" })).toBeInTheDocument();
+
+      await user.type(screen.getByLabelText("Search within list"), "st");
+      expect(ranks()).toEqual([]);
+      await user.clear(screen.getByLabelText("Search within list"));
+      expect(ranks()).toEqual(["1", "2", "3"]);
+
+      await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+      expect(ranks()).toEqual([]);
+    });
+
+    it("draws no numbers on a list that isn't ranked", async () => {
+      rankedList({ ranked: false });
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      expect(ranks()).toEqual([]);
+    });
+  });
 });
 
 describe("ListsPage cover and backdrop (#1006)", () => {
@@ -1314,5 +1368,176 @@ describe("ListsPage copying a shared list", () => {
 
     await waitFor(() => expect(currentSearch()).toBe(""));
     expect(sharedCopyApi.copySharedList).not.toHaveBeenCalled();
+  });
+});
+
+describe("ListsPage filters inside a list (#1267)", () => {
+  const titled = (
+    name: string,
+    type: "movie" | "series",
+    year: number | null,
+    genres: string[],
+    rating: number | null
+  ): ListItemWithMeta => ({
+    ...itemIn(SCIFI, name),
+    type,
+    metadata: { name, poster: null, year, genres, rating },
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+    getListItems.mockImplementation(async () => ({
+      items: [
+        titled("Solaris", "movie", 1972, ["Drama", "Science Fiction"], 7.6),
+        titled("Stalker", "movie", 1979, ["Drama"], 8.1),
+        titled("Severance", "series", 2022, ["Drama", "Mystery"], 8.4),
+        titled("Dark", "series", 2017, ["Mystery", "Science Fiction"], 6.4),
+        // No metadata row yet: shown until a filter that reads one is set.
+        { ...itemIn(SCIFI, "Pending"), metadata: null },
+      ],
+    }));
+  });
+
+  const shown = () =>
+    screen
+      .queryAllByRole("button", { name: /^Open details for/ })
+      .map((el) => el.getAttribute("aria-label")!.replace("Open details for ", ""))
+      .sort();
+
+  const openFilters = async (user: ReturnType<typeof userEvent.setup>) => {
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+  };
+  const typeFilter = (name: string) =>
+    within(screen.getByRole("group", { name: "Filter by type" })).getByRole("button", { name });
+
+  it("narrows by type, genre, years and rating, ANDing them, and clears", async () => {
+    const user = userEvent.setup();
+    await openFilters(user);
+    const loads = getListItems.mock.calls.length;
+
+    await user.click(typeFilter("Shows"));
+    expect(shown()).toEqual(["Dark", "Severance"]);
+    expect(screen.getByRole("button", { name: "Filters (1 active)" })).toBeInTheDocument();
+
+    await user.click(within(screen.getByRole("group", { name: "Genres" })).getByRole("button", { name: "Science Fiction" }));
+    expect(shown()).toEqual(["Dark"]);
+    expect(screen.getByRole("button", { name: "Filters (2 active)" })).toBeInTheDocument();
+
+    await user.click(typeFilter("All"));
+    expect(shown()).toEqual(["Dark", "Solaris"]);
+
+    await user.type(screen.getByLabelText("Latest year"), "2000");
+    expect(shown()).toEqual(["Solaris"]);
+
+    await user.selectOptions(screen.getByLabelText("TMDB rating"), "8");
+    expect(shown()).toEqual([]);
+    expect(screen.getByText("No titles match")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters (3 active)" })).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Clear filters" })[0]!);
+    expect(shown()).toEqual(["Dark", "Pending", "Severance", "Solaris", "Stalker"]);
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    // Filtering asks the server nothing.
+    expect(getListItems.mock.calls.length).toBe(loads);
+  });
+
+  it("narrows by a year range and by a minimum rating", async () => {
+    const user = userEvent.setup();
+    await openFilters(user);
+
+    await user.type(screen.getByLabelText("Earliest year"), "1975");
+    await user.type(screen.getByLabelText("Latest year"), "2020");
+    expect(shown()).toEqual(["Dark", "Stalker"]);
+
+    await user.clear(screen.getByLabelText("Earliest year"));
+    await user.clear(screen.getByLabelText("Latest year"));
+    expect(shown()).toHaveLength(5);
+    await user.selectOptions(screen.getByLabelText("TMDB rating"), "8");
+    expect(shown()).toEqual(["Severance", "Stalker"]);
+  });
+
+  it("selects only the filtered titles with Select all", async () => {
+    const user = userEvent.setup();
+    await openFilters(user);
+    await user.click(typeFilter("Films"));
+    expect(shown()).toEqual(["Pending", "Solaris", "Stalker"]);
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("button", { name: "Select all" }));
+
+    expect(screen.getByText("3 selected")).toBeInTheDocument();
+  });
+
+  describe("watched (#1269)", () => {
+    const getWatchedTitles = vi.mocked(api.getWatchedTitles);
+    const watchedFilter = (name: string) =>
+      within(screen.getByRole("group", { name: "Filter by watched" })).getByRole("button", { name });
+
+    beforeEach(() => {
+      getWatchedTitles.mockReset();
+      // A film logged, and a show with an episode logged: both count as watched.
+      getWatchedTitles.mockResolvedValue({ movies: ["tt-stalker"], series: ["tt-dark"] });
+    });
+
+    it("hides watched films and shows with Unwatched, shows only them with Watched", async () => {
+      const user = userEvent.setup();
+      await openFilters(user);
+
+      await user.click(watchedFilter("Unwatched"));
+      await waitFor(() => expect(shown()).toEqual(["Pending", "Severance", "Solaris"]));
+      expect(screen.getByRole("button", { name: "Filters (1 active)" })).toBeInTheDocument();
+
+      await user.click(watchedFilter("Watched"));
+      expect(shown()).toEqual(["Dark", "Stalker"]);
+
+      await user.click(watchedFilter("All"));
+      expect(shown()).toHaveLength(5);
+      expect(getWatchedTitles).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks nothing until the watched filter is used", async () => {
+      const user = userEvent.setup();
+      await openFilters(user);
+      await user.click(watchedFilter("All"));
+      await user.click(typeFilter("Shows"));
+
+      expect(getWatchedTitles).not.toHaveBeenCalled();
+    });
+
+    it("uses a recent answer at once, without asking again", async () => {
+      writeCache("dash:watched-titles", ["tt-solaris"]);
+      const user = userEvent.setup();
+      await openFilters(user);
+
+      await user.click(watchedFilter("Watched"));
+      expect(shown()).toEqual(["Solaris"]);
+      expect(getWatchedTitles).not.toHaveBeenCalled();
+    });
+
+    it("keeps the grid while loading, then says so and goes back to All when it fails", async () => {
+      let fail!: (reason: unknown) => void;
+      getWatchedTitles.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+      const user = userEvent.setup();
+      await openFilters(user);
+
+      await user.click(watchedFilter("Unwatched"));
+      expect(screen.getByRole("status", { name: "Loading what you've watched" })).toBeInTheDocument();
+      expect(shown()).toHaveLength(5);
+
+      await act(async () => fail(new Error("offline")));
+      expect(await screen.findByText(/couldn't load what you've watched/i)).toBeInTheDocument();
+      expect(watchedFilter("All")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByRole("status", { name: "Loading what you've watched" })).not.toBeInTheDocument();
+    });
   });
 });

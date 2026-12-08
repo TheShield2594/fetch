@@ -79,6 +79,8 @@ describe("shared lists", () => {
         name: "Films to watch together",
         description: null,
         shareGeneration,
+        sortMode: "manual",
+        ranked: false,
         _count: { items: 2 },
       });
 
@@ -90,7 +92,7 @@ describe("shared lists", () => {
       ]);
       prismaMock.metadata.findMany.mockImplementation(async ({ where }: { where: { type: string } }) =>
         where.type === "movie"
-          ? [{ imdbId: "tt1", type: "movie", name: "Dune", poster: "https://image.tmdb.org/p.jpg", year: 2021, genres: ["Sci-Fi"], rating: 8 }]
+          ? [{ imdbId: "tt1", type: "movie", name: "Dune", poster: "https://image.tmdb.org/p.jpg", year: 2021, genres: ["Sci-Fi"], rating: 8, tmdbId: 438631 }]
           : []
       );
 
@@ -106,10 +108,14 @@ describe("shared lists", () => {
         // No art chosen (#1006): automatic.
         coverUrl: null,
         backdropUrl: null,
+        // #1268: its sort and whether it is numbered.
+        sortMode: "manual",
+        ranked: false,
       });
       expect(body.items).toEqual([
-        { type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: "https://image.tmdb.org/p.jpg", genres: ["Sci-Fi"], rating: 8 },
-        { type: "series", imdbId: "tt2", name: "tt2", year: null, poster: null, genres: [], rating: null },
+        // #1259: the TMDB id for the page's link out, null when unknown.
+        { type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: "https://image.tmdb.org/p.jpg", genres: ["Sci-Fi"], rating: 8, tmdbId: 438631 },
+        { type: "series", imdbId: "tt2", name: "tt2", year: null, poster: null, genres: [], rating: null, tmdbId: null },
       ]);
       expect(JSON.stringify(body)).not.toContain(PROFILE_ID);
     });
@@ -132,6 +138,23 @@ describe("shared lists", () => {
         coverUrl: "https://image.tmdb.org/t/p/w500/dune.jpg",
         backdropUrl: "https://image.tmdb.org/t/p/original/dune-bg.jpg",
       });
+    });
+
+    it("says when the list is ranked, with its sort (#1268)", async () => {
+      prismaMock.list.findUnique.mockResolvedValue({
+        id: LIST_ID,
+        name: "Top films",
+        description: null,
+        shareGeneration: 1,
+        sortMode: "manual",
+        ranked: true,
+        _count: { items: 0 },
+      });
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+
+      const response = await (await buildApp()).inject({ method: "GET", url: `/shared/lists/${LIST_ID}/${await keyFor(1)}` });
+
+      expect(response.json().list).toMatchObject({ sortMode: "manual", ranked: true });
     });
 
     // #1261: the website's server asks for this to fill in a link preview.

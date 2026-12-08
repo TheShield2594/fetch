@@ -300,6 +300,9 @@ model List {
   // view, the TV's row, its Stremio catalog and the Home-folder rows it fills.
   // "manual" is the arranged order (ListItem.position).
   sortMode ListSortMode @default(manual)
+  // A ranked list (#1268): in "manual" order its titles are numbered 1, 2,
+  // 3… on the website's list view and its shared page. Nothing else reads it.
+  ranked Boolean @default(false)
   // Where the list sits among the profile's lists (#1005), 0-based; set by
   // PUT /lists/order for custom lists. NULL (never arranged, and always for the
   // watchlist and the collection) sorts after the arranged ones, oldest first.

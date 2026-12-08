@@ -255,6 +255,21 @@ describe("lists routes", () => {
       ]);
     });
 
+    it("says which lists are ranked (#1268)", async () => {
+      prismaMock.list.findMany.mockResolvedValue([
+        { ...listRow({ kind: "custom", name: "Top ten", ranked: true }), _count: { items: 10 } },
+        { ...listRow({ id: OTHER_LIST_ID, name: "Weekend", kind: "custom", ranked: false }), _count: { items: 2 } },
+      ]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/lists" });
+
+      expect(res.json().lists).toEqual([
+        expect.objectContaining({ name: "Top ten", ranked: true }),
+        expect.objectContaining({ name: "Weekend", ranked: false }),
+      ]);
+    });
+
     it("skips the cover query for a summary", async () => {
       prismaMock.list.findMany.mockResolvedValue([
         { ...listRow({ kind: "custom", name: "Weekend" }), _count: { items: 5 } },
@@ -573,6 +588,28 @@ describe("lists routes", () => {
       expect(res.statusCode).toBe(200);
       expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { description: "Short" } });
       expect(listLinks.pushListLinkRename).not.toHaveBeenCalled();
+    });
+
+    // #1268: numbered in its own order.
+    it("turns ranking on and off, and refuses anything but a boolean", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow());
+      prismaMock.list.update.mockResolvedValue(listRow());
+      const app = await buildApp();
+
+      const on = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { ranked: true } });
+      expect(on.statusCode).toBe(200);
+      expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { ranked: true } });
+
+      await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { ranked: false } });
+      expect(prismaMock.list.update).toHaveBeenLastCalledWith({ where: { id: LIST_ID }, data: { ranked: false } });
+
+      prismaMock.list.update.mockClear();
+      for (const ranked of ["yes", 1, null]) {
+        const res = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { ranked } });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toBe("ranked must be a boolean");
+      }
+      expect(prismaMock.list.update).not.toHaveBeenCalled();
     });
 
     it("clears the description on an empty string", async () => {

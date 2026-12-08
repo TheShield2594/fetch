@@ -46,6 +46,16 @@ import { ListLinkPanel } from "../components/ListLinkPanel";
 import { ListSharePanel } from "../components/ListSharePanel";
 import { ListDetailsDialog } from "../components/ListDetailsDialog";
 import { ListBackdrop } from "../components/ListBackdrop";
+import { RankBadge } from "../components/RankBadge";
+import {
+  countActiveFilters,
+  genresOf,
+  ListFiltersButton,
+  ListFiltersPanel,
+  matchesListFilters,
+  NO_LIST_FILTERS,
+  type ListFilterState,
+} from "../components/ListFilters";
 import { ShowOnTvMenu } from "../components/ShowOnTvMenu";
 import { SelectField } from "../components/SelectField";
 import { isShownList, listDisplayName, orderListsForRail } from "../components/sidebar-data";
@@ -93,6 +103,9 @@ const SORT_LABELS: Record<SortOption, string> = {
 };
 
 const DEFAULT_SORT: SortOption = "manual";
+
+/** Every title the profile has watched: Discover's and the Shelf's key (#1269). */
+const WATCHED_TITLES_CACHE_KEY = "dash:watched-titles";
 
 // Per list, and the list's own (#1190): a sort is a way of looking at one list
 // — the watchlist by date added, a ranked list in its own order — so one
@@ -652,6 +665,10 @@ function ListView({
   );
   const [sortReversed, setSortReversed] = useState(() => readSortReversed(list.id));
   const [filterQuery, setFilterQuery] = useState("");
+  // The filters panel (#1267): this view's own, so a switch of list resets it.
+  const [filters, setFilters] = useState<ListFilterState>(NO_LIST_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersPanelId = useId();
   const [renderLimit, setRenderLimit] = useState(RENDER_PAGE_SIZE);
   // Reorder mode: the order being arranged, or null when not arranging.
   const [draft, setDraft] = useState<ListItemWithMeta[] | null>(null);
@@ -781,11 +798,64 @@ function ListView({
   // what the search box narrows it to — a filtered-out item is still in it.
   const existingItemKeys = useMemo(() => new Set(items.map(itemKey)), [items]);
 
+  // Every title the profile has watched (#1269), for the watched filter:
+  // Discover's and the Shelf's answer, under their key, so a recent one shows
+  // at once. Asked for only once that filter is first used; until there is an
+  // answer the filter waits rather than hiding everything.
+  const [watchedTitles, setWatchedTitles, watchedMeta] = useCachedState<string[]>(WATCHED_TITLES_CACHE_KEY, []);
+  const [watchedKnown, setWatchedKnown] = useState(watchedMeta.hadCachedValue);
+  const [watchedLoading, setWatchedLoading] = useState(false);
+  const watchedRequestRef = useRef<AbortController | null>(null);
+  useEffect(() => () => watchedRequestRef.current?.abort(), []);
+  const watchedIds = useMemo(() => (watchedKnown ? new Set(watchedTitles) : null), [watchedKnown, watchedTitles]);
+  const loadWatched = () => {
+    if (watchedRequestRef.current) return;
+    if (watchedMeta.isFresh()) {
+      setWatchedKnown(true);
+      return;
+    }
+    const controller = new AbortController();
+    watchedRequestRef.current = controller;
+    const hadAnswer = watchedKnown;
+    if (!hadAnswer) setWatchedLoading(true);
+    api.getWatchedTitles(controller.signal).then(
+      (answer) => {
+        if (controller.signal.aborted) return;
+        setWatchedTitles([...answer.movies, ...answer.series]);
+        setWatchedKnown(true);
+        setWatchedLoading(false);
+      },
+      (err: unknown) => {
+        if (controller.signal.aborted) return;
+        // Asked again the next time the filter is used.
+        watchedRequestRef.current = null;
+        setWatchedLoading(false);
+        // A cached answer is still shown; with none, the filter can't be applied.
+        if (hadAnswer) return;
+        setFilters((current) => ({ ...current, watched: "all" }));
+        showToast(`Couldn't load what you've watched (${reasonOf(err, "unknown error")})`, "error");
+      }
+    );
+  };
+
+  const activeFilters = countActiveFilters(filters);
+  const genreChoices = useMemo(() => genresOf(items), [items]);
   const displayedItems = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
-    const matching = q ? items.filter((item) => itemName(item).toLowerCase().includes(q)) : items;
+    const matching = items.filter(
+      (item) => (!q || itemName(item).toLowerCase().includes(q)) && matchesListFilters(item, filters, watchedIds)
+    );
     return sortItems(matching, sortBy, sortReversed);
-  }, [items, filterQuery, sortBy, sortReversed]);
+  }, [items, filterQuery, filters, watchedIds, sortBy, sortReversed]);
+  const updateFilters = (next: Partial<ListFilterState>) => {
+    setFilters((current) => ({ ...current, ...next }));
+    setRenderLimit(RENDER_PAGE_SIZE);
+    if (next.watched !== undefined && next.watched !== "all") loadWatched();
+  };
+  const clearFilters = () => {
+    setFilters(NO_LIST_FILTERS);
+    setRenderLimit(RENDER_PAGE_SIZE);
+  };
 
   // What the grid is a window onto: the arrangement while arranging (all of
   // it, filter or not), the sorted and filtered titles otherwise. Arranging
@@ -828,17 +898,20 @@ function ListView({
   const saveDetails = async ({
     name,
     description,
+    ranked,
     coverUrl,
     backdropUrl,
   }: {
     name: string;
     description: string;
+    ranked?: boolean | undefined;
     coverUrl?: string | null | undefined;
     backdropUrl?: string | null | undefined;
   }) => {
     await api.updateList(list.id, {
       name,
       description,
+      ...(ranked !== undefined && ranked !== (list.ranked ?? false) ? { ranked } : {}),
       ...(coverUrl !== undefined && coverUrl !== (list.coverUrl ?? null) ? { coverUrl } : {}),
       ...(backdropUrl !== undefined && backdropUrl !== (list.backdropUrl ?? null) ? { backdropUrl } : {}),
     });
@@ -873,7 +946,10 @@ function ListView({
 
   const startArranging = () => {
     setSelecting(false);
+    // The whole list is arranged, so nothing narrows it meanwhile.
     setFilterQuery("");
+    setFilters(NO_LIST_FILTERS);
+    setFiltersOpen(false);
     setDraft(sortItems(items, "manual"));
   };
 
@@ -1064,6 +1140,9 @@ function ListView({
 
   const moveTargets = lists.filter((other) => other.id !== list.id);
   const canArrange = sortBy === "manual" && items.length > 1;
+  // A ranked list numbers its titles in My order (#1268), when the grid is the
+  // whole order: a search or a filter would number what is left instead.
+  const showRanks = Boolean(list.ranked) && sortBy === "manual" && !filterQuery.trim() && activeFilters === 0;
   const iconButton =
     "flex h-9 w-9 flex-none items-center justify-center rounded-full border transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)]";
   const iconButtonStyle = { borderColor: "var(--border-strong)", color: "var(--text-dim)" };
@@ -1190,6 +1269,12 @@ function ListView({
               style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
             />
           </div>
+          <ListFiltersButton
+            count={activeFilters}
+            open={filtersOpen}
+            onToggle={() => setFiltersOpen((open) => !open)}
+            controls={filtersPanelId}
+          />
           <label htmlFor={sortId} className="sr-only">Sort by</label>
           <SelectField
             id={sortId}
@@ -1235,6 +1320,17 @@ function ListView({
         </div>
       )}
 
+      {items.length > 0 && !draft && filtersOpen && (
+        <ListFiltersPanel
+          id={filtersPanelId}
+          filters={filters}
+          onChange={updateFilters}
+          onClear={clearFilters}
+          genres={genreChoices}
+          watchedLoading={watchedLoading}
+        />
+      )}
+
       {draft && (
         <div
           className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
@@ -1278,6 +1374,7 @@ function ListView({
                   name={name}
                   hover={false}
                   meta={metaRun(kindWord(item.type), item.metadata?.year)}
+                  marker={list.ranked ? <RankBadge rank={index + 1} /> : undefined}
                 />
                 <div className="mt-1 flex justify-center">
                   <ReorderControls index={index} count={draft.length} label={name} disabled={savingOrder} onMove={(from, to) => setDraft((current) => (current ? moveItem(current, from, to) : current))} />
@@ -1291,8 +1388,15 @@ function ListView({
           <div className="flex h-20 w-20 items-center justify-center rounded-full ring-1" style={{ backgroundColor: "var(--surface)", "--tw-ring-color": "var(--border)" } as React.CSSProperties}>
             <Search className="h-10 w-10" style={{ color: "var(--text-mute)" }} />
           </div>
-          <p className={`mt-4 ${SECTION_TITLE}`} style={{ color: "var(--text-dim)" }}>No matches</p>
-          <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>Try a different search term.</p>
+          <p className={`mt-4 ${SECTION_TITLE}`} style={{ color: "var(--text-dim)" }}>No titles match</p>
+          <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>
+            {activeFilters > 0 ? "Nothing on this list matches every filter. Try loosening one." : "Try a different search term."}
+          </p>
+          {activeFilters > 0 && (
+            <button type="button" onClick={clearFilters} className={`mt-3 ${EMPTY_STATE_ACTION}`}>
+              Clear filters
+            </button>
+          )}
         </div>
       ) : (
         <PosterGrid className="content-in">
@@ -1311,6 +1415,10 @@ function ListView({
                 eager={index < 5}
                 meta={metaRun(kindWord(item.type), item.metadata?.year)}
                 rating={rating != null && rating > 0 ? { source: "tmdb", value: rating } : null}
+                // The whole manual order is displayed and the window starts at
+                // its top, so the index here is the title's place in it.
+                // Not while selecting: the checkbox takes that corner.
+                marker={showRanks && !selecting ? <RankBadge rank={index + 1} /> : undefined}
                 selected={selecting && isSelected}
                 selection={
                   selecting ? (
@@ -1444,6 +1552,7 @@ function ListView({
           submitLabel="Save"
           initialName={list.name}
           initialDescription={list.description ?? ""}
+          initialRanked={list.ranked ?? false}
           // #1000: the duplicate hint compares against the profile's other
           // lists — this one's own name is not a duplicate of itself.
           otherNames={lists.filter((other) => other.id !== list.id).map((other) => other.name)}

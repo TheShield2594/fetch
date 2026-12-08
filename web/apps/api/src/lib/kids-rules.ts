@@ -33,6 +33,11 @@ export type KidsRules = {
   bedtimeEndMinute: number | null;
   /** At the limit, stop right away instead of letting the title finish. */
   hardStop: boolean;
+  /**
+   * The YouTube Kids screen is open to the profile. Off by default; turning
+   * "approved titles only" on turns it off unless the same write turns it on.
+   */
+  youTubeKids: boolean;
   approvedTitles: ApprovedTitle[];
 };
 
@@ -44,6 +49,7 @@ export const DEFAULT_KIDS_RULES: KidsRules = {
   bedtimeStartMinute: null,
   bedtimeEndMinute: null,
   hardStop: false,
+  youTubeKids: false,
   approvedTitles: [],
 };
 
@@ -149,7 +155,7 @@ export const parseKidsRulesWrite = (raw: unknown): Parsed<KidsRulesWrite | undef
     if (!minute.ok) return minute;
     patch[key] = minute.value;
   }
-  for (const key of ["approvedTitlesOnly", "hardStop"] as const) {
+  for (const key of ["approvedTitlesOnly", "hardStop", "youTubeKids"] as const) {
     if (raw[key] === undefined) continue;
     if (typeof raw[key] !== "boolean") return { ok: false, error: `${key} must be a boolean` };
     patch[key] = raw[key];
@@ -208,7 +214,14 @@ export const resolveKidsRulesWrite = (
   const storedAt = stored?.kidsRulesUpdatedAt ?? null;
   if (storedAt && changedAt.getTime() <= storedAt.getTime()) return { ok: true, data: null };
 
-  const rules: KidsRules = { ...(readStoredKidsRules(stored?.kidsRules) ?? DEFAULT_KIDS_RULES), ...write.patch };
+  const before = readStoredKidsRules(stored?.kidsRules) ?? DEFAULT_KIDS_RULES;
+  const rules: KidsRules = { ...before, ...write.patch };
+  // "Approved titles only" hides YouTube Kids unless the parent allows it
+  // explicitly: turning it on turns YouTube Kids off, unless the same write
+  // turns YouTube Kids on (the parent switched it back on afterwards).
+  if (rules.approvedTitlesOnly && !before.approvedTitlesOnly && write.patch.youTubeKids !== true) {
+    rules.youTubeKids = false;
+  }
   if ((rules.bedtimeStartMinute === null) !== (rules.bedtimeEndMinute === null)) {
     return { ok: false, error: "bedtimeStartMinute and bedtimeEndMinute must both be set or both be null" };
   }

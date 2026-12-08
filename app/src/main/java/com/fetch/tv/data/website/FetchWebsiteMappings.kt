@@ -116,7 +116,8 @@ object FetchWebsiteMappings {
             dailyMinutes = remote.dailyMinutes?.takeIf { it > 0 },
             bedtimeStartMinute = start.takeIf { hasBedtime },
             bedtimeEndMinute = end.takeIf { hasBedtime },
-            hardStop = remote.hardStop
+            hardStop = remote.hardStop,
+            youTubeKids = remote.youTubeKids
         )
     }
 
@@ -145,6 +146,7 @@ object FetchWebsiteMappings {
             put("bedtimeStartMinute", rules.bedtimeStartMinute.takeIf { hasBedtime })
             put("bedtimeEndMinute", rules.bedtimeEndMinute.takeIf { hasBedtime })
             put("hardStop", rules.hardStop)
+            put("youTubeKids", rules.youTubeKids)
             putJsonArray("approvedTitles") {
                 local.allowed.asSequence()
                     .mapNotNull { title ->

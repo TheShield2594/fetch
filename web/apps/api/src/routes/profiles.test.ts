@@ -793,6 +793,54 @@ describe("profiles routes", () => {
         expect(prismaMock.profile.update).not.toHaveBeenCalled();
       });
 
+      it("keeps YouTube Kids off until a parent turns it on, and off again with approved titles only", async () => {
+        prismaMock.profile.findUnique.mockResolvedValue(kidsRow());
+        prismaMock.profile.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) =>
+          profileRow({ id: KIDS_ID, name: "Kid", pinHash: null, ...data })
+        );
+        const app = await buildApp();
+
+        // Rules stored before the switch existed read as off.
+        const other = await app.inject({
+          method: "PATCH",
+          url: `/profiles/${KIDS_ID}`,
+          payload: { parental: { kidsRules: { hardStop: true } } },
+        });
+        expect(other.json().profile.parental.kidsRules).toMatchObject({ hardStop: true, youTubeKids: false });
+
+        const on = await app.inject({
+          method: "PATCH",
+          url: `/profiles/${KIDS_ID}`,
+          payload: { parental: { kidsRules: { youTubeKids: true } } },
+        });
+        expect(on.statusCode).toBe(200);
+        expect(on.json().profile.parental.kidsRules).toMatchObject({ youTubeKids: true });
+
+        prismaMock.profile.findUnique.mockResolvedValue(kidsRow({ kidsRules: { dailyMinutes: 60, youTubeKids: true } }));
+        const approvedOnly = await app.inject({
+          method: "PATCH",
+          url: `/profiles/${KIDS_ID}`,
+          payload: { parental: { kidsRules: { approvedTitlesOnly: true } } },
+        });
+        expect(approvedOnly.statusCode).toBe(200);
+        expect(approvedOnly.json().profile.parental.kidsRules).toMatchObject({ approvedTitlesOnly: true, youTubeKids: false });
+      });
+
+      it("rejects a YouTube Kids switch that isn't a boolean", async () => {
+        prismaMock.profile.findUnique.mockResolvedValue(kidsRow());
+        const app = await buildApp();
+
+        const response = await app.inject({
+          method: "PATCH",
+          url: `/profiles/${KIDS_ID}`,
+          payload: { parental: { kidsRules: { youTubeKids: "on" } } },
+        });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.json().error).toMatch(/youTubeKids/);
+        expect(prismaMock.profile.update).not.toHaveBeenCalled();
+      });
+
       it("rejects half a bedtime once merged with what is stored", async () => {
         prismaMock.profile.findUnique.mockResolvedValue(kidsRow());
         const app = await buildApp();

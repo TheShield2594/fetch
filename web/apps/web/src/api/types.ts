@@ -521,6 +521,11 @@ export type KidsRules = {
   bedtimeEndMinute: number | null;
   /** At the limit, stop right away instead of letting the title finish. */
   hardStop: boolean;
+  /**
+   * The YouTube Kids screen is open to the profile. Off by default; turning
+   * "approved titles only" on turns it off. Absent from an older API.
+   */
+  youTubeKids?: boolean | undefined;
   approvedTitles: ApprovedTitle[];
   /** When they last changed, on the website or a TV. */
   updatedAt: string | null;

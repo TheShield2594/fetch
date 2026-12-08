@@ -146,6 +146,32 @@ class FetchWebsiteKidsRulesTest {
     }
 
     @Test
+    fun `YouTube Kids goes to the website and comes back`() {
+        val body = FetchWebsiteMappings.toWebsiteBody(
+            kid,
+            ProfileRestrictions.KidsPreset,
+            LocalKidsRules(rules.copy(youTubeKids = true), emptyList(), changedAtMs)
+        )
+        assertEquals(JsonPrimitive(true), kidsRulesOf(body)["youTubeKids"])
+        val off = FetchWebsiteMappings.toWebsiteBody(kid, ProfileRestrictions.KidsPreset, LocalKidsRules(rules, emptyList(), changedAtMs))
+        assertEquals(JsonPrimitive(false), kidsRulesOf(off)["youTubeKids"])
+
+        val sent = json.decodeFromString(WebsiteKidsRules.serializer(), kidsRulesOf(body).toString())
+        assertTrue(FetchWebsiteMappings.fromWebsiteKidsRules(sent).youTubeKids)
+        assertTrue(FetchWebsiteMappings.fromWebsiteKidsRules(WebsiteKidsRules(youTubeKids = true)).youTubeKids)
+    }
+
+    @Test
+    fun `a website that doesn't know YouTube Kids reads it as off`() {
+        val remote = json.decodeFromString(
+            WebsiteKidsRules.serializer(),
+            """{"autoplayEpisodeCap":3,"approvedTitlesOnly":false,"dailyMinutes":null,"hardStop":false,"approvedTitles":[]}"""
+        )
+        assertFalse(remote.youTubeKids)
+        assertFalse(FetchWebsiteMappings.fromWebsiteKidsRules(remote).youTubeKids)
+    }
+
+    @Test
     fun `a website that doesn't carry kids rules reads as none`() {
         val profile = json.decodeFromString(
             WebsiteSlottedProfile.serializer(),

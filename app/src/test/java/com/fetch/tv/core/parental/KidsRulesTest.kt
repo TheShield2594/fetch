@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.serialization.json.Json
 import org.junit.Test
 import java.time.LocalDateTime
 
@@ -258,5 +259,31 @@ class KidsRulesTest {
         assertEquals(PickerOpenGate.PARENT_PIN, pickerOpenGate(lock, profileId = 2, profileIds = listOf(1, 2, 3, 4)))
         assertEquals(PickerOpenGate.OPEN, pickerOpenGate(lock, profileId = 3, profileIds = listOf(1, 2, 3, 4)))
         assertEquals(PickerOpenGate.OWN_PIN, pickerOpenGate(lock, profileId = 1, profileIds = listOf(1, 2, 3, 4)))
+    }
+
+    @Test
+    fun `YouTube Kids is off by default and survives a JSON round trip`() {
+        val json = Json { ignoreUnknownKeys = true }
+        assertFalse(KidsRules.Default.youTubeKids)
+        val on = KidsRules(dailyMinutes = 60, youTubeKids = true)
+        assertEquals(on, json.decodeFromString(KidsRules.serializer(), json.encodeToString(KidsRules.serializer(), on)))
+        // Rules saved before the switch existed read as off.
+        val old = json.decodeFromString(KidsRules.serializer(), """{"dailyMinutes":60,"approvedTitlesOnly":false,"hardStop":true}""")
+        assertFalse(old.youTubeKids)
+        assertEquals(60, old.dailyMinutes)
+    }
+
+    @Test
+    fun `turning approved titles only on turns YouTube Kids off, and it can be turned back on`() {
+        val on = KidsRules(youTubeKids = true)
+        val approvedOnly = on.withApprovedTitlesOnly(true)
+        assertTrue(approvedOnly.approvedTitlesOnly)
+        assertFalse(approvedOnly.youTubeKids)
+        // The parent's explicit allowance, afterwards, is kept.
+        val allowed = approvedOnly.copy(youTubeKids = true)
+        assertTrue(allowed.approvedTitlesOnly && allowed.youTubeKids)
+        // Turning approved titles only off leaves YouTube Kids as it is.
+        assertTrue(allowed.withApprovedTitlesOnly(false).youTubeKids)
+        assertFalse(allowed.withApprovedTitlesOnly(false).approvedTitlesOnly)
     }
 }

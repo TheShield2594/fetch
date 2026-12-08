@@ -806,8 +806,63 @@ describe("ProfileSettings adding", () => {
               bedtimeStartMinute: 20 * 60,
               bedtimeEndMinute: 7 * 60,
               hardStop: false,
+              // An older TV's rules have no YouTube Kids: it reads, and is sent, as off.
+              youTubeKids: false,
             },
           },
+        }))
+      );
+    });
+
+    it("turns YouTube Kids on, and off with approved titles only until it is switched back on", async () => {
+      const user = userEvent.setup();
+      const open: Profile = {
+        ...KIDS_KID,
+        parental: { ...KIDS_KID.parental!, kidsRules: { ...KIDS_RULES, approvedTitlesOnly: false, youTubeKids: false } },
+      };
+      getProfiles.mockResolvedValue({ profiles: [ALEX, open] });
+      updateProfile.mockResolvedValue({ profile: open });
+      await renderSettings();
+
+      const sheet = await openSheet(user, "Kid");
+      const youTubeKids = sheet.getByRole("switch", { name: /^YouTube Kids/ });
+      expect(youTubeKids).not.toBeChecked();
+      expect(sheet.getByText("Videos chosen by YouTube Kids. No search, no sign-in.")).toBeInTheDocument();
+
+      await user.click(youTubeKids);
+      expect(youTubeKids).toBeChecked();
+      await user.click(sheet.getByRole("switch", { name: /^Approved titles only/ }));
+      expect(youTubeKids).not.toBeChecked();
+      // Switched back on afterwards, it stays on: the parent's explicit allowance.
+      await user.click(youTubeKids);
+      expect(youTubeKids).toBeChecked();
+      await user.click(sheet.getByRole("button", { name: "Save changes" }));
+
+      await waitFor(() =>
+        expect(updateProfile).toHaveBeenCalledWith(KID.id, expect.objectContaining({
+          parental: { kidsRules: expect.objectContaining({ approvedTitlesOnly: true, youTubeKids: true }) },
+        }))
+      );
+    });
+
+    it("sends YouTube Kids off when approved titles only is turned on", async () => {
+      const user = userEvent.setup();
+      const open: Profile = {
+        ...KIDS_KID,
+        parental: { ...KIDS_KID.parental!, kidsRules: { ...KIDS_RULES, approvedTitlesOnly: false, youTubeKids: true } },
+      };
+      getProfiles.mockResolvedValue({ profiles: [ALEX, open] });
+      updateProfile.mockResolvedValue({ profile: open });
+      await renderSettings();
+
+      const sheet = await openSheet(user, "Kid");
+      expect(sheet.getByRole("switch", { name: /^YouTube Kids/ })).toBeChecked();
+      await user.click(sheet.getByRole("switch", { name: /^Approved titles only/ }));
+      await user.click(sheet.getByRole("button", { name: "Save changes" }));
+
+      await waitFor(() =>
+        expect(updateProfile).toHaveBeenCalledWith(KID.id, expect.objectContaining({
+          parental: { kidsRules: expect.objectContaining({ approvedTitlesOnly: true, youTubeKids: false }) },
         }))
       );
     });

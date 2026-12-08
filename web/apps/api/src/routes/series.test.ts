@@ -388,6 +388,20 @@ describe("manual marks carry when the watch happened", () => {
     expect(response.statusCode).toBe(400);
   });
 
+  it("names the episodes it marked, skipping ones already watched (#1307)", async () => {
+    prismaMock.watchEvent.findMany.mockResolvedValue([{ episode: 2 }]);
+    const app = await buildApp();
+    const response = await app.inject({
+      method: "POST",
+      url: "/series/tt-office/season/1/watch-all",
+      payload: { episodeNumbers: [1, 2, 3] },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ marked: 2, total: 3, markedEpisodes: [1, 3] });
+    expect(watchEventLibMock.recordWatchEvent).toHaveBeenCalledTimes(2);
+  });
+
   it("marks a season with an unknown date", async () => {
     prismaMock.watchEvent.findMany.mockResolvedValue([]);
     const app = await buildApp();

@@ -14,6 +14,7 @@ import { SeasonsSection, type SeasonInfo } from "./SeasonsSection";
 import { ProvidersSection } from "./ProvidersSection";
 import { CheckInBlock } from "./CheckInBlock";
 import { WatchHistorySection } from "./WatchHistorySection";
+import type { WatchDateChange } from "./WatchDateEditor";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { ResumePointLine, usePanelResumePoint } from "./ResumePointLine";
 import { TrailerButton, useTitleVideos } from "./TrailerButton";
@@ -33,6 +34,7 @@ import type { ShowToast } from "../../hooks/useToast";
 import { endCheckinOrToast } from "../../utils/checkout";
 import { useCheckoutBusy } from "../../hooks/useCheckoutBusy";
 import { relogWatchEvent } from "../../utils/watchEvents";
+import { userMessage } from "../../utils/userMessage";
 import { loadEpisodeAirDate } from "../../utils/releaseDates";
 import { invalidateDetailBundle, type PanelDetail } from "./useDetailPanel";
 import { DISPLAY_TITLE, KICKER, MICRO_LABEL } from "../typography";
@@ -358,6 +360,30 @@ export function DetailPanel({
       });
     } catch {
       onShowToast("Failed to remove watch event", "error");
+    }
+  };
+
+  /*
+   * "Edit date" on a history row (#1303). The history is read again rather
+   * than patched: a moved watch can reorder it, and for a show the episode
+   * ticks and Shelf order follow its latest watch, which the server has redone.
+   * Rejects after its toast, so the row's form stays open for another try.
+   */
+  const handleEditEventDate = async (event: WatchEvent, change: WatchDateChange) => {
+    const imdbId = item.imdbId;
+    try {
+      await api.updateWatchEvent(event.id, change);
+    } catch (err) {
+      onShowToast(userMessage(err, "Failed to change the date"), "error");
+      throw err;
+    }
+    markWatchStateStale();
+    onShowToast(change.dateUnknown ? "Date marked unknown" : "Date changed", "success");
+    try {
+      const updated = await api.getWatchHistory(50, 0, { imdbId });
+      if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
+    } catch {
+      // Saved; the list catches up the next time it loads.
     }
   };
 
@@ -1184,6 +1210,7 @@ export function DetailPanel({
                 history={history}
                 loading={historyLoading}
                 onDeleteEvent={(event) => void handleDeleteEvent(event)}
+                onEditDate={handleEditEventDate}
               />
             </div>
           </div>

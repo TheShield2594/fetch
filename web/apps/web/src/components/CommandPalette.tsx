@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Film, FolderTree, MonitorSmartphone, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
-import { api, type ListItemWithMeta, type SearchResult } from "../api";
+import { Film, FolderTree, List, Lock, LogOut, MonitorSmartphone, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
+import { api, type CatalogList, type ListItemWithMeta, type SearchResult } from "../api";
 import { readCache } from "../utils/dataCache";
 import { libraryMatches, SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
 import { clearRecentTitles, loadRecentTitles, recentTitleResult, type RecentTitle } from "../utils/recentTitles";
@@ -13,8 +13,11 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { MICRO_LABEL } from "./typography";
 import { NAV_DESTINATIONS } from "./navDestinations";
+import { isShownList, listDisplayName, orderListsForRail } from "./sidebar-data";
 import { CARD_SHORTCUTS } from "../utils/cardKeys";
-import { useIsKidsProfile } from "../hooks/useProfile";
+import { lockActiveProfile, ProfileContext, useIsKidsProfile } from "../hooks/useProfile";
+import { THEMES, ThemeContext, type ThemeChoiceId } from "../hooks/useTheme";
+import { signOut } from "../utils/signOut";
 import { useAccount } from "../hooks/useAccount";
 import { matchedSettings, matchesSearch, SETTINGS_INDEX, settingsHref } from "../pages/settingsIndex";
 
@@ -27,6 +30,15 @@ type Action = {
   icon: React.ElementType;
   run: () => void;
 };
+
+/** A theme as the palette matches it: its name, and words a query might use for it. */
+type ThemeRow = { id: ThemeChoiceId; label: string; words: string };
+
+/** The menu's picker's choices: the five themes, then "Match system" (#1078). */
+const themeRows: ThemeRow[] = [
+  ...THEMES.map((t): ThemeRow => ({ id: t.id, label: t.label, words: `${t.description} ${t.id === "light" ? "light" : "dark"}` })),
+  { id: "system", label: "Match system", words: "light dark device" },
+];
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
@@ -74,6 +86,23 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     setShown(false);
     onClose();
   });
+  // An action held until the palette is gone (closeThen): run once `open`
+  // has dropped with its history entry and the focus trap has let go. Kept
+  // in state, cleared on the next open; the ref only stops a second run.
+  const [afterClose, setAfterClose] = useState<{ run: () => void }>();
+  const ranAfterCloseRef = useRef<{ run: () => void }>(undefined);
+  useEffect(() => {
+    if (open || shown || !afterClose || ranAfterCloseRef.current === afterClose) return;
+    ranAfterCloseRef.current = afterClose;
+    afterClose.run();
+  }, [open, shown, afterClose]);
+  const closeThen = useCallback(
+    (fn: () => void) => {
+      setAfterClose({ run: fn });
+      requestClose();
+    },
+    [requestClose]
+  );
 
   // A DetailPanel opened from a result is drawn over a scrim this palette
   // already faded in, and hands it back on close. Holding the scrim still
@@ -109,6 +138,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       // has to clear the previous close's exit state — and a fresh open means
       // a fresh scrim, which should fade in again.
       reset();
+      setAfterClose(undefined);
       setScrimHandedBack(false);
       setTimeout(() => inputRef.current?.focus(), 10);
     } else if (shownRef.current) {
@@ -221,8 +251,53 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     { id: "nav-profile", label: "Go to your profile", icon: UserRound, run: go("/profile") },
     { id: "nav-profiles", label: "Go to Profiles", icon: Users, run: go("/settings?section=profile"), adultOnly: true },
   ];
+  /*
+   * What the profile menu does, after the destinations (#1291). A kids profile
+   * keeps all of these: the menu offers it switch, lock, theme and sign out too.
+   * Read from the contexts directly rather than through their hooks, which
+   * throw outside the shell — the palette has no use for that strictness.
+   */
+  const profileContext = useContext(ProfileContext);
+  const activeProfile = profileContext?.profile;
+  const run = (fn: () => void) => () => { requestClose(); fn(); };
+  /*
+   * The switcher and the lock screen take over from the palette, so they wait
+   * until it has fully closed: the switcher's own trap would otherwise open
+   * while the palette still holds the page's inert attributes (and lose them
+   * when the palette lets go), and locking unmounts the shell before the
+   * palette's exit has popped its history entry, so it would reopen after
+   * the profile is picked.
+   */
+  if (profileContext) {
+    allActions.push({ id: "profile-switch", label: "Switch profile", icon: Users, run: () => closeThen(profileContext.openSwitcher) });
+  }
+  // Only a PIN profile has anything to lock, as in the menu.
+  if (activeProfile?.hasPin) {
+    allActions.push({ id: "profile-lock", label: `Lock ${activeProfile.name}`, icon: Lock, run: () => closeThen(lockActiveProfile) });
+  }
+  allActions.push({ id: "sign-out", label: "Sign out", icon: LogOut, run: run(() => void signOut()) });
   // A kids profile is kept out of Settings and the TV (see KidsGate), so none of the ways in.
   const actions = isKids ? allActions.filter((a) => !a.adultOnly) : allActions;
+
+  /*
+   * The themes, as the menu's picker offers them, only for a query that names
+   * one ("theme", "dark", "midnight"): six rows on every open would bury the
+   * rest. The current one says so.
+   */
+  const themeContext = useContext(ThemeContext);
+  const q = query.trim().toLowerCase();
+  const themeMatches: Action[] =
+    !themeContext || !q
+      ? []
+      : themeRows
+          .filter((t) => `theme ${t.label} ${t.words}`.toLowerCase().includes(q))
+          .map((t) => ({
+            id: `theme-${t.id}`,
+            label: `Theme: ${t.label}`,
+            ...(themeContext.theme === t.id ? { hint: "Current" } : {}),
+            icon: Palette,
+            run: run(() => themeContext.chooseTheme(t.id)),
+          }));
 
   /*
    * Settings, searched by what is in them (#1165): "two-factor", "trakt" or
@@ -250,8 +325,29 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             };
           });
 
+  /*
+   * One list, by name (#1293): the rail's lists, in its order, from what it
+   * last loaded. Only with a query, and no request of its own — with nothing
+   * cached there are none.
+   */
+  const listMatches: Action[] = !q
+    ? []
+    : orderListsForRail((readCache<CatalogList[]>("lists:all") ?? []).filter(isShownList))
+        .map((list) => ({ id: list.id, name: listDisplayName(list) }))
+        .filter((list) => list.name.toLowerCase().includes(q))
+        .slice(0, 5)
+        .map((list) => ({
+          id: `list-${list.id}`,
+          label: `Open list: ${list.name}`,
+          icon: List,
+          run: () => {
+            requestClose();
+            navigate(`/lists?list=${encodeURIComponent(list.id)}`, { replace: true });
+          },
+        }));
+
   const visibleActions = query.trim()
-    ? [...actions.filter((a) => a.label.toLowerCase().includes(query.toLowerCase())), ...settingsMatches]
+    ? [...actions.filter((a) => a.label.toLowerCase().includes(q)), ...themeMatches, ...listMatches, ...settingsMatches]
     : actions;
 
   /*

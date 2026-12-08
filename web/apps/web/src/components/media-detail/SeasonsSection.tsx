@@ -1,6 +1,6 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Tv } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, MoreHorizontal, Tv } from "lucide-react";
 import {
   api,
   type EpisodeInfo,
@@ -12,6 +12,7 @@ import {
 } from "../../api";
 import type { ShowToastOptions } from "../../hooks/useToast";
 import { prefersReducedMotion } from "../../utils/viewTransition";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { ConfirmReview } from "../ConfirmReview";
 import { ProgressRuler } from "../ProgressRuler";
 import { StarPicker } from "../StarPicker";
@@ -69,6 +70,81 @@ function EpisodeStill({ src, dimmed }: { src: string | null | undefined; dimmed:
           onError={() => setFailed(true)}
           className={`h-full w-full object-cover ${dimmed ? "opacity-60" : ""}`}
         />
+      )}
+    </div>
+  );
+}
+
+/**
+ * An episode row's overflow (#1307): one item, "Mark this and all previous
+ * watched", for catching up on a show without ticking every earlier episode
+ * by hand. A disclosure like the panel's More actions, not `role="menu"`: one
+ * item promises no arrow-key navigation. Escape and a click elsewhere close it.
+ */
+function EpisodeMenu({
+  episodeName,
+  disabled,
+  onMarkThrough,
+}: {
+  episodeName: string;
+  disabled: boolean;
+  onMarkThrough: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
+  useEscapeKey(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, open);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative flex-none">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={`More for ${episodeName}`}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        className="tap-target flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        style={{ color: "var(--text-mute)" }}
+      >
+        <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+      </button>
+      {open && (
+        <div
+          id={panelId}
+          role="group"
+          aria-label={`More for ${episodeName}`}
+          className="absolute right-0 z-30 mt-1 w-64 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-xl shadow-e2"
+          style={{ background: "var(--bg-0)", border: "1px solid var(--border)" }}
+        >
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              setOpen(false);
+              triggerRef.current?.focus();
+              onMarkThrough();
+            }}
+            className="block w-full px-3.5 py-3 text-left text-sm font-medium transition-colors hover:bg-[var(--surface)] disabled:opacity-50"
+            style={{ color: "var(--text)" }}
+          >
+            Mark this and all previous watched
+          </button>
+        </div>
       )}
     </div>
   );
@@ -215,6 +291,8 @@ export function SeasonsSection({
       return next;
     });
   const [pendingSeason, setPendingSeason] = useState<Record<number, boolean>>({});
+  // A "Mark this and all previous watched" in progress (#1307): one at a time.
+  const [catchingUp, setCatchingUp] = useState(false);
   // A season is rated on its own terms — "season 4 was the weak one" is not the
   // same judgement as a score for the whole show, which is why both are kept.
   const [seasonRatings, setSeasonRatings] = useState<Record<number, number>>({});
@@ -794,6 +872,135 @@ export function SeasonsSection({
     }
   };
 
+  /**
+   * "Mark this and all previous watched" (#1307): every aired, unwatched
+   * episode before this one — the whole of each earlier season, and this
+   * season up to and including it — logged now, a season per request, in
+   * order. Seasons not loaded yet are loaded first. The toast's Undo takes
+   * back exactly the episodes the server says it added, so ones watched
+   * before stay watched. Queued offline, the ticks go on and there is no Undo,
+   * as with "Mark watched" on a season.
+   */
+  const markThrough = async (targetSeason: number, targetEpisode: number) => {
+    if (catchingUp) return;
+    const requestImdbId = imdbId;
+    const before = watchedSet;
+    // The panel's usual "now", for the watches and for what has aired.
+    const startedAt = new Date();
+    const watchedAt = startedAt.toISOString();
+    const now = startedAt.getTime();
+    setCatchingUp(true);
+    const added: { season: number; episodes: number[] }[] = [];
+    const ticked: string[] = [];
+    let queued: OfflineWriteQueuedError | null = null;
+    let failure: unknown = null;
+    try {
+      for (const season of seasons) {
+        if (season.seasonNumber < 1 || season.seasonNumber > targetSeason) continue;
+        let episodes = episodesBySeason[season.seasonNumber];
+        if (!episodes) {
+          const res = await api.getSeasonEpisodes(requestImdbId, season.seasonNumber);
+          if (imdbIdRef.current !== requestImdbId) return;
+          const loaded = res.episodes;
+          episodes = loaded;
+          setEpisodesBySeason((c) => ({ ...c, [season.seasonNumber]: loaded }));
+        }
+        const numbers = episodes
+          .filter(
+            (ep) =>
+              (season.seasonNumber < targetSeason || ep.episodeNumber <= targetEpisode) &&
+              hasAired(ep, now) &&
+              !before.has(episodeKey(season.seasonNumber, ep.episodeNumber))
+          )
+          .map((ep) => ep.episodeNumber);
+        if (numbers.length === 0) continue;
+        try {
+          const res = await api.markSeasonWatched(requestImdbId, season.seasonNumber, numbers, { watchedAt, dateUnknown: false });
+          // An API older than `markedEpisodes` skipped only what was already
+          // watched, which these weren't as far as this panel knew.
+          const marked = res.markedEpisodes ?? numbers;
+          if (marked.length > 0) added.push({ season: season.seasonNumber, episodes: marked });
+        } catch (err) {
+          // Held by the worker, which will send it; the rest queue behind it.
+          if (!(err instanceof OfflineWriteQueuedError)) throw err;
+          queued = err;
+        }
+        ticked.push(...numbers.map((n) => episodeKey(season.seasonNumber, n)));
+      }
+    } catch (err) {
+      failure = err;
+    } finally {
+      setCatchingUp(false);
+    }
+    if (imdbIdRef.current !== requestImdbId) return;
+
+    if (ticked.length > 0) {
+      setWatched((prev) => {
+        const next = new Set(prev ?? []);
+        for (const key of ticked) next.add(key);
+        return next;
+      });
+      setPlayCounts((prev) => {
+        const next = { ...prev };
+        for (const key of ticked) next[key] ??= 1;
+        return next;
+      });
+      markDrawn(ticked, true);
+      onWatched?.();
+    }
+    if (failure) {
+      onError?.(userMessage(failure, "Failed to mark the episodes watched"));
+      // Some seasons may have gone through before the one that failed.
+      markWatchStateStale();
+      return;
+    }
+    if (queued) {
+      onToast?.(queued.message, "info");
+      return;
+    }
+    const count = added.reduce((sum, entry) => sum + entry.episodes.length, 0);
+    if (count === 0) {
+      onToast?.("Already caught up", "success");
+      return;
+    }
+    onToast?.(`Marked ${count} episode${count === 1 ? "" : "s"} watched`, "success", {
+      action: { label: "Undo", onAction: () => void undoMarkThrough(requestImdbId, added) },
+    });
+  };
+
+  /**
+   * The Undo on "Mark this and all previous watched": unmarks each episode it
+   * added, one at a time, and unticks them if this show is still on screen.
+   * Written against the show the toast was raised for, as `restoreEpisode` is.
+   */
+  const undoMarkThrough = async (showImdbId: string, added: { season: number; episodes: number[] }[]) => {
+    const removed: string[] = [];
+    try {
+      for (const { season, episodes } of added) {
+        for (const episode of episodes) {
+          await api.unmarkEpisodeWatched(showImdbId, season, episode);
+          removed.push(episodeKey(season, episode));
+        }
+      }
+    } catch (err) {
+      onError?.(userMessage(err, "Could not undo marking those episodes"));
+    }
+    markWatchStateStale();
+    if (!mountedRef.current || imdbIdRef.current !== showImdbId || removed.length === 0) return;
+    setWatched((prev) => {
+      const next = new Set(prev ?? []);
+      for (const key of removed) next.delete(key);
+      return next;
+    });
+    setPlayCounts((prev) => {
+      const next = { ...prev };
+      for (const key of removed) delete next[key];
+      return next;
+    });
+    markDrawn(removed, false);
+    onWatched?.();
+  };
+
   if (loading) {
     return (
       <div>
@@ -1031,6 +1238,16 @@ export function SeasonsSection({
                                 most of the circle. `tap-target` because 20px is
                                 well under the 44px SC 2.5.5 asks for, and the
                                 circle is deliberately not growing to meet it. */}
+                            {/* Catching up (#1307): on an unwatched episode
+                                with anything before it. */}
+                            {!isWatched && !(s.seasonNumber <= 1 && ep.episodeNumber <= 1) && (
+                              <EpisodeMenu
+                                episodeName={ep.name}
+                                disabled={catchingUp}
+                                onMarkThrough={() => void markThrough(s.seasonNumber, ep.episodeNumber)}
+                              />
+                            )}
+
                             <button
                               type="button"
                               onClick={() => void toggleEpisode(s.seasonNumber, ep)}

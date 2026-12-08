@@ -146,7 +146,9 @@ export const watchApi = {
     when?: WatchTime,
     watchedAtByEpisode?: Record<number, string>
   ) {
-    return request<{ marked: number; total: number }>(
+    // `markedEpisodes`: exactly the episodes this call added, for an Undo (#1307).
+    // Absent from an API older than it.
+    return request<{ marked: number; total: number; markedEpisodes?: number[] | undefined }>(
       `/series/${encodeURIComponent(imdbId)}/season/${seasonNumber}/watch-all`,
       { method: "POST", body: JSON.stringify({ episodeNumbers, ...when, ...(watchedAtByEpisode ? { watchedAtByEpisode } : {}) }) }
     );
@@ -178,12 +180,16 @@ export const watchApi = {
       body: JSON.stringify({ ids }),
     });
   },
-  // Sets or clears the note on a watch that already exists — the only way to
-  // change one, since the note travels with the event at creation time.
-  updateWatchEventNote(eventId: string, note: string | null) {
+  /**
+   * Changes a watch that already exists: its note — the only way to change
+   * one, since the note travels with the event at creation time — or (#1303)
+   * its date, or whether its date is known. Only the fields given are sent and changed;
+   * `dateUnknown: true` alone keeps the date as it is.
+   */
+  updateWatchEvent(eventId: string, changes: { note?: string | null; watchedAt?: string; dateUnknown?: boolean }) {
     return request<{ watchEvent: WatchEvent }>(`/watch/${encodeURIComponent(eventId)}`, {
       method: "PATCH",
-      body: JSON.stringify({ note }),
+      body: JSON.stringify(changes),
     });
   },
   logWatch(payload: { type: "movie" | "episode"; imdbId: string; seriesImdbId?: string | undefined; season?: number | undefined; episode?: number | undefined; watchedAt: string; dateUnknown?: boolean | undefined; note?: string | null | undefined; plays?: number | undefined }) {

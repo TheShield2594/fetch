@@ -32,6 +32,7 @@ const syncMetadata = vi.fn();
 const backfillMissingMetadata = vi.fn();
 const rememberClientMetadata = vi.fn();
 const pushTraktWatchlistChange = vi.fn();
+const isTraktConnected = vi.fn();
 const pushWatchlistAddToTrackers = vi.fn();
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -42,6 +43,7 @@ vi.mock("../lib/metadata.js", () => ({
 }));
 vi.mock("../lib/trakt-client.js", () => ({
   pushTraktWatchlistChange: (...args: unknown[]) => pushTraktWatchlistChange(...args),
+  isTraktConnected: (...args: unknown[]) => isTraktConnected(...args),
 }));
 vi.mock("../lib/trackers.js", () => ({
   pushWatchlistAddToTrackers: (...args: unknown[]) => pushWatchlistAddToTrackers(...args),
@@ -108,6 +110,7 @@ describe("lists routes", () => {
     vi.clearAllMocks();
     syncMetadata.mockResolvedValue(undefined);
     pushTraktWatchlistChange.mockResolvedValue(undefined);
+    isTraktConnected.mockResolvedValue(false);
     // The route runs its item upsert and list-item insert in one transaction;
     // running the callback against the same mock keeps assertions on the inner
     // calls working.
@@ -303,6 +306,34 @@ describe("lists routes", () => {
         expect.objectContaining({ id: LIST_ID, onTvHome: true, stremioCatalog: false }),
         expect.objectContaining({ id: OTHER_LIST_ID, onTvHome: false, stremioCatalog: true }),
       ]);
+    });
+
+    describe("the watchlist's Trakt mirroring (#1280)", () => {
+      const threeKinds = () => [
+        { ...listRow(), _count: { items: 1 } },
+        { ...listRow({ id: OTHER_LIST_ID, name: "Collection", kind: "collection" }), _count: { items: 0 } },
+        { ...listRow({ id: "55555555-5555-4555-8555-555555555555", name: "Weekend", kind: "custom" }), _count: { items: 0 } },
+      ];
+
+      it.each([
+        ["/lists", true],
+        ["/lists", false],
+        ["/lists?fields=summary", true],
+        ["/lists?fields=summary", false],
+      ])("%s says traktMirror %s on the watchlist only", async (url, connected) => {
+        prismaMock.list.findMany.mockResolvedValue(threeKinds());
+        isTraktConnected.mockResolvedValue(connected);
+        const app = await buildApp();
+
+        const res = await app.inject({ method: "GET", url });
+
+        expect(isTraktConnected).toHaveBeenCalledTimes(1);
+        expect(isTraktConnected).toHaveBeenCalledWith(PROFILE_ID);
+        const [watchlist, collection, custom] = res.json().lists;
+        expect(watchlist.traktMirror).toBe(connected);
+        expect(collection).not.toHaveProperty("traktMirror");
+        expect(custom).not.toHaveProperty("traktMirror");
+      });
     });
 
     it("refuses an unknown fields value", async () => {
@@ -1304,6 +1335,160 @@ describe("lists routes", () => {
       const app = await buildApp();
 
       expect((await app.inject({ method: "GET", url: `/lists/${LIST_ID}/uses` })).statusCode).toBe(404);
+    });
+  });
+
+  describe("POST /lists/:id/duplicate (#1263)", () => {
+    const NEW_LIST_ID = "55555555-5555-4555-8555-555555555555";
+    const added = (day: number) => new Date(`2026-02-0${day}T00:00:00Z`);
+    const sourceRow = (over: Record<string, unknown> = {}) => ({
+      name: "Weekend",
+      description: "Short ones",
+      sortMode: "manual",
+      ranked: true,
+      coverUrl: "https://img.example/cover.jpg",
+      backdropUrl: "https://img.example/backdrop.jpg",
+      items: [
+        { type: "movie", imdbId: "tt0000002", addedAt: added(2), position: 0 },
+        { type: "series", imdbId: "tt0000001", addedAt: added(1), position: 1 },
+        { type: "movie", imdbId: "tt0000003", addedAt: added(3), position: null },
+      ],
+      ...over,
+    });
+    const createdRow = (data: Record<string, unknown>) => ({
+      id: NEW_LIST_ID,
+      position: null,
+      createdAt: new Date("2026-03-01T00:00:00Z"),
+      description: null,
+      coverUrl: null,
+      backdropUrl: null,
+      ranked: false,
+      ...data,
+    });
+
+    beforeEach(() => {
+      prismaMock.list.findMany.mockResolvedValue([{ name: "Weekend" }]);
+      prismaMock.list.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(createdRow(data))
+      );
+      prismaMock.listItem.createMany.mockResolvedValue({ count: 3 });
+    });
+
+    it("copies the description, sort, items and their places in My order into a new custom list", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(sourceRow());
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: `/lists/${LIST_ID}/duplicate` });
+
+      expect(res.statusCode).toBe(201);
+      expect(prismaMock.list.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: LIST_ID, profileId: PROFILE_ID } })
+      );
+      expect(prismaMock.list.create).toHaveBeenCalledWith({
+        data: {
+          name: "Copy of Weekend",
+          kind: "custom",
+          profileId: PROFILE_ID,
+          sortMode: "manual",
+          ranked: true,
+          description: "Short ones",
+          coverUrl: "https://img.example/cover.jpg",
+          backdropUrl: "https://img.example/backdrop.jpg",
+        },
+      });
+      expect(prismaMock.listItem.createMany).toHaveBeenCalledWith({
+        data: [
+          { listId: NEW_LIST_ID, type: "movie", imdbId: "tt0000002", addedAt: added(2), position: 0 },
+          { listId: NEW_LIST_ID, type: "series", imdbId: "tt0000001", addedAt: added(1), position: 1 },
+          { listId: NEW_LIST_ID, type: "movie", imdbId: "tt0000003", addedAt: added(3), position: null },
+        ],
+        skipDuplicates: true,
+      });
+      expect(res.json().list).toMatchObject({
+        id: NEW_LIST_ID,
+        name: "Copy of Weekend",
+        kind: "custom",
+        sortMode: "manual",
+        itemCount: 3,
+        coverUrl: "https://img.example/cover.jpg",
+        backdropUrl: "https://img.example/backdrop.jpg",
+        // Never linked or shared: those belong to the source.
+        link: null,
+        sharePath: null,
+      });
+    });
+
+    it("copies the watchlist into a custom list, keeping its sort", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(
+        sourceRow({ name: "Watchlist", description: null, sortMode: "added", ranked: false, coverUrl: null, backdropUrl: null })
+      );
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: `/lists/${LIST_ID}/duplicate` });
+
+      expect(res.statusCode).toBe(201);
+      expect(prismaMock.list.create).toHaveBeenCalledWith({
+        data: { name: "Copy of Watchlist", kind: "custom", profileId: PROFILE_ID, sortMode: "added", ranked: false },
+      });
+      expect(res.json().list).toMatchObject({ kind: "custom", sortMode: "added" });
+    });
+
+    it("never copies the link or the share", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(sourceRow());
+      const app = await buildApp();
+
+      await app.inject({ method: "POST", url: `/lists/${LIST_ID}/duplicate` });
+
+      // Neither is read from the source, so neither can be written to the copy.
+      const { select } = prismaMock.list.findFirst.mock.calls[0]![0] as { select: Record<string, unknown> };
+      expect(select).not.toHaveProperty("link");
+      expect(select).not.toHaveProperty("shareGeneration");
+      const { data } = prismaMock.list.create.mock.calls[0]![0] as { data: Record<string, unknown> };
+      expect(data).not.toHaveProperty("shareGeneration");
+      expect(data).not.toHaveProperty("link");
+    });
+
+    it("keeps the name within the cap, and numbers it when the copy's name is taken", async () => {
+      const long = "x".repeat(100);
+      prismaMock.list.findFirst.mockResolvedValue(sourceRow({ name: long }));
+      prismaMock.list.findMany.mockResolvedValue([{ name: long }, { name: `Copy of ${long}`.slice(0, 100) }]);
+      const app = await buildApp();
+
+      await app.inject({ method: "POST", url: `/lists/${LIST_ID}/duplicate` });
+
+      const { data } = prismaMock.list.create.mock.calls[0]![0] as { data: { name: string } };
+      expect(data.name).toHaveLength(100);
+      expect(data.name).toMatch(/^Copy of x+ \(2\)$/);
+    });
+
+    it("makes no items for an empty list", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(sourceRow({ items: [] }));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: `/lists/${LIST_ID}/duplicate` });
+
+      expect(res.statusCode).toBe(201);
+      expect(prismaMock.listItem.createMany).not.toHaveBeenCalled();
+      expect(res.json().list.itemCount).toBe(0);
+    });
+
+    it("404s for another profile's list", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: `/lists/${OTHER_LIST_ID}/duplicate` });
+
+      expect(res.statusCode).toBe(404);
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a bad id", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/lists/not-a-uuid/duplicate" });
+
+      expect(res.statusCode).toBe(400);
+      expect(prismaMock.list.findFirst).not.toHaveBeenCalled();
     });
   });
 

@@ -433,6 +433,90 @@ describe("ListsPage add-item modal", () => {
     expect(getListItems).toHaveBeenCalledTimes(1);
   });
 
+  describe("ticking several (#1270)", () => {
+    const addToListBulk = vi.mocked(api.addToListBulk);
+
+    beforeEach(() => {
+      addToListBulk.mockReset();
+      addToListBulk.mockImplementation(async (_listId, items) => ({ added: items }));
+    });
+
+    it("adds two ticked titles with one bulk request, and puts them in the grid", async () => {
+      const user = userEvent.setup();
+      search.mockImplementation(async (type) =>
+        type === "movie" ? [result("Solaris"), result("Sunshine"), result("Stalker")] : []
+      );
+      const dialog = await openModal(user);
+
+      await user.click(await dialog.findByRole("checkbox", { name: "Select Sunshine" }));
+      await user.click(dialog.getByRole("checkbox", { name: "Select Stalker" }));
+      await user.click(dialog.getByRole("button", { name: "Add 2 titles" }));
+
+      expect(await screen.findByText("Added 2 titles to Sci-Fi Night")).toBeInTheDocument();
+      expect(addToListBulk).toHaveBeenCalledTimes(1);
+      expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
+        { type: "movie", imdbId: "tt-sunshine", title: "Sunshine" },
+        { type: "movie", imdbId: "tt-stalker", title: "Stalker" },
+      ]);
+      expect(addToList).not.toHaveBeenCalled();
+      expect(dialog.getByRole("button", { name: /Sunshine/ })).toHaveTextContent("Added");
+      expect(dialog.getByRole("checkbox", { name: "Select Sunshine" })).toBeDisabled();
+      expect(dialog.queryByRole("button", { name: /^Add \d/ })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Close dialog" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 1000 });
+      expect(screen.getByRole("button", { name: "Open details for Stalker" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Open details for Sunshine" })).toBeInTheDocument();
+    });
+
+    it("keeps what was ticked across searches", async () => {
+      const user = userEvent.setup();
+      const dialog = await openModal(user);
+      await user.click(await dialog.findByRole("checkbox", { name: "Select Sunshine" }));
+
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Moon")] : []));
+      const input = dialog.getByLabelText("Search films and shows");
+      await user.clear(input);
+      await user.type(input, "moon");
+      await user.click(await dialog.findByRole("checkbox", { name: "Select Moon" }));
+      await user.click(dialog.getByRole("button", { name: "Add 2 titles" }));
+
+      await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+      expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
+        { type: "movie", imdbId: "tt-sunshine", title: "Sunshine" },
+        { type: "movie", imdbId: "tt-moon", title: "Moon" },
+      ]);
+    });
+
+    it("won't tick a title already in the list, and clears the ticks", async () => {
+      const user = userEvent.setup();
+      const dialog = await openModal(user);
+
+      expect(await dialog.findByRole("checkbox", { name: "Select Solaris" })).toBeDisabled();
+      await user.click(dialog.getByRole("checkbox", { name: "Select Sunshine" }));
+      expect(dialog.getByRole("button", { name: "Add 1 title" })).toBeInTheDocument();
+
+      await user.click(dialog.getByRole("button", { name: "Clear" }));
+      expect(dialog.getByRole("checkbox", { name: "Select Sunshine" })).not.toBeChecked();
+      expect(dialog.queryByRole("button", { name: "Add 1 title" })).not.toBeInTheDocument();
+    });
+
+    it("says how many went in and how many failed when a chunk fails", async () => {
+      const user = userEvent.setup();
+      addToListBulk.mockRejectedValue(new Error("list is full"));
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Sunshine"), result("Stalker")] : []));
+      const dialog = await openModal(user);
+
+      await user.click(await dialog.findByRole("checkbox", { name: "Select Sunshine" }));
+      await user.click(dialog.getByRole("checkbox", { name: "Select Stalker" }));
+      await user.click(dialog.getByRole("button", { name: "Add 2 titles" }));
+
+      expect(await screen.findByText("Couldn't add 2 titles to Sci-Fi Night (list is full)")).toBeInTheDocument();
+      // Still ticked, to try again.
+      expect(dialog.getByRole("checkbox", { name: "Select Sunshine" })).toBeChecked();
+    });
+  });
+
   it("searches only the chosen type once the filter narrows", async () => {
     const user = userEvent.setup();
     const dialog = await openModal(user);
@@ -819,6 +903,108 @@ describe("ListsPage inside a list", () => {
     expect(addToListBulk.mock.invocationCallOrder[0]!).toBeLessThan(removeFromListBulk.mock.invocationCallOrder[0]!);
     expect(await screen.findByText("Moved 1 title to Watchlist")).toBeInTheDocument();
     expect(screen.queryByText("Stalker")).not.toBeInTheDocument();
+  });
+
+  it("copies the selection to another list with one bulk call, and leaves it in this one (#1272)", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Stalker" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Mirror" }));
+    await user.click(screen.getByRole("button", { name: "Copy to…" }));
+    await user.click(screen.getByRole("button", { name: "Watchlist" }));
+
+    expect(await screen.findByText("Copied 2 titles to Watchlist")).toBeInTheDocument();
+    expect(addToListBulk).toHaveBeenCalledTimes(1);
+    expect(addToListBulk).toHaveBeenCalledWith(WATCHLIST.id, [
+      { type: "movie", imdbId: "tt-stalker", title: "Stalker" },
+      { type: "movie", imdbId: "tt-mirror", title: "Mirror" },
+    ]);
+    expect(removeFromListBulk).not.toHaveBeenCalled();
+    expect(screen.getByText("Stalker")).toBeInTheDocument();
+    expect(screen.getByText("Mirror")).toBeInTheDocument();
+    // Select mode is over.
+    expect(screen.queryByRole("checkbox", { name: "Select Stalker" })).not.toBeInTheDocument();
+  });
+
+  it("says so when the copy fails, and keeps the selection", async () => {
+    const user = userEvent.setup();
+    addToListBulk.mockRejectedValue(new Error("server down"));
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Stalker" }));
+    await user.click(screen.getByRole("button", { name: "Copy to…" }));
+    await user.click(screen.getByRole("button", { name: "Watchlist" }));
+
+    expect(await screen.findByText("Couldn't copy to Watchlist (server down)")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select Stalker" })).toBeChecked();
+  });
+
+  describe("range selection (#1272)", () => {
+    const five = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"];
+
+    beforeEach(() => {
+      // Newest first in My order: Alpha, Bravo, Charlie, Delta, Echo.
+      getListItems.mockImplementation(async () => ({
+        items: five.map((name, index) => ({ ...itemIn(SCIFI, name), addedAt: `2026-01-0${9 - index}T00:00:00.000Z` })),
+      }));
+    });
+
+    const checked = () =>
+      screen
+        .getAllByRole("checkbox")
+        .filter((box) => (box as HTMLInputElement).checked)
+        .map((box) => box.getAttribute("aria-label"));
+
+    it("selects the 2nd to the 5th with a click and a Shift-click", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Alpha");
+      await user.click(screen.getByRole("button", { name: "Select" }));
+
+      await user.click(screen.getByRole("checkbox", { name: "Select Bravo" }));
+      await user.keyboard("{Shift>}");
+      await user.click(screen.getByRole("checkbox", { name: "Select Echo" }));
+      await user.keyboard("{/Shift}");
+
+      expect(checked()).toEqual(["Select Bravo", "Select Charlie", "Select Delta", "Select Echo"]);
+      expect(screen.getByText("4 selected")).toBeInTheDocument();
+    });
+
+    it("follows the order shown, and clears a range when the anchor was cleared", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Alpha");
+      // Name, reversed: Echo, Delta, Charlie, Bravo, Alpha.
+      await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+      await user.click(screen.getByRole("button", { name: "Reverse order" }));
+      await user.click(screen.getByRole("button", { name: "Select" }));
+
+      await user.click(screen.getByRole("button", { name: "Select all" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Delta" }));
+      await user.keyboard("{Shift>}");
+      await user.click(screen.getByRole("checkbox", { name: "Select Bravo" }));
+      await user.keyboard("{/Shift}");
+
+      expect(checked()).toEqual(["Select Echo", "Select Alpha"]);
+    });
+
+    it("extends with Shift+Space on the focused box", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Alpha");
+      await user.click(screen.getByRole("button", { name: "Select" }));
+
+      await user.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
+      screen.getByRole("checkbox", { name: "Select Charlie" }).focus();
+      await user.keyboard("{Shift>} {/Shift}");
+
+      expect(checked()).toEqual(["Select Alpha", "Select Bravo", "Select Charlie"]);
+    });
   });
 
   it("arranges the list with the move buttons and saves the order", async () => {
@@ -1287,16 +1473,18 @@ describe("ListsPage on the TV", () => {
 });
 
 // #1258: the shared page's "Copy to my Fetch" lands here.
-const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn() }));
+// #1263: and "Duplicate" goes through the same client.
+const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn(), duplicateList: vi.fn() }));
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
   return {
     ...actual,
     request: (path: string, init?: RequestInit) => {
       const match = /^\/shared\/lists\/([^/]+)\/([^/]+)\/copy$/.exec(path);
-      return match && init?.method === "POST"
-        ? sharedCopyApi.copySharedList(match[1], match[2])
-        : actual.request(path, init);
+      if (match && init?.method === "POST") return sharedCopyApi.copySharedList(match[1], match[2]);
+      const duplicate = /^\/lists\/([^/]+)\/duplicate$/.exec(path);
+      if (duplicate && init?.method === "POST") return sharedCopyApi.duplicateList(decodeURIComponent(duplicate[1]!));
+      return actual.request(path, init);
     },
   };
 });
@@ -1368,6 +1556,169 @@ describe("ListsPage copying a shared list", () => {
 
     await waitFor(() => expect(currentSearch()).toBe(""));
     expect(sharedCopyApi.copySharedList).not.toHaveBeenCalled();
+  });
+});
+
+describe("ListsPage duplicating a list (#1263)", () => {
+  const COPY: CatalogList = { id: "l-dup", name: "Copy of Sci-Fi Night", kind: "custom", itemCount: 1 };
+
+  beforeEach(() => {
+    sharedCopyApi.duplicateList.mockReset();
+  });
+
+  it("duplicates from the overflow menu, then opens the copy and says so", async () => {
+    const user = userEvent.setup();
+    sharedCopyApi.duplicateList.mockResolvedValue({ list: COPY });
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    const listCalls = getLists.mock.calls.length;
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI, COPY] });
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: "Duplicate" }));
+
+    expect(await screen.findByText("Duplicated as “Copy of Sci-Fi Night”")).toBeInTheDocument();
+    expect(sharedCopyApi.duplicateList).toHaveBeenCalledWith(SCIFI.id);
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-dup"));
+    expect(await screen.findByRole("heading", { name: "Copy of Sci-Fi Night" })).toBeInTheDocument();
+    expect(getLists.mock.calls.length).toBeGreaterThan(listCalls);
+  });
+
+  it("offers Duplicate on the watchlist, but not Delete", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+
+    expect(screen.getByRole("button", { name: "Duplicate" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /delete list/i })).not.toBeInTheDocument();
+  });
+
+  it("says so, and stays on the list, when the copy fails", async () => {
+    const user = userEvent.setup();
+    sharedCopyApi.duplicateList.mockRejectedValue(new Error("server down"));
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: "Duplicate" }));
+
+    expect(await screen.findByText("Couldn't duplicate the list (server down)")).toBeInTheDocument();
+    expect(currentSearch()).toBe(`?list=${SCIFI.id}`);
+  });
+});
+
+describe("ListsPage exporting a list (#1264)", () => {
+  const items = () => ({
+    items: [
+      { ...itemIn(WATCHLIST, "Alien"), imdbId: "tt0078748", addedAt: "2026-01-01T00:00:00.000Z" },
+      {
+        ...itemIn(WATCHLIST, "Crouching Tiger, Hidden Dragon"),
+        imdbId: "tt0190332",
+        type: "series" as const,
+        addedAt: "2026-01-02T00:00:00.000Z",
+      },
+    ],
+  });
+
+  beforeEach(() => {
+    getListItems.mockImplementation(async () => items());
+  });
+
+  it("offers the CSV exports and Copy as text on the watchlist", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+
+    expect(screen.getByRole("button", { name: "Export as IMDb CSV" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Export as Letterboxd CSV" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Copy as text" })).toBeEnabled();
+  });
+
+  it("downloads the whole list in its sort as an IMDb CSV named after the list", async () => {
+    const user = userEvent.setup();
+    const blobs: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => {
+      blobs.push(blob);
+      return "blob:export";
+    });
+    // jsdom has no object URLs.
+    const { createObjectURL: hadCreate, revokeObjectURL: hadRevoke } = URL;
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    let downloaded = "";
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      downloaded = this.download;
+    });
+    try {
+      renderPage(`/lists?list=${WATCHLIST.id}`);
+      await screen.findByText("Alien");
+      // A search narrows the grid, not the export.
+      await user.type(screen.getByLabelText("Search within list"), "alien");
+
+      await user.click(screen.getByRole("button", { name: "More list actions" }));
+      await user.click(screen.getByRole("button", { name: "Export as IMDb CSV" }));
+
+      expect(downloaded).toBe("Watchlist.csv");
+      expect(await blobs[0]!.text()).toBe(
+        "Position,Const,Title,Title Type,Year\r\n" +
+          '1,tt0190332,"Crouching Tiger, Hidden Dragon",tvSeries,2001\r\n' +
+          "2,tt0078748,Alien,movie,2001\r\n"
+      );
+    } finally {
+      click.mockRestore();
+      Object.assign(URL, { createObjectURL: hadCreate, revokeObjectURL: hadRevoke });
+    }
+  });
+
+  it("copies the list as text and says so", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      renderPage(`/lists?list=${WATCHLIST.id}`);
+      await screen.findByText("Alien");
+
+      await user.click(screen.getByRole("button", { name: "More list actions" }));
+      await user.click(screen.getByRole("button", { name: "Copy as text" }));
+
+      expect(await screen.findByText("Copied 2 titles from Watchlist")).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledWith("Crouching Tiger, Hidden Dragon (2001)\nAlien (2001)");
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("offers no export of an empty list", async () => {
+    const user = userEvent.setup();
+    getListItems.mockImplementation(async () => ({ items: [] }));
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("This list is empty");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+
+    expect(screen.getByRole("button", { name: "Export as IMDb CSV" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Copy as text" })).toBeDisabled();
+  });
+});
+
+describe("ListsPage the watchlist's Trakt mirroring (#1280)", () => {
+  it("says the watchlist is kept in step with Trakt, with a link to the Trakt settings", async () => {
+    getLists.mockResolvedValue({ lists: [{ ...WATCHLIST, traktMirror: true }, SCIFI] });
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+
+    expect(await screen.findByText(/Kept in step with your Trakt watchlist/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Trakt settings" })).toHaveAttribute("href", "/settings?section=trakt");
+  });
+
+  it("says nothing when Trakt isn't connected", async () => {
+    getLists.mockResolvedValue({ lists: [{ ...WATCHLIST, traktMirror: false }, SCIFI] });
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("Alien");
+
+    expect(screen.queryByText(/Kept in step with your Trakt watchlist/)).not.toBeInTheDocument();
   });
 });
 

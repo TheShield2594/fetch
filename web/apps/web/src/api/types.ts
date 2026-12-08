@@ -113,6 +113,12 @@ export type CatalogList = {
   coverUrl?: string | null;
   /** The background chosen for the list's header (#1006); null or absent for none. */
   backdropUrl?: string | null;
+  /**
+   * The watchlist only: it is kept in step with the profile's Trakt watchlist,
+   * because Trakt is connected (#1280). Absent on other kinds, and from a
+   * server older than that.
+   */
+  traktMirror?: boolean;
 };
 
 /** What a list's cover and backdrop can be (`GET /lists/:id/art`): its titles' art, each with the title's name. */
@@ -339,7 +345,36 @@ export type ItemMeta = {
 };
 
 export type CastMemberInfo = {
+  /** TMDB's person id, for `getPerson`; absent from detail cached before it was sent (#1300). */
+  id?: number | undefined;
   name: string; character: string; photo: string | null; order: number;
+};
+
+/** One title on a person's filmography (#1300). */
+export type PersonCredit = {
+  imdbId: string;
+  type: MediaType;
+  name: string;
+  year: number | null;
+  poster: string | null;
+  /** Who they played, when they were in the cast. */
+  character: string | null;
+  /** "Director", "Writer" or "Creator" (joined when more than one), when they were on the crew. */
+  job: string | null;
+};
+
+/** A person and their filmography, as `GET /person/:tmdbId` returns it (#1300). */
+export type PersonDetail = {
+  id: number;
+  name: string;
+  photo: string | null;
+  biography: string | null;
+  birthday: string | null;
+  deathday: string | null;
+  knownForDepartment: string | null;
+  /** Newest first, undated last. */
+  films: PersonCredit[];
+  shows: PersonCredit[];
 };
 
 export type SeasonSummary = {

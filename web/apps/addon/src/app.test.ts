@@ -238,6 +238,22 @@ describe("manifest catalogs follow the profile's configuration", () => {
     );
   });
 
+  // #1398 review: the superset below keeps custom lists, but a smart list
+  // needs its tick, so it can't be shown without the config.
+  it("keeps custom lists but not smart ones when the config can't be read", async () => {
+    const SMART_LIST_ID = "33333333-3333-4333-8333-333333333333";
+    lists = [
+      { id: CUSTOM_LIST_ID, name: "Weekend", kind: "custom" },
+      { id: SMART_LIST_ID, name: "Top horror", kind: "smart" },
+    ];
+    addonConfigStatus = 500;
+
+    const ids = await idsOf();
+
+    expect(ids).toContain(`fetch-${CUSTOM_LIST_ID}-movie`);
+    expect(ids).not.toContain(`fetch-${SMART_LIST_ID}-movie`);
+  });
+
   it("keeps a Stremio home screen populated when the config can't be read", async () => {
     // Nothing cached and no config to read: advertising a superset beats
     // emptying every row the user installed the addon for.

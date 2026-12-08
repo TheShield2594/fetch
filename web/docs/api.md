@@ -276,7 +276,7 @@ row genuinely is not found. Another account's profile is a `404` the same way.
 | `GET` | `/search/browse?type=&q=&genre=&yearMin=&yearMax=&ratingMin=&provider=&language=&runtimeMin=&runtimeMax=&certification=&sort=&page=` | One page of Search with its filters applied by TMDB, for one `type` (`movie` or `series`): `{ results, page, nextPage }`, results flagged like `/search`'s. Without `q` it is a TMDB discover over the filters; `provider`, `runtimeMin`/`runtimeMax` and `certification` apply only then. `certification` is a film age rating in the account's region, read as "up to" (`certification.lte`), and applies to films only; `400` when the region has no such rating. |
 | `GET` | `/search/certifications` | `{ region, certifications: [{ certification, meaning, order }] }`: the film age ratings of the account's region, least restrictive first; empty when TMDB has none for it. Kept for 24 hours per region. `502` when TMDB doesn't answer. |
 | `GET` | `/meta/:type/:imdbId` | Full metadata for one title. |
-| `GET` | `/meta/:type/:imdbId/bundle` | Everything the detail panel needs — meta, cast, providers, recommendations, seasons, dropped state — in one round trip. A series also carries `specials: { episodeCount } | null`, TMDB's season 0, which is never one of `seasons`. Optional sections degrade to empty rather than failing the response. |
+| `GET` | `/meta/:type/:imdbId/bundle` | Everything the detail panel needs — meta, cast, providers, recommendations, seasons, dropped state — in one round trip. A series also carries `specials: { episodeCount } \| null`, TMDB's season 0, which is never one of `seasons`. Optional sections degrade to empty rather than failing the response. |
 | `GET` | `/meta/:type/:imdbId/cast` | **Deprecated**: the cast and director are in the title detail response, `GET /meta/:type/:imdbId/bundle`. |
 | `GET` | `/meta/:type/:imdbId/providers` | Where to stream it, for the configured region. |
 | `GET` | `/meta/series/:imdbId/seasons` | Season list. |
@@ -458,7 +458,11 @@ Discover source does: `withGenres`, `releaseDateGte`, `voteAverageGte`,
 wrong type is a `400`). The server resolves the rules into the list's items:
 TMDB's first 100 results, in TMDB's order as the list's manual order, replaced
 when the rules change and otherwise at most once a day, on the first read of its
-items after that. A failed refresh keeps the previous titles. Every item write
+items after that. A failed refresh keeps the previous titles, and reads then
+serve them as they are for 15 minutes before trying TMDB again (a change of the
+rules is resolved at once all the same), so a list TMDB can't refresh can be
+older than a day. A title whose IMDb lookup fails fails the refresh rather than
+leaving the list. Every item write
 (single and bulk add and remove, both deletes, `PUT /lists/:id/order`) answers
 `409 { error: "Smart lists fill themselves; edit the rules instead" }`, and a
 smart list can't be shared or linked (`409`). `GET /lists/items` leaves smart

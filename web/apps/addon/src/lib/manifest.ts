@@ -21,7 +21,10 @@ const SORT_OPTIONS = ["A-Z", "Z-A"];
 // what the picker has always claimed it does.
 export const isListEnabled = (list: FetchList, config: AddonManifestConfig | null): boolean => {
   if (list.kind !== "custom" && list.kind !== "smart") return true;
-  if (!config) return true;
+  // No config (the API unreachable, nothing cached) keeps custom lists, as
+  // ever, but not smart ones: those show only once someone ticked them, so a
+  // blip never adds a catalog nobody asked for (#1398 review).
+  if (!config) return list.kind !== "smart";
   return config.enabledCatalogs.includes(listCatalogId(list.id));
 };
 

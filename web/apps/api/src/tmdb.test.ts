@@ -1254,6 +1254,46 @@ describe("TmdbClient smart lists and linked lists (#1274, #1279)", () => {
     expect(listCalls(fetchMock).every((url) => url.pathname === "/3/list/42")).toBe(true);
   });
 
+  // #1398 review: a title left out of either answer reads as a title removed,
+  // so an IMDb lookup that fails (not one that finds no id) fails the call.
+  it("fails a smart list's Discover read when an IMDb lookup fails", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname === "/3/movie/3/external_ids") return json({ status_code: 7 }, 401);
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: pageOf(1) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient, TmdbHttpError } = await import("./tmdb.js");
+    await expect(TmdbClient.fromKey("key").discoverUpTo({ mediaType: "MOVIE" }, 100)).rejects.toBeInstanceOf(TmdbHttpError);
+  });
+
+  it("still skips a title TMDB no longer has, or has no IMDb id for", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname === "/3/tv/3/external_ids") return json({ status_code: 34 }, 404);
+      if (input.pathname === "/3/tv/4/external_ids") return json({ imdb_id: null });
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ name: "Mixed", page: 1, total_pages: 1, items: pageOf(1, "tv") });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const list = await TmdbClient.fromKey("key").getPublicList(9);
+    expect(list?.items).toHaveLength(18);
+  });
+
+  it("fails a public list read when an IMDb lookup fails", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname === "/3/movie/2/external_ids") return json({ status_code: 7 }, 401);
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ name: "Best of", page: 1, total_pages: 1, items: pageOf(1, "movie") });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    await expect(TmdbClient.fromKey("key").getPublicList(42)).rejects.toThrow();
+  });
+
   it("answers null for a list TMDB doesn't show (missing or private)", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ status_code: 34 }, 404)));
 

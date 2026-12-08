@@ -458,6 +458,8 @@ describe("a public TMDB list (#1279)", () => {
     const { link: created, sync } = await linkList(PROFILE, LIST, "tmdb", "https://www.themoviedb.org/list/8204859", logger);
 
     expect(tmdb.getPublicList).toHaveBeenCalledWith(8204859);
+    // Read once: the first sync works from the list the link was checked against.
+    expect(tmdb.getPublicList).toHaveBeenCalledTimes(1);
     expect(created).toMatchObject({ provider: "tmdb", remoteId: "8204859", remoteName: "Best of" });
     expect(sync).toMatchObject({ status: "ok", addedLocally: 2, pushedAdds: 0 });
     expect(prismaMock.listLink.update).toHaveBeenCalledWith(

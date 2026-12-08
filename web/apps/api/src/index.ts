@@ -506,11 +506,22 @@ const start = async () => {
       ...scheduler,
       label: "TMDB list sync",
       intervalMs: MDBLIST_POLL_INTERVAL_SEC * 1000,
-      tick: async ({ runJob }) => {
-        for (const profileId of await listOtherLinkedProfiles("tmdb", [])) {
-          await runJob("tmdb-list-sync", () => syncProfileListLinks(profileId, "tmdb", app.log));
-        }
-      },
+      // One job for the whole tick, recorded once: a profile that fails is
+      // still a failure when a later one succeeds. Each profile is tried.
+      tick: ({ runJob }) =>
+        runJob("tmdb-list-sync", async () => {
+          const failures: string[] = [];
+          for (const profileId of await listOtherLinkedProfiles("tmdb", [])) {
+            try {
+              await syncProfileListLinks(profileId, "tmdb", app.log);
+            } catch (error) {
+              failures.push(error instanceof Error ? error.message : String(error));
+            }
+          }
+          if (failures.length > 0) {
+            throw new Error(`TMDB list sync failed for ${failures.length} profile(s): ${failures.join("; ")}`);
+          }
+        }),
     }));
   }
 

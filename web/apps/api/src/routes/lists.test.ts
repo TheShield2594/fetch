@@ -73,6 +73,7 @@ vi.mock("../lib/list-links.js", async () => {
   // everything that talks to a service or the database is mocked.
   const actual = await vi.importActual<typeof import("../lib/list-links.js")>("../lib/list-links.js");
   return {
+    LIST_LINK_PROVIDERS: actual.LIST_LINK_PROVIDERS,
     isListLinkProvider: actual.isListLinkProvider,
     summarizeListLink: actual.summarizeListLink,
     ListLinkError: actual.ListLinkError,
@@ -405,6 +406,7 @@ describe("lists routes", () => {
       const res = await app.inject({ method: "GET", url: "/lists/link-targets/simkl" });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "provider must be one of: trakt, mdblist, tmdb" });
     });
 
     it("links a list and returns the first sync", async () => {

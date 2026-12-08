@@ -348,7 +348,18 @@ const pushBatches = async (
   return { done, error };
 };
 
-const runSync = async (link: ListLink, logger: FastifyBaseLogger): Promise<ListLinkSyncResult> => {
+type FetchedRemoteList = RemoteList & { items?: ListItemRef[] };
+
+/**
+ * `fetched` is the remote list as the caller has just read it (linking reads
+ * it to check it exists): it is used as it is rather than read again, so the
+ * first sync works from what was checked (#1398 review).
+ */
+const runSync = async (
+  link: ListLink,
+  logger: FastifyBaseLogger,
+  fetched?: FetchedRemoteList
+): Promise<ListLinkSyncResult> => {
   const provider = link.provider as ListLinkProvider;
   const adapter = adapters[provider];
   const service = PROVIDER_NAMES[provider] ?? link.provider;
@@ -364,9 +375,11 @@ const runSync = async (link: ListLink, logger: FastifyBaseLogger): Promise<ListL
 
   // A list gone from the service is never read as an empty one: the Fetch
   // list keeps everything, and the link waits to be unlinked or relinked.
-  const remoteList: (RemoteList & { items?: ListItemRef[] }) | null | undefined = adapter.get
-    ? await adapter.get(link.profileId, link.remoteId, logger)
-    : (await adapter.lists(link.profileId, logger)).find((list) => list.id === link.remoteId);
+  const remoteList: FetchedRemoteList | null | undefined =
+    fetched ??
+    (adapter.get
+      ? await adapter.get(link.profileId, link.remoteId, logger)
+      : (await adapter.lists(link.profileId, logger)).find((list) => list.id === link.remoteId));
   if (!remoteList) {
     const error = `The linked ${service} list no longer exists. The Fetch list is kept as it is; unlink it or link another list.`;
     await record({ lastError: error });
@@ -590,7 +603,7 @@ export const linkList = async (
     throw new ListLinkError(`${PROVIDER_NAMES[provider]} is not connected for this profile`, 409);
   }
 
-  let target: RemoteList | null | undefined;
+  let target: FetchedRemoteList | null | undefined;
   // A list created here and then not linked (the save below failing) is left
   // on the service: there's no delete to undo it with, and it's harmless.
   if (adapter.readOnly) {
@@ -636,7 +649,7 @@ export const linkList = async (
       }
       throw error;
     }
-    return { link, sync: await runSync(link, logger) };
+    return { link, sync: await runSync(link, logger, chosen) };
   });
 };
 

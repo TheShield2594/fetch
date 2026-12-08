@@ -7,6 +7,7 @@ const prismaMock = {
   item: { createMany: vi.fn() },
   $transaction: vi.fn(),
   $executeRaw: vi.fn(),
+  $queryRaw: vi.fn(),
 };
 vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
 
@@ -17,9 +18,15 @@ const tmdb = { discoverUpTo: vi.fn() };
 const getTmdb = vi.fn();
 vi.mock("./tmdb-client.js", () => ({ getTmdb: () => getTmdb() }));
 
-const { ensureFresh, isSmartListStale, parseSmartRules, resolveSmartList, SMART_LIST_MAX_ITEMS } = await import(
-  "./smart-lists.js"
-);
+const {
+  ensureFresh,
+  isSmartListStale,
+  parseSmartRules,
+  resetSmartListBackoff,
+  resolveSmartList,
+  SMART_LIST_MAX_ITEMS,
+  SMART_LIST_RETRY_BACKOFF_MS,
+} = await import("./smart-lists.js");
 
 const logger = { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as FastifyBaseLogger;
 const LIST = "22222222-2222-4222-8222-222222222222";
@@ -61,7 +68,9 @@ describe("resolveSmartList", () => {
     upsertMetadata.mockResolvedValue(undefined);
     prismaMock.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prismaMock));
     prismaMock.list.findUnique.mockResolvedValue({ kind: "smart", rules: RULES });
+    prismaMock.$queryRaw.mockResolvedValue([{ kind: "smart", rules: RULES }]);
     prismaMock.listItem.findMany.mockResolvedValue([]);
+    resetSmartListBackoff();
     prismaMock.$executeRaw.mockResolvedValue(0);
   });
 
@@ -106,6 +115,50 @@ describe("resolveSmartList", () => {
     expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(1);
   });
 
+  // #1398 review: an edit of the rules is never answered by a run of the old ones.
+  it("starts a run of its own for new rules, and the older run writes nothing", async () => {
+    const NEW_RULES = { mediaType: "TV", sortBy: "popularity.desc" };
+    let finishOld: (value: unknown[]) => void = () => undefined;
+    tmdb.discoverUpTo.mockImplementation((rules: { mediaType: string }) =>
+      rules.mediaType === "MOVIE" ? new Promise((resolve) => (finishOld = resolve)) : Promise.resolve([title(7)])
+    );
+
+    const old = resolveSmartList(LIST, logger);
+    await vi.waitFor(() => expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(1));
+    // The edit saves the new rules, then resolves.
+    prismaMock.list.findUnique.mockResolvedValue({ kind: "smart", rules: NEW_RULES });
+    prismaMock.$queryRaw.mockResolvedValue([{ kind: "smart", rules: NEW_RULES }]);
+    await resolveSmartList(LIST, logger);
+
+    expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(2);
+    expect(tmdb.discoverUpTo).toHaveBeenLastCalledWith(NEW_RULES, SMART_LIST_MAX_ITEMS);
+    expect(prismaMock.list.update).toHaveBeenCalledTimes(1);
+    expect(prismaMock.listItem.createMany).toHaveBeenCalledWith({
+      data: [{ listId: LIST, type: "movie", imdbId: title(7).imdbId }],
+      skipDuplicates: true,
+    });
+
+    // The old run lands after: the rules it read are gone, so it writes nothing.
+    finishOld([title(1)]);
+    await old;
+    expect(prismaMock.list.update).toHaveBeenCalledTimes(1);
+    expect(prismaMock.listItem.createMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats the same rules saved differently as the same rules", async () => {
+    let finish: (value: unknown[]) => void = () => undefined;
+    tmdb.discoverUpTo.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+
+    const a = resolveSmartList(LIST, logger);
+    await vi.waitFor(() => expect(tmdb.discoverUpTo).toHaveBeenCalled());
+    prismaMock.list.findUnique.mockResolvedValue({ kind: "smart", rules: { filters: { withGenres: "27" }, sortBy: "vote_average.desc", mediaType: "movie" } });
+    const b = resolveSmartList(LIST, logger);
+    finish([title(1)]);
+    await Promise.all([a, b]);
+
+    expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves a list that isn't smart alone", async () => {
     prismaMock.list.findUnique.mockResolvedValue({ kind: "custom", rules: null });
 
@@ -123,7 +176,9 @@ describe("ensureFresh", () => {
     upsertMetadata.mockResolvedValue(undefined);
     prismaMock.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prismaMock));
     prismaMock.list.findUnique.mockResolvedValue({ kind: "smart", rules: RULES });
+    prismaMock.$queryRaw.mockResolvedValue([{ kind: "smart", rules: RULES }]);
     prismaMock.listItem.findMany.mockResolvedValue([]);
+    resetSmartListBackoff();
     tmdb.discoverUpTo.mockResolvedValue([title(1)]);
   });
 
@@ -150,5 +205,32 @@ describe("ensureFresh", () => {
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
     expect(prismaMock.listItem.deleteMany).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalled();
+  });
+
+  // #1398 review: a failing TMDB isn't asked again by every read.
+  it("holds off reads for a while after a failure, while an explicit resolve still runs", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      tmdb.discoverUpTo.mockRejectedValue(new Error("TMDB request failed (503)"));
+      await ensureFresh({ id: LIST, kind: "smart", rulesResolvedAt: null }, logger);
+      await ensureFresh({ id: LIST, kind: "smart", rulesResolvedAt: null }, logger);
+      expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(1);
+
+      tmdb.discoverUpTo.mockResolvedValue([title(1)]);
+      await resolveSmartList(LIST, logger);
+      expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(2);
+
+      // Succeeded, so reads resolve again as soon as the list is stale.
+      await ensureFresh({ id: LIST, kind: "smart", rulesResolvedAt: null }, logger);
+      expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(3);
+
+      tmdb.discoverUpTo.mockRejectedValue(new Error("TMDB request failed (503)"));
+      await ensureFresh({ id: LIST, kind: "smart", rulesResolvedAt: null }, logger);
+      vi.setSystemTime(Date.now() + SMART_LIST_RETRY_BACKOFF_MS);
+      await ensureFresh({ id: LIST, kind: "smart", rulesResolvedAt: null }, logger);
+      expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

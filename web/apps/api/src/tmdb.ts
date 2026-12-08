@@ -642,10 +642,16 @@ export class TmdbClient {
    * after its retries, so one that was genuinely not coming back — turned
    * nineteen usable results into an empty row. A real outage still surfaces,
    * because the list request itself fails before any of this runs.
+   *
+   * `strict` is for callers that store the answer as the complete set (a
+   * smart list's titles, a linked TMDB list's snapshot), where a title left
+   * out reads as a title removed: a failed lookup then fails the whole call
+   * instead. A 404 (the title is gone from TMDB) still counts as "no IMDb id".
    */
   private async withImdbIds(
     results: TmdbSearchResult[],
-    classify: (result: TmdbSearchResult) => { mediaType: TmdbMediaType; type: MetadataType } | null
+    classify: (result: TmdbSearchResult) => { mediaType: TmdbMediaType; type: MetadataType } | null,
+    strict = false
   ): Promise<MetadataPayload[]> {
     const withImdb = await mapWithConcurrency(
       results.slice(0, MAX_CATALOG_RESULTS),
@@ -656,7 +662,10 @@ export class TmdbClient {
         const kind = classify(result);
         if (!kind) return null;
 
-        const imdbId = await this.getImdbId(kind.mediaType, result.id).catch(() => null);
+        const imdbId = await this.getImdbId(kind.mediaType, result.id).catch((error: unknown) => {
+          if (!strict || (error instanceof TmdbHttpError && error.status === 404)) return null;
+          throw error;
+        });
         if (!imdbId) return null;
 
         return this.toMetadataPayload(kind.type, result, imdbId);
@@ -1121,7 +1130,9 @@ export class TmdbClient {
    * Up to `limit` Discover results for a smart list's rules (#1274), in
    * TMDB's order, reading page after page until there are enough or TMDB has
    * no more. A result TMDB knows no IMDb id for is skipped, as on every list
-   * here, so a page can give fewer than twenty.
+   * here, so a page can give fewer than twenty. A lookup that fails fails the
+   * whole call: the answer replaces the list's titles, so a title dropped
+   * for a TMDB hiccup would be a title removed.
    */
   async discoverUpTo(
     source: { mediaType: "MOVIE" | "TV"; sortBy?: string | null; filters?: TmdbCollectionFilters | null },
@@ -1135,7 +1146,7 @@ export class TmdbClient {
     const seen = new Set<string>();
     for (let page = 1; page <= DISCOVER_MAX_PAGES && found.length < limit; page++) {
       const response = await this.request<TmdbSearchResponse>(`/discover/${mediaType}`, { ...params, page: String(page) });
-      for (const item of await this.withImdbIds(response.results ?? [], () => ({ mediaType, type }))) {
+      for (const item of await this.withImdbIds(response.results ?? [], () => ({ mediaType, type }), true)) {
         if (seen.has(item.imdbId)) continue;
         seen.add(item.imdbId);
         found.push(item);
@@ -1149,7 +1160,8 @@ export class TmdbClient {
    * A public TMDB list in full (#1279): its name and every title on it with
    * an IMDb id, in the list's order, up to `PUBLIC_LIST_MAX_ITEMS`. TMDB
    * answers 404 for a list that doesn't exist and for a private one alike;
-   * both come back as null.
+   * both come back as null. A failed IMDb lookup fails the whole call, so a
+   * sync never reads a partial list as titles removed on TMDB.
    */
   async getPublicList(id: number): Promise<{ id: number; name: string; items: { type: "movie" | "series"; imdbId: string }[] } | null> {
     const mixed = (result: TmdbSearchResult): { mediaType: TmdbMediaType; type: MetadataType } | null => {
@@ -1176,7 +1188,7 @@ export class TmdbClient {
       read += pageItems.length;
       // `withImdbIds` takes twenty at a time.
       for (let i = 0; i < pageItems.length; i += MAX_CATALOG_RESULTS) {
-        for (const item of await this.withImdbIds(pageItems.slice(i, i + MAX_CATALOG_RESULTS), mixed)) {
+        for (const item of await this.withImdbIds(pageItems.slice(i, i + MAX_CATALOG_RESULTS), mixed, true)) {
           const ref = { type: item.type === MetadataType.movie ? ("movie" as const) : ("series" as const), imdbId: item.imdbId };
           const key = `${ref.type}:${ref.imdbId}`;
           if (seen.has(key)) continue;

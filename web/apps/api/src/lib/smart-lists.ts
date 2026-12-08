@@ -109,16 +109,32 @@ export const readSmartRules = (value: Prisma.JsonValue | null): SmartListRules |
   return typeof parsed === "string" ? null : parsed;
 };
 
-// One resolve per list at a time: a second read of a stale list while the
-// first is resolving waits for that one rather than asking TMDB twice.
-const resolving = new Map<string, Promise<void>>();
+/** How long a failed refresh holds off the next automatic one. */
+export const SMART_LIST_RETRY_BACKOFF_MS = 15 * 60 * 1000;
 
-const runResolve = async (listId: string, logger: FastifyBaseLogger): Promise<void> => {
-  const list = await prisma.list.findUnique({ where: { id: listId }, select: { kind: true, rules: true } });
-  if (!list || list.kind !== ListKind.smart) return;
-  const rules = readSmartRules(list.rules);
-  if (!rules) throw new Error("This smart list's rules can't be read");
+// One resolve per list and rules at a time: a second read of a stale list
+// while the first is resolving waits for that one rather than asking TMDB
+// twice. A run for other rules (an edit landed meanwhile) is a run of its own.
+const resolving = new Map<string, { rulesKey: string; run: Promise<void> }>();
 
+// When a list's last resolve failed: reads hold off resolving it again for a
+// while and serve the stored titles, rather than each waiting on TMDB in turn.
+const failedAt = new Map<string, number>();
+
+/** The rules as one string: the same for the same rules however they were saved. */
+const rulesKeyOf = (rules: SmartListRules): string =>
+  JSON.stringify({
+    mediaType: rules.mediaType,
+    sortBy: rules.sortBy ?? null,
+    filters: Object.fromEntries(Object.entries(rules.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))),
+  });
+
+const runResolve = async (
+  listId: string,
+  rules: SmartListRules,
+  rulesKey: string,
+  logger: FastifyBaseLogger
+): Promise<void> => {
   const tmdb = await getTmdb();
   const results = await tmdb.discoverUpTo(rules, SMART_LIST_MAX_ITEMS);
 
@@ -137,6 +153,17 @@ const runResolve = async (listId: string, logger: FastifyBaseLogger): Promise<vo
   // stay keep their row (and their addedAt, for the "Date added" sort); the
   // rest go, the new ones come in, and every row takes TMDB's order.
   await prisma.$transaction(async (tx) => {
+    // The list's row is held until this commits, so an edit of its rules
+    // waits for it, and the rules are read again under that hold: titles for
+    // rules the list no longer has are dropped, not written.
+    const [current] = await tx.$queryRaw<{ kind: string; rules: Prisma.JsonValue | null }[]>(Prisma.sql`
+      SELECT kind::text AS kind, rules FROM "List" WHERE id = ${listId}::uuid FOR UPDATE
+    `);
+    const currentRules = current?.kind === ListKind.smart ? readSmartRules(current.rules) : null;
+    if (!currentRules || rulesKeyOf(currentRules) !== rulesKey) {
+      logger.info({ listId }, "A smart list's rules changed while it resolved; the older titles were dropped");
+      return;
+    }
     const present = await tx.listItem.findMany({ where: { listId }, select: { type: true, imdbId: true } });
     const gone = present.filter((row) => !keep.has(`${row.type}:${row.imdbId}`));
     for (const type of ["movie", "series"] as const) {
@@ -170,16 +197,35 @@ const runResolve = async (listId: string, logger: FastifyBaseLogger): Promise<vo
 };
 
 /**
- * Resolves a smart list's rules into its items now. Throws when TMDB or the
- * database fails; the list's items are then exactly what they were.
+ * Resolves a smart list's rules, as they are saved now, into its items.
+ * Throws when TMDB or the database fails; the list's items are then exactly
+ * what they were. A resolve already running for the same rules is joined; one
+ * running for older rules is not, and can no longer write its titles.
  */
-export const resolveSmartList = (listId: string, logger: FastifyBaseLogger): Promise<void> => {
+export const resolveSmartList = async (listId: string, logger: FastifyBaseLogger): Promise<void> => {
+  const list = await prisma.list.findUnique({ where: { id: listId }, select: { kind: true, rules: true } });
+  if (!list || list.kind !== ListKind.smart) return;
+  const rules = readSmartRules(list.rules);
+  if (!rules) throw new Error("This smart list's rules can't be read");
+  const rulesKey = rulesKeyOf(rules);
+
   const running = resolving.get(listId);
-  if (running) return running;
-  const run = runResolve(listId, logger).finally(() => {
-    if (resolving.get(listId) === run) resolving.delete(listId);
-  });
-  resolving.set(listId, run);
+  if (running && running.rulesKey === rulesKey) return running.run;
+  const run = runResolve(listId, rules, rulesKey, logger).then(
+    () => {
+      failedAt.delete(listId);
+    },
+    (error: unknown) => {
+      failedAt.set(listId, Date.now());
+      throw error;
+    }
+  );
+  const entry = { rulesKey, run };
+  resolving.set(listId, entry);
+  const forget = () => {
+    if (resolving.get(listId) === entry) resolving.delete(listId);
+  };
+  run.then(forget, forget);
   return run;
 };
 
@@ -187,17 +233,31 @@ export const resolveSmartList = (listId: string, logger: FastifyBaseLogger): Pro
 export const isSmartListStale = (resolvedAt: Date | null, now = Date.now()): boolean =>
   resolvedAt === null || now - resolvedAt.getTime() >= SMART_LIST_TTL_MS;
 
+/** Whether a list's last resolve failed recently enough that reads leave it be. */
+export const isBackingOff = (listId: string, now = Date.now()): boolean => {
+  const at = failedAt.get(listId);
+  return at !== undefined && now - at < SMART_LIST_RETRY_BACKOFF_MS;
+};
+
+/** For tests: forget every failed resolve. */
+export const resetSmartListBackoff = (): void => {
+  failedAt.clear();
+};
+
 /**
  * Called by every read of a list's items: a smart list whose results are a
  * day old (or missing) is resolved again first. Never throws: a resolve that
- * fails keeps the old items, which are served as they are, and the next read
- * tries again.
+ * fails keeps the old items, which are served as they are. After a failure,
+ * reads serve the old items without asking TMDB until
+ * `SMART_LIST_RETRY_BACKOFF_MS` has passed; an edit of the rules resolves at
+ * once all the same.
  */
 export const ensureFresh = async (
   list: { id: string; kind: ListKind; rulesResolvedAt?: Date | null },
   logger: FastifyBaseLogger
 ): Promise<void> => {
   if (list.kind !== ListKind.smart || !isSmartListStale(list.rulesResolvedAt ?? null)) return;
+  if (isBackingOff(list.id)) return;
   try {
     await resolveSmartList(list.id, logger);
   } catch (error) {

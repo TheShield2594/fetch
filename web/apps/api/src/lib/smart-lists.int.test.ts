@@ -65,4 +65,27 @@ describe("resolveSmartList against Postgres", () => {
     expect(resolved.rulesResolvedAt).toBeInstanceOf(Date);
     expect(await prisma.metadata.count({ where: { imdbId: "tt0000004" } })).toBe(1);
   });
+
+  // #1398 review: the row lock and the second read of the rules, for real.
+  it("drops the titles of a run whose rules were edited while it resolved", async () => {
+    const profile = await createProfile();
+    const list = await prisma.list.create({
+      data: { profileId: profile.id, kind: ListKind.smart, name: "Smart", rules: { mediaType: "MOVIE" } },
+    });
+
+    let finishOld: (value: unknown[]) => void = () => undefined;
+    discoverUpTo.mockImplementationOnce(() => new Promise((resolve) => (finishOld = resolve)));
+    const old = resolveSmartList(list.id, logger);
+    await vi.waitFor(() => expect(discoverUpTo).toHaveBeenCalled());
+
+    await prisma.list.update({ where: { id: list.id }, data: { rules: { mediaType: "TV" }, rulesResolvedAt: null } });
+    discoverUpTo.mockResolvedValueOnce([film(5)]);
+    await resolveSmartList(list.id, logger);
+
+    finishOld([film(1), film(2)]);
+    await old;
+
+    const items = await prisma.listItem.findMany({ where: { listId: list.id } });
+    expect(items.map((row) => row.imdbId)).toEqual(["tt0000005"]);
+  });
 });

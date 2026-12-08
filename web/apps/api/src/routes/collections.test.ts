@@ -30,6 +30,8 @@ vi.mock("../lib/tmdb-client.js", () => ({
     getLanguage: () => "en-US",
   }),
 }));
+const ensureFresh = vi.fn();
+vi.mock("../lib/smart-lists.js", () => ({ ensureFresh: (...args: unknown[]) => ensureFresh(...args) }));
 vi.mock("../lib/trakt-client.js", () => ({ isTraktConnected: async () => false, getTraktClient: vi.fn() }));
 vi.mock("../lib/integration-owner.js", () => ({
   outboundScopeForProfile: async () => ({ allowPrivateNetwork: false }),
@@ -265,8 +267,26 @@ describe("collections routes", () => {
       });
 
       expect(response.json()).toEqual({ metas: [{ id: "tt1", type: "movie", name: "Up" }] });
-      expect(prismaMock.list.findFirst).toHaveBeenCalledWith({ where: { id: LIST_ID, profileId: PROFILE_ID }, select: { id: true, sortMode: true } });
+      expect(prismaMock.list.findFirst).toHaveBeenCalledWith({ where: { id: LIST_ID, profileId: PROFILE_ID }, select: { id: true, kind: true, sortMode: true, rulesResolvedAt: true } });
       expect(listMetas).toHaveBeenCalledWith(LIST_ID, "movie", 20, 0, undefined);
+    });
+
+    // #1398 review: a smart list's preview is of its titles as of today.
+    it("refreshes a stale smart list before previewing it", async () => {
+      const list = { id: LIST_ID, kind: "smart", sortMode: "manual", rulesResolvedAt: null };
+      prismaMock.list.findFirst.mockResolvedValue(list);
+      listMetas.mockResolvedValue([]);
+      const app = await buildApp();
+
+      await app.inject({
+        method: "POST",
+        url: "/collections/preview",
+        headers,
+        payload: { source: { provider: "fetch", listId: LIST_ID, mediaType: "MOVIE" } },
+      });
+
+      expect(ensureFresh).toHaveBeenCalledWith(list, expect.anything());
+      expect(ensureFresh.mock.invocationCallOrder[0]).toBeLessThan(listMetas.mock.invocationCallOrder.at(-1)!);
     });
 
     it("won't preview another profile's list", async () => {

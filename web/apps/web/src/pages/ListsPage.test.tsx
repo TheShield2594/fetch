@@ -32,6 +32,7 @@ vi.mock("../api", async (importOriginal) => {
       saveCollections: vi.fn(),
       getAddonConfig: vi.fn(),
       updateAddonConfig: vi.fn(),
+      getWatchedTitles: vi.fn(),
     },
   };
 });
@@ -1422,5 +1423,68 @@ describe("ListsPage filters inside a list (#1267)", () => {
     await user.click(screen.getByRole("button", { name: "Select all" }));
 
     expect(screen.getByText("3 selected")).toBeInTheDocument();
+  });
+
+  describe("watched (#1269)", () => {
+    const getWatchedTitles = vi.mocked(api.getWatchedTitles);
+    const watchedFilter = (name: string) =>
+      within(screen.getByRole("group", { name: "Filter by watched" })).getByRole("button", { name });
+
+    beforeEach(() => {
+      getWatchedTitles.mockReset();
+      // A film logged, and a show with an episode logged: both count as watched.
+      getWatchedTitles.mockResolvedValue({ movies: ["tt-stalker"], series: ["tt-dark"] });
+    });
+
+    it("hides watched films and shows with Unwatched, shows only them with Watched", async () => {
+      const user = userEvent.setup();
+      await openFilters(user);
+
+      await user.click(watchedFilter("Unwatched"));
+      await waitFor(() => expect(shown()).toEqual(["Pending", "Severance", "Solaris"]));
+      expect(screen.getByRole("button", { name: "Filters (1 active)" })).toBeInTheDocument();
+
+      await user.click(watchedFilter("Watched"));
+      expect(shown()).toEqual(["Dark", "Stalker"]);
+
+      await user.click(watchedFilter("All"));
+      expect(shown()).toHaveLength(5);
+      expect(getWatchedTitles).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks nothing until the watched filter is used", async () => {
+      const user = userEvent.setup();
+      await openFilters(user);
+      await user.click(watchedFilter("All"));
+      await user.click(typeFilter("Shows"));
+
+      expect(getWatchedTitles).not.toHaveBeenCalled();
+    });
+
+    it("uses a recent answer at once, without asking again", async () => {
+      writeCache("dash:watched-titles", ["tt-solaris"]);
+      const user = userEvent.setup();
+      await openFilters(user);
+
+      await user.click(watchedFilter("Watched"));
+      expect(shown()).toEqual(["Solaris"]);
+      expect(getWatchedTitles).not.toHaveBeenCalled();
+    });
+
+    it("keeps the grid while loading, then says so and goes back to All when it fails", async () => {
+      let fail!: (reason: unknown) => void;
+      getWatchedTitles.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+      const user = userEvent.setup();
+      await openFilters(user);
+
+      await user.click(watchedFilter("Unwatched"));
+      expect(screen.getByRole("status", { name: "Loading what you've watched" })).toBeInTheDocument();
+      expect(shown()).toHaveLength(5);
+
+      await act(async () => fail(new Error("offline")));
+      expect(await screen.findByText(/couldn't load what you've watched/i)).toBeInTheDocument();
+      expect(watchedFilter("All")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByRole("status", { name: "Loading what you've watched" })).not.toBeInTheDocument();
+    });
   });
 });

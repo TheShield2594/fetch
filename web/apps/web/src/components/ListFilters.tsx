@@ -1,6 +1,7 @@
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import { ChevronDown, ChevronUp, SlidersHorizontal, X } from "lucide-react";
 import type { ListItemWithMeta, MediaType } from "../api";
+import { DotSpinner } from "./DotSpinner";
 import { SegmentedControl, type SegmentedOption } from "./SegmentedControl";
 import { SelectField } from "./SelectField";
 import { MICRO_LABEL } from "./typography";
@@ -23,9 +24,20 @@ export type ListFilterState = {
   yearTo: string;
   /** "" for any score, else the lowest TMDB score shown. */
   minRating: string;
+  /** Against the profile's watched titles (#1269), which the view loads only once this is set. */
+  watched: ListWatchedFilter;
 };
 
-export const NO_LIST_FILTERS: ListFilterState = { type: "all", genres: [], yearFrom: "", yearTo: "", minRating: "" };
+export type ListWatchedFilter = "all" | "watched" | "unwatched";
+
+export const NO_LIST_FILTERS: ListFilterState = {
+  type: "all",
+  genres: [],
+  yearFrom: "",
+  yearTo: "",
+  minRating: "",
+  watched: "all",
+};
 
 const parseYear = (value: string): number | null => (/^\d{4}$/.test(value.trim()) ? Number(value.trim()) : null);
 
@@ -35,19 +47,32 @@ const hasYearBound = (filters: ListFilterState) => parseYear(filters.yearFrom) !
 const hasMetadataFilter = (filters: ListFilterState) =>
   filters.genres.length > 0 || hasYearBound(filters) || filters.minRating !== "";
 
-/** How many filters are narrowing the list: the type, the genres, the years and the score count one each. */
+/** How many filters are narrowing the list: the type, the genres, the years, the score and watched count one each. */
 export function countActiveFilters(filters: ListFilterState): number {
   return (
     Number(filters.type !== "all") +
     Number(filters.genres.length > 0) +
     Number(hasYearBound(filters)) +
-    Number(filters.minRating !== "")
+    Number(filters.minRating !== "") +
+    Number(filters.watched !== "all")
   );
 }
 
-/** True when `item` passes every filter set (they AND together; genres match any). */
-export function matchesListFilters(item: ListItemWithMeta, filters: ListFilterState): boolean {
+/**
+ * True when `item` passes every filter set (they AND together; genres match
+ * any). `watchedIds` is every film and show the profile has watched, a show
+ * once any of its episodes is (`/watch/titles`); null while it isn't known,
+ * which leaves the watched filter unapplied.
+ */
+export function matchesListFilters(
+  item: ListItemWithMeta,
+  filters: ListFilterState,
+  watchedIds: ReadonlySet<string> | null = null
+): boolean {
   if (filters.type !== "all" && item.type !== filters.type) return false;
+  if (filters.watched !== "all" && watchedIds && watchedIds.has(item.imdbId) !== (filters.watched === "watched")) {
+    return false;
+  }
   if (!hasMetadataFilter(filters)) return true;
   const meta = item.metadata;
   if (!meta) return false;
@@ -72,6 +97,12 @@ const TYPE_OPTIONS: SegmentedOption<ListTypeFilter>[] = [
   { value: "all", label: "All" },
   { value: "movie", label: "Films" },
   { value: "series", label: "Shows" },
+];
+
+const WATCHED_OPTIONS: SegmentedOption<ListWatchedFilter>[] = [
+  { value: "all", label: "All" },
+  { value: "watched", label: "Watched" },
+  { value: "unwatched", label: "Unwatched" },
 ];
 
 const RATING_OPTIONS = [
@@ -132,7 +163,7 @@ export function ListFiltersPanel({
   onChange,
   onClear,
   genres,
-  children,
+  watchedLoading = false,
 }: {
   id: string;
   filters: ListFilterState;
@@ -140,8 +171,8 @@ export function ListFiltersPanel({
   onClear: () => void;
   /** The genres to offer, from the loaded titles. */
   genres: readonly string[];
-  /** Further filters that are not about the titles' metadata. */
-  children?: ReactNode;
+  /** The watched titles are on their way: a spinner beside that control. */
+  watchedLoading?: boolean;
 }) {
   const ratingId = useId();
   const active = countActiveFilters(filters) > 0;
@@ -204,7 +235,23 @@ export function ListFiltersPanel({
             ))}
           </SelectField>
         </div>
-        {children}
+        <div className="flex flex-col gap-1">
+          <span className={`flex items-center gap-1.5 ${MICRO_LABEL}`} style={{ color: "var(--text-mute)" }}>
+            Watched
+            {watchedLoading && (
+              <span role="status" aria-label="Loading what you've watched" className="flex">
+                <DotSpinner size={12} />
+              </span>
+            )}
+          </span>
+          <SegmentedControl
+            label="Filter by watched"
+            options={WATCHED_OPTIONS}
+            value={filters.watched}
+            onChange={(watched) => onChange({ watched })}
+            className="w-72"
+          />
+        </div>
         {active && (
           <button
             type="button"

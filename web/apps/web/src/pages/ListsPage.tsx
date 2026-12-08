@@ -103,6 +103,9 @@ const SORT_LABELS: Record<SortOption, string> = {
 
 const DEFAULT_SORT: SortOption = "manual";
 
+/** Every title the profile has watched: Discover's and the Shelf's key (#1269). */
+const WATCHED_TITLES_CACHE_KEY = "dash:watched-titles";
+
 // Per list, and the list's own (#1190): a sort is a way of looking at one list
 // — the watchlist by date added, a ranked list in its own order — so one
 // setting for every list would be wrong for most of them. It is saved on the
@@ -794,18 +797,59 @@ function ListView({
   // what the search box narrows it to — a filtered-out item is still in it.
   const existingItemKeys = useMemo(() => new Set(items.map(itemKey)), [items]);
 
+  // Every title the profile has watched (#1269), for the watched filter:
+  // Discover's and the Shelf's answer, under their key, so a recent one shows
+  // at once. Asked for only once that filter is first used; until there is an
+  // answer the filter waits rather than hiding everything.
+  const [watchedTitles, setWatchedTitles, watchedMeta] = useCachedState<string[]>(WATCHED_TITLES_CACHE_KEY, []);
+  const [watchedKnown, setWatchedKnown] = useState(watchedMeta.hadCachedValue);
+  const [watchedLoading, setWatchedLoading] = useState(false);
+  const watchedRequestRef = useRef<AbortController | null>(null);
+  useEffect(() => () => watchedRequestRef.current?.abort(), []);
+  const watchedIds = useMemo(() => (watchedKnown ? new Set(watchedTitles) : null), [watchedKnown, watchedTitles]);
+  const loadWatched = () => {
+    if (watchedRequestRef.current) return;
+    if (watchedMeta.isFresh()) {
+      setWatchedKnown(true);
+      return;
+    }
+    const controller = new AbortController();
+    watchedRequestRef.current = controller;
+    const hadAnswer = watchedKnown;
+    if (!hadAnswer) setWatchedLoading(true);
+    api.getWatchedTitles(controller.signal).then(
+      (answer) => {
+        if (controller.signal.aborted) return;
+        setWatchedTitles([...answer.movies, ...answer.series]);
+        setWatchedKnown(true);
+        setWatchedLoading(false);
+      },
+      (err: unknown) => {
+        if (controller.signal.aborted) return;
+        // Asked again the next time the filter is used.
+        watchedRequestRef.current = null;
+        setWatchedLoading(false);
+        // A cached answer is still shown; with none, the filter can't be applied.
+        if (hadAnswer) return;
+        setFilters((current) => ({ ...current, watched: "all" }));
+        showToast(`Couldn't load what you've watched (${reasonOf(err, "unknown error")})`, "error");
+      }
+    );
+  };
+
   const activeFilters = countActiveFilters(filters);
   const genreChoices = useMemo(() => genresOf(items), [items]);
   const displayedItems = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
     const matching = items.filter(
-      (item) => (!q || itemName(item).toLowerCase().includes(q)) && matchesListFilters(item, filters)
+      (item) => (!q || itemName(item).toLowerCase().includes(q)) && matchesListFilters(item, filters, watchedIds)
     );
     return sortItems(matching, sortBy, sortReversed);
-  }, [items, filterQuery, filters, sortBy, sortReversed]);
+  }, [items, filterQuery, filters, watchedIds, sortBy, sortReversed]);
   const updateFilters = (next: Partial<ListFilterState>) => {
     setFilters((current) => ({ ...current, ...next }));
     setRenderLimit(RENDER_PAGE_SIZE);
+    if (next.watched !== undefined && next.watched !== "all") loadWatched();
   };
   const clearFilters = () => {
     setFilters(NO_LIST_FILTERS);
@@ -1276,6 +1320,7 @@ function ListView({
           onChange={updateFilters}
           onClear={clearFilters}
           genres={genreChoices}
+          watchedLoading={watchedLoading}
         />
       )}
 

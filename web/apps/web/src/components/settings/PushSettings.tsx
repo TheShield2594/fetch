@@ -2,7 +2,7 @@ import { userMessage } from "../../utils/userMessage";
 import { useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
-import { AlertCircle, Unplug, Bell, BellOff, ArrowRightLeft } from "lucide-react";
+import { AlertCircle, Unplug, Bell, BellOff, ArrowRightLeft, Send, Check } from "lucide-react";
 import {
   getNotificationPermission,
   getPushAvailability,
@@ -23,6 +23,11 @@ export function PushSettings() {
   const [elsewhere, setElsewhere] = useState<{ name: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The "Send a test notification" button's own state, apart from `busy`: a
+  // test in flight shouldn't grey out turning push off, and its result is
+  // worded for the test, not for the subscription.
+  const [test, setTest] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [testError, setTestError] = useState<string | null>(null);
   // Read up front rather than discovered by pressing the button. A permission
   // that is already "denied" makes `requestPermission()` a no-op, so without
   // this the only feedback for a blocked site is an error message printed after
@@ -107,10 +112,39 @@ export function PushSettings() {
     try {
       await unsubscribeFromPush();
       setSubscribed(false);
+      setTest("idle");
     } catch (err) {
       setError(userMessage(err, "Failed to disable notifications"));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const sendTest = async () => {
+    setTest("sending");
+    setTestError(null);
+    setError(null);
+    try {
+      const existing = await getExistingPushSubscription();
+      if (!existing) {
+        setSubscribed(false);
+        throw new Error("This browser no longer has a push subscription. Turn notifications on again.");
+      }
+      const result = await api.pushTest(existing.endpoint);
+      if (result.expired) {
+        // The push service has forgotten this browser and the server has
+        // dropped its row; the browser's copy is dead too, so let it go and
+        // Enable makes a fresh one.
+        await existing.unsubscribe().catch(() => {});
+        setSubscribed(false);
+        setTest("idle");
+        setError("This browser's push subscription had expired and has been removed. Turn notifications on again.");
+        return;
+      }
+      setTest("sent");
+    } catch (err) {
+      setTest("error");
+      setTestError(userMessage(err, "Couldn't send a test notification"));
     }
   };
 
@@ -217,6 +251,26 @@ export function PushSettings() {
             <><Bell size={16} /> Enable Notifications</>
           )}
         </button>
+      )}
+
+      {subscribed && !elsewhere && (
+        <div className="space-y-2">
+          <button type="button" onClick={() => void sendTest()} disabled={busy || test === "sending"} className="btn-secondary">
+            {test === "sending" ? (
+              <><DotSpinner size={16} /> Sending…</>
+            ) : (
+              <><Send size={16} /> Send a test notification</>
+            )}
+          </button>
+          {test === "sent" && (
+            <p role="status" className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+              <Check size={16} aria-hidden="true" /> Sent. It should appear on this device in a moment.
+            </p>
+          )}
+          {test === "error" && testError && (
+            <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {testError}</p>
+          )}
+        </div>
       )}
 
       {error && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>}

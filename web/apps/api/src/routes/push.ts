@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
-import { getPushPublicKey } from "../lib/push.js";
+import { getPushPublicKey, sendPushToSubscription } from "../lib/push.js";
 import { ownsProfile, resolveProfile } from "../lib/profile.js";
 import { resolvePushEndpoint } from "../lib/ssrf.js";
 
@@ -71,6 +71,41 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
       profileName: thisProfile || ownsProfile(request, profile) ? profile.name : null,
     };
   });
+
+  // Sends one notification to this browser's subscription and no other, so
+  // "is push working here?" has an answer short of waiting for an episode to
+  // air. Another profile's subscription is a 404, the same as no subscription:
+  // this browser's alerts go there, and testing them is that profile's to do.
+  app.post<{ Body: unknown }>(
+    "/push/test",
+    { preHandler: resolveProfile, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const body = request.body as { endpoint?: unknown } | null;
+      const endpoint = typeof body?.endpoint === "string" ? body.endpoint.trim() : "";
+      if (!endpoint) {
+        return reply.code(400).send({ error: "endpoint is required" });
+      }
+
+      const subscription = await prisma.pushSubscription.findUnique({ where: { endpoint } });
+      if (!subscription || subscription.profileId !== request.profileId) {
+        return reply.code(404).send({ error: "No push subscription for this browser on this profile" });
+      }
+
+      try {
+        const result = await sendPushToSubscription(subscription, {
+          title: "Fetch",
+          body: "Test notification: push works in this browser.",
+          url: "/settings",
+        });
+        // The push service no longer knows this browser: the row is gone, and
+        // turning push on again is what makes a new one.
+        return result === "expired" ? { sent: false, expired: true } : { sent: true };
+      } catch (error) {
+        request.log.warn({ err: error }, "Push test notification failed");
+        return reply.code(502).send({ error: "The push service didn't accept the notification. Try again shortly." });
+      }
+    }
+  );
 
   app.post<{ Body: unknown }>("/push/unsubscribe", { preHandler: resolveProfile }, async (request, reply) => {
     const body = request.body as { endpoint?: unknown } | null;

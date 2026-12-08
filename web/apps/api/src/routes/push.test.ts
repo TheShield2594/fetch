@@ -7,11 +7,16 @@ const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123";
 
 const prismaMock = { pushSubscription: { upsert: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn() } };
 
+const sendPushToSubscription = vi.fn();
+
 const getPushPublicKey = vi.fn();
 const resolvePushEndpoint = vi.fn();
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
-vi.mock("../lib/push.js", () => ({ getPushPublicKey: () => getPushPublicKey() }));
+vi.mock("../lib/push.js", () => ({
+  getPushPublicKey: () => getPushPublicKey(),
+  sendPushToSubscription: (...a: unknown[]) => sendPushToSubscription(...a),
+}));
 vi.mock("../lib/ssrf.js", () => ({ resolvePushEndpoint: (...a: unknown[]) => resolvePushEndpoint(...a) }));
 const OWN_ACCOUNT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 vi.mock("../lib/profile.js", () => ({
@@ -184,6 +189,63 @@ describe("push routes", () => {
     it("rejects a missing endpoint", async () => {
       const res = await status({});
       expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe("POST /push/test", () => {
+    const SUB = { id: "sub-1", endpoint: ENDPOINT, p256dh: "p", auth: "a", profileId: PROFILE_ID };
+    const test = async (payload: unknown) => {
+      const app = await buildApp();
+      return app.inject({ method: "POST", url: "/push/test", payload: payload as Record<string, unknown> });
+    };
+
+    it("rejects a missing endpoint", async () => {
+      const res = await test({});
+      expect(res.statusCode).toBe(400);
+      expect(sendPushToSubscription).not.toHaveBeenCalled();
+    });
+
+    it("is a 404 for another profile's subscription, and sends nothing", async () => {
+      prismaMock.pushSubscription.findUnique.mockResolvedValue({ ...SUB, profileId: "22222222-2222-4222-8222-222222222222" });
+      const res = await test({ endpoint: ENDPOINT });
+      expect(res.statusCode).toBe(404);
+      expect(sendPushToSubscription).not.toHaveBeenCalled();
+    });
+
+    it("is a 404 when no subscription has that endpoint", async () => {
+      prismaMock.pushSubscription.findUnique.mockResolvedValue(null);
+      const res = await test({ endpoint: ENDPOINT });
+      expect(res.statusCode).toBe(404);
+    });
+
+    it("sends one test notification to this browser's subscription", async () => {
+      prismaMock.pushSubscription.findUnique.mockResolvedValue(SUB);
+      sendPushToSubscription.mockResolvedValue("sent");
+      const res = await test({ endpoint: ENDPOINT });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ sent: true });
+      expect(sendPushToSubscription).toHaveBeenCalledTimes(1);
+      expect(sendPushToSubscription).toHaveBeenCalledWith(SUB, {
+        title: "Fetch",
+        body: "Test notification: push works in this browser.",
+        url: "/settings",
+      });
+    });
+
+    it("says when the push service has dropped the subscription", async () => {
+      prismaMock.pushSubscription.findUnique.mockResolvedValue(SUB);
+      sendPushToSubscription.mockResolvedValue("expired");
+      const res = await test({ endpoint: ENDPOINT });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ sent: false, expired: true });
+    });
+
+    it("is a 502 when the push service fails otherwise", async () => {
+      prismaMock.pushSubscription.findUnique.mockResolvedValue(SUB);
+      sendPushToSubscription.mockRejectedValue(Object.assign(new Error("boom"), { statusCode: 500 }));
+      const res = await test({ endpoint: ENDPOINT });
+      expect(res.statusCode).toBe(502);
+      expect(res.json().error).toMatch(/push service/);
     });
   });
 });

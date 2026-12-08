@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { backfillMissingMetadata, rememberClientMetadata, syncMetadata } from "../lib/metadata.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { markDeprecated } from "../lib/deprecation.js";
-import { pushTraktWatchlistChange } from "../lib/trakt-client.js";
+import { isTraktConnected, pushTraktWatchlistChange } from "../lib/trakt-client.js";
 import { pushWatchlistAddToTrackers } from "../lib/trackers.js";
 import { resolveProfile } from "../lib/profile.js";
 import {
@@ -273,7 +273,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
     const withCovers = fields !== "summary";
     const profileId = request.profileId!;
-    const [lists, coverRows, collectionsRow, addonConfig] = await Promise.all([
+    const [lists, coverRows, collectionsRow, addonConfig, traktConnected] = await Promise.all([
       prisma.list.findMany({
         where: { profileId: request.profileId! },
         // The profile's own order (#1005): arranged lists first, then the
@@ -312,6 +312,9 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       // reads here rather than two more requests from the page.
       withCovers ? prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }) : null,
       withCovers ? getAddonConfig(profileId) : null,
+      // Every watchlist add and remove is pushed to Trakt while it is connected
+      // (pushTraktWatchlistChange), which the watchlist's page says (#1280).
+      isTraktConnected(profileId),
     ]);
     const onHome = listIdsOnHome(collectionsRow?.collections);
     const inStremio = new Set(addonConfig?.enabledCatalogs ?? []);
@@ -344,6 +347,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         link: summarizeListLink(list.link),
         // The read-only link to this list while it is shared; null otherwise.
         sharePath: listSharePath(list.id, list.shareGeneration),
+        // The watchlist only: whether it is kept in step with the Trakt watchlist.
+        ...(list.kind === ListKind.watchlist ? { traktMirror: traktConnected } : {}),
         // Only with covers: a summary that said "false" would be guessing.
         ...(withCovers
           ? { onTvHome: onHome.has(list.id), stremioCatalog: inStremio.has(listCatalogId(list.id)) }

@@ -1704,6 +1704,24 @@ describe("ListsPage exporting a list (#1264)", () => {
   });
 });
 
+describe("ListsPage the watchlist's Trakt mirroring (#1280)", () => {
+  it("says the watchlist is kept in step with Trakt, with a link to the Trakt settings", async () => {
+    getLists.mockResolvedValue({ lists: [{ ...WATCHLIST, traktMirror: true }, SCIFI] });
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+
+    expect(await screen.findByText(/Kept in step with your Trakt watchlist/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Trakt settings" })).toHaveAttribute("href", "/settings?section=trakt");
+  });
+
+  it("says nothing when Trakt isn't connected", async () => {
+    getLists.mockResolvedValue({ lists: [{ ...WATCHLIST, traktMirror: false }, SCIFI] });
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("Alien");
+
+    expect(screen.queryByText(/Kept in step with your Trakt watchlist/)).not.toBeInTheDocument();
+  });
+});
+
 describe("ListsPage filters inside a list (#1267)", () => {
   const titled = (
     name: string,

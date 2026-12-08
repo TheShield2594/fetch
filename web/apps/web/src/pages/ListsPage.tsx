@@ -1,6 +1,6 @@
 import { DotSpinner } from "../components/DotSpinner";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1778,6 +1778,20 @@ function ListView({
             }}
           />
         </div>
+      )}
+
+      {/* Where a custom list shows its link: the watchlist's is Trakt's own, made
+          by connecting Trakt rather than here (#1280). */}
+      {list.kind === "watchlist" && list.traktMirror && (
+        <p className="mt-6 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
+          <RefreshCw className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
+          <span>
+            Kept in step with your Trakt watchlist.{" "}
+            <Link to="/settings?section=trakt" className="font-medium text-accent-text hover:underline">
+              Trakt settings
+            </Link>
+          </span>
+        </p>
       )}
 
       {showAddModal && (

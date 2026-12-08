@@ -32,6 +32,7 @@ const syncMetadata = vi.fn();
 const backfillMissingMetadata = vi.fn();
 const rememberClientMetadata = vi.fn();
 const pushTraktWatchlistChange = vi.fn();
+const isTraktConnected = vi.fn();
 const pushWatchlistAddToTrackers = vi.fn();
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -42,6 +43,7 @@ vi.mock("../lib/metadata.js", () => ({
 }));
 vi.mock("../lib/trakt-client.js", () => ({
   pushTraktWatchlistChange: (...args: unknown[]) => pushTraktWatchlistChange(...args),
+  isTraktConnected: (...args: unknown[]) => isTraktConnected(...args),
 }));
 vi.mock("../lib/trackers.js", () => ({
   pushWatchlistAddToTrackers: (...args: unknown[]) => pushWatchlistAddToTrackers(...args),
@@ -108,6 +110,7 @@ describe("lists routes", () => {
     vi.clearAllMocks();
     syncMetadata.mockResolvedValue(undefined);
     pushTraktWatchlistChange.mockResolvedValue(undefined);
+    isTraktConnected.mockResolvedValue(false);
     // The route runs its item upsert and list-item insert in one transaction;
     // running the callback against the same mock keeps assertions on the inner
     // calls working.
@@ -303,6 +306,34 @@ describe("lists routes", () => {
         expect.objectContaining({ id: LIST_ID, onTvHome: true, stremioCatalog: false }),
         expect.objectContaining({ id: OTHER_LIST_ID, onTvHome: false, stremioCatalog: true }),
       ]);
+    });
+
+    describe("the watchlist's Trakt mirroring (#1280)", () => {
+      const threeKinds = () => [
+        { ...listRow(), _count: { items: 1 } },
+        { ...listRow({ id: OTHER_LIST_ID, name: "Collection", kind: "collection" }), _count: { items: 0 } },
+        { ...listRow({ id: "55555555-5555-4555-8555-555555555555", name: "Weekend", kind: "custom" }), _count: { items: 0 } },
+      ];
+
+      it.each([
+        ["/lists", true],
+        ["/lists", false],
+        ["/lists?fields=summary", true],
+        ["/lists?fields=summary", false],
+      ])("%s says traktMirror %s on the watchlist only", async (url, connected) => {
+        prismaMock.list.findMany.mockResolvedValue(threeKinds());
+        isTraktConnected.mockResolvedValue(connected);
+        const app = await buildApp();
+
+        const res = await app.inject({ method: "GET", url });
+
+        expect(isTraktConnected).toHaveBeenCalledTimes(1);
+        expect(isTraktConnected).toHaveBeenCalledWith(PROFILE_ID);
+        const [watchlist, collection, custom] = res.json().lists;
+        expect(watchlist.traktMirror).toBe(connected);
+        expect(collection).not.toHaveProperty("traktMirror");
+        expect(custom).not.toHaveProperty("traktMirror");
+      });
     });
 
     it("refuses an unknown fields value", async () => {
